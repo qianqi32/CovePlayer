@@ -8,6 +8,10 @@ on:
         type: choice
         options: [none, preview, stable]
         default: none
+      release_notes:
+        description: 中文更新日志（可选，支持 Markdown）
+        type: string
+        default: ''
       signed_android:
         description: '仅构建正式签名 Android 验收包（仅 main，不发布）'
         type: boolean
@@ -318,6 +322,10 @@ jobs:
     if: needs.plan.outputs.publish == 'true' && needs.android.outputs.signed == 'true'
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tool
       - name: Download release bundle
         uses: actions/download-artifact@v4
         with:
@@ -331,12 +339,14 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           STAGE: ${{ needs.plan.outputs.stage }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t assets < <(find dist -maxdepth 1 -type f | sort)
           test "${#assets[@]}" -gt 0
-          release_flags=(--target "$SOURCE" --generate-notes)
+          node tool/release_page.cjs "v$VERSION" "${assets[@]}" > "$RUNNER_TEMP/release-page.md"
+          release_flags=(--target "$SOURCE" --generate-notes --notes-file "$RUNNER_TEMP/release-page.md")
           if [[ "$STAGE" == preview ]]; then
             release_flags+=(--prerelease --latest=false)
           else

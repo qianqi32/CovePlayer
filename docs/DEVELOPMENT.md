@@ -118,6 +118,9 @@ CI 执行架构检查、格式检查、静态分析和测试。只修改文档�
 | `.github/workflows/channels.yml` | 发布流程结束、每天、手动 | 将每日版和尝鲜版写入独立的 channels 分支 |
 | `.github/workflows/build-libmpv-candidate.yml` | 手动 | 生成 libmpv 候选包 |
 | `.github/workflows/ios.yml` | 手动（main） | 在 macOS 上生成未签名的 iOS 真机 IPA，不发布 |
+| `.github/workflows/linux.yml` | 手动（main） | 在 Ubuntu 22.04 上生成 Linux x64 压缩包 |
+
+手动发布时可填写 `release_notes`（中文 Markdown）。发布页按本次上传的文件生成下载表。Linux 与 iOS 体验包在 main 单独构建，补发时填写对应的 `release_version`（如 `0.1.1-dev.16`），上传后按实际附件更新下载表。
 
 在 Actions 运行 **iOS unsigned IPA**，下载并解压 `ios-unsigned`。工作流从固定 Flutter 模板生成 iOS 工程，复用 Release 的服务配置。IPA 需自行签名才能安装，不是 TestFlight 包。首次验收请使用测试账号，确认局域网授权、登录、播放、字幕和重启后的凭据保存。
 
