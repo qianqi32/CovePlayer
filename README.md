@@ -24,4 +24,4 @@
 
 ## 许可证
 
-[GNU AGPL v3](LICENSE) · [第三方许可](docs/THIRD_PARTY_NOTICES.md)
+[GNU GPL v3](LICENSE) · [链接例外](LICENSE-EXCEPTIONS.md) · [第三方许可](docs/THIRD_PARTY_NOTICES.md)
