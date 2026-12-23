@@ -50,6 +50,24 @@ jobs:
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes":["coveplayer"]}]' "$plist"
           plutil -insert FlutterDeepLinkingEnabled -bool NO "$plist"
           flutter pub get --enforce-lockfile
+          xcode26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [[ -n "$xcode26" ]]; then
+            sudo xcode-select -s "$xcode26/Contents/Developer"
+          fi
+          sdk_major=$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)
+          echo "Using iOS SDK major version: $sdk_major"
+          if (( sdk_major < 26 )); then
+            python3 - <<'PY'
+          import glob, os
+          cache = os.environ.get('PUB_CACHE', os.path.expanduser('~/.pub-cache'))
+          for path in glob.glob(os.path.join(cache, 'hosted', '**', 'PathMonitorConnectivityProvider.swift'), recursive=True):
+              text = open(path, encoding='utf-8').read()
+              target = '      if #available(iOS 26.0, *), path.isUltraConstrained {\n        types.append(.satellite)\n      }'
+              if target in text and '#if compiler(>=6.2)' not in text:
+                  open(path, 'w', encoding='utf-8').write(text.replace(target, '#if compiler(>=6.2)\n' + target + '\n#endif'))
+                  print('Patched', path)
+          PY
+          fi
           cat > "$RUNNER_TEMP/icons.yaml" <<'YAML'
           flutter_launcher_icons:
             ios: true
