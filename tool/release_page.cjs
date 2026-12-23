@@ -22,19 +22,37 @@ add('Android', '_armeabi-v7a.apk', 'APK-ARMv7', '45bf55', 'android');
 
 const tvRepo = process.env.TV_REPO?.trim() || 'qianqi32/CovePlayer-TV';
 const tvTag = process.env.TV_TAG?.trim();
-if (tvTag) {
+const localTvArm64 = files.find(name => name.startsWith('CovePlayer-TV-') && name.endsWith('-arm64-v8a.apk'));
+const localTvArmv7 = files.find(name => name.startsWith('CovePlayer-TV-') && name.endsWith('-armeabi-v7a.apk'));
+const localTvLite = files.find(name => name.startsWith('CovePlayer-TV-Lite-') && name.endsWith('.apk'));
+const localTvFiles = [
+  localTvArm64 && [localTvArm64, 'APK-ARM64', '168039'],
+  localTvArmv7 && [localTvArmv7, 'APK-ARMv7', '45bf55'],
+  localTvLite && [localTvLite, 'APK-Lite', '2ea44f'],
+].filter(Boolean);
+const tvLink = (baseRepo, baseTag, file, label, color) => {
+  const url = 'https://github.com/' + baseRepo + '/releases/download/' + baseTag + '/' + encodeURIComponent(file);
+  const badge = 'https://img.shields.io/badge/' + label + '-' + color + '.svg?logo=android';
+  return '<a href="' + url + '"><img alt="' + label + '" src="' + badge + '"></a>';
+};
+if (localTvFiles.length > 0) {
+  const verMatch = localTvFiles[0][0].match(/^CovePlayer-TV-(?:Lite-)?([0-9][^-]*?)(?:-(?:arm64-v8a|armeabi-v7a))?\.apk$/);
+  const detectedTag = tvTag || (verMatch ? 'v' + verMatch[1] : '');
+  const label = detectedTag
+    ? 'Android TV（<a href="https://github.com/' + tvRepo + '/releases/tag/' + detectedTag + '">独立版 ' + detectedTag + '</a>）'
+    : 'Android TV（独立版）';
+  downloads.push({
+    platform: label,
+    links: localTvFiles.map(([file, text, color]) => tvLink(repo, tag, file, text, color)),
+  });
+} else if (tvTag) {
   const tvVer = tvTag.replace(/^v/, '');
-  const tvLink = (file, label, color) => {
-    const url = 'https://github.com/' + tvRepo + '/releases/download/' + tvTag + '/' + encodeURIComponent(file);
-    const badge = 'https://img.shields.io/badge/' + label + '-' + color + '.svg?logo=android';
-    return '<a href="' + url + '"><img alt="' + label + '" src="' + badge + '"></a>';
-  };
   downloads.push({
     platform: 'Android TV（<a href="https://github.com/' + tvRepo + '/releases/tag/' + tvTag + '">独立版 ' + tvTag + '</a>）',
     links: [
-      tvLink('CovePlayer-TV-' + tvVer + '-arm64-v8a.apk', 'APK-ARM64', '168039'),
-      tvLink('CovePlayer-TV-' + tvVer + '-armeabi-v7a.apk', 'APK-ARMv7', '45bf55'),
-      tvLink('CovePlayer-TV-Lite-' + tvVer + '.apk', 'APK-Lite', '2ea44f'),
+      tvLink(tvRepo, tvTag, 'CovePlayer-TV-' + tvVer + '-arm64-v8a.apk', 'APK-ARM64', '168039'),
+      tvLink(tvRepo, tvTag, 'CovePlayer-TV-' + tvVer + '-armeabi-v7a.apk', 'APK-ARMv7', '45bf55'),
+      tvLink(tvRepo, tvTag, 'CovePlayer-TV-Lite-' + tvVer + '.apk', 'APK-Lite', '2ea44f'),
     ],
   });
 } else if (tvRepo) {
