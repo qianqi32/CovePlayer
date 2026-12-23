@@ -13,7 +13,6 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'cove_motion.dart';
 import 'cove_cupertino_scope.dart';
 import 'device_capabilities.dart';
-import 'device_layout.dart';
 import '../core/storage/app_preferences.dart';
 import '../ui/apple_material.dart';
 import '../ui/apple_theme.dart';
@@ -31,8 +30,7 @@ enum CoveCupertinoFloatingSurfaceStyle { neutral, onMedia }
 abstract final class CoveCupertinoLayout {
   static bool usesAndroidStyle(BuildContext context) =>
       !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      !DeviceLayout.isTv(context);
+      defaultTargetPlatform == TargetPlatform.android;
 
   static bool isTablet(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide >= 600;
@@ -99,7 +97,7 @@ abstract final class CoveCupertinoTokens {
   static const floatingPillRadius = 22.0;
   static const floatingNavigationRadius = 28.0;
   static const modalRadius = 28.0;
-  static const anchoredMenuWidth = 188.0;
+  static const anchoredMenuWidth = 216.0;
   static const anchoredMenuRowHeight = 40.0;
   static const anchoredMenuRadius = 18.0;
   static const anchoredMenuHorizontalInset = 8.0;
@@ -127,7 +125,7 @@ abstract final class CoveCupertinoTokens {
 abstract final class CoveCupertinoColors {
   static const pageBackground = CupertinoDynamicColor.withBrightness(
     color: Color(0xFFF2F2F7),
-    darkColor: Color(0xFF111216),
+    darkColor: Color(0xFF060608),
   );
   static const floatingSurface = CupertinoDynamicColor.withBrightness(
     color: Color(0x9EFFFFFF),
@@ -194,7 +192,8 @@ abstract final class CoveCupertinoColors {
 }
 
 class CoveCupertinoBackdrop extends StatelessWidget {
-  const CoveCupertinoBackdrop({super.key, this.color, this.heroTint});
+  const CoveCupertinoBackdrop({super.key, this.color, this.heroTint, this.image});
+  final ImageProvider? image;
   final Color? color;
 
   /// Hero 取色浓色：非空时背景改为自顶部向下沉入页面底色的长渐变
@@ -221,20 +220,37 @@ class CoveCupertinoBackdrop extends StatelessWidget {
         ),
       );
     }
-    if (style == CupertinoBackgroundStyle.artwork && artwork?.image != null) {
-      final foreground = ColoredBox(color: background.withValues(alpha: .76));
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Image(image: artwork!.image!, fit: BoxFit.cover),
-          if (DeviceCapabilities.prefersReducedEffects)
-            foreground
-          else
-            BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-              child: foreground,
+    if (style == CupertinoBackgroundStyle.artwork && !MediaQuery.highContrastOf(context)) {
+      final provider = image ?? artwork?.image;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final accent = Theme.of(context).colorScheme.primary;
+      return RepaintBoundary(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: background),
+            if (provider != null && !DeviceCapabilities.prefersReducedEffects) ...[
+              ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.clamp),
+                child: Image(image: provider, fit: BoxFit.cover, excludeFromSemantics: true),
+              ),
+              ColoredBox(color: background.withValues(alpha: dark ? .91 : .83)),
+            ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    accent.withValues(alpha: dark ? .045 : .075),
+                    background.withValues(alpha: .18),
+                    const Color(0xFFFFAB7A).withValues(alpha: dark ? .035 : .07),
+                  ],
+                ),
+              ),
             ),
-        ],
+          ],
+        ),
       );
     }
     if (style == CupertinoBackgroundStyle.dynamicColor &&
@@ -274,8 +290,11 @@ abstract final class CoveCupertinoTypography {
   static TextStyle rootTitle(BuildContext context) => (CoveCupertinoLayout.usesAndroidStyle(context)
           ? CoveTextStyle.largeTitle
           : CoveTextStyle.title1)
-      .of(context, emphasized: true)
-      .copyWith(color: CoveCupertinoColors.primaryText(context));
+      .of(context)
+      .copyWith(
+        fontWeight: FontWeight.w600,
+        color: CoveCupertinoColors.primaryText(context),
+      );
 
   static TextStyle navigationTitle(BuildContext context) => CoveTextStyle
       .headline
@@ -311,7 +330,10 @@ abstract final class CoveCupertinoTypography {
               ? CoveTextStyle.caption2
               : CoveTextStyle.caption1)
           .of(context)
-          .copyWith(color: CoveCupertinoColors.secondaryText(context));
+          .copyWith(
+            color: CoveCupertinoColors.secondaryText(context),
+            fontFeatures: const [ui.FontFeature.tabularFigures()],
+          );
 
   static TextStyle status(BuildContext context) => CoveTextStyle.footnote
       .of(context)
@@ -399,7 +421,7 @@ class CoveCupertinoFloatingSurface extends StatelessWidget {
       elevated: true,
       brightness: onMedia ? Brightness.dark : null,
       allowLargeCorners: allowLargeCorners,
-      child: ClipRSuperellipse(borderRadius: radius, child: child),
+      child: child,
     );
   }
 }
@@ -1178,6 +1200,16 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
   bool onMedia = false,
 }) async {
   assert((anchorContext == null) != (anchorRect == null));
+  final trigger = anchorContext ?? context;
+  final theme = Theme.of(trigger);
+  final dark = onMedia || theme.brightness == Brightness.dark;
+  final menuTheme = onMedia && theme.brightness == Brightness.light
+      ? theme.copyWith(colorScheme: const ColorScheme.dark(primary: Color(0xFF64B5FF)))
+      : theme;
+  final cupertinoTheme = CupertinoTheme.of(trigger).copyWith(
+    brightness: dark ? Brightness.dark : Brightness.light,
+  );
+  final panel = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFAFAFC);
   Rect anchor;
   if (anchorRect != null) {
     anchor = anchorRect;
@@ -1241,8 +1273,8 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
           final trailingWidth =
               (item.selected == true || item.hasSubmenu) ? 24 : 0;
           final rowWidth =
-              40 +
-              labelWidth +
+              48 +
+              labelWidth.ceilToDouble() +
               (item.leading != null ? 36 : (item.icon == null ? 0 : 32)) +
               trailingWidth;
           preferredWidth = math.max(preferredWidth, rowWidth);
@@ -1256,7 +1288,7 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
       }
 
       if (androidStyle) {
-        preferredWidth = items.any((item) => item.leading != null) ? 220 : 192;
+        if (items.any((item) => item.leading != null)) preferredWidth = 220;
         collectPreferredWidth(items);
         preferredWidth = math.min(preferredWidth, 260);
       }
@@ -1369,47 +1401,22 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
                     AppleMaterialSurface(
                       role: 'cupertino-floating',
                       borderRadius: radius,
-                      fillColor: onMedia
-                          ? CoveCupertinoColors.mediaFloatingSurface
-                          : CoveCupertinoColors.floatingSurface.resolveFrom(
-                              context,
-                            ),
-                      borderColor: onMedia
+                      fillColor: panel.withValues(alpha: .88),
+                      opticalTint: panel.withValues(alpha: .78),
+                      borderColor: dark
                           ? CoveCupertinoColors.mediaFloatingBorder
-                          : CoveCupertinoColors.floatingBorder.resolveFrom(
-                              context,
-                            ),
-                      brightness: onMedia ? Brightness.dark : null,
+                          : const Color(0x80FFFFFF),
+                      brightness: dark ? Brightness.dark : Brightness.light,
                       elevated: true,
                       allowLargeCorners: true,
                       blur: CoveCupertinoTokens.overlayBlur,
                       droplet: droplet,
-                      child: onMedia
-                          ? ColoredBox(
-                              color: const Color(0x6616181D),
-                              child: child,
-                            )
-                          : androidStyle
-                          ? ColoredBox(
-                              color: CupertinoColors
-                                  .secondarySystemGroupedBackground
-                                  .resolveFrom(context)
-                                  .withValues(alpha: .32),
-                              child: child,
-                            )
-                          : child,
+                      child: child,
                     ),
-                child: onMedia
-                    ? Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.dark(
-                            primary: Color(0xFF64B5FF),
-                            onSurface: CoveCupertinoColors.mediaFloatingInk,
-                          ),
-                        ),
-                        child: content,
-                      )
-                    : content,
+                child: Theme(
+                  data: menuTheme,
+                  child: CupertinoTheme(data: cupertinoTheme, child: content),
+                ),
               ),
             ),
           ),
@@ -2240,8 +2247,7 @@ class CoveCupertinoSettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(8),
+    return ClipOval(
       child: ColoredBox(
         color: CupertinoDynamicColor.resolve(color, context),
         child: SizedBox.square(
@@ -2356,14 +2362,11 @@ class CoveCupertinoModalSurface extends StatelessWidget {
           : CupertinoColors.secondarySystemBackground.resolveFrom(context);
       return CoveCupertinoMaterialSurface(
         borderRadius: borderRadius,
-        fallbackColor: color.withValues(alpha: .68),
+        fallbackColor: color.withValues(alpha: .78),
         borderColor: CoveCupertinoColors.floatingBorder.resolveFrom(context),
         frostedFallback: true,
         elevated: true,
-        child: ClipRSuperellipse(
-          borderRadius: borderRadius,
-          child: ColoredBox(color: color.withValues(alpha: .32), child: content),
-        ),
+        child: content,
       );
     }
     return ClipRSuperellipse(
@@ -2413,7 +2416,7 @@ class CoveCupertinoAlert extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
                     child: DefaultTextStyle(
-                      style: Theme.of(context).textTheme.titleLarge!
+                      style: CoveCupertinoTypography.sectionTitle(context)
                           .copyWith(color: scheme.onSurface),
                       child: title!,
                     ),
@@ -2491,21 +2494,33 @@ class CoveCupertinoAlertAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = destructive
+        ? scheme.coveDestructive.withValues(alpha: dark ? 0.22 : 0.12)
+        : primary
+        ? scheme.onSurface
+        : CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    final foreground = destructive
+        ? scheme.coveDestructive
+        : primary
+        ? scheme.surface
+        : scheme.onSurface;
+    final weight = (primary || destructive) ? FontWeight.w600 : FontWeight.w500;
     return CupertinoButton(
-      minimumSize: const Size(0, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      color: primary ? scheme.primary : scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(24),
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      color: background,
+      borderRadius: BorderRadius.circular(999),
       onPressed: onPressed,
       child: DefaultTextStyle(
         style: CoveCupertinoTypography.body(context).copyWith(
-          color: destructive
-              ? scheme.coveDestructive
-              : primary
-              ? scheme.onPrimary
-              : scheme.onSurface,
+          color: foreground,
+          fontWeight: weight,
         ),
-        child: child,
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground, size: 18),
+          child: child,
+        ),
       ),
     );
   }

@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show setEquals, defaultTargetPlatform, TargetPlatform;
-import '../../app/device_capabilities.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../config/cove_app_config.dart';
@@ -82,6 +81,11 @@ class AppPreferences extends ChangeNotifier {
   static const _pageTransitionKey = 'page_transition';
   static const _amoledDarkModeKey = 'amoled_dark_mode';
   static const _fontScaleKey = 'font_scale';
+  static const _rememberLibraryTabKey = 'remember_library_tab';
+  static const _rememberLibraryPositionKey = 'remember_library_position';
+  static const _episodeStillBackgroundKey = 'episode_still_background';
+  static const _doubleBackToExitKey = 'double_back_to_exit';
+  static const _detailTitleStyleKey = 'detail_title_style';
   static const _posterSizeKey = 'poster_size';
   static const _listDensityKey = 'list_density';
   static const _imageQualityKey = 'image_quality';
@@ -136,6 +140,8 @@ class AppPreferences extends ChangeNotifier {
   static const _backgroundPlaybackBehaviorKey = 'background_playback_behavior';
   static const _autoPictureInPictureKey = 'auto_picture_in_picture';
   static const _mediaSessionEnabledKey = 'media_session_enabled';
+  static const _mpvPreloadNextEpisodeKey = 'mpv_preload_next_episode';
+  static const _mpvStreamingCacheSizeKey = 'mpv_streaming_cache_size';
   static const _exoPreloadNextEpisodeKey = 'exo_preload_next_episode';
   static const _exoStreamingCacheSizeKey = 'exo_streaming_cache_size';
   static const _exoClearCacheAfterPlaybackKey =
@@ -305,6 +311,11 @@ class AppPreferences extends ChangeNotifier {
     'pageTransition',
     'amoledDarkMode',
     'fontScale',
+    'rememberLibraryTab',
+    'rememberLibraryPosition',
+    'episodeStillBackground',
+    'doubleBackToExit',
+    'detailTitleStyle',
     'posterSize',
     'listDensity',
     'imageQuality',
@@ -334,6 +345,8 @@ class AppPreferences extends ChangeNotifier {
     'backgroundPlaybackBehavior',
     'autoPictureInPicture',
     'mediaSessionEnabled',
+    'mpvPreloadNextEpisode',
+    'mpvStreamingCacheSize',
     'exoPreloadNextEpisode',
     'exoStreamingCacheSize',
     'exoClearCacheAfterPlayback',
@@ -513,6 +526,11 @@ class AppPreferences extends ChangeNotifier {
   AppPageTransition _pageTransition = AppPageTransition.system;
   bool _amoledDarkMode = false;
   AppFontScale _fontScale = AppFontScale.standard;
+  bool _rememberLibraryTab = false;
+  bool _rememberLibraryPosition = false;
+  bool _episodeStillBackground = false;
+  bool _doubleBackToExit = false;
+  DetailTitleStyle _detailTitleStyle = DetailTitleStyle.platform;
   PosterSize _posterSize = PosterSize.standard;
   ListDensity _listDensity = ListDensity.standard;
   ImageQuality _imageQuality = ImageQuality.standard;
@@ -549,6 +567,8 @@ class AppPreferences extends ChangeNotifier {
       BackgroundPlaybackBehavior.pause;
   bool _autoPictureInPicture = false;
   bool _mediaSessionEnabled = true;
+  bool _mpvPreloadNextEpisode = false;
+  StreamingCacheSize _mpvStreamingCacheSize = StreamingCacheSize.off;
   bool _exoPreloadNextEpisode = false;
   StreamingCacheSize _exoStreamingCacheSize = StreamingCacheSize.off;
   bool _exoClearCacheAfterPlayback = false;
@@ -682,11 +702,11 @@ class AppPreferences extends ChangeNotifier {
       CupertinoGlassIntensity.standard;
   bool _hasCupertinoGlassStylePreference = false;
   CupertinoDetailTransition _cupertinoDetailTransition =
-      CupertinoDetailTransition.standard;
+      CupertinoDetailTransition.cardExpand;
   CupertinoBottomBarBehavior _cupertinoBottomBarBehavior =
       CupertinoBottomBarBehavior.collapse;
   CupertinoBackgroundStyle _cupertinoBackgroundStyle =
-      CupertinoBackgroundStyle.defaultColor;
+      CupertinoBackgroundStyle.artwork;
   String _cupertinoFontPath = '';
   String _cupertinoFontName = '';
   String _cupertinoLauncherIcon = 'default';
@@ -697,11 +717,10 @@ class AppPreferences extends ChangeNotifier {
       const {};
   CupertinoHomePageSelection? _cupertinoHomePageSelection;
   ThemeMode get themeMode => _themeMode;
-  AppVisualStyle get visualStyle => !DeviceCapabilities.isTelevision &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS)
-      ? AppVisualStyle.cupertino
-      : AppVisualStyle.material3;
+  AppVisualStyle get visualStyle => switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => AppVisualStyle.cupertino,
+    _ => AppVisualStyle.material3,
+  };
   bool get materialDynamicColorEnabled => _materialDynamicColorEnabled;
   AppPaletteStyle get paletteStyle => _paletteStyle;
   AppColorSpec get colorSpec => _colorSpec;
@@ -731,6 +750,11 @@ class AppPreferences extends ChangeNotifier {
   AppPageTransition get pageTransition => _pageTransition;
   bool get amoledDarkMode => _amoledDarkMode;
   AppFontScale get fontScale => _fontScale;
+  bool get rememberLibraryTab => _rememberLibraryTab;
+  bool get rememberLibraryPosition => _rememberLibraryPosition;
+  bool get episodeStillBackground => _episodeStillBackground;
+  bool get doubleBackToExit => _doubleBackToExit;
+  DetailTitleStyle get detailTitleStyle => _detailTitleStyle;
   PosterSize get posterSize => _posterSize;
   ListDensity get listDensity => _listDensity;
   ImageQuality get imageQuality => _imageQuality;
@@ -768,6 +792,8 @@ class AppPreferences extends ChangeNotifier {
       _backgroundPlaybackBehavior;
   bool get autoPictureInPicture => _autoPictureInPicture;
   bool get mediaSessionEnabled => _mediaSessionEnabled;
+  bool get mpvPreloadNextEpisode => _mpvPreloadNextEpisode;
+  StreamingCacheSize get mpvStreamingCacheSize => _mpvStreamingCacheSize;
   bool get exoPreloadNextEpisode => _exoPreloadNextEpisode;
   StreamingCacheSize get exoStreamingCacheSize => _exoStreamingCacheSize;
   bool get exoClearCacheAfterPlayback => _exoClearCacheAfterPlayback;
@@ -1250,6 +1276,8 @@ class AppPreferences extends ChangeNotifier {
     autoPlayNext: _autoPlayNext,
     backgroundPlaybackBehavior: _backgroundPlaybackBehavior,
     mediaSessionEnabled: _mediaSessionEnabled,
+    mpvPreloadNextEpisode: _mpvPreloadNextEpisode,
+    mpvStreamingCacheSize: _mpvStreamingCacheSize,
     exoPreloadNextEpisode: _exoPreloadNextEpisode,
     exoStreamingCacheSize: _exoStreamingCacheSize,
     exoClearCacheAfterPlayback: _exoClearCacheAfterPlayback,
@@ -1784,6 +1812,41 @@ class AppPreferences extends ChangeNotifier {
     await _storage.write(key: _fontScaleKey, value: value.name);
   }
 
+  Future<void> setRememberLibraryTab(bool value) async {
+    if (_rememberLibraryTab == value) return;
+    _rememberLibraryTab = value;
+    notifyListeners();
+    await _storage.write(key: _rememberLibraryTabKey, value: value.toString());
+  }
+
+  Future<void> setRememberLibraryPosition(bool value) async {
+    if (_rememberLibraryPosition == value) return;
+    _rememberLibraryPosition = value;
+    notifyListeners();
+    await _storage.write(key: _rememberLibraryPositionKey, value: value.toString());
+  }
+
+  Future<void> setEpisodeStillBackground(bool value) async {
+    if (_episodeStillBackground == value) return;
+    _episodeStillBackground = value;
+    notifyListeners();
+    await _storage.write(key: _episodeStillBackgroundKey, value: value.toString());
+  }
+
+  Future<void> setDoubleBackToExit(bool value) async {
+    if (_doubleBackToExit == value) return;
+    _doubleBackToExit = value;
+    notifyListeners();
+    await _storage.write(key: _doubleBackToExitKey, value: value.toString());
+  }
+
+  Future<void> setDetailTitleStyle(DetailTitleStyle value) async {
+    if (_detailTitleStyle == value) return;
+    _detailTitleStyle = value;
+    notifyListeners();
+    await _storage.write(key: _detailTitleStyleKey, value: value.name);
+  }
+
   Future<void> setPosterSize(PosterSize value) async {
     if (_posterSize == value) return;
     _posterSize = value;
@@ -2059,6 +2122,20 @@ class AppPreferences extends ChangeNotifier {
     _mediaSessionEnabled = value;
     notifyListeners();
     await _storage.write(key: _mediaSessionEnabledKey, value: '$value');
+  }
+
+  Future<void> setMpvPreloadNextEpisode(bool value) async {
+    if (_mpvPreloadNextEpisode == value) return;
+    _mpvPreloadNextEpisode = value;
+    notifyListeners();
+    await _storage.write(key: _mpvPreloadNextEpisodeKey, value: '$value');
+  }
+
+  Future<void> setMpvStreamingCacheSize(StreamingCacheSize value) async {
+    if (_mpvStreamingCacheSize == value) return;
+    _mpvStreamingCacheSize = value;
+    notifyListeners();
+    await _storage.write(key: _mpvStreamingCacheSizeKey, value: value.name);
   }
 
   Future<void> setExoPreloadNextEpisode(bool value) async {

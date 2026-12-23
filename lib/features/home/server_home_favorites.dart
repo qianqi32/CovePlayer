@@ -272,9 +272,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                   server: widget.server,
                                   item: items[index],
                                   showProgress: items[index].hasResume,
-                                  showFocus:
-                                      isWindowsDesktop ||
-                                      DeviceLayout.isTv(context),
+                                  showFocus: isWindowsDesktop,
                                   onTap: () => _open(items[index]),
                                 ),
                               ),

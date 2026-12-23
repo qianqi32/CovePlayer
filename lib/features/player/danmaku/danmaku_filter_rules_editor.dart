@@ -9,7 +9,7 @@ import '../../../app/cove_feedback.dart';
 import '../../../app/cove_localizations.dart';
 import '../../../app/cove_modal.dart';
 import '../../../app/cove_settings.dart';
-import '../../../app/cove_tv_focus.dart';
+import '../../../app/cove_activation_shortcuts.dart';
 import '../../../core/storage/app_preferences.dart';
 import 'danmaku_models.dart';
 

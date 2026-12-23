@@ -34,7 +34,19 @@ private data class DanmakuGradient(
     val angle: Float,
     val colors: IntArray,
     val positions: FloatArray,
-)
+) {
+    fun shader(width: Float, height: Float): LinearGradient {
+        val radians = Math.toRadians(angle.toDouble())
+        val dx = cos(radians).toFloat()
+        val dy = sin(radians).toFloat()
+        val extent = (width * abs(dx) + height * abs(dy)) / 2f
+        return LinearGradient(
+            width / 2f - dx * extent, height / 2f - dy * extent,
+            width / 2f + dx * extent, height / 2f + dy * extent,
+            colors, positions, Shader.TileMode.CLAMP,
+        )
+    }
+}
 
 private data class SurfaceComment(
     val timeMs: Long,
@@ -42,6 +54,7 @@ private data class SurfaceComment(
     val type: String,
     val color: Int,
     val gradient: DanmakuGradient?,
+    val strokeGradient: DanmakuGradient?,
 )
 
 private data class VisibleComment(
@@ -49,6 +62,9 @@ private data class VisibleComment(
     val lane: Int,
     val width: Float,
     val lifetimeMs: Long,
+    val ascent: Float,
+    val fillShader: Shader?,
+    val strokeShader: Shader?,
 )
 
 /** A transparent Android surface with its own clock, tracks and text rasterization. */
@@ -151,6 +167,8 @@ private class SurfaceDanmakuView(
         val changedComments = values.containsKey("comments")
         val previousDuration = durationMs
         val previousFontSize = fontSize
+        val previousBold = bold
+        val previousStrokeWidth = strokeWidth
         val previousLineHeight = lineHeight
         val previousShowScroll = showScroll
         val previousShowTop = showTop
@@ -182,6 +200,7 @@ private class SurfaceDanmakuView(
         anchorTimeMs = now
         if (changedComments || previousDuration != durationMs ||
             previousFontSize != fontSize || previousLineHeight != lineHeight ||
+            previousBold != bold || previousStrokeWidth != strokeWidth ||
             previousShowScroll != showScroll || previousShowTop != showTop ||
             previousShowBottom != showBottom || previousScrollRows != scrollMaxRows ||
             previousTopRows != topMaxRows || previousBottomRows != bottomMaxRows ||
@@ -192,6 +211,20 @@ private class SurfaceDanmakuView(
         scheduleFrame()
     }
 
+    private fun parseGradient(raw: Any?): DanmakuGradient? {
+        val data = raw as? Map<*, *> ?: return null
+        val stops = data["stops"] as? List<*> ?: return null
+        if (stops.size < 2) return null
+        val colors = IntArray(stops.size)
+        val positions = FloatArray(stops.size)
+        for (index in stops.indices) {
+            val stop = stops[index] as? Map<*, *> ?: return null
+            colors[index] = (stop["color"] as? Number)?.toInt() ?: return null
+            positions[index] = (stop["position"] as? Number)?.toFloat() ?: return null
+        }
+        return DanmakuGradient((data["angle"] as? Number)?.toFloat() ?: 0f, colors, positions)
+    }
+
     private fun parseComments(raw: Any?): List<SurfaceComment> {
         val entries = raw as? List<*> ?: throw IllegalArgumentException("Missing danmaku comments")
         return entries.mapNotNull { entry ->
@@ -199,27 +232,14 @@ private class SurfaceDanmakuView(
             val text = (value["text"] as? String)?.trim().orEmpty()
             val time = (value["timeMs"] as? Number)?.toLong() ?: return@mapNotNull null
             if (text.isEmpty()) return@mapNotNull null
-            val gradientData = value["gradient"] as? Map<*, *>
-            val stops = gradientData?.get("stops") as? List<*>
-            val gradient = stops?.mapNotNull { stop ->
-                val item = stop as? Map<*, *> ?: return@mapNotNull null
-                val position = (item["position"] as? Number)?.toFloat() ?: return@mapNotNull null
-                val color = (item["color"] as? Number)?.toInt() ?: return@mapNotNull null
-                position.coerceIn(0f, 1f) to color
-            }?.sortedBy { it.first }?.takeIf { it.size >= 2 }?.let { entries ->
-                DanmakuGradient(
-                    (gradientData["angle"] as? Number)?.toFloat() ?: 0f,
-                    entries.map { it.second }.toIntArray(),
-                    entries.map { it.first }.toFloatArray(),
-                )
-            }
             val count = (value["count"] as? Number)?.toInt() ?: 1
             SurfaceComment(
                 time,
                 if (count > 1) "$text ×$count" else text,
                 value["type"] as? String ?: "scroll",
                 (value["color"] as? Number)?.toInt() ?: Color.WHITE,
-                gradient,
+                parseGradient(value["gradient"]),
+                parseGradient(value["strokeGradient"]),
             )
         }.sortedBy { it.timeMs }
     }
@@ -251,12 +271,20 @@ private class SurfaceDanmakuView(
                 (comment.type == "bottom" && !showBottom)) continue
             val lifetime = if (comment.type == "scroll") durationMs else (durationMs * .625f).toLong()
             if (position - comment.timeMs >= lifetime) continue
-            val lane = findLane(comment, lifetime, position)
-            if (lane >= 0) visible += VisibleComment(comment, lane, textWidth(comment.text), lifetime)
+            val width = textWidth(comment.text)
+            val lane = findLane(comment, lifetime, position, width)
+            if (lane < 0) continue
+            val ascent = textPaint.ascent()
+            val height = textPaint.descent() - ascent
+            visible += VisibleComment(
+                comment, lane, width, lifetime, ascent,
+                comment.gradient?.shader(width, height),
+                comment.strokeGradient?.shader(width, height),
+            )
         }
     }
 
-    private fun findLane(comment: SurfaceComment, lifetime: Long, position: Long): Int {
+    private fun findLane(comment: SurfaceComment, lifetime: Long, position: Long, width: Float): Int {
         val rows = (surface.height / ((fontSize * lineHeight + strokeWidth) * density))
             .toInt().coerceAtLeast(0)
         val limit = when (comment.type) {
@@ -274,7 +302,7 @@ private class SurfaceDanmakuView(
                     val oldProgress = ((position - item.comment.timeMs).toFloat() /
                         item.lifetimeMs).coerceIn(0f, 1f)
                     val oldRight = surface.width - oldProgress * (surface.width + item.width) + item.width
-                    val newSpeed = (surface.width + textWidth(comment.text)) / lifetime
+                    val newSpeed = (surface.width + width) / lifetime
                     val oldSpeed = (surface.width + item.width) / item.lifetimeMs
                     oldRight > surface.width - 24f * density ||
                         (newSpeed > oldSpeed && oldRight / oldSpeed >
@@ -325,37 +353,32 @@ private class SurfaceDanmakuView(
                 item.lifetimeMs).coerceIn(0f, 1f)
             canvas.width - progress * (canvas.width + item.width)
         } else (canvas.width - item.width) / 2f
-        val alpha = (opacity * Color.alpha(item.comment.color)).toInt().coerceIn(0, 255)
         textPaint.apply {
-            style = Paint.Style.FILL
             textSize = fontSize * density
             isFakeBoldText = bold
             color = item.comment.color
-            this.alpha = alpha
-            shader = item.comment.gradient?.let { gradient ->
-                val angle = Math.toRadians(gradient.angle.toDouble())
-                val dx = cos(angle).toFloat() * item.width / 2f
-                val dy = sin(angle).toFloat() * fontSize * density / 2f
-                LinearGradient(
-                    x + item.width / 2f - dx, baseline - fontSize * density / 2f - dy,
-                    x + item.width / 2f + dx, baseline - fontSize * density / 2f + dy,
-                    gradient.colors, gradient.positions, Shader.TileMode.CLAMP,
-                )
-            }
+            alpha = (opacity * Color.alpha(item.comment.color)).toInt().coerceIn(0, 255)
+            shader = item.fillShader
             if (shadow > 0f) setShadowLayer(shadow * density, 1f, 1f, Color.BLACK)
             else clearShadowLayer()
         }
+        // 着色器使用文字框局部坐标，滚动时只移动画布。
+        canvas.save()
+        canvas.translate(x, baseline + item.ascent)
         if (strokeWidth > 0f) {
             edgePaint.apply {
                 textSize = textPaint.textSize
                 isFakeBoldText = bold
                 color = Color.BLACK
-                this.alpha = (255 * opacity).toInt()
-                this.strokeWidth = strokeWidth * density
+                shader = item.strokeShader
+                val lightEdge = item.fillShader != null && item.strokeShader == null
+                alpha = ((if (lightEdge) 128 else 255) * opacity).toInt()
+                strokeWidth = this@SurfaceDanmakuView.strokeWidth * density
                 strokeJoin = Paint.Join.ROUND
             }
-            canvas.drawText(item.comment.text, x, baseline, edgePaint)
+            canvas.drawText(item.comment.text, 0f, -item.ascent, edgePaint)
         }
-        canvas.drawText(item.comment.text, x, baseline, textPaint)
+        canvas.drawText(item.comment.text, 0f, -item.ascent, textPaint)
+        canvas.restore()
     }
 }

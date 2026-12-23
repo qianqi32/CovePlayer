@@ -89,7 +89,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
   VelocityTracker? _velocityTracker;
   int? _pointerId;
   int? _pressedIndex;
-  double? _pressedVisualPosition;
+  final _pressedVisualPosition = ValueNotifier<double?>(null);
   double? _pointerStartX;
   int? _startVisualIndex;
   bool _dragging = false;
@@ -124,7 +124,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
     if (widget.collapsed || widget.hidden) {
       _pointerId = null;
       _pressedIndex = null;
-      _pressedVisualPosition = null;
+      _pressedVisualPosition.value = null;
       _pointerStartX = null;
       _startVisualIndex = null;
       _velocityTracker = null;
@@ -141,6 +141,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
 
   @override
   void dispose() {
+    _pressedVisualPosition.dispose();
     _lensPosition.dispose();
     super.dispose();
   }
@@ -182,7 +183,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
     }
     setState(() {
       _pressedIndex = index;
-      _pressedVisualPosition = null;
+      _pressedVisualPosition.value = null;
     });
     unawaited(HapticFeedback.lightImpact());
   }
@@ -208,18 +209,17 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
               .toDouble()
         : null;
     final changed = next != _pressedIndex;
-    if (!changed && position == _pressedVisualPosition) return;
     if (androidStyle) {
       _moveLensTo(
         position ?? _visualIndex(next ?? widget.index).toDouble(),
         following: position != null,
       );
+    } else {
+      _pressedVisualPosition.value = position;
     }
-    setState(() {
-      _pressedIndex = next;
-      _pressedVisualPosition = position;
-    });
-    if (changed && next != null) unawaited(HapticFeedback.selectionClick());
+    if (!changed) return;
+    setState(() => _pressedIndex = next);
+    if (next != null) unawaited(HapticFeedback.selectionClick());
   }
 
   void _pointerUp(PointerUpEvent event, Size size) {
@@ -268,7 +268,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
     setState(() {
       _pointerId = null;
       _pressedIndex = null;
-      _pressedVisualPosition = null;
+      _pressedVisualPosition.value = null;
       _pointerStartX = null;
       _startVisualIndex = null;
       _velocityTracker = null;
@@ -288,12 +288,9 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
     final accent = useAndroidStyle || glass
         ? scheme.primary
         : CupertinoTheme.of(context).primaryColor;
-    final androidHighlight = onMedia
-        ? CoveCupertinoColors.mediaFloatingInk.withValues(alpha: .14)
-        : accent.withValues(alpha: brightness == Brightness.light ? .10 : .18);
-    final androidHighlightBorder = brightness == Brightness.light
-        ? const Color(0xCCFFFFFF)
-        : const Color(0x29FFFFFF);
+    final highlight = brightness == Brightness.light
+        ? const Color(0x19767680)
+        : const Color(0x38A8A8B0);
     final panelFill = onMedia
         ? CoveCupertinoColors.mediaFloatingSurface
         : !glass
@@ -327,6 +324,47 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
     final scaledLabelSize = MediaQuery.textScalerOf(context).scale(9);
     final labelLines = scaledLabelSize > 11.7 ? 2 : 1;
     final dockHeight = math.max(56.0, 33 + scaledLabelSize * 1.2 * labelLines);
+    final expandedSize = Size(dockMaxWidth, dockHeight);
+    const orbSize = Size.square(56);
+    final dockSize = widget.collapsed ? orbSize : expandedSize;
+    Widget panel(Size size, {Color? tint}) => AppleMaterialSurface(
+      key: ValueKey(size),
+      role: 'navigation-dock',
+      borderRadius: CoveRadius.full,
+      fillColor: panelFill,
+      opticalTint: tint,
+      borderColor: outline,
+      brightness: brightness,
+      elevated: true,
+      child: const SizedBox.expand(),
+    );
+
+    final orb = panel(orbSize);
+    final capsule = panel(
+      expandedSize,
+      tint: brightness == Brightness.dark
+          ? Color(onMedia ? 0x3316181D : 0x3B16181D)
+          : const Color(0x66FFFFFF),
+    );
+    final dockBackground = LayoutBuilder(
+      builder: (context, constraints) {
+        // 动画只裁剪胶囊，玻璃纹理仅在胶囊与圆球两种尺寸之间切换。
+        final visibleSize = constraints.biggest;
+        final size = visibleSize == orbSize ? orbSize : expandedSize;
+        return ClipRSuperellipse(
+          borderRadius: CoveRadius.full,
+          clipBehavior: visibleSize == size ? Clip.none : Clip.antiAlias,
+          child: OverflowBox(
+            alignment: Alignment.bottomLeft,
+            minWidth: size.width,
+            maxWidth: size.width,
+            minHeight: size.height,
+            maxHeight: size.height,
+            child: size == orbSize ? orb : capsule,
+          ),
+        );
+      },
+    );
 
     return Positioned(
       left: horizontalInset,
@@ -339,7 +377,7 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
           duration: reducedMotion
               ? Duration.zero
               : const Duration(milliseconds: 190),
-          curve: Curves.easeOutCubic,
+          curve: const Cubic(.18, .9, .28, 1),
           child: ExcludeSemantics(
             excluding: widget.hidden,
             child: ExcludeFocus(
@@ -353,237 +391,213 @@ class _AppleNavigationDockState extends State<AppleNavigationDock>
                       duration: reducedMotion
                           ? Duration.zero
                           : const Duration(milliseconds: 210),
-                      curve: Curves.easeOutCubic,
+                      curve: const Cubic(.18, .9, .28, 1),
                       left: 0,
                       bottom: 3,
-                      width: widget.collapsed ? 56 : dockMaxWidth,
-                      height: widget.collapsed ? 56 : dockHeight,
-                      child: AnimatedContainer(
-                        duration: reducedMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 210),
-                        curve: Curves.easeOutCubic,
-                        child: AppleMaterialSurface(
-                          role: 'navigation-dock',
-                          borderRadius: CoveRadius.full,
-                          fillColor: panelFill,
-                          borderColor: outline,
-                          brightness: brightness,
-                          elevated: true,
-                          child: RepaintBoundary(
-                            child: AnimatedSwitcher(
-                              duration: reducedMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 120),
-                              switchInCurve: Curves.easeOut,
-                              switchOutCurve: Curves.easeIn,
-                              child: widget.collapsed
-                                  ? _CollapsedEntry(
-                                      key: const ValueKey('collapsed-entry'),
-                                      icon: _icon(widget.index, ink, 24),
-                                      onExpand: widget.onExpand,
-                                    )
-                                  : LayoutBuilder(
-                                      key: const ValueKey(
-                                        'expanded-destinations',
-                                      ),
-                                      builder: (context, constraints) {
-                                        final itemWidth =
-                                            constraints.maxWidth /
-                                            _destinationCount;
-                                        final highlight =
-                                            _pressedVisualPosition ??
-                                            _visualIndex(widget.index)
-                                                .toDouble();
-                                        final lens = IgnorePointer(
-                                          child: AnimatedScale(
-                                            scale: _pressedIndex == null
-                                                ? 1
-                                                : 1.06,
-                                            duration: reducedMotion
-                                                ? Duration.zero
-                                                : const Duration(
-                                                    milliseconds: 90,
+                      width: dockSize.width,
+                      height: dockSize.height,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          dockBackground,
+                          RepaintBoundary(
+                            child: ClipRSuperellipse(
+                              borderRadius: CoveRadius.full,
+                              child: AnimatedSwitcher(
+                                duration: reducedMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 120),
+                                switchInCurve: Curves.easeOut,
+                                switchOutCurve: Curves.easeIn,
+                                child: widget.collapsed
+                                    ? _CollapsedEntry(
+                                        key: const ValueKey('collapsed-entry'),
+                                        icon: _icon(widget.index, ink, 24),
+                                        onExpand: widget.onExpand,
+                                      )
+                                    : LayoutBuilder(
+                                        key: const ValueKey(
+                                          'expanded-destinations',
+                                        ),
+                                        builder: (context, constraints) {
+                                          final itemWidth =
+                                              constraints.maxWidth /
+                                              _destinationCount;
+                                          final lens = IgnorePointer(
+                                            child: AnimatedScale(
+                                              scale: _pressedIndex == null
+                                                  ? 1
+                                                  : 1.06,
+                                              duration: reducedMotion
+                                                  ? Duration.zero
+                                                  : const Duration(
+                                                      milliseconds: 90,
+                                                    ),
+                                              child: DecoratedBox(
+                                                decoration: ShapeDecoration(
+                                                  color: Color.alphaBlend(
+                                                    ink.withValues(alpha: _pressedIndex == null ? 0 : .06),
+                                                    highlight,
                                                   ),
-                                            child: DecoratedBox(
-                                              decoration: ShapeDecoration(
-                                                color: useAndroidStyle
-                                                    ? Color.alphaBlend(
-                                                        ink.withValues(
-                                                          alpha:
-                                                              _pressedIndex ==
-                                                                  null
-                                                              ? 0
-                                                              : .08,
-                                                        ),
-                                                        androidHighlight,
-                                                      )
-                                                    : ink.withValues(
-                                                        alpha:
-                                                            _pressedIndex ==
-                                                                null
-                                                            ? .12
-                                                            : .18,
-                                                      ),
-                                                shape: StadiumBorder(
-                                                  side: glass
-                                                      ? BorderSide(
-                                                          color:
-                                                              androidHighlightBorder,
-                                                          width: 0.5,
-                                                        )
-                                                      : BorderSide.none,
+                                                  shape: const StadiumBorder(),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        );
-                                        return Listener(
-                                          behavior: HitTestBehavior.opaque,
-                                          onPointerDown: (event) =>
-                                              _pointerDown(
-                                                event,
-                                                constraints.biggest,
-                                              ),
-                                          onPointerMove: (event) =>
-                                              _pointerMove(
-                                                event,
-                                                constraints.biggest,
-                                              ),
-                                          onPointerUp: (event) => _pointerUp(
-                                            event,
-                                            constraints.biggest,
-                                          ),
-                                          onPointerCancel: _pointerCancel,
-                                          child: Stack(
-                                            fit: StackFit.expand,
-                                            children: [
-                                              if (useAndroidStyle)
-                                                AnimatedBuilder(
-                                                  animation: _lensPosition,
-                                                  child: lens,
-                                                  builder: (context, child) {
-                                                    final position = _lensPosition
-                                                        .value
-                                                        .clamp(
-                                                          0.0,
-                                                          (_destinationCount -
-                                                                  1)
-                                                              .toDouble(),
-                                                        );
-                                                    final speed = reducedMotion
-                                                        ? 0.0
-                                                        : (_lensPosition
-                                                                      .velocity
-                                                                      .abs() /
-                                                                  8)
-                                                              .clamp(0.0, 1.0);
-                                                    final center =
-                                                        (position + .5) *
-                                                        itemWidth;
-                                                    final maxWidth =
-                                                        math.min(
-                                                          center,
-                                                          constraints.maxWidth -
-                                                              center,
-                                                        ) *
-                                                        2;
-                                                    final stretch = math.min(
-                                                      1 + .1 * speed,
-                                                      math.max(
-                                                        1.0,
-                                                        maxWidth /
-                                                            (itemWidth - 4),
-                                                      ),
-                                                    );
-                                                    return Positioned(
-                                                      left:
-                                                          position * itemWidth +
-                                                          2,
-                                                      width: itemWidth - 4,
-                                                      top: 4,
-                                                      bottom: 4,
-                                                      child: Transform.scale(
-                                                        scaleX: stretch,
-                                                        scaleY: 1 - .03 * speed,
-                                                        child: child,
-                                                      ),
-                                                    );
-                                                  },
-                                                )
-                                              else
-                                                AnimatedPositioned(
-                                                  duration:
-                                                      reducedMotion ||
-                                                          _pressedVisualPosition !=
-                                                              null
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 190,
-                                                        ),
-                                                  curve: Curves.easeOutCubic,
-                                                  left:
-                                                      highlight * itemWidth + 2,
-                                                  width: itemWidth - 4,
-                                                  top: 4,
-                                                  bottom: 4,
-                                                  child: lens,
+                                          );
+                                          return Listener(
+                                            behavior: HitTestBehavior.opaque,
+                                            onPointerDown: (event) =>
+                                                _pointerDown(
+                                                  event,
+                                                  constraints.biggest,
                                                 ),
-                                              Row(
-                                                children: [
-                                                  for (
-                                                    var i = 0;
-                                                    i < _destinationCount;
-                                                    i++
+                                            onPointerMove: (event) =>
+                                                _pointerMove(
+                                                  event,
+                                                  constraints.biggest,
+                                                ),
+                                            onPointerUp: (event) => _pointerUp(
+                                              event,
+                                              constraints.biggest,
+                                            ),
+                                            onPointerCancel: _pointerCancel,
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                if (useAndroidStyle)
+                                                  AnimatedBuilder(
+                                                    animation: _lensPosition,
+                                                    child: lens,
+                                                    builder: (context, child) {
+                                                      final position = _lensPosition
+                                                          .value
+                                                          .clamp(
+                                                            0.0,
+                                                            (_destinationCount -
+                                                                    1)
+                                                                .toDouble(),
+                                                          );
+                                                      final speed = reducedMotion
+                                                          ? 0.0
+                                                          : (_lensPosition
+                                                                        .velocity
+                                                                        .abs() /
+                                                                    8)
+                                                                .clamp(0.0, 1.0);
+                                                      final center =
+                                                          (position + .5) *
+                                                          itemWidth;
+                                                      final maxWidth =
+                                                          math.min(
+                                                            center,
+                                                            constraints.maxWidth -
+                                                                center,
+                                                          ) *
+                                                          2;
+                                                      final stretch = math.min(
+                                                        1 + .1 * speed,
+                                                        math.max(
+                                                          1.0,
+                                                          maxWidth /
+                                                              (itemWidth - 4),
+                                                        ),
+                                                      );
+                                                      return Positioned(
+                                                        left:
+                                                            position * itemWidth +
+                                                            2,
+                                                        width: itemWidth - 4,
+                                                        top: 4,
+                                                        bottom: 4,
+                                                        child: Transform.scale(
+                                                          scaleX: stretch,
+                                                          scaleY: 1 - .03 * speed,
+                                                          child: child,
+                                                        ),
+                                                      );
+                                                    },
                                                   )
-                                                    Expanded(
-                                                      child: _Destination(
-                                                        icon: _icon(
-                                                          i,
-                                                          (useAndroidStyle ||
+                                                else
+                                                  ValueListenableBuilder<double?>(
+                                                    valueListenable:
+                                                        _pressedVisualPosition,
+                                                    child: lens,
+                                                    builder: (context, drag, child) {
+                                                      final position = drag ??
+                                                          _visualIndex(widget.index)
+                                                              .toDouble();
+                                                      return AnimatedPositioned(
+                                                        duration: reducedMotion ||
+                                                                drag != null
+                                                            ? Duration.zero
+                                                            : const Duration(
+                                                                milliseconds: 190,
+                                                              ),
+                                                        curve: const Cubic(.18, .9, .28, 1),
+                                                        left: position * itemWidth + 2,
+                                                        width: itemWidth - 4,
+                                                        top: 4,
+                                                        bottom: 4,
+                                                        child: child!,
+                                                      );
+                                                    },
+                                                  ),
+                                                Row(
+                                                  children: [
+                                                    for (
+                                                      var i = 0;
+                                                      i < _destinationCount;
+                                                      i++
+                                                    )
+                                                      Expanded(
+                                                        child: _Destination(
+                                                          icon: _icon(
+                                                            i,
+                                                            (useAndroidStyle ||
+                                                                        !glass) &&
+                                                                    i ==
+                                                                        widget
+                                                                            .index
+                                                                ? accent
+                                                                : ink,
+                                                            22,
+                                                          ),
+                                                          label:
+                                                              widget
+                                                                  .destinations?[i]
+                                                                  .label ??
+                                                              context.l10n.text(
+                                                                _destinations[i]
+                                                                    .$2,
+                                                              ),
+                                                          selected:
+                                                              i == widget.index,
+                                                          raised:
+                                                              i == _pressedIndex,
+                                                          labelLines: labelLines,
+                                                          ink:
+                                                              (useAndroidStyle ||
                                                                       !glass) &&
                                                                   i ==
-                                                                      widget
-                                                                          .index
+                                                                      widget.index
                                                               ? accent
                                                               : ink,
-                                                          22,
+                                                          mutedInk: mutedInk,
+                                                          onTap: () =>
+                                                              widget.onChanged(i),
                                                         ),
-                                                        label:
-                                                            widget
-                                                                .destinations?[i]
-                                                                .label ??
-                                                            context.l10n.text(
-                                                              _destinations[i]
-                                                                  .$2,
-                                                            ),
-                                                        selected:
-                                                            i == widget.index,
-                                                        raised:
-                                                            i == _pressedIndex,
-                                                        labelLines: labelLines,
-                                                        ink:
-                                                            (useAndroidStyle ||
-                                                                    !glass) &&
-                                                                i ==
-                                                                    widget.index
-                                                            ? accent
-                                                            : ink,
-                                                        mutedInk: mutedInk,
-                                                        onTap: () =>
-                                                            widget.onChanged(i),
                                                       ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                     Positioned(
@@ -665,7 +679,7 @@ class _DestinationState extends State<_Destination> {
             duration: reducedMotion
                 ? Duration.zero
                 : const Duration(milliseconds: 90),
-            curve: Curves.easeOutCubic,
+            curve: const Cubic(.18, .9, .28, 1),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
@@ -778,7 +792,7 @@ class _SearchOrbState extends State<_SearchOrb> {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 105),
-        curve: Curves.easeOutCubic,
+        curve: const Cubic(.18, .9, .28, 1),
         child: Semantics(
           button: true,
           label: context.l10n.text('搜索媒体'),

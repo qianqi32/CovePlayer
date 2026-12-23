@@ -15,10 +15,12 @@ import '../core/domain/video_audio_processing.dart';
 import 'anime4k_apply_failure.dart';
 import 'web_playback_policy.dart';
 import 'mpv_buffer_policy.dart';
+import 'bluray_stream_stub.dart' if (dart.library.io) 'bluray_stream_io.dart';
 import 'mpv_core_capabilities.dart';
 import 'mpv_anime4k_assets.dart';
 import 'mpv_native_options.dart';
 import 'mpv_network_policy.dart';
+import 'mpv_online_cache.dart';
 import 'mpv_tls_relay.dart';
 import 'player_engine.dart';
 import 'playback_video_state.dart';
@@ -839,6 +841,11 @@ class MpvVideo extends StatefulWidget {
   const MpvVideo({
     super.key,
     this.useTlsRelay = false,
+    this.isBlurayIso = false,
+    this.onDiscChapters,
+    this.streamingCacheScope,
+    this.onPreloadReuse,
+    this.streamingCacheLimit = 0,
     required this.source,
     required this.startPosition,
     required this.speed,
@@ -899,6 +906,11 @@ class MpvVideo extends StatefulWidget {
 
   final PlayerSource source;
   final bool useTlsRelay;
+  final bool isBlurayIso;
+  final ValueChanged<List<Duration>>? onDiscChapters;
+  final String? streamingCacheScope;
+  final VoidCallback? onPreloadReuse;
+  final int streamingCacheLimit;
   static const capabilities = PlayerCapabilities.mpv();
   final Duration startPosition;
   final double speed;
@@ -1005,6 +1017,7 @@ class _MpvVideoState extends State<MpvVideo> {
   var _reportedEnd = false;
   var _reportedOpenFailure = false;
   MpvTlsRelay? _tlsRelay;
+  BlurayStream? _disc;
   var _reportedFirstFrame = false;
   var _reportedSubtitleCue = false;
   var _trackEmissionGeneration = 0;
@@ -1152,7 +1165,7 @@ class _MpvVideoState extends State<MpvVideo> {
       configuration: PlayerConfiguration(
         logLevel: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
             ? MPVLogLevel.info
-            : MPVLogLevel.error,
+            : MPVLogLevel.warn,
         libass: _useNativeLibass,
         libassAndroidFont: _useNativeLibass
             ? SubtitlePlaybackPolicy.fallbackFontAsset
@@ -1342,21 +1355,9 @@ class _MpvVideoState extends State<MpvVideo> {
         _reportPrimaryMediaOpenFailure(MpvNetworkPolicy.tlsVerificationFailure);
         return;
       }
-      final proxyUri = widget.useTlsRelay
+      final proxyUri = widget.useTlsRelay || widget.isBlurayIso
           ? null
           : MpvNetworkPolicy.proxyFor(widget.source.url);
-      if (proxyUri != null) {
-        try {
-          await runMpvCommand(_player, [
-            'set',
-            'http-proxy',
-            proxyUri.toString(),
-          ], throwOnError: true);
-        } on Object {
-          widget.onError(MpvNetworkPolicy.proxyConfigurationFailure);
-          return;
-        }
-      }
       _musicSoundUpdate = _musicSoundUpdate.then((_) => _applyMusicSound());
       await _musicSoundUpdate;
       await _applyVideoAudioMode();
@@ -1373,12 +1374,51 @@ class _MpvVideoState extends State<MpvVideo> {
           ? webDecision.headers
           : MpvNetworkPolicy.requestHeadersFor(webDecision.headers);
       var mediaUrl = widget.source.url;
-      if (widget.useTlsRelay) {
-        final relay = MpvTlsRelay(mediaUrl, requestHeaders);
+      final scope = widget.streamingCacheScope;
+      final cache = scope != null && widget.streamingCacheLimit > 0
+          ? MpvOnlineCache(scope, widget.streamingCacheLimit, onReuse: widget.onPreloadReuse) : null;
+      String? discUrl;
+      if (widget.isBlurayIso) {
+        final disc = BlurayStream();
+        _disc = disc;
+        try {
+          discUrl = await disc.open(mediaUrl, requestHeaders);
+          if (_disposed) return;
+          if (disc.chapters.isNotEmpty) widget.onDiscChapters?.call(disc.chapters);
+          requestHeaders = MpvNetworkPolicy.requestHeadersFor(const {});
+        } on Object catch (error) {
+          await disc.dispose();
+          if (!_disposed) {
+            widget.onError(error is FormatException ? error.message : '无法读取蓝光原盘，请检查文件和分段读取权限');
+          }
+          return;
+        }
+      } else if (widget.useTlsRelay || cache != null) {
+        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache);
         _tlsRelay = relay;
-        mediaUrl = await relay.open();
+        try {
+          mediaUrl = await relay.open();
+          requestHeaders = MpvNetworkPolicy.requestHeadersFor(const {});
+        } on Object {
+          await relay.dispose();
+          _tlsRelay = null;
+          if (widget.useTlsRelay) rethrow;
+          MpvOnlineCache.status = 'Range 探测失败，已切回 MPV 直连';
+        }
         if (_disposed) return;
-        requestHeaders = MpvNetworkPolicy.requestHeadersFor(const {});
+      }
+      // 本机中继已由应用 HTTP 客户端执行代理策略，只有直接播放才配置 MPV 代理。
+      if (_tlsRelay == null && proxyUri != null) {
+        try {
+          await runMpvCommand(_player, [
+            'set',
+            'http-proxy',
+            proxyUri.toString(),
+          ], throwOnError: true);
+        } on Object {
+          widget.onError(MpvNetworkPolicy.proxyConfigurationFailure);
+          return;
+        }
       }
       final openStopwatch = Stopwatch()..start();
       RuntimeDiagnosticLog.instance.record(
@@ -1402,7 +1442,7 @@ class _MpvVideoState extends State<MpvVideo> {
       }
       final opening = _player.open(
         Media(
-          mediaUrl.toString(),
+          discUrl ?? mediaUrl.toString(),
           httpHeaders: requestHeaders,
           start: widget.startPosition,
         ),
@@ -1471,6 +1511,15 @@ class _MpvVideoState extends State<MpvVideo> {
     final level = log.level.trim().toLowerCase();
     final isError = level == 'error' || level == 'fatal';
     final isWarning = level == 'warn' || level == 'warning';
+    // media_kit 的错误流会漏掉 FFmpeg 的 HTTP 警告，只保留明确的状态码。
+    if ((isWarning || isError) &&
+        !_primaryMediaReady.isCompleted &&
+        !_reportedOpenFailure &&
+        log.prefix.startsWith('ffmpeg')) {
+      final status = MpvNetworkPolicy.httpFailureStatus(log.text);
+      if (status != null) _handlePlayerError('HTTP error $status');
+    }
+    if (isWarning && defaultTargetPlatform != TargetPlatform.windows) return;
     if (isError || isWarning) {
       debugPrint(
         '[CoveMpv] level=$level prefix=${CrashSanitizer.redact(log.prefix)} '
@@ -1488,6 +1537,25 @@ class _MpvVideoState extends State<MpvVideo> {
       verbose: !isError && !isWarning,
       fields: {'prefix': log.prefix, 'mpv_level': level, 'message': log.text},
     );
+    if ((isWarning || isError) && defaultTargetPlatform == TargetPlatform.windows) {
+      final message = log.text;
+      final failure = switch (message) {
+        _ when message.contains("Dolby Vision EL: 'dovi_split' BSF not available") =>
+          '内核缺少增强层拆分器',
+        _ when message.contains('Failed to set up enhancement-layer decoder') =>
+          '增强层解码器初始化失败',
+        _ when message.contains('Failed to set up enhancement-layer pairing') =>
+          '增强层配对失败',
+        _ when message.contains('Failed setting up enhancement layer') ||
+            message.contains('Failed sampling enhancement layer') =>
+          '增强层渲染失败，已回落至基础层',
+        _ => null,
+      };
+      if (failure != null && _enhancementStatus != failure) {
+        _enhancementStatus = failure;
+        _emitSnapshot();
+      }
+    }
     _recordMpvTransportIssue(log.text);
     if (isError && !_primaryMediaReady.isCompleted && !_reportedOpenFailure) {
       final prefix = log.prefix.trim().toLowerCase();
@@ -1558,21 +1626,39 @@ class _MpvVideoState extends State<MpvVideo> {
 
   Future<void> _observeFirstFrame() async {
     try {
+      final elapsed = Stopwatch()..start();
       await _videoController.waitUntilFirstFrameRendered.timeout(
         _firstFrameTimeout,
       );
-      if (_disposed) return;
+      // Android 的 MediaKit 在尺寸就绪时完成 Future，此时可能仍在使用空输出。
+      if (defaultTargetPlatform == TargetPlatform.android && !widget.isMusic) {
+        final native = _player.platform as NativePlayer;
+        while (!_disposed && !_reportedOpenFailure) {
+          if (elapsed.elapsed >= _firstFrameTimeout) {
+            throw TimeoutException('MPV video output');
+          }
+          final output = await native.getProperty('current-vo');
+          if (_disposed || _reportedOpenFailure) return;
+          if (output.isNotEmpty && output != 'null') {
+            final frame = await native.getProperty('video-frame-info/interlaced');
+            if (frame == 'yes' || frame == 'no') break;
+          }
+          await Future<void>.delayed(
+            Duration(milliseconds: elapsed.elapsedMilliseconds < 1000 ? 40 : 150),
+          );
+        }
+      }
+      if (_disposed || _reportedOpenFailure) return;
       if (!_reportedFirstFrame) {
         _reportedFirstFrame = true;
         widget.onFirstFrame();
       }
-      if (defaultTargetPlatform != TargetPlatform.windows) return;
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_rendered',
         level: RuntimeDiagnosticLevel.info,
       );
     } on TimeoutException {
-      if (_disposed) return;
+      if (_disposed || _reportedOpenFailure) return;
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_timeout',
         level: RuntimeDiagnosticLevel.warning,
@@ -1588,15 +1674,21 @@ class _MpvVideoState extends State<MpvVideo> {
     }
   }
 
+  String? _renderPath;
+  String? _videoFormat;
+  double? _containerFps;
+  String? _enhancementStatus;
+  int? _dvProfile;
+
   Future<void> _recordWindowsRenderState({
     required String event,
     required RuntimeDiagnosticLevel level,
   }) async {
     final nativePlayer = _player.platform;
     if (nativePlayer is! NativePlayer) return;
-    Future<String?> property(String name) async {
+    Future<String?> property(String name, {bool osd = false}) async {
       try {
-        final value = await nativePlayer.getProperty(name);
+        final value = await nativePlayer.getProperty(name, osd: osd);
         return value.trim().isEmpty ? null : value;
       } catch (_) {
         return null;
@@ -1607,8 +1699,43 @@ class _MpvVideoState extends State<MpvVideo> {
       property('current-vo'),
       property('hwdec-current'),
       property('video-format'),
+      property('video-params/gamma'),
+      property('video-out-params/gamma'),
+      property('video-params/pixelformat'),
+      property('container-fps'),
     ]);
     if (_disposed) return;
+    final fps = double.tryParse(values.last ?? '');
+    if (fps != null && fps.isFinite && fps > 0) _containerFps = fps;
+    final path = <String>[];
+    const names = ['vo', 'hwdec', 'format', 'gamma', 'out-gamma', 'pix'];
+    for (var i = 0; i < names.length; i++) {
+      final value = values[i];
+      if (value == 'null') continue;
+      if (value != null && RegExp(r'^[a-zA-Z0-9_.+-]{1,32}$').hasMatch(value)) {
+        if (names[i] == 'format') _videoFormat = value;
+        path.add('${names[i]}=$value');
+      }
+    }
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      _dvProfile = int.tryParse(
+        await property('current-tracks/video/dolby-vision-profile') ?? '',
+      );
+      if (_disposed) return;
+      // P7 也可能是 MEL。只报告实际渲染阶段或内核明确返回的失败。
+      if (values[0] == 'gpu-next' &&
+          (_dvProfile == 7 || widget.dolbyVisionFixEnabled)) {
+        final passes = await property('vo-passes', osd: true);
+        if (_disposed) return;
+        if (passes?.contains('enhancement layer') == true) {
+          _enhancementStatus ??= '已观察到增强层渲染阶段';
+        }
+      } else if (_dvProfile == 7 && values[0] != null && values[0] != 'gpu-next') {
+        _enhancementStatus ??= '当前输出未使用 gpu-next';
+      }
+    }
+    _renderPath = path.isEmpty ? null : path.join(' ');
+    _emitSnapshot();
     RuntimeDiagnosticLog.instance.record(
       level: level,
       category: RuntimeDiagnosticCategory.playback,
@@ -1722,6 +1849,7 @@ class _MpvVideoState extends State<MpvVideo> {
     if (_primaryMediaReady.isCompleted) return;
     _pendingPrimaryMediaErrors.clear();
     _primaryMediaReady.complete();
+    _emitTracks();
   }
 
   void _markPrimaryMediaReadyIfAvailable() {
@@ -2030,11 +2158,14 @@ class _MpvVideoState extends State<MpvVideo> {
         buffering: state.buffering,
         volume: state.volume,
         mediaReady: _primaryMediaReady.isCompleted,
-        videoCodec: video.codec,
+        videoCodec: video.codec ?? _videoFormat,
         audioCodec: audio.codec,
         videoWidth: videoParams.w ?? video.w,
         videoHeight: videoParams.h ?? video.h,
-        videoFrameRate: video.fps,
+        videoFrameRate: video.fps ?? _containerFps,
+        renderPath: _renderPath,
+        dvProfile: _dvProfile,
+        enhancementStatus: _enhancementStatus,
         videoDecoder: video.decoder,
         audioDecoder: audio.decoder,
         audioSampleRate: audioParams.sampleRate ?? audio.samplerate,
@@ -2044,6 +2175,8 @@ class _MpvVideoState extends State<MpvVideo> {
   }
 
   void _emitTracks() {
+    // 主媒体就绪前，待加载的外挂字幕也会出现在列表中，此时 sub-add 会失败。
+    if (_disposed || !_primaryMediaReady.isCompleted) return;
     final generation = ++_trackEmissionGeneration;
     unawaited(_emitTracksWithNativeSelection(generation));
   }
@@ -2137,6 +2270,7 @@ class _MpvVideoState extends State<MpvVideo> {
   void dispose() {
     _disposed = true;
     unawaited(_tlsRelay?.dispose());
+    unawaited(_disc?.dispose());
     if (!_primaryMediaReady.isCompleted) _primaryMediaReady.complete();
     final subscriptions = List<StreamSubscription<dynamic>>.of(_subscriptions);
     _subscriptions.clear();

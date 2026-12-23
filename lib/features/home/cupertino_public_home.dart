@@ -452,7 +452,11 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
         immersivePhone: immersivePhone,
         onOpen: () => _openFeatured(active, heroContext),
         title: Builder(
-          builder: (context) => Text(
+          builder: (context) => TmdbHeroTitle(
+            item: active,
+            preferences: widget.preferences,
+            load: _client.discoveryDetail,
+            fallback: Text(
             active.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -461,7 +465,7 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
               context,
               appleHomeHeroForegroundBackground(context, background),
             ),
-          ),
+          )),
         ),
         metadata: AppleHeroMetadata(
           background: background,

@@ -14,7 +14,6 @@ import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
-import '../../app/device_capabilities.dart';
 import '../../core/trakt/trakt_service.dart';
 import 'cupertino_home_components.dart';
 import 'service_application_settings.dart';
@@ -34,7 +33,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   String? _error;
   int _pollGeneration = 0;
 
-  bool get _usesDeviceCode => kIsWeb || DeviceCapabilities.isTelevision;
+  bool get _usesDeviceCode => kIsWeb;
 
   @override
   void initState() {

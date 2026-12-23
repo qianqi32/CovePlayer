@@ -1,21 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../core/storage/app_preferences.dart';
-import 'device_capabilities.dart';
 
 abstract final class DeviceLayout {
-  static bool isTv(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    return DeviceCapabilities.isTelevision ||
-        (mediaQuery.size.shortestSide >= 720 &&
-            mediaQuery.navigationMode == NavigationMode.directional);
-  }
-
   static bool useSidebar(
     BuildContext context, [
     AppNavigationMode navigationMode = AppNavigationMode.automatic,
   ]) {
-    if (isTv(context)) return true;
     final supportsSidebar = isWideLayout(context);
     return switch (navigationMode) {
       AppNavigationMode.automatic => supportsSidebar,
@@ -30,7 +21,7 @@ abstract final class DeviceLayout {
 
   /// Wide content stays useful even when navigation is intentionally bottom-aligned.
   static bool isWideLayout(BuildContext context) =>
-      isTv(context) || MediaQuery.sizeOf(context).width >= 960;
+      MediaQuery.sizeOf(context).width >= 960;
 
   static int serverGridColumns(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;

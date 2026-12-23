@@ -28,12 +28,10 @@ const _materialLandscapeDetailMinWidth = 720.0;
 bool _isAndroidMaterialDetail(BuildContext context) =>
     !kIsWeb &&
     defaultTargetPlatform == TargetPlatform.android &&
-    !DeviceLayout.isTv(context) &&
     CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3;
 
 bool _isMaterialLandscapeDetailLayout(BuildContext context) {
-  if (CoveDesignSystemScope.of(context) != CoveInterfaceStyle.material3 ||
-      DeviceLayout.isTv(context)) {
+  if (CoveDesignSystemScope.of(context) != CoveInterfaceStyle.material3) {
     return false;
   }
   final size = MediaQuery.sizeOf(context);
@@ -551,7 +549,6 @@ class _DetailContentState extends State<_DetailContent> {
   void _acceptCupertinoArtwork(
     String key,
     ImageProvider provider, {
-    required CupertinoBackgroundStyle backgroundStyle,
     required Color baseColor,
     required Brightness brightness,
   }) {
@@ -566,10 +563,7 @@ class _DetailContentState extends State<_DetailContent> {
         _cupertinoArtworkGeneration++;
       });
     }
-    // Artwork preference uses the image itself; default & dynamicColor extract
-    // a rich poster tone for cinema immersion or page background.
-    if (backgroundStyle == CupertinoBackgroundStyle.artwork ||
-        _artworkColorRequested) {
+    if (_artworkColorRequested) {
       return;
     }
     _artworkColorRequested = true;
@@ -741,13 +735,21 @@ class _DetailContentState extends State<_DetailContent> {
       _cinemaSurfaceColor = null;
     }
     final androidMaterialDetail = _isAndroidMaterialDetail(context);
+    final logoDetail = resolvedDetail?.type == 'Episode' &&
+            contextDetail?.isSeries == true &&
+            contextDetail?.logoImageTag?.trim().isNotEmpty == true
+        ? contextDetail
+        : resolvedDetail;
+    final logoOnly = androidMaterialDetail &&
+        logoDetail?.logoImageTag?.trim().isNotEmpty == true &&
+        CoveCupertinoGeneralScope.maybeOf(context)?.detailTitleStyle ==
+            DetailTitleStyle.logoOnly;
     final backgroundColor = androidMaterialDetail
         ? theme.colorScheme.surface
         : _artworkSurfaceColor ?? theme.colorScheme.surface;
     final detailBody = Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: DeviceLayout.isTv(context) ? 1360 : double.infinity,
+        constraints: const BoxConstraints(
           minHeight: 280,
         ),
         child: switch (state) {
@@ -759,6 +761,7 @@ class _DetailContentState extends State<_DetailContent> {
           _DetailLoadState.ready => _DetailBody(
             server: server,
             detail: detail!,
+            logoOnly: logoOnly,
             isStartingPlayback: isStartingPlayback,
             isResumeHidden: isResumeHidden,
             hierarchy: hierarchy,
@@ -874,9 +877,7 @@ class _DetailContentState extends State<_DetailContent> {
             slivers: [
               SliverLayoutBuilder(
                 builder: (context, constraints) {
-                  final expandedHeight = DeviceLayout.isTv(context)
-                      ? 460.0
-                      : materialLandscapeLayout
+                  final expandedHeight = materialLandscapeLayout
                       ? materialLandscapeHeroHeight
                       : DeviceLayout.isWideLayout(context)
                       ? 360.0
@@ -930,15 +931,7 @@ class _DetailContentState extends State<_DetailContent> {
                                   server: server,
                                   detail: resolvedDetail,
                                   showLogo: androidMaterialDetail,
-                                  logoDetail:
-                                      resolvedDetail.type == 'Episode' &&
-                                          contextDetail?.isSeries == true &&
-                                          contextDetail?.logoImageTag
-                                                  ?.trim()
-                                                  .isNotEmpty ==
-                                              true
-                                      ? contextDetail
-                                      : resolvedDetail,
+                                  logoDetail: logoDetail,
                                   backgroundColor: backgroundColor,
                                   artworkTint: androidMaterialDetail
                                       ? _artworkSurfaceColor
@@ -977,10 +970,7 @@ class _DetailContentState extends State<_DetailContent> {
                 sliver: SliverToBoxAdapter(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: DeviceLayout.isTv(context)
-                            ? 1360
-                            : double.infinity,
+                      constraints: const BoxConstraints(
                         minHeight: 280,
                       ),
                       child: detailBody,
@@ -1055,15 +1045,21 @@ class _DetailContentState extends State<_DetailContent> {
     final backgroundStyle =
         preferences?.cupertinoBackgroundStyle ??
         CupertinoBackgroundStyle.defaultColor;
-    final useCinemaImmersion =
-        backgroundStyle == CupertinoBackgroundStyle.defaultColor ||
-        backgroundStyle == CupertinoBackgroundStyle.dynamicColor;
+    final useCinemaImmersion = Theme.of(context).brightness == Brightness.dark &&
+        backgroundStyle != CupertinoBackgroundStyle.artwork;
     final outerBaseColor = CoveCupertinoColors.baseBackground(context);
     final outerBrightness = Theme.of(context).brightness;
     final imageQuality = AppDisplayLayoutScope.imageQualityOf(context);
-    final requests = heroIdentityItem == null
-        ? const <MediaImageRequest>[]
-        : _cupertinoDetailHeroRequests(server, heroIdentityItem, imageQuality);
+    final requests = <MediaImageRequest>[
+      if (preferences?.episodeStillBackground == true &&
+          presentedItem?.type == 'Episode' &&
+          presentedItem?.primaryImageTag?.trim().isNotEmpty == true)
+        MediaImageRequest.primary(
+          server, presentedItem!, role: MediaImageRole.detailHero, quality: imageQuality,
+        ),
+      if (heroIdentityItem != null)
+        ..._cupertinoDetailHeroRequests(server, heroIdentityItem, imageQuality),
+    ];
     final colorKey = heroIdentityItem == null
         ? null
         : [
@@ -1092,9 +1088,7 @@ class _DetailContentState extends State<_DetailContent> {
     );
     final background = useCinemaImmersion
         ? targetCinemaColor
-        : (backgroundStyle == CupertinoBackgroundStyle.dynamicColor
-              ? _artworkSurfaceColor ?? outerBaseColor
-              : outerBaseColor);
+        : _artworkSurfaceColor ?? outerBaseColor;
 
     final topInset = MediaQuery.paddingOf(context).top;
     final size = MediaQuery.sizeOf(context);
@@ -1210,10 +1204,7 @@ class _DetailContentState extends State<_DetailContent> {
                             ? SizedBox(
                                 height: heroHeight,
                                 child: state == _DetailLoadState.loading
-                                    ? const Center(
-                                        child:
-                                            cupertino.CupertinoActivityIndicator(),
-                                      )
+                                    ? const CoveShimmer(child: ColoredBox(color: Color(0x30787880)))
                                     : const SizedBox.shrink(),
                               )
                             : Stack(
@@ -1231,7 +1222,6 @@ class _DetailContentState extends State<_DetailContent> {
                                           _acceptCupertinoArtwork(
                                             colorKey!,
                                             provider,
-                                            backgroundStyle: backgroundStyle,
                                             baseColor: outerBaseColor,
                                             brightness: outerBrightness,
                                           ),
@@ -1251,6 +1241,9 @@ class _DetailContentState extends State<_DetailContent> {
                                       child: _cupertinoDetailIdentity(
                                         innerContext,
                                         heroIdentityItem,
+                                        ratingBadges: stageDetail == null
+                                            ? const []
+                                            : _buildDetailRatingBadges(stageDetail),
                                         activeItem:
                                             _cupertinoSelectedEpisodeDetail ??
                                             _cupertinoSelectedEpisode ??
@@ -1321,70 +1314,53 @@ class _DetailContentState extends State<_DetailContent> {
                 ),
                 Positioned(
                   left: 14,
-                  top: topInset + 8,
-                  child: _cupertinoNavigationAction(
-                    innerContext,
-                    icon: cupertino.CupertinoIcons.back,
-                    label: innerContext.l10n.text('返回'),
-                    onMedia: useCinemaImmersion || heroInStatusBar,
-                    onPressed: () => Navigator.maybePop(innerContext),
-                  ),
-                ),
-                Positioned(
                   right: 14,
                   top: topInset + 8,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (hasSearchButton) ...[
+                  child: GlassBackdropGroup(
+                    child: Row(
+                      children: [
                         _cupertinoNavigationAction(
                           innerContext,
-                          icon: cupertino.CupertinoIcons.search,
-                          label: innerContext.l10n.text(
-                            canQuickSearchEpisodes ? '搜索分集' : '查找同名资源',
+                          icon: cupertino.CupertinoIcons.back,
+                          label: innerContext.l10n.text('返回'),
+                          onMedia: useCinemaImmersion || heroInStatusBar,
+                          onPressed: () => Navigator.maybePop(innerContext),
+                        ),
+                        const Spacer(),
+                        if (hasSearchButton) ...[
+                          _cupertinoNavigationAction(
+                            innerContext,
+                            icon: cupertino.CupertinoIcons.search,
+                            label: innerContext.l10n.text(
+                              canQuickSearchEpisodes ? '搜索分集' : '查找同名资源',
+                            ),
+                            onMedia: useCinemaImmersion || heroInStatusBar,
+                            onPressed: () {
+                              if (canQuickSearchEpisodes &&
+                                  resolvedContext != null) {
+                                unawaited(
+                                  _showCupertinoEpisodeQuickSearch(
+                                    innerContext,
+                                    resolvedContext,
+                                  ),
+                                );
+                              } else if (activePlaybackDetail != null &&
+                                  onOpenCupertinoSources != null) {
+                                unawaited(
+                                  onOpenCupertinoSources!(activePlaybackDetail),
+                                );
+                              }
+                            },
                           ),
-                          onMedia: useCinemaImmersion || heroInStatusBar,
-                          onPressed: () {
-                            if (canQuickSearchEpisodes &&
-                                resolvedContext != null) {
-                              unawaited(
-                                _showCupertinoEpisodeQuickSearch(
-                                  innerContext,
-                                  resolvedContext,
-                                ),
-                              );
-                            } else if (activePlaybackDetail != null &&
-                                onOpenCupertinoSources != null) {
-                              unawaited(
-                                onOpenCupertinoSources!(activePlaybackDetail),
-                              );
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      CoveCupertinoMenuAnchor(
-                        enabled: CoveCupertinoLayout.usesAndroidStyle(
-                          innerContext,
-                        ),
-                        onPointerOpen: detailMenuItems.isEmpty
-                            ? null
-                            : (anchorContext) => unawaited(
-                                _showCupertinoDetailMenu(
-                                  anchorContext,
-                                  detailMenuItems,
-                                  downloadAction,
-                                  menuSource,
-                                ),
-                              ),
-                        builder: (anchorContext) => _cupertinoNavigationAction(
-                          innerContext,
-                          icon: cupertino.CupertinoIcons.ellipsis,
-                          label: innerContext.l10n.text('更多操作'),
-                          onMedia: useCinemaImmersion || heroInStatusBar,
-                          onPressed: detailMenuItems.isEmpty
+                          const SizedBox(width: 8),
+                        ],
+                        CoveCupertinoMenuAnchor(
+                          enabled: CoveCupertinoLayout.usesAndroidStyle(
+                            innerContext,
+                          ),
+                          onPointerOpen: detailMenuItems.isEmpty
                               ? null
-                              : () => unawaited(
+                              : (anchorContext) => unawaited(
                                   _showCupertinoDetailMenu(
                                     anchorContext,
                                     detailMenuItems,
@@ -1392,9 +1368,25 @@ class _DetailContentState extends State<_DetailContent> {
                                     menuSource,
                                   ),
                                 ),
+                          builder: (anchorContext) => _cupertinoNavigationAction(
+                            innerContext,
+                            icon: cupertino.CupertinoIcons.ellipsis,
+                            label: innerContext.l10n.text('更多操作'),
+                            onMedia: useCinemaImmersion || heroInStatusBar,
+                            onPressed: detailMenuItems.isEmpty
+                                ? null
+                                : () => unawaited(
+                                    _showCupertinoDetailMenu(
+                                      anchorContext,
+                                      detailMenuItems,
+                                      downloadAction,
+                                      menuSource,
+                                    ),
+                                  ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -1475,7 +1467,6 @@ class _DetailContentState extends State<_DetailContent> {
                 (detail.type == 'Episode' ? detail : playableItem),
           )
         : null;
-    final ratingBadges = _buildDetailRatingBadges(stageDetail);
 
     final VoidCallback? playbackAction = _cupertinoSelectedEpisodeDetail != null
         ? () => unawaited(
@@ -1536,10 +1527,6 @@ class _DetailContentState extends State<_DetailContent> {
             ),
           ),
         ],
-        if (ratingBadges.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          CupertinoDetailRatingsRow(badges: ratingBadges),
-        ],
         if (isSeriesStage) ...[
           const SizedBox(height: 24),
           _cupertinoEpisodeSection(context, contextDetail),
@@ -1550,12 +1537,7 @@ class _DetailContentState extends State<_DetailContent> {
               future: hierarchy,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: cupertino.CupertinoActivityIndicator(),
-                    ),
-                  );
+                  return const CupertinoEpisodeSkeleton(includeHeader: true);
                 }
                 if (snapshot.hasError) {
                   return CoveCupertinoStatus(
@@ -1813,21 +1795,13 @@ class _DetailContentState extends State<_DetailContent> {
     final foreground = onMedia
         ? cupertino.CupertinoColors.white
         : cupertino.CupertinoColors.label.resolveFrom(context);
-    final circle = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: onMedia
-            ? const Color(0x45000000)
-            : foreground.withValues(alpha: .07),
-        border: Border.all(
-          color: onMedia
-              ? const Color(0x24FFFFFF)
-              : foreground.withValues(alpha: .08),
-          width: 0.6,
-        ),
-      ),
+    return CoveCupertinoFloatingSurface(
+      shape: BoxShape.circle,
+      style: onMedia
+          ? CoveCupertinoFloatingSurfaceStyle.onMedia
+          : CoveCupertinoFloatingSurfaceStyle.neutral,
       child: SizedBox.square(
-        dimension: 42,
+        dimension: CoveCupertinoTokens.controlSize,
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
@@ -1843,18 +1817,12 @@ class _DetailContentState extends State<_DetailContent> {
         ),
       ),
     );
-    if (!onMedia || MediaQuery.disableAnimationsOf(context)) return circle;
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: circle,
-      ),
-    );
   }
 
   Widget _cupertinoDetailIdentity(
     BuildContext context,
     MediaItem detail, {
+    required List<CupertinoDetailRatingBadge> ratingBadges,
     MediaItem? activeItem,
     String? fallbackTitle,
     bool showTitleWhileLogoLoads = false,
@@ -1862,7 +1830,10 @@ class _DetailContentState extends State<_DetailContent> {
     final imageServer = detail.imageBaseUrl == null
         ? server
         : server.copyWith(url: detail.imageBaseUrl);
-    final logo = detail.logoImageTag == null
+    final style = CoveCupertinoGeneralScope.maybeOf(context)?.detailTitleStyle;
+    final both = style == DetailTitleStyle.textAndLogo;
+    final logo = style == DetailTitleStyle.textOnly ||
+            detail.logoImageTag?.trim().isNotEmpty != true
         ? null
         : MediaImageRequest.logo(
             imageServer,
@@ -1897,10 +1868,14 @@ class _DetailContentState extends State<_DetailContent> {
     return CupertinoDetailIdentity(
       key: _cupertinoScrollController.identityKey,
       title: displayTitle,
+      ratingBadges: ratingBadges,
       titleStyle: titleStyle,
       metadataStyle: CoveTextStyle.footnote
           .of(context, emphasized: true)
-          .copyWith(color: foreground.withValues(alpha: 0.92)),
+          .copyWith(
+            color: foreground.withValues(alpha: .92),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
       genreStyle: CoveTextStyle.footnote
           .of(context, emphasized: true)
           .copyWith(color: secondaryText),
@@ -1911,9 +1886,10 @@ class _DetailContentState extends State<_DetailContent> {
       genres: detail.genres.where((genre) => genre.trim().isNotEmpty).toList(),
       titleWidget: logo == null
           ? title()
-          : Semantics(
-              header: true,
-              label: displayTitle,
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+            Semantics(
+              header: !both,
+              label: both ? null : displayTitle,
               child: ExcludeSemantics(
                 child: SizedBox(
                   height: 86,
@@ -1927,49 +1903,18 @@ class _DetailContentState extends State<_DetailContent> {
                     alignment: Alignment.center,
                     fadeInDuration: const Duration(milliseconds: 140),
                     fadeOutDuration: Duration.zero,
-                    placeholder: (context, url) => showTitleWhileLogoLoads
+                    placeholder: (context, url) => !both && showTitleWhileLogoLoads
                         ? Center(child: title())
                         : const SizedBox.shrink(),
                     errorWidget: (context, url, error) =>
-                        Center(child: title()),
+                        both ? const SizedBox.shrink() : Center(child: title()),
                   ),
                 ),
               ),
             ),
+            if (both) title(),
+          ]),
     );
-  }
-
-  static String? _compactResolutionLabel(PlaybackMediaSource? source) {
-    final width = source?.width ?? 0;
-    final height = source?.height ?? 0;
-    if (width <= 0 && height <= 0) return null;
-    if (width >= 7600 || height >= 4300) return '8K';
-    if (width >= 3800 || height >= 2100) return '4K';
-    if (width >= 2500 || height >= 1400) return '2K';
-    if (width >= 1900 || height >= 1000) return '1080P';
-    if (width >= 1200 || height >= 700) return '720P';
-    return '${height}P';
-  }
-
-  static CupertinoDetailTechBadge? _compactRangeBadge(
-    PlaybackMediaSource? source,
-  ) {
-    final raw = source?.videoRange?.trim();
-    if (raw == null || raw.isEmpty) return null;
-    final lower = raw.toLowerCase();
-    if (lower.contains('dolby') || lower.contains('dovi')) {
-      return const CupertinoDetailTechBadge(label: 'DoVi', highlighted: true);
-    }
-    if (lower.contains('hdr10+') || lower.contains('hdr10plus')) {
-      return const CupertinoDetailTechBadge(label: 'HDR10+', highlighted: true);
-    }
-    if (lower.contains('hlg')) {
-      return const CupertinoDetailTechBadge(label: 'HLG', highlighted: true);
-    }
-    if (lower.contains('hdr')) {
-      return const CupertinoDetailTechBadge(label: 'HDR', highlighted: true);
-    }
-    return CupertinoDetailTechBadge(label: raw.toUpperCase());
   }
 
   static String _compactFpsLabel(double fps) {
@@ -2344,7 +2289,7 @@ class _DetailContentState extends State<_DetailContent> {
         .firstOrNull;
     final request = _cupertinoSeasonEpisodes;
     if (selectedSeason == null || request == null) {
-      return const CoveCupertinoStatus(message: '正在加载分集');
+      return const CupertinoEpisodeSkeleton(includeHeader: true);
     }
     return FutureBuilder<List<MediaItem>>(
       future: request,
@@ -2477,9 +2422,8 @@ class _DetailContentState extends State<_DetailContent> {
     final backgroundStyle =
         preferences?.cupertinoBackgroundStyle ??
         CupertinoBackgroundStyle.defaultColor;
-    final useCinemaImmersion =
-        backgroundStyle == CupertinoBackgroundStyle.defaultColor ||
-        backgroundStyle == CupertinoBackgroundStyle.dynamicColor;
+    final useCinemaImmersion = Theme.of(context).brightness == Brightness.dark &&
+        backgroundStyle != CupertinoBackgroundStyle.artwork;
     final cinemaBg = _cupertinoCinemaBackground(context, backgroundStyle);
     final capturedTheme = Theme.of(context);
     final capturedCupertinoTheme = cupertino.CupertinoTheme.of(context);
@@ -3056,38 +3000,48 @@ class _DetailContentState extends State<_DetailContent> {
         if (totalCount > 0)
           SizedBox(
             height: sourceCardHeight,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: totalCount,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final card = cards[index];
-                final source = card.source;
-                final isCurrentServer = card.isCurrentServer;
-                final otherSource = card.otherSource;
-                return SizedBox(
-                  width: (MediaQuery.sizeOf(context).width * .46)
-                      .clamp(172.0, 236.0) * textScale,
-                  child: _cupertinoSourceCard(
-                    context,
-                    source,
-                    sourceServer: otherSource?.server,
-                    isBest: bestIndex == index,
-                    selected: card.selected,
-                    onPressed: isCurrentServer
-                        ? onSelectVersion == null
-                              ? null
-                              : () => onSelectVersion!(source)
-                        : () => unawaited(
-                            onSelectOtherSource(
-                              _OtherPlaybackSourceSelection(
-                                entry: otherSource!,
-                                mediaSource: source,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 12.0;
+                final width = constraints.maxWidth;
+                final columns = ((width + gap) / (154 * textScale + gap))
+                    .floor()
+                    .clamp(1, totalCount);
+                final cardWidth = ((width + gap) / columns - gap)
+                    .clamp(0.0, 236.0 * textScale);
+                return ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: totalCount,
+                  separatorBuilder: (_, _) => const SizedBox(width: gap),
+                  itemBuilder: (context, index) {
+                    final card = cards[index];
+                    final source = card.source;
+                    final isCurrentServer = card.isCurrentServer;
+                    final otherSource = card.otherSource;
+                    return SizedBox(
+                      width: cardWidth,
+                      child: _cupertinoSourceCard(
+                        context,
+                        source,
+                        sourceServer: otherSource?.server,
+                        isBest: bestIndex == index,
+                        selected: card.selected,
+                        onPressed: isCurrentServer
+                            ? onSelectVersion == null
+                                  ? null
+                                  : () => onSelectVersion!(source)
+                            : () => unawaited(
+                                onSelectOtherSource(
+                                  _OtherPlaybackSourceSelection(
+                                    entry: otherSource!,
+                                    mediaSource: source,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                  ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -3129,26 +3083,11 @@ class _DetailContentState extends State<_DetailContent> {
     final primaryText = CoveCupertinoColors.primaryText(context);
     final secondaryText = CoveCupertinoColors.secondaryText(context);
 
-    final resTag = _compactResolutionLabel(source);
-    final rangeBadge = _compactRangeBadge(source);
-    final codecTag = source.videoCodec?.trim().isNotEmpty == true
-        ? source.videoCodec!.trim().toUpperCase()
-        : null;
-    final containerTag = source.container?.trim().isNotEmpty == true
-        ? source.container!.trim().toUpperCase()
-        : null;
-    final audioCodec =
-        source.audioTracks.firstOrNull?.codec?.trim().isNotEmpty == true
-        ? source.audioTracks.first.codec!.trim().toUpperCase()
-        : null;
-
-    final microTags = <String>[
-      ?resTag,
-      if (rangeBadge != null) rangeBadge.label,
-      ?codecTag,
-      ?audioCodec,
-      if (audioCodec == null && containerTag != null) containerTag,
-    ];
+    final microTags = source.specificationLabels;
+    if (source.audioTracks.firstOrNull?.codec?.trim().isNotEmpty != true &&
+        source.container?.trim().isNotEmpty == true) {
+      microTags.add(source.container!.trim().toUpperCase());
+    }
 
     final sizeLabel = (source.sizeBytes ?? 0) > 0
         ? _mediaSourceSizeLabel(source.sizeBytes!)
@@ -3241,25 +3180,18 @@ class _DetailContentState extends State<_DetailContent> {
               ],
             ),
             const SizedBox(height: 9),
-            if (microTags.isNotEmpty || fpsLabel != null)
+            if (microTags.isNotEmpty || source.label.trim().isNotEmpty || fpsLabel != null)
               Text(
-                [...microTags, ?fpsLabel].join(' · '),
+                [
+                  if (microTags.isEmpty && source.label.trim().isNotEmpty)
+                    source.label.trim(),
+                  ...microTags,
+                  ?fpsLabel,
+                ].join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: CoveTextStyle.caption2.of(context).copyWith(color: primaryText),
               ),
-            if (source.label.trim().isNotEmpty) ...[
-              const SizedBox(height: 5),
-              Text(
-                source.label.trim(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: secondaryText,
-                ),
-              ),
-            ],
             if (!compact) const Spacer(),
             if (compact) const SizedBox(height: 8),
             if (sizeLabel != null || bitrateLabel != null)
@@ -3313,6 +3245,7 @@ class _DetailContentState extends State<_DetailContent> {
     );
     return Semantics(
       selected: selected,
+      label: microTags.isNotEmpty ? source.label : null,
       child: Padding(
         padding: EdgeInsets.only(bottom: compact ? 10 : 0),
         child: cupertino.CupertinoButton(
@@ -3487,7 +3420,7 @@ class _DetailContentState extends State<_DetailContent> {
         _cupertinoDetailSectionTitle(context, '演职人员'),
         const SizedBox(height: 12),
         SizedBox(
-          height: 102 + 46 * textScale.clamp(1.0, 1.8),
+          height: 84 + 46 * textScale.clamp(1.0, 1.8),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -3520,9 +3453,8 @@ class _DetailContentState extends State<_DetailContent> {
                     children: [
                       SizedBox(
                         width: 78,
-                        height: 96,
-                        child: ClipRSuperellipse(
-                          borderRadius: BorderRadius.circular(16),
+                        height: 78,
+                        child: ClipOval(
                           child: image == null
                               ? ColoredBox(
                                   color: Colors.white.withValues(alpha: 0.08),
@@ -3969,10 +3901,13 @@ class _DetailContentState extends State<_DetailContent> {
         cupertino.CupertinoIcons.captions_bubble,
     };
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      title: _cupertinoDetailSectionTitle(context, '媒体信息'),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _cupertinoDetailSectionTitle(context, '媒体信息'),
         const SizedBox(height: 12),
         if (info.cards.isNotEmpty)
           SingleChildScrollView(

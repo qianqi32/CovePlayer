@@ -260,8 +260,6 @@ class MainActivity : FlutterFragmentActivity() {
     private val embeddedSubtitlePlayer by lazy { SecondaryEmbeddedSubtitlePlayer(this) }
     private var pendingTextDocumentResult: MethodChannel.Result? = null
     private var pendingTextDocumentContent: String? = null
-    private var serverTransferLinkChannel: MethodChannel? = null
-    private var pendingServerTransferLink: String? = null
     private var mediaOpenChannel: MethodChannel? = null
     private var pendingMediaOpen: Intent? = null
     private var pendingVideoPicker: MethodChannel.Result? = null
@@ -408,15 +406,6 @@ class MainActivity : FlutterFragmentActivity() {
         if (video != null) {
             pendingMediaOpen = video
             mediaOpenChannel?.invokeMethod("pendingChanged", null)
-            return
-        }
-        val uri = intent.data
-        if (uri?.scheme == "coveplayer-transfer" && uri.host == "send") {
-            setIntent(intent)
-            val link = uri.toString()
-            val channel = serverTransferLinkChannel
-            if (channel == null) pendingServerTransferLink = link
-            else channel.invokeMethod("open", link)
             return
         }
         super.onNewIntent(intent)
@@ -584,7 +573,6 @@ class MainActivity : FlutterFragmentActivity() {
         registerCastChannels(messenger)
         registerDlnaMulticastChannel(messenger)
         registerDocumentTreeChannel(messenger)
-        registerServerTransferLinkChannel(messenger)
         registerMediaOpenChannel(messenger)
         registerOfflineDownloadChannels(messenger)
         flutterEngine.platformViewsController.registry.registerViewFactory(
@@ -711,21 +699,6 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun registerServerTransferLinkChannel(messenger: BinaryMessenger) {
-        serverTransferLinkChannel = MethodChannel(messenger, CovePlatformChannels.serverTransferLink).also { channel ->
-            channel.setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "takePendingLink" -> {
-                        val link = pendingServerTransferLink
-                        pendingServerTransferLink = null
-                        result.success(link)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-        }
-    }
-
     private fun registerDlnaMulticastChannel(messenger: BinaryMessenger) {
         MethodChannel(messenger, CovePlatformChannels.dlnaMulticast)
             .setMethodCallHandler { call, result ->
@@ -754,10 +727,6 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, CovePlatformChannels.deviceCapabilities)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "isTelevision" -> result.success(
-                        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-                            packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION),
-                    )
                     "memoryInfo" -> {
                         val activityManager =
                             getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -771,6 +740,22 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                     }
                     "mediaCodecs" -> result.success(deviceMediaCodecs())
+                    "displayHdrTypes" -> {
+                        @Suppress("DEPRECATION")
+                        val screen = window.decorView.display
+                        val types = if (Build.VERSION.SDK_INT >= 24) {
+                            screen?.hdrCapabilities?.supportedHdrTypes
+                        } else null
+                        result.success(types?.asList()?.mapNotNull { type ->
+                            when (type) {
+                                1 -> "Dolby Vision"
+                                2 -> "HDR10"
+                                3 -> "HLG"
+                                4 -> "HDR10+"
+                                else -> null
+                            }
+                        })
+                    }
                     "setHighestRefreshRate" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         applyHighestRefreshRate(enabled)
@@ -1443,6 +1428,16 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(mediaVolume())
                     }
                     "requestNotifications" -> requestNotifications().also { result.success(null) }
+                    "streamingCacheUsage" -> localThumbnailExecutor.execute {
+                        try {
+                            val directory = java.io.File(applicationContext.cacheDir, "media3-streaming")
+                            val bytes = directory.walkTopDown().onFail { _, error -> throw error }
+                                .filter { it.isFile && it.name.endsWith(".exo") }.sumOf { it.length() }
+                            runOnUiThread { result.success(bytes) }
+                        } catch (error: Exception) {
+                            runOnUiThread { result.error("cache_usage_failed", "读取缓存占用失败", null) }
+                        }
+                    }
                     "clearStreamingCache" -> {
                         media3Player.clearStreamingCache(applicationContext, result)
                     }
@@ -1466,6 +1461,7 @@ class MainActivity : FlutterFragmentActivity() {
                                     headers,
                                     call.argument<String>("cacheScopeKey") ?: "cove",
                                     (call.argument<Number>("maximumBytes") ?: 0).toLong(),
+                                    call.argument<Number>("startPositionMs")?.toLong() ?: 0L,
                                     call.argument<Boolean>("ignoreInvalidCertificates") ?: false,
                                     CoveMediaProxyRoute.fromMap(call.argument<Map<*, *>>("mediaProxyRoute")),
                                     sessionId = call.argument<String>("sessionId"),
@@ -1504,7 +1500,10 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "stop" -> {
                         val sessionId = call.argument<String>("sessionId")
-                        media3Player.release(expectedSessionId = sessionId)
+                        media3Player.release(
+                            expectedSessionId = sessionId,
+                            keepPreparedSource = call.argument<Boolean>("keepPreparedSource") == true,
+                        )
                         result.success(null)
                     }
                     else -> result.notImplemented()

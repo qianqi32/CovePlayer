@@ -173,8 +173,7 @@ extension _PlayerControlLayerDanmaku on _PlayerControlLayer {
 
   Future<void> _showDanmakuPanel(BuildContext context) {
     final text = context.l10n;
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context)) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return _withControlPanel(
         () => _showPlayerPanel<void>(
           context,

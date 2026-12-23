@@ -148,17 +148,9 @@ class _SurfaceDanmakuOverlayState extends State<SurfaceDanmakuOverlay> {
                       'color': comment.color.toARGB32(),
                       'count': comment.count ?? 1,
                       if (comment.gradient case final gradient?)
-                        'gradient': {
-                          'angle': gradient.angle,
-                          'stops': gradient.stops
-                              .map(
-                                (stop) => {
-                                  'position': stop.position,
-                                  'color': stop.color.toARGB32(),
-                                },
-                              )
-                              .toList(),
-                        },
+                        'gradient': gradient.toJson(),
+                      if (comment.strokeGradient case final stroke?)
+                        'strokeGradient': stroke.toJson(),
                     },
                   )
                   .toList(),

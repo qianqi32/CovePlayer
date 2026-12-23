@@ -448,7 +448,7 @@ class _DetailFocusableState extends State<_DetailFocusable> {
   var _focused = false;
 
   bool get _usesDirectionalFocus =>
-      DeviceLayout.isTv(context) || isWindowsDesktop;
+      isWindowsDesktop;
 
   void _handleFocusChange(bool focused) {
     if (_focused == focused) return;

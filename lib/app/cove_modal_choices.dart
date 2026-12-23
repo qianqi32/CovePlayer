@@ -224,84 +224,78 @@ class _CoveChoiceContent<T> extends StatelessWidget {
                   inMutuallyExclusiveGroup: true,
                   label: option.label,
                   onTap: select,
-                  child: coveTvControl(
-                    context,
-                    onActivate: select,
-                    autofocus: autofocus,
-                    borderRadius: BorderRadius.circular(12),
-                    child: ExcludeSemantics(
-                      child: Ink(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          autofocus: autofocus,
-                          onTap: select,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              compact ? 20 : 20,
-                              compact ? 8 : 10,
-                              compact ? 16 : 20,
-                              compact ? 8 : 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Radio<T>(
-                                  value: option.value,
-                                  visualDensity: VisualDensity.compact,
-                                  materialTapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                if (option.swatch != null) ...[
-                                  Container(
-                                    width: 20,
-                                    height: 20,
-                                    decoration: BoxDecoration(
-                                      color: option.swatch,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: scheme.outline.withValues(
-                                          alpha: .4,
-                                        ),
+                  child: ExcludeSemantics(
+                    child: Ink(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        autofocus: autofocus,
+                        onTap: select,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            compact ? 20 : 20,
+                            compact ? 8 : 10,
+                            compact ? 16 : 20,
+                            compact ? 8 : 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Radio<T>(
+                                value: option.value,
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              if (option.swatch != null) ...[
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: option.swatch,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: scheme.outline.withValues(
+                                        alpha: .4,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                ] else if (option.icon != null) ...[
-                                  Icon(
-                                    option.icon,
-                                    size: 20,
-                                    color: foreground,
-                                  ),
-                                  const SizedBox(width: 10),
-                                ],
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
+                                ),
+                                const SizedBox(width: 10),
+                              ] else if (option.icon != null) ...[
+                                Icon(
+                                  option.icon,
+                                  size: 20,
+                                  color: foreground,
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      option.label,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(color: foreground),
+                                    ),
+                                    if (option.description != null) ...[
+                                      const SizedBox(height: 2),
                                       Text(
-                                        option.label,
+                                        option.description!,
                                         style: Theme.of(context)
                                             .textTheme
-                                            .bodyLarge
-                                            ?.copyWith(color: foreground),
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
                                       ),
-                                      if (option.description != null) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          option.description!,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: scheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
                                     ],
-                                  ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

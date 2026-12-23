@@ -10,6 +10,11 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._materialDynamicColorEnabledKey,
       AppPreferences._amoledDarkModeKey,
       AppPreferences._fontScaleKey,
+      AppPreferences._rememberLibraryTabKey,
+      AppPreferences._rememberLibraryPositionKey,
+      AppPreferences._episodeStillBackgroundKey,
+      AppPreferences._doubleBackToExitKey,
+      AppPreferences._detailTitleStyleKey,
       AppPreferences._posterSizeKey,
       AppPreferences._listDensityKey,
       AppPreferences._imageQualityKey,
@@ -29,6 +34,8 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._backgroundPlaybackBehaviorKey,
       AppPreferences._autoPictureInPictureKey,
       AppPreferences._mediaSessionEnabledKey,
+      AppPreferences._mpvPreloadNextEpisodeKey,
+      AppPreferences._mpvStreamingCacheSizeKey,
       AppPreferences._exoPreloadNextEpisodeKey,
       AppPreferences._exoStreamingCacheSizeKey,
       AppPreferences._exoClearCacheAfterPlaybackKey,
@@ -220,6 +227,13 @@ extension AppPreferencesRestore on AppPreferences {
     _fontScale =
         _fontScaleFor(values[AppPreferences._fontScaleKey]) ??
         AppFontScale.standard;
+    _rememberLibraryTab = values[AppPreferences._rememberLibraryTabKey] == 'true';
+    _rememberLibraryPosition = values[AppPreferences._rememberLibraryPositionKey] == 'true';
+    _episodeStillBackground = values[AppPreferences._episodeStillBackgroundKey] == 'true';
+    _doubleBackToExit = values[AppPreferences._doubleBackToExitKey] == 'true';
+    _detailTitleStyle = AppPreferences._enumFor(
+      values[AppPreferences._detailTitleStyleKey], DetailTitleStyle.values,
+    ) ?? DetailTitleStyle.platform;
     _posterSize =
         _posterSizeFor(values[AppPreferences._posterSizeKey]) ??
         PosterSize.standard;
@@ -301,6 +315,13 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._autoPictureInPictureKey] == 'true';
     _mediaSessionEnabled =
         values[AppPreferences._mediaSessionEnabledKey] != 'false';
+    _mpvPreloadNextEpisode =
+        values[AppPreferences._mpvPreloadNextEpisodeKey] == 'true';
+    _mpvStreamingCacheSize =
+        _streamingCacheSizeFor(
+          values[AppPreferences._mpvStreamingCacheSizeKey],
+        ) ??
+        StreamingCacheSize.off;
     _exoPreloadNextEpisode =
         values[AppPreferences._exoPreloadNextEpisodeKey] == 'true';
     _exoStreamingCacheSize =
@@ -440,7 +461,7 @@ extension AppPreferencesRestore on AppPreferences {
     );
     _mobileMaxBitrateMbps = _maxBitrateMbpsFor(
       values[AppPreferences._mobileMaxBitrateMbpsKey],
-      fallback: 12,
+      fallback: 120,
     );
     _bufferPreset =
         _bufferPresetFor(values[AppPreferences._bufferPresetKey]) ??
@@ -763,7 +784,7 @@ extension AppPreferencesRestore on AppPreferences {
                   values[AppPreferences._cupertinoDetailTransitionKey],
             )
             .firstOrNull ??
-        CupertinoDetailTransition.standard;
+        CupertinoDetailTransition.cardExpand;
     _cupertinoBottomBarBehavior =
         CupertinoBottomBarBehavior.values
             .where(
@@ -781,7 +802,7 @@ extension AppPreferencesRestore on AppPreferences {
                   values[AppPreferences._cupertinoBackgroundStyleKey],
             )
             .firstOrNull ??
-        CupertinoBackgroundStyle.defaultColor;
+        CupertinoBackgroundStyle.artwork;
     _cupertinoFontPath = values[AppPreferences._cupertinoFontPathKey] ?? '';
     _cupertinoFontName = values[AppPreferences._cupertinoFontNameKey] ?? '';
     _cupertinoLauncherIcon =

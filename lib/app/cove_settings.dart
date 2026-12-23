@@ -11,17 +11,14 @@ import 'cove_interactive.dart';
 import 'cove_localizations.dart';
 import 'cove_modal.dart';
 import 'cove_navigation.dart';
-import 'cove_tv_focus.dart';
 import 'cove_fluent.dart';
-import 'device_layout.dart';
 import '../ui/typography.dart';
 import '../ui/cove_cupertino_switch.dart';
 
 bool _useCompactMaterialSettings(BuildContext context) =>
     !kIsWeb &&
     defaultTargetPlatform == TargetPlatform.android &&
-    CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3 &&
-    !DeviceLayout.isTv(context);
+    CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3;
 
 class CoveSettingsIconScope extends InheritedWidget {
   const CoveSettingsIconScope({
@@ -780,14 +777,19 @@ class CoveSettingsChoiceTile<T> extends StatelessWidget {
           choices.every((choice) => choice.label.runes.length <= 4) &&
           MediaQuery.textScalerOf(context).scale(15) <= 18 &&
           MediaQuery.sizeOf(context).width >= 340) {
+        final longest = choices.fold<int>(0, (length, choice) =>
+            choice.label.runes.length > length ? choice.label.runes.length : length);
+        final segmentWidth = MediaQuery.textScalerOf(context).scale(13) * longest + 18;
         return Padding(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: CoveCupertinoTypography.settingsTitle(context)),
-              const SizedBox(height: 8),
-              CoveSegmentedControl<int>(
+              Row(children: [
+                Expanded(child: Text(title, style: CoveCupertinoTypography.settingsTitle(context))),
+                const SizedBox(width: 8),
+                SizedBox(width: (segmentWidth * choices.length + 6).clamp(110.0, MediaQuery.sizeOf(context).width * .58),
+                child: CoveSegmentedControl<int>(
                 expanded: true,
                 value: choices.indexWhere((choice) => choice.value == value),
                 items: [
@@ -795,7 +797,8 @@ class CoveSettingsChoiceTile<T> extends StatelessWidget {
                     CoveSegmentedItem(value: index, label: choices[index].label),
                 ],
                 onChanged: (index) => onSelected(choices[index].value),
-              ),
+              )),
+              ]),
               if ((description ?? subtitle)?.isNotEmpty == true) ...[
                 const SizedBox(height: 6),
                 Text((description ?? subtitle)!, style: CoveCupertinoTypography.settingsDescription(context)),
@@ -922,44 +925,38 @@ class CoveSettingsChoiceTile<T> extends StatelessWidget {
       consumeOutsideTap: true,
       menuChildren: [
         for (final choice in choices)
-          coveTvControl(
-            context,
-            onActivate: () => onSelected(choice.value),
-            autofocus: choice.value == value,
-            borderRadius: BorderRadius.circular(12),
-            child: MenuItemButton(
-              onPressed: () => onSelected(choice.value),
-              semanticsLabel: choice.label,
-              style: ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(menuWidth, 48)),
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: CoveDesign.space12),
-                ),
-                alignment: Alignment.centerLeft,
-                foregroundColor: WidgetStatePropertyAll(
-                  choice.value == value
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurface,
-                ),
-                backgroundColor: WidgetStatePropertyAll(
-                  choice.value == value
-                      ? scheme.primaryContainer
-                      : Colors.transparent,
-                ),
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
+          MenuItemButton(
+            onPressed: () => onSelected(choice.value),
+            semanticsLabel: choice.label,
+            style: ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(menuWidth, 48)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: CoveDesign.space12),
+              ),
+              alignment: Alignment.centerLeft,
+              foregroundColor: WidgetStatePropertyAll(
+                choice.value == value
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurface,
+              ),
+              backgroundColor: WidgetStatePropertyAll(
+                choice.value == value
+                    ? scheme.primaryContainer
+                    : Colors.transparent,
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
               ),
-              trailingIcon: choice.value == value
-                  ? const Icon(Icons.check_rounded, size: 20)
-                  : null,
-              child: Text(
-                choice.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            ),
+            trailingIcon: choice.value == value
+                ? const Icon(Icons.check_rounded, size: 20)
+                : null,
+            child: Text(
+              choice.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
       ],
@@ -1253,11 +1250,8 @@ class CoveSettingsSwitchTile extends StatelessWidget {
                     activeTrackColor: CoveCupertinoColors.controlAccent(context),
                     onChanged: effectiveOnChanged,
                   )
-          : ExcludeFocus(
-              excluding: DeviceLayout.isTv(context),
-              child: ExcludeSemantics(
-                child: Switch(value: value, onChanged: effectiveOnChanged),
-              ),
+          : ExcludeSemantics(
+              child: Switch(value: value, onChanged: effectiveOnChanged),
             ),
     );
   }

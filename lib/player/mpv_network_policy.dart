@@ -78,7 +78,10 @@ class MpvNetworkPolicy {
   }
 
   static bool isSubtitleError(String error) {
-    final normalized = error.toLowerCase();
+    final normalized = error.replaceAllMapped(
+      _url,
+      (match) => Uri.tryParse(match[0]!)?.path ?? '',
+    ).toLowerCase();
     if (normalized.contains('subtitle') ||
         normalized.contains('sub-add') ||
         normalized.contains('libass') ||
@@ -105,12 +108,29 @@ class MpvNetworkPolicy {
         (normalized.contains('tls:') && normalized.contains('handshake'));
   }
 
+  // 地址里的媒体 ID、签名和文件名都可能与 HTTP 错误码或短语重合。
+  static final _url = RegExp(
+    r'''[a-z][a-z0-9+.-]*://[^\s'"<>]+''',
+    caseSensitive: false,
+  );
+  static final _httpStatus = RegExp(
+    r'\b(?:https?(?:/\d(?:\.\d)?)?(?:[ \t]+(?:error|status(?: code)?|response(?: code)?|returned(?: error)?))?'
+    r'|server returned|response code|status code)[ \t:=]+([45]\d{2})\b',
+    caseSensitive: false,
+  );
+
+  static int? httpFailureStatus(String message) {
+    final text = message.replaceAll(_url, '');
+    final match = _httpStatus.allMatches(text).lastOrNull;
+    return match == null ? null : int.parse(match[1]!);
+  }
+
   /// Classifies libmpv opening errors without exposing the media URL.
   static MpvOpenFailure classifyOpenFailure(
     String error, {
     String? playMethod,
   }) {
-    final normalized = error.toLowerCase();
+    final normalized = error.replaceAll(_url, '').toLowerCase();
     final stage = playMethod == 'Transcode'
         ? 'server-transcode'
         : 'source-open';
@@ -119,14 +139,14 @@ class MpvNetworkPolicy {
         error == tlsStopFailure) {
       return MpvOpenFailure(category: 'security', stage: 'tls', message: error);
     }
-    if (isPeerTlsAlert(error)) {
+    if (isPeerTlsAlert(normalized)) {
       return const MpvOpenFailure(
         category: 'security',
         stage: 'tls-peer-alert',
         message: '服务器中止了 TLS 握手，无法建立播放连接',
       );
     }
-    if (isTlsHandshakeError(error)) {
+    if (isTlsHandshakeError(normalized)) {
       return const MpvOpenFailure(
         category: 'security',
         stage: 'tls',
@@ -147,39 +167,40 @@ class MpvNetworkPolicy {
         message: '字幕加载失败，请关闭当前字幕或选择其他字幕',
       );
     }
-    if (normalized.contains('401') || normalized.contains('unauthorized')) {
+    final status = httpFailureStatus(normalized);
+    final reason = status == null ? normalized : '';
+    if (status == 401 || reason.contains('unauthorized')) {
       return const MpvOpenFailure(
         category: 'authentication',
         stage: 'source-open',
         message: '播放授权已失效，请重新登录后重试',
       );
     }
-    if (normalized.contains('403') || normalized.contains('forbidden')) {
+    if (status == 403 || reason.contains('forbidden')) {
       return const MpvOpenFailure(
         category: 'forbidden',
         stage: 'source-open',
         message: '服务器拒绝播放，请检查权限或线路',
       );
     }
-    if (normalized.contains('404') ||
-        normalized.contains('410') ||
-        normalized.contains('not found') ||
-        normalized.contains('gone')) {
+    if (status == 404 ||
+        status == 410 ||
+        reason.contains('not found') ||
+        RegExp(r'\bgone\b').hasMatch(reason)) {
       return const MpvOpenFailure(
         category: 'stream_expired',
         stage: 'source-open',
         message: '播放地址不存在，请刷新媒体信息后重试',
       );
     }
-    if (normalized.contains('429') ||
-        normalized.contains('too many requests')) {
+    if (status == 429 || reason.contains('too many requests')) {
       return const MpvOpenFailure(
         category: 'server_busy',
         stage: 'source-open',
         message: '服务器请求过于频繁，请稍后重试',
       );
     }
-    if (RegExp(r'\b5\d\d\b').hasMatch(normalized)) {
+    if (status != null && status >= 500) {
       if (playMethod == 'Transcode') {
         return const MpvOpenFailure(
           category: 'transcode',
@@ -206,7 +227,7 @@ class MpvNetworkPolicy {
         message: '当前视频格式不受支持',
       );
     }
-    if (isInitialReadTimeout(error) ||
+    if (isInitialReadTimeout(normalized) ||
         normalized.contains('timed out') ||
         normalized.contains('timeout')) {
       return MpvOpenFailure(

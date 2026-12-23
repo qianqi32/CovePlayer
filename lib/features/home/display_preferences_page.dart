@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/cove_localizations.dart';
@@ -7,6 +8,53 @@ import '../../app/device_layout.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/cove_settings.dart';
 import '../../core/storage/app_preferences.dart';
+
+List<Widget> libraryPreferenceTiles(AppPreferences preferences) => [
+  CoveSettingsSwitchTile(
+    icon: Icons.tab_outlined,
+    title: '记住每个媒体库的标签页',
+    value: preferences.rememberLibraryTab,
+    onChanged: preferences.setRememberLibraryTab,
+  ),
+  CoveSettingsSwitchTile(
+    icon: Icons.bookmark_border,
+    title: '恢复媒体库浏览位置',
+    subtitle: '重新打开同一标签页时恢复，较深的位置需要加载前面的分页',
+    value: preferences.rememberLibraryPosition,
+    onChanged: preferences.setRememberLibraryPosition,
+  ),
+  CoveSettingsChoiceTile<DetailTitleStyle>(
+    icon: Icons.title,
+    title: '详情页标题',
+    value: preferences.detailTitleStyle,
+    choices: const [
+      CoveSettingsChoice(value: DetailTitleStyle.platform, label: '跟随界面'),
+      CoveSettingsChoice(value: DetailTitleStyle.logoOnly, label: '优先 Logo'),
+      CoveSettingsChoice(value: DetailTitleStyle.textAndLogo, label: 'Logo 和文字'),
+      CoveSettingsChoice(value: DetailTitleStyle.textOnly, label: '仅文字'),
+    ],
+    onSelected: preferences.setDetailTitleStyle,
+  ),
+  CoveSettingsSwitchTile(
+    icon: Icons.panorama_outlined,
+    title: '分集详情优先使用本集剧照',
+    value: preferences.episodeStillBackground,
+    onChanged: preferences.setEpisodeStillBackground,
+  ),
+  CoveSettingsSwitchTile(
+    icon: Icons.person_outline,
+    title: '资源页显示服务器用户名',
+    value: preferences.showServerUserNames,
+    onChanged: preferences.setShowServerUserNames,
+  ),
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+    CoveSettingsSwitchTile(
+      icon: Icons.exit_to_app,
+      title: '首页按两次返回退出',
+      value: preferences.doubleBackToExit,
+      onChanged: preferences.setDoubleBackToExit,
+    ),
+];
 
 /// Reusable display sections for a route or a wide settings detail pane.
 class DisplayPreferencesContent extends StatelessWidget {
@@ -81,6 +129,7 @@ class DisplayPreferencesContent extends StatelessWidget {
                 value: preferences.showSeriesEpisodeCounts,
                 onChanged: preferences.setShowSeriesEpisodeCounts,
               ),
+              ...libraryPreferenceTiles(preferences),
               CoveSettingsChoiceTile<ListDensity>(
                 icon: Icons.density_medium_outlined,
                 title: l10n.text('列表密度'),

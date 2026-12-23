@@ -57,7 +57,7 @@ class _CoveModalLayer extends StatelessWidget {
               ),
             ),
           ),
-        coveTvFocusGroup(context, modal),
+        modal,
       ],
     );
   }
@@ -170,7 +170,14 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
           constraints: dialog.constraints,
           actions: [
             for (final action in dialog.actions ?? const <Widget>[])
-              if (action is ButtonStyleButton && action.child != null)
+              if (action is CoveButton)
+                CoveCupertinoAlertAction(
+                  primary: action.tone == CoveButtonTone.filled,
+                  destructive: action.tone == CoveButtonTone.destructive,
+                  onPressed: action.onPressed,
+                  child: action.content,
+                )
+              else if (action is ButtonStyleButton && action.child != null)
                 CoveCupertinoAlertAction(
                   primary: action is FilledButton,
                   onPressed: action.onPressed,

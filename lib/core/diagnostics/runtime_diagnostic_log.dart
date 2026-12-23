@@ -35,7 +35,8 @@ class RuntimeDiagnosticEvent {
 
 /// Bounded, explicitly exportable application diagnostics.
 ///
-/// Error and warning events are always retained. Successful network details
+/// Errors, warnings and completed frame reports take priority over routine
+/// information when the buffer fills. Successful network details
 /// are marked verbose and are retained only while the user has enabled the
 /// temporary enhanced logging mode. No event is written to disk automatically.
 class RuntimeDiagnosticLog extends ChangeNotifier {
@@ -124,13 +125,14 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
     );
     if (kDebugMode) debugPrint('[CovePlayer] ${item.toPlainText()}');
     if (_events.isNotEmpty && _sameEvent(_events.last, item)) return;
-    _events.add(item);
-    if (_events.length > maximumEvents) {
+    if (_events.length >= maximumEvents) {
       final infoIndex = _events.indexWhere(
-        (value) => value.level == RuntimeDiagnosticLevel.info,
+        (value) => value.level == RuntimeDiagnosticLevel.info &&
+            value.event != 'apple_frame_window',
       );
       _events.removeAt(infoIndex >= 0 ? infoIndex : 0);
     }
+    _events.add(item);
     notifyListeners();
   }
 

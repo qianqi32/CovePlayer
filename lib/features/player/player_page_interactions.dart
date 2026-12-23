@@ -61,78 +61,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _remoteSeekRepeatDelta = 0;
   }
 
-  KeyEventResult _onTvTimelineKey(FocusNode _, KeyEvent event) {
-    if (!DeviceLayout.isTv(context) ||
-        !_canSeek ||
-        _duration <= Duration.zero) {
-      return KeyEventResult.ignored;
-    }
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      if (event is KeyDownEvent || event is KeyRepeatEvent) {
-        final ui = widget.preferences.playerUiPreferences;
-        final delta =
-            (key == LogicalKeyboardKey.arrowLeft
-                ? ui.rewindSeconds
-                : ui.forwardSeconds) *
-            1000;
-        final maximum = _duration.inMilliseconds.toDouble();
-        final base = _seekPreview ?? _position.inMilliseconds.toDouble();
-        _remoteSeekPreviewActive = true;
-        _hideControlsTimer?.cancel();
-        _updateSeekPreview(
-          (base + (key == LogicalKeyboardKey.arrowLeft ? -delta : delta))
-              .clamp(0, maximum)
-              .toDouble(),
-        );
-      }
-      return KeyEventResult.handled;
-    }
-    if (isCoveActivationKey(event) && _remoteSeekPreviewActive) {
-      final preview = _seekPreview;
-      _remoteSeekPreviewActive = false;
-      if (preview != null) unawaited(_commitSeek(preview));
-      _scheduleControlHide();
-      return KeyEventResult.handled;
-    }
-    if (event is KeyDownEvent &&
-        (key == LogicalKeyboardKey.goBack ||
-            key == LogicalKeyboardKey.escape) &&
-        _remoteSeekPreviewActive) {
-      _cancelRemoteSeekPreview();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  void _cancelRemoteSeekPreview() {
-    if (!_remoteSeekPreviewActive) return;
-    _remoteSeekPreviewActive = false;
-    _clearSeekPreview();
-    _scheduleControlHide();
-  }
-
-  void _onTvTimelineFocusChange(bool focused) {
-    if (!focused) _cancelRemoteSeekPreview();
-  }
-
-  bool _isDirectionalNavigationKey(LogicalKeyboardKey key) =>
-      key == LogicalKeyboardKey.arrowLeft ||
-      key == LogicalKeyboardKey.arrowRight ||
-      key == LogicalKeyboardKey.arrowUp ||
-      key == LogicalKeyboardKey.arrowDown;
-
   KeyEventResult _onRemoteKey(FocusNode _, KeyEvent event) {
-    if (DeviceLayout.isTv(context) &&
-        event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.contextMenu) {
-      _revealControls();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) FocusScope.of(context).nextFocus();
-      });
-      return KeyEventResult.handled;
-    }
     final releasedCommand = event is KeyUpEvent
         ? playerShortcutCommandForKey(event.logicalKey)
         : null;
@@ -172,19 +101,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
     }
     if (_isWindows && _hasTextInputFocus()) return KeyEventResult.ignored;
     if (_isWindows && !focusIsInsidePlayer) return KeyEventResult.ignored;
-    if (DeviceLayout.isTv(context) &&
-        event is KeyDownEvent &&
-        !_controlsHaveFocus &&
-        _showControls &&
-        _isDirectionalNavigationKey(event.logicalKey)) {
-      FocusScope.of(context).nextFocus();
-      return KeyEventResult.handled;
-    }
-    if (DeviceLayout.isTv(context) &&
-        _controlsHaveFocus &&
-        _isDirectionalNavigationKey(event.logicalKey)) {
-      return KeyEventResult.ignored;
-    }
     final command = playerShortcutCommandForKey(event.logicalKey);
     if (command == null) return KeyEventResult.ignored;
     if ((command == PlayerShortcutCommand.frameBackward ||
@@ -266,11 +182,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
         _toggleWindowsFullscreen();
       case PlayerShortcutCommand.revealControls:
         _revealControls();
-        if (DeviceLayout.isTv(context)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) FocusScope.of(context).nextFocus();
-          });
-        }
     }
     return KeyEventResult.handled;
   }
@@ -480,7 +391,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _persistPendingBrightness();
     _systemLevelTimer?.cancel();
     _clearSeekPreview(notify: false);
-    _remoteSeekPreviewActive = false;
     if (_playerTouchPointers.isEmpty) {
       _gestureStartedInSystemEdge = false;
     } else {

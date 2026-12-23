@@ -32,9 +32,6 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                   _CompletionBehavior.repeatAll => text.text('列表循环'),
                 },
                 selected: behavior == (currentBehavior ?? completionBehavior),
-                autofocus:
-                    behavior == (currentBehavior ?? completionBehavior) &&
-                    DeviceLayout.isTv(context),
                 onTap: () {
                   onSetCompletionBehavior(behavior);
                   onSelected?.call(behavior);
@@ -196,8 +193,7 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
               ),
             ),
           ),
-        if (defaultTargetPlatform == TargetPlatform.android &&
-            !DeviceLayout.isTv(context))
+        if (defaultTargetPlatform == TargetPlatform.android)
           _PlayerOverlayPanelAction(
             icon: Icons.memory_outlined,
             label: context.l10n.text('OSD 信息'),
@@ -262,13 +258,6 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                       (track) =>
                           secondary ? track.secondarySelected : track.selected,
                     ),
-                    autofocus:
-                        !tracks.any(
-                          (track) => secondary
-                              ? track.secondarySelected
-                              : track.selected,
-                        ) &&
-                        DeviceLayout.isTv(context),
                     onTap: () =>
                         _popPlayerPanel(context, _TrackPickerChoice.none()),
                   ),
@@ -286,11 +275,6 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                     selected: secondary
                         ? track.secondarySelected
                         : track.selected,
-                    autofocus:
-                        (secondary
-                            ? track.secondarySelected
-                            : track.selected) &&
-                        DeviceLayout.isTv(context),
                     onTap: track.selectable && !(secondary && track.selected)
                         ? () => _popPlayerPanel(
                             context,

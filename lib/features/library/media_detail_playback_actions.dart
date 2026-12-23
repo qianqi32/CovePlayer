@@ -224,14 +224,10 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     final item = detail.playableItem ?? detail;
     final terms = _otherSourceTerms(detail, item);
     final canRefresh = servers.isNotEmpty && terms.isNotEmpty;
-    final background = widget.preferences.cupertinoBackgroundStyle;
     final selection =
         await showCoveAdaptiveSheet<_OtherPlaybackSourceSelection>(
           context,
           barrierLabel: context.l10n.text('关闭其他播放源'),
-          cupertinoDarkSheet: CoveCupertinoLayout.usesAndroidStyle(context) &&
-              (background == CupertinoBackgroundStyle.defaultColor ||
-                  background == CupertinoBackgroundStyle.dynamicColor),
           builder: (context) => _OtherPlaybackSourceSheet(
             showBadges: widget.preferences.playerUiPreferences.resourceBadges,
             useCupertinoStyle:

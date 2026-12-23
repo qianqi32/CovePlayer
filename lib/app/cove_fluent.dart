@@ -481,9 +481,11 @@ class _CoveWindowsContextFlyoutState extends State<CoveWindowsContextFlyout> {
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onSecondaryTapDown: (details) {
-                final overlay = Navigator.of(context).overlay!.context
-                    .findRenderObject() as RenderBox;
-                _showMenu(position: overlay.globalToLocal(details.globalPosition));
+                final overlay = Navigator.of(context).overlay?.context.findRenderObject();
+                final position = overlay is RenderBox && overlay.hasSize
+                    ? overlay.globalToLocal(details.globalPosition)
+                    : null;
+                _showMenu(position: position);
               },
               child: widget.child,
             ),

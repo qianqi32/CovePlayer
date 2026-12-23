@@ -613,7 +613,7 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       return;
     }
     final confirmed = await showCoveDialog<bool>(
-      context,
+      _playerModalContext,
       interfaceStyle: _playerModalStyle(context),
       builder: (dialogContext) => CoveDialog(
         title: const Text('识别当前对白'),
@@ -992,7 +992,7 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       final activeProgress = progress;
       final ready = Completer<void>();
       dialog = showCoveDialog<void>(
-        context,
+        _playerModalContext,
         interfaceStyle: _playerModalStyle(context),
         barrierDismissible: false,
         builder: (dialogContext) {
@@ -1569,7 +1569,7 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
     }
     var dontAskAgain = false;
     final confirmed = await showCoveDialog<bool>(
-      context,
+      _playerModalContext,
       interfaceStyle: _playerModalStyle(context),
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => CoveDialog(
@@ -1623,19 +1623,17 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       return;
     }
     final playbackContext = _playbackRuns.snapshot();
-    if (!_isServerPlayback) {
-      await _showAssrtSubtitleSearch(playbackContext);
-      return;
-    }
+    if (!_isServerPlayback && kIsWeb) return;
     final initialSubtitleGeneration = _subtitleOperationGeneration;
     if (!kIsWeb) {
       final source = await showCoveChoiceDialog<String>(
         context,
         title: context.l10n.text('在线字幕来源'),
-        value: 'server',
-        choices: const [
-          CoveChoiceOption(value: 'server', label: '媒体服务器'),
-          CoveChoiceOption(value: 'assrt', label: '射手网'),
+        value: _isServerPlayback ? 'server' : 'assrt',
+        choices: [
+          if (_isServerPlayback) const CoveChoiceOption(value: 'server', label: '媒体服务器'),
+          const CoveChoiceOption(value: 'assrt', label: '射手网'),
+          const CoveChoiceOption(value: 'open', label: 'OpenSubtitles'),
         ],
       );
       if (source == null || !mounted || _isLeaving) return;
@@ -1645,8 +1643,8 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
         showCoveFeedback(context, context.l10n.text('播放状态已变化，请重新搜索字幕'));
         return;
       }
-      if (source == 'assrt') {
-        await _showAssrtSubtitleSearch(playbackContext);
+      if (source != 'server') {
+        await _showProviderSubtitleSearch(playbackContext, open: source == 'open');
         return;
       }
     }
@@ -1702,7 +1700,7 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       }
       _updatePlayerState(() => _subtitleOperationInProgress = false);
       final selected = await showCoveAdaptiveSheet<RemoteSubtitleResult>(
-        context,
+        _playerModalContext,
         interfaceStyle: _playerModalStyle(context),
         builder: (sheetContext) => _PlayerOverlayPanel(
           title: context.l10n.text('在线字幕'),
@@ -1761,20 +1759,26 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
     }
   }
 
-  Future<void> _showAssrtSubtitleSearch(PlaybackRunToken playbackContext) async {
+  Future<void> _showProviderSubtitleSearch(PlaybackRunToken playbackContext, {required bool open}) async {
     final initialGeneration = _subtitleOperationGeneration;
-    String token;
+    final provider = open ? 'OpenSubtitles' : '射手网';
+    var token = '';
+    Map<String, String> credentials = const {};
     try {
-      token = await AssrtSubtitleService.readToken();
+      if (open) {
+        credentials = await OpenSubtitlesService.read();
+      } else {
+        token = await AssrtSubtitleService.readToken();
+      }
     } on Object {
       if (mounted && !_isLeaving) {
-        showCoveFeedback(context, '无法读取射手网配置', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(context, '无法读取 $provider 配置', severity: CoveFeedbackSeverity.error);
       }
       return;
     }
     if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext)) return;
-    if (token.isEmpty) {
-      showCoveFeedback(context, '请先在设置的字幕选项中配置射手网 Token');
+    if (open ? credentials.isEmpty : token.isEmpty) {
+      showCoveFeedback(context, '请先在设置的字幕选项中配置 $provider');
       return;
     }
     final item = _currentItem;
@@ -1785,17 +1789,41 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
         ? '$series S${season.toString().padLeft(2, '0')}E${episode.toString().padLeft(2, '0')}'
         : item?.name ?? _source.title;
     final service = AssrtSubtitleService();
+    final api = open ? OpenSubtitlesService(credentials) : null;
     try {
       final file = await showCoveAdaptiveSheet<AssrtSubtitleFile>(
-        context,
+        _playerModalContext,
         interfaceStyle: _playerModalStyle(context),
         builder: (sheetContext) => _AssrtSubtitleSearchSheet(
-          service: service,
-          token: token,
-          initialQuery: suggested,
+          provider: provider,
+          initialQuery: open && series.isNotEmpty ? series : suggested,
+          initialLanguage: switch (_preferences.subtitleLanguage) {
+            TrackLanguagePreference.english => 'en',
+            TrackLanguagePreference.japanese => 'ja',
+            TrackLanguagePreference.korean => 'ko',
+            _ => 'zh-cn',
+          },
+          search: (query, language, byId) => api == null
+              ? service.search(token, query)
+              : api.search(query, language,
+                  imdb: byId ? item?.imdbId : null,
+                  tmdb: byId ? item?.tmdbId : null,
+                  season: season, episode: episode),
+          files: (id) async => api == null ? await service.files(token, id) : api.files(id),
         ),
       );
-      if (file == null || !mounted || _isLeaving) return;
+      if (file == null || !mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext)) return;
+      final primary = api == null ? true : await showCoveChoiceDialog<bool>(
+        context,
+        title: '下载字幕',
+        subtitle: '下载将使用 OpenSubtitles 额度',
+        value: true,
+        choices: const [
+          CoveChoiceOption(value: true, label: '设为主字幕'),
+          CoveChoiceOption(value: false, label: '加入轨道列表，稍后选择为副字幕'),
+        ],
+      );
+      if (primary == null || !mounted || _isLeaving) return;
       if (_subtitleOperationInProgress ||
           initialGeneration != _subtitleOperationGeneration ||
           !_playbackRuns.isCurrent(playbackContext)) {
@@ -1810,10 +1838,12 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
           generation == _subtitleOperationGeneration &&
           _playbackRuns.isCurrent(playbackContext);
       try {
-        final bytes = await service.download(file);
+        final resolved = api == null ? file : await api.resolve(file);
+        if (!ownsOperation()) return;
+        final bytes = await service.download(resolved);
         if (!ownsOperation()) return;
         final original = MediaExternalSubtitle(
-          uri: file.url,
+          uri: resolved.url,
           label: file.name,
           codec: file.codec,
           selectedByDefault: true,
@@ -1831,11 +1861,11 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
             url: prepared.uri,
             label: prepared.label,
             codec: prepared.codec,
-            selectedByDefault: true,
+            selectedByDefault: primary,
             cues: prepared.cues,
           ),
-          select: true,
-          successMessage: '射手网字幕已下载并交给播放器加载',
+          select: primary,
+          successMessage: '$provider 字幕已交给播放器加载，可在副字幕中选择',
           operationGeneration: generation,
         );
       } finally {
@@ -1849,9 +1879,10 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       }
     } on Object {
       if (mounted && !_isLeaving && _playbackRuns.isCurrent(playbackContext)) {
-        showCoveFeedback(context, '射手网字幕处理失败', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(context, '$provider 字幕处理失败，请检查网络和文件格式', severity: CoveFeedbackSeverity.error);
       }
     } finally {
+      api?.dispose();
       service.dispose();
     }
   }
@@ -2290,13 +2321,17 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
 
 class _AssrtSubtitleSearchSheet extends StatefulWidget {
   const _AssrtSubtitleSearchSheet({
-    required this.service,
-    required this.token,
+    required this.provider,
+    required this.search,
+    required this.files,
+    required this.initialLanguage,
     required this.initialQuery,
   });
 
-  final AssrtSubtitleService service;
-  final String token;
+  final String provider;
+  final String initialLanguage;
+  final Future<List<AssrtSubtitleResult>> Function(String, String, bool) search;
+  final Future<List<AssrtSubtitleFile>> Function(int) files;
   final String initialQuery;
 
   @override
@@ -2308,6 +2343,7 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
   late final TextEditingController _queryController;
   bool _loading = false;
   String? _error;
+  late String _language = widget.initialLanguage;
   List<AssrtSubtitleResult> _results = const [];
   AssrtSubtitleResult? _selectedResult;
   List<AssrtSubtitleFile> _files = const [];
@@ -2317,7 +2353,7 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
     super.initState();
     _queryController = TextEditingController(text: widget.initialQuery);
     if (widget.initialQuery.trim().isNotEmpty) {
-      unawaited(_search());
+      unawaited(_search(byId: true));
     }
   }
 
@@ -2327,7 +2363,7 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
     super.dispose();
   }
 
-  Future<void> _search() async {
+  Future<void> _search({bool byId = false}) async {
     final query = _queryController.text.trim();
     if (query.isEmpty || _loading) return;
     setState(() {
@@ -2338,16 +2374,16 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
       _files = const [];
     });
     try {
-      final results = await widget.service.search(widget.token, query);
+      final results = await widget.search(query, _language, byId);
       if (!mounted) return;
       setState(() {
         _results = results;
-        if (results.isEmpty) _error = '射手网没有找到匹配的字幕';
+        if (results.isEmpty) _error = '没有找到匹配的字幕，可修改关键词后搜索';
       });
     } on AssrtSubtitleException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on Object {
-      if (mounted) setState(() => _error = '射手网搜索失败，请重试');
+      if (mounted) setState(() => _error = '字幕搜索失败，请重试');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -2362,7 +2398,7 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
       _files = const [];
     });
     try {
-      final files = await widget.service.files(widget.token, result.id);
+      final files = await widget.files(result.id);
       if (!mounted) return;
       if (files.length == 1) {
         Navigator.of(context).pop(files.single);
@@ -2385,9 +2421,20 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
   Widget build(BuildContext context) {
     final selected = _selectedResult;
     return _PlayerOverlayPanel(
-      title: selected == null ? '射手网字幕' : selected.name,
+      title: selected == null ? widget.provider : selected.name,
       subtitle: selected == null ? '可编辑关键词重新搜索并直接选择字幕文件' : '选择要下载的字幕文件',
       children: [
+        if (widget.provider == 'OpenSubtitles' && selected == null)
+          Wrap(children: [
+            for (final entry in const {'zh-cn': '简中', 'zh-tw': '繁中', 'en': '英语', 'ja': '日语', 'ko': '韩语'}.entries)
+              TextButton(
+                onPressed: _loading ? null : () {
+                  setState(() => _language = entry.key);
+                  unawaited(_search());
+                },
+                child: Text(entry.value, style: TextStyle(color: _language == entry.key ? Colors.lightBlueAccent : Colors.white)),
+              ),
+          ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Row(

@@ -25,9 +25,7 @@ import '../features/library/android_media_open_coordinator.dart';
 import '../features/library/windows_media_open_coordinator.dart';
 import '../features/player/offline_download.dart';
 import '../features/player/offline_playback_progress.dart';
-import '../features/remote/lan_remote_bridge.dart';
 import '../features/servers/server_authenticator.dart';
-import '../features/servers/server_transfer_link.dart';
 import '../features/servers/session_controller.dart';
 import 'cove_motion.dart';
 import 'cove_cupertino_design.dart';
@@ -73,8 +71,6 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   late final WebDavAutoSyncCoordinator _webDavAutoSync;
   StreamSubscription<List<ConnectivityResult>>? _offlineProgressConnectivity;
   Timer? _offlineProgressRetry;
-  final Object _lanRemoteSettingsOwner = Object();
-  Uri? _pendingServerTransferLink;
   bool? _lastMusicCacheEnabled;
   MusicCacheSize? _lastMusicCacheSize;
 
@@ -119,7 +115,6 @@ class _CovePlayerAppState extends State<CovePlayerApp>
         (_) => _syncOfflineProgress(),
       );
     }
-    unawaited(ServerTransferLinkBridge.initialize(_handleServerTransferLink));
     _windowsMediaOpenCoordinator = WindowsMediaOpenCoordinator(
       navigatorKey: _navigatorKey,
       preferences: _preferences,
@@ -136,11 +131,6 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                 await AppFontRuntime.load(_preferences.cupertinoFontPath);
               }
             });
-    LanRemoteBridge.shared.attachSettings(
-      _lanRemoteSettingsOwner,
-      snapshot: _lanRemoteSettingsSnapshot,
-      handler: _handleLanRemoteSetting,
-    );
     unawaited(_restorePreferencesAndCheckForUpdates());
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _windowsMediaOpenCoordinator.initialize(),
@@ -152,7 +142,6 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _offlineProgressRetry?.cancel();
     unawaited(_offlineProgressConnectivity?.cancel());
     _sessionController.removeListener(_syncOfflineProgress);
-    LanRemoteBridge.shared.detachSettings(_lanRemoteSettingsOwner);
     WidgetsBinding.instance.removeObserver(this);
     _windowsMediaOpenCoordinator.dispose();
     _androidMediaOpenCoordinator?.dispose();
@@ -168,58 +157,6 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _preferences.dispose();
     _sessionController.dispose();
     super.dispose();
-  }
-
-  void _handleServerTransferLink(Uri link) {
-    _pendingServerTransferLink = link;
-    if (_navigatorKey.currentState != null) {
-      _openPendingServerTransfer();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openPendingServerTransfer(),
-      );
-    }
-  }
-
-  void _openPendingServerTransfer() {
-    final navigator = _navigatorKey.currentState;
-    final link = _pendingServerTransferLink;
-    if (!mounted || navigator == null || link == null) return;
-    _pendingServerTransferLink = null;
-    navigator.pushNamed(link.toString());
-  }
-
-  Map<String, Object?> _lanRemoteSettingsSnapshot() => {
-    'themeMode': _preferences.themeMode.name,
-    'appLocale': _preferences.appLocalePreference.name,
-    'autoPlayNext': _preferences.autoPlayNext,
-    'danmakuEnabled': _preferences.danmakuEnabled,
-    'mediaSessionEnabled': _preferences.mediaSessionEnabled,
-  };
-
-  Future<void> _handleLanRemoteSetting(String key, Object? value) async {
-    switch (key) {
-      case 'themeMode' when value is String:
-        final mode = ThemeMode.values
-            .where((item) => item.name == value)
-            .firstOrNull;
-        if (mode == null) throw StateError('不支持的主题模式');
-        await _preferences.setThemeMode(mode);
-      case 'appLocale' when value is String:
-        final locale = AppLocalePreference.values
-            .where((item) => item.name == value)
-            .firstOrNull;
-        if (locale == null) throw StateError('不支持的界面语言');
-        await _preferences.setAppLocalePreference(locale);
-      case 'autoPlayNext' when value is bool:
-        await _preferences.setAutoPlayNext(value);
-      case 'danmakuEnabled' when value is bool:
-        await _preferences.setDanmakuEnabled(value);
-      case 'mediaSessionEnabled' when value is bool:
-        await _preferences.setMediaSessionEnabled(value);
-      default:
-        throw StateError('不支持的设置项');
-    }
   }
 
   @override
@@ -361,21 +298,24 @@ class _CovePlayerAppState extends State<CovePlayerApp>
 
     try {
       if (!_preferences.checkForUpdatesOnStartup || !mounted) return;
-      final checker =
-          widget.updateChecker ??
-          GitHubReleaseUpdateChecker(channel: _preferences.updateChannel);
+      final channel = _preferences.updateChannel;
+      final checker = widget.updateChecker ?? GitHubReleaseUpdateChecker(channel: channel);
       final result = await checker.check(
         currentVersion: await CoveAppVersion.loadReleaseVersion(),
       );
       if (!mounted || !result.hasUpdate || result.releasePage == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final context = _navigatorKey.currentContext;
-        if (!mounted || context == null) return;
+        if (!mounted || context == null || !_preferences.checkForUpdatesOnStartup ||
+            _preferences.updateChannel != channel) {
+          return;
+        }
         showCoveFeedback(
           context,
-          context.l10n.format('发现新版本 {version}', {
-            'version': result.latestVersion,
-          }),
+          context.l10n.format(
+            result.latestVersion?.dev == null ? '发现新版本 {version}' : '发现尝鲜版 {version}',
+            {'version': result.latestVersion},
+          ),
           action: CoveFeedbackAction(
             label: context.l10n.text('查看发布页'),
             onPressed: () => unawaited(

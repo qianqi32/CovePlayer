@@ -38,6 +38,11 @@ extension AppPreferencesBackup on AppPreferences {
     'pageTransition': _pageTransition.name,
     'amoledDarkMode': _amoledDarkMode,
     'fontScale': _fontScale.name,
+    'rememberLibraryTab': _rememberLibraryTab,
+    'rememberLibraryPosition': _rememberLibraryPosition,
+    'episodeStillBackground': _episodeStillBackground,
+    'doubleBackToExit': _doubleBackToExit,
+    'detailTitleStyle': _detailTitleStyle.name,
     'posterSize': _posterSize.name,
     'listDensity': _listDensity.name,
     'imageQuality': _imageQuality.name,
@@ -73,6 +78,8 @@ extension AppPreferencesBackup on AppPreferences {
     'backgroundPlaybackBehavior': _backgroundPlaybackBehavior.name,
     'autoPictureInPicture': _autoPictureInPicture,
     'mediaSessionEnabled': _mediaSessionEnabled,
+    'mpvPreloadNextEpisode': _mpvPreloadNextEpisode,
+    'mpvStreamingCacheSize': _mpvStreamingCacheSize.name,
     'exoPreloadNextEpisode': _exoPreloadNextEpisode,
     'exoStreamingCacheSize': _exoStreamingCacheSize.name,
     'exoClearCacheAfterPlayback': _exoClearCacheAfterPlayback,
@@ -371,6 +378,13 @@ extension AppPreferencesBackup on AppPreferences {
     _pageTransition = _pageTransitionFor(pageTransition) ?? _pageTransition;
     _amoledDarkMode = value['amoledDarkMode'] as bool? ?? _amoledDarkMode;
     _fontScale = _fontScaleFor(value['fontScale'] as String?) ?? _fontScale;
+    _rememberLibraryTab = value['rememberLibraryTab'] as bool? ?? _rememberLibraryTab;
+    _rememberLibraryPosition = value['rememberLibraryPosition'] as bool? ?? _rememberLibraryPosition;
+    _episodeStillBackground = value['episodeStillBackground'] as bool? ?? _episodeStillBackground;
+    _doubleBackToExit = value['doubleBackToExit'] as bool? ?? _doubleBackToExit;
+    _detailTitleStyle = AppPreferences._enumFor(
+      value['detailTitleStyle'] as String?, DetailTitleStyle.values,
+    ) ?? _detailTitleStyle;
     _posterSize = _posterSizeFor(value['posterSize'] as String?) ?? _posterSize;
     _listDensity =
         _listDensityFor(value['listDensity'] as String?) ?? _listDensity;
@@ -455,6 +469,11 @@ extension AppPreferencesBackup on AppPreferences {
         value['autoPictureInPicture'] as bool? ?? _autoPictureInPicture;
     _mediaSessionEnabled =
         value['mediaSessionEnabled'] as bool? ?? _mediaSessionEnabled;
+    _mpvPreloadNextEpisode =
+        value['mpvPreloadNextEpisode'] as bool? ?? _mpvPreloadNextEpisode;
+    _mpvStreamingCacheSize =
+        _streamingCacheSizeFor(value['mpvStreamingCacheSize'] as String?) ??
+        _mpvStreamingCacheSize;
     _exoPreloadNextEpisode =
         value['exoPreloadNextEpisode'] as bool? ?? _exoPreloadNextEpisode;
     _exoStreamingCacheSize =
@@ -900,6 +919,26 @@ extension AppPreferencesBackup on AppPreferences {
       ),
       _storage.write(key: AppPreferences._fontScaleKey, value: _fontScale.name),
       _storage.write(
+        key: AppPreferences._rememberLibraryTabKey,
+        value: _rememberLibraryTab.toString(),
+      ),
+      _storage.write(
+        key: AppPreferences._rememberLibraryPositionKey,
+        value: _rememberLibraryPosition.toString(),
+      ),
+      _storage.write(
+        key: AppPreferences._episodeStillBackgroundKey,
+        value: _episodeStillBackground.toString(),
+      ),
+      _storage.write(
+        key: AppPreferences._doubleBackToExitKey,
+        value: _doubleBackToExit.toString(),
+      ),
+      _storage.write(
+        key: AppPreferences._detailTitleStyleKey,
+        value: _detailTitleStyle.name,
+      ),
+      _storage.write(
         key: AppPreferences._posterSizeKey,
         value: _posterSize.name,
       ),
@@ -1026,6 +1065,14 @@ extension AppPreferencesBackup on AppPreferences {
       _storage.write(
         key: AppPreferences._mediaSessionEnabledKey,
         value: '$_mediaSessionEnabled',
+      ),
+      _storage.write(
+        key: AppPreferences._mpvPreloadNextEpisodeKey,
+        value: '$_mpvPreloadNextEpisode',
+      ),
+      _storage.write(
+        key: AppPreferences._mpvStreamingCacheSizeKey,
+        value: _mpvStreamingCacheSize.name,
       ),
       _storage.write(
         key: AppPreferences._exoPreloadNextEpisodeKey,

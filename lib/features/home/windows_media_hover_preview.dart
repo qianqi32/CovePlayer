@@ -141,8 +141,11 @@ class _WindowsMediaHoverPreviewTriggerState
   void _showOverlay() {
     if (!mounted || !_cardHovered || _entry != null) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (overlay == null || renderBox == null || !renderBox.attached) return;
+    final renderBox = context.findRenderObject();
+    if (overlay == null || renderBox is! RenderBox ||
+        !renderBox.attached || !renderBox.hasSize) {
+      return;
+    }
 
     final cardOffset = renderBox.localToGlobal(Offset.zero);
     final cardSize = renderBox.size;

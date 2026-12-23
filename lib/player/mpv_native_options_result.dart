@@ -1,6 +1,6 @@
 import '../core/domain/anime4k_policy.dart';
 
-enum MpvNativeOptionIssue { tlsVerification, decoderPreference, replayGain }
+enum MpvNativeOptionIssue { tlsVerification, decoderPreference, dolbyVision, replayGain }
 
 class MpvNativeOptionsResult {
   const MpvNativeOptionsResult({

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../core/storage/app_preferences.dart';
 import 'cove_design.dart';
 import 'cove_motion.dart';
-import 'device_capabilities.dart';
 
 abstract final class AppTheme {
   static const _seed = Color(0xFF386C9F);
@@ -76,7 +75,6 @@ abstract final class AppTheme {
     final androidMaterial =
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceCapabilities.isTelevision &&
         style == AppVisualStyle.material3;
     final fixedSurface = isAmoled
         ? Colors.black

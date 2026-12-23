@@ -1197,6 +1197,7 @@ class NativePlayer extends PlatformPlayer {
   Future<String> getProperty(
     String property, {
     bool waitForInitialization = true,
+    bool osd = false,
   }) async {
     if (disposed) {
       throw AssertionError('[Player] has been disposed');
@@ -1208,16 +1209,16 @@ class NativePlayer extends PlatformPlayer {
     }
 
     final name = property.toNativeUtf8();
-    final value = mpv.mpv_get_property_string(ctx, name.cast());
-    if (value != nullptr) {
-      final result = value.cast<Utf8>().toDartString();
-      calloc.free(name);
+    final value = osd
+        ? mpv.mpv_get_property_osd_string(ctx, name.cast())
+        : mpv.mpv_get_property_string(ctx, name.cast());
+    calloc.free(name);
+    if (value == nullptr) return '';
+    try {
+      return value.cast<Utf8>().toDartString();
+    } finally {
       mpv.mpv_free(value.cast());
-
-      return result;
     }
-
-    return "";
   }
 
   /// Observes property for the internal libmpv instance of this [Player].

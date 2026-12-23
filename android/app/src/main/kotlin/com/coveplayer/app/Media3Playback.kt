@@ -127,8 +127,14 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var preloadTask: java.util.concurrent.Future<*>? = null
     private var preloadSessionId: String? = null
     private var preloadAttemptId: Long? = null
-    private data class PreloadedRange(val cache: Any, val key: String, val end: Long)
+    private data class CachedPart(val key: String, val start: Long, val end: Long)
+    private data class PreloadedRange(
+        val cache: Any, val key: String, val parts: List<CachedPart>, val session: String, val attempt: Long?,
+        val headers: Map<String, String>, val insecure: Boolean, val route: CoveMediaProxyRoute,
+    )
     private var completedPreload: PreloadedRange? = null
+    private var pendingSource: NextMediaSource? = null
+    private var playingSource: NextMediaSource? = null
     private var preloadCancellation: AtomicBoolean? = null
     private val streamingCacheClearPending = AtomicBoolean(false)
     private var activeStreamingCache = false
@@ -362,6 +368,19 @@ internal class Media3Player : EventChannel.StreamHandler {
     }
 
     fun cancelPreload(expectedSessionId: String? = null, expectedAttemptId: Long? = null) {
+        completedPreload?.let {
+            if ((expectedSessionId == null || it.session == expectedSessionId) &&
+                (expectedAttemptId == null || it.attempt == expectedAttemptId)) completedPreload = null
+        }
+        pendingSource?.let { pending ->
+            if ((expectedSessionId == null || pending.session == expectedSessionId) &&
+                (expectedAttemptId == null || pending.attempt == expectedAttemptId)
+            ) {
+                pendingSource = null
+                completedPreload = null
+                pending.release()
+            }
+        }
         val cancellation = preloadCancellation ?: return
         if (expectedSessionId != null && expectedSessionId != preloadSessionId) return
         if (expectedAttemptId != null && expectedAttemptId != preloadAttemptId) return
@@ -381,7 +400,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         return java.util.UUID.nameUUIDFromBytes(source.toByteArray(Charsets.UTF_8)).toString()
     }
 
-    /** Warm the beginning of the next online item without replacing the active player. */
+    /** 预读下一集的文件头或起播位置对应的点播分片。 */
     fun preload(
         context: Context,
         url: String,
@@ -389,6 +408,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         headers: Map<String, String>,
         cacheScopeKey: String,
         maximumBytes: Long,
+        startPositionMs: Long,
         ignoreInvalidCertificates: Boolean,
         mediaProxyRoute: CoveMediaProxyRoute,
         sessionId: String? = null,
@@ -398,37 +418,20 @@ internal class Media3Player : EventChannel.StreamHandler {
         if (streamingCacheClearPending.get() || !activeStreamingCache) return "cache_unavailable"
         if (clearCacheAfterPlayback) return "cache_cleared_after_playback"
         val cache = streamingCache.current() ?: return "cache_unavailable"
-        if (isHlsSource(url, sourceMimeType) || isDashSource(url, sourceMimeType)) {
-            return "unsupported_stream"
-        }
+        val hls = isHlsSource(url, sourceMimeType)
+        val adaptive = hls || isDashSource(url, sourceMimeType)
         val cacheKey = streamingCacheKey(cacheScopeKey, url)
         val length = maximumBytes.coerceIn(0L, 8L * 1024 * 1024)
         if (length == 0L) return "invalid_length"
         cancelPreload()
         val cancellation = AtomicBoolean(false)
-        var read = 0L
-        var cachedBytes = 0L
-        val sourceFactory = streamingCache.track(DataSource.Factory {
-            val upstreamFactory = DefaultDataSource.Factory(
-                context,
-                PrimaryMediaHeadersDataSourceFactory(
-                    primaryUrl = url,
-                    headers = CoveNetworkPolicy.withUserAgent(headers),
-                    ignoreInvalidCertificates = ignoreInvalidCertificates,
-                    mediaProxyRoute = mediaProxyRoute,
-                    http2Enabled = CoveMediaHttp2.enabled(context),
-                ),
-            )
-            CacheDataSource.Factory()
-                .setCache(cache)
-                .setUpstreamDataSourceFactory(upstreamFactory)
-                .setCacheKeyFactory { _: DataSpec -> cacheKey }
-                .createDataSource()
-        }, onClosed = {
-            if (!cancellation.get() && read > 0) {
-                cachedBytes = cache.getCachedBytes(cacheKey, 0, read)
-            }
-        }) { streamingCacheClearPending.get() }
+        val upstream = PrimaryMediaHeadersDataSourceFactory(
+            primaryUrl = url,
+            headers = CoveNetworkPolicy.withUserAgent(headers),
+            ignoreInvalidCertificates = ignoreInvalidCertificates,
+            mediaProxyRoute = mediaProxyRoute,
+            http2Enabled = CoveMediaHttp2.enabled(context),
+        )
         preloadCancellation = cancellation
         preloadSessionId = sessionId
         preloadAttemptId = attemptId
@@ -441,29 +444,46 @@ internal class Media3Player : EventChannel.StreamHandler {
                         emitCurrent(mapOf("type" to "preload", "status" to "in_progress", "attemptId" to attemptId))
                     }
                 }
-                val dataSource = sourceFactory.createDataSource()
-                val dataSpec = DataSpec.Builder()
-                    .setUri(Uri.parse(url))
-                    .setPosition(0)
-                    .setLength(length)
-                    .setKey(cacheKey)
-                    .build()
+                val parts = if (adaptive) {
+                    val indexCache = CacheDataSource.Factory().setCache(cache)
+                        .setCacheKeyFactory { streamingCacheKey(cacheKey, it.uri.toString()) }
+                    val cacheOnly = streamingCache.track(indexCache) { streamingCacheClearPending.get() }
+                    AdaptivePreload(upstream, cacheOnly, cancellation, startPositionMs * 1000)
+                        .segments(Uri.parse(url), hls)
+                } else listOf({ DataSpec(Uri.parse(url)) })
+                val ranges = mutableListOf<CachedPart>()
                 val buffer = ByteArray(64 * 1024)
-                try {
+                var read = 0L
+                var cachedBytes = 0L
+                for ((index, resolvePart) in parts.withIndex()) {
                     if (cancellation.get()) return@submit
-                    dataSource.open(dataSpec)
-                    while (read < length && !cancellation.get()) {
-                        val count = dataSource.read(
-                            buffer,
-                            0,
-                            minOf(buffer.size.toLong(), length - read).toInt(),
-                        )
-                        if (count == C.RESULT_END_OF_INPUT) break
-                        if (count <= 0) continue
-                        read += count
+                    val part = resolvePart()
+                    val key = if (adaptive) streamingCacheKey(cacheKey, part.uri.toString()) else cacheKey
+                    val share = (length - read) / (parts.size - index)
+                    if (share == 0L) break
+                    val limit = minOf(share, part.length.takeIf { it > 0 } ?: share)
+                    val spec = part.buildUpon().setLength(limit).setKey(key).build()
+                    var count = 0L
+                    val factory = CacheDataSource.Factory().setCache(cache)
+                        .setUpstreamDataSourceFactory(upstream).setCacheKeyFactory { key }
+                    val dataSource = streamingCache.track(factory, onClosed = {
+                        if (!cancellation.get() && count > 0) {
+                            cachedBytes += cache.getCachedBytes(key, spec.position, count)
+                            ranges.add(CachedPart(key, spec.position, spec.position + count))
+                        }
+                    }) { streamingCacheClearPending.get() }.createDataSource()
+                    try {
+                        dataSource.open(spec)
+                        while (count < limit && !cancellation.get()) {
+                            val n = dataSource.read(buffer, 0, minOf(buffer.size.toLong(), limit - count).toInt())
+                            if (n == C.RESULT_END_OF_INPUT) break
+                            count += n
+                        }
+                    } finally {
+                        dataSource.close()
                     }
-                } finally {
-                    dataSource.close()
+                    if (count == 0L) throw IOException("Empty media range")
+                    read += count
                 }
                 if (cancellation.get()) return@submit
                 val completed = read > 0 && cachedBytes == read
@@ -474,7 +494,14 @@ internal class Media3Player : EventChannel.StreamHandler {
                     preloadCancellation = null
                     preloadSessionId = null
                     preloadAttemptId = null
-                    if (completed) completedPreload = PreloadedRange(cache, cacheKey, cachedBytes)
+                    if (completed) {
+                        completedPreload = PreloadedRange(cache, cacheKey, ranges, sessionId, attemptId,
+                            CoveNetworkPolicy.withUserAgent(headers), ignoreInvalidCertificates, mediaProxyRoute)
+                        if (!adaptive) pendingSource = NextMediaSource(
+                            context.applicationContext, sessionId, attemptId, url, sourceMimeType,
+                            CoveNetworkPolicy.withUserAgent(headers), ignoreInvalidCertificates, mediaProxyRoute,
+                        ).also { it.prepare() }
+                    }
                     emitCurrent(
                         mapOf(
                             "type" to "preload",
@@ -495,6 +522,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                         429 -> "server_busy"
                         in 500..599 -> "server_unavailable"
                         else -> when {
+                            error is AdaptivePreload.Unsupported -> "unsupported_stream"
                             hasNetworkCause(error) -> "network"
                             error is IOException -> "preload_io_error"
                             else -> "preload_failed"
@@ -511,7 +539,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                             mapOf(
                                 "type" to "preload",
                                 "attemptId" to attemptId,
-                                "status" to "failed",
+                                "status" to if (error is AdaptivePreload.Unsupported) "skipped" else "failed",
                                 "reason" to reason,
                                 "responseCode" to responseCode,
                             ),
@@ -530,7 +558,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
 
             override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
-                if (!isNetwork && dataSpec.key == range.key) {
+                if (!isNetwork && range.parts.any { it.key == dataSpec.key }) {
                     synchronized(positions) {
                         positions[source] = dataSpec.uriPositionOffset + dataSpec.position
                     }
@@ -548,8 +576,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                     positions[source] = position + bytesTransferred
                     position
                 }
-                if (bytesTransferred > 0 && start < range.end &&
-                    start + bytesTransferred > 0 && reported.compareAndSet(false, true)
+                if (bytesTransferred > 0 && range.parts.any {
+                        it.key == dataSpec.key && start < it.end && start + bytesTransferred > it.start
+                    } && reported.compareAndSet(false, true)
                 ) {
                     retryHandler.post {
                         if (activeSession == session) {
@@ -620,6 +649,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         isLive: Boolean = false,
         sourceMimeType: String? = null,
     ): ExoPlayer {
+        val previousPreload = completedPreload
+        completedPreload = null
+        val candidate = pendingSource
+        pendingSource = null
         release()
         val hlsSource = isHlsSource(url, sourceMimeType)
         val dashSource = isDashSource(url, sourceMimeType)
@@ -675,6 +708,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         audioDecoderName = null
         droppedVideoFrames = 0L
         appContext = context.applicationContext
+        val firstResponse = AtomicBoolean(true)
         val upstreamFactory = DefaultDataSource.Factory(
             context,
             PrimaryMediaHeadersDataSourceFactory(
@@ -683,6 +717,13 @@ internal class Media3Player : EventChannel.StreamHandler {
                 ignoreInvalidCertificates = ignoreInvalidCertificates,
                 mediaProxyRoute = mediaProxyRoute,
                 http2Enabled = CoveMediaHttp2.enabled(context),
+                onPrimaryResponse = { response ->
+                    if (firstResponse.compareAndSet(true, false)) {
+                        retryHandler.post {
+                            if (activeSession == session) emitCurrent(response)
+                        }
+                    }
+                },
             ),
         )
         val onlineCache = if (
@@ -693,11 +734,10 @@ internal class Media3Player : EventChannel.StreamHandler {
             null
         }
         activeStreamingCache = onlineCache != null
-        val previousPreload = completedPreload
-        completedPreload = null
         val preloadedRange = previousPreload?.takeIf {
             onlineCache != null && it.cache === onlineCache &&
-                !streamingCacheScopeKey.isNullOrBlank() && !adaptiveSource &&
+                !streamingCacheScopeKey.isNullOrBlank() && it.headers == CoveNetworkPolicy.withUserAgent(mediaHeaders) &&
+                it.insecure == ignoreInvalidCertificates && it.route.sameConfiguration(mediaProxyRoute) &&
                 it.key == streamingCacheKey(streamingCacheScopeKey, url)
         }
         val dataSourceFactory = if (offlineCacheKey != null && offlineCache != null) {
@@ -723,8 +763,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                     if (preloadedRange != null) {
                         setCacheReadDataSourceFactory(observePreloadedRange(preloadedRange, session))
                     }
-                    val path = Uri.parse(url).path.orEmpty()
-                    if (!streamingCacheScopeKey.isNullOrBlank() && !adaptiveSource) {
+                    if (adaptiveSource && !streamingCacheScopeKey.isNullOrBlank()) {
+                        val parent = streamingCacheKey(streamingCacheScopeKey, url)
+                        setCacheKeyFactory { streamingCacheKey(parent, it.uri.toString()) }
+                    } else if (!streamingCacheScopeKey.isNullOrBlank()) {
                         setCacheKeyFactory { dataSpec ->
                             if (dataSpec.uri.toString() == url) {
                                 streamingCacheKey(streamingCacheScopeKey, url)
@@ -757,7 +799,24 @@ internal class Media3Player : EventChannel.StreamHandler {
             audioDecoderPreference,
             excludedDecoders,
         )
+        val mismatch = when {
+            candidate == null -> null
+            preloadedRange == null -> "cache_key_changed"
+            startPositionMs > 0 -> "resume_position"
+            clearCacheAfterPlayback -> "cache_cleared_after_playback"
+            else -> candidate.mismatch(sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
+        }
+        val preparedSource = if (mismatch == null) {
+            candidate?.take(subtitleDataSourceFactory, subtitleParserFactory, ass)
+        } else null
+        if (preparedSource == null) candidate?.release() else playingSource = candidate
+        val takeover = when {
+            preparedSource != null -> "source_taken"
+            candidate != null -> mismatch ?: "source_unavailable"
+            else -> null
+        }
         val player = ExoPlayer.Builder(context)
+            .apply { playingSource?.let { setPlaybackLooperProvider(it.loopers) } }
             .setRenderersFactory(ass?.renderersFactory(defaultRenderers) ?: defaultRenderers)
             .setLoadControl(
                 loadControlFor(
@@ -808,6 +867,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     session,
                     mapOf(
                         "type" to "firstFrame",
+                        "preloadTakeover" to takeover,
                         "elapsedMs" to (SystemClock.elapsedRealtime() - session.startedAtElapsedMs)
                             .coerceAtLeast(0L),
                     ),
@@ -1082,9 +1142,18 @@ internal class Media3Player : EventChannel.StreamHandler {
                 subtitleDataSourceFactory,
                 subtitleParserFactory,
                 session.generation,
+                manifestFactory = if (offlineOnly) subtitleDataSourceFactory else upstreamFactory,
             )
         }
-        player.setMediaSource(playbackSourceBuilder!!.invoke(mediaItem))
+        val initialSource = if (preparedSource == null) {
+            playbackSourceBuilder!!.invoke(mediaItem)
+        } else {
+            buildPlaybackSource(
+                mediaItem, mediaSourceFactory, subtitleDataSourceFactory, subtitleParserFactory,
+                session.generation, preparedSource,
+            )
+        }
+        player.setMediaSource(initialSource)
         player.prepare()
         Log.i(TAG, "prepare_called session=${session.id}")
         if (startPositionMs > 0) player.seekTo(startPositionMs)
@@ -1105,18 +1174,26 @@ internal class Media3Player : EventChannel.StreamHandler {
         dataSourceFactory: DataSource.Factory,
         subtitleParserFactory: SubtitleParser.Factory,
         generation: Long,
+        preparedSource: MediaSource? = null,
+        manifestFactory: DataSource.Factory = dataSourceFactory,
     ): MediaSource {
         val contentItem = mediaItem.buildUpon()
             .setSubtitleConfigurations(emptyList())
             .build()
         val uri = checkNotNull(contentItem.localConfiguration).uri
-        val contentSource = if (
+        val contentSource = preparedSource?.also {
+            if (it.canUpdateMediaItem(contentItem)) it.updateMediaItem(contentItem)
+        } ?: if (
             isHlsSource(
                 uri.toString(),
                 contentItem.localConfiguration?.mimeType,
             )
         ) {
-            HlsMediaSource.Factory(dataSourceFactory)
+            HlsMediaSource.Factory(androidx.media3.exoplayer.hls.HlsDataSourceFactory { type ->
+                if (type == C.DATA_TYPE_MEDIA || type == C.DATA_TYPE_MEDIA_INITIALIZATION) {
+                    dataSourceFactory.createDataSource()
+                } else manifestFactory.createDataSource()
+            })
                 .setSubtitleParserFactory(subtitleParserFactory)
                 .setExtractorFactory(
                     HlsTimestampObserver(DefaultHlsExtractorFactory()) { offsetUs ->
@@ -1124,6 +1201,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                     },
                 )
                 .createMediaSource(contentItem)
+        } else if (isDashSource(uri.toString(), contentItem.localConfiguration?.mimeType)) {
+            androidx.media3.exoplayer.dash.DashMediaSource.Factory(
+                androidx.media3.exoplayer.dash.DefaultDashChunkSource.Factory(dataSourceFactory), manifestFactory,
+            ).setSubtitleParserFactory(subtitleParserFactory).createMediaSource(contentItem)
         } else {
             defaultFactory.createMediaSource(contentItem)
         }
@@ -1804,13 +1885,25 @@ internal class Media3Player : EventChannel.StreamHandler {
         }
     }
 
-    fun release(expectedItemId: String? = null, expectedSessionId: String? = null) {
+    fun release(
+        expectedItemId: String? = null,
+        expectedSessionId: String? = null,
+        keepPreparedSource: Boolean = false,
+    ) {
         if (expectedItemId != null && expectedItemId != itemId) return
         if (expectedSessionId != null && expectedSessionId != activeSession?.id) {
             cancelPreload(expectedSessionId)
             return
         }
-        cancelPreload()
+        val retained = completedPreload?.takeIf { keepPreparedSource && it.session == expectedSessionId }
+        if (retained == null) {
+            cancelPreload()
+        } else {
+            // 切集会先 stop 再创建平台视图。若新视图未创建，限时释放已准备的源。
+            retryHandler.postDelayed({
+                if (completedPreload === retained) cancelPreload()
+            }, 30_000L)
+        }
         frameExportCancellationListener?.invoke()
         thumbnailSession += 1
         activeSession = null
@@ -1832,6 +1925,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         libass?.detach()
         playerView?.player = null
         player?.release()
+        playingSource?.release()
+        playingSource = null
         libass?.release()
         libass = null
         releaseMusicSoundEffects()
@@ -1994,6 +2089,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoHeight" to videoFormat?.height?.takeIf { it > 0 },
                 "videoBitrate" to videoFormat?.bitrate?.takeIf { it > 0 },
                 "videoHdrFormat" to hdrFormatLabel(videoFormat),
+                "dvProfile" to videoFormat?.codecs?.split(',')?.firstNotNullOfOrNull { codec ->
+                    Regex("""(?:dvhe|dvh1|dva1|dvav|dav1)\.(\d{2})\.\d{2}""")
+                        .matchEntire(codec.trim().lowercase(Locale.ROOT))?.groupValues?.get(1)?.toIntOrNull()
+                },
                 "videoColorSpace" to colorSpaceLabel(videoFormat),
                 "videoColorRange" to colorRangeLabel(videoFormat),
                 "videoColorTransfer" to colorTransferLabel(videoFormat),

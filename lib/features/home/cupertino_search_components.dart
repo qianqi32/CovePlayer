@@ -7,7 +7,6 @@ import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
-import '../../ui/apple_material.dart';
 import '../../ui/apple_segmented_control.dart';
 import '../../ui/shape.dart';
 import '../../ui/typography.dart';
@@ -27,6 +26,7 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
     this.leading,
     this.topActions = const [],
     this.controls,
+    this.inlineTitle = false,
     this.searchBarAtTop = false,
     this.searching = false,
     this.beforeSearchBar,
@@ -44,6 +44,7 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
   final Widget? leading;
   final List<Widget> topActions;
   final Widget? controls;
+  final bool inlineTitle;
   final bool searchBarAtTop;
   final bool searching;
   final Widget? beforeSearchBar;
@@ -99,11 +100,18 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                     child: Row(
                       children: [
                         ?leading,
-                        const Spacer(),
+                        if (inlineTitle)
+                          Expanded(child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(context.l10n.text(title), maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: CoveCupertinoTypography.rootTitle(context)),
+                          ))
+                        else if (controls == null) const Spacer(),
                         if (controls != null) ...[
-                          Flexible(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 150),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.center,
                               child: controls!,
                             ),
                           ),
@@ -138,7 +146,7 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!veryCompact) toolbar(),
-                    if (!compact)
+                    if (!compact && !inlineTitle)
                       AnimatedSize(
                         duration: CoveMotion.duration(
                           context,
@@ -232,20 +240,11 @@ class CoveCupertinoSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final androidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final fillColor = dark
-        ? const Color(0x2E767680)
-        : const Color(0x8FFFFFFF);
-    final borderColor = dark
-        ? const Color(0x26FFFFFF)
-        : const Color(0x99FFFFFF);
-    return AppleMaterialSurface(
-      role: 'search-bar',
-      borderRadius: BorderRadius.circular(21),
-      fillColor: fillColor,
-      borderColor: borderColor,
-      blur: 18,
-      elevated: false,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+        borderRadius: BorderRadius.circular(21),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           minHeight: 44,
@@ -1071,14 +1070,11 @@ class CoveCupertinoSearchScopeSelector extends StatelessWidget {
           horizontal: CoveCupertinoTokens.pageHorizontalInset,
           vertical: 4,
         ),
-        child: CoveCupertinoFloatingSurface(
-          borderRadius: BorderRadius.circular(22),
-          child: AppleSegmentedControl<CoveCupertinoSearchScope>(
-            value: selected,
-            options: scopes,
-            expanded: true,
-            onChanged: onChanged,
-          ),
+        child: AppleSegmentedControl<CoveCupertinoSearchScope>(
+          value: selected,
+          options: scopes,
+          expanded: true,
+          onChanged: onChanged,
         ),
       );
     }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_settings.dart';
-import '../../app/device_layout.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/tmdb_api.dart';
@@ -171,8 +170,7 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
       ];
       final useCupertinoDensity =
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino &&
-          !isWindowsDesktop &&
-          !DeviceLayout.isTv(context);
+          !isWindowsDesktop;
       return CoveSettingsPage(
         title: 'TMDB',
         children: useCupertinoDensity

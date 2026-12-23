@@ -55,7 +55,14 @@ class CupertinoHomeContentController extends ChangeNotifier {
   final SessionController session;
   final AppPreferences? preferences;
   final _repository = MediaServerRepository();
+
+  Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
+      _repository.heroMetadata(server, item);
+
   final TmdbClient _tmdb;
+
+  Future<TmdbMediaDetail?> heroDetail(TmdbDiscoveryItem item) =>
+      _tmdb.discoveryDetail(item);
   final snapshots = <String, CupertinoHomeContentSnapshot>{};
   final _revisions = <String, int>{};
   CupertinoHomePageConfiguration _page;

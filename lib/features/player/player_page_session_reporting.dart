@@ -321,6 +321,9 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     Duration position, {
     bool alreadyStopped = false,
   }) async {
+    if (!_ownsPlaybackReplacement(replacement)) return false;
+    // 停播上报可能耗时，先结束本次启动计时，避免覆盖已知错误。
+    _cancelPrimaryMediaStartupTimeout();
     final stopped =
         alreadyStopped ||
         await _endCurrentPlaybackForReplacement(replacement, position);

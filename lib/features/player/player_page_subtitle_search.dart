@@ -57,7 +57,7 @@ extension _PlayerPageSubtitleSearch on _PlayerPageState {
     Duration? position;
     try {
       position = await showCoveAdaptiveSheet<Duration>(
-        context,
+        _playerModalContext,
         interfaceStyle: _playerModalStyle(context),
         builder: (sheetContext) => _SubtitleDialogueSearchSheet(
           trackLabel: track.label,

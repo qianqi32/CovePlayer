@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'cove_design.dart';
-import 'cove_tv_focus.dart';
+import 'cove_activation_shortcuts.dart';
 import 'platform_interactions.dart';
 
 /// A compact interactive surface for content rows and source cards.

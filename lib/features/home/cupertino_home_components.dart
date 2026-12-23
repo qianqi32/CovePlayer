@@ -13,6 +13,7 @@ import 'package:flutter/material.dart'
         Material,
         Theme;
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/artwork_average_color.dart';
@@ -229,7 +230,10 @@ class CoveCupertinoImmersivePage extends StatelessWidget {
               ...slivers,
             ],
           ),
-          ...overlays,
+          if (overlays.isNotEmpty)
+            GlassBackdropGroup(
+              child: Stack(fit: StackFit.expand, children: overlays),
+            ),
         ],
       ),
     ),
@@ -1419,10 +1423,10 @@ class CoveCupertinoContentRail extends StatelessWidget {
               padding: EdgeInsets.zero,
               alignment: Alignment.topLeft,
               onPressed: () {
-                final box = cardContext.findRenderObject() as RenderBox;
-                final rect = box.localToGlobal(Offset.zero) & box.size;
-                if (onOpenFrom case final callback?) {
-                  callback(index, rect);
+                final box = cardContext.findRenderObject();
+                final callback = onOpenFrom;
+                if (callback != null && box is RenderBox && box.hasSize) {
+                  callback(index, box.localToGlobal(Offset.zero) & box.size);
                 } else {
                   onOpen(index);
                 }
@@ -1618,6 +1622,54 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
   );
 }
 
+class CupertinoArtworkPlaceholder extends StatelessWidget {
+  const CupertinoArtworkPlaceholder({super.key, this.icon});
+
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    final highlight = CupertinoColors.secondarySystemFill.resolveFrom(context);
+    if (icon != null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              CupertinoColors.systemBlue.withValues(alpha: .15),
+              highlight,
+              CupertinoColors.systemIndigo.withValues(alpha: .18),
+            ],
+          ),
+        ),
+        child: const SizedBox.expand(),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: -1.0, end: 1.0),
+      duration: DeviceCapabilities.prefersReducedEffects
+          ? Duration.zero
+          : CoveMotion.duration(
+              context,
+              standard: const Duration(milliseconds: 950),
+              reduced: Duration.zero,
+            ),
+      builder: (context, offset, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment(offset - 1, -.25),
+            end: Alignment(offset + 1, .25),
+            colors: [base, highlight, base],
+          ),
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
 class CoveCupertinoMediaImage extends StatelessWidget {
   const CoveCupertinoMediaImage({
     super.key,
@@ -1658,25 +1710,6 @@ class CoveCupertinoMediaImage extends StatelessWidget {
       role: landscape ? MediaImageRole.episode : MediaImageRole.poster,
       quality: quality,
     );
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        color: CupertinoColors.secondarySystemFill.resolveFrom(context),
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: CupertinoColors.separator
-              .resolveFrom(context)
-              .withValues(alpha: 0.35),
-          width: 0.5,
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          item.isFolder ? CupertinoIcons.folder_fill : CupertinoIcons.film,
-          size: 24,
-          color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-        ),
-      ),
-    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final logicalWidth = constraints.hasBoundedWidth
@@ -1708,8 +1741,10 @@ class CoveCupertinoMediaImage extends StatelessWidget {
                     filterQuality: FilterQuality.medium,
                   );
                 },
-                placeholder: (_, _) => placeholder,
-                errorWidget: (_, _, _) => placeholder,
+                placeholder: (_, _) => const CupertinoArtworkPlaceholder(),
+                errorWidget: (_, _, _) => CupertinoArtworkPlaceholder(
+                  icon: item.isFolder ? CupertinoIcons.folder_fill : CupertinoIcons.photo,
+                ),
               ),
               if (!landscape && unplayedCount != null && unplayedCount > 0)
                 PositionedDirectional(

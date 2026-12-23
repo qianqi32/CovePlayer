@@ -81,10 +81,11 @@ class ServerAuthenticator {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401) {
-        throw const ServerAuthenticationException('用户名或密码错误，请检查后重试');
+        throw const ServerAuthenticationException('用户名或密码错误', statusCode: 401);
       }
       throw ServerAuthenticationException(
         '登录失败：${serverHttpErrorMessage(response.statusCode)}',
+        statusCode: response.statusCode,
       );
     }
 

@@ -18,8 +18,6 @@ class MediaPosterCard extends StatefulWidget {
     this.showRemainingTime = true,
     this.centerText = false,
     this.width,
-    this.autofocus = false,
-    this.onFocusChange,
   });
 
   final Server server;
@@ -37,8 +35,6 @@ class MediaPosterCard extends StatefulWidget {
   final bool showRemainingTime;
   final bool centerText;
   final double? width;
-  final bool autofocus;
-  final ValueChanged<bool>? onFocusChange;
 
   @override
   State<MediaPosterCard> createState() => _MediaPosterCardState();
@@ -75,9 +71,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
         widget.item.isSeries &&
         widget.item.isPlayed &&
         !showUnplayedEpisodeBadge;
-    final tvLayout = DeviceLayout.isTv(context);
     final pointerLayout = kIsWeb || supportsDesktopPointerInteractions;
-    final interactionStates = widget.showFocus || tvLayout || pointerLayout;
+    final interactionStates = widget.showFocus || pointerLayout;
     final highlighted = interactionStates && (_keyboardFocused || _hovered);
     final borderRadius = CoveDesign.posterBorderRadius;
     final subtitle = _mediaCardSubtitle(
@@ -90,7 +85,6 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
           widget.showProgress &&
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android &&
-          !tvLayout &&
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3,
       l10n: context.l10n,
     );
@@ -207,7 +201,6 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
             ),
             child: FocusableActionDetector(
               enabled: interactionStates,
-              autofocus: widget.autofocus,
               shortcuts: coveActivationShortcuts,
               actions: <Type, Action<Intent>>{
                 ActivateIntent: CallbackAction<ActivateIntent>(
@@ -221,7 +214,6 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                 if (_keyboardFocused != focused && mounted) {
                   setState(() => _keyboardFocused = focused);
                 }
-                widget.onFocusChange?.call(focused);
               },
               mouseCursor: SystemMouseCursors.click,
               child: InkWell(

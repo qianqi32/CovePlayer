@@ -22,6 +22,11 @@ class PlaybackInspectorSnapshot {
     this.videoHeight,
     this.videoBitrate,
     this.videoHdrFormat,
+    this.dvDetails,
+    this.displayHdr,
+    this.renderPath,
+    this.mpvDvProfile,
+    this.enhancementStatus,
     this.videoColorSpace,
     this.videoColorRange,
     this.videoColorTransfer,
@@ -42,6 +47,9 @@ class PlaybackInspectorSnapshot {
     this.preloadStatus,
     this.preloadReason,
     this.preloadBytes,
+    this.preloadNegotiationMs,
+    this.switchFirstFrameMs,
+    this.preloadTakeover,
     this.preloadRangeReused = false,
   });
 
@@ -73,6 +81,11 @@ class PlaybackInspectorSnapshot {
   final int? videoHeight;
   final int? videoBitrate;
   final String? videoHdrFormat;
+  final String? dvDetails;
+  final String? displayHdr;
+  final String? renderPath;
+  final int? mpvDvProfile;
+  final String? enhancementStatus;
   final String? videoColorSpace;
   final String? videoColorRange;
   final String? videoColorTransfer;
@@ -93,6 +106,9 @@ class PlaybackInspectorSnapshot {
   final String? preloadStatus;
   final String? preloadReason;
   final int? preloadBytes;
+  final int? preloadNegotiationMs;
+  final int? switchFirstFrameMs;
+  final String? preloadTakeover;
   final bool preloadRangeReused;
 
   Duration get bufferAhead =>
@@ -134,6 +150,9 @@ class PlaybackInspectorSnapshot {
     int? videoHeight,
     int? videoBitrate,
     String? videoHdrFormat,
+    String? dvDetails,
+    String? displayHdr,
+    String? renderPath,
     String? videoColorSpace,
     String? videoColorRange,
     String? videoColorTransfer,
@@ -154,6 +173,10 @@ class PlaybackInspectorSnapshot {
     String? preloadStatus,
     String? preloadReason,
     int? preloadBytes,
+    int? preloadNegotiationMs,
+    int? switchFirstFrameMs,
+    String? preloadTakeover,
+    bool resetPreloadTiming = false,
     bool? preloadRangeReused,
     bool clearPreloadDetails = false,
   }) => PlaybackInspectorSnapshot(
@@ -171,6 +194,11 @@ class PlaybackInspectorSnapshot {
     videoHeight: videoHeight ?? this.videoHeight,
     videoBitrate: videoBitrate ?? this.videoBitrate,
     videoHdrFormat: videoHdrFormat ?? this.videoHdrFormat,
+    dvDetails: dvDetails ?? this.dvDetails,
+    displayHdr: displayHdr ?? this.displayHdr,
+    renderPath: renderPath ?? this.renderPath,
+    mpvDvProfile: mpvDvProfile,
+    enhancementStatus: enhancementStatus,
     videoColorSpace: videoColorSpace ?? this.videoColorSpace,
     videoColorRange: videoColorRange ?? this.videoColorRange,
     videoColorTransfer: videoColorTransfer ?? this.videoColorTransfer,
@@ -191,6 +219,11 @@ class PlaybackInspectorSnapshot {
     preloadStatus: preloadStatus ?? this.preloadStatus,
     preloadReason: clearPreloadDetails ? preloadReason : preloadReason ?? this.preloadReason,
     preloadBytes: clearPreloadDetails ? preloadBytes : preloadBytes ?? this.preloadBytes,
+    preloadNegotiationMs: resetPreloadTiming
+        ? null
+        : preloadNegotiationMs ?? this.preloadNegotiationMs,
+    switchFirstFrameMs: switchFirstFrameMs ?? this.switchFirstFrameMs,
+    preloadTakeover: preloadTakeover ?? this.preloadTakeover,
     preloadRangeReused: preloadRangeReused ?? this.preloadRangeReused,
   );
 }
@@ -501,6 +534,11 @@ class PlaybackSupportBundle {
     'Resolution: ${_safeTechnicalValue(snapshot.videoResolution)}',
     'Video bitrate: ${_formatBitrate(snapshot.videoBitrate)}',
     'HDR format: ${_safeTechnicalValue(snapshot.videoHdrFormat)}',
+    'DV details: ${snapshot.dvDetails ?? PlaybackSupportBundle.unavailable}',
+    'HDR capabilities: ${snapshot.displayHdr ?? PlaybackSupportBundle.unavailable}',
+    if (snapshot.mpvDvProfile != null) 'MPV DV profile: ${snapshot.mpvDvProfile}',
+    if (snapshot.enhancementStatus != null) 'MPV EL: ${snapshot.enhancementStatus}',
+    'Render path: ${snapshot.renderPath ?? PlaybackSupportBundle.unavailable}',
     'Color space: ${_safeTechnicalValue(snapshot.videoColorSpace)}',
     'Color range: ${_safeTechnicalValue(snapshot.videoColorRange)}',
     'Color transfer: ${_safeTechnicalValue(snapshot.videoColorTransfer)}',
@@ -515,6 +553,9 @@ class PlaybackSupportBundle {
     'Next preload: ${_safeTechnicalValue(snapshot.preloadStatus)}',
     'Next preload reason: ${_safeTechnicalValue(snapshot.preloadReason)}',
     'Next preload bytes: ${snapshot.preloadBytes ?? unavailable}',
+    'Media source takeover: ${_safeTechnicalValue(snapshot.preloadTakeover)}',
+    'Next preload negotiation (ms): ${snapshot.preloadNegotiationMs ?? unavailable}',
+    'Episode switch to first frame (ms): ${snapshot.switchFirstFrameMs ?? unavailable}',
     'Current playback read cached data within the preloaded range: ${snapshot.preloadRangeReused ? 'observed' : unavailable}',
     'Network status: $unavailable',
     'Session events:',
@@ -583,6 +624,8 @@ String? sanitizePlaybackTechnicalValue(String? value) {
 const _maximumTechnicalValueLength = 96;
 
 const _fixedTechnicalValues = <String>{
+  'software (DV)',
+  'hardwareCopy (DV)',
   'Media3',
   'MPV',
   'MDK',
@@ -696,6 +739,14 @@ const _fixedTechnicalValues = <String>{
   'audio',
   'live',
   'unsupported_source',
+  'unsupported_play_method',
+  'different_origin',
+  'unsupported_path',
+  'non_static_stream',
+  'media_source_mismatch',
+  'device_mismatch',
+  'invalid_tag',
+  'unsupported_query',
   'target_changed',
   'session_changed',
   'cache_unavailable',
@@ -706,6 +757,15 @@ const _fixedTechnicalValues = <String>{
   'preload_request_failed',
   'preload_io_error',
   'preload_failed',
+  'source_taken',
+  'source_prepare_failed',
+  'source_not_ready',
+  'source_unavailable',
+  'request_changed',
+  'cache_key_changed',
+  'current_buffer_low',
+  'background',
+  'resume_position',
   'connected',
   'buffering',
   'ffmpeg',

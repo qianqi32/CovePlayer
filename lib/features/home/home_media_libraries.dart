@@ -488,7 +488,7 @@ class _MediaLibrariesState extends State<_MediaLibraries> {
         );
       }
 
-      return Stack(
+      final content = Stack(
         children: [
           if (isEmpty)
             _EmptyServers(onAdd: isWindowsDesktop ? null : widget.onAdd)
@@ -618,6 +618,7 @@ class _MediaLibrariesState extends State<_MediaLibraries> {
             ),
         ],
       );
+      return content;
     },
   );
 

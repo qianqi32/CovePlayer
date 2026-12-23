@@ -7,9 +7,7 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_modal.dart';
-import '../../app/device_layout.dart';
-import '../../app/cove_tv_focus.dart';
-import '../library/media_server_repository.dart';
+import '../../ui/cove_cupertino_switch.dart';
 import 'server.dart';
 import 'server_authenticator.dart';
 import 'server_routes_page.dart';
@@ -78,7 +76,6 @@ class _LoginPageState extends State<LoginPage> {
       (!widget.cupertinoSheet &&
           !widget.embedded &&
           !widget.windowsDialog &&
-          !DeviceLayout.isTv(context) &&
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino);
   ServerKind get _kind => widget.initialServer?.kind ?? widget.initialKind;
 
@@ -409,11 +406,10 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _testConnection() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _testingConnection = true);
-    var stage = '认证';
     try {
       final existing = _editingServer ?? widget.initialServer;
       final url = _serverUrl();
-      final server = await widget.sessionController.testConnection(
+      await widget.sessionController.testConnection(
         existing: existing,
         kind: _kind,
         serverUrl: url,
@@ -423,53 +419,34 @@ class _LoginPageState extends State<LoginPage> {
             : _passwordController.text,
       );
       if (!mounted) return;
-      final product = server.kind == ServerKind.jellyfin ? 'Jellyfin' : 'Emby';
-      final repository = MediaServerRepository();
-      try {
-        stage = '读取媒体库';
-        final libraries = await repository.libraries(server);
-        if (!mounted) return;
-        if (libraries.isEmpty) {
-          _showError('$product 认证成功，但没有可见的媒体库，请检查账号权限');
-          return;
-        }
-        stage = '读取最新媒体';
-        final items = await repository.latestItems(server);
-        if (!mounted) return;
-        if (items.isEmpty) {
-          _showError('$product 媒体库可访问，但未返回最新媒体，请确认媒体库内容和权限');
-          return;
-        }
-      } finally {
-        repository.dispose();
-      }
-      showCoveFeedback(
-        context,
-        '$product 认证和浏览正常，播放需打开影片确认',
-        severity: CoveFeedbackSeverity.success,
-      );
+      _showFeedback(context.l10n.text('连接成功'), CoveFeedbackSeverity.success);
     } on ServerAuthenticationException catch (error) {
-      if (mounted) _showError(context.l10n.text(error.message));
-    } on MediaServerException catch (error) {
-      final status = error.statusCode;
-      final advice = switch (status ?? 0) {
-        401 => '请重新登录',
-        403 => '请检查账号权限或线路限制',
-        404 || 405 => '请检查服务器地址和反向代理路径',
+      if (!mounted) return;
+      final message = switch (error.statusCode) {
+        401 => '用户名或密码错误',
+        403 => '服务器拒绝访问，请检查账号权限',
         429 => '请求过于频繁，请稍后重试',
-        >= 500 => '请稍后重试或切换线路',
-        _ => error.message,
+        _ => '无法连接服务器，请检查地址和网络',
       };
-      if (mounted) _showError('$stage失败${status == null ? '' : '（HTTP $status）'}，$advice');
+      _showError(context.l10n.text(message));
     } on Object {
-      if (mounted) _showError('$stage失败，请检查网络和服务器响应');
+      if (mounted) _showError(context.l10n.text('无法连接服务器，请检查地址和网络'));
     } finally {
       if (mounted) setState(() => _testingConnection = false);
     }
   }
 
   void _showError(String message) {
-    showCoveFeedback(context, message, severity: CoveFeedbackSeverity.error);
+    _showFeedback(message, CoveFeedbackSeverity.error);
+  }
+
+  void _showFeedback(String message, CoveFeedbackSeverity severity) {
+    showCoveFeedback(
+      context,
+      message,
+      severity: severity,
+      cupertinoTopInset: CoveCupertinoTokens.pageTopInset + CoveCupertinoTokens.controlSize,
+    );
   }
 
   Widget _cupertinoField({
@@ -516,18 +493,11 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             child: Text(label, style: CoveCupertinoTypography.body(context)),
           ),
-          if (CoveCupertinoLayout.usesAndroidStyle(context))
-            CoveSwitch(
-              value: value,
-              onChanged: _busy ? null : onChanged,
-              label: label,
-            )
-          else
-            CupertinoSwitch(
-              value: value,
-              activeTrackColor: CupertinoColors.systemGreen.resolveFrom(context),
-              onChanged: _busy ? null : onChanged,
-            ),
+          CoveCupertinoSwitch(
+            value: value,
+            onChanged: _busy ? null : onChanged,
+            label: label,
+          ),
         ],
       ),
     ),
@@ -559,18 +529,14 @@ class _LoginPageState extends State<LoginPage> {
     final raw = data?.text?.trim() ?? '';
     if (raw.isEmpty || !mounted) {
       if (mounted) {
-        showCoveFeedback(context, context.l10n.text('剪贴板为空'));
+        _showFeedback(context.l10n.text('剪贴板为空'), CoveFeedbackSeverity.info);
       }
       return;
     }
     final normalized = raw.contains('://') ? raw : '$_scheme://$raw';
     final uri = Uri.tryParse(normalized);
     if (uri == null || uri.host.isEmpty) {
-      showCoveFeedback(
-        context,
-        context.l10n.text('未识别到有效的服务器地址'),
-        severity: CoveFeedbackSeverity.error,
-      );
+      _showError(context.l10n.text('未识别到有效的服务器地址'));
       return;
     }
     setState(() {
@@ -592,10 +558,9 @@ class _LoginPageState extends State<LoginPage> {
         }
       }
     });
-    showCoveFeedback(
-      context,
+    _showFeedback(
       context.l10n.text('已从剪贴板识别服务器信息'),
-      severity: CoveFeedbackSeverity.success,
+      CoveFeedbackSeverity.success,
     );
   }
 
@@ -1262,19 +1227,23 @@ class _LoginPageState extends State<LoginPage> {
                   padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
                   child: Row(
                     children: [
-                      CupertinoButton(
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        child: Text(text.text('取消')),
-                      ),
-                      const SizedBox(width: 10),
                       Expanded(
-                        child: CupertinoButton.filled(
+                        child: CoveButton(
+                          tone: CoveButtonTone.outlined,
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: Text(text.text('取消')),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: CoveButton(
+                          tone: CoveButtonTone.filled,
                           onPressed: _busy ? null : _submit,
                           child: _submitting
-                              ? const CupertinoActivityIndicator(
-                                  color: CupertinoColors.white,
+                              ? CupertinoActivityIndicator(
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 )
                               : Text(text.text(_editing ? '保存' : '连接')),
                         ),
@@ -1301,7 +1270,6 @@ class _LoginPageState extends State<LoginPage> {
       focusNode: _hostFocus,
       keyboardType: TextInputType.url,
       textInputAction: TextInputAction.next,
-      autofocus: DeviceLayout.isTv(context),
       autocorrect: false,
       enabled: !_busy,
       onChanged: _handleHostChanged,
@@ -1388,89 +1356,6 @@ class _LoginPageState extends State<LoginPage> {
       },
       onSubmitted: (_) => _busy ? null : _submit(),
     );
-
-    if (DeviceLayout.isTv(context)) {
-      return FocusTraversalGroup(
-        policy: OrderedTraversalPolicy(),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                '输入完整服务器地址，然后填写账号信息。',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
-              hostField,
-              const SizedBox(height: 16),
-              usernameField,
-              const SizedBox(height: 16),
-              passwordField,
-              const SizedBox(height: 12),
-              CoveTvFocusable(
-                onActivate: () => setState(
-                  () => _advancedSettingsExpanded = !_advancedSettingsExpanded,
-                ),
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.tune_rounded, size: 20),
-                      const SizedBox(width: 10),
-                      const Expanded(child: Text('高级设置')),
-                      Icon(
-                        _advancedSettingsExpanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (_advancedSettingsExpanded) ...[
-                Row(
-                  children: [
-                    Expanded(child: schemeField),
-                    const SizedBox(width: 12),
-                    Expanded(child: portField),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                pathField,
-                const SizedBox(height: 14),
-                displayNameField,
-                const SizedBox(height: 8),
-              ],
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CoveButton(
-                    tone: CoveButtonTone.text,
-                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    child: Text(text.text('取消')),
-                  ),
-                  const SizedBox(width: 12),
-                  CoveButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(text.text('连接')),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
 
     if (widget.windowsDialog) {
       final contentHeight = (MediaQuery.sizeOf(context).height - 190)

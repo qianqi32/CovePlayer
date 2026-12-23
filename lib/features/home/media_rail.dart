@@ -6,11 +6,12 @@ import '../../app/cove_localizations.dart';
 import '../../app/cove_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_fluent.dart';
-import '../../app/cove_tv_focus.dart';
+import '../../app/cove_activation_shortcuts.dart';
 import '../../app/device_layout.dart';
 import '../../app/display_layout.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
+import '../../ui/cove_shimmer.dart';
 import '../library/media_image_request.dart';
 import '../library/media_item.dart';
 import '../library/media_swr_controller.dart';
@@ -67,7 +68,6 @@ class MediaRail extends StatefulWidget {
 class _MediaRailState extends State<MediaRail> {
   final _scrollController = ScrollController();
   var _isHovered = false;
-  var _lastFocusedIndex = 0;
   var _canGoBack = false;
   var _canGoForward = false;
 
@@ -136,8 +136,7 @@ class _MediaRailState extends State<MediaRail> {
         separatorBuilder: (_, _) => SizedBox(width: layout.railSpacing),
         itemBuilder: (context, index) {
           final item = widget.items[index];
-          final card = Builder(
-            builder: (cardContext) => MediaPosterCard(
+          final card = MediaPosterCard(
               server: widget.server,
               item: item,
               showProgress: widget.showProgress,
@@ -148,21 +147,6 @@ class _MediaRailState extends State<MediaRail> {
               landscape: widget.landscape,
               width: cardWidth,
               showFocus: usePaging,
-              autofocus:
-                  DeviceLayout.isTv(context) && index == _lastFocusedIndex,
-              onFocusChange: (focused) {
-                if (!focused || !DeviceLayout.isTv(context)) return;
-                _lastFocusedIndex = index;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  Scrollable.ensureVisible(
-                    cardContext,
-                    alignment: index == widget.items.length - 1 ? 1 : .08,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOut,
-                  );
-                });
-              },
               onTap: () => widget.onOpen(item),
               onQuickPlay: widget.onQuickPlay != null && item.isPlayable
                   ? () => widget.onQuickPlay!(item)
@@ -175,7 +159,6 @@ class _MediaRailState extends State<MediaRail> {
                       supportsDesktopPointerInteractions
                   ? null
                   : () => widget.onLongPress!(item),
-            ),
           );
           if (!isWindowsDesktop) return card;
           return CoveWindowsContextFlyout(

@@ -15,6 +15,7 @@ class NativePlayer extends PlatformPlayer {
   Future<String> getProperty(
     String property, {
     bool waitForInitialization = true,
+    bool osd = false,
   }) async => throw UnsupportedError('Native player properties are unavailable');
 
   Future<void> setProperty(

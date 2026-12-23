@@ -59,8 +59,8 @@ $artifactSpecifications = @(
         portable = $false
     },
     [ordered]@{
-        name = "CovePlayer_android-tv_${ReleaseName}_armeabi-v7a$(if ($AndroidSigning -eq 'test-release') { '-test-release' }).apk"
-        platform = 'android-tv'
+        name = "CovePlayer_android_${ReleaseName}_armeabi-v7a$(if ($AndroidSigning -eq 'test-release') { '-test-release' }).apk"
+        platform = 'android'
         architecture = 'armeabi-v7a'
         format = 'apk'
         portable = $false
@@ -146,7 +146,7 @@ $noteLines.Add('')
 $noteLines.Add('## 下载指引')
 $noteLines.Add('')
 $noteLines.Add('- Android 手机和平板请下载 ARM64 APK，要求 Android 8.0 或以上。')
-$noteLines.Add('- Android TV 为预览版，32 位设备使用 ARMv7 APK，64 位系统使用 ARM64 APK。')
+$noteLines.Add('- Android 手机和平板请按系统架构选择 ARM64 或 ARMv7 安装包。')
 $noteLines.Add('- Windows x64 可选择安装程序或便携 ZIP。便携版请完整解压后运行。')
 $noteLines.Add('')
 $noteLines.Add('| 文件 | 平台 |')

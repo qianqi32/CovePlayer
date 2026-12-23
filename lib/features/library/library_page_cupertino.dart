@@ -420,40 +420,18 @@ extension _LibraryPageCupertino on _LibraryPageState {
       role: landscape ? MediaImageRole.episode : MediaImageRole.poster,
       quality: AppDisplayLayoutScope.imageQualityOf(context),
     );
-    final radius = BorderRadius.circular(
-      landscape
-          ? CoveCupertinoTokens.thumbnailRadius
-          : CoveCupertinoTokens.posterRadius,
-    );
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        color: cupertino.CupertinoColors.secondarySystemFill.resolveFrom(context),
-        borderRadius: radius,
-        border: Border.all(
-          color: cupertino.CupertinoColors.separator
-              .resolveFrom(context)
-              .withValues(alpha: 0.35),
-          width: 0.5,
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          item.isFolder
-              ? cupertino.CupertinoIcons.folder_fill
-              : cupertino.CupertinoIcons.film,
-          size: 28,
-          color: cupertino.CupertinoColors.tertiaryLabel.resolveFrom(context),
-        ),
-      ),
-    );
     return CachedNetworkImage(
       imageUrl: image.uri.toString(),
       httpHeaders: image.headers,
       cacheKey: image.cacheKey,
       cacheManager: CoveImageCacheManager.instance,
       fit: BoxFit.cover,
-      placeholder: (_, _) => placeholder,
-      errorWidget: (_, _, _) => placeholder,
+      placeholder: (_, _) => const CupertinoArtworkPlaceholder(),
+      errorWidget: (_, _, _) => CupertinoArtworkPlaceholder(
+        icon: item.isFolder
+            ? cupertino.CupertinoIcons.folder_fill
+            : cupertino.CupertinoIcons.photo,
+      ),
     );
   }
 
@@ -748,8 +726,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
       if (choice == _CupertinoLibraryMenuAction.filters) await _showFilters();
       return;
     }
-    final anchorBox = anchorContext.findRenderObject() as RenderBox?;
-    if (anchorBox == null || !anchorBox.hasSize) return;
+    final anchorBox = anchorContext.findRenderObject();
+    if (anchorBox is! RenderBox || !anchorBox.hasSize) return;
 
     final anchor = anchorBox.localToGlobal(Offset.zero) & anchorBox.size;
     final media = MediaQuery.of(context);

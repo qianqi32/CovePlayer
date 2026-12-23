@@ -326,8 +326,7 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
 
   Future<void> _showSubtitlePanel(BuildContext context) {
     final text = context.l10n;
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context)) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return _showTouchSubtitleSettings(context);
     }
     return _withControlPanel(
@@ -354,13 +353,11 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                         media.secondarySubtitleColor == null));
             return _PlayerOverlayPanel(
               title:
-                  defaultTargetPlatform == TargetPlatform.android &&
-                      !DeviceLayout.isTv(sheetContext)
+                  defaultTargetPlatform == TargetPlatform.android
                   ? text.text('音轨与字幕')
                   : text.text('字幕'),
               children: [
-                if (defaultTargetPlatform == TargetPlatform.android &&
-                    !DeviceLayout.isTv(sheetContext))
+                if (defaultTargetPlatform == TargetPlatform.android)
                   _PlayerOverlayPanelAction(
                     icon: Icons.audiotrack_rounded,
                     label: text.text('音轨'),
@@ -857,18 +854,11 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
                 child: Tooltip(
                   message: text.text('清除当前媒体字幕覆盖，保留全局阴影与字体'),
-                  child: OutlinedButton(
+                  child: _PlayerGlassPillButton(
+                    expanded: true,
+                    label: text.text('重置为默认'),
                     onPressed: () =>
                         unawaited(_resetPlaybackSubtitleStyle(sheetContext)),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white24),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(text.text('重置为默认')),
                   ),
                 ),
               ),

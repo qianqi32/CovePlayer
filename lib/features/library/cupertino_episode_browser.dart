@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
-import '../../app/device_layout.dart';
 import '../../ui/typography.dart';
 import '../home/cupertino_home_components.dart';
 
@@ -19,6 +18,71 @@ int cupertinoAdaptiveEpisodeGroupSize(int episodeCount) {
   if (episodeCount <= 25) return 5;
   if (episodeCount <= 60) return 10;
   return 20;
+}
+
+class CupertinoEpisodeSkeleton extends StatelessWidget {
+  const CupertinoEpisodeSkeleton({super.key, this.includeHeader = false});
+
+  final bool includeHeader;
+
+  static double cardWidth(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width * .48).clamp(164.0, 252.0);
+
+  static double railHeight(BuildContext context) =>
+      cardWidth(context) / CoveCupertinoTokens.landscapeAspectRatio +
+      96 * MediaQuery.textScalerOf(context).scale(14) / 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = cardWidth(context);
+    final tint = cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    Widget line(double width) => Container(
+      width: width,
+      height: 12,
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return Semantics(
+      label: context.l10n.text('正在加载分集'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (includeHeader)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 19), child: line(84)),
+          SizedBox(
+            height: railHeight(context),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: (MediaQuery.sizeOf(context).width / width).ceil(),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, _) => SizedBox(
+                width: width,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: CoveCupertinoTokens.landscapeAspectRatio,
+                      child: ClipRSuperellipse(
+                        borderRadius: BorderRadius.circular(CoveCupertinoTokens.thumbnailRadius),
+                        child: const CupertinoArtworkPlaceholder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    line(width * .75),
+                    const SizedBox(height: 8),
+                    line(width * .4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class CupertinoEpisodeBrowser extends StatefulWidget {
@@ -261,12 +325,8 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
       0,
       (groupCount - 1).clamp(0, groupCount),
     );
-    final episodeWidth = (MediaQuery.sizeOf(context).width * .48).clamp(
-      164.0,
-      252.0,
-    );
+    final episodeWidth = CupertinoEpisodeSkeleton.cardWidth(context);
     _itemExtent = episodeWidth + 12;
-    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final primaryText = CoveCupertinoColors.primaryText(context);
     final secondaryText = CoveCupertinoColors.secondaryText(context);
@@ -423,10 +483,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
           const SizedBox(height: 12),
         ],
         if (widget.loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: cupertino.CupertinoActivityIndicator()),
-          )
+          const CupertinoEpisodeSkeleton()
         else if (widget.failed)
           CoveCupertinoStatus(
             message: context.l10n.text('暂时无法加载分集'),
@@ -436,9 +493,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
           const CoveCupertinoStatus(message: '暂无分集')
         else
           SizedBox(
-            height:
-                episodeWidth / CoveCupertinoTokens.landscapeAspectRatio +
-                96 * textScale,
+            height: CupertinoEpisodeSkeleton.railHeight(context),
             child: ListView.separated(
               key: ValueKey('season-episodes:${widget.selectedSeasonId}'),
               controller: _listController,
@@ -489,8 +544,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
       borderColor: dark ? const Color(0x2EFFFFFF) : const Color(0x263C3C43),
       fitToContent:
           !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android &&
-          !DeviceLayout.isTv(anchorContext),
+          defaultTargetPlatform == TargetPlatform.android,
       builder: (menuContext) => ColoredBox(
         color: dark ? const Color(0x28000000) : const Color(0x22FFFFFF),
         child: SingleChildScrollView(

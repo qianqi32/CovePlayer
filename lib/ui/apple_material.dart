@@ -16,7 +16,6 @@ enum AppleMaterialPath {
   solid,
   frosted,
   frostedLiquidFallback,
-  lightweightGlass,
   opticalCompositor,
 }
 
@@ -106,8 +105,6 @@ abstract final class AppleMaterialDiagnostics {
           ? (premiumRenderNodePresent
                 ? 'premium_renderer_present'
                 : 'premium_widget_pending')
-          : path == AppleMaterialPath.lightweightGlass
-          ? 'standard_shader'
           : path == AppleMaterialPath.solid
           ? 'solid'
           : 'backdrop_blur',
@@ -245,6 +242,7 @@ class AppleMaterialSurface extends StatefulWidget {
     required this.child,
     required this.borderRadius,
     required this.fillColor,
+    this.opticalTint,
     required this.borderColor,
     this.forceSolid = false,
     this.allowLiquid = true,
@@ -259,6 +257,7 @@ class AppleMaterialSurface extends StatefulWidget {
   final Widget child;
   final BorderRadius borderRadius;
   final Color fillColor;
+  final Color? opticalTint;
   final Color borderColor;
   final bool forceSolid;
   final bool allowLiquid;
@@ -274,14 +273,22 @@ class AppleMaterialSurface extends StatefulWidget {
 
 class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
   static Future<bool>? _premiumLoad;
-  bool _premiumReady = false;
-  bool _premiumFailed = false;
+  static bool? _premiumResult;
+  bool get _premiumReady => _premiumResult == true;
+  bool get _premiumFailed => _premiumResult == false;
   bool _premiumLoading = false;
   AppPreferences? _preferences;
   CupertinoGlassStyle? _lastGlassStyle;
   CupertinoGlassIntensity? _lastGlassIntensity;
   Timer? _postflightTimer;
-  AppleMaterialPath? _diagnosticPath;
+  ({
+    AppleMaterialPath path,
+    String reason,
+    String requested,
+    String role,
+    double pixelRatio,
+    Size screenSize,
+  })? _diagnosticState;
   int _postflightAttempts = 0;
 
   bool get _supported =>
@@ -307,10 +314,7 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
   @override
   void didUpdateWidget(covariant AppleMaterialSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.allowLiquid != widget.allowLiquid ||
-        oldWidget.droplet != widget.droplet) {
-      _startPremiumIfNeeded();
-    }
+    if (oldWidget.allowLiquid != widget.allowLiquid) _startPremiumIfNeeded();
   }
 
   void _onPreferencesChanged() {
@@ -323,14 +327,8 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
     if (mounted) setState(() {});
   }
 
-  bool get _needsPremium =>
-      _preferences?.cupertinoGlassIntensity ==
-          CupertinoGlassIntensity.extreme ||
-      (widget.droplet != null && !widget.droplet!.rect.isEmpty);
-
   void _startPremiumIfNeeded() {
     if (!widget.allowLiquid ||
-        !_needsPremium ||
         !_supported ||
         _premiumReady ||
         _premiumFailed ||
@@ -359,28 +357,27 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
     return found;
   }
 
-  void _publishPath(AppleMaterialPath path, String reason, String requested) {
-    // 旧浮层共用角色名，不能相互覆盖单实例快照。
-    if (!mounted ||
-        _diagnosticPath != path ||
-        widget.role == 'cupertino-floating') {
-      return;
-    }
+  void _publishPath() {
+    final diagnostic = _diagnosticState;
+    if (!mounted || diagnostic == null || diagnostic.role != widget.role) return;
+    final path = diagnostic.path;
     final root = context.findRenderObject();
     final rect = root is RenderBox && root.attached && root.hasSize
-        ? root.localToGlobal(Offset.zero) & root.size
+        ? MatrixUtils.transformRect(
+            root.getTransformTo(null),
+            Offset.zero & root.size,
+          )
         : null;
-    final premiumNode =
-        path == AppleMaterialPath.opticalCompositor &&
+    final premiumNode = path == AppleMaterialPath.opticalCompositor &&
         root != null &&
         _containsPremiumNode(root);
     AppleMaterialDiagnostics.publish(
       widget.role,
       path,
-      reason,
+      diagnostic.reason,
       rect,
-      requestedMaterial: requested,
-      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      requestedMaterial: diagnostic.requested,
+      pixelRatio: diagnostic.pixelRatio,
       shaderAssetsReady: _premiumReady,
       shaderAssetsFailed: _premiumFailed,
       shaderFilterSupported: _supported,
@@ -391,21 +388,14 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
         _postflightAttempts < 3) {
       _postflightAttempts++;
       _postflightTimer?.cancel();
-      _postflightTimer = Timer(
-        const Duration(milliseconds: 250),
-        () => _publishPath(path, reason, requested),
-      );
+      _postflightTimer = Timer(const Duration(milliseconds: 250), _publishPath);
     }
   }
 
   Future<void> _preparePremium() async {
-    final ready = await (_premiumLoad ??= _loadPremiumAssets());
+    _premiumResult = await (_premiumLoad ??= _loadPremiumAssets());
     if (!mounted) return;
-    setState(() {
-      _premiumLoading = false;
-      _premiumReady = ready;
-      _premiumFailed = !ready;
-    });
+    setState(() => _premiumLoading = false);
   }
 
   static Future<bool> _loadPremiumAssets() async {
@@ -454,16 +444,14 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
         requestedLiquid &&
         _supported &&
         coveCupertinoGlassShadersReady &&
-        (!_needsPremium || _premiumReady) &&
+        _premiumReady &&
         !reduceEffects &&
         trial != 'solid' &&
         trial != 'frosted';
     final path = noGlass || reduceEffects || trial == 'solid'
         ? AppleMaterialPath.solid
         : optical
-        ? (_needsPremium
-              ? AppleMaterialPath.opticalCompositor
-              : AppleMaterialPath.lightweightGlass)
+        ? AppleMaterialPath.opticalCompositor
         : trial == 'frosted' || !requestedLiquid
         ? AppleMaterialPath.frosted
         : AppleMaterialPath.frostedLiquidFallback;
@@ -474,7 +462,7 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
         : trial == 'solid' || trial == 'frosted'
         ? 'explicit_build_trial'
         : optical
-        ? (_needsPremium ? 'premium_engine_backdrop' : 'standard_shader')
+        ? 'premium_engine_backdrop'
         : requestedLiquid
         ? (!_supported
               ? 'shader_filter_unsupported'
@@ -484,73 +472,82 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
               ? 'premium_asset_load_failed'
               : 'premium_assets_pending')
         : 'frosted_preference';
-    if (_diagnosticPath != path) {
-      _diagnosticPath = path;
-      _postflightAttempts = 0;
-      _postflightTimer?.cancel();
-    }
-    final requested = noGlass
-        ? 'none'
-        : requestedLiquid
-        ? 'liquid'
-        : 'frosted';
+    // 共用角色的浮层不发布单实例快照，动画位移也不触发材质复查。
     if (widget.role != 'cupertino-floating') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _publishPath(path, reason, requested);
-      });
+      final requested = noGlass
+          ? 'none'
+          : requestedLiquid
+          ? 'liquid'
+          : 'frosted';
+      final diagnostic = (
+        path: path,
+        reason: reason,
+        requested: requested,
+        role: widget.role,
+        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+        screenSize: MediaQuery.sizeOf(context),
+      );
+      if (_diagnosticState != diagnostic) {
+        _diagnosticState = diagnostic;
+        _postflightAttempts = 0;
+        _postflightTimer?.cancel();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_diagnosticState == diagnostic) _publishPath();
+        });
+      }
     }
 
+    final dark =
+        (widget.brightness ?? Theme.of(context).brightness) == Brightness.dark;
+    final settings = optical
+        ? LiquidGlassSettings(
+            // 降级背景需独立保证对比度，光学染色只取其色相并限制浓度。
+            glassColor: widget.opticalTint ??
+                widget.fillColor.withValues(
+                  alpha: math.min(widget.fillColor.a, dark ? .18 : .24),
+                ),
+            blur: widget.blur.clamp(4.0, 22.0) * .65,
+            thickness: extreme ? 32 : 24,
+            refractiveIndex: extreme ? 1.24 : 1.18,
+            lensModel: GlassLensModel.paraxial,
+            lightAngle: dark ? -math.pi / 2 : math.pi / 2,
+            lightIntensity: 0,
+            fresnelStrength: 0,
+            saturation: extreme ? 1.6 : 1.4,
+            chromaticAberration: extreme ? .015 : 0,
+            edgeAbsorption: dark ? .025 : .005,
+            rimLight: dark ? 1.15 : 1,
+            rimShade: dark ? .6 : .18,
+            rimShadeEnds: dark ? 0 : .2,
+            bodyShade: dark ? .38 : 0,
+            shadowElevation: widget.elevated ? .45 : 0,
+          )
+        : null;
     final droplet = widget.droplet;
     if (droplet != null && !droplet.rect.isEmpty) {
       return _buildDropletSurface(
         droplet,
         path,
-        optical,
-        extreme,
+        settings,
         widget.elevated && !reduceEffects && !optical,
       );
     }
 
-    final dark =
-        (widget.brightness ?? Theme.of(context).brightness) == Brightness.dark;
     final allowTranslucentSolid =
         widget.role == 'navigation-dock' || widget.role == 'home-source';
     final frosted =
         path == AppleMaterialPath.frosted ||
         path == AppleMaterialPath.frostedLiquidFallback;
-    final content = DecoratedBox(
-      decoration: BoxDecoration(
-        color: path == AppleMaterialPath.solid
-            ? widget.fillColor.withValues(
-                alpha: allowTranslucentSolid
-                    ? math.max(widget.fillColor.a, 0.86)
-                    : 1.0,
-              )
-            : optical
-            ? widget.fillColor.withValues(alpha: widget.fillColor.a * .34)
-            : widget.fillColor,
-        gradient: frosted
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: dark
-                    ? const [Color(0x1FFFFFFF), Color(0x05FFFFFF)]
-                    : const [Color(0x36FFFFFF), Color(0x08FFFFFF)],
-              )
-            : null,
-        borderRadius: widget.borderRadius,
-        border: Border.all(
-          color: widget.borderColor,
-          width: path == AppleMaterialPath.solid ? 0.5 : 0.75,
-        ),
-      ),
-      child: widget.child,
-    );
     Widget surface;
-    if (optical) {
+    if (settings != null) {
+      // Public MIT premium API under the same isShaderFilterSupported gate:
+      // its own-layer path uses native BackdropFilterLayer(ImageFilter.shader),
+      // captureImage=null, NOT the standard/dummyImage lightweight branch.
+      // Child content is painted above that pass; no Dart screenshot/capture
+      // loop, no periodic texture, and no own shadow fed back into the sampler.
       surface = AdaptiveGlass(
-        quality: extreme ? GlassQuality.premium : GlassQuality.standard,
-        useOwnLayer: extreme,
+        quality: GlassQuality.premium,
+        useOwnLayer: true,
         allowElevation: false,
         isInteractive: true,
         shape: LiquidRoundedSuperellipse(
@@ -558,20 +555,37 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
               ? widget.borderRadius.topLeft.x
               : widget.borderRadius.topLeft.x.clamp(0.0, 32.0),
         ),
-        settings: LiquidGlassSettings(
-          glassColor: widget.fillColor.withValues(alpha: .16),
-          blur: widget.blur.clamp(4.0, 16.0) * (extreme ? .75 : .5),
-          thickness: extreme ? 28 : 18,
-          refractiveIndex: extreme ? 1.24 : 1.12,
-          lightIntensity: extreme ? .4 : .2,
-          saturation: extreme ? 1.12 : 1.04,
-          chromaticAberration: extreme ? .015 : .004,
-          shadowElevation: widget.elevated ? .35 : 0,
-        ),
+        settings: settings,
         clipBehavior: Clip.antiAlias,
-        child: content,
+        child: widget.child,
       );
     } else {
+      final content = DecoratedBox(
+        decoration: BoxDecoration(
+          color: path == AppleMaterialPath.solid
+              ? widget.fillColor.withValues(
+                  alpha: allowTranslucentSolid
+                      ? math.max(widget.fillColor.a, 0.86)
+                      : 1.0,
+                )
+              : widget.fillColor,
+          gradient: frosted
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: dark
+                      ? const [Color(0x1FFFFFFF), Color(0x05FFFFFF)]
+                      : const [Color(0x36FFFFFF), Color(0x08FFFFFF)],
+                )
+              : null,
+          borderRadius: widget.borderRadius,
+          border: Border.all(
+            color: widget.borderColor,
+            width: path == AppleMaterialPath.solid ? 0.5 : 0.75,
+          ),
+        ),
+        child: widget.child,
+      );
       surface = ClipRSuperellipse(
         borderRadius: widget.borderRadius,
         child: path == AppleMaterialPath.solid
@@ -606,8 +620,7 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
   Widget _buildDropletSurface(
     AppleMaterialDroplet droplet,
     AppleMaterialPath path,
-    bool optical,
-    bool extreme,
+    LiquidGlassSettings? settings,
     bool shadow,
   ) {
     return LayoutBuilder(
@@ -620,88 +633,76 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
           math.max(0, rect.right + margin - constraints.maxWidth),
           math.max(0, rect.bottom + margin - constraints.maxHeight),
         );
-        final clipper = _AppleMaterialDropletClipper(
-          droplet: rect.shift(Offset(insets.left, insets.top)),
-          blend: droplet.blend,
-          cornerRadius: widget.borderRadius.topLeft.x,
-          insets: insets,
-        );
-        final fillColor = path == AppleMaterialPath.solid
-            ? widget.fillColor.withValues(alpha: 1)
-            : widget.fillColor;
+        final dropRect = rect.shift(Offset(insets.left, insets.top));
         final Widget background;
-        if (optical) {
-          background = Stack(
-            fit: StackFit.expand,
-            children: [
-              LiquidGlassLayer(
-                settings: LiquidGlassSettings(
-                  glassColor: widget.fillColor.withValues(alpha: .16),
-                  blur: widget.blur.clamp(4.0, 16.0) * (extreme ? .75 : .5),
-                  thickness: extreme ? 28 : 18,
-                  refractiveIndex: extreme ? 1.24 : 1.12,
-                  lightIntensity: extreme ? .4 : .2,
-                  saturation: extreme ? 1.12 : 1.04,
-                  chromaticAberration: extreme ? .015 : .004,
-                  shadowElevation: widget.elevated ? .35 : 0,
-                ),
-                child: LiquidGlassBlendGroup(
-                  blend: droplet.blend.clamp(.01, 28),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: insets.left,
-                        top: insets.top,
-                        right: insets.right,
-                        bottom: insets.bottom,
-                        child: AdaptiveGlass.grouped(
-                          quality: GlassQuality.premium,
-                          shape: LiquidRoundedSuperellipse(
-                            borderRadius: widget.borderRadius.topLeft.x,
-                          ),
-                          child: const SizedBox.expand(),
-                        ),
+        if (settings != null) {
+          background = LiquidGlassLayer(
+            settings: settings,
+            child: LiquidGlassBlendGroup(
+              blend: droplet.blend.clamp(.01, 28),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: insets.left,
+                    top: insets.top,
+                    right: insets.right,
+                    bottom: insets.bottom,
+                    child: AdaptiveGlass.grouped(
+                      quality: GlassQuality.premium,
+                      shape: LiquidRoundedSuperellipse(
+                        borderRadius: widget.borderRadius.topLeft.x,
                       ),
-                      Positioned(
-                        left: clipper.droplet.left,
-                        top: clipper.droplet.top,
-                        width: clipper.droplet.width,
-                        height: clipper.droplet.height,
-                        child: AdaptiveGlass.grouped(
-                          quality: GlassQuality.premium,
-                          shape: LiquidRoundedSuperellipse(
-                            borderRadius: clipper.droplet.shortestSide / 2,
-                          ),
-                          child: const SizedBox.expand(),
-                        ),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                  Positioned(
+                    left: dropRect.left,
+                    top: dropRect.top,
+                    width: dropRect.width,
+                    height: dropRect.height,
+                    child: AdaptiveGlass.grouped(
+                      quality: GlassQuality.premium,
+                      shape: LiquidRoundedSuperellipse(
+                        borderRadius: dropRect.shortestSide / 2,
                       ),
-                    ],
+                      child: const SizedBox.expand(),
+                    ),
                   ),
-                ),
+                ],
               ),
-              ClipPath(
-                clipper: clipper,
-                child: ColoredBox(
-                  color: widget.fillColor.withValues(
-                    alpha: widget.fillColor.a * .55,
-                  ),
-                ),
-              ),
-            ],
+            ),
           );
         } else {
-          background = ClipPath(
-            clipper: clipper,
-            child: path == AppleMaterialPath.solid
-                ? ColoredBox(color: fillColor)
-                : BackdropFilter.grouped(
-                    filter: ui.ImageFilter.blur(
-                      sigmaX: widget.blur,
-                      sigmaY: widget.blur,
-                      tileMode: TileMode.clamp,
+          final clipper = _AppleMaterialDropletClipper(
+            droplet: dropRect,
+            blend: droplet.blend,
+            cornerRadius: widget.borderRadius.topLeft.x,
+            insets: insets,
+          );
+          final fillColor = path == AppleMaterialPath.solid
+              ? widget.fillColor.withValues(alpha: 1)
+              : widget.fillColor;
+          background = CustomPaint(
+            painter: shadow
+                ? _AppleMaterialDropletPainter(clipper, shadow: true)
+                : null,
+            foregroundPainter: _AppleMaterialDropletPainter(
+              clipper,
+              borderColor: widget.borderColor,
+            ),
+            child: ClipPath(
+              clipper: clipper,
+              child: path == AppleMaterialPath.solid
+                  ? ColoredBox(color: fillColor)
+                  : BackdropFilter.grouped(
+                      filter: ui.ImageFilter.blur(
+                        sigmaX: widget.blur,
+                        sigmaY: widget.blur,
+                        tileMode: TileMode.clamp,
+                      ),
+                      child: ColoredBox(color: fillColor),
                     ),
-                    child: ColoredBox(color: fillColor),
-                  ),
+            ),
           );
         }
         return Stack(
@@ -712,18 +713,7 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
               top: -insets.top,
               right: -insets.right,
               bottom: -insets.bottom,
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: shadow
-                      ? _AppleMaterialDropletPainter(clipper, shadow: true)
-                      : null,
-                  foregroundPainter: _AppleMaterialDropletPainter(
-                    clipper,
-                    borderColor: widget.borderColor,
-                  ),
-                  child: background,
-                ),
-              ),
+              child: IgnorePointer(child: background),
             ),
             ClipRSuperellipse(
               borderRadius: widget.borderRadius,

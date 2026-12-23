@@ -60,6 +60,11 @@ extension AppPreferencesBackupValidation on AppPreferences {
     _validateEnum(value, 'pageTransition', AppPageTransition.values);
     _validateBool(value, 'amoledDarkMode');
     _validateEnum(value, 'fontScale', AppFontScale.values);
+    _validateBool(value, 'rememberLibraryTab');
+    _validateBool(value, 'rememberLibraryPosition');
+    _validateBool(value, 'episodeStillBackground');
+    _validateBool(value, 'doubleBackToExit');
+    _validateEnum(value, 'detailTitleStyle', DetailTitleStyle.values);
     _validateEnum(value, 'posterSize', PosterSize.values);
     _validateEnum(value, 'listDensity', ListDensity.values);
     _validateEnum(value, 'imageQuality', ImageQuality.values);
@@ -150,6 +155,8 @@ extension AppPreferencesBackupValidation on AppPreferences {
     );
     _validateBool(value, 'mediaSessionEnabled');
     _validateBool(value, 'autoPictureInPicture');
+    _validateBool(value, 'mpvPreloadNextEpisode');
+    _validateEnum(value, 'mpvStreamingCacheSize', StreamingCacheSize.values);
     _validateBool(value, 'exoPreloadNextEpisode');
     _validateEnum(value, 'exoStreamingCacheSize', StreamingCacheSize.values);
     _validateBool(value, 'exoClearCacheAfterPlayback');

@@ -322,8 +322,7 @@ class CoveFloatingNavigationBar extends StatelessWidget {
     final androidMaterial =
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
-        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3 &&
-        !DeviceLayout.isTv(context);
+        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.material3;
     final surface = Material(
       color: surfaceColor ?? scheme.surfaceContainer,
       elevation: androidMaterial ? 5 : 8,

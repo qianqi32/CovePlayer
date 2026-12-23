@@ -13,7 +13,6 @@ import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
-import '../../app/device_capabilities.dart';
 import '../../core/simkl/simkl_service.dart';
 import 'cupertino_home_components.dart';
 import 'service_application_settings.dart';
@@ -32,9 +31,7 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
   String? _error;
 
   bool get _canAuthorize =>
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      !DeviceCapabilities.isTelevision;
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {

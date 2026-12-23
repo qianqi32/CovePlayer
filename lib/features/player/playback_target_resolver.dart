@@ -954,8 +954,8 @@ class PlaybackResolver {
   }
 
   Uri _authenticatedUrl(Server server, String path) {
-    final uri = Uri.parse(path.trim());
     final serverUri = Uri.parse(server.url.trim());
+    final uri = Uri.parse(path.trim());
     final absolute = uri.hasScheme
         ? (_isTrustedServerUrl(server, uri)
               ? _withServerBasePath(serverUri, uri)
@@ -964,27 +964,22 @@ class PlaybackResolver {
     if (!_isTrustedServerUrl(server, absolute)) {
       return absolute;
     }
-    if (server.kind == ServerKind.jellyfin &&
-        absolute.queryParameters.containsKey('api_key') &&
-        !absolute.queryParameters.containsKey('ApiKey')) {
-      final query = Map<String, String>.from(absolute.queryParameters)
-        ..remove('api_key')
-        ..['ApiKey'] = server.token;
-      return absolute.replace(queryParameters: query);
+    final parameters = absolute.queryParameters;
+    if (parameters.containsKey('ApiKey')) return absolute;
+    final jellyfin = server.kind == ServerKind.jellyfin;
+    if (parameters.containsKey('api_key') && !jellyfin) return absolute;
+
+    // 签名直链可能包含重复字段，重建整个 query 会改变顺序及转义。
+    final token = Uri.encodeQueryComponent(server.token);
+    final auth = jellyfin ? 'ApiKey=$token' : 'api_key=$token';
+    final query = absolute.query;
+    if (parameters.containsKey('api_key')) {
+      final parts = query.split('&').where(
+        (part) => Uri.decodeQueryComponent(part.split('=').first) != 'api_key',
+      );
+      return absolute.replace(query: [...parts, auth].join('&'));
     }
-    if (absolute.queryParameters.containsKey('ApiKey') ||
-        absolute.queryParameters.containsKey('api_key')) {
-      return absolute;
-    }
-    final tokenParameter = server.kind == ServerKind.jellyfin
-        ? 'ApiKey'
-        : 'api_key';
-    return absolute.replace(
-      queryParameters: {
-        ...absolute.queryParameters,
-        tokenParameter: server.token,
-      },
-    );
+    return absolute.replace(query: query.isEmpty ? auth : '$query&$auth');
   }
 
   Uri _joinServerPath(Uri serverUri, Uri relative) => serverUri.replace(
@@ -1035,28 +1030,30 @@ class PlaybackResolver {
 
   String _withStreamPrefix(Server server, String path) {
     final prefix = server.streamUrlPrefix;
-    final uri = Uri.tryParse(path);
-    if (prefix.isEmpty || uri == null) return path;
+    final raw = path.trim();
+    final resolved = raw.startsWith('//') ? '${Uri.parse(server.url).scheme}:$raw' : raw;
+    final uri = Uri.tryParse(resolved);
+    if (prefix.isEmpty || uri == null) return resolved;
     final normalizedPrefix = '/${prefix.replaceAll(RegExp(r'^/+|/+$'), '')}';
     if (!uri.hasScheme) {
-      return path.startsWith(normalizedPrefix)
-          ? path
-          : '$normalizedPrefix/${path.replaceFirst(RegExp(r'^/+'), '')}';
+      return resolved.startsWith(normalizedPrefix)
+          ? resolved
+          : '$normalizedPrefix/${resolved.replaceFirst(RegExp(r'^/+'), '')}';
     }
-    if (!_isTrustedServerUrl(server, uri)) return path;
+    if (!_isTrustedServerUrl(server, uri)) return resolved;
     final serverUri = Uri.tryParse(server.url);
-    if (serverUri == null) return path;
+    if (serverUri == null) return resolved;
     final serverPath = _normalizedUrlPath(serverUri.path, trimTrailing: true);
     final relativePath = serverPath.isEmpty
         ? uri.path
         : uri.path.toLowerCase().startsWith('${serverPath.toLowerCase()}/')
         ? uri.path.substring(serverPath.length)
         : null;
-    if (relativePath == null || relativePath.isEmpty) return path;
+    if (relativePath == null || relativePath.isEmpty) return resolved;
     if (relativePath.toLowerCase().startsWith(
       '${normalizedPrefix.toLowerCase()}/',
     )) {
-      return path;
+      return resolved;
     }
     return uri
         .replace(
@@ -1105,14 +1102,25 @@ class PlaybackResolver {
     Map<String, dynamic> mediaSource,
     Map<String, dynamic> videoStream,
   ) {
+    final details = PlaybackMediaSource.describeDolbyVision(videoStream);
+    if (details?.startsWith('P') == true || details?.contains('RPU+') == true) {
+      return 'Dolby Vision';
+    }
     final values = <Object?>[
+      videoStream['VideoDoViTitle'],
+      videoStream['VideoRangeType'],
+      videoStream['ExtendedVideoType'],
+      mediaSource['VideoRangeType'],
       mediaSource['VideoRange'],
       videoStream['VideoRange'],
       mediaSource['ColorTransfer'],
       videoStream['ColorTransfer'],
     ].whereType<String>().map((value) => value.trim().toLowerCase());
     for (final value in values) {
-      if (value.contains('dolby')) return 'Dolby Vision';
+      if (value.contains('dolby') || value.contains('dovi') ||
+          value.startsWith('dv')) {
+        return 'Dolby Vision';
+      }
       if (value.contains('hlg') || value.contains('b67')) return 'HLG';
       if (value.contains('hdr10+') || value.contains('hdr10plus')) {
         return 'HDR10+';

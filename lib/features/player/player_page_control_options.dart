@@ -560,7 +560,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                             ),
                             const SizedBox(height: 1),
                             Text(
-                              '当前：${inspectorSnapshot.engine}',
+                              '当前：${_playerEngineDisplayName(inspectorSnapshot.engine)}',
                               style: appleTouch
                                   ? CoveTextStyle.footnote
                                         .of(menuContext)

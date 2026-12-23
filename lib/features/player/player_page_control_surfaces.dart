@@ -3,11 +3,13 @@ part of 'player_page.dart';
 class _PlayerControlSurface extends StatelessWidget {
   const _PlayerControlSurface({
     required this.child,
+    required this.platformViewBackdrop,
     this.radius = 18,
     this.surfaceColor,
   });
 
   final Widget child;
+  final bool platformViewBackdrop;
   final double radius;
   final Color? surfaceColor;
 
@@ -15,7 +17,7 @@ class _PlayerControlSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final cupertino =
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-    if (cupertino) {
+    if (cupertino && !platformViewBackdrop) {
       return CoveCupertinoMaterialSurface(
         borderRadius: BorderRadius.circular(radius),
         fallbackColor:
@@ -780,7 +782,7 @@ class _WindowsMediaInfoFlyoutBodyState
     final text = context.l10n;
     final snap = widget.currentSnapshot();
     final rows = <(String, String)>[
-      (text.text('播放内核'), '${snap.engine} · ${snap.playMethod}'),
+      (text.text('播放内核'), '${_playerEngineDisplayName(snap.engine)} · ${snap.playMethod}'),
       if (snap.videoResolution != null || snap.videoCodec != null)
         (
           text.text('视频'),

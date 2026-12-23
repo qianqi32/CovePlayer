@@ -39,6 +39,7 @@ class _DetailBody extends StatelessWidget {
     required this.onOpenPerson,
     required this.seasonEpisodeLayout,
     required this.theme,
+    this.logoOnly = false,
     this.showSummary = true,
     this.showPlaybackActions = true,
     this.showPlaybackConfiguration = true,
@@ -92,6 +93,7 @@ class _DetailBody extends StatelessWidget {
   final ValueChanged<MediaPerson>? onOpenPerson;
   final _SeasonEpisodeLayout seasonEpisodeLayout;
   final ThemeData theme;
+  final bool logoOnly;
   final bool showSummary;
   final bool showPlaybackActions;
   final bool showPlaybackConfiguration;
@@ -107,7 +109,7 @@ class _DetailBody extends StatelessWidget {
     final summary = _DetailSummary(
       detail: detail,
       theme: theme,
-      showTitle: !isWindowsDesktop,
+      showTitle: !isWindowsDesktop && !logoOnly,
       compact: compactMaterialLayout,
       preferSeriesTitle: _isAndroidMaterialDetail(context),
     );

@@ -15,6 +15,8 @@ class LibraryDisplayPreferences {
     this.genres = const [],
     this.studios = const [],
     this.year,
+    this.view,
+    this.scrollOffset = 0,
   });
 
   final String? type;
@@ -26,6 +28,8 @@ class LibraryDisplayPreferences {
   final List<String> genres;
   final List<String> studios;
   final int? year;
+  final String? view;
+  final double scrollOffset;
 }
 
 class LibraryDisplayPreferencesStore {
@@ -40,14 +44,18 @@ class LibraryDisplayPreferencesStore {
 
   Future<LibraryDisplayPreferences> read(
     String serverId,
-    String libraryId,
-  ) async {
+    String libraryId, {
+    required String userId,
+  }) async {
     await _writeTail;
     final values = await _read();
     final serverValues = values[serverId];
-    final libraryValues = serverValues?[libraryId];
+    final libraryValues = serverValues?[jsonEncode([userId, libraryId])] ??
+        serverValues?[libraryId];
     if (libraryValues == null) return const LibraryDisplayPreferences();
     return LibraryDisplayPreferences(
+      view: libraryValues['view'],
+      scrollOffset: double.tryParse(libraryValues['scrollOffset'] ?? '') ?? 0,
       type: libraryValues['type'],
       watchState: libraryValues['watchState'],
       sort: libraryValues['sort'],
@@ -69,6 +77,9 @@ class LibraryDisplayPreferencesStore {
     bool reverseSort = false,
     required String layout,
     required String cardOrientation,
+    required String userId,
+    required String? view,
+    required double scrollOffset,
     required Iterable<String> genres,
     required Iterable<String> studios,
     required int? year,
@@ -81,7 +92,9 @@ class LibraryDisplayPreferencesStore {
     final operation = _writeTail.then(
       (_) => _write(
         serverId,
-        libraryId,
+        jsonEncode([userId, libraryId]),
+        view: view,
+        scrollOffset: scrollOffset,
         type: type,
         watchState: watchState,
         sort: sort,
@@ -109,12 +122,16 @@ class LibraryDisplayPreferencesStore {
     required bool reverseSort,
     required String layout,
     required String cardOrientation,
+    required String? view,
+    required double scrollOffset,
     required List<String> genres,
     required List<String> studios,
     required int? year,
   }) async {
     final values = await _read();
     values.putIfAbsent(serverId, () => {})[libraryId] = {
+      'view': ?view,
+      if (scrollOffset.isFinite && scrollOffset > 0) 'scrollOffset': '$scrollOffset',
       'type': type,
       'watchState': watchState,
       'sort': sort,

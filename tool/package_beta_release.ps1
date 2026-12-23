@@ -168,7 +168,7 @@ try {
 
 $sources = @{
     "CovePlayer_android_${releaseName}_arm64-v8a$androidAssetSuffix.apk" = Join-Path $androidOutput "app-arm64-v8a-$androidBuildType.apk"
-    "CovePlayer_android-tv_${releaseName}_armeabi-v7a$androidAssetSuffix.apk" = Join-Path $androidOutput "app-armeabi-v7a-$androidBuildType.apk"
+    "CovePlayer_android_${releaseName}_armeabi-v7a$androidAssetSuffix.apk" = Join-Path $androidOutput "app-armeabi-v7a-$androidBuildType.apk"
 }
 $requiredSources = @($sources.Values) + @($windowsOutput)
 $requiredSources | ForEach-Object {

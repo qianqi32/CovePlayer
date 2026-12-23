@@ -47,8 +47,7 @@ bool _isAndroidPhoneHomeLayout(BuildContext context) {
   final mediaQuery = MediaQuery.of(context);
   return defaultTargetPlatform == TargetPlatform.android &&
       mediaQuery.orientation == Orientation.portrait &&
-      mediaQuery.size.shortestSide < 600 &&
-      !DeviceLayout.isTv(context);
+      mediaQuery.size.shortestSide < 600;
 }
 
 SystemUiOverlayStyle _immersiveHeroSystemUiStyle({

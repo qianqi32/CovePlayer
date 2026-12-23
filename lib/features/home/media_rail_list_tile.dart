@@ -53,12 +53,11 @@ class _MediaListTileState extends State<MediaListTile> {
     );
     final borderRadius = CoveDesign.contentSurfaceBorderRadius;
     final pointerStates = kIsWeb || supportsDesktopPointerInteractions;
-    final focusStates = pointerStates || DeviceLayout.isTv(context);
     final fluentWindows =
         isWindowsDesktop &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.fluent;
     final highlighted = _keyboardFocused || _hovered;
-    return AnimatedContainer(
+    final tile = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
@@ -84,7 +83,7 @@ class _MediaListTileState extends State<MediaListTile> {
             )
           : null,
       child: FocusableActionDetector(
-        enabled: focusStates,
+        enabled: pointerStates,
         shortcuts: coveActivationShortcuts,
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
@@ -224,5 +223,6 @@ class _MediaListTileState extends State<MediaListTile> {
         ),
       ),
     );
+    return tile;
   }
 }

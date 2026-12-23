@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/cove_design_system.dart';
 import '../../app/display_layout.dart';
-import '../../app/device_layout.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
@@ -394,8 +393,7 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
         final androidMaterial =
             !kIsWeb &&
             defaultTargetPlatform == TargetPlatform.android &&
-            style == CoveInterfaceStyle.material3 &&
-            !DeviceLayout.isTv(context);
+            style == CoveInterfaceStyle.material3;
         final fluentWindows =
             isWindowsDesktop && style == CoveInterfaceStyle.fluent;
         final selectedServer = androidMaterial || fluentWindows

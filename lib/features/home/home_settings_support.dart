@@ -2,8 +2,7 @@ part of 'home_page.dart';
 
 Widget _settingsSectionForPlatform(BuildContext context, Widget section) {
   if (CoveDesignSystemScope.of(context) != CoveInterfaceStyle.cupertino ||
-      isWindowsDesktop ||
-      DeviceLayout.isTv(context)) {
+      isWindowsDesktop) {
     return section;
   }
   return cupertinoSettingsSectionDensity(section);
@@ -308,7 +307,6 @@ enum _SettingsDestination {
   data,
   backup,
   sync,
-  lanRemote,
   diagnostics,
   about,
 }
@@ -318,7 +316,6 @@ const _wideSettingsDestinations = <_SettingsDestination>[
   _SettingsDestination.library,
   _SettingsDestination.backup,
   _SettingsDestination.sync,
-  _SettingsDestination.lanRemote,
   _SettingsDestination.interaction,
   _SettingsDestination.player,
   _SettingsDestination.streaming,
@@ -345,7 +342,6 @@ String _settingsDestinationTitle(_SettingsDestination destination) =>
       _SettingsDestination.data => '数据与隐私',
       _SettingsDestination.backup => '备份与恢复',
       _SettingsDestination.sync => '同步',
-      _SettingsDestination.lanRemote => '局域网遥控',
       _SettingsDestination.diagnostics => '诊断中心',
       _SettingsDestination.about => '关于',
     };
@@ -358,8 +354,7 @@ String _settingsSearchPath(
     _SettingsDestination.appearance ||
     _SettingsDestination.layout ||
     _SettingsDestination.library ||
-    _SettingsDestination.experiments ||
-    _SettingsDestination.lanRemote => '常规设置',
+    _SettingsDestination.experiments => '常规设置',
     _SettingsDestination.player ||
     _SettingsDestination.playback ||
     _SettingsDestination.picture ||
@@ -387,8 +382,7 @@ String _windowsSettingsSearchPath(
     _SettingsDestination.library ||
     _SettingsDestination.backup ||
     _SettingsDestination.sync ||
-    _SettingsDestination.data ||
-    _SettingsDestination.lanRemote => '通用',
+    _SettingsDestination.data => '通用',
     _SettingsDestination.interaction ||
     _SettingsDestination.player ||
     _SettingsDestination.playback ||
@@ -422,7 +416,6 @@ IconData _settingsDestinationIcon(_SettingsDestination destination) =>
       _SettingsDestination.data => Icons.backup_outlined,
       _SettingsDestination.backup => Icons.backup_outlined,
       _SettingsDestination.sync => Icons.sync_alt_outlined,
-      _SettingsDestination.lanRemote => Icons.phonelink_ring_outlined,
       _SettingsDestination.diagnostics => Icons.troubleshoot_outlined,
       _SettingsDestination.about => Icons.info_outline,
     };
@@ -493,17 +486,51 @@ class _SettingsMasterItem extends StatelessWidget {
         ),
       ),
     );
-    return coveTvControl(
-      context,
-      groupId: 'settings-master',
-      focusId: destination.name,
-      onFocus: selected ? null : onTap,
-      onActivate: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: item,
-    );
+    return item;
   }
 }
+
+List<_SettingsSearchEntry> _matchingSettings(BuildContext context, String needle) {
+  final isCupertino =
+      CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
+  final cupertinoSettings = !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      isCupertino;
+  return _settingsSearchEntries
+      .where(
+        (setting) =>
+            (!isWindowsDesktop || setting.supportedOnWindows) &&
+            (!setting.androidOnly ||
+                (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) &&
+            (!setting.cupertinoOnly || cupertinoSettings) &&
+            (!setting.materialOnly || !isCupertino) &&
+            setting.matches(context.l10n, needle),
+      )
+      .toList();
+}
+
+String _cupertinoSearchPath(CoveLocalizations l10n, _SettingsSearchEntry setting) =>
+    switch (setting.id) {
+      'http2' || 'impeller' || 'cupertino-bottom-bar' ||
+      'auto-open-last-library' || 'ignore-invalid-certificates' =>
+        l10n.text('常规设置 · 通用'),
+      'carousel-exclusion' || 'search-history' ||
+      'search-technical-tags' || 'image-quality' => l10n.text('常规设置 · 展示'),
+      'media-data-cache' || 'image-cache-limit' ||
+      'clear-image-cache' => l10n.text('数据 · 缓存'),
+      'audio-language' => l10n.text('播放设置 · 音频'),
+      _ => switch (setting.destination) {
+          _SettingsDestination.layout => l10n.text('常规设置 · 展示'),
+          _SettingsDestination.player ||
+          _SettingsDestination.playback ||
+          _SettingsDestination.picture ||
+          _SettingsDestination.interaction => l10n.text('播放设置 · 播放'),
+          _SettingsDestination.tracks => l10n.text('播放设置 · 字幕'),
+          _SettingsDestination.streaming => l10n.text('常规设置 · 通用'),
+          _SettingsDestination.data => l10n.text('数据 · 下载'),
+          _ => _settingsSearchPath(l10n, setting.destination),
+        },
+    };
 
 class _SettingsSearchDialog extends StatefulWidget {
   const _SettingsSearchDialog();
@@ -525,23 +552,10 @@ class _SettingsSearchDialogState extends State<_SettingsSearchDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final needle = _query.text.trim().toLowerCase();
-    final isCupertino =
-        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
     final cupertinoSettings = !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context) &&
-        isCupertino;
-    final settings = _settingsSearchEntries
-        .where(
-          (setting) =>
-              (!isWindowsDesktop || setting.supportedOnWindows) &&
-              (!setting.androidOnly ||
-                  (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) &&
-              (!setting.cupertinoOnly || cupertinoSettings) &&
-              (!setting.materialOnly || !isCupertino) &&
-              setting.matches(l10n, needle),
-        )
-        .toList();
+        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
+    final settings = _matchingSettings(context, needle);
     return CoveDialog(
       title: Text(l10n.text('搜索设置')),
       content: SizedBox(
@@ -577,27 +591,7 @@ class _SettingsSearchDialogState extends State<_SettingsSearchDialog> {
                           icon: _settingsDestinationIcon(setting.destination),
                           title: l10n.text(setting.title),
                           subtitle: cupertinoSettings
-                              ? switch (setting.id) {
-                                  'http2' || 'impeller' || 'cupertino-bottom-bar' ||
-                                  'auto-open-last-library' || 'ignore-invalid-certificates' =>
-                                    l10n.text('常规设置 · 通用'),
-                                  'carousel-exclusion' || 'search-history' ||
-                                  'search-technical-tags' || 'image-quality' => l10n.text('常规设置 · 展示'),
-                                  'media-data-cache' || 'image-cache-limit' ||
-                                  'clear-image-cache' => l10n.text('数据 · 缓存'),
-                                  'audio-language' => l10n.text('播放设置 · 音频'),
-                                  _ => switch (setting.destination) {
-                                      _SettingsDestination.layout => l10n.text('常规设置 · 展示'),
-                                      _SettingsDestination.player ||
-                                      _SettingsDestination.playback ||
-                                      _SettingsDestination.picture ||
-                                      _SettingsDestination.interaction => l10n.text('播放设置 · 播放'),
-                                      _SettingsDestination.tracks => l10n.text('播放设置 · 字幕'),
-                                      _SettingsDestination.streaming => l10n.text('常规设置 · 通用'),
-                                      _SettingsDestination.data => l10n.text('数据 · 下载'),
-                                      _ => _settingsSearchPath(l10n, setting.destination),
-                                    },
-                                }
+                              ? _cupertinoSearchPath(l10n, setting)
                               : isWindowsDesktop
                               ? _windowsSettingsSearchPath(l10n, setting.destination)
                               : _settingsSearchPath(l10n, setting.destination),
@@ -648,12 +642,6 @@ class _SettingsSearchEntry {
 }
 
 const _settingsSearchEntries = <_SettingsSearchEntry>[
-  _SettingsSearchEntry(
-    id: 'lan-remote',
-    destination: _SettingsDestination.lanRemote,
-    title: '局域网遥控',
-    keywords: ['remote', 'pair', 'qr', '遥控', '配对', '二维码'],
-  ),
   _SettingsSearchEntry(
     id: 'player-picture',
     destination: _SettingsDestination.picture,
@@ -718,7 +706,6 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     title: '应用强调色',
     keywords: ['accent', 'color', 'palette', '颜色', '色板'],
     supportedOnWindows: false,
-    materialOnly: true,
   ),
   _SettingsSearchEntry(
     id: 'amoled',

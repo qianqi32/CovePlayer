@@ -25,7 +25,7 @@ class _MediaRailSkeleton extends StatelessWidget {
         isWindowsDesktop &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.fluent &&
         !landscape;
-    return Column(
+    return CoveShimmer(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showHeader)
@@ -64,6 +64,6 @@ class _MediaRailSkeleton extends StatelessWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }

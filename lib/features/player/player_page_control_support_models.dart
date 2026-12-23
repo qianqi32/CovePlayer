@@ -3,6 +3,7 @@ part of 'player_page.dart';
 class _PlaybackStatisticsOverlay extends StatelessWidget {
   const _PlaybackStatisticsOverlay({
     required this.snapshot,
+    this.selection = const [],
     required this.clock,
     required this.deviceStatus,
     required this.playbackSpeed,
@@ -10,6 +11,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   });
 
   final PlaybackInspectorSnapshot snapshot;
+  final List<MapEntry<String, String>> selection;
   final String Function(Duration) clock;
   final PlayerDeviceStatus deviceStatus;
   final double playbackSpeed;
@@ -23,11 +25,12 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         title: text.text('运行状态'),
         fields: _fields([
           MapEntry(text.text('选择的内核'), _enginePreference(text, snapshot.requestedEngine)),
-          MapEntry(text.text('当前内核'), snapshot.engine),
+          MapEntry(text.text('当前内核'), _playerEngineDisplayName(snapshot.engine)),
           MapEntry(text.text('内核状态'), _engineStage(text, snapshot.engineStage)),
           if (snapshot.engineReason != null)
             MapEntry(text.text('切换原因'), _engineReason(text, snapshot.engineReason)),
           MapEntry(text.text('播放方式'), _technical(snapshot.playMethod)),
+          ...selection,
           MapEntry(
             text.text('播放状态'),
             snapshot.isBuffering
@@ -180,6 +183,14 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         MapEntry(text.text('帧率'), _frameRate(snapshot.videoFrameRate)),
         MapEntry(text.text('码率'), _bitrate(snapshot.videoBitrate)),
         MapEntry(text.text('片源动态范围'), _technical(snapshot.videoHdrFormat)),
+        MapEntry('Dolby Vision', snapshot.dvDetails ?? ''),
+        if (snapshot.mpvDvProfile != null)
+          MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
+        if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
+            snapshot.dvDetails?.startsWith('P7') == true)
+          MapEntry('P7 FEL', snapshot.enhancementStatus ?? '增强层合成未验证'),
+        MapEntry('MPV 渲染路径', snapshot.renderPath ?? ''),
+        MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
         MapEntry(text.text('显示端 HDR 输出'), text.text('未知')),
         MapEntry(text.text('色彩空间'), _colorInfo),
       ]);
@@ -203,12 +214,18 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   List<MapEntry<String, String>> _networkFields(CoveLocalizations text) =>
       _fields([
         MapEntry(text.text('网络路由'), _technical(snapshot.networkRoute)),
+        if (snapshot.switchFirstFrameMs != null)
+          MapEntry(text.text('切集至首帧'), '${snapshot.switchFirstFrameMs} ms'),
+        if (snapshot.preloadNegotiationMs != null)
+          MapEntry(text.text('预读地址协商'), '${snapshot.preloadNegotiationMs} ms'),
         if (snapshot.preloadStatus != null)
           MapEntry(text.text('下一集预读'), _preloadStatus(text, snapshot.preloadStatus)),
         if (snapshot.preloadReason != null)
           MapEntry(text.text('预读原因'), _technical(snapshot.preloadReason)),
         if (snapshot.preloadBytes != null)
           MapEntry(text.text('已缓存字节'), '${snapshot.preloadBytes} B'),
+        if (snapshot.preloadTakeover != null)
+          MapEntry(text.text('媒体源接管'), _technical(snapshot.preloadTakeover)),
         if (snapshot.preloadRangeReused)
           MapEntry(text.text('当前播放读取预读范围缓存'), text.text('已观察到缓存读取'))
         else if (snapshot.preloadStatus == 'completed')
@@ -237,8 +254,11 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   String _technical(String? value) =>
       sanitizePlaybackTechnicalValue(value) ?? '';
 
-  String _enginePreference(CoveLocalizations text, String? value) =>
-      value == 'automatic' ? text.text('自动') : _technical(value);
+  String _enginePreference(CoveLocalizations text, String? value) {
+    if (value == 'automatic') return text.text('自动');
+    final name = _playerEngineDisplayName(value ?? '');
+    return name == value ? _technical(value) : name;
+  }
 
   String _engineStage(CoveLocalizations text, String? value) => switch (value) {
     'preparing' => text.text('准备中'),
@@ -262,7 +282,9 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
     'automatic' => text.text('自动'),
     'preferHardware' => text.text('优先硬解'),
     'hardwareCopy' => text.text('硬解拷回'),
-    'preferSoftware' || 'software (DV)' => text.text('优先软解'),
+    'preferSoftware' => text.text('优先软解'),
+    'software (DV)' => 'Dolby Vision 软件修正',
+    'hardwareCopy (DV)' => 'Dolby Vision 硬解回拷修正',
     _ => text.text('未知'),
   };
 
@@ -271,7 +293,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
     'started' => text.text('已提交预读'),
     'in_progress' => text.text('正在预读'),
     'cancel_requested' => text.text('已请求取消预读'),
-    'completed' => text.text('已预读，切集命中未确认'),
+    'completed' => text.text('已预读'),
     'skipped' => text.text('已跳过'),
     'failed' => text.text('失败'),
     'canceled' => text.text('已取消'),

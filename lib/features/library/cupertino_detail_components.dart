@@ -54,7 +54,7 @@ class CupertinoDetailNavigation extends StatelessWidget {
       left: 0,
       right: 0,
       top: 0,
-      height: top + 60,
+      height: top + 88,
       child: IgnorePointer(
         child: ListenableBuilder(
           listenable: controller,
@@ -62,24 +62,47 @@ class CupertinoDetailNavigation extends StatelessWidget {
             opacity: controller.titleProgress,
             child: child,
           ),
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: ColoredBox(
-                color: background.withValues(alpha: .86),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(68, top, trailingInset, 0),
-                  child: Center(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: CoveCupertinoTypography.navigationTitle(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: ColoredBox(
+                      color: background.withValues(alpha: .86),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(68, top, trailingInset, 0),
+                        child: Center(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: CoveCupertinoTypography.navigationTitle(context),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              SizedBox(
+                height: 28,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        background.withValues(alpha: .86),
+                        background.withValues(alpha: .32),
+                        background.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -125,6 +148,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
     required this.title,
     this.titleWidget,
     this.rating,
+    this.ratingBadges = const [],
     this.year,
     this.duration,
     this.officialRating,
@@ -142,6 +166,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
   final String title;
   final Widget? titleWidget;
   final double? rating;
+  final List<CupertinoDetailRatingBadge> ratingBadges;
   final String? year;
   final String? duration;
   final String? officialRating;
@@ -181,6 +206,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
             );
     final hasFirstRow =
         rating != null ||
+        ratingBadges.isNotEmpty ||
         metadata.isNotEmpty ||
         officialRating?.trim().isNotEmpty == true;
     final hasSecondRow =
@@ -236,6 +262,8 @@ class CupertinoDetailIdentity extends StatelessWidget {
                   if (rating != null || index > 0) const Text('·'),
                   Text(metadata[index]),
                 ],
+                for (final badge in ratingBadges)
+                  _RatingBadgeItem(badge: badge, textColor: primaryColor),
                 if (officialRating?.trim().isNotEmpty == true)
                   DecoratedBox(
                     decoration: BoxDecoration(

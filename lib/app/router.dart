@@ -17,7 +17,6 @@ import '../features/player/simkl_playback_resume.dart';
 import '../features/servers/login_page.dart';
 import '../features/servers/server.dart';
 import '../features/servers/server_configuration_page.dart';
-import '../features/servers/server_transfer_link.dart';
 import '../features/servers/session_controller.dart';
 import '../player/player_engine.dart';
 import 'cove_motion.dart';
@@ -43,19 +42,6 @@ abstract final class AppRoutes {
     AppPreferences preferences, {
     bool nestedWindows = false,
   }) {
-    final transferLink = Uri.tryParse(settings.name ?? '');
-    if (transferLink?.scheme == 'coveplayer-transfer' &&
-        transferLink?.host == 'send') {
-      return CoveRoute<void>(
-        settings: settings,
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
-        builder: (context) => ServerTransferLinkPage(
-          link: transferLink!,
-          sessionController: sessionController,
-        ),
-      );
-    }
     if (settings.name == player) {
       return CovePlayerRoute<void>(
         settings: settings,

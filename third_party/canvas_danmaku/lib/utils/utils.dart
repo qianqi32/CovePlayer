@@ -21,10 +21,9 @@ abstract final class DmUtils {
     required double fontSize,
     required int fontWeight,
     required double shadow,
+    Paint? foreground,
   }) {
-    final textColor = content.gradient != null || content.isColorful
-        ? Colors.white
-        : content.color;
+    final textColor = foreground == null ? content.color : null;
     final builder = ui.ParagraphBuilder(
       ui.ParagraphStyle(
         textAlign: TextAlign.left,
@@ -39,6 +38,7 @@ abstract final class DmUtils {
         ..pushStyle(
           ui.TextStyle(
             color: textColor,
+            foreground: foreground,
             fontSize: fontSize * 0.6,
             shadows: shadow > 0
                 ? [Shadow(color: Colors.black, blurRadius: shadow)]
@@ -52,6 +52,7 @@ abstract final class DmUtils {
     builder
       ..pushStyle(ui.TextStyle(
         color: textColor,
+        foreground: foreground,
         fontSize: fontSize,
         shadows: shadow > 0
             ? [Shadow(color: Colors.black, blurRadius: shadow)]
@@ -87,14 +88,7 @@ abstract final class DmUtils {
                 ],
               )
             : null);
-    final gradientStrokeWidth = gradient == null
-        ? strokeWidth
-        : max(strokeWidth, max(2.7, fontSize * 0.105)).toDouble();
-    final haloStrokeWidth = gradient == null
-        ? gradientStrokeWidth
-        : gradientStrokeWidth + max(0.9, fontSize * 0.025);
-    final padding =
-        max(max(strokeWidth, haloStrokeWidth), shadow * 3).toDouble();
+    final padding = max(strokeWidth, shadow * 3);
     double w = contentParagraph.maxIntrinsicWidth + padding;
     double h = contentParagraph.height + padding;
 
@@ -109,50 +103,41 @@ abstract final class DmUtils {
       canvas.scale(devicePixelRatio);
     }
 
-    if (strokeWidth != 0) {
-      if (gradient != null) {
-        final haloPaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = haloStrokeWidth
-          ..color = const Color(0x57090C14);
-        _drawStrokeParagraph(
-          canvas,
-          content,
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          paint: haloPaint,
-          offset: offset,
-        );
-      }
-
-      final strokePaint = Paint()
+    if (strokeWidth > 0) {
+      final stroke = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = gradientStrokeWidth;
-      if (gradient == null) {
-        strokePaint.color = Colors.black;
-      } else {
-        final angle = gradient.angle * pi / 180;
-        final direction = Offset(cos(angle), sin(angle));
-        final center = Offset(w / 2, h / 2);
-        final extent = (direction.dx.abs() * w + direction.dy.abs() * h) / 2;
-        strokePaint.shader = ui.Gradient.linear(
-          center - direction * extent,
-          center + direction * extent,
-          gradient.stops.map((stop) => stop.color).toList(growable: false),
-          gradient.stops.map((stop) => stop.position).toList(growable: false),
-        );
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = strokeWidth
+        ..color = gradient != null && content.strokeGradient == null
+            ? const Color(0x80000000)
+            : Colors.black;
+      if (content.strokeGradient case final edge?) {
+        stroke.shader = _shader(edge, contentParagraph);
       }
-      _drawStrokeParagraph(
-        canvas,
-        content,
+      final outline = generateParagraph(
+        content: content,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        paint: strokePaint,
-        offset: offset,
+        shadow: 0,
+        foreground: stroke,
       );
+      canvas.drawParagraph(outline, offset);
+      outline.dispose();
     }
 
-    canvas.drawParagraph(contentParagraph, offset);
+    if (gradient == null) {
+      canvas.drawParagraph(contentParagraph, offset);
+    } else {
+      final fill = generateParagraph(
+        content: content,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        shadow: shadow,
+        foreground: Paint()..shader = _shader(gradient, contentParagraph),
+      );
+      canvas.drawParagraph(fill, offset);
+      fill.dispose();
+    }
 
     if (content.selfSend) {
       w += 4;
@@ -168,37 +153,17 @@ abstract final class DmUtils {
     return img;
   }
 
-  static void _drawStrokeParagraph(
-    ui.Canvas canvas,
-    DanmakuContentItem content, {
-    required double fontSize,
-    required int fontWeight,
-    required Paint paint,
-    required Offset offset,
-  }) {
-    final builder = ui.ParagraphBuilder(
-      ui.ParagraphStyle(
-        textAlign: TextAlign.left,
-        fontWeight: FontWeight.values[fontWeight],
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      ),
+  static ui.Shader _shader(DanmakuLinearGradient gradient, ui.Paragraph text) {
+    final angle = gradient.angle * pi / 180;
+    final direction = Offset(cos(angle), sin(angle));
+    final center = Offset(text.maxIntrinsicWidth / 2, text.height / 2);
+    final extent = direction.dx.abs() * center.dx + direction.dy.abs() * center.dy;
+    return ui.Gradient.linear(
+      center - direction * extent,
+      center + direction * extent,
+      gradient.stops.map((stop) => stop.color).toList(growable: false),
+      gradient.stops.map((stop) => stop.position).toList(growable: false),
     );
-    if (content.count case final count?) {
-      builder
-        ..pushStyle(
-          ui.TextStyle(fontSize: fontSize * 0.6, foreground: paint),
-        )
-        ..addText('($count)')
-        ..pop();
-    }
-    builder
-      ..pushStyle(ui.TextStyle(fontSize: fontSize, foreground: paint))
-      ..addText(content.text);
-    final paragraph = builder.build()
-      ..layout(const ui.ParagraphConstraints(width: double.infinity));
-    canvas.drawParagraph(paragraph, offset);
-    paragraph.dispose();
   }
 
   static ui.Image recordSpecialDanmakuImg({

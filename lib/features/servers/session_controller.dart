@@ -8,7 +8,6 @@ import 'server.dart';
 import 'server_session_cache.dart';
 import 'batch_server_import.dart';
 import 'server_authenticator.dart';
-import 'server_setup_models.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController(this._store, this._authenticator);
@@ -186,62 +185,6 @@ class SessionController extends ChangeNotifier {
       } on Object {
         results.add(
           BatchServerImportResult(draft: draft, error: '网络异常，无法连接服务器'),
-        );
-      }
-    }
-    await _store.writeServers(_servers);
-    if (_activeServer != null) {
-      await _store.writeActiveServerId(_activeServer!.id);
-    }
-    notifyListeners();
-    return results;
-  }
-
-  Future<List<ServerSetupResult>> importTransferredSessions(
-    List<Server> servers,
-  ) async {
-    final results = <ServerSetupResult>[];
-    _error = null;
-    notifyListeners();
-    for (var index = 0; index < servers.length; index++) {
-      final incoming = servers[index];
-      try {
-        final verified = await _authenticator.refresh(incoming);
-        ServerSessionCache.shared.invalidateSession(verified);
-        _servers = [
-          ..._servers.where((item) => item.id != verified.id),
-          verified,
-        ];
-        _expiredSessions.remove(verified.id);
-        _serverReachability[verified.id] = true;
-        _activeServer ??= verified;
-        results.add(
-          ServerSetupResult(
-            line: index + 1,
-            url: verified.url,
-            username: verified.userName,
-            kind: verified.kind,
-          ),
-        );
-      } on ServerAuthenticationException catch (error) {
-        results.add(
-          ServerSetupResult(
-            line: index + 1,
-            url: incoming.url,
-            username: incoming.userName,
-            kind: incoming.kind,
-            error: error.message,
-          ),
-        );
-      } on Object {
-        results.add(
-          ServerSetupResult(
-            line: index + 1,
-            url: incoming.url,
-            username: incoming.userName,
-            kind: incoming.kind,
-            error: '网络异常，无法验证已登录会话',
-          ),
         );
       }
     }

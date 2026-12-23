@@ -12,9 +12,10 @@ import 'cove_design_system.dart';
 import 'cove_fluent.dart';
 import 'cove_localizations.dart';
 import 'cove_motion.dart';
-import 'cove_tv_focus.dart';
 import 'device_capabilities.dart';
 import 'platform_interactions.dart';
+import '../ui/apple_theme.dart';
+import '../ui/color.dart';
 import '../ui/typography.dart';
 
 part 'cove_modal_surfaces.dart';
@@ -98,7 +99,10 @@ Future<T?> _showCupertinoAdaptiveSheet<T>(
   Widget Function(BuildContext context, ScrollController controller)?
   snapBuilder,
   required bool barrierDismissible,
-}) => showCupertinoModalPopup<T>(
+}) {
+  final effectiveDark =
+      darkSheet || Theme.of(context).brightness == Brightness.dark;
+  return showCupertinoModalPopup<T>(
   context: context,
   barrierDismissible: barrierDismissible,
   semanticsDismissible: barrierDismissible,
@@ -268,24 +272,29 @@ Future<T?> _showCupertinoAdaptiveSheet<T>(
         ),
       ),
     );
-    if (!darkSheet || Theme.of(sheetContext).brightness == Brightness.dark) {
+    if (!effectiveDark || Theme.of(sheetContext).brightness == Brightness.dark) {
       return sheet;
     }
-    return Theme(
-      data: Theme.of(sheetContext).copyWith(
-        brightness: Brightness.dark,
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF64B5FF),
-          onPrimary: Color(0xFF001D36),
-        ),
-      ),
-      child: CupertinoTheme(
-        data: CupertinoTheme.of(sheetContext).copyWith(brightness: Brightness.dark),
-        child: sheet,
-      ),
-    );
+    return _wrapAppleDarkTheme(sheetContext, sheet);
   },
 );
+}
+
+Widget _wrapAppleDarkTheme(BuildContext context, Widget child) {
+  final darkBase = ThemeData.dark(useMaterial3: true).copyWith(
+    colorScheme: coveColorScheme(
+      seedColor: Theme.of(context).colorScheme.primary,
+      brightness: Brightness.dark,
+    ),
+  );
+  return Theme(
+    data: darkBase,
+    child: CupertinoTheme(
+      data: CupertinoTheme.of(context).copyWith(brightness: Brightness.dark),
+      child: AppleMaterialTheme(child: child),
+    ),
+  );
+}
 
 Future<T?> _showCoveModal<T>(
   BuildContext context, {
@@ -296,6 +305,7 @@ Future<T?> _showCoveModal<T>(
   String? barrierLabel,
   required bool useBackdropBlur,
 }) async {
+  final callerDark = Theme.of(context).brightness == Brightness.dark;
   final androidCupertinoDialog =
       CoveCupertinoLayout.usesAndroidStyle(context) &&
       (interfaceStyle ?? CoveDesignSystemScope.of(context)) ==
@@ -315,7 +325,7 @@ Future<T?> _showCoveModal<T>(
     barrierLabel: barrierLabel ?? context.l10n.text('关闭'),
     barrierColor: Colors.black.withValues(alpha: .38),
     transitionDuration: duration,
-    pageBuilder: (context, animation, secondaryAnimation) {
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
       final content = ScaffoldMessenger(
         child: Scaffold(
           backgroundColor: Colors.transparent,
@@ -336,9 +346,17 @@ Future<T?> _showCoveModal<T>(
           ),
         ),
       );
-      return interfaceStyle == null
+      final effectiveStyle =
+          interfaceStyle ?? CoveDesignSystemScope.of(context);
+      final scoped = interfaceStyle == null
           ? content
           : CoveDesignSystemScope(style: interfaceStyle, child: content);
+      if (callerDark &&
+          effectiveStyle == CoveInterfaceStyle.cupertino &&
+          Theme.of(dialogContext).brightness != Brightness.dark) {
+        return _wrapAppleDarkTheme(dialogContext, scoped);
+      }
+      return scoped;
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       if (!CoveMotion.shouldAnimate(context)) return child;

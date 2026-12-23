@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
-import '../app/device_layout.dart';
+import '../app/cove_cupertino_scope.dart';
 import 'color.dart';
 import 'shape.dart';
 import 'surface.dart';
@@ -40,13 +40,14 @@ class AppleMaterialTheme extends StatelessWidget {
       brightness: current.brightness,
     );
     final useAndroidStyle = !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
+    final accent = context.getInheritedWidgetOfExactType<CoveCupertinoGeneralScope>()?.preferences.accentColor ??
+        (dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF));
     final scheme = useAndroidStyle
         ? baseScheme.copyWith(
-            primary: dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF),
+            primary: accent,
             onPrimary: Colors.white,
-            surface: dark ? const Color(0xFF17181A) : const Color(0xFFFAF9F7),
+            surface: dark ? const Color(0xFF060608) : const Color(0xFFFAF9F7),
             onSurface: dark ? const Color(0xFFF5F5F4) : const Color(0xFF19191B),
             onSurfaceVariant: dark
                 ? const Color(0xFFB9B9BF)
@@ -63,9 +64,9 @@ class AppleMaterialTheme extends StatelessWidget {
                 : const Color(0xFFD1D1D6),
           )
         : baseScheme.copyWith(
-            primary: dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF),
+            primary: accent,
             onPrimary: Colors.white,
-            surface: dark ? const Color(0xFF111216) : const Color(0xFFF2F2F7),
+            surface: dark ? const Color(0xFF060608) : const Color(0xFFF2F2F7),
             surfaceBright: dark ? const Color(0xFF2C2C2E) : Colors.white,
             surfaceContainer: dark
                 ? const Color(0xFF1C1C1E)

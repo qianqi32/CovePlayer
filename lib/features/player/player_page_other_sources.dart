@@ -277,8 +277,6 @@ class _PlayerOtherSourcesPanel extends StatelessWidget {
                                 showBadges: showBadges,
                                 choice: choice,
                                 selected: selected,
-                                autofocus:
-                                    selected && DeviceLayout.isTv(context),
                               );
                             },
                           ),
@@ -304,13 +302,11 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
     required this.showBadges,
     required this.choice,
     required this.selected,
-    required this.autofocus,
   });
 
   final bool showBadges;
   final _PlayerOtherSourceChoice choice;
   final bool selected;
-  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -335,7 +331,6 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
         child: ColoredBox(
           color: Colors.white.withValues(alpha: selected ? .10 : .05),
           child: InkWell(
-            autofocus: autofocus,
             borderRadius: BorderRadius.circular(CoveCorner.sm),
             onTap: () => Navigator.of(context).pop(choice),
             child: Padding(
@@ -421,7 +416,6 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            autofocus: autofocus,
             borderRadius: BorderRadius.circular(10),
             onTap: () => Navigator.of(context).pop(choice),
             child: Padding(
@@ -618,12 +612,15 @@ String? _playerDynamicRangeBadgeLabel(String? videoRange) {
   final value = videoRange?.trim();
   if (value == null || value.isEmpty) return null;
   final normalized = value.toLowerCase();
-  if (normalized.contains('dovi') || normalized.contains('dolby')) return 'DV';
+  if (normalized == 'dv' || normalized.contains('dovi') || normalized.contains('dolby')) {
+    return 'DV';
+  }
   if (normalized.contains('hdr10+') || normalized.contains('hdr10plus')) {
     return 'HDR10+';
   }
-  if (normalized.contains('hdr')) return 'HDR';
   if (normalized.contains('hlg')) return 'HLG';
+  if (normalized.contains('hdr10')) return 'HDR10';
+  if (normalized.contains('hdr')) return 'HDR';
   if (normalized == 'sdr') return 'SDR';
   return null;
 }

@@ -12,7 +12,6 @@ import '../../app/artwork_average_color.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
-import '../../app/device_layout.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_item.dart';
@@ -535,14 +534,16 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final portrait = size.height >= size.width;
     final useSenPlayerLayout =
         !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     final imageHeight = hasArtwork
         ? (portrait
                   ? (size.width * 1.10).clamp(300.0, 560.0)
                   : (size.height * .72).clamp(200.0, 440.0))
               .toDouble()
         : MediaQuery.paddingOf(context).top + 76;
+    final logo = tmdbImageUrl(_detail?.logoPath, preferences: widget.preferences);
+    final titleStyle = widget.preferences?.detailTitleStyle;
+    final title = _detail?.title.trim().isNotEmpty == true ? _detail!.title.trim() : item.title;
     final rating = _detail?.voteAverage ?? item.rating;
     final releaseDateText = _detail?.releaseDate ?? item.date;
     final releaseDate = DateTime.tryParse(releaseDateText ?? '');
@@ -644,9 +645,19 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                             fontWeight: FontWeight.w600,
                             color: CupertinoColors.label.resolveFrom(context),
                           ),
-                    title: _detail?.title.trim().isNotEmpty == true
-                        ? _detail!.title.trim()
-                        : item.title,
+                    title: title,
+                    titleWidget: logo == null || titleStyle == DetailTitleStyle.textOnly ? null : Column(
+                      children: [
+                        CachedNetworkImage(
+                          imageUrl: logo,
+                          height: 72,
+                          fit: BoxFit.contain,
+                          placeholder: (_, _) => Text(title),
+                          errorWidget: (_, _, _) => titleStyle == DetailTitleStyle.textAndLogo ? const SizedBox.shrink() : Text(title),
+                        ),
+                        if (titleStyle == DetailTitleStyle.textAndLogo) Text(title),
+                      ],
+                    ),
                     rating: rating != null && rating > 0 ? rating : null,
                     year: (_detail?.releaseDate ?? item.date)?.split('-').first,
                     duration: _detail?.runtimeMinutes == null

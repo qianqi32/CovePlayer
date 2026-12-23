@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 
 import '../../app/cove_cupertino_design.dart';
+import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
@@ -1927,11 +1928,8 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           ),
           const SizedBox(height: 22),
           Builder(
-            builder: (anchorContext) => CupertinoButton(
-              minimumSize: const Size(44, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              borderRadius: BorderRadius.circular(28),
-              color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
+            builder: (anchorContext) => CoveButton(
+              tone: CoveButtonTone.filled,
               onPressed: hasHiddenServers
                   ? () => unawaited(
                       widget.preferences.setShowPrivateServers(true),
@@ -1955,11 +1953,6 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                     : hasActiveFilter
                     ? context.l10n.text('显示全部')
                     : context.l10n.text('添加资源'),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: CupertinoColors.label.resolveFrom(context),
-                ),
               ),
             ),
           ),
@@ -2221,6 +2214,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     refreshing: _refreshing,
     showStatistics: widget.preferences.showServerStatistics,
     showLastOpened: widget.preferences.showServerLastOpened,
+    showUserName: widget.preferences.showServerUserNames,
     onOpen: () => widget.onOpen(server),
     onMore: (anchor) => _showServerMenu(server, anchor),
   );
@@ -2891,6 +2885,7 @@ class _CupertinoResourceCard extends StatefulWidget {
     required this.refreshing,
     required this.showStatistics,
     required this.showLastOpened,
+    required this.showUserName,
     required this.onOpen,
     required this.onMore,
   });
@@ -2904,6 +2899,7 @@ class _CupertinoResourceCard extends StatefulWidget {
   final bool refreshing;
   final bool showStatistics;
   final bool showLastOpened;
+  final bool showUserName;
   final VoidCallback onOpen;
   final Future<void> Function(Rect anchor) onMore;
 
@@ -3045,7 +3041,8 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
                   padding: EdgeInsets.zero,
                   minimumSize: const Size.square(36),
                   onPressed: () {
-                    final box = anchor.findRenderObject() as RenderBox;
+                    final box = anchor.findRenderObject();
+                    if (box is! RenderBox || !box.hasSize) return;
                     unawaited(widget.onMore(box.localToGlobal(Offset.zero) & box.size));
                   },
                   child: _serverAvatar(context, 34),
@@ -3120,8 +3117,17 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
               style: showRoute ? style : style.copyWith(color: latency?.$2),
             ),
           ),
-          if (opened != null)
-            Text(opened, style: style),
+          if (opened != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                opened,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+          ],
         ],
       );
     }
@@ -3177,7 +3183,9 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
     double fontSize, {
     int maxLines = 1,
   }) => Text(
-    widget.server.displayName,
+    widget.showUserName && widget.server.userName.isNotEmpty
+        ? '${widget.server.displayName} · ${widget.server.userName}'
+        : widget.server.displayName,
     maxLines: maxLines,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(

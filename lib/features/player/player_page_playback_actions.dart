@@ -42,9 +42,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                       ?.name ??
                   (url == server.url
                       ? server.routeName
-                      : Uri.parse(url).authority),
+                      : Uri.parse(url).host),
             ),
-            description: url,
+            description: Uri.parse(url).origin,
           ),
       ],
     );
@@ -57,7 +57,6 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     await _refreshPlaybackTarget(
       routeUrl: route,
       retryReason: '切换播放线路',
-      showRetryFeedback: false,
       preserveCurrentOnFailure: true,
     );
   }
@@ -65,13 +64,20 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playPrevious() => _switchTo(_queueIndex - 1);
   Future<void> _playNext() => _switchTo(_queueIndex + 1);
 
-  bool get _nextPreloadAvailable =>
-      _preferences.exoPreloadNextEpisode &&
+  bool get _nextPreloadAvailable => _usesMpv
+      ? !kIsWeb && _preferences.mpvPreloadNextEpisode &&
+          _preferences.mpvStreamingCacheSize != StreamingCacheSize.off
+      : _preferences.exoPreloadNextEpisode &&
       _preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
       !_preferences.exoClearCacheAfterPlayback;
 
-  void _cancelNextPreload() {
+  void _cancelNextPreload({
+    bool keepPreparedSource = false,
+    String reason = 'target_changed',
+  }) {
     _nextPreloadGeneration += 1;
+    unawaited(_mpvPreloadRelay?.dispose());
+    _mpvPreloadRelay = null;
     final session = _nextPreloadSession;
     final attemptId = _nextPreloadAttemptId;
     final abort = _nextPreloadAbort;
@@ -81,9 +87,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     _nextPreloadAttemptId = null;
     if (_nextPreloadResolving || attemptId != null) {
       _nextPreloadResolving = false;
-      _recordNextPreload('cancel_requested', reason: 'target_changed');
+      _recordNextPreload('cancel_requested', reason: reason);
     }
-    if (_isAndroid && session != null && attemptId != null) {
+    if (!_usesMpv && _isAndroid && session != null &&
+        (attemptId != null || !keepPreparedSource)) {
       unawaited(Media3Video.cancelPreload(session, attemptId: attemptId));
     }
   }
@@ -99,19 +106,29 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     }
     final sessionId = _media3SessionId;
     if (_nextPreloadSession == sessionId) return;
+    if (!_usesMdk && _nextPreloadAvailable && _isServerPlayback &&
+        !_target.isLive && _queueIndex + 1 < _queue.length) {
+      final bufferedToEnd = _duration > Duration.zero &&
+          _bufferedPosition >= _duration - const Duration(milliseconds: 500);
+      if (!_primaryFirstFrameRendered || !_playing || _buffering ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          (!bufferedToEnd && _inspectorSnapshot.bufferAhead < const Duration(seconds: 5))) {
+        return;
+      }
+    }
     _nextPreloadSession = sessionId;
     final generation = ++_nextPreloadGeneration;
     String? reason;
-    if (!_isAndroid ||
-        _usesNativeVideo ||
+    if ((!_isAndroid && !_usesMpv) || kIsWeb ||
+        _usesMdk ||
         !_isServerPlayback ||
         _target.isLive) {
       reason = 'unsupported_playback';
-    } else if (!_preferences.exoPreloadNextEpisode) {
+    } else if (_usesMpv ? !_preferences.mpvPreloadNextEpisode : !_preferences.exoPreloadNextEpisode) {
       reason = 'disabled';
-    } else if (_preferences.exoStreamingCacheSize == StreamingCacheSize.off) {
+    } else if ((_usesMpv ? _preferences.mpvStreamingCacheSize : _preferences.exoStreamingCacheSize) == StreamingCacheSize.off) {
       reason = 'cache_disabled';
-    } else if (_preferences.exoClearCacheAfterPlayback) {
+    } else if (!_usesMpv && _preferences.exoClearCacheAfterPlayback) {
       reason = 'cache_cleared_after_playback';
     } else if (_queueIndex + 1 >= _queue.length) {
       reason = 'no_next_episode';
@@ -138,6 +155,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     );
     _nextPreloadResolving = true;
     _recordNextPreload('resolving');
+    final negotiation = Stopwatch()..start();
     try {
       final target = await _repository.playbackTarget(
         _activeServer,
@@ -146,15 +164,17 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         preferences: _preferences,
         runtime: _runtime,
         preloadOnly: true,
+        maxStreamingBitrateMbps: _sessionMaxStreamingBitrateMbps,
         abortTrigger: abort.future,
         mediaSourceFingerprint: savedSelection.sourceDefault == true
             ? null
             : savedSelection.source,
       );
+      negotiation.stop();
       if (!mounted ||
           _isLeaving ||
           !_acceptsPlaybackEvents ||
-          _usesNativeVideo ||
+          _usesMdk ||
           !_nextPreloadAvailable ||
           generation != _nextPreloadGeneration ||
           !_playbackRuns.isCurrent(playbackContext) ||
@@ -163,6 +183,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           _queue[_queueIndex + 1].id != next.id) {
         return;
       }
+      _inspectorSnapshot = _inspectorSnapshot.copyWith(
+        preloadNegotiationMs: negotiation.elapsedMilliseconds,
+      );
       if (cacheClearGeneration != Media3Video.streamingCacheClearGeneration) {
         _recordNextPreload('canceled', reason: 'cache_clear_requested');
         return;
@@ -172,9 +195,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         return;
       }
       _nextPreloadResolving = false;
-      // 仅预读同源的固定直放地址；协商返回相同 URL 时才会复用缓存。
+      // 远程点播清单仅接受协商返回的直放源，普通文件仍要求同源固定地址。
       final url = target.source;
-      final serverUrl = Uri.tryParse(_activeServer.url);
+      final serverUrl = Uri.tryParse(_playbackRouteUrl ?? _activeServer.url);
       final query = <String, List<String>>{};
       for (final entry in url.queryParametersAll.entries) {
         (query[entry.key.toLowerCase()] ??= []).addAll(entry.value);
@@ -182,31 +205,85 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       final pathPattern = RegExp(
         '/videos/${RegExp.escape(next.id.toLowerCase())}/stream(?:\\.[a-z0-9]+)?\$',
       );
-      if (target.playMethod != 'DirectPlay' ||
-          target.mediaSourceId.isEmpty ||
-          serverUrl == null ||
+      final adaptive = target.sourceMimeType != null;
+      final remoteManifest = adaptive && target.isRemoteDirectSource &&
+          (url.scheme == 'https' || url.scheme == 'http') && url.userInfo.isEmpty &&
+          !RegExp(r'/videos/[^/]+/master\.m3u8$', caseSensitive: false).hasMatch(url.path) &&
+          !query.containsKey('playsessionid') && target.mediaSourceId.isNotEmpty;
+      // 服务端也可能把协商返回的固定 stream 地址标记为 DirectStream。
+      // 仍须通过下方同源、静态标记、版本和查询参数校验。
+      final negotiatedFile = target.playMethod == 'DirectStream' &&
+          !target.isRemoteDirectSource && !adaptive;
+      // Emya 的静态 STRM 重定向在协商结果中标为 DirectStream。
+      final manifestRedirect = remoteManifest && target.playMethod == 'DirectStream' &&
+          serverUrl != null && url.scheme == serverUrl.scheme &&
+          url.host == serverUrl.host && url.port == serverUrl.port &&
+          url.path.toLowerCase().endsWith('/videos/${next.id.toLowerCase()}/original.strm');
+      if (target.playMethod != 'DirectPlay' && !negotiatedFile && !manifestRedirect) {
+        reason = 'unsupported_play_method';
+      } else if (adaptive && _usesMpv) {
+        reason = 'unsupported_stream';
+      } else if (remoteManifest) {
+        reason = null;
+      } else if (serverUrl == null ||
           url.scheme != serverUrl.scheme ||
           url.host != serverUrl.host ||
-          url.port != serverUrl.port ||
-          !pathPattern.hasMatch(url.path.toLowerCase()) ||
-          query['static']?.singleOrNull?.toLowerCase() != 'true' ||
-          query['mediasourceid']?.singleOrNull != target.mediaSourceId ||
-          (query.containsKey('deviceid') &&
-              query['deviceid']?.singleOrNull !=
-                  _activeServer.deviceId.trim()) ||
-          (query.containsKey('tag') &&
-              (query['tag']?.singleOrNull?.trim().isEmpty ?? true)) ||
-          query.keys.any(
-            (key) => !const {
-              'static',
-              'mediasourceid',
-              'deviceid',
-              'tag',
-              'api_key',
-              'apikey',
-            }.contains(key),
-          )) {
-        _recordNextPreload('skipped', reason: 'unsupported_source');
+          url.port != serverUrl.port) {
+        reason = 'different_origin';
+      } else if (!pathPattern.hasMatch(url.path.toLowerCase())) {
+        reason = 'unsupported_path';
+      } else if (query['static']?.singleOrNull?.toLowerCase() != 'true') {
+        reason = 'non_static_stream';
+      } else if (target.mediaSourceId.isEmpty ||
+          query['mediasourceid']?.singleOrNull != target.mediaSourceId) {
+        reason = 'media_source_mismatch';
+      } else if (query.containsKey('deviceid') &&
+          query['deviceid']?.singleOrNull != _activeServer.deviceId.trim()) {
+        reason = 'device_mismatch';
+      } else if (query.containsKey('tag') &&
+          (query['tag']?.singleOrNull?.trim().isEmpty ?? true)) {
+        reason = 'invalid_tag';
+      } else if (query.keys.any(
+        (key) => !const {
+          'static',
+          'mediasourceid',
+          'deviceid',
+          'tag',
+          'api_key',
+          'apikey',
+        }.contains(key),
+      )) {
+        reason = 'unsupported_query';
+      }
+      if (reason != null) {
+        _recordNextPreload('skipped', reason: reason);
+        return;
+      }
+      if (_usesMpv) {
+        final duration = target.mediaDuration;
+        if (target.resumePosition > Duration.zero &&
+            (duration == null || duration <= target.resumePosition)) {
+          _recordNextPreload('skipped', reason: 'resume_offset');
+          return;
+        }
+        final relay = MpvTlsRelay(url, MpvNetworkPolicy.requestHeadersFor(
+          target.mediaHeaders.isEmpty ? target.headers : target.mediaHeaders,
+        ), cache: MpvOnlineCache(_media3CacheScope(_activeServer, next.id, target.mediaSourceId),
+            _preferences.mpvStreamingCacheSize.bytes));
+        _mpvPreloadRelay = relay;
+        _recordNextPreload('started');
+        try {
+          final bytes = await relay.preload(
+            8 * 1024 * 1024, target.resumePosition, duration,
+          );
+          if (generation == _nextPreloadGeneration && mounted && !_isLeaving) {
+            _nextPreloadAttemptId = null;
+            _recordNextPreload('completed', bytes: bytes);
+          }
+        } finally {
+          if (identical(_mpvPreloadRelay, relay)) _mpvPreloadRelay = null;
+          await relay.dispose();
+        }
         return;
       }
       final status = await Media3Video.preloadNext(
@@ -223,6 +300,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           target.mediaSourceId,
         ),
         maximumBytes: 8 * 1024 * 1024,
+        startPosition: target.resumePosition,
         ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
       );
       if (generation == _nextPreloadGeneration &&
@@ -234,6 +312,11 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       }
     } on Object {
       if (generation == _nextPreloadGeneration) {
+        if (negotiation.isRunning) {
+          _inspectorSnapshot = _inspectorSnapshot.copyWith(
+            preloadNegotiationMs: negotiation.elapsedMilliseconds,
+          );
+        }
         if (cacheClearGeneration != Media3Video.streamingCacheClearGeneration) {
           _recordNextPreload('canceled', reason: 'cache_clear_requested');
         } else {
@@ -259,6 +342,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       preloadStatus: status,
       preloadReason: reason,
       preloadBytes: bytes,
+      resetPreloadTiming: status == 'resolving' ||
+          (status == 'skipped' && _nextPreloadAbort == null),
       clearPreloadDetails: true,
     );
     if (mounted && !_isLeaving) _playbackStatisticsRefresh.value++;
@@ -271,6 +356,22 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       event: 'next_episode_preload',
       fields: {'status': status, 'reason': reason},
     );
+  }
+
+  Future<PlaybackTarget> _resolveEpisodeTarget(
+    bool preferPreloadedFile,
+    Future<PlaybackTarget> Function(bool directOnly) negotiate,
+  ) async {
+    // 重新协商直放，避免服务器优先返回无法复用静态文件缓存的会话地址。
+    if (preferPreloadedFile) {
+      try {
+        final direct = await negotiate(true);
+        if (!direct.isLive && direct.playMethod != 'Transcode') return direct;
+      } on PlaybackException {
+        // 版本或能力已变化，按正常播放能力重新选择。
+      }
+    }
+    return negotiate(false);
   }
 
   Future<void> _switchTo(
@@ -292,8 +393,16 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         (queue != null && !identical(queue, _queue) && _isLocalPlayback)) {
       return;
     }
+    final switchTimer = switchingServer || nextQueue[index].id != _currentItem?.id
+        ? (Stopwatch()..start())
+        : null;
     _stopAiTranslation();
-    _cancelNextPreload();
+    final switchingToNext = !switchingServer && identical(nextQueue, _queue) &&
+        index == _queueIndex + 1 && _nextPreloadAvailable;
+    final preferPreloadedFile = switchingToNext && mediaSourceId == null &&
+        _nextPreloadSession == _media3SessionId &&
+        _inspectorSnapshot.preloadStatus == 'completed';
+    _cancelNextPreload(keepPreparedSource: switchingToNext);
     _dismissPlaybackErrorFeedback();
     _cancelNextEpisode();
     _networkFailurePlaybackRun = null;
@@ -417,7 +526,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             _buffering = true;
             _refreshedCurrentStream = false;
             _remoteDirectFallbackAttempted = false;
-            _beginInspectorSession();
+            _beginInspectorSession(switchTimer: switchTimer);
           });
           _loadPlaybackMetadata(_target);
           _armPrimaryMediaStartupTimeout();
@@ -451,19 +560,22 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       }
       int? bitrateOverrideMbps = _sessionMaxStreamingBitrateMbps;
       Future<PlaybackTarget> resolveSwitchTarget(int? maxBitrateMbps) =>
-          _repository.playbackTarget(
-            targetServer,
-            item.id,
-            routeUrl: switchingServer ? null : _playbackRouteUrl,
-            preferences: _preferences,
-            runtime: _runtime,
-            mediaSourceId: mediaSourceId,
-            startPosition: startPosition ?? simklPlayback?.position,
-            maxStreamingBitrateMbps: maxBitrateMbps,
-            mediaSourceFingerprint: savedSelection.sourceDefault == true
-                ? null
-                : savedSelection.source,
-          );
+          _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
+            return _repository.playbackTarget(
+              targetServer,
+              item.id,
+              routeUrl: switchingServer ? null : _playbackRouteUrl,
+              preloadOnly: directOnly,
+              preferences: _preferences,
+              runtime: _runtime,
+              mediaSourceId: mediaSourceId,
+              startPosition: startPosition ?? simklPlayback?.position,
+              maxStreamingBitrateMbps: maxBitrateMbps,
+              mediaSourceFingerprint: savedSelection.sourceDefault == true
+                  ? null
+                  : savedSelection.source,
+            );
+          });
       late PlaybackTarget target;
       try {
         target = await resolveSwitchTarget(bitrateOverrideMbps);
@@ -662,7 +774,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _buffering = true;
         _refreshedCurrentStream = false;
         _remoteDirectFallbackAttempted = false;
-        _beginInspectorSession();
+        _beginInspectorSession(switchTimer: switchTimer);
       });
       if (_usesNativeVideo) _nativeReporter = _createNativeReporter(target);
       if (mediaSourceId != null && target.mediaSourceFingerprint != null) {
@@ -737,10 +849,16 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
 
   Future<void> _togglePlaybackEngine([BuildContext? anchorContext]) async {
     if (!_supportsInSessionEngineSwitch || _switchingEngine) return;
+    String choiceLabel(PlayerEnginePreference choice) => switch (choice) {
+      PlayerEnginePreference.exoPlayer => _playerEngineDisplayName('Media3'),
+      PlayerEnginePreference.mdk => 'MDK',
+      PlayerEnginePreference.mpv => 'MPV',
+      PlayerEnginePreference.automatic => context.l10n.text('自动'),
+    };
+
     final position = _isAndroid &&
             anchorContext != null &&
-            anchorContext.mounted &&
-            !DeviceLayout.isTv(anchorContext)
+            anchorContext.mounted
         ? _playerMenuPosition(anchorContext)
         : null;
     if (position != null && anchorContext != null) {
@@ -775,11 +893,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                       children: [
                         Expanded(
                           child: Text(
-                            switch (choice) {
-                              PlayerEnginePreference.exoPlayer => 'EXO',
-                              PlayerEnginePreference.mdk => 'MDK',
-                              _ => 'MPV',
-                            },
+                            choiceLabel(choice),
                             style: TextStyle(
                               color: choice == _engine
                                   ? const Color(0xFF53A4FF)
@@ -826,11 +940,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                             PlayerEnginePreference.mpv,
                           ])
                             fluent.ListTile.selectable(
-                              title: Text(
-                                choice == PlayerEnginePreference.mdk
-                                    ? 'MDK'
-                                    : 'MPV',
-                              ),
+                              title: Text(choiceLabel(choice)),
                               subtitle: Text(
                                 choice == PlayerEnginePreference.mdk
                                     ? context.l10n.text('硬解优先 · 低延迟响应')
@@ -863,7 +973,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             ),
           )
         : await showCoveAdaptiveSheet<PlayerEnginePreference>(
-            context,
+            _playerModalContext,
             interfaceStyle: _playerModalStyle(context),
             builder: (sheetContext) => _PlayerOverlayPanel(
               title: context.l10n.text('播放内核'),
@@ -875,11 +985,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                 ])
                   _PlayerOverlayPanelAction(
                     icon: Icons.play_circle_outline,
-                    label: switch (choice) {
-                      PlayerEnginePreference.exoPlayer => 'EXO',
-                      PlayerEnginePreference.mpv => 'MPV',
-                      _ => 'MDK',
-                    },
+                    label: choiceLabel(choice),
                     selected: choice == _engine,
                     onTap: () => Navigator.of(sheetContext).pop(choice),
                   ),
@@ -893,6 +999,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     PlayerEnginePreference targetEngine, {
     String reason = 'manual',
   }) async {
+    if (_isBlurayIso && targetEngine != PlayerEnginePreference.mpv) {
+      if (mounted) showCoveFeedback(context, '蓝光 ISO 需要使用 MPV 播放');
+      return;
+    }
     final switchingToNative =
         targetEngine == PlayerEnginePreference.mpv ||
         targetEngine == PlayerEnginePreference.mdk;
@@ -1080,7 +1190,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       if (mounted) {
         showCoveFeedback(
           context,
-          context.l10n.format('正在切换至 {engine} 播放器', {'engine': _engineLabel}),
+          context.l10n.format('正在切换至 {engine} 播放器', {
+            'engine': _playerEngineDisplayName(_engineLabel),
+          }),
           severity: CoveFeedbackSeverity.info,
         );
       }

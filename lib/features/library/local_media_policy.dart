@@ -5,6 +5,7 @@ abstract final class LocalMediaPolicy {
     'avi',
     'flv',
     'm4v',
+    'iso',
     'mkv',
     'mov',
     'mp4',

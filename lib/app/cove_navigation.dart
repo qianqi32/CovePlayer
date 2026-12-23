@@ -14,7 +14,6 @@ import 'cove_fluent.dart';
 import 'cove_localizations.dart';
 import 'cove_motion.dart';
 import 'cove_windows_command_palette.dart';
-import 'device_layout.dart';
 import 'platform_interactions.dart';
 import 'windows_window_controls.dart';
 

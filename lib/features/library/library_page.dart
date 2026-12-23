@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
@@ -73,6 +74,9 @@ class _LibraryPageState extends State<LibraryPage> {
   late final bool _ownsRepository;
   final _displayPreferencesStore = LibraryDisplayPreferencesStore.shared;
   final _scrollController = ScrollController();
+  Timer? _savePositionTimer;
+  double _lastOffset = 0;
+  bool _restoringOffset = false;
   MediaItemPage? _page;
   Object? _error;
   var _isLoading = true;
@@ -109,12 +113,18 @@ class _LibraryPageState extends State<LibraryPage> {
     final libraryId = widget.library.id;
     LibraryDisplayPreferences saved;
     try {
-      saved = await _displayPreferencesStore.read(serverId, libraryId);
+      saved = await _displayPreferencesStore.read(
+        serverId, libraryId, userId: widget.server.userId,
+      );
     } on Object {
       saved = const LibraryDisplayPreferences();
     }
     if (!mounted || version != _displayPreferencesVersion) return;
     setState(() {
+      if (widget.preferences?.rememberLibraryTab == true) {
+        _view = _LibraryView.values.where((view) => view.name == saved.view)
+            .firstOrNull ?? _LibraryView.programs;
+      }
       _type = _libraryTypeFromValue(saved.type) ?? _type;
       _watchState =
           _libraryWatchStateFromValue(saved.watchState) ?? _watchState;
@@ -129,12 +139,52 @@ class _LibraryPageState extends State<LibraryPage> {
       _studios = saved.studios.toSet();
       _year = saved.year;
     });
+    final request = _requestVersion + 1;
     await _load(reset: true);
+    if (!mounted || request != _requestVersion || _error != null ||
+        widget.preferences?.rememberLibraryPosition != true ||
+        saved.view != _view.name || !saved.scrollOffset.isFinite ||
+        saved.scrollOffset <= 0) {
+      return;
+    }
+    _restoringOffset = true;
+    try {
+      while (mounted && _restoringOffset && request == _requestVersion) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || !_restoringOffset || request != _requestVersion ||
+            !_scrollController.hasClients) {
+          return;
+        }
+        final position = _scrollController.position;
+        final count = _page?.items.length ?? 0;
+        if (saved.scrollOffset <= position.maxScrollExtent ||
+            count >= (_page?.total ?? 0) || _error != null) {
+          _scrollController.jumpTo(math.min(saved.scrollOffset, position.maxScrollExtent));
+          break;
+        }
+        await _loadMore();
+        if ((_page?.items.length ?? 0) <= count) break;
+      }
+    } finally {
+      if (mounted && request == _requestVersion) {
+        _restoringOffset = false;
+        _onScroll();
+      }
+    }
   }
 
-  Future<void> _saveDisplayPreferences() => _displayPreferencesStore.write(
-    widget.server.id,
-    widget.library.id,
+  Future<void> _saveDisplayPreferences({
+    bool saveOffset = false,
+    LibraryPage? previous,
+  }) => _displayPreferencesStore.write(
+    (previous ?? widget).server.id,
+    (previous ?? widget).library.id,
+    userId: (previous ?? widget).server.userId,
+    view: (previous ?? widget).preferences?.rememberLibraryTab == true ||
+            (previous ?? widget).preferences?.rememberLibraryPosition == true
+        ? _view.name : null,
+    scrollOffset: saveOffset && (previous ?? widget).preferences?.rememberLibraryPosition == true
+        ? _lastOffset : 0,
     type: _type.name,
     watchState: _watchState.name,
     sort: _sort.name,
@@ -209,6 +259,18 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   void _onScroll() {
+    if (!_scrollController.hasClients || _isLoading) return;
+    if (_restoringOffset && _scrollController.position.isScrollingNotifier.value) {
+      _restoringOffset = false;
+    }
+    if (_restoringOffset) return;
+    if (widget.preferences?.rememberLibraryPosition == true) {
+      _lastOffset = math.max(0, _scrollController.offset);
+      _savePositionTimer?.cancel();
+      _savePositionTimer = Timer(const Duration(milliseconds: 450), () {
+        unawaited(_saveDisplayPreferences(saveOffset: true));
+      });
+    }
     if (_scrollController.position.extentAfter < 640) {
       _loadMore();
     }
@@ -249,6 +311,11 @@ class _LibraryPageState extends State<LibraryPage> {
     if (!reset && (_isLoadingMore || _isLoading)) return;
     final requestVersion = reset ? ++_requestVersion : _requestVersion;
     if (reset) {
+      _restoringOffset = false;
+      if (!preservePosition) {
+        _lastOffset = 0;
+        _savePositionTimer?.cancel();
+      }
       _cancelActiveRequest();
       _requestAbort = Completer<void>();
       if (!preservePosition && _scrollController.hasClients && _scrollController.offset > 0) {
@@ -268,17 +335,31 @@ class _LibraryPageState extends State<LibraryPage> {
     }
     try {
       if (_view == _LibraryView.genres) {
+        final itemTypes = widget.library.isMusicLibrary
+            ? 'MusicAlbum'
+            : _includeItemTypes;
         MediaLibraryFacets facets;
         try {
           facets = await _repository.libraryFacets(
             widget.server,
             widget.library.id,
-            includeItemTypes: widget.library.isMusicLibrary
-                ? 'MusicAlbum'
-                : _includeItemTypes,
+            includeItemTypes: itemTypes,
             abortTrigger: abortTrigger,
           );
-        } on Object {
+        } on Object catch (error) {
+          if (!mounted || requestVersion != _requestVersion) return;
+          if (error is MediaServerException && error.statusCode == 401) rethrow;
+          // 直接恢复类型标签时，可能还没有可供提取类型的节目列表。
+          if (_programItems.isEmpty) {
+            final programs = await _repository.items(
+              widget.server,
+              widget.library.id,
+              includeItemTypes: itemTypes,
+              abortTrigger: abortTrigger,
+            );
+            if (!mounted || requestVersion != _requestVersion) return;
+            _programItems = programs.items;
+          }
           final genres =
               _programItems
                   .expand((item) => item.genres)
@@ -286,6 +367,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   .toSet()
                   .toList()
                 ..sort();
+          if (genres.isEmpty) rethrow;
           facets = MediaLibraryFacets(genres: genres);
         }
         if (!mounted || requestVersion != _requestVersion) return;
@@ -469,6 +551,8 @@ class _LibraryPageState extends State<LibraryPage> {
       _error = null;
       _genres = const {};
     });
+    _lastOffset = 0;
+    unawaited(_saveDisplayPreferences());
     _load(reset: true);
   }
 
@@ -478,6 +562,7 @@ class _LibraryPageState extends State<LibraryPage> {
       _genres = {genre};
       _page = null;
     });
+    unawaited(_saveDisplayPreferences());
     _load(reset: true);
   }
 
@@ -600,6 +685,11 @@ class _LibraryPageState extends State<LibraryPage> {
         oldWidget.library.id != widget.library.id ||
         oldWidget.library.type != widget.library.type;
     if (!serverChanged && !libraryChanged) return;
+    if (_savePositionTimer?.isActive == true) {
+      _savePositionTimer?.cancel();
+      unawaited(_saveDisplayPreferences(saveOffset: true, previous: oldWidget));
+    }
+    _lastOffset = 0;
     _page = null;
     _error = null;
     _requestVersion += 1;
@@ -623,6 +713,10 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   void dispose() {
+    if (_savePositionTimer?.isActive == true) {
+      _savePositionTimer?.cancel();
+      unawaited(_saveDisplayPreferences(saveOffset: true));
+    }
     _requestVersion += 1;
     _cancelActiveRequest();
     if (_ownsRepository) _repository.dispose();
@@ -713,7 +807,20 @@ class _LibraryPageState extends State<LibraryPage> {
                   title: Text(widget.library.name),
                   actions: [...actions, const SizedBox(width: 8)],
                 ),
-              if (isCupertino) _refinedCupertinoHeaderSliver(context),
+              if (isCupertino) ...[
+                _refinedCupertinoHeaderSliver(context),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      CoveCupertinoTokens.pageHorizontalInset,
+                      6,
+                      CoveCupertinoTokens.pageHorizontalInset,
+                      12,
+                    ),
+                    child: _cupertinoViewTabs(context),
+                  ),
+                ),
+              ],
               if (isCupertino && page != null && _error != null && !_isLoading)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -1006,7 +1113,8 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
         : _view == _LibraryView.genres
         ? _facets.genres.length
         : page.total;
-    return SliverToBoxAdapter(
+    final header = ColoredBox(
+      color: CoveCupertinoColors.background(context),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -1014,70 +1122,72 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
             CoveCupertinoTokens.pageHorizontalInset,
             CoveCupertinoTokens.pageTopInset,
             CoveCupertinoTokens.pageHorizontalInset,
-            12,
+            8,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  CoveCupertinoGlassIconButton(
-                    icon: cupertino.CupertinoIcons.back,
-                    label: context.l10n.text('返回'),
-                    onPressed: () => Navigator.maybePop(context),
-                  ),
-                  if (compact)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.library.name, maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CoveCupertinoTypography.navigationTitle(context)),
-                            Text([widget.server.displayName, if (count != null) '$count'].join(' · '),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: CoveCupertinoTypography.metadata(context)),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  if (page != null && (_isLoading || _error != null)) ...[
-                    if (_isLoading)
-                      const SizedBox.square(
-                        dimension: CoveCupertinoTokens.controlSize,
-                        child: Center(
-                          child: cupertino.CupertinoActivityIndicator(radius: 8),
+              GlassBackdropGroup(
+                child: Row(
+                  children: [
+                    CoveCupertinoGlassIconButton(
+                      icon: cupertino.CupertinoIcons.back,
+                      label: context.l10n.text('返回'),
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                    if (compact)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(widget.library.name, maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CoveCupertinoTypography.navigationTitle(context)),
+                              Text([widget.server.displayName, if (count != null) '$count'].join(' · '),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: CoveCupertinoTypography.metadata(context)),
+                            ],
+                          ),
                         ),
                       )
                     else
-                      _cupertinoHeaderButton(
-                        context,
-                        cupertino.CupertinoIcons.refresh,
-                        context.l10n.text('刷新媒体库'),
-                        _reload,
-                      ),
-                    const SizedBox(width: 8),
-                  ],
-                  CoveCupertinoFloatingSurface(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                      const Spacer(),
+                    if (page != null && (_isLoading || _error != null)) ...[
+                      if (_isLoading)
+                        const SizedBox.square(
+                          dimension: CoveCupertinoTokens.controlSize,
+                          child: Center(
+                            child: cupertino.CupertinoActivityIndicator(radius: 8),
+                          ),
+                        )
+                      else
                         _cupertinoHeaderButton(
                           context,
-                          cupertino.CupertinoIcons.search,
-                          context.l10n.text('搜索'),
-                          _openSearch,
+                          cupertino.CupertinoIcons.refresh,
+                          context.l10n.text('刷新媒体库'),
+                          _reload,
                         ),
-                        _cupertinoSortMenu(context),
-                      ],
+                      const SizedBox(width: 8),
+                    ],
+                    CoveCupertinoFloatingSurface(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _cupertinoHeaderButton(
+                            context,
+                            cupertino.CupertinoIcons.search,
+                            context.l10n.text('搜索'),
+                            _openSearch,
+                          ),
+                          _cupertinoSortMenu(context),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (!compact) ...[
                 const SizedBox(height: 16),
@@ -1110,13 +1220,14 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                 ],
               ),
               ],
-              const SizedBox(height: 14),
-              _cupertinoViewTabs(context),
             ],
           ),
         ),
       ),
     );
+    return compact
+        ? PinnedHeaderSliver(child: header)
+        : SliverToBoxAdapter(child: header);
   }
 
   Widget _refinedCupertinoFilterSummary(
@@ -1329,7 +1440,7 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
           final width = (constraints.crossAxisExtent - (columns - 1) * spacing) /
               columns;
           final captionHeight = 8 +
-              textScaler.scale(15) * 1.25 * 2 +
+              textScaler.scale(15) * 1.25 +
               3 +
               textScaler.scale(12) * 16 / 12 +
               4;
@@ -1475,7 +1586,7 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
         const SizedBox(height: 8),
         Text(
           item.title,
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: CoveTextStyle.subheadline.of(context, emphasized: true).copyWith(
             color: CoveCupertinoColors.primaryText(context),

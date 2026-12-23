@@ -86,7 +86,8 @@ class CupertinoHomeShell extends StatefulWidget {
   State<CupertinoHomeShell> createState() => _CupertinoHomeShellState();
 }
 
-class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
+class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTickerProviderStateMixin {
+  late final _tabFade = AnimationController(vsync: this, value: 1);
   late final _data = CupertinoLibraryController(widget.session);
   late final _heroController = AppleHomeCarouselController(
     onAdvance: _advanceHero,
@@ -253,6 +254,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
 
   @override
   void dispose() {
+    _tabFade.dispose();
     widget.preferences.removeListener(_onCarouselRulesChanged);
     _heroController.dispose();
     _dockCollapsed.dispose();
@@ -316,6 +318,12 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
       _selectedIndex = index;
       _visitedTabs.add(index);
     });
+    _tabFade.duration = CoveMotion.duration(
+      context,
+      standard: const Duration(milliseconds: 165),
+      reduced: Duration.zero,
+    );
+    _tabFade.forward(from: _tabFade.duration == Duration.zero ? 1 : .35);
     widget.onTabChanged(index);
   }
 
@@ -335,6 +343,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     session: widget.session,
     preferences: widget.preferences,
     backgroundColor: _homeSearchBackground(context),
+    artwork: _homeArtwork,
   );
 
   bool _onHomeScroll(ScrollNotification notification) {
@@ -355,7 +364,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
         final delta = notification.scrollDelta ?? 0;
         if (!_dockCollapsed.value &&
             delta > 0 &&
-            notification.metrics.pixels > 18) {
+            notification.metrics.pixels > 96) {
           _dockCollapsed.value = true;
         } else if (_dockCollapsed.value && delta < 0) {
           _dockCollapsed.value = false;
@@ -410,7 +419,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
           color: CoveCupertinoColors.baseBackground(context),
           child: CoveCupertinoGeneralScope(
             preferences: widget.preferences,
-            notifier: null,
+            notifier: widget.preferences.cupertinoBackgroundStyle == CupertinoBackgroundStyle.artwork
+                ? _homeArtwork
+                : null,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -422,7 +433,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
                         ? 56
                         : 0,
                   ),
-                  child: IndexedStack(
+                  child: FadeTransition(
+                    opacity: _tabFade,
+                    child: IndexedStack(
                     index: _selectedIndex,
                     children: [
                       TickerMode(
@@ -539,7 +552,49 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
                         const SizedBox.shrink(),
                     ],
                   ),
+                  ),
                 ),
+                if (!CoveCupertinoLayout.topNavigation(context))
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: MediaQuery.viewPaddingOf(context).bottom + 94,
+                    child: IgnorePointer(
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _dockCollapsed,
+                          _dockBackdrop,
+                          _data.structureListenable,
+                        ]),
+                        builder: (context, _) {
+                          if (_selectedIndex == 0 &&
+                              _dockCollapsed.value &&
+                              widget.preferences.cupertinoBottomBarBehavior !=
+                                  CupertinoBottomBarBehavior.alwaysVisible) {
+                            return const SizedBox.shrink();
+                          }
+                          final color = _selectedIndex == 0 &&
+                                  _dockBackdrop.value == (_activeHomePageKey, true)
+                              ? const Color(0xFF101218)
+                              : CoveCupertinoColors.background(context);
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  color.withValues(alpha: 0),
+                                  color.withValues(alpha: .22),
+                                  color.withValues(alpha: .78),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 if (CoveCupertinoLayout.topNavigation(context))
                   CoveCupertinoTabletNavigation(
                     index: _selectedIndex,
@@ -884,6 +939,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
                 server: server,
                 sources: widget.session.servers,
                 featured: featured,
+                heroMetadata: activeHero != null && widget.preferences.showFeaturedCarousel
+                    ? _data.heroMetadata(server, activeHero)
+                    : null,
                 showFeaturedCarousel: widget.preferences.showFeaturedCarousel,
                 resume:
                     _data.sections[CupertinoMediaSection.resume]?.data ??

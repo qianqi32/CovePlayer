@@ -49,8 +49,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
     if (detail == null) return const [];
     final useSenPlayerLayout =
         !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     return [
       if (detail.cast.isNotEmpty) ...[
         const SizedBox(height: 26),
@@ -95,10 +94,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
                   ),
                   child: Column(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          useSenPlayerLayout ? 12 : 34,
-                        ),
+                      ClipOval(
                         child: SizedBox.square(
                           dimension: useSenPlayerLayout ? 72 : 68,
                           child: _publicImage(

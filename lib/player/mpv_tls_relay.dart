@@ -3,10 +3,15 @@ import 'package:http/http.dart' as http;
 import '../core/network/cove_http_client.dart';
 import '../features/library/webdav_range_proxy.dart';
 import 'mpv_network_policy.dart';
+import 'mpv_online_cache.dart';
 
 /// MPV 的 TLS 握手被对端拒绝时，用应用的 HTTPS 客户端读取同一媒体。
 class MpvTlsRelay {
-  MpvTlsRelay(this._source, this._headers);
+  MpvTlsRelay(this._source, this._headers, {this.cache});
+
+  final MpvOnlineCache? cache;
+  bool _caching = false;
+  int _size = 0;
 
   final Uri _source;
   final Map<String, String> _headers;
@@ -14,19 +19,42 @@ class MpvTlsRelay {
   WebDavRangeProxy? _proxy;
   bool _disposed = false;
 
-  Future<Uri> open() async {
+  Future<int> preload(int budget, Duration position, Duration? duration) async {
+    await _probe();
+    if (!_caching) throw StateError('该媒体无法持久化预读');
+    return cache!.preload(budget, position, duration);
+  }
+
+  Future<void> _probe() async {
     // 部分上游把从零开始的请求当作整文件下载，用非零偏移确认可定位性。
     final probe = await _readRange(1, 2);
     await probe.stream.listen(null).cancel();
     final size = int.parse(probe.headers['content-range']!.split('/').last);
     if (_disposed) throw StateError('MPV 播放已结束');
+    _size = size;
+    _caching = await cache?.prepare(_source, _headers, probe.headers, size, _readRange) ?? false;
+  }
+
+  Future<int> probeSize() async {
+    await _probe();
+    return _size;
+  }
+
+  Future<Stream<List<int>>> readBytes(int start, int endExclusive) async {
+    if (_disposed) throw StateError('MPV 播放已结束');
+    if (_caching) return cache!.read(start, endExclusive);
+    final response = await _readRange(start, endExclusive, _size);
+    return response.stream.timeout(MpvNetworkPolicy.initialReadTimeout);
+  }
+
+  Future<Uri> open() async {
+    await _probe();
+    if (_disposed) throw StateError('MPV 播放已结束');
+    final size = _size;
     final file = WebDavProxyFile(name: _source.path, size: size);
     final proxy = WebDavRangeProxy(
       stat: (_) async => file,
-      openRead: (_, {start, endExclusive}) async {
-        final response = await _readRange(start ?? 0, endExclusive ?? size, size);
-        return response.stream.timeout(MpvNetworkPolicy.initialReadTimeout);
-      },
+      openRead: (_, {start, endExclusive}) => readBytes(start ?? 0, endExclusive ?? size),
     );
     _proxy = proxy;
     return proxy.urlFor(_source);
@@ -83,7 +111,9 @@ class MpvTlsRelay {
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
+    cache?.close();
     _client.close();
     await _proxy?.dispose();
   }

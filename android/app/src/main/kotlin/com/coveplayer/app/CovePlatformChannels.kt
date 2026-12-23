@@ -21,7 +21,6 @@ internal object CovePlatformChannels {
     const val crashDiagnostics = "cove_player/crash_diagnostics"
     const val documentTree = "cove_player/document_tree"
     const val documentExport = "cove_player/document_export"
-    const val serverTransferLink = "cove_player/server_transfer_link"
     const val androidMediaOpen = "cove_player/android_media_open"
     const val deviceCapabilities = "cove_player/device_capabilities"
 }

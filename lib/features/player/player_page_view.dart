@@ -6,13 +6,11 @@ extension _PlayerPageView on _PlayerPageState {
     final position = (_seekPreview ?? _position.inMilliseconds.toDouble())
         .clamp(0, maximum == 0 ? 1 : maximum)
         .toDouble();
-    final isTv = DeviceLayout.isTv(context);
     final referenceTouch =
         _isAndroid &&
-        !isTv &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final touchGesturesEnabled =
-        !isTv && (_isAndroid || _isWindows) && _canUseTouchGestures;
+        (_isAndroid || _isWindows) && _canUseTouchGestures;
     final skipSegment = _activeSkippableSegment;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final playbackRun = _playbackRuns.run;
@@ -24,7 +22,7 @@ extension _PlayerPageView on _PlayerPageState {
       },
       child: Focus(
         focusNode: _remoteFocusNode,
-        autofocus: isTv || _isWindows,
+        autofocus: _isWindows,
         // Keep the desktop command boundary out of Tab traversal. It still
         // receives bubbled shortcuts while a player control has focus.
         skipTraversal: _isWindows,
@@ -55,6 +53,36 @@ extension _PlayerPageView on _PlayerPageState {
                             child: MpvVideo(
                               key: ValueKey((playbackRun, useMpvTlsRelay)),
                               useTlsRelay: useMpvTlsRelay,
+                              isBlurayIso: _isBlurayIso,
+                              onDiscChapters: (positions) {
+                                if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
+                                _updatePlayerState(() {
+                                  _target = _target.copyWith(chapters: [
+                                    for (final entry in positions.indexed)
+                                      MediaChapter(name: '章节 ${entry.$1 + 1}', position: entry.$2),
+                                  ]);
+                                });
+                              },
+                              streamingCacheScope: !kIsWeb && _isServerPlayback &&
+                                      !_target.isLive && _target.sourceMimeType == null &&
+                                      (_target.playMethod == 'DirectPlay' ||
+                                          (_target.playMethod == 'DirectStream' &&
+                                              !_target.isRemoteDirectSource &&
+                                              _source.url.queryParameters.entries.any((entry) =>
+                                                  entry.key.toLowerCase() == 'static' &&
+                                                  entry.value.toLowerCase() == 'true'))) &&
+                                      _target.mediaSourceId.isNotEmpty &&
+                                      const {'http', 'https'}.contains(_source.url.scheme) &&
+                                      !_source.url.path.toLowerCase().endsWith('.m3u8') &&
+                                      !_source.url.path.toLowerCase().endsWith('.mpd')
+                                  ? _media3CacheScope(_activeServer, _target.itemId, _target.mediaSourceId)
+                                  : null,
+                              streamingCacheLimit: _preferences.mpvStreamingCacheSize.bytes,
+                              onPreloadReuse: () {
+                                if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
+                                _inspectorSnapshot = _inspectorSnapshot.copyWith(preloadRangeReused: true);
+                                _playbackStatisticsRefresh.value++;
+                              },
                               source: _source,
                               startPosition: _target.resumePosition,
                               speed: _speed,
@@ -82,9 +110,7 @@ extension _PlayerPageView on _PlayerPageState {
                                   .mpvHdrTargetPeakNits,
                               fastDecodeEnabled:
                                   _preferences.mpvFastDecodeEnabled,
-                              dolbyVisionFixEnabled:
-                                  _preferences.mpvDolbyVisionFixEnabled &&
-                                  _target.videoHdrFormat == 'Dolby Vision',
+                              dolbyVisionFixEnabled: _requestDvCorrection,
                               stretchImageSubtitlesEnabled:
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
@@ -182,6 +208,8 @@ extension _PlayerPageView on _PlayerPageState {
                                         MpvNativeOptionIssue
                                             .decoderPreference =>
                                           context.l10n.text('解码偏好'),
+                                        MpvNativeOptionIssue.dolbyVision =>
+                                          'Dolby Vision 色调映射',
                                         MpvNativeOptionIssue.replayGain =>
                                           'ReplayGain',
                                       },
@@ -295,13 +323,7 @@ extension _PlayerPageView on _PlayerPageState {
                               itemId: _target.itemId,
                               sourceMimeType: _target.sourceMimeType,
                               streamingCacheScopeKey:
-                                  _isServerPlayback &&
-                                      !_target.source.path
-                                          .toLowerCase()
-                                          .endsWith('.m3u8') &&
-                                      !_target.source.path
-                                          .toLowerCase()
-                                          .endsWith('.mpd')
+                                  _isServerPlayback
                                   ? _media3CacheScope(
                                       _activeServer,
                                       _target.itemId,
@@ -597,13 +619,8 @@ extension _PlayerPageView on _PlayerPageState {
                           top: _isWindows && !_windowsFullscreen ? 44 : 0,
                           left: 0,
                           right: 0,
-                          // Keep the lower comment lanes clear of the
-                          // timeline and completion actions while controls
-                          // are visible; hidden controls regain the full
-                          // frame without changing danmaku state.
-                          bottom: _showControls && !_controlsLocked
-                              ? 112 + bottomInset
-                              : bottomInset,
+                          // 控制栏覆盖在弹幕上，显隐时保持画布和弹道尺寸稳定。
+                          bottom: 0,
                           child:
                               (_isAndroid &&
                                   widget
@@ -746,6 +763,7 @@ extension _PlayerPageView on _PlayerPageState {
                           child: IgnorePointer(
                             child: Center(
                               child: _PlayerControlSurface(
+                                platformViewBackdrop: !_usesNativeVideo,
                                 radius: 18,
                                 surfaceColor: Colors.black.withValues(
                                   alpha: _isWindows ? .58 : .42,
@@ -846,30 +864,42 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Center(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: const Color(0xE6202124),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: Colors.white24),
+                                color: const Color(0xCC1C1C1E),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  width: 0.8,
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 14,
+                                  horizontal: 16,
+                                  vertical: 10,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
+                                    if (CoveDesignSystemScope.of(context) ==
+                                        CoveInterfaceStyle.cupertino)
+                                      const CupertinoActivityIndicator(
                                         color: Colors.white,
-                                        strokeWidth: 2,
+                                        radius: 8.5,
+                                      )
+                                    else
+                                      const SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 10),
                                     Text(
                                       context.l10n.text('正在搜索弹幕'),
                                       style: const TextStyle(
                                         color: Colors.white,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
@@ -889,17 +919,17 @@ extension _PlayerPageView on _PlayerPageState {
                         ),
                       if (!_controlsLocked &&
                           !_isInPictureInPicture &&
-                          (_isAndroid && !isTv
+                          (_isAndroid
                               ? _openControlPanels == 0 && _openSidePanels == 0
                               : _showControls) &&
                           skipSegment != null)
                         Positioned(
                           right: 24,
                           bottom: 128 + bottomInset,
-                          child: CoveButton(
+                          child: _PlayerGlassPillButton(
+                            icon: Icons.skip_next_rounded,
+                            label: skipSegment.label,
                             onPressed: () => _skipSegment(skipSegment),
-                            icon: const Icon(Icons.skip_next),
-                            child: Text(skipSegment.label),
                           ),
                         ),
                       if (_controlsLocked)
@@ -915,11 +945,9 @@ extension _PlayerPageView on _PlayerPageState {
                                 _showControls &&
                                 !_controlsLocked &&
                                 (!_isAndroid ||
-                                    isTv ||
                                     referenceTouch ||
                                     _openSidePanels == 0) &&
                                 (!_isAndroid ||
-                                    isTv ||
                                     referenceTouch ||
                                     _openControlPanels == 0),
                             title: _currentItem?.title ?? _source.title,
@@ -965,14 +993,14 @@ extension _PlayerPageView on _PlayerPageState {
                                 _stepFrame(backward: false),
                             playbackStatisticsVisible: _showPlaybackStatistics,
                             onTogglePlaybackStatistics:
-                                _isAndroid && !DeviceLayout.isTv(context)
+                                _isAndroid
                                 ? () => unawaited(_showPlaybackInformation())
                                 : _togglePlaybackStatistics,
                             onShowPlaybackInformation: (panelContext) =>
                                 _showPlaybackInformation(host: panelContext),
                             supportsEngineSwitch:
                                 _supportsInSessionEngineSwitch,
-                            engineLabel: _engineLabel,
+                            engineLabel: _playerEngineDisplayName(_engineLabel),
                             onTogglePlaybackEngine: _togglePlaybackEngine,
                             supportsAnime4k:
                                 _usesMpv && _mpvAnime4kPlan != null,
@@ -1152,10 +1180,7 @@ extension _PlayerPageView on _PlayerPageState {
                             resizeMode: _resizeMode,
                             videoZoom: _videoZoom,
                             orientationLocked: _orientationLocked,
-                            supportsOrientationLock: _isAndroid && !isTv,
-                            isTv: isTv,
-                            onTvTimelineKey: _onTvTimelineKey,
-                            onTvTimelineFocusChange: _onTvTimelineFocusChange,
+                            supportsOrientationLock: _isAndroid,
                             onOrientationAction: _handleOrientationAction,
                             controlsLocked: _controlsLocked,
                             audioTracks: _audioTracksForPicker,
@@ -1370,37 +1395,57 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 420),
-                              child: Material(
-                                color: Colors.black87,
-                                borderRadius: BorderRadius.circular(16),
+                              constraints: const BoxConstraints(maxWidth: 340),
+                              child: _PlayerRetryCard(
                                 child: Padding(
-                                  padding: const EdgeInsets.all(16),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    22,
+                                    18,
+                                    22,
+                                    18,
+                                  ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      const Icon(
+                                        Icons.error_outline_rounded,
+                                        size: 24,
+                                        color: Colors.white70,
+                                      ),
+                                      const SizedBox(height: 8),
                                       Text(
                                         _playbackRetry?.message ??
                                             context.l10n.text('新播放源无法播放'),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(color: Colors.white),
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.92,
+                                          ),
+                                          fontSize: 14,
+                                          height: 1.45,
+                                        ),
                                       ),
-                                      const SizedBox(height: 12),
+                                      const SizedBox(height: 14),
                                       Wrap(
                                         alignment: WrapAlignment.center,
-                                        spacing: 8,
+                                        spacing: 10,
                                         runSpacing: 8,
                                         children: [
                                           if (_playbackRetry case final retry?)
-                                            CoveButton(
+                                            _PlayerGlassPillButton(
+                                              label: retry.action.label,
+                                              primary: true,
                                               onPressed: retry.action.onPressed,
-                                              child: Text(retry.action.label),
                                             ),
                                           if (_previousPlaybackSource != null &&
-                                              _terminalPlaybackRun == _playbackRuns.run)
-                                            CoveButton(
-                                              onPressed: _restorePreviousPlaybackSource,
-                                              child: Text(context.l10n.text('返回原播放源')),
+                                              _terminalPlaybackRun ==
+                                                  _playbackRuns.run)
+                                            _PlayerGlassPillButton(
+                                              label: context.l10n.text(
+                                                '返回原播放源',
+                                              ),
+                                              onPressed:
+                                                  _restorePreviousPlaybackSource,
                                             ),
                                         ],
                                       ),
@@ -1421,9 +1466,23 @@ extension _PlayerPageView on _PlayerPageState {
       ),
     );
     if (_isCupertinoAndroidPlayer(context)) {
-      return CoveDesignSystemScope(
-        style: CoveInterfaceStyle.cupertino,
-        child: playerBody,
+      final darkBase = ThemeData.dark(useMaterial3: true).copyWith(
+        colorScheme: coveColorScheme(
+          seedColor: Theme.of(context).colorScheme.primary,
+          brightness: Brightness.dark,
+        ),
+      );
+      return Theme(
+        data: darkBase,
+        child: CupertinoTheme(
+          data: CupertinoTheme.of(context).copyWith(brightness: Brightness.dark),
+          child: AppleMaterialTheme(
+            child: CoveDesignSystemScope(
+              style: CoveInterfaceStyle.cupertino,
+              child: playerBody,
+            ),
+          ),
+        ),
       );
     }
     if (!_isWindows) return playerBody;

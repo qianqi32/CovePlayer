@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/artwork_average_color.dart';
+import '../../app/cove_cupertino_design.dart' show CoveCupertinoTokens;
 import '../../app/cove_localizations.dart';
 import '../../app/display_layout.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
-import '../../ui/color.dart';
+import '../../ui/apple_home_card_button.dart';
 import '../../ui/shape.dart';
 import '../../ui/typography.dart';
 import '../library/media_image_request.dart';
@@ -71,6 +72,7 @@ class AppleHomeScene extends StatelessWidget {
     required this.server,
     required this.sources,
     required this.featured,
+    this.heroMetadata,
     required this.showFeaturedCarousel,
     required this.resume,
     required this.latest,
@@ -109,6 +111,7 @@ class AppleHomeScene extends StatelessWidget {
   final Server server;
   final List<Server> sources;
   final List<MediaItem> featured;
+  final Future<MediaItem>? heroMetadata;
   final bool showFeaturedCarousel;
   final List<MediaItem> resume;
   final List<MediaItem> latest;
@@ -131,7 +134,7 @@ class AppleHomeScene extends StatelessWidget {
   final Color? immersiveHeroBackground;
   final ImageProvider? artworkBackground;
   final Color statusBarBackground;
-  final ValueChanged<MediaItem> onOpen;
+  final void Function(MediaItem, {Rect? origin}) onOpen;
   final ValueChanged<MediaItem> onOpenLibrary;
   final void Function(
     MediaItem item,
@@ -303,81 +306,89 @@ class AppleHomeScene extends StatelessWidget {
     final active = featured[activeIndex];
     final immersivePhone = immersiveHeroBackground != null;
     final background = immersiveHeroBackground ?? backgroundColor;
-    return AppleHeroComposition(
-      artworkTitle: active.name,
-      background: background,
-      statusBarBackground: statusBarBackground,
-      immersivePhone: immersivePhone,
-      onOpen: () => onOpen(active),
-      title: Builder(
-        builder: (context) => _titleArtwork(
-          context,
-          active,
-          quality,
-          appleHomeHeroForegroundBackground(context, background),
-        ),
-      ),
-      metadata: _metadata(
-        context,
-        active,
-        background,
-        showRating: !immersivePhone,
-      ),
-      overview: active.overview,
-      rating: immersivePhone
-          ? AppleHeroRating(
-              background: background,
-              communityRating: active.rating,
-              criticRating: active.criticRating,
-              hasImdbId: active.imdbId != null,
-            )
-          : null,
-      pageIndicators: featured.length > 1
-          ? AppleHomePageIndicators(
-              count: featured.length,
-              activeIndex: activeIndex,
-              background: background,
-            )
-          : null,
-      artwork: PageView.builder(
-        controller: heroController,
-        allowImplicitScrolling: immersivePhone,
-        itemCount: featured.length,
-        onPageChanged: onHeroPageChanged,
-        itemBuilder: (context, index) {
-          final item = featured[index];
-          final (:backdrop, :poster) = appleServerHeroImages(
-            context,
-            server,
-            item,
-          );
-          final primary = immersivePhone ? poster ?? backdrop : backdrop;
-          return Semantics(
-            button: true,
-            label: '打开 ${item.name}',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onOpen(item),
-              child: appleHeroNetworkArtwork(
-                url: backdrop.uri.toString(),
-                headers: backdrop.headers,
-                cacheKey: backdrop.cacheKey,
-                posterUrl: poster?.uri.toString(),
-                posterCacheKey: poster?.cacheKey,
-                background: background,
-                placeholder: _heroArtworkFallback(context, background),
-                fadeInDuration: const Duration(milliseconds: 180),
-                fadeOutDuration: Duration.zero,
-                immersivePhone: immersivePhone,
-                onImage: (_, provider) =>
-                    onHeroImageProvider(item, primary, provider),
-                onPhase: (phase, identity, url) =>
-                    _recordHeroArtwork(phase, item, identity, Uri.parse(url)),
-              ),
+    return FutureBuilder<MediaItem>(
+      future: heroMetadata,
+      builder: (context, snapshot) {
+        final detail = snapshot.connectionState == ConnectionState.done ? snapshot.data : null;
+        return AppleHeroComposition(
+          artworkTitle: active.name,
+          background: background,
+          statusBarBackground: statusBarBackground,
+          immersivePhone: immersivePhone,
+          onOpen: () => onOpen(active),
+          title: Builder(
+            builder: (context) => _titleArtwork(
+              context,
+              active,
+              quality,
+              appleHomeHeroForegroundBackground(context, background),
             ),
-          );
-        },
-      ),
+          ),
+          metadata: _metadata(
+            context,
+            active,
+            background,
+            showRating: !immersivePhone,
+            fallbackRating: detail?.rating,
+          ),
+          overview: active.overview?.trim().isNotEmpty == true
+              ? active.overview : detail?.overview,
+          rating: immersivePhone
+              ? AppleHeroRating(
+                  background: background,
+                  communityRating: (active.rating ?? 0) > 0 ? active.rating : detail?.rating,
+                  criticRating: active.criticRating ?? detail?.criticRating,
+                  hasImdbId: active.imdbId != null,
+                )
+              : null,
+          pageIndicators: featured.length > 1
+              ? AppleHomePageIndicators(
+                  count: featured.length,
+                  activeIndex: activeIndex,
+                  background: background,
+                )
+              : null,
+          artwork: PageView.builder(
+            controller: heroController,
+            allowImplicitScrolling: immersivePhone,
+            itemCount: featured.length,
+            onPageChanged: onHeroPageChanged,
+            itemBuilder: (context, index) {
+              final item = featured[index];
+              final (:backdrop, :poster) = appleServerHeroImages(
+                context,
+                server,
+                item,
+              );
+              final primary = immersivePhone ? poster ?? backdrop : backdrop;
+              return Semantics(
+                button: true,
+                label: '打开 ${item.name}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onOpen(item),
+                  child: appleHeroNetworkArtwork(
+                    url: backdrop.uri.toString(),
+                    headers: backdrop.headers,
+                    cacheKey: backdrop.cacheKey,
+                    posterUrl: poster?.uri.toString(),
+                    posterCacheKey: poster?.cacheKey,
+                    background: background,
+                    placeholder: _heroArtworkFallback(context, background),
+                    fadeInDuration: const Duration(milliseconds: 180),
+                    fadeOutDuration: Duration.zero,
+                    immersivePhone: immersivePhone,
+                    onImage: (_, provider) =>
+                        onHeroImageProvider(item, primary, provider),
+                    onPhase: (phase, identity, url) =>
+                        _recordHeroArtwork(phase, item, identity, Uri.parse(url)),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -412,6 +423,7 @@ class AppleHomeScene extends StatelessWidget {
     MediaItem item,
     Color background, {
     required bool showRating,
+    double? fallbackRating,
   }) {
     final genre =
         item.genres.firstOrNull ??
@@ -422,7 +434,7 @@ class AppleHomeScene extends StatelessWidget {
         };
     return AppleHeroMetadata(
       background: background,
-      rating: showRating ? item.rating : null,
+      rating: showRating ? item.rating ?? fallbackRating : null,
       year: item.year == null ? null : '${item.year}',
       category: genre,
       classification: item.officialRating,
@@ -455,9 +467,9 @@ class AppleHomeScene extends StatelessWidget {
     }
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
+        CoveCupertinoTokens.pageHorizontalInset,
         AppleHomeCanvas.sourceClearance(context) + 2,
-        20,
+        CoveCupertinoTokens.pageHorizontalInset,
         26,
       ),
       child: Row(
@@ -490,7 +502,7 @@ class AppleHomeScene extends StatelessWidget {
     required AsyncSnapshot<List<MediaItem>> state,
     required List<MediaItem> items,
     required bool landscape,
-    required ValueChanged<MediaItem> action,
+    required void Function(MediaItem, {Rect? origin}) action,
     String? emptyMessage,
     double topPadding = 14,
   }) {
@@ -508,7 +520,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
             child: Text(
               context.l10n.text(title),
               style: AppleHomeTypography.section(context),
@@ -591,7 +603,7 @@ class AppleHomeScene extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+      padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 24, CoveCupertinoTokens.pageHorizontalInset, 18),
       child: content,
     );
   }
@@ -612,7 +624,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
             child: Text(
               context.l10n.text('我的媒体'),
               style: AppleHomeTypography.section(context),
@@ -631,7 +643,7 @@ class AppleHomeScene extends StatelessWidget {
               height:
                   108 + 8 + AppleHomeTypography.cardLabelHeight(context) + 12,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
                 scrollDirection: Axis.horizontal,
                 itemCount: libraries.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
@@ -663,12 +675,15 @@ class AppleHomeScene extends StatelessWidget {
       content = const AppleHomeRailSkeleton(landscape: false);
     } else if (state.hasError && items.isEmpty) {
       content = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
         child: Row(
           children: [
             Expanded(
               child: Text(
-                _loadFailure(state.error, context.l10n.text('此区块加载失败，请检查服务器连接')),
+                _loadFailure(
+                  state.error,
+                  context.l10n.text('此区块加载失败，请检查服务器连接'),
+                ),
                 style: CoveTextStyle.footnote
                     .of(context)
                     .copyWith(color: Theme.of(context).colorScheme.error),
@@ -684,7 +699,7 @@ class AppleHomeScene extends StatelessWidget {
       );
     } else if (items.isEmpty) {
       content = Padding(
-        padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
         child: Text(
           context.l10n.text('当前媒体库暂无内容'),
           style: CoveTextStyle.footnote
@@ -708,7 +723,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 20, right: 12),
+            padding: const EdgeInsets.only(left: CoveCupertinoTokens.pageHorizontalInset, right: 12),
             child: Row(
               children: [
                 Expanded(
@@ -745,7 +760,7 @@ class AppleHomeScene extends StatelessWidget {
   }
 
   Widget _refreshFailure(BuildContext context, VoidCallback onRetry) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
+    padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
     child: Row(
       children: [
         Expanded(
@@ -778,12 +793,15 @@ class AppleHomeScene extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     if (state.hasError && items.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
         child: Row(
           children: [
             Expanded(
               child: Text(
-                _loadFailure(state.error, context.l10n.text('此区块加载失败，请检查服务器连接')),
+                _loadFailure(
+                  state.error,
+                  context.l10n.text('此区块加载失败，请检查服务器连接'),
+                ),
                 style: CoveTextStyle.footnote
                     .of(context)
                     .copyWith(color: scheme.error),
@@ -805,7 +823,7 @@ class AppleHomeScene extends StatelessWidget {
     }
     if (items.isEmpty && emptyMessage != null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
         child: Text(
           context.l10n.text(emptyMessage),
           style: CoveTextStyle.footnote
@@ -818,39 +836,15 @@ class AppleHomeScene extends StatelessWidget {
   }
 }
 
-/// Keeps a provided title logo only when its sampled pixels contrast with the
-/// actual Hero surface; otherwise keeps the same title slot and uses text.
-Widget _homeTextTitle(String name, TextStyle style) => LayoutBuilder(
-  builder: (context, constraints) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: name,
-        style: DefaultTextStyle.of(context).style.merge(style),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 2,
-    )..layout();
-    final width = painter.width;
-    var maxWidth = constraints.maxWidth;
-    if (width > maxWidth && width < maxWidth * 1.3) {
-      painter.layout(maxWidth: width * .66);
-      if (!painter.didExceedMaxLines) maxWidth = width * .66;
-    }
-    painter.dispose();
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Text(
-        name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: style,
-      ),
-    );
-  },
+Widget _homeTextTitle(String title, TextStyle style) => Text(
+  title,
+  maxLines: 2,
+  textAlign: TextAlign.center,
+  overflow: TextOverflow.ellipsis,
+  style: style,
 );
 
+/// 低对比度片名图使用局部渐变衬底。
 class AppleHomeTitleArtwork extends StatefulWidget {
   const AppleHomeTitleArtwork({
     super.key,
@@ -900,10 +894,9 @@ class AppleHomeTitleArtworkState extends State<AppleHomeTitleArtwork> {
         final logoColor = await artworkAverageColor(provider);
         readable = _contrastRatio(logoColor, widget.backgroundColor) >= 3;
       } on Object {
-        // If logo pixels cannot be inspected, the text title is the safe path.
+        // 取色失败时也为片名图提供衬底。
       }
       if (!mounted || key != _identity) return;
-      if (!readable) _recordLogoPhase(HomeArtworkPhase.textFallback);
       setState(() {
         _checkedKey = key;
         _pendingKey = null;
@@ -936,41 +929,54 @@ class AppleHomeTitleArtworkState extends State<AppleHomeTitleArtwork> {
     ),
   );
 
-  Widget _titleImage(double height) => CachedNetworkImage(
-    imageUrl: widget.request.uri.toString(),
-    httpHeaders: widget.request.headers,
-    cacheKey: widget.request.cacheKey,
-    cacheManager: CoveImageCacheManager.instance,
-    fit: BoxFit.contain,
-    height: height,
-    imageBuilder: (context, provider) {
-      final key = _identity;
-      _recordLogoPhase(
-        _checkedKey == key && _logoReadable != true
-            ? HomeArtworkPhase.textFallback
-            : HomeArtworkPhase.rendered,
-      );
-      _checkContrast(key, provider);
-      if (_checkedKey != key || _logoReadable != true) {
+  Widget _titleImage(double height) {
+    final provider = CachedNetworkImageProvider(
+      widget.request.uri.toString(),
+      headers: widget.request.headers,
+      cacheKey: widget.request.cacheKey,
+      cacheManager: CoveImageCacheManager.instance,
+    );
+    return Image(
+      key: ValueKey(widget.request.cacheKey),
+      image: provider,
+      height: height,
+      fit: BoxFit.contain,
+      // 透明片名图不能和占位文字交叉淡入淡出。
+      frameBuilder: (context, child, frame, _) {
+        if (frame == null) {
+          _recordLogoPhase(HomeArtworkPhase.waiting);
+          return _textFallback(height);
+        }
+        _recordLogoPhase(HomeArtworkPhase.rendered);
+        _checkContrast(_identity, provider);
+        final lowContrast = _checkedKey == _identity && _logoReadable == false;
+        return SizedBox(
+          height: height,
+          width: double.infinity,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: lowContrast
+                  ? RadialGradient(
+                      radius: .85,
+                      colors: [
+                        widget.backgroundColor.computeLuminance() > .4
+                            ? Colors.black54
+                            : Colors.white54,
+                        Colors.transparent,
+                      ],
+                    )
+                  : null,
+            ),
+            child: child,
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        _recordLogoPhase(HomeArtworkPhase.imageError);
         return _textFallback(height);
-      }
-      return SizedBox.expand(
-        child: Image(
-          image: provider,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-        ),
-      );
-    },
-    placeholder: (context, url) {
-      _recordLogoPhase(HomeArtworkPhase.waiting);
-      return _textFallback(height);
-    },
-    errorWidget: (context, url, error) {
-      _recordLogoPhase(HomeArtworkPhase.imageError);
-      return _textFallback(height);
-    },
-  );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1034,9 +1040,9 @@ class AppleHomeLoadingScene extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      20,
+                      CoveCupertinoTokens.pageHorizontalInset,
                       index == 0 ? 4 : 14,
-                      20,
+                      CoveCupertinoTokens.pageHorizontalInset,
                       10,
                     ),
                     child: Text(
@@ -1054,40 +1060,6 @@ class AppleHomeLoadingScene extends StatelessWidget {
               ],
               const SliverToBoxAdapter(child: SizedBox(height: 128)),
             ],
-          ),
-          Positioned(
-            left: 16,
-            top: MediaQuery.paddingOf(context).top,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surface.withValues(alpha: .88),
-                borderRadius: CoveRadius.full,
-                border: Border.all(color: scheme.coveHairline),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 9,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      context.l10n.text('正在恢复媒体来源'),
-                      style: CoveTextStyle.caption1.of(
-                        context,
-                        emphasized: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -1153,7 +1125,7 @@ class _HomeRail extends StatelessWidget {
   final List<MediaItem> items;
   final Server server;
   final bool landscape;
-  final ValueChanged<MediaItem> onOpen;
+  final void Function(MediaItem, {Rect? origin}) onOpen;
   final Widget emptyOrLoading;
   final VoidCallback onChanged;
   final bool resume;
@@ -1167,7 +1139,7 @@ class _HomeRail extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -1177,11 +1149,19 @@ class _HomeRail extends StatelessWidget {
           resume: resume,
           onChanged: onChanged,
           onOpen: () => onOpen(items[index]),
-          child: _MediaCard(
-            server: server,
-            item: items[index],
-            landscape: landscape,
-            onTap: () => onOpen(items[index]),
+          child: Builder(
+            builder: (cardContext) => _MediaCard(
+              server: server,
+              item: items[index],
+              landscape: landscape,
+              onTap: () {
+                final render = cardContext.findRenderObject();
+                final origin = render is RenderBox && render.hasSize
+                    ? render.localToGlobal(Offset.zero) & render.size
+                    : null;
+                onOpen(items[index], origin: origin);
+              },
+            ),
           ),
         ),
       ),
@@ -1251,9 +1231,8 @@ class _MediaCard extends StatelessWidget {
       child: Semantics(
         button: true,
         label: '打开 ${item.title}',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
+        child: AppleScopedCardButton(
+          onPressed: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1309,7 +1288,13 @@ class _MediaCard extends StatelessWidget {
                 _mainTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.footnote.of(context, emphasized: true),
+                style: CoveTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(
+                      color: item.isPlayed
+                          ? scheme.onSurfaceVariant
+                          : scheme.onSurface,
+                    ),
               ),
               if (_auxiliaryTitle != null)
                 Text(
@@ -1357,9 +1342,8 @@ class _LibraryCard extends StatelessWidget {
       child: Semantics(
         button: true,
         label: '打开媒体库 ${library.name}',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
+        child: AppleScopedCardButton(
+          onPressed: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1386,7 +1370,9 @@ class _LibraryCard extends StatelessWidget {
                 library.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.footnote.of(context, emphasized: true),
+                style: CoveTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: scheme.onSurface),
               ),
               Text(
                 total == null ? context.l10n.text('浏览媒体') : '$total 个项目',

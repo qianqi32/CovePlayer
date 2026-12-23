@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 /// emphasized 两档,没有中间态。颜色不由字阶携带——标题和数值用
 /// onSurface,标签/次要用 onSurfaceVariant,由调用处主题解析。
 enum CoveTextStyle {
-  display(40, 44, emphasizedWeight: FontWeight.w700),
-  largeTitle(34, 41, emphasizedWeight: FontWeight.w700),
+  display(36, 39),
+  largeTitle(28, 32),
   title1(28, 34, emphasizedWeight: FontWeight.w700),
-  pageTitle(24, 30, weight: FontWeight.w600, emphasizedWeight: FontWeight.w700),
+  pageTitle(23, 27, weight: FontWeight.w500),
   title2(22, 28, emphasizedWeight: FontWeight.w700),
   title3(20, 25),
   headline(17, 22, weight: FontWeight.w600),
@@ -78,7 +78,12 @@ enum CoveTextStyle {
     fontSize: size,
     height: leading / size,
     fontWeight: emphasized ? emphasizedWeight : weight,
-    letterSpacing: 0,
+    letterSpacing: switch (this) {
+      display => -.8,
+      largeTitle => -.6,
+      pageTitle => -.4,
+      _ => 0,
+    },
   );
 }
 

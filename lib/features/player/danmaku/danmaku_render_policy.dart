@@ -63,6 +63,7 @@ abstract final class DanmakuRenderPolicy {
           fontSize: previous.fontSize,
           count: (previous.count ?? 1) + (comment.count ?? 1),
           gradient: previous.gradient,
+          strokeGradient: previous.strokeGradient,
           extra: previous.extra,
         );
       } else {
@@ -85,6 +86,7 @@ abstract final class DanmakuRenderPolicy {
           fontSize: comment.fontSize,
           count: comment.count,
           gradient: comment.gradient,
+          strokeGradient: comment.strokeGradient,
           extra: comment.extra,
         );
 
@@ -100,6 +102,7 @@ abstract final class DanmakuRenderPolicy {
           fontSize: comment.fontSize,
           count: comment.count,
           gradient: comment.gradient,
+          strokeGradient: comment.strokeGradient,
           extra: comment.extra,
         );
 

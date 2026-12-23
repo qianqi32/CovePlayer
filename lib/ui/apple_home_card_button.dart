@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
+import '../app/cove_motion.dart';
 import 'apple_theme.dart';
 
 /// Migrates shared media-card actions only inside the new Home skin. Editor,
@@ -71,10 +74,24 @@ class _MaterialCardButtonState extends State<_MaterialCardButton> {
   bool _pressed = false;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) {
+    final duration = CoveMotion.duration(
+      context,
+      standard: Duration(milliseconds: _pressed ? 110 : 300),
+      reduced: Duration.zero,
+    );
+    return AnimatedScale(
+      scale: _pressed && duration != Duration.zero ? .965 : 1,
+      duration: duration,
+      curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+      child: Material(
     color: Colors.transparent,
     child: InkWell(
-      onTap: widget.onPressed,
+      enableFeedback: false,
+      onTap: widget.onPressed == null ? null : () {
+        if (duration != Duration.zero) HapticFeedback.lightImpact();
+        widget.onPressed!();
+      },
       onHighlightChanged: (value) => setState(() => _pressed = value),
       splashFactory: NoSplash.splashFactory,
       borderRadius: BorderRadius.circular(12),
@@ -95,5 +112,7 @@ class _MaterialCardButtonState extends State<_MaterialCardButton> {
         ),
       ),
     ),
+  ),
   );
+  }
 }

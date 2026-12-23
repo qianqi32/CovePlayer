@@ -301,7 +301,6 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   }
 
   Future<void> _addComponent() async {
-    if (_components.length >= 24) return;
     final source = CupertinoHomeDataSourceConfiguration.server(
       CupertinoHomeComponentSource.latest,
       serverId: widget.sourceServer?.id ?? widget.servers.firstOrNull?.id,
@@ -428,11 +427,8 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
         .map((component) => component.dataSource.filterId)
         .whereType<String>()
         .toSet();
-    final availableSlots = 24 - _components.length;
-    if (availableSlots <= 0) return;
     final additions = snapshot.mediaItems
         .where((library) => !configuredIds.contains(library.id))
-        .take(availableSlots)
         .map(
           (library) => CupertinoHomeComponentConfiguration(
             id: _libraryComponentId(library.id),
@@ -455,7 +451,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
           component.dataSource.provider == CupertinoHomeDataProvider.server &&
           component.dataSource.serverSource ==
               CupertinoHomeComponentSource.latest &&
-              component.dataSource.filterId == null,
+          component.dataSource.filterId == null,
     );
     final initialRecentIndex = _initialComponents.indexWhere(
       (component) =>
@@ -466,9 +462,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     );
     setState(() {
       _initialComponents.insertAll(
-        initialRecentIndex < 0
-            ? _initialComponents.length
-            : initialRecentIndex,
+        initialRecentIndex < 0 ? _initialComponents.length : initialRecentIndex,
         additions,
       );
       _components.insertAll(
@@ -616,7 +610,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                 Text(
                   _identityLocked
                       ? '${_components.length + 1} 个组件'
-                      : '${_components.length} / 24 个组件',
+                      : '${_components.length} 个组件',
                   style: CoveCupertinoTypography.metadata(context),
                 ),
               ],
@@ -746,7 +740,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
       ],
       if (!_identityLocked)
         CupertinoButton(
-          onPressed: _components.length >= 24 ? null : _addComponent,
+          onPressed: _addComponent,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1045,7 +1039,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     child: CupertinoButton(
       minimumSize: const Size.square(64),
       padding: EdgeInsets.zero,
-      onPressed: _components.length >= 24 ? null : _addComponent,
+      onPressed: _addComponent,
       child: CoveCupertinoFloatingSurface(
         shape: BoxShape.circle,
         child: const SizedBox.square(
@@ -1713,7 +1707,9 @@ class _CupertinoHomeComponentEditorState
                     cupertinoHomeCardSizeLabel(size),
                     style: TextStyle(
                       color: size == _cardSize
-                          ? CupertinoColors.systemBackground.resolveFrom(context)
+                          ? CupertinoColors.systemBackground.resolveFrom(
+                              context,
+                            )
                           : CupertinoColors.label.resolveFrom(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -2007,7 +2003,8 @@ class _CupertinoHomeComponentEditorState
                         builder: (context, _) => CupertinoHomeComponentPreview(
                           component: preview,
                           preferences: widget.preferences,
-                          snapshot: _previewContent.snapshots[widget.initial.id],
+                          snapshot:
+                              _previewContent.snapshots[widget.initial.id],
                         ),
                       ),
                     ),
@@ -2641,13 +2638,20 @@ class _CupertinoHomeSourcePickerState
               leading: const Icon(CupertinoIcons.square_grid_2x2),
               title: const Text('组件'),
               subtitle: _selected.provider == CupertinoHomeDataProvider.script
-                  ? Text(cupertinoHomeDataSourceLabel(_selected)) : null,
+                  ? Text(cupertinoHomeDataSourceLabel(_selected))
+                  : null,
               trailing: const CupertinoListTileChevron(),
               onTap: () async {
-                final source = await Navigator.of(context).push<CupertinoHomeDataSourceConfiguration>(
-                  CupertinoPageRoute(builder: (_) => ForwardModulePicker(initial: _selected,
-                    preferences: widget.preferences, tmdbToken: widget.tmdbToken)),
-                );
+                final source = await Navigator.of(context)
+                    .push<CupertinoHomeDataSourceConfiguration>(
+                      CupertinoPageRoute(
+                        builder: (_) => ForwardModulePicker(
+                          initial: _selected,
+                          preferences: widget.preferences,
+                          tmdbToken: widget.tmdbToken,
+                        ),
+                      ),
+                    );
                 if (mounted && source != null) widget.onChanged(source);
               },
             ),

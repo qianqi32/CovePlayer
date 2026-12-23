@@ -184,7 +184,7 @@ jobs:
           cp "build/app/outputs/flutter-apk/app-arm64-v8a-${build_type}.apk" \
             "release/CovePlayer_android_${release_name}_arm64-v8a${asset_suffix}.apk"
           cp "build/app/outputs/flutter-apk/app-armeabi-v7a-${build_type}.apk" \
-            "release/CovePlayer_android-tv_${release_name}_armeabi-v7a${asset_suffix}.apk"
+            "release/CovePlayer_android_${release_name}_armeabi-v7a${asset_suffix}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

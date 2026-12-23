@@ -96,7 +96,6 @@ class _PlayerTouchProgramIdentity extends StatelessWidget {
     final logo = artwork?.isLogo == true ? artwork : null;
     final compact =
         defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context) &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final appleLandscape = compact && _isCupertinoAndroidPlayer(context);
     Widget fallback() => _PlayerTitleLabel(
@@ -303,9 +302,7 @@ class _PlayerProgramDetailsButtonState
     final overview = widget.item.overview?.trim();
     final windows = isWindowsDesktop;
     return Focus(
-      canRequestFocus:
-          defaultTargetPlatform == TargetPlatform.windows ||
-          DeviceLayout.isTv(context),
+      canRequestFocus: defaultTargetPlatform == TargetPlatform.windows,
       onFocusChange: (focused) {
         if (mounted && focused != _focused) setState(() => _focused = focused);
       },
@@ -598,8 +595,7 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
   Widget build(BuildContext context) {
     final windows = isWindowsDesktop;
     final androidTouch =
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     final referenceStyle =
         androidTouch &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
@@ -914,8 +910,7 @@ class _PlayerOverlayPanel extends StatelessWidget {
     const foreground = Colors.white;
     const secondary = Colors.white70;
     final androidTouch =
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     if (!androidTouch &&
         (style == CoveInterfaceStyle.fluent ||
             style == CoveInterfaceStyle.cupertino)) {
@@ -1083,8 +1078,7 @@ Future<T?> _showPlayerPanel<T>(
       ),
     );
   }
-  if (defaultTargetPlatform != TargetPlatform.android ||
-      DeviceLayout.isTv(context)) {
+  if (defaultTargetPlatform != TargetPlatform.android) {
     return await showCoveAdaptiveSheet<T>(context, builder: builder);
   }
   final onVisibilityChanged = _PlayerSidePanelVisibilityScope.maybeOf(context)
@@ -1198,7 +1192,6 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
     this.detail,
     this.selected = false,
     this.trailing,
-    this.autofocus = false,
     this.referenceStyle = false,
   });
 
@@ -1208,26 +1201,7 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
   final String? detail;
   final bool selected;
   final Widget? trailing;
-  final bool autofocus;
   final bool referenceStyle;
-
-  Widget _trackFocus(BuildContext context, Widget child) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onFocusChange: (focused) {
-      if (!focused || !DeviceLayout.isTv(context)) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        Scrollable.ensureVisible(
-          context,
-          alignment: .5,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-        );
-      });
-    },
-    child: child,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -1235,56 +1209,48 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
     const foreground = Colors.white;
     const secondary = Colors.white60;
     if (style == CoveInterfaceStyle.fluent) {
-      return _trackFocus(
-        context,
-        CoveSettingsTile(
-          icon: icon ?? Icons.tune_rounded,
-          title: label,
-          description: detail,
-          value: selected ? context.l10n.text('已选择') : null,
-          trailing:
-              trailing ??
-              (selected
-                  ? const Icon(Icons.check_rounded)
-                  : const Icon(Icons.chevron_right_rounded)),
-          onTap: onTap,
-          autofocus: autofocus,
-        ),
+      return CoveSettingsTile(
+        icon: icon ?? Icons.tune_rounded,
+        title: label,
+        description: detail,
+        value: selected ? context.l10n.text('已选择') : null,
+        trailing:
+            trailing ??
+            (selected
+                ? const Icon(Icons.check_rounded)
+                : const Icon(Icons.chevron_right_rounded)),
+        onTap: onTap,
       );
     }
     if (style == CoveInterfaceStyle.cupertino &&
         defaultTargetPlatform != TargetPlatform.android) {
-      return _trackFocus(
-        context,
-        CupertinoButton(
-          autofocus: autofocus,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          alignment: Alignment.centerLeft,
-          onPressed: onTap,
-          child: Row(
-            children: [
-              if (icon != null) ...[Icon(icon), const SizedBox(width: 12)],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label),
-                    if (detail != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        detail!,
-                        style: TextStyle(fontSize: 13, color: secondary),
-                      ),
-                    ],
+      return CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        alignment: Alignment.centerLeft,
+        onPressed: onTap,
+        child: Row(
+          children: [
+            if (icon != null) ...[Icon(icon), const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label),
+                  if (detail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      detail!,
+                      style: TextStyle(fontSize: 13, color: secondary),
+                    ),
                   ],
-                ),
+                ],
               ),
-              if (trailing != null)
-                trailing!
-              else if (selected)
-                const Icon(Icons.check_rounded),
-            ],
-          ),
+            ),
+            if (trailing != null)
+              trailing!
+            else if (selected)
+              const Icon(Icons.check_rounded),
+          ],
         ),
       );
     }
@@ -1363,29 +1329,24 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
           ),
         ),
       );
-      return _trackFocus(
-        context,
-        Semantics(
-          selected: selected,
-          child: Material(
-            color: selected && trailing == null
-                ? Colors.white.withValues(alpha: .08)
-                : Colors.transparent,
+      return Semantics(
+        selected: selected,
+        child: Material(
+          color: selected && trailing == null
+              ? Colors.white.withValues(alpha: .08)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              autofocus: autofocus,
-              borderRadius: BorderRadius.circular(10),
-              onTap: onTap,
-              child: body,
-            ),
+            onTap: onTap,
+            child: body,
           ),
         ),
       );
     }
     final referenceTouch =
         referenceStyle &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     final tile = ListTile(
       dense: referenceTouch,
       contentPadding: EdgeInsets.symmetric(
@@ -1436,16 +1397,12 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
               : null),
       enabled: onTap != null,
     );
-    if (onTap == null) return _trackFocus(context, tile);
-    return _trackFocus(
-      context,
-      CoveInteractiveSurface(
-        onTap: onTap,
-        autofocus: autofocus,
-        semanticLabel: detail == null ? label : '$label, $detail',
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-        child: tile,
-      ),
+    if (onTap == null) return tile;
+    return CoveInteractiveSurface(
+      onTap: onTap,
+      semanticLabel: detail == null ? label : '$label, $detail',
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      child: tile,
     );
   }
 }

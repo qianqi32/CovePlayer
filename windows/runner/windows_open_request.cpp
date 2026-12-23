@@ -19,7 +19,7 @@ constexpr uint32_t kPacketMagic = 0x43564f50;
 constexpr uint32_t kAckMagic = 0x4341434b;
 constexpr size_t kMaximumRequestBytes = 32 * 1024;
 constexpr wchar_t kPlayableExtensionsCsv[] =
-    L"avi;flv;m4v;mkv;mov;mp4;mpeg;mpg;ts;webm;wmv;"
+    L"avi;flv;iso;m4v;mkv;mov;mp4;mpeg;mpg;ts;webm;wmv;"
     L"aac;alac;flac;m4a;mp3;ogg;opus;wav;wma";
 constexpr wchar_t kMediaProgId[] = L"CovePlayer.Media";
 constexpr wchar_t kCapabilitiesPath[] = L"Software\\CovePlayer\\Capabilities";

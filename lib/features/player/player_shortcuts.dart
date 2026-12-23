@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Commands available from a desktop keyboard or TV remote while a player is
-/// focused. Keep labels with their registered keys so the in-player reference
-/// cannot drift away from the actual handler.
+/// 播放器的键盘和媒体键命令与快捷键说明共用同一份映射。
 enum PlayerShortcutCommand {
   leave,
   togglePlayback,

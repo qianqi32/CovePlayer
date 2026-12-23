@@ -25,6 +25,14 @@ class DanmakuLinearGradient {
   final double angle;
   final List<DanmakuGradientStop> stops;
 
+  Map<String, Object> toJson() => {
+    'angle': angle,
+    'stops': [
+      for (final stop in stops)
+        {'position': stop.position, 'color': stop.color.toARGB32()},
+    ],
+  };
+
   @override
   bool operator ==(Object other) {
     if (other is! DanmakuLinearGradient || other.angle != angle) return false;
@@ -54,6 +62,7 @@ class DanmakuComment {
     this.fontSize = 18,
     this.count,
     this.gradient,
+    this.strokeGradient,
     this.extra,
   });
 
@@ -65,6 +74,7 @@ class DanmakuComment {
   final double fontSize;
   final int? count;
   final DanmakuLinearGradient? gradient;
+  final DanmakuLinearGradient? strokeGradient;
   final Object? extra;
 
   Duration get end => start + duration;
@@ -79,7 +89,8 @@ class DanmakuComment {
       other.color == color &&
       other.fontSize == fontSize &&
       other.count == count &&
-      other.gradient == gradient;
+      other.gradient == gradient &&
+      other.strokeGradient == strokeGradient;
 
   @override
   int get hashCode => Object.hash(
@@ -91,6 +102,7 @@ class DanmakuComment {
     fontSize,
     count,
     gradient,
+    strokeGradient,
   );
 }
 

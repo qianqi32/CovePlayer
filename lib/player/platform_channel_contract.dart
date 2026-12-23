@@ -25,7 +25,6 @@ abstract final class CovePlatformChannels {
   static const crashDiagnostics = 'cove_player/crash_diagnostics';
   static const documentTree = 'cove_player/document_tree';
   static const documentExport = 'cove_player/document_export';
-  static const serverTransferLink = 'cove_player/server_transfer_link';
   static const androidMediaOpen = 'cove_player/android_media_open';
   static const documentExportMethods = <String>{'exportJson'};
   static const windowControl = 'cove_player/window_control';
@@ -37,9 +36,9 @@ abstract final class CovePlatformChannels {
   };
   static const playerDeviceStatusMethods = <String>{'read'};
   static const deviceCapabilitiesMethods = <String>{
-    'isTelevision',
     'memoryInfo',
     'mediaCodecs',
+    'displayHdrTypes',
     'setHighestRefreshRate',
   };
   static const externalPlayerMethods = <String>{'openVideo'};
@@ -163,6 +162,7 @@ abstract final class CovePlatformChannels {
     'videoHeight',
     'videoBitrate',
     'videoHdrFormat',
+    'dvProfile',
     'videoColorSpace',
     'videoColorRange',
     'videoColorTransfer',

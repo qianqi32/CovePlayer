@@ -194,8 +194,8 @@ class _CoveCupertinoSwitchState extends State<CoveCupertinoSwitch>
                     final thumbWidth = 27 + 9 * stretch + 12 * pressure;
                     final thumbHeight = 27 - 2 * stretch + 10 * pressure;
                     final activeTrack = dark
-                        ? const Color(0xFF30D158)
-                        : const Color(0xFF34C759);
+                        ? const Color(0xFF95959F)
+                        : const Color(0xFF111113);
                     final inactiveTrack = dark
                         ? const Color(0x52787880)
                         : const Color(0x29787880);
@@ -273,18 +273,23 @@ class _CoveCupertinoSwitchState extends State<CoveCupertinoSwitch>
                                           ),
                                           Opacity(
                                             opacity: pressure,
-                                            child: AppleMaterialSurface(
-                                              role: 'switch-thumb',
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    thumbHeight / 2,
+                                            // 只缩放玻璃层，避免按压时逐帧重建几何纹理。
+                                            child: FittedBox(
+                                              fit: BoxFit.fill,
+                                              child: const SizedBox(
+                                                width: 39,
+                                                height: 37,
+                                                child: AppleMaterialSurface(
+                                                  role: 'switch-thumb',
+                                                  borderRadius: BorderRadius.all(
+                                                    Radius.circular(18.5),
                                                   ),
-                                              fillColor: Colors.white
-                                                  .withValues(alpha: .14),
-                                              borderColor: Colors.white
-                                                  .withValues(alpha: .3),
-                                              blur: 4,
-                                              child: const SizedBox.expand(),
+                                                  fillColor: Color(0x24FFFFFF),
+                                                  borderColor: Color(0x4DFFFFFF),
+                                                  blur: 4,
+                                                  child: SizedBox.expand(),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ],

@@ -80,6 +80,11 @@ internal class CoveMediaProxyRoute private constructor(
         }
     }
 
+    fun sameConfiguration(other: CoveMediaProxyRoute): Boolean =
+        mode == other.mode && host == other.host && port == other.port &&
+            username == other.username && password == other.password &&
+            bypassLan == other.bypassLan && domains == other.domains
+
     fun configure(builder: OkHttpClient.Builder): OkHttpClient.Builder {
         if (mode == "system") return builder
         if (mode != "http") return builder.proxy(Proxy.NO_PROXY)
@@ -133,6 +138,7 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     ignoreInvalidCertificates: Boolean,
     mediaProxyRoute: CoveMediaProxyRoute,
     http2Enabled: Boolean,
+    private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)? = null,
 ) : DataSource.Factory {
     private val httpFactory: HttpDataSource.Factory = if (
         ignoreInvalidCertificates || mediaProxyRoute.mode != "system" || http2Enabled
@@ -156,6 +162,7 @@ internal class PrimaryMediaHeadersDataSourceFactory(
             delegate = httpFactory.createDataSource(),
             primaryUrl = primaryUrl,
             headers = headers,
+            onPrimaryResponse = onPrimaryResponse,
         )
 }
 
@@ -188,6 +195,7 @@ private class PrimaryMediaHeadersDataSource(
     private val delegate: DataSource,
     private val primaryUrl: String,
     private val headers: Map<String, String>,
+    private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)?,
 ) : DataSource {
     override fun addTransferListener(transferListener: TransferListener) {
         delegate.addTransferListener(transferListener)
@@ -212,6 +220,23 @@ private class PrimaryMediaHeadersDataSource(
         }
         return try {
             val length = delegate.open(dataSpec)
+            if (isPrimary && http != null && onPrimaryResponse != null) {
+                val finalUri = http.uri
+                val contentType = http.responseHeaders.entries
+                    .firstOrNull { it.key.equals("Content-Type", true) }
+                    ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase()
+                onPrimaryResponse(
+                    mapOf(
+                        "type" to "primaryHttpResponse",
+                        "responseCode" to http.responseCode,
+                        "contentType" to contentType?.takeIf { it.matches(MIME_TYPE) },
+                        "initialScheme" to dataSpec.uri.scheme,
+                        "finalScheme" to finalUri?.scheme,
+                        "urlChanged" to finalUri?.let { it != dataSpec.uri },
+                        "rangeRequested" to (dataSpec.position > 0 || dataSpec.length >= 0),
+                    ),
+                )
+            }
             Log.i(
                 TAG,
                 "response uri=${diagnosticUri(delegate.uri)} length=$length " +
@@ -244,6 +269,7 @@ private class PrimaryMediaHeadersDataSource(
 }
 
 private const val TAG = "CoveMedia3Http"
+private val MIME_TYPE = Regex("[a-z0-9.+-]{1,32}/[a-z0-9.+-]{1,80}")
 
 internal fun diagnosticUri(uri: Uri?): String {
     if (uri == null) return "null"

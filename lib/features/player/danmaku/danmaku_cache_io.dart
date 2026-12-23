@@ -165,18 +165,8 @@ class DanmakuCacheStore {
     'color': comment.color.toARGB32(),
     'fontSize': comment.fontSize,
     'count': comment.count,
-    if (comment.gradient case final gradient?)
-      'gradient': {
-        'angle': gradient.angle,
-        'stops': gradient.stops
-            .map(
-              (stop) => {
-                'position': stop.position,
-                'color': stop.color.toARGB32(),
-              },
-            )
-            .toList(growable: false),
-      },
+    if (comment.gradient case final gradient?) 'gradient': gradient.toJson(),
+    if (comment.strokeGradient case final stroke?) 'strokeGradient': stroke.toJson(),
   };
 
   DanmakuComment? _commentFromJson(Map<dynamic, dynamic> value) {
@@ -217,6 +207,7 @@ class DanmakuCacheStore {
       fontSize: fontSize.toDouble(),
       count: count,
       gradient: gradient,
+      strokeGradient: _gradientFromJson(value['strokeGradient']),
     );
   }
 

@@ -278,19 +278,8 @@ class _CoveDanmakuOverlayState extends State<CoveDanmakuOverlay> {
         type: type,
         extra: renderToken,
         count: comment.count,
-        gradient: comment.gradient == null
-            ? null
-            : canvas_danmaku.DanmakuLinearGradient(
-                angle: comment.gradient!.angle,
-                stops: comment.gradient!.stops
-                    .map(
-                      (stop) => canvas_danmaku.DanmakuGradientStop(
-                        position: stop.position,
-                        color: stop.color,
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
+        gradient: _canvasGradient(comment.gradient),
+        strokeGradient: _canvasGradient(comment.strokeGradient),
       ),
     );
     if (!accepted || _removeOutsideRowLimit(controller, type, renderToken)) {
@@ -304,6 +293,19 @@ class _CoveDanmakuOverlayState extends State<CoveDanmakuOverlay> {
         elapsed: elapsed,
       );
     }
+  }
+
+  canvas_danmaku.DanmakuLinearGradient? _canvasGradient(
+    DanmakuLinearGradient? gradient,
+  ) {
+    if (gradient == null) return null;
+    return canvas_danmaku.DanmakuLinearGradient(
+      angle: gradient.angle,
+      stops: [
+        for (final stop in gradient.stops)
+          canvas_danmaku.DanmakuGradientStop(position: stop.position, color: stop.color),
+      ],
+    );
   }
 
   bool _removeOutsideRowLimit(

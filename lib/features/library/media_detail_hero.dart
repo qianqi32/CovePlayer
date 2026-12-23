@@ -29,7 +29,7 @@ class _DetailLoadingBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Column(
+    return CoveShimmer(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(width: 220, height: 28, color: color),
@@ -42,7 +42,7 @@ class _DetailLoadingBody extends StatelessWidget {
         const SizedBox(height: 12),
         Container(width: double.infinity, height: 72, color: color),
       ],
-    );
+    ));
   }
 }
 
@@ -116,21 +116,29 @@ class _DetailHeroState extends State<_DetailHero> {
         ? widget.server
         : widget.server.copyWith(url: widget.detail.imageBaseUrl);
     final logoDetail = widget.logoDetail ?? widget.detail;
-    final logo =
-        widget.showLogo && logoDetail.logoImageTag?.trim().isNotEmpty == true
+    final preferences = CoveCupertinoGeneralScope.maybeOf(context);
+    final logo = widget.showLogo &&
+        preferences?.detailTitleStyle != DetailTitleStyle.textOnly && logoDetail.logoImageTag?.trim().isNotEmpty == true
         ? MediaImageRequest.logo(
             widget.server,
             logoDetail,
             quality: AppDisplayLayoutScope.imageQualityOf(context),
           )
         : null;
-    final image = MediaImageRequest.bestAvailable(
-      imageServer,
-      widget.detail,
-      landscape: !widget.preferPortraitArtwork,
-      role: MediaImageRole.detailHero,
-      quality: AppDisplayLayoutScope.imageQualityOf(context),
-    );
+    final quality = AppDisplayLayoutScope.imageQualityOf(context);
+    final image = preferences?.episodeStillBackground == true &&
+            widget.detail.type == 'Episode' &&
+            widget.detail.primaryImageTag?.trim().isNotEmpty == true
+        ? MediaImageRequest.primary(
+            imageServer, widget.detail, role: MediaImageRole.detailHero, quality: quality,
+          )
+        : MediaImageRequest.bestAvailable(
+            imageServer,
+            widget.detail,
+            landscape: !widget.preferPortraitArtwork,
+            role: MediaImageRole.detailHero,
+            quality: quality,
+          );
     final gradient = _imageLoaded
         ? LinearGradient(
             begin: Alignment.topCenter,
@@ -232,7 +240,12 @@ class _DetailHeroState extends State<_DetailHero> {
                   fit: BoxFit.contain,
                   alignment: Alignment.bottomLeft,
                   placeholder: (_, _) => const SizedBox.shrink(),
-                  errorWidget: (_, _, _) => const SizedBox.shrink(),
+                  errorWidget: (_, _, _) =>
+                      preferences?.detailTitleStyle == DetailTitleStyle.logoOnly
+                      ? Text(logoDetail.name, maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall)
+                      : const SizedBox.shrink(),
                 ),
               ),
             ),

@@ -5,7 +5,6 @@ import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
-import '../../app/device_layout.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/domain/media_source.dart';
 import '../../core/storage/app_preferences.dart';
@@ -639,8 +638,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
       ];
       final useCupertinoDensity =
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino &&
-          !isWindowsDesktop &&
-          !DeviceLayout.isTv(context);
+          !isWindowsDesktop;
       return CoveSettingsPage(
         title: 'AI 字幕',
         children: useCupertinoDensity

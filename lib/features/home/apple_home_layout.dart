@@ -3,16 +3,18 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator, CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
-import '../../app/device_capabilities.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
+import '../../ui/cove_shimmer.dart';
 import '../../ui/typography.dart';
+import '../../core/storage/app_preferences.dart';
 import '../library/media_brand_icons.dart';
+import '../library/tmdb_api.dart';
 import 'home_artwork_palette.dart';
 
 Color appleHeroPlaceholderColor(BuildContext context, Color background) =>
@@ -200,20 +202,46 @@ class AppleHomeCanvas extends StatefulWidget {
 
 class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
   final _heroKey = GlobalKey();
-  final _heroHeight = ValueNotifier<double>(0);
+  final _heroFade = ValueNotifier((height: 0.0, offset: 0.0));
   bool? _publishedDockOnMedia;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_updateHeroFade);
+  }
+
+  @override
+  void didUpdateWidget(AppleHomeCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.removeListener(_updateHeroFade);
+      widget.controller.addListener(_updateHeroFade);
+    }
+    _updateHeroFade();
+  }
+
+  @override
   void dispose() {
-    _heroHeight.dispose();
+    widget.controller.removeListener(_updateHeroFade);
+    _heroFade.dispose();
     super.dispose();
   }
 
   void _measureHero() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _heroHeight.value = _heroKey.currentContext?.size?.height ?? 0;
+      _updateHeroFade(_heroKey.currentContext?.size?.height ?? 0);
     });
+  }
+
+  void _updateHeroFade([double? measuredHeight]) {
+    final height = measuredHeight ?? _heroFade.value.height;
+    // 海报和状态栏都已完成渐变后，滚动只需移动内容与背景图。
+    final offset = widget.immersiveHeroBackground == null
+        ? 0.0
+        : _scrollOffset.clamp(0.0, math.max(height, 110.0)).toDouble();
+    _heroFade.value = (height: height, offset: offset);
   }
 
   double get _scrollOffset {
@@ -225,18 +253,17 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
   Widget build(BuildContext context) {
     final heroColor = widget.immersiveHeroBackground;
     final background = widget.background;
-    final useArtwork =
-        widget.artworkBackground != null &&
-        !DeviceCapabilities.prefersReducedEffects &&
-        !MediaQuery.highContrastOf(context);
     if (_heroKey.currentContext == null) _measureHero();
-    Widget scroll = CustomScrollView(
+    final useArtwork = CoveCupertinoGeneralScope.maybeOf(context)?.cupertinoBackgroundStyle == CupertinoBackgroundStyle.artwork;
+    final scroll = CustomScrollView(
       controller: widget.controller,
       primary: false,
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
       slivers: [
+        if (widget.onRefresh != null)
+          CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
         SliverToBoxAdapter(
           child: NotificationListener<SizeChangedLayoutNotification>(
             onNotification: (_) {
@@ -267,21 +294,14 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
           ),
       ],
     );
-    if (widget.onRefresh != null) {
-      scroll = RefreshIndicator(
-        onRefresh: widget.onRefresh!,
-        edgeOffset: AppleHomeCanvas.sourceClearance(context),
-        child: scroll,
-      );
-    }
 
-    final artwork = useArtwork
-        ? _artwork(context, immersive: heroColor != null)
-        : null;
+    final artwork = !useArtwork
+        ? null
+        : CoveCupertinoBackdrop(color: background, image: widget.artworkBackground);
     return AnimatedBuilder(
       animation: heroColor == null
           ? kAlwaysDismissedAnimation
-          : Listenable.merge([widget.controller, _heroHeight]),
+          : _heroFade,
       child: scroll,
       builder: (context, child) {
         if (heroColor == null) {
@@ -291,13 +311,14 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
           );
         }
         final safeTop = MediaQuery.paddingOf(context).top;
-        final heroHeight = _heroHeight.value;
+        final heroHeight = _heroFade.value.height;
         // 轮播上半部还占据视口时留住海报色，到下沿离开状态栏时完成过渡。
         final fadeStart = heroHeight * .22;
         final fadeDistance = math.max(1.0, heroHeight - safeTop - fadeStart);
         final progress = heroHeight == 0
             ? 0.0
-            : ((_scrollOffset - fadeStart) / fadeDistance).clamp(0.0, 1.0);
+            : ((_heroFade.value.offset - fadeStart) / fadeDistance)
+                  .clamp(0.0, 1.0);
         final mix = progress * progress * (3 - 2 * progress);
         final foreground = mix >= .5 ? background : null;
         return _AppleHomeForeground(
@@ -328,7 +349,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
     final phone = AppleHomeCanvas.usesPhoneLayout(context);
     final background = widget.background;
     final statusBarHeight = MediaQuery.paddingOf(context).top;
-    final statusFadeHeight = statusBarHeight + 16;
+    final statusFadeHeight = AppleHomeCanvas.sourceClearance(context) + 12;
     final dockOnMedia = transition != null && transition.progress < .5 &&
         transition.foreground.computeLuminance() <= .45;
     if (phone && dockOnMedia != _publishedDockOnMedia) {
@@ -351,7 +372,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
           if (artwork != null && transition != null)
             ColoredBox(
               color: transition.canvas.withValues(
-                alpha: .88 + .12 * transition.progress,
+                alpha: .9 * (1 - transition.progress),
               ),
             ),
           scroll,
@@ -366,14 +387,14 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
                     ? _statusBar(
                         transition.foreground,
                         transition.canvas.withValues(
-                          alpha: (_scrollOffset / 110).clamp(0.0, 1.0),
+                          alpha: (_scrollOffset / 72).clamp(0.0, 1.0),
                         ),
-                        statusBarHeight / statusFadeHeight,
+                        (statusBarHeight + 46) / statusFadeHeight,
                       )
                     : AnimatedBuilder(
                         animation: widget.controller,
                         builder: (context, _) {
-                          final opacity = (_scrollOffset / 110).clamp(0.0, 1.0);
+                          final opacity = (_scrollOffset / 72).clamp(0.0, 1.0);
                           final barColor = Color.lerp(
                             widget.statusBarBackground ?? background,
                             Theme.of(context).colorScheme.surface,
@@ -382,7 +403,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
                           return _statusBar(
                             barColor,
                             barColor.withValues(alpha: opacity),
-                            statusBarHeight / statusFadeHeight,
+                            (statusBarHeight + 46) / statusFadeHeight,
                           );
                         },
                       ),
@@ -427,7 +448,9 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
                   maxWidth: MediaQuery.sizeOf(context).width * .72,
                 ),
                 child: AnimatedBuilder(
-                  animation: widget.controller,
+                  animation: transition == null
+                      ? widget.controller
+                      : kAlwaysDismissedAnimation,
                   child: widget.sourceControl,
                   builder: (context, child) {
                     final artworkBehindSource = transition != null
@@ -489,41 +512,6 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
       ),
     );
   }
-
-  Widget _artwork(
-    BuildContext context, {
-    required bool immersive,
-  }) => Positioned(
-    left: 0,
-    right: 0,
-    top: 0,
-    height: MediaQuery.sizeOf(context).height * 2,
-    child: AnimatedBuilder(
-      animation: widget.controller,
-      builder: (context, child) =>
-          Transform.translate(offset: Offset(0, -_scrollOffset), child: child),
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, .65, 1],
-          colors: [Colors.white, Colors.white, Colors.transparent],
-        ).createShader(bounds),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-              child: Image(image: widget.artworkBackground!, fit: BoxFit.cover),
-            ),
-            if (!immersive)
-              ColoredBox(color: widget.background.withValues(alpha: .8)),
-          ],
-        ),
-      ),
-    ),
-  );
 
   Widget _statusBar(Color foreground, Color fill, double fadeStart) =>
       AnnotatedRegion<SystemUiOverlayStyle>(
@@ -693,16 +681,16 @@ class AppleHeroComposition extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: CoveTextStyle.largeTitle
-                                          .of(context, emphasized: true)
-                                          .copyWith(color: Colors.white),
-                                    ),
+                                    title,
                                     const SizedBox(height: 4),
                                     metadata,
+                                    if (overview?.trim().isNotEmpty == true) ...[
+                                      const SizedBox(height: 6),
+                                      Text(overview!.trim(), maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -735,9 +723,6 @@ class AppleHeroComposition extends StatelessWidget {
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final viewport = MediaQuery.sizeOf(context);
-      final compact =
-          viewport.height < 700 ||
-          MediaQuery.textScalerOf(context).scale(12) > 15;
       final artLead = immersivePhone
           ? math.max(
               AppleHomeCanvas.sourceClearance(context),
@@ -788,7 +773,7 @@ class AppleHeroComposition extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: onOpen,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 0, CoveCupertinoTokens.pageHorizontalInset, 10),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -821,9 +806,7 @@ class AppleHeroComposition extends StatelessWidget {
                           overviewContent ??
                               Text(
                                 overview!.trim(),
-                                maxLines: phone && compact && !immersivePhone
-                                    ? 1
-                                    : 2,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: AppleHomeTypography.synopsis(
@@ -982,6 +965,39 @@ class AppleHeroArtwork extends StatelessWidget {
 
 /// Loading reserves the same clear-art lead and maximum two-line information
 /// roles as the loaded Hero. Bars are decorative, never invented media data.
+class TmdbHeroTitle extends StatefulWidget {
+  TmdbHeroTitle({required this.item, required this.load, required this.preferences, required this.fallback})
+      : super(key: ValueKey((item.id, item.isMovie, preferences.tmdbLanguage, preferences.tmdbApiBaseUrl)));
+
+  final TmdbDiscoveryItem item;
+  final Future<TmdbMediaDetail?> Function(TmdbDiscoveryItem) load;
+  final AppPreferences preferences;
+  final Widget fallback;
+
+  @override
+  State<TmdbHeroTitle> createState() => _TmdbHeroTitleState();
+}
+
+class _TmdbHeroTitleState extends State<TmdbHeroTitle> {
+  late final _detail = widget.load(widget.item);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<TmdbMediaDetail?>(
+    future: _detail,
+    builder: (context, snapshot) {
+      final url = tmdbImageUrl(snapshot.data?.logoPath, size: 'w500', preferences: widget.preferences);
+      if (url == null) return widget.fallback;
+      return CachedNetworkImage(
+        imageUrl: url,
+        height: 68,
+        fit: BoxFit.contain,
+        placeholder: (_, _) => widget.fallback,
+        errorWidget: (_, _, _) => widget.fallback,
+      );
+    },
+  );
+}
+
 class AppleHeroSkeleton extends StatelessWidget {
   const AppleHeroSkeleton({
     super.key,
@@ -1010,43 +1026,13 @@ class AppleHeroSkeleton extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(
+    return CoveShimmer(child: Semantics(
       liveRegion: true,
       label: message,
       child: ExcludeSemantics(
         child: AppleHeroComposition(
           background: background,
-          artwork: ColoredBox(
-            color: background,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top + 92,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CupertinoActivityIndicator(
-                      radius: 9,
-                      color: AppleHomeTypography.ink(background)
-                          .withValues(alpha: .72),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        message,
-                        style: AppleHomeTypography.synopsis(
-                          context,
-                          background,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          artwork: ColoredBox(color: background),
           immersivePhone: AppleHomeCanvas.usesPortraitPhoneLayout(context),
           title: SizedBox(
             height: titleHeight,
@@ -1071,7 +1057,7 @@ class AppleHeroSkeleton extends StatelessWidget {
           pageIndicators: bar(70, 6),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -1100,13 +1086,13 @@ class AppleHomeRailSkeleton extends StatelessWidget {
     final textHeight = MediaQuery.textScalerOf(context).scale(16);
     final height = imageHeight + 8 + textHeight * 2 + 12;
     final tint = Theme.of(context).colorScheme.onSurface.withValues(alpha: .06);
-    return Semantics(
+    return CoveShimmer(child: Semantics(
       label: '内容加载中',
       child: ExcludeSemantics(
         child: SizedBox(
           height: height,
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
             scrollDirection: Axis.horizontal,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 3,
@@ -1133,7 +1119,7 @@ class AppleHomeRailSkeleton extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

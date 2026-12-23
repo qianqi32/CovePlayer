@@ -409,100 +409,112 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     final activeMedia = media.isNotEmpty ? media[activeIndex] : null;
     final activeTmdb = activeMedia == null ? tmdb[activeIndex] : null;
     if (activeMedia == null) AppleHomeArtworkDiagnostics.clearRole('logo');
-    return AppleHeroComposition(
-      artworkTitle: activeMedia?.name ?? activeTmdb!.title,
-      background: background,
-      statusBarBackground: statusBarBackground,
-      immersivePhone: immersivePhone,
-      onOpen: () {
-        if (activeMedia != null) {
-          widget.onOpen(snapshot.server!, activeMedia);
-        } else {
-          _openTmdb(activeTmdb!);
-        }
-      },
-      title: Builder(
-        builder: (context) {
-          final foreground = appleHomeHeroForegroundBackground(
-            context,
-            background,
-          );
-          return activeMedia != null
-              ? _mediaTitle(context, snapshot.server!, activeMedia, foreground)
-              : Text(
-                  activeTmdb!.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppleHomeTypography.title(context, foreground),
-                );
-        },
-      ),
-      metadata: activeMedia != null
-          ? _mediaMetadata(
-              activeMedia,
-              background,
-              showRating: !immersivePhone,
-            )
-          : _tmdbHeroMetadata(
-              activeTmdb!,
-              background,
-              showRating: !immersivePhone,
-            ),
-      overview: activeMedia?.overview ?? activeTmdb?.overview,
-      rating: immersivePhone
-          ? AppleHeroRating(
-              background: background,
-              communityRating: activeMedia?.rating,
-              criticRating: activeMedia?.criticRating,
-              tmdbRating: activeTmdb?.rating,
-              hasImdbId: activeMedia?.imdbId != null,
-            )
-          : null,
-      pageIndicators: count > 1
-          ? AppleHomePageIndicators(
-              count: count,
-              activeIndex: activeIndex,
-              background: background,
-            )
-          : null,
-      artwork: PageView.builder(
-        controller: _heroController,
-        itemCount: count,
-        onPageChanged: (index) {
-          setState(() => _heroIndex = index);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted ||
-                !context.mounted ||
-                !widget.page.carouselEnabled ||
-                !widget.preferences.showFeaturedCarousel) {
-              return;
+    return FutureBuilder<MediaItem>(
+      future: activeMedia == null ? null : _content.heroMetadata(snapshot.server!, activeMedia),
+      builder: (context, result) {
+        final detail = result.connectionState == ConnectionState.done ? result.data : null;
+        return AppleHeroComposition(
+          artworkTitle: activeMedia?.name ?? activeTmdb!.title,
+          background: background,
+          statusBarBackground: statusBarBackground,
+          immersivePhone: immersivePhone,
+          onOpen: () {
+            if (activeMedia != null) {
+              widget.onOpen(snapshot.server!, activeMedia);
+            } else {
+              _openTmdb(activeTmdb!);
             }
-            final colors = _heroColors[_currentHeroKey(context)];
-            if (colors != null) {
-              CoveCupertinoGeneralScope.updateArtwork(
+          },
+          title: Builder(
+            builder: (context) {
+              final foreground = appleHomeHeroForegroundBackground(
                 context,
-                colors.provider,
-                colors.surface,
+                background,
               );
-            }
-          });
-        },
-        itemBuilder: (context, index) => media.isNotEmpty
-            ? _mediaHero(
-                context,
-                snapshot.server!,
-                media[index],
-                background,
-                immersivePhone: immersivePhone,
-              )
-            : _tmdbHero(
-                context,
-                tmdb[index],
-                background,
-                immersivePhone: immersivePhone,
-              ),
-      ),
+              return activeMedia != null
+                  ? _mediaTitle(context, snapshot.server!, activeMedia, foreground)
+                  : TmdbHeroTitle(
+                      item: activeTmdb!,
+                      preferences: widget.preferences,
+                      load: _content.heroDetail,
+                      fallback: Text(
+                      activeTmdb.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppleHomeTypography.title(context, foreground),
+                    ));
+            },
+          ),
+          metadata: activeMedia != null
+              ? _mediaMetadata(
+                  activeMedia,
+                  background,
+                  showRating: !immersivePhone,
+                  fallbackRating: detail?.rating,
+                )
+              : _tmdbHeroMetadata(
+                  activeTmdb!,
+                  background,
+                  showRating: !immersivePhone,
+                ),
+          overview: activeMedia?.overview?.trim().isNotEmpty == true
+              ? activeMedia?.overview : detail?.overview ?? activeTmdb?.overview,
+          rating: immersivePhone
+              ? AppleHeroRating(
+                  background: background,
+                  communityRating: (activeMedia?.rating ?? 0) > 0 ? activeMedia?.rating : detail?.rating,
+                  criticRating: activeMedia?.criticRating ?? detail?.criticRating,
+                  tmdbRating: activeTmdb?.rating,
+                  hasImdbId: activeMedia?.imdbId != null,
+                )
+              : null,
+          pageIndicators: count > 1
+              ? AppleHomePageIndicators(
+                  count: count,
+                  activeIndex: activeIndex,
+                  background: background,
+                )
+              : null,
+          artwork: PageView.builder(
+            controller: _heroController,
+            itemCount: count,
+            onPageChanged: (index) {
+              setState(() => _heroIndex = index);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted ||
+                    !context.mounted ||
+                    !widget.page.carouselEnabled ||
+                    !widget.preferences.showFeaturedCarousel) {
+                  return;
+                }
+                final colors = _heroColors[_currentHeroKey(context)];
+                if (colors != null) {
+                  CoveCupertinoGeneralScope.updateArtwork(
+                    context,
+                    colors.provider,
+                    colors.surface,
+                  );
+                }
+              });
+            },
+            itemBuilder: (context, index) => media.isNotEmpty
+                ? _mediaHero(
+                    context,
+                    snapshot.server!,
+                    media[index],
+                    background,
+                    immersivePhone: immersivePhone,
+                  )
+                : _tmdbHero(
+                    context,
+                    tmdb[index],
+                    background,
+                    immersivePhone: immersivePhone,
+                  ),
+          ),
+        );
+      },
     );
   }
 
@@ -604,9 +616,10 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     MediaItem item,
     Color background, {
     required bool showRating,
+    double? fallbackRating,
   }) => AppleHeroMetadata(
     background: background,
-    rating: showRating ? item.rating : null,
+    rating: showRating ? item.rating ?? fallbackRating : null,
     year: item.year == null ? null : '${item.year}',
     category: item.genres.firstOrNull,
     classification: item.officialRating,
@@ -693,8 +706,11 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
       final featuredIdentity = poster ?? url;
       return GestureDetector(
         onTap: () {
-          final box = cardContext.findRenderObject() as RenderBox;
-          _openTmdb(item, box.localToGlobal(Offset.zero) & box.size);
+          final box = cardContext.findRenderObject();
+          final origin = box is RenderBox && box.hasSize
+              ? box.localToGlobal(Offset.zero) & box.size
+              : null;
+          _openTmdb(item, origin);
         },
         child: appleHeroNetworkArtwork(
           url: url,

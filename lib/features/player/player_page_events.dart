@@ -67,6 +67,12 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoHeight: _eventInt(event['videoHeight']),
               videoBitrate: _eventInt(event['videoBitrate']),
               videoHdrFormat: _technicalEventValue(event['videoHdrFormat']),
+              displayHdr: _inspectorSnapshot.displayHdr,
+              dvDetails: switch (_eventInt(event['dvProfile'])) {
+                final int profile when profile > 0 && profile <= 15 =>
+                  'P$profile (codec)',
+                _ => _sourceDvDetails,
+              },
               videoColorSpace: _technicalEventValue(event['videoColorSpace']),
               videoColorRange: _technicalEventValue(event['videoColorRange']),
               videoColorTransfer: _technicalEventValue(
@@ -88,12 +94,22 @@ extension _PlayerPageEvents on _PlayerPageState {
               preloadStatus: _inspectorSnapshot.preloadStatus,
               preloadReason: _inspectorSnapshot.preloadReason,
               preloadBytes: _inspectorSnapshot.preloadBytes,
+              preloadNegotiationMs: _inspectorSnapshot.preloadNegotiationMs,
+              switchFirstFrameMs: _inspectorSnapshot.switchFirstFrameMs,
+              preloadTakeover: _inspectorSnapshot.preloadTakeover,
               preloadRangeReused: _inspectorSnapshot.preloadRangeReused,
               sampledAt: DateTime.now(),
             );
           });
           _syncEmbeddedSecondarySubtitle();
           _recordRuntimeState(isPlaying: isPlaying, isBuffering: isBuffering);
+          if (_nextPreloadAttemptId != null &&
+              (isBuffering || (_inspectorSnapshot.bufferAhead < const Duration(seconds: 2) &&
+                  (_duration <= Duration.zero || _duration - position > const Duration(seconds: 2))))) {
+            _cancelNextPreload(reason: 'current_buffer_low');
+          } else if (_nextPreloadSession == null && isPlaying && !isBuffering) {
+            unawaited(_preloadNextEpisode());
+          }
           if (isPlaying) _maybeCacheMusic();
           _recordPrematureEndRecoveryProgress(position);
           _autoSkipSegmentAtPosition();
@@ -144,6 +160,11 @@ extension _PlayerPageEvents on _PlayerPageState {
           _updateTraktPlayback();
         }
       case 'firstFrame':
+        if (!_primaryFirstFrameRendered) {
+          _inspectorSnapshot = _inspectorSnapshot.copyWith(
+            preloadTakeover: event['preloadTakeover'] as String?,
+          );
+        }
         _markPrimaryFirstFrameRendered();
         RuntimeDiagnosticLog.instance.record(
           level: RuntimeDiagnosticLevel.info,
@@ -168,6 +189,9 @@ extension _PlayerPageEvents on _PlayerPageState {
           });
           _syncEmbeddedSecondarySubtitle(force: true);
           _recordMedia3State(state);
+          if (isBuffering && _nextPreloadAttemptId != null) {
+            _cancelNextPreload(reason: 'current_buffer_low');
+          }
           if (state == 'ready') {
             _networkFailurePlaybackRun = null;
             _media3PrimaryMediaOpened = true;
@@ -201,6 +225,22 @@ extension _PlayerPageEvents on _PlayerPageState {
             }
           }
         }
+      case 'primaryHttpResponse':
+        RuntimeDiagnosticLog.instance.record(
+          level: event['contentType'] == 'text/html'
+              ? RuntimeDiagnosticLevel.warning
+              : RuntimeDiagnosticLevel.info,
+          category: RuntimeDiagnosticCategory.playback,
+          event: 'media3_primary_http_response',
+          fields: {
+            'http_status': event['responseCode'],
+            'content_type': event['contentType'],
+            'initial_scheme': event['initialScheme'],
+            'final_scheme': event['finalScheme'],
+            'url_changed': event['urlChanged'],
+            'range_requested': event['rangeRequested'],
+          },
+        );
       case 'loadError':
         _sessionDiagnostics.recordSourceLoadError(
           category: event['category'] as String?,
@@ -297,7 +337,8 @@ extension _PlayerPageEvents on _PlayerPageState {
           clearPreloadDetails: true,
         );
         _playbackStatisticsRefresh.value++;
-        if (event['status'] == 'completed' || event['status'] == 'failed') {
+        if (const {'completed', 'failed', 'skipped', 'canceled', 'cancel_requested'}
+            .contains(event['status'])) {
           _nextPreloadAttemptId = null;
         }
         _sessionDiagnostics.recordPreload(
@@ -350,7 +391,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           showCoveFeedback(
             context,
             context.l10n.text(
-              event['message'] as String? ?? 'EXO 字幕加载失败，可重新选择或加载字幕。',
+              event['message'] as String? ?? 'Exo 字幕加载失败，可重新选择或加载字幕。',
             ),
             severity: CoveFeedbackSeverity.warning,
           );
@@ -368,7 +409,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           _showedEngineFallback = true;
           showCoveFeedback(
             context,
-            context.l10n.text('MPV 内核尚未接入，已使用 ExoPlayer 播放'),
+            context.l10n.text('MPV 内核尚未接入，已使用 Exo 播放'),
             severity: CoveFeedbackSeverity.warning,
           );
         }
@@ -391,8 +432,7 @@ extension _PlayerPageEvents on _PlayerPageState {
       case 'error':
         final category = event['category'] as String?;
         final message = event['message'] as String? ?? '播放失败，请重试。';
-        _primaryMediaStartupTimer?.cancel();
-        _primaryMediaStartupTimer = null;
+        _cancelPrimaryMediaStartupTimeout();
         final diagnostic = _recordPlaybackDiagnostic(
           message,
           category: category,

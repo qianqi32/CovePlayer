@@ -37,6 +37,7 @@ CoveFeedbackHandle showCoveFeedback(
   CoveFeedbackAction? action,
   Duration duration = const Duration(seconds: 4),
   ScaffoldMessengerState? scaffoldMessenger,
+  double cupertinoTopInset = 0,
 }) {
   if (!isWindowsDesktop &&
       CoveDesignSystemScope.of(context) != CoveInterfaceStyle.cupertino) {
@@ -77,6 +78,7 @@ CoveFeedbackHandle showCoveFeedback(
       severity: severity,
       action: action,
       duration: duration,
+      topInset: cupertinoTopInset,
     );
   }
   if (isCupertino) {
@@ -112,7 +114,7 @@ CoveFeedbackHandle showCoveFeedback(
         child: SafeArea(
           child: Padding(
             padding: isCupertino
-                ? const EdgeInsets.fromLTRB(16, 12, 16, 0)
+                ? EdgeInsets.fromLTRB(16, 12 + cupertinoTopInset, 16, 0)
                 : const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Semantics(
               liveRegion: true,
@@ -179,6 +181,7 @@ CoveFeedbackHandle? _activeCupertinoFeedback;
 class _QueuedCupertinoFeedback {
   _QueuedCupertinoFeedback({
     required this.overlay,
+    required this.topInset,
     required this.message,
     required this.severity,
     required this.action,
@@ -186,6 +189,7 @@ class _QueuedCupertinoFeedback {
   });
 
   final OverlayState overlay;
+  final double topInset;
   final String message;
   final CoveFeedbackSeverity severity;
   final CoveFeedbackAction? action;
@@ -205,6 +209,7 @@ CoveFeedbackHandle _queueAndroidCupertinoFeedback(
   required CoveFeedbackSeverity severity,
   required CoveFeedbackAction? action,
   required Duration duration,
+  required double topInset,
 }) {
   _QueuedCupertinoFeedback? feedback;
   if (action == null) {
@@ -214,6 +219,7 @@ CoveFeedbackHandle _queueAndroidCupertinoFeedback(
     ]) {
       if (candidate.action == null &&
           identical(candidate.overlay, overlay) &&
+          candidate.topInset == topInset &&
           candidate.message == message &&
           candidate.severity == severity) {
         feedback = candidate;
@@ -223,6 +229,7 @@ CoveFeedbackHandle _queueAndroidCupertinoFeedback(
   }
   feedback ??= _QueuedCupertinoFeedback(
     overlay: overlay,
+    topInset: topInset,
     message: message,
     severity: severity,
     action: action,
@@ -263,7 +270,7 @@ void _showNextCupertinoFeedback() {
       right: 0,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: EdgeInsets.fromLTRB(16, 12 + feedback.topInset, 16, 0),
           child: Semantics(
             liveRegion: true,
             child: Align(

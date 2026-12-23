@@ -20,7 +20,6 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/device_layout.dart';
-import '../../app/cove_tv_focus.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
 import '../../app/cove_navigation.dart';
@@ -68,8 +67,8 @@ import '../library/remote_media_page.dart';
 import '../player/danmaku/danmaku_settings_page.dart';
 import '../player/offline_download.dart';
 import '../../player/media3_video.dart';
+import '../../player/mpv_online_cache.dart';
 import '../../player/subtitle_font_store.dart';
-import '../remote/lan_remote_page.dart';
 import '../servers/batch_server_import.dart';
 import '../servers/login_page.dart';
 import '../servers/server.dart';
@@ -79,7 +78,6 @@ import '../servers/server_icon_cache.dart';
 import '../servers/server_library_statistics_page.dart';
 import '../servers/server_routes_page.dart';
 import '../servers/server_authenticator.dart';
-import '../servers/server_setup_page.dart';
 import '../servers/session_controller.dart';
 import '../servers/session_restore_failure.dart';
 import 'server_library_summary_controller.dart';
@@ -88,6 +86,7 @@ import 'watching_page.dart';
 import 'tmdb_settings_page.dart';
 import 'cupertino_general_settings_page.dart';
 import 'ai_subtitle_settings_page.dart';
+import '../library/open_subtitles_service.dart';
 import 'assrt_subtitle_settings_page.dart';
 
 part 'home_settings.dart';
@@ -500,55 +499,6 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showAddServer([ServerKind? initialKind]) async {
     if (!await _restoreSessionBeforeServerMutation()) return;
     if (!mounted) return;
-    if (DeviceLayout.isTv(context)) {
-      final mode = await showCoveDialog<_TvServerAddMode>(
-        context,
-        builder: (dialogContext) => CoveDialog(
-          title: const Text('添加服务器'),
-          content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CoveInteractiveSurface(
-                  autofocus: true,
-                  semanticLabel: '用手机添加',
-                  onTap: () =>
-                      Navigator.pop(dialogContext, _TvServerAddMode.phone),
-                  child: const ListTile(
-                    leading: Icon(Icons.qr_code_2_rounded),
-                    title: Text('用手机添加'),
-                    subtitle: Text('扫描电视上的二维码，可一次添加多台服务器'),
-                  ),
-                ),
-                const Divider(height: 1),
-                CoveInteractiveSurface(
-                  semanticLabel: '使用遥控器输入',
-                  onTap: () =>
-                      Navigator.pop(dialogContext, _TvServerAddMode.remote),
-                  child: const ListTile(
-                    leading: Icon(Icons.keyboard_alt_outlined),
-                    title: Text('使用遥控器输入'),
-                    subtitle: Text('填写地址、用户名和密码'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            CoveDialogAction(
-              label: context.l10n.text('取消'),
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || mode == null) return;
-      if (mode == _TvServerAddMode.phone) {
-        await _showPhoneServerSetup();
-        return;
-      }
-    }
     Widget buildServerKindPicker(
       BuildContext context,
       ScrollController? scrollController,
@@ -623,10 +573,7 @@ class _HomePageState extends State<HomePage> {
             vertical: 24,
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: DeviceLayout.isTv(context) ? 680 : 440,
-              maxHeight: DeviceLayout.isTv(context) ? 720 : double.infinity,
-            ),
+            constraints: const BoxConstraints(maxWidth: 440),
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: LoginPage(
@@ -659,10 +606,6 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showBatchImport() async {
     if (!await _restoreSessionBeforeServerMutation()) return;
     if (!mounted) return;
-    if (DeviceLayout.isTv(context)) {
-      await _showPhoneServerSetup();
-      return;
-    }
     final input = TextEditingController();
     final raw = await showCoveDialog<String>(
       context,
@@ -768,17 +711,6 @@ class _HomePageState extends State<HomePage> {
       severity: failures == 0
           ? CoveFeedbackSeverity.success
           : CoveFeedbackSeverity.warning,
-    );
-  }
-
-  Future<void> _showPhoneServerSetup() async {
-    await _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
-        builder: (_) =>
-            ServerSetupPage(sessionController: widget.sessionController),
-      ),
     );
   }
 
@@ -1507,8 +1439,33 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  final _exitWindow = Stopwatch();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.preferences,
+    child: _buildHome(),
+    builder: (context, child) {
+      final confirmExit = !kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+          widget.preferences.doubleBackToExit && ModalRoute.of(context)?.isFirst == true;
+      return PopScope<Object?>(
+        canPop: !confirmExit,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || !confirmExit) return;
+          if (_exitWindow.isRunning && _exitWindow.elapsed < const Duration(seconds: 2)) {
+            _exitWindow.stop();
+            unawaited(SystemNavigator.pop());
+            return;
+          }
+          _exitWindow..reset()..start();
+          showCoveFeedback(context, '再按一次返回退出');
+        },
+        child: child!,
+      );
+    },
+  );
+
+  Widget _buildHome() {
     return AnimatedBuilder(
       animation: Listenable.merge([
         widget.preferences,
@@ -1541,7 +1498,6 @@ class _HomePageState extends State<HomePage> {
           onRemoteMedia: _openRemoteMedia,
         );
         final useCupertinoRoot =
-            !DeviceLayout.isTv(context) &&
             widget.preferences.visualStyle == AppVisualStyle.cupertino;
         final pages = isWindowsDesktop
             ? [
@@ -1828,8 +1784,6 @@ enum _LibraryMenuAction {
 }
 
 enum _MediaSourceType { emby, jellyfin, localMedia, remoteMedia }
-
-enum _TvServerAddMode { phone, remote }
 
 enum _WindowsMediaWorkspace { local, remote }
 

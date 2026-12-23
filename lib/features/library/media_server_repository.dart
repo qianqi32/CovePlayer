@@ -53,6 +53,9 @@ class MediaServerRepository {
   final Completer<void> _disposeAbort = Completer<void>();
   final Map<String, String> _resolvedImageBases = {};
   final Map<String, Future<MediaDetail>> _detailRequests = {};
+  // 缓存跟随本轮列表条目释放，轮播切回同一条目时复用请求。
+  final _heroDetails = Expando<Future<MediaItem>>();
+
   final _nextChapters = <(String, String, String), Future<({List<MediaChapter> chapters, Object? trickplayJson})>>{};
   final Map<String, _DownloadCapabilityCache> _downloadCapabilityRequests = {};
   final Map<String, DateTime> _routeCooldowns = {};
@@ -373,6 +376,14 @@ class MediaServerRepository {
     'SortBy': 'DateCreated',
     'SortOrder': 'Descending',
   }, abortTrigger: abortTrigger);
+
+  Future<MediaItem>? heroMetadata(Server server, MediaItem item) {
+    if (server.kind != ServerKind.emby) return null;
+    final hasScore = (item.rating ?? 0) > 0 || (item.criticRating ?? 0) > 0;
+    if (hasScore && item.overview?.trim().isNotEmpty == true) return null;
+    return _heroDetails[item] ??= _userScopedDetail(server, item.id)
+        .then((json) => _mediaItem(server, json));
+  }
 
   Future<List<MediaItem>> recommendedItems(
     Server server, {

@@ -787,7 +787,9 @@ class _WindowsDetailLogoOrTitleState extends State<_WindowsDetailLogoOrTitle> {
   @override
   Widget build(BuildContext context) {
     final fluentTheme = fluent.FluentTheme.of(context);
+    final style = CoveCupertinoGeneralScope.maybeOf(context)?.detailTitleStyle;
     final hasLogo =
+        style != DetailTitleStyle.textOnly &&
         !_logoFailed &&
         widget.detail.logoImageTag != null &&
         widget.detail.logoImageTag!.trim().isNotEmpty;
@@ -849,8 +851,8 @@ class _WindowsDetailLogoOrTitleState extends State<_WindowsDetailLogoOrTitle> {
             },
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
+        if (style != DetailTitleStyle.logoOnly) const SizedBox(height: 6),
+        if (style != DetailTitleStyle.logoOnly) Text(
           widget.detail.name,
           key: const ValueKey('windows-detail-title'),
           maxLines: 1,

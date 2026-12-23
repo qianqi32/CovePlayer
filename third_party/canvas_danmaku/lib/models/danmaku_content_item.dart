@@ -35,8 +35,9 @@ class DanmakuContentItem<T> {
   /// 是否为会员弹幕
   final bool isColorful;
 
-  /// 渐变描边。为空时仍可通过 [isColorful] 使用默认会员渐变。
+  /// 字芯渐变。为空时仍可通过 [isColorful] 使用默认会员渐变。
   final DanmakuLinearGradient? gradient;
+  final DanmakuLinearGradient? strokeGradient;
 
   /// 弹幕数量
   final int? count;
@@ -50,13 +51,14 @@ class DanmakuContentItem<T> {
     this.selfSend = false,
     this.isColorful = false,
     this.gradient,
+    this.strokeGradient,
     this.count,
     this.extra,
   });
 
   @override
   String toString() {
-    return '${objectRuntimeType(this, "DanmakuContentItem<?>")}(text="$text", color=0x${color.toARGB32().toRadixString(16)}, type=${type.name}${count != null ? ", count=$count" : ""}${selfSend ? ", selfSend" : ""}${isColorful || gradient != null ? ", colorful" : ""}${extra != null ? ". extra=$extra" : ""})';
+    return '${objectRuntimeType(this, "DanmakuContentItem<?>")}(text="$text", color=0x${color.toARGB32().toRadixString(16)}, type=${type.name}${count != null ? ", count=$count" : ""}${selfSend ? ", selfSend" : ""}${isColorful || gradient != null || strokeGradient != null ? ", colorful" : ""}${extra != null ? ". extra=$extra" : ""})';
   }
 }
 

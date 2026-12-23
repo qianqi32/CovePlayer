@@ -16,7 +16,6 @@ import '../../app/router.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/storage/search_history_store.dart';
-import '../../ui/apple_segmented_control.dart';
 import '../../ui/typography.dart';
 import '../library/media_image_request.dart';
 import '../library/media_item.dart';
@@ -32,8 +31,7 @@ import 'cupertino_search_components.dart';
 
 bool _useAndroidSearchPosters(BuildContext context) =>
     !kIsWeb &&
-    defaultTargetPlatform == TargetPlatform.android &&
-    !DeviceLayout.isTv(context);
+    defaultTargetPlatform == TargetPlatform.android;
 
 class CupertinoSearchPage extends StatefulWidget {
   const CupertinoSearchPage({
@@ -540,18 +538,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     title: '搜索',
     controller: _query,
     placeholder: '搜索影片、剧集或演员',
-    searchBarAtTop: _useAndroidSearchPosters(context),
-    searching: _searching,
-    beforeSearchBar: _useAndroidSearchPosters(context) &&
-            _hasPrivateSearchScope && _hasPublicSearchScope
-        ? CoveCupertinoSearchScopeSelector(
-            hasMyMedia: _hasPrivateSearchScope,
-            hasPublicContent: _hasPublicSearchScope,
-            selected: _scope,
-            onChanged: _switchScope,
-            segmented: true,
-          )
-        : null,
+    inlineTitle: true,
     backgroundColor: widget.backgroundColor,
     onChanged: _changed,
     onSubmitted: (_) => unawaited(_search(recordHistory: true)),
@@ -560,35 +547,44 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       label: '返回',
       onPressed: () => Navigator.maybePop(context),
     ),
-    topActions: _scope == CoveCupertinoSearchScope.myMedia
-        ? [
-            CoveCupertinoGlassIconButton(
-              icon: CupertinoIcons.slider_horizontal_3,
-              label: '选择搜索来源',
-              onPressed: _availableSourceIds.isEmpty ? null : _showSourcePicker,
-            ),
-          ]
-        : const [],
-    controls: _modeBar(context),
+    topActions: [
+      if (_hasPrivateSearchScope && _hasPublicSearchScope)
+        Builder(builder: (anchor) => CoveCupertinoGlassIconButton(
+          icon: _scope == CoveCupertinoSearchScope.myMedia ? CupertinoIcons.cloud : CupertinoIcons.globe,
+          label: '搜索范围',
+          onPressed: () async {
+            final selected = await showCoveCupertinoPicker<CoveCupertinoSearchScope>(
+              context, anchorContext: anchor, title: '搜索范围', selected: _scope,
+              options: {
+                CoveCupertinoSearchScope.myMedia: context.l10n.text('我的媒体'),
+                CoveCupertinoSearchScope.publicContent: context.l10n.text('公开内容'),
+              },
+            );
+            if (mounted && selected != null) _switchScope(selected);
+          },
+        )),
+      if (_scope == CoveCupertinoSearchScope.myMedia)
+        CoveCupertinoGlassIconButton(
+          icon: CupertinoIcons.slider_horizontal_3,
+          label: '选择搜索来源',
+          onPressed: _availableSourceIds.isEmpty ? null : _showSourcePicker,
+        ),
+    ],
     child: _content(context),
-  );
-
-  Widget _modeBar(BuildContext context) => CoveCupertinoFloatingSurface(
-    borderRadius: BorderRadius.circular(22),
-    child: AppleSegmentedControl<_PublicSearchMode>(
-      value: _mode,
-      backgroundColor: const Color(0x00000000),
-      options: {
-        _PublicSearchMode.titles: context.l10n.text('影视'),
-        _PublicSearchMode.people: context.l10n.text('演员'),
-      },
-      onChanged: _switchMode,
-    ),
   );
 
   Widget _content(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (_query.text.trim().isNotEmpty)
+        CoveCupertinoSearchTypeSelector<_PublicSearchMode>(
+          value: _mode,
+          options: {
+            _PublicSearchMode.titles: context.l10n.text('影视'),
+            _PublicSearchMode.people: context.l10n.text('演员'),
+          },
+          onChanged: _switchMode,
+        ),
       CoveCupertinoSearchFilters(
         hasMyMedia: _hasPrivateSearchScope,
         hasPublicContent: _hasPublicSearchScope,
@@ -599,7 +595,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         showMediaType: _mode == _PublicSearchMode.titles &&
             (_query.text.trim().isNotEmpty ||
                 _mediaType != CoveCupertinoSearchMediaType.all),
-        showScope: !_useAndroidSearchPosters(context),
+        showScope: false,
         onMoreMediaTypes: _scope == CoveCupertinoSearchScope.myMedia
             ? _showMoreMediaTypes
             : null,
@@ -1570,22 +1566,41 @@ class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
         ),
       ],
     ),
-    footer: OverflowBar(
-      spacing: 12,
-      overflowSpacing: 8,
-      alignment: MainAxisAlignment.spaceBetween,
-      overflowAlignment: OverflowBarAlignment.end,
+    footerPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    footer: Row(
       children: [
-        CupertinoButton(
-          onPressed: () => setState(
-            () => _selected = Set<String>.of(widget.defaultSourceIds),
+        Expanded(
+          child: CupertinoButton(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            borderRadius: BorderRadius.circular(999),
+            color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+            onPressed: () => setState(
+              () => _selected = Set<String>.of(widget.defaultSourceIds),
+            ),
+            child: Text(
+              context.l10n.text('重置为默认'),
+              style: CoveCupertinoTypography.body(context),
+            ),
           ),
-          child: Text(context.l10n.text('重置为默认')),
         ),
-        CupertinoButton.filled(
-          onPressed: _selected.intersection(_allSourceIds).isEmpty
-              ? null : () => Navigator.of(context).pop(_selected.intersection(_allSourceIds)),
-          child: Text(context.l10n.text('完成')),
+        const SizedBox(width: 12),
+        Expanded(
+          child: CupertinoButton(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            borderRadius: BorderRadius.circular(999),
+            color: CupertinoColors.label.resolveFrom(context),
+            onPressed: _selected.intersection(_allSourceIds).isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_selected.intersection(_allSourceIds)),
+            child: Text(
+              context.l10n.text('完成'),
+              style: CoveCupertinoTypography.body(context).copyWith(
+                color: CupertinoColors.systemBackground.resolveFrom(context),
+              ),
+            ),
+          ),
         ),
       ],
     ),

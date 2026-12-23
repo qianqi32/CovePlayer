@@ -15,6 +15,7 @@ class _SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<_SettingsTab> {
   static const _wideSettingsBreakpoint = 920.0;
 
+  final _cupertinoSearch = TextEditingController();
   var _selectedDestination = _SettingsDestination.appearance;
   final _windowsDestinationKeys = <_SettingsDestination, GlobalKey>{};
   final _windowsSettingsScrollController = ScrollController();
@@ -45,6 +46,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     if (isWindowsDesktop) {
       _externalMpvConfigStore.removeListener(_onExternalMpvConfigChanged);
     }
+    _cupertinoSearch.dispose();
     _windowsSettingsScrollController.dispose();
     super.dispose();
   }
@@ -58,9 +60,11 @@ class _SettingsTabState extends State<_SettingsTab> {
     animation: preferences,
     builder: (context, _) {
       if (isWindowsDesktop) return _buildWindowsSettings(context);
-      if (!DeviceLayout.isTv(context) &&
-          preferences.visualStyle == AppVisualStyle.cupertino) {
-        return _buildCupertinoSettings(context);
+      if (preferences.visualStyle == AppVisualStyle.cupertino) {
+        return ListenableBuilder(
+          listenable: _cupertinoSearch,
+          builder: (context, _) => _buildCupertinoSettings(context),
+        );
       }
       return MediaQuery.sizeOf(context).width >= _wideSettingsBreakpoint
           ? _buildWideSettings(context)
@@ -287,12 +291,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         ),
       ],
     );
-    return coveTvFocusGroup(
-      context,
-      content,
-      groupId: 'settings-master',
-      initialFocusId: _selectedDestination.name,
-    );
+    return content;
   }
 
   Widget _buildWindowsSettings(BuildContext context) =>
@@ -405,10 +404,9 @@ class _SettingsTabState extends State<_SettingsTab> {
       children: _backupTiles(context),
     ),
     _SettingsDestination.sync => CoveSettingsSection(
-      title: context.l10n.text('第三方服务与同步'),
+      title: context.l10n.text('同步'),
       children: _syncTiles(context),
     ),
-    _SettingsDestination.lanRemote => const LanRemoteSettingsContent(),
     _SettingsDestination.about => CoveSettingsSection(
       title: context.l10n.text('关于'),
       children: [..._aboutTiles(context), ..._diagnosticsTiles(context)],
@@ -426,8 +424,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         _SettingsDestination.library ||
         _SettingsDestination.data => 'library',
         _SettingsDestination.backup ||
-        _SettingsDestination.sync ||
-        _SettingsDestination.lanRemote => 'backup',
+        _SettingsDestination.sync => 'backup',
         _SettingsDestination.interaction => 'interaction',
         _SettingsDestination.danmaku || _SettingsDestination.tracks => 'danmaku',
         _SettingsDestination.player ||
@@ -469,8 +466,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         _SettingsDestination.streaming ||
         _SettingsDestination.mpv ||
         _SettingsDestination.exoPlayer ||
-        _SettingsDestination.data ||
-        _SettingsDestination.lanRemote => false,
+        _SettingsDestination.data => false,
       };
 
   void _openDestination(
@@ -509,6 +505,10 @@ class _SettingsTabState extends State<_SettingsTab> {
     }
     switch (destination) {
       case _SettingsDestination.appearance:
+        if (preferences.visualStyle == AppVisualStyle.cupertino) {
+          showCoveAdaptiveSheet<void>(context, builder: (_) => CupertinoAppearanceSheet(preferences: preferences));
+          return;
+        }
         Navigator.of(context).push(
           CoveRoute<void>(
             preference: preferences.motionPreference,
@@ -613,15 +613,6 @@ class _SettingsTabState extends State<_SettingsTab> {
       case _SettingsDestination.sync:
         _openDetail(context, title: context.l10n.text('同步'), tiles: _syncTiles);
         break;
-      case _SettingsDestination.lanRemote:
-        Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
-            builder: (_) => const LanRemotePage(),
-          ),
-        );
-        break;
       case _SettingsDestination.about:
         Navigator.of(context).push(
           CoveRoute<void>(
@@ -653,10 +644,16 @@ class _SettingsTabState extends State<_SettingsTab> {
       builder: (_) => const _SettingsSearchDialog(),
     );
     if (!context.mounted || setting == null) return;
-    final cupertino = !DeviceLayout.isTv(context) &&
-        preferences.visualStyle == AppVisualStyle.cupertino;
+    _openSearchResult(context, setting);
+  }
+
+  void _openSearchResult(BuildContext context, _SettingsSearchEntry setting) {
+    final cupertino = preferences.visualStyle == AppVisualStyle.cupertino;
     if (cupertino) {
       switch (setting.id) {
+        case 'app-language':
+          _selectCupertinoLanguage(context);
+          return;
         case 'http2':
         case 'impeller':
         case 'cupertino-bottom-bar':
@@ -799,6 +796,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       value: preferences.showSeriesEpisodeCounts,
       onChanged: preferences.setShowSeriesEpisodeCounts,
     ),
+    ...libraryPreferenceTiles(preferences),
     CoveSettingsSwitchTile(
       icon: Icons.star_outline_rounded,
       title: context.l10n.text('显示评分角标'),
@@ -1504,7 +1502,61 @@ class _SettingsTabState extends State<_SettingsTab> {
     _trackLanguageTile(context, audio: true),
   ];
 
+  Future<void> _configureOpenSubtitles(BuildContext context) async {
+    var apiKey = '';
+    var username = '';
+    var password = '';
+    try {
+      final configured = (await OpenSubtitlesService.read()).isNotEmpty;
+      if (!context.mounted) return;
+      final save = await showCoveDialog<bool>(
+        context,
+        builder: (dialog) => CoveDialog(
+          title: Text(configured ? 'OpenSubtitles · 已配置' : 'OpenSubtitles'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('填写个人 API Key。登录下载可选，额度由服务提供方决定。保存会替换原配置。'),
+              CoveTextField(onChanged: (value) => apiKey = value.trim(), label: 'API Key',
+                  obscureText: true, autocorrect: false, enableSuggestions: false),
+              CoveTextField(onChanged: (value) => username = value.trim(), label: '用户名（可选）', autocorrect: false),
+              CoveTextField(onChanged: (value) => password = value, label: '密码（可选）',
+                  obscureText: true, autocorrect: false, enableSuggestions: false),
+            ]),
+          ),
+          actions: [
+            CoveDialogAction(label: '取消', onPressed: () => Navigator.pop(dialog)),
+            if (configured) CoveDialogAction(label: '移除', onPressed: () => Navigator.pop(dialog, false)),
+            CoveDialogAction(label: '保存', onPressed: () {
+              if (apiKey.isEmpty || username.isEmpty != password.isEmpty) {
+                showCoveFeedback(dialog, '请填写 API Key，用户名与密码需同时填写或留空');
+                return;
+              }
+              Navigator.pop(dialog, true);
+            }),
+          ],
+        ),
+      );
+      if (save == null) return;
+      await OpenSubtitlesService.save({
+        if (save) 'key': apiKey,
+        if (save && username.isNotEmpty) ...{
+          'username': username, 'password': password,
+        },
+      });
+      if (context.mounted) showCoveFeedback(context, save ? '配置已保存' : '配置已移除');
+    } on Object {
+      if (context.mounted) showCoveFeedback(context, '无法读写 OpenSubtitles 配置', severity: CoveFeedbackSeverity.error);
+    }
+  }
+
   List<Widget> _subtitleTiles(BuildContext context) => [
+    if (!kIsWeb)
+      CoveSettingsTile(
+        icon: Icons.subtitles_outlined,
+        title: 'OpenSubtitles',
+        subtitle: '配置 API Key 与可选下载账号',
+        onTap: () => _configureOpenSubtitles(context),
+      ),
     if (!kIsWeb)
       CoveSettingsTile(
         icon: Icons.search_rounded,
@@ -1575,18 +1627,36 @@ class _SettingsTabState extends State<_SettingsTab> {
       valueLabel: '${(preferences.subtitleScale * 100).round()}%',
       onChanged: preferences.setSubtitleScale,
     ),
+    CoveSettingsSliderTile(
+      icon: Icons.format_size_outlined,
+      title: context.l10n.text('次字幕字号'),
+      value: preferences.secondarySubtitleScale,
+      min: .5,
+      max: 2,
+      divisions: 30,
+      valueLabel: '${(preferences.secondarySubtitleScale * 100).round()}%',
+      onChanged: preferences.setSecondarySubtitleScale,
+    ),
     CoveSettingsTile(
       icon: Icons.font_download_outlined,
       title: context.l10n.text('自定义字幕字体'),
+      subtitle: context.l10n.text('支持 TTF 和 OTF，重新打开视频后生效。'),
       value: preferences.subtitleFontFileName ?? context.l10n.text('内置字体'),
       onTap: () => _selectSubtitleFont(context),
     ),
-    if (preferences.subtitleFontPath != null)
+    if (preferences.subtitleFontPath != null) ...[
+      CoveSettingsTile(
+        icon: Icons.preview_outlined,
+        title: context.l10n.text('预览字幕字体'),
+        onTap: () => _previewSubtitleFont(context),
+      ),
       CoveSettingsTile(
         icon: Icons.restore_outlined,
         title: context.l10n.text('恢复内置字幕字体'),
+        subtitle: context.l10n.text('移除当前字幕字体设置，保留原始字体文件。'),
         onTap: preferences.clearSubtitleFont,
       ),
+    ],
     CoveSettingsSliderTile(
       icon: Icons.vertical_align_bottom_outlined,
       title: context.l10n.text('字幕位置'),
@@ -1703,6 +1773,36 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
   ];
 
+  Future<void> _previewSubtitleFont(BuildContext context) async {
+    try {
+      final loaded = await SubtitleFontRuntime.load(preferences.subtitleFontPath);
+      if (!context.mounted) return;
+      if (!loaded) throw StateError('字幕字体不可用');
+      await showCoveDialog<void>(
+        context,
+        builder: (dialog) => CoveDialog(
+          title: Text(preferences.subtitleFontFamily ?? '字幕字体'),
+          content: Text(
+            '夜色落在海面上。\nLights on the sea. 0123',
+            style: TextStyle(
+              fontFamily: SubtitleFontRuntime.family,
+              fontSize: 18 * preferences.subtitleScale,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            CoveDialogAction(label: context.l10n.text('关闭'), onPressed: () => Navigator.pop(dialog)),
+          ],
+        ),
+      );
+    } on Object {
+      if (context.mounted) {
+        showCoveFeedback(context, context.l10n.text('无法加载字幕字体，请重新导入'),
+            severity: CoveFeedbackSeverity.error);
+      }
+    }
+  }
+
   Future<void> _selectSubtitleFont(BuildContext context) async {
     try {
       final selected = await openFile(
@@ -1712,6 +1812,9 @@ class _SettingsTabState extends State<_SettingsTab> {
       );
       if (selected == null) return;
       final font = await const SubtitleFontStore().import(selected);
+      if (!await SubtitleFontRuntime.load(font.path)) {
+        throw const FormatException('无法加载字幕字体，请重新导入');
+      }
       await preferences.setSubtitleFont(
         path: font.path,
         family: font.family,
@@ -1925,7 +2028,6 @@ class _SettingsTabState extends State<_SettingsTab> {
     var bypassLan = current.bypassLan;
     final useCupertinoControls =
         !isWindowsDesktop &&
-        !DeviceLayout.isTv(context) &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
     final route = await showCoveDialog<CoveProxyRoute>(
       context,
@@ -2113,7 +2215,74 @@ class _SettingsTabState extends State<_SettingsTab> {
     await preferences.setProxyRoute(service, route);
   }
 
+  Widget _cacheUsageTile(BuildContext context, {required bool mpv}) => CoveSettingsTile(
+    icon: Icons.storage_outlined,
+    title: mpv ? 'MPV 在线缓存用量' : 'Media3 在线缓存用量',
+    subtitle: mpv ? '支持 Range 且提供版本标识的直放文件，下次打开生效' : '查看磁盘占用',
+    onTap: () async {
+      try {
+        final bytes = mpv ? await MpvOnlineCache.usage()
+            : await Media3Video.control.invokeMethod<int>('streamingCacheUsage');
+        if (!context.mounted || bytes == null) return;
+        String size(int value) => '${(value / 1048576).toStringAsFixed(1)} MiB';
+        final details = [
+          '已占用 ${size(bytes)}',
+          if (mpv) ...[
+            MpvOnlineCache.status,
+            '本次运行预读写入 ${size(MpvOnlineCache.preloadBytes)}',
+            '本次运行缓存读取 ${size(MpvOnlineCache.hitBytes)}',
+          ],
+        ];
+        await showCoveDialog<void>(context, builder: (dialog) => CoveDialog(
+          title: Text(mpv ? 'MPV 在线缓存' : 'Media3 在线缓存'),
+          content: Text(details.join('\n')),
+          actions: [CoveDialogAction(label: '关闭', onPressed: () => Navigator.pop(dialog))],
+        ));
+      } on Object {
+        if (context.mounted) showCoveFeedback(context, '读取缓存占用失败', severity: CoveFeedbackSeverity.error);
+      }
+    },
+  );
+
   List<Widget> _mpvTiles(BuildContext context) => [
+    if (!kIsWeb) ...[
+      CoveSettingsChoiceTile<StreamingCacheSize>(
+        icon: Icons.sd_storage_outlined,
+        title: '在线磁盘缓存上限',
+        value: preferences.mpvStreamingCacheSize,
+        choices: const [
+          CoveSettingsChoice(value: StreamingCacheSize.off, label: '关闭'),
+          CoveSettingsChoice(value: StreamingCacheSize.mb256, label: '256 MB'),
+          CoveSettingsChoice(value: StreamingCacheSize.mb512, label: '512 MB'),
+          CoveSettingsChoice(value: StreamingCacheSize.gb1, label: '1 GB'),
+          CoveSettingsChoice(value: StreamingCacheSize.gb2, label: '2 GB'),
+        ],
+        onSelected: preferences.setMpvStreamingCacheSize,
+      ),
+      CoveSettingsSwitchTile(
+        icon: Icons.skip_next_outlined,
+        title: '下一集预加载',
+        subtitle: '启用在线磁盘缓存后，预读下一集直放文件的开头及续播位置附近的数据，最多 8 MiB',
+        enabled: preferences.mpvStreamingCacheSize != StreamingCacheSize.off,
+        value: preferences.mpvPreloadNextEpisode && preferences.mpvStreamingCacheSize != StreamingCacheSize.off,
+        onChanged: preferences.setMpvPreloadNextEpisode,
+      ),
+      _cacheUsageTile(context, mpv: true),
+      CoveSettingsTile(
+        icon: Icons.delete_outline,
+        title: '清空 MPV 在线缓存',
+        onTap: () async {
+          try {
+            await MpvOnlineCache.clear();
+            if (context.mounted) showCoveFeedback(context, 'MPV 在线缓存已清空');
+          } on StateError {
+            if (context.mounted) showCoveFeedback(context, '请先关闭播放器或等待清理完成');
+          } on Object {
+            if (context.mounted) showCoveFeedback(context, '清理失败，请检查磁盘权限', severity: CoveFeedbackSeverity.error);
+          }
+        },
+      ),
+    ],
     CoveSettingsTile(
       icon: Icons.upload_file_outlined,
       title: context.l10n.text('导入 mpv.conf'),
@@ -2268,7 +2437,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     CoveSettingsSwitchTile(
       icon: Icons.hdr_on_outlined,
       title: context.l10n.text('杜比视界自动修正'),
-      subtitle: context.l10n.text('仅对已识别的 Dolby Vision 视频启用'),
+      subtitle: context.l10n.text('直放时默认软件修正，选择硬解回拷可请求硬件解码。P7 增强层合成尚未验证'),
       value: preferences.mpvDolbyVisionFixEnabled,
       onChanged: preferences.setMpvDolbyVisionFixEnabled,
     ),
@@ -2581,6 +2750,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   List<Widget> _exoPlayerTiles(BuildContext context) => [
+    _cacheUsageTile(context, mpv: false),
     CoveSettingsSwitchTile(
       icon: Icons.notifications_active_outlined,
       title: context.l10n.text('Media Session'),
@@ -2815,12 +2985,6 @@ class _SettingsTabState extends State<_SettingsTab> {
       title: '弹弹Play',
       subtitle: _dandanStatus,
       onTap: () => _openDanmuServices(context),
-    ),
-    CoveSettingsTile(
-      icon: Icons.phonelink_ring_outlined,
-      title: context.l10n.text('局域网遥控'),
-      subtitle: context.l10n.text('在同一网络中连接和控制播放器'),
-      onTap: () => _openDestination(context, _SettingsDestination.lanRemote),
     ),
   ];
 

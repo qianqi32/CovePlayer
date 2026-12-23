@@ -14,26 +14,32 @@ import 'core/storage/cove_storage_backend.dart';
 import 'core/storage/app_preferences.dart';
 import 'features/player/windows_external_mpv_session.dart';
 
+Future<void> _initializeGlass() async {
+  try {
+    await LiquidGlassWidgets.initialize();
+    coveCupertinoGlassShadersReady = true;
+  } on Object {
+    coveCupertinoGlassShadersReady = false;
+  }
+}
+
 void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      await DeviceCapabilities.initialize();
-      try {
-        await LiquidGlassWidgets.initialize();
-        coveCupertinoGlassShadersReady = true;
-      } on Object {
-        coveCupertinoGlassShadersReady = false;
-      }
       installCoveStorageBackend();
-      final appConfig = await CoveAppConfig.load();
+      final (appConfig, _, _, _) = await (
+        CoveAppConfig.load(),
+        DeviceCapabilities.initialize(),
+        _initializeGlass(),
+        WindowsExternalMpvSessionManager.shared.initialize(),
+      ).wait;
       CrashReporter.instance.configureSentryDsn(appConfig.sentryDsn);
       try {
         await CrashReporter.instance.initialize();
       } on Object {
         CrashReporter.instance.installGlobalHandlersNow();
       }
-      await WindowsExternalMpvSessionManager.shared.initialize();
       final preferences = AppPreferences(config: appConfig);
       try {
         await preferences.restore();

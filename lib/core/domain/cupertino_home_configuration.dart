@@ -207,7 +207,8 @@ class CupertinoHomeDataSourceConfiguration {
     final page = value['page'];
     final itemCount = value['itemCount'] ?? 20;
     if (provider == CupertinoHomeDataProvider.script &&
-        (value['widgetId'] is! String || value['functionName'] is! String ||
+        (value['widgetId'] is! String ||
+            value['functionName'] is! String ||
             value['parameters'] is! Map<String, dynamic>)) {
       return null;
     }
@@ -229,9 +230,15 @@ class CupertinoHomeDataSourceConfiguration {
     }
     return CupertinoHomeDataSourceConfiguration(
       provider: provider,
-      widgetId: provider == CupertinoHomeDataProvider.script ? value['widgetId'] : null,
-      functionName: provider == CupertinoHomeDataProvider.script ? value['functionName'] : null,
-      parameters: provider == CupertinoHomeDataProvider.script ? value['parameters'] : const {},
+      widgetId: provider == CupertinoHomeDataProvider.script
+          ? value['widgetId']
+          : null,
+      functionName: provider == CupertinoHomeDataProvider.script
+          ? value['functionName']
+          : null,
+      parameters: provider == CupertinoHomeDataProvider.script
+          ? value['parameters']
+          : const {},
       serverSource: serverSource,
       tmdbQuery: tmdbQuery,
       tmdbMediaType: tmdbMediaType,
@@ -508,7 +515,6 @@ class CupertinoHomePageConfiguration {
     }
     if (carouselEnabled is! bool ||
         rawComponents is! List ||
-        rawComponents.length > 24 ||
         icon == null ||
         (iconArtwork != null &&
             (iconArtwork is! String ||

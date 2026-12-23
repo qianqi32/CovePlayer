@@ -79,6 +79,8 @@ enum AppPageTransition {
 
 enum AppFontScale { small, standard, large, extraLarge }
 
+enum DetailTitleStyle { platform, logoOnly, textAndLogo, textOnly }
+
 enum PosterSize { small, standard, large }
 
 enum ListDensity { compact, standard, comfortable }
@@ -779,6 +781,8 @@ class PlaybackPreferences {
     this.exoLibassEnabled = true,
     this.backgroundPlaybackBehavior = BackgroundPlaybackBehavior.pause,
     this.mediaSessionEnabled = true,
+    this.mpvPreloadNextEpisode = false,
+    this.mpvStreamingCacheSize = StreamingCacheSize.off,
     this.exoPreloadNextEpisode = false,
     this.exoStreamingCacheSize = StreamingCacheSize.off,
     this.exoClearCacheAfterPlayback = false,
@@ -897,6 +901,8 @@ class PlaybackPreferences {
   final bool exoLibassEnabled;
   final BackgroundPlaybackBehavior backgroundPlaybackBehavior;
   final bool mediaSessionEnabled;
+  final bool mpvPreloadNextEpisode;
+  final StreamingCacheSize mpvStreamingCacheSize;
   final bool exoPreloadNextEpisode;
   final StreamingCacheSize exoStreamingCacheSize;
   final bool exoClearCacheAfterPlayback;

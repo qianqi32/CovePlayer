@@ -10,9 +10,7 @@ import 'cove_design.dart';
 import 'cove_cupertino_design.dart';
 import 'cove_fluent.dart';
 import 'cove_localizations.dart';
-import 'cove_tv_focus.dart';
-import 'device_layout.dart';
-import 'device_capabilities.dart';
+import 'cove_activation_shortcuts.dart';
 import 'cove_motion.dart';
 import '../ui/color.dart';
 import '../ui/cove_cupertino_switch.dart';
@@ -44,7 +42,7 @@ class CoveDesignSystemScope extends InheritedWidget {
   static CoveInterfaceStyle get _fallbackStyle =>
       switch (defaultTargetPlatform) {
         TargetPlatform.windows => CoveInterfaceStyle.fluent,
-        TargetPlatform.android when !DeviceCapabilities.isTelevision => CoveInterfaceStyle.cupertino,
+        TargetPlatform.android => CoveInterfaceStyle.cupertino,
         TargetPlatform.iOS => CoveInterfaceStyle.cupertino,
         _ => CoveInterfaceStyle.material3,
       };
@@ -66,7 +64,6 @@ class CoveButton extends material.StatelessWidget {
     this.tone = CoveButtonTone.filled,
     this.icon,
     this.padding,
-    this.autofocus = false,
   });
 
   final material.Widget child;
@@ -74,17 +71,17 @@ class CoveButton extends material.StatelessWidget {
   final CoveButtonTone tone;
   final material.Widget? icon;
   final material.EdgeInsetsGeometry? padding;
-  final bool autofocus;
+
+  material.Widget get content => icon == null
+      ? child
+      : material.Row(
+          mainAxisSize: material.MainAxisSize.min,
+          children: [icon!, const material.SizedBox(width: 8), child],
+        );
 
   @override
   material.Widget build(material.BuildContext context) {
-    final content = icon == null
-        ? child
-        : material.Row(
-            mainAxisSize: material.MainAxisSize.min,
-            children: [icon!, const material.SizedBox(width: 8), child],
-          );
-    final button = switch (CoveDesignSystemScope.of(context)) {
+    return switch (CoveDesignSystemScope.of(context)) {
       CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
         child: tone == CoveButtonTone.filled
             ? fluent.FilledButton(
@@ -106,23 +103,7 @@ class CoveButton extends material.StatelessWidget {
                 child: content,
               ),
       ),
-      CoveInterfaceStyle.cupertino =>
-        tone == CoveButtonTone.filled
-            ? CupertinoButton.filled(
-                padding: padding,
-                onPressed: onPressed,
-                child: content,
-              )
-            : CupertinoButton(
-                padding: padding,
-                foregroundColor:
-                    tone == CoveButtonTone.destructive &&
-                        CoveCupertinoLayout.usesAndroidStyle(context)
-                    ? material.Theme.of(context).colorScheme.coveDestructive
-                    : null,
-                onPressed: onPressed,
-                child: content,
-              ),
+      CoveInterfaceStyle.cupertino => _buildCupertinoButton(context, content),
       CoveInterfaceStyle.material3 => switch (tone) {
         CoveButtonTone.filled => material.FilledButton(
           style: padding == null
@@ -156,12 +137,76 @@ class CoveButton extends material.StatelessWidget {
         ),
       },
     };
-    return coveTvControl(
-      context,
-      child: button,
-      onActivate: onPressed,
-      autofocus: autofocus,
-      borderRadius: BorderRadius.circular(12),
+  }
+
+  material.Widget _buildCupertinoButton(
+    material.BuildContext context,
+    material.Widget content,
+  ) {
+    final scheme = material.Theme.of(context).colorScheme;
+    final dark = material.Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
+    final fill = CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    final (Color? background, Color disabledBg, Color foreground, FontWeight weight, double minHeight, material.EdgeInsetsGeometry defaultPadding, double pressedOpacity) =
+        switch (tone) {
+          CoveButtonTone.filled => (
+            scheme.onSurface,
+            scheme.onSurface.withValues(alpha: 0.14),
+            enabled ? scheme.surface : scheme.onSurface.withValues(alpha: 0.38),
+            FontWeight.w600,
+            42.0,
+            const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            0.72,
+          ),
+          CoveButtonTone.outlined => (
+            fill,
+            fill.withValues(alpha: 0.5),
+            enabled
+                ? scheme.onSurface
+                : scheme.onSurface.withValues(alpha: 0.38),
+            FontWeight.w500,
+            42.0,
+            const material.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            0.68,
+          ),
+          CoveButtonTone.destructive => (
+            scheme.coveDestructive.withValues(alpha: dark ? 0.22 : 0.12),
+            fill,
+            enabled
+                ? scheme.coveDestructive
+                : scheme.coveDestructive.withValues(alpha: 0.4),
+            FontWeight.w600,
+            42.0,
+            const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            0.68,
+          ),
+          CoveButtonTone.text => (
+            null,
+            material.Colors.transparent,
+            enabled
+                ? scheme.onSurface
+                : scheme.onSurface.withValues(alpha: 0.38),
+            FontWeight.w500,
+            38.0,
+            const material.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            0.6,
+          ),
+        };
+    return CupertinoButton(
+      minimumSize: Size(0, minHeight),
+      padding: padding ?? defaultPadding,
+      borderRadius: BorderRadius.circular(999),
+      color: background,
+      disabledColor: disabledBg,
+      pressedOpacity: pressedOpacity,
+      onPressed: onPressed,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: foreground, fontSize: 15, fontWeight: weight),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground, size: 18),
+          child: content,
+        ),
+      ),
     );
   }
 }
@@ -551,17 +596,15 @@ class CoveIconButton extends material.StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.tooltip,
-    this.autofocus = false,
   });
 
   final material.Widget icon;
   final VoidCallback? onPressed;
   final String? tooltip;
-  final bool autofocus;
 
   @override
   material.Widget build(material.BuildContext context) {
-    final button = switch (CoveDesignSystemScope.of(context)) {
+    return switch (CoveDesignSystemScope.of(context)) {
       CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
         child: tooltip == null
             ? material.SizedBox.square(
@@ -587,13 +630,6 @@ class CoveIconButton extends material.StatelessWidget {
         icon: icon,
       ),
     };
-    return coveTvControl(
-      context,
-      child: button,
-      onActivate: onPressed,
-      autofocus: autofocus,
-      borderRadius: BorderRadius.circular(20),
-    );
   }
 }
 
@@ -635,7 +671,6 @@ class CoveMenuButton extends material.StatefulWidget {
     this.minimumWidth = 208,
     this.maximumHeight,
     this.onOpenChanged,
-    this.focusTrigger = true,
     this.cupertinoPressToOpen = false,
   });
 
@@ -644,7 +679,6 @@ class CoveMenuButton extends material.StatefulWidget {
   final double minimumWidth;
   final double? maximumHeight;
   final ValueChanged<bool>? onOpenChanged;
-  final bool focusTrigger;
   final bool cupertinoPressToOpen;
 
   @override
@@ -704,15 +738,6 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
   }
 
   material.Widget _material(BuildContext context) {
-    final selectedIndex = widget.actions.indexWhere(
-      (action) => action.selected && action.onPressed != null,
-    );
-    final firstEnabledIndex = widget.actions.indexWhere(
-      (action) => action.onPressed != null,
-    );
-    final autofocusIndex = selectedIndex >= 0
-        ? selectedIndex
-        : firstEnabledIndex;
     final menuChildren = <material.Widget>[];
     for (var index = 0; index < widget.actions.length; index++) {
       final action = widget.actions[index];
@@ -720,22 +745,16 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
         menuChildren.add(const material.Divider(height: 9));
       }
       menuChildren.add(
-        coveTvControl(
-          context,
-          onActivate: action.onPressed == null ? null : () => _invoke(action),
-          autofocus: index == autofocusIndex,
-          borderRadius: BorderRadius.circular(12),
-          child: material.MenuItemButton(
-            key: action.key,
-            onPressed: action.onPressed == null ? null : () => _invoke(action),
-            leadingIcon: action.icon == null
-                ? null
-                : material.Icon(action.icon),
-            trailingIcon: action.selected
-                ? const material.Icon(material.Icons.check_rounded)
-                : null,
-            child: material.Text(action.label),
-          ),
+        material.MenuItemButton(
+          key: action.key,
+          onPressed: action.onPressed == null ? null : () => _invoke(action),
+          leadingIcon: action.icon == null
+              ? null
+              : material.Icon(action.icon),
+          trailingIcon: action.selected
+              ? const material.Icon(material.Icons.check_rounded)
+              : null,
+          child: material.Text(action.label),
         ),
       );
     }
@@ -753,14 +772,7 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
           }
         }
 
-        final trigger = widget.builder(context, toggle, controller.isOpen);
-        if (!widget.focusTrigger) return trigger;
-        return coveTvControl(
-          context,
-          onActivate: () => toggle(),
-          borderRadius: BorderRadius.circular(20),
-          child: trigger,
-        );
+        return widget.builder(context, toggle, controller.isOpen);
       },
     );
   }
@@ -995,87 +1007,6 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
   @override
   material.Widget build(material.BuildContext context) {
     final style = CoveDesignSystemScope.of(context);
-    if (DeviceLayout.isTv(context) && (style == CoveInterfaceStyle.material3)) {
-      final scheme = material.Theme.of(context).colorScheme;
-      return material.FocusTraversalGroup(
-        policy: material.WidgetOrderTraversalPolicy(),
-        child: material.Row(
-          mainAxisSize: expanded
-              ? material.MainAxisSize.max
-              : material.MainAxisSize.min,
-          children: [
-            for (var index = 0; index < items.length; index++)
-              if (expanded)
-                material.Expanded(
-                  child: coveTvControl(
-                    context,
-                    onActivate: onChanged == null
-                        ? null
-                        : () => onChanged!(items[index].value),
-                    autofocus: items[index].value == value,
-                    borderRadius: BorderRadius.circular(10),
-                    child: material.TextButton(
-                      style: material.TextButton.styleFrom(
-                        minimumSize: const material.Size(0, 44),
-                        padding: const material.EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        tapTargetSize:
-                            material.MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: items[index].value == value
-                            ? scheme.onSecondaryContainer
-                            : scheme.onSurfaceVariant,
-                        backgroundColor: items[index].value == value
-                            ? scheme.secondaryContainer
-                            : material.Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: onChanged == null
-                          ? null
-                          : () => onChanged!(items[index].value),
-                      child: _label(items[index]),
-                    ),
-                  ),
-                )
-              else
-                coveTvControl(
-                  context,
-                  onActivate: onChanged == null
-                      ? null
-                      : () => onChanged!(items[index].value),
-                  autofocus: items[index].value == value,
-                  borderRadius: BorderRadius.circular(10),
-                  child: material.TextButton(
-                    style: material.TextButton.styleFrom(
-                      minimumSize: const material.Size(0, 44),
-                      padding: const material.EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      tapTargetSize: material.MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: items[index].value == value
-                          ? scheme.onSecondaryContainer
-                          : scheme.onSurfaceVariant,
-                      backgroundColor: items[index].value == value
-                          ? scheme.secondaryContainer
-                          : material.Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: onChanged == null
-                        ? null
-                        : () => onChanged!(items[index].value),
-                    child: _label(items[index]),
-                  ),
-                ),
-          ],
-        ),
-      );
-    }
     return switch (style) {
       CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
         child: material.Wrap(
@@ -1333,15 +1264,10 @@ class CoveSelectionChip extends material.StatelessWidget {
             ),
           ),
         ),
-        CoveInterfaceStyle.material3 => coveTvControl(
-          context,
-          onActivate: onPressed,
-          borderRadius: BorderRadius.circular(20),
-          child: material.ChoiceChip(
-            label: material.Text(label),
-            selected: selected,
-            onSelected: onPressed == null ? null : (_) => onPressed!(),
-          ),
+        CoveInterfaceStyle.material3 => material.ChoiceChip(
+          label: material.Text(label),
+          selected: selected,
+          onSelected: onPressed == null ? null : (_) => onPressed!(),
         ),
       };
 }
@@ -1383,15 +1309,10 @@ class CoveActionChip extends material.StatelessWidget {
           onPressed: onPressed,
           child: _content(),
         ),
-        CoveInterfaceStyle.material3 => coveTvControl(
-          context,
-          onActivate: onPressed,
-          borderRadius: BorderRadius.circular(20),
-          child: material.ActionChip(
-            avatar: icon,
-            label: material.Text(label),
-            onPressed: onPressed,
-          ),
+        CoveInterfaceStyle.material3 => material.ActionChip(
+          avatar: icon,
+          label: material.Text(label),
+          onPressed: onPressed,
         ),
       };
 }

@@ -40,6 +40,7 @@ class SmbMediaSource
     'avi',
     'flv',
     'm4v',
+    'iso',
     'mkv',
     'mov',
     'mp4',

@@ -679,6 +679,7 @@ class TmdbMediaDetail {
     required this.homepage,
     required this.imdbId,
     required this.isMovie,
+    this.logoPath,
     this.cast = const [],
     this.artwork = const [],
     this.recommendations = const [],
@@ -688,6 +689,7 @@ class TmdbMediaDetail {
     this.originalLanguage,
   });
 
+  final String? logoPath;
   final int id;
   final String title;
   final String? originalTitle;
@@ -718,6 +720,13 @@ class TmdbMediaDetail {
     final externalIds = json['external_ids'];
     final credits = json['credits'] as Map?;
     final images = json['images'] as Map?;
+    final logos = (images?['logos'] as List? ?? const []).whereType<Map>();
+    final logoPath = [
+      for (final language in ['zh', 'en', null])
+        for (final logo in logos)
+          if (logo['iso_639_1'] == language && logo['file_path'] is String)
+            logo['file_path'] as String,
+    ].where((path) => path.isNotEmpty).firstOrNull;
     final recommended = json['recommendations'] as Map?;
     final videoData = json['videos'] as Map?;
     final ids = externalIds is Map ? externalIds : const <String, dynamic>{};
@@ -728,6 +737,7 @@ class TmdbMediaDetail {
               ? (json['episode_run_time'] as List).first
               : null);
     return TmdbMediaDetail(
+      logoPath: logoPath,
       id: (json['id'] as num?)?.toInt() ?? 0,
       title: (isMovie ? json['title'] : json['name']) as String? ?? '',
       originalTitle:

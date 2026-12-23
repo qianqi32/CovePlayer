@@ -689,19 +689,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     padding: const EdgeInsets.only(bottom: 10),
     child: Row(
       children: [
-        if (CoveCupertinoLayout.usesAndroidStyle(context))
-          Expanded(
-            child: Text(
-              context.l10n.text('观看'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: CoveCupertinoTypography.rootTitle(context),
-            ),
-          ),
-        Flexible(
-          fit: CoveCupertinoLayout.usesAndroidStyle(context)
-              ? FlexFit.loose
-              : FlexFit.tight,
+        Expanded(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
@@ -1368,13 +1356,13 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final server in failedServers) _mergedSourceFailureStatus(server),
         for (var i = 0; i < entries.length; i++)
           _landscapeRow(
             entries[i].server,
             entries[i].item,
             featured: i == 0 && CoveCupertinoLayout.usesAndroidStyle(context),
           ),
-        for (final server in failedServers) _mergedSourceFailureStatus(server),
         if (loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
@@ -1387,20 +1375,32 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }
 
   Widget _cachedSourceFailure(Server server) => CoveCupertinoStatus(
-    message: '${server.displayName}刷新失败，显示上次结果',
+    message: '${server.displayName} 刷新失败，显示上次结果',
     onRetry: () => _retrySource(server),
   );
 
   Widget _mergedSourceFailureStatus(Server server) {
     final key = _sourceKey(_CupertinoWatchingSection.continueWatching, server);
-    return CoveCupertinoStatus(
-      message: _cachedItems.containsKey(key)
-          ? '${server.displayName}加载失败，显示上次结果'
-          : '${server.displayName}加载失败',
-      onRetry: () => _startSourceLoad(
-        _CupertinoWatchingSection.continueWatching,
-        server,
-      ),
+    final message = _cachedItems.containsKey(key)
+        ? context.l10n.text('加载失败，显示上次结果')
+        : context.l10n.text('加载失败');
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '${server.displayName} $message',
+            style: CoveCupertinoTypography.metadata(context),
+          ),
+        ),
+        cupertino.CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          onPressed: () => _startSourceLoad(
+            _CupertinoWatchingSection.continueWatching,
+            server,
+          ),
+          child: Text(context.l10n.text('重试')),
+        ),
+      ],
     );
   }
 
@@ -1446,7 +1446,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
           ),
           if (_failedSources.contains(key))
             Semantics(
-              label: '${server.displayName}加载失败，重试',
+              label: '${server.displayName} 加载失败，重试',
               button: true,
               child: cupertino.CupertinoButton(
                 minimumSize: const Size.square(44),
@@ -2138,53 +2138,45 @@ class _WatchingLandscapeRow extends StatelessWidget {
             borderRadius: BorderRadius.zero,
           ),
           if (showPosition) ...[
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 38,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0xAA000000)],
-                  ),
-                ),
-              ),
-            ),
             PositionedDirectional(
               end: 8,
               bottom: hasDuration ? 13 : 7,
               child: Semantics(
                 label: '上次播放位置 $position',
                 child: ExcludeSemantics(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        cupertino.CupertinoIcons.play_fill,
-                        size: 10,
-                        color: cupertino.CupertinoColors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        position,
-                        style: CoveCupertinoLayout.usesAndroidStyle(context)
-                            ? CoveTextStyle.caption2
-                                  .of(context, emphasized: true)
-                                  .copyWith(
-                                    color: cupertino.CupertinoColors.white,
-                                    height: 1,
-                                  )
-                            : const TextStyle(
-                                color: cupertino.CupertinoColors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                height: 1,
-                              ),
-                      ),
-                    ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0x88000000),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          cupertino.CupertinoIcons.play_fill,
+                          size: 10,
+                          color: cupertino.CupertinoColors.white,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          position,
+                          style: CoveCupertinoLayout.usesAndroidStyle(context)
+                              ? CoveTextStyle.caption2
+                                    .of(context, emphasized: true)
+                                    .copyWith(
+                                      color: cupertino.CupertinoColors.white,
+                                      height: 1,
+                                    )
+                              : const TextStyle(
+                                  color: cupertino.CupertinoColors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -474,6 +474,7 @@ class DanmuApiClient {
             fontSize: comment.fontSize,
             count: comment.count,
             gradient: comment.gradient,
+            strokeGradient: comment.strokeGradient,
             extra: comment.extra,
           ),
         )
@@ -583,7 +584,7 @@ class DanmuApiClient {
     final colorValue = int.tryParse(
       fields.length > 2 ? fields[2].trim() : '${json['color'] ?? ''}',
     );
-    final gradient = _gradientFromJson(json['danmux']);
+    final extension = json['danmux'];
     return DanmakuComment(
       start: Duration(microseconds: (startSeconds * 1000000).round()),
       text: text.trim(),
@@ -596,16 +597,19 @@ class DanmuApiClient {
       color: colorValue == null || colorValue < 0 || colorValue > 0xFFFFFF
           ? Colors.white
           : Color(0xFF000000 | colorValue),
-      gradient: gradient,
+      gradient: _gradientFromJson(extension, 'fill'),
+      strokeGradient: _gradientFromJson(extension, 'stroke'),
     );
   }
 
-  DanmakuLinearGradient? _gradientFromJson(Object? value) {
-    if (value is! Map || value['effects'] is! List) return null;
+  DanmakuLinearGradient? _gradientFromJson(Object? value, String target) {
+    if (value is! Map || value['extensionVersion'] != 1 || value['effects'] is! List) {
+      return null;
+    }
     for (final rawEffect in value['effects'] as List) {
       if (rawEffect is! Map ||
           rawEffect['type'] != 'gradient' ||
-          rawEffect['target'] != 'fill') {
+          rawEffect['target'] != target) {
         continue;
       }
       final source = rawEffect['source'];

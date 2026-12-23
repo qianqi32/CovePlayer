@@ -112,6 +112,7 @@ class Media3Video extends StatefulWidget {
     required Map<String, String> headers,
     required String cacheScopeKey,
     required int maximumBytes,
+    Duration startPosition = Duration.zero,
     required bool ignoreInvalidCertificates,
   }) async {
     return await control.invokeMethod<String>('preload', {
@@ -122,6 +123,7 @@ class Media3Video extends StatefulWidget {
       'headers': headers,
       'cacheScopeKey': cacheScopeKey,
       'maximumBytes': maximumBytes,
+      'startPositionMs': startPosition.inMilliseconds,
       'ignoreInvalidCertificates': ignoreInvalidCertificates,
       'mediaProxyRoute': CoveNetworkSecurity.routeFor(
         CoveNetworkService.mediaServer,

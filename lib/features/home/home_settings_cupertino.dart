@@ -52,16 +52,38 @@ extension _CupertinoSettings on _SettingsTabState {
       }),
     });
 
-    Widget searchEntry() => CoveCupertinoGlassIconButton(
-      label: context.l10n.text('搜索设置'),
-      icon: CupertinoIcons.search,
-      onPressed: () => _showSettingsSearch(context),
+    final query = _cupertinoSearch.text.trim().toLowerCase();
+    final search = CupertinoSearchTextField(
+      controller: _cupertinoSearch,
+      placeholder: context.l10n.text('搜索设置'),
     );
-
+    if (query.isNotEmpty) {
+      final matches = _matchingSettings(context, query);
+      return CoveCupertinoPage(
+        title: '设置',
+        children: [
+          search,
+          if (matches.isEmpty)
+            const CoveCupertinoStatus(message: '没有匹配的设置项'),
+          for (final setting in matches)
+            CoveSettingsTile(
+              key: ValueKey('settings-search-${setting.id}'),
+              icon: _settingsDestinationIcon(setting.destination),
+              title: context.l10n.text(setting.title),
+              subtitle: _cupertinoSearchPath(context.l10n, setting),
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                _openSearchResult(context, setting);
+              },
+            ),
+        ],
+      );
+    }
     return CoveCupertinoPage(
       title: '设置',
-      trailing: searchEntry(),
       children: [
+        search,
+        const SizedBox(height: 16),
         AppleSettingsSection(
           title: context.l10n.text('常规设置'),
           children: [
@@ -73,19 +95,13 @@ extension _CupertinoSettings on _SettingsTabState {
               subtitle: themeSummary(),
               showValueOnPhone: true,
             ),
-            Builder(
-              builder: (anchorContext) => destination(
-                '语言',
-                CupertinoIcons.globe,
-                CupertinoColors.systemBlue,
-                () => _selectCupertinoLanguage(context, anchorContext),
-                subtitle: context.l10n.localeLabel(
-                  preferences.appLocalePreference,
-                ),
-                isDirectSelection: true,
-                onDirectSelection: (valueContext) =>
-                    _selectCupertinoLanguage(context, valueContext),
-              ),
+            destination(
+              '语言',
+              CupertinoIcons.globe,
+              CupertinoColors.systemBlue,
+              () => _selectCupertinoLanguage(context),
+              subtitle: context.l10n.localeLabel(preferences.appLocalePreference),
+              showValueOnPhone: true,
             ),
             destination(
               '通用',
@@ -264,7 +280,6 @@ extension _CupertinoSettings on _SettingsTabState {
 
   Future<void> _selectCupertinoLanguage(
     BuildContext context,
-    BuildContext anchorContext,
   ) async {
     final selected = await showCoveCupertinoPicker<AppLocalePreference>(
       context,
@@ -274,7 +289,6 @@ extension _CupertinoSettings on _SettingsTabState {
           value: context.l10n.localeLabel(value),
       },
       selected: preferences.appLocalePreference,
-      anchorContext: anchorContext,
     );
     if (selected != null) await preferences.setAppLocalePreference(selected);
   }
@@ -321,19 +335,6 @@ extension _CupertinoSettings on _SettingsTabState {
                     _proxyServiceLabel(service),
                 },
               ),
-            ),
-            CoveSettingsSection(
-              title: pageContext.l10n.text('局域网'),
-              children: [
-                CoveSettingsTile(
-                  icon: Icons.phonelink_ring_outlined,
-                  title: pageContext.l10n.text('局域网遥控'),
-                  onTap: () => _openDestination(
-                    pageContext,
-                    _SettingsDestination.lanRemote,
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -597,6 +598,7 @@ extension _CupertinoSettings on _SettingsTabState {
       sections: (pageContext) {
         const selectionTitles = {
           '记住字幕', '默认字幕语言', '默认次字幕语言', '自动字幕简繁转换',
+          'OpenSubtitles', '射手网字幕',
         };
         final rows = _cupertinoTrailingValues(
           pageContext,

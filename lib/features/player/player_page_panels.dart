@@ -1,5 +1,106 @@
 part of 'player_page.dart';
 
+class _PlayerRetryCard extends StatelessWidget {
+  const _PlayerRetryCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const [
+          BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xCC1C1C1E),
+              borderRadius: radius,
+              border: Border.all(color: Colors.white.withValues(alpha: .12), width: .8),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerGlassPillButton extends StatelessWidget {
+  const _PlayerGlassPillButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.primary = false,
+    this.expanded = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool primary;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = primary
+        ? Colors.white
+        : Colors.white.withValues(alpha: 0.14);
+    final foreground = primary ? const Color(0xFF111113) : Colors.white;
+    return CupertinoButton(
+      minimumSize: const Size(0, 38),
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(999),
+      pressedOpacity: 0.72,
+      onPressed: onPressed,
+      child: Container(
+        constraints: expanded ? const BoxConstraints(minHeight: 42) : null,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(999),
+          border: primary
+              ? null
+              : Border.all(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  width: 0.8,
+                ),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: icon == null ? 18 : 14,
+            vertical: 8,
+          ),
+          child: Row(
+            mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 17, color: foreground),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 13.5,
+                  fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _UnlockControlsButton extends StatelessWidget {
   const _UnlockControlsButton({required this.visible, required this.onUnlock});
 
@@ -37,10 +138,10 @@ class _UnlockControlsButton extends StatelessWidget {
             );
           }
           return Center(
-            child: CoveButton(
+            child: _PlayerGlassPillButton(
+              icon: Icons.lock_open_rounded,
+              label: context.l10n.text('解锁控制'),
               onPressed: onUnlock,
-              icon: const Icon(Icons.lock_open),
-              child: Text(context.l10n.text('解锁控制')),
             ),
           );
         },
@@ -75,11 +176,24 @@ class _NextEpisodeOverlay extends StatelessWidget {
           right: 20,
           bottom: _bottomClearance,
         ),
-        child: Material(
-          color: const Color(0xE6202124),
-          borderRadius: BorderRadius.circular(8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xCC1C1C1E),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.12),
+              width: 0.8,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 24,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,23 +204,25 @@ class _NextEpisodeOverlay extends StatelessWidget {
                       : text.format('即将播放下一集 {seconds}', {'seconds': seconds}),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (onCancel != null)
-                      CoveButton(
+                    if (onCancel != null) ...[
+                      _PlayerGlassPillButton(
+                        label: text.text('取消'),
                         onPressed: onCancel,
-                        tone: CoveButtonTone.text,
-                        child: Text(text.text('取消')),
                       ),
-                    const SizedBox(width: 8),
-                    CoveButton(
+                      const SizedBox(width: 8),
+                    ],
+                    _PlayerGlassPillButton(
+                      label: text.text('播放下一集'),
+                      primary: true,
                       onPressed: onPlayNow,
-                      child: Text(text.text('播放下一集')),
                     ),
                   ],
                 ),
@@ -242,7 +358,6 @@ class _SleepTimerSheetState extends State<_SleepTimerSheet> {
               Expanded(
                 child: CoveTextField(
                   controller: _minutesController,
-                  autofocus: false,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.done,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -300,7 +415,6 @@ class _PlayerQueuePanel extends StatelessWidget {
           label: '${index + 1}. ${items[index].title}',
           detail: items[index].seriesName,
           selected: index == selectedIndex,
-          autofocus: index == selectedIndex && DeviceLayout.isTv(context),
           onTap: () => _popPlayerPanel(context, index),
         ),
     ],
@@ -918,8 +1032,7 @@ class _PlayerTimelinePanelState extends State<PlayerTimelinePanel> {
   Widget build(BuildContext context) {
     final text = context.l10n;
     final androidTouch =
-        defaultTargetPlatform == TargetPlatform.android &&
-        !DeviceLayout.isTv(context);
+        defaultTargetPlatform == TargetPlatform.android;
     final entries = _visibleEntries;
     final position = widget.currentPosition();
     final subtitle = text.format('{chapters} 个章节，{entries} 个条目', {
@@ -1075,8 +1188,7 @@ class _PlayerTimelineSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = CoveDesignSystemScope.of(context);
     final darkPanel =
-        defaultTargetPlatform == TargetPlatform.android &&
-            !DeviceLayout.isTv(context) ||
+        defaultTargetPlatform == TargetPlatform.android ||
         style == CoveInterfaceStyle.material3;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
@@ -1119,8 +1231,7 @@ class _PlayerTimelineListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = CoveDesignSystemScope.of(context);
     final darkPanel =
-        defaultTargetPlatform == TargetPlatform.android &&
-            !DeviceLayout.isTv(context) ||
+        defaultTargetPlatform == TargetPlatform.android ||
         style == CoveInterfaceStyle.material3;
     final foreground = darkPanel
         ? Colors.white

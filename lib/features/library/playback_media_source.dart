@@ -24,6 +24,7 @@ class PlaybackMediaSource {
     this.videoLevel,
     this.videoRange,
     this.videoRangeType,
+    this.dolbyVisionDetails,
     this.videoAspectRatio,
     this.videoIsInterlaced,
     this.videoColorSpace,
@@ -104,6 +105,7 @@ class PlaybackMediaSource {
       videoProfile: _firstText([json['VideoProfile'], videoStream?['Profile']]),
       videoLevel: _number(videoStream?['Level']),
       videoRange: _firstText([json['VideoRange'], videoStream?['VideoRange']]),
+      dolbyVisionDetails: describeDolbyVision(videoStream ?? const {}),
       videoRangeType: _firstText([
         videoStream?['VideoDoViTitle'],
         videoStream?['VideoRangeType'],
@@ -166,6 +168,26 @@ class PlaybackMediaSource {
   final double? videoLevel;
   final String? videoRange;
   final String? videoRangeType;
+  final String? dolbyVisionDetails;
+
+  static String? describeDolbyVision(Map<String, dynamic> stream) {
+    final profile = _integer(stream['DvProfile']);
+    final compatibility = _integer(stream['DvBlSignalCompatibilityId']);
+    final parts = <String>[];
+    if (profile != null && profile > 0 && profile <= 15) {
+      parts.add('P$profile');
+    }
+    if (compatibility != null && compatibility >= 0 && compatibility < 16) {
+      parts.add('BL-ID $compatibility');
+    }
+    for (final layer in const ['Bl', 'El', 'Rpu']) {
+      final flag = stream['Dv${layer}PresentFlag'];
+      if (flag == true || flag == 1) parts.add('${layer.toUpperCase()}+');
+      if (flag == false || flag == 0) parts.add('${layer.toUpperCase()}-');
+    }
+    return parts.isEmpty ? null : parts.join(' ');
+  }
+
   List<String> get specificationLabels {
     final pixels = height ?? 0;
     final columns = width ?? 0;
@@ -177,7 +199,7 @@ class PlaybackMediaSource {
       else if (columns >= 3840 || pixels >= 2160) '4K'
       else if (columns >= 1920 || pixels >= 1080) '1080P'
       else if (pixels > 0) '${pixels}P',
-      if (range.contains('dolby') || range.contains('dovi') || range.startsWith('dv')) 'Dolby Vision'
+      if (dolbyVisionDetails?.startsWith('P') == true || range.contains('dolby') || range.contains('dovi') || range.startsWith('dv')) 'Dolby Vision'
       else if (range.contains('hlg') || range.contains('arib-std-b67')) 'HLG'
       else if (range.contains('hdr10+')) 'HDR10+'
       else if (range.contains('hdr') || range.contains('smpte2084')) 'HDR'

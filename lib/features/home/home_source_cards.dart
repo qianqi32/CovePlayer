@@ -423,7 +423,6 @@ class _ResourceServerCardState extends State<_ResourceServerCard> {
       final summary = _summary.data;
       final scheme = Theme.of(context).colorScheme;
       return CoveMenuButton(
-        focusTrigger: false,
         actions: _serverMenuActions(context, widget.server, widget.onAction),
         minimumWidth: 220,
         builder: (context, openMenu, isOpen) {
@@ -476,12 +475,7 @@ class _ResourceServerCardState extends State<_ResourceServerCard> {
               ),
             ),
           );
-          return coveTvControl(
-            context,
-            onActivate: widget.onTap,
-            borderRadius: CoveDesign.contentSurfaceBorderRadius,
-            child: card,
-          );
+          return card;
         },
       );
     },

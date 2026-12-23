@@ -629,8 +629,11 @@ class _CupertinoOtherPlaybackSourceTile extends StatelessWidget {
     final selectedColor = cupertino.CupertinoColors.systemGreen.resolveFrom(
       context,
     );
-    const bestColor = Color(0xFFCA8A04);
-    const bestBackgroundColor = Color(0xFFFEF3C7);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bestColor = dark ? const Color(0xFFFDE68A) : const Color(0xFF854D0E);
+    final bestBackgroundColor = dark
+        ? const Color(0xFF493411)
+        : const Color(0xFFFEF3C7);
     final bitrateLabel = _bitrateLabel(source?.bitrate);
     final sizeLabel = source?.sizeBytes == null
         ? null

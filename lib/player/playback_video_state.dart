@@ -49,6 +49,9 @@ class PlaybackVideoSnapshot {
     this.videoHeight,
     this.videoFrameRate,
     this.videoDecoder,
+    this.renderPath,
+    this.dvProfile,
+    this.enhancementStatus,
     this.audioDecoder,
     this.audioSampleRate,
     this.audioChannels,
@@ -67,6 +70,9 @@ class PlaybackVideoSnapshot {
   final int? videoHeight;
   final double? videoFrameRate;
   final String? videoDecoder;
+  final String? renderPath;
+  final int? dvProfile;
+  final String? enhancementStatus;
   final String? audioDecoder;
   final int? audioSampleRate;
   final int? audioChannels;

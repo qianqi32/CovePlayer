@@ -399,7 +399,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     }
     final playback = _playbackRuns.snapshot();
     final confirmed = await showCoveDialog<bool>(
-      context,
+      _playerModalContext,
       interfaceStyle: _playerModalStyle(context),
       builder: (dialogContext) => CoveDialog(
         title: Text(dialogContext.l10n.text('清除本季弹幕偏移？')),
@@ -963,7 +963,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
   ) => showCoveAdaptiveSheet<
     ({DanmuApiEndpoint endpoint, DanmuApiMatchCandidate candidate})
   >(
-    context,
+    _playerModalContext,
     interfaceStyle: _playerModalStyle(context),
     builder: (sheetContext) => _PlayerOverlayPanel(
       title: context.l10n.text('选择弹幕'),
@@ -990,7 +990,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     List<DanmuApiMatchCandidate> candidates, {
     bool explicitConfirmation = false,
   }) => showCoveAdaptiveSheet<DanmuApiMatchCandidate>(
-    context,
+    _playerModalContext,
     interfaceStyle: _playerModalStyle(context),
     builder: (sheetContext) => _PlayerOverlayPanel(
       title: context.l10n.text('选择弹幕'),
@@ -1178,7 +1178,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     final chosen = await showCoveAdaptiveSheet<
       ({DanmuApiEndpoint endpoint, DanmuApiMatchCandidate candidate})
     >(
-      context,
+      _playerModalContext,
       interfaceStyle: _playerModalStyle(context),
       builder: (sheetContext) => _ManualDanmakuSearchSheet(
         endpoints: endpoints,

@@ -1,5 +1,41 @@
 part of 'player_page.dart';
 
+String _playerEngineDisplayName(String engine) => switch (engine) {
+  'Media3' || 'Android Media3' => 'Exo',
+  _ => engine,
+};
+
+String? _summaryResolution(int width, int height) {
+  if (width >= 7600 || height >= 4200) return '8K';
+  if (width >= 3800 || height >= 2100) return '4K';
+  if (width >= 2500 || height >= 1400) return '2K';
+  if (width >= 1900 || height >= 1040) return '1080P';
+  if (width >= 1260 || height >= 700) return '720P';
+  return height > 0 ? '${height}P' : null;
+}
+
+final _summaryCodecToken = RegExp(
+  r'^(?:video/)?(?:x-)?(?:vnd[.]on2[.])?(h[.]26[45]|vc-1|ms-wvc1|mpeg-[24]|[a-z][a-z0-9]*)',
+);
+
+String? _summaryVideoCodec(String? value) {
+  if (value == null) return null;
+  final token = _summaryCodecToken.firstMatch(value.trim().toLowerCase())?[1];
+  return switch (token) {
+    'avc' || 'avc1' || 'avc3' || 'h264' || 'h.264' || 'x264' ||
+    'dvav' || 'dva1' => 'H.264',
+    'hevc' || 'hev1' || 'hvc1' || 'h265' || 'h.265' || 'x265' ||
+    'dvhe' || 'dvh1' => 'HEVC',
+    'av01' || 'av1' => 'AV1',
+    'vp09' || 'vp9' => 'VP9',
+    'mpeg2' || 'mpeg-2' || 'mpeg2video' || 'mp2v' => 'MPEG2',
+    'mpeg4' || 'mpeg-4' || 'mp4v' || 'xvid' || 'divx' => 'MPEG4',
+    'vc1' || 'vc-1' || 'wvc1' || 'ms-wvc1' => 'VC-1',
+    null || 'unknown' || 'video' => null,
+    _ => token.length <= 12 ? token.toUpperCase() : null,
+  };
+}
+
 class _PlayerControlLayer extends StatelessWidget {
   const _PlayerControlLayer({
     required this.visible,
@@ -187,9 +223,6 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onSelectSecondarySubtitle,
     required this.onFocusChange,
     required this.onPanelVisibilityChanged,
-    required this.isTv,
-    required this.onTvTimelineKey,
-    required this.onTvTimelineFocusChange,
     this.windowsSideDrawerOpen = false,
     this.onToggleWindowsSideDrawer,
     this.onOpenWindowsQueueDrawer,
@@ -381,9 +414,6 @@ class _PlayerControlLayer extends StatelessWidget {
   final ValueChanged<_Track?> onSelectSecondarySubtitle;
   final ValueChanged<bool> onFocusChange;
   final ValueChanged<bool> onPanelVisibilityChanged;
-  final bool isTv;
-  final KeyEventResult Function(FocusNode, KeyEvent) onTvTimelineKey;
-  final ValueChanged<bool> onTvTimelineFocusChange;
   final bool windowsSideDrawerOpen;
   final VoidCallback? onToggleWindowsSideDrawer;
   final VoidCallback? onOpenWindowsQueueDrawer;
@@ -417,8 +447,7 @@ class _PlayerControlLayer extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final touchLayout =
-                      defaultTargetPlatform == TargetPlatform.android &&
-                      !DeviceLayout.isTv(context);
+                      defaultTargetPlatform == TargetPlatform.android;
                   final wide = !touchLayout && constraints.maxWidth >= 1120;
                   final compact = touchLayout || constraints.maxWidth < 720;
                   final showTouchSideRails =
@@ -431,7 +460,7 @@ class _PlayerControlLayer extends StatelessWidget {
                   final cupertinoReferenceTouch =
                       referenceTouch && cupertinoTouch;
                   final item = currentItem;
-                  final technicalSummary = _technicalSummaryText();
+                  final technicalSummary = _technicalSummaryText(text);
                   final roomy = constraints.maxWidth >= 1240;
                   final stacked = constraints.maxWidth < 760;
                   // PP1:非触控布局的状态徽章分档——中宽度(≥720 且非 wide)
@@ -865,21 +894,6 @@ class _PlayerControlLayer extends StatelessWidget {
                                   technicalSummary: technicalSummary,
                                 )
                               else ...[
-                                if (referenceTouch &&
-                                    item?.seriesName?.trim().isNotEmpty == true)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      item!.seriesName!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: Text(
@@ -1111,24 +1125,11 @@ class _PlayerControlLayer extends StatelessWidget {
     required MediaItem? item,
     required String technicalSummary,
   }) {
-    final seriesName = item?.seriesName?.trim();
     const shadow = [Shadow(color: Colors.black87, blurRadius: 6)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (seriesName != null && seriesName.isNotEmpty) ...[
-          Text(
-            seriesName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveTextStyle.caption1.of(context).copyWith(
-              color: Colors.white70,
-              shadows: shadow,
-            ),
-          ),
-          const SizedBox(height: 2),
-        ],
         Text(
           _touchMediaTitle(item),
           maxLines: 1,
@@ -1620,30 +1621,32 @@ class _PlayerControlLayer extends StatelessWidget {
     return prefix.isEmpty ? item.name : '$prefix ${item.name}';
   }
 
-  /// PP1 常驻状态徽章:引擎 + 容器 + 码率 + 帧率。
-  /// 只拼接有真实数据源的项(快照/媒体源缺哪项就少哪项),绝不编造。
-  String _technicalSummaryText() {
+  String _technicalSummaryText(CoveLocalizations text) {
     if (!preferences.playerUiPreferences.playerBadges) return '';
-    final source = mediaSources
-        .where((entry) => entry.id == selectedMediaSourceId)
-        .firstOrNull;
-    final frameRate = inspectorSnapshot.videoFrameRate;
-    final bitrate = source?.bitrate ?? inspectorSnapshot.videoBitrate;
+    final snapshot = inspectorSnapshot;
+    final transcoding = snapshot.playMethod == 'Transcode';
+    final source = transcoding
+        ? null
+        : mediaSources
+              .where((entry) => entry.id == selectedMediaSourceId)
+              .firstOrNull;
+    final width = (snapshot.videoWidth ?? 0) > 0
+        ? snapshot.videoWidth!
+        : source?.width ?? 0;
+    final height = (snapshot.videoHeight ?? 0) > 0
+        ? snapshot.videoHeight!
+        : source?.height ?? 0;
+    final range = _playerDynamicRangeBadgeLabel(snapshot.videoHdrFormat) ??
+        _playerDynamicRangeBadgeLabel(source?.videoRangeType) ??
+        _playerDynamicRangeBadgeLabel(source?.videoRange);
     return [
-      inspectorSnapshot.engine,
-      ...?source?.specificationLabels,
-      switch (source?.container?.trim().toLowerCase()) {
-        'mkv' || 'matroska' => 'MKV',
-        'mp4' || 'm4v' => 'MP4',
-        'webm' => 'WEBM',
-        'ts' || 'mpegts' => 'TS',
-        _ => null,
-      },
-      if (bitrate != null && bitrate > 0)
-        '${(bitrate / 1000000).toStringAsFixed(1)} Mbps',
-      if (frameRate != null && frameRate > 0)
-        '${frameRate.toStringAsFixed(2)} fps',
-    ].whereType<String>().where((value) => value.isNotEmpty).join('  ');
+      _playerEngineDisplayName(snapshot.engine),
+      _summaryResolution(width, height),
+      _summaryVideoCodec(snapshot.videoCodec) ??
+          _summaryVideoCodec(source?.videoCodec),
+      if (range != 'SDR') range,
+      if (transcoding) text.text('转码'),
+    ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
   }
 
   /// 状态徽章的统一渲染:小字号半透明白单行,随控制层快照刷新。
@@ -1893,7 +1896,7 @@ class _PlayerControlLayer extends StatelessWidget {
                   ? Icons.closed_caption_rounded
                   : Icons.closed_caption_outlined,
               selected: subtitleTracks.any((track) => track.selected),
-              onPressed: () => touchLayout && !isTv
+              onPressed: () => touchLayout
                   ? _showTouchSubtitleMenu(anchorContext)
                   : _showSubtitlePanel(context),
             ),
@@ -2032,7 +2035,7 @@ class _PlayerControlLayer extends StatelessWidget {
   }
 
   Widget _buildTimeline(BuildContext context, {bool referenceTouch = false}) {
-    if (defaultTargetPlatform == TargetPlatform.android && !isTv) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return _buildTouchTimeline(context);
     }
     const trackHeight = 3.5;
@@ -2113,23 +2116,13 @@ class _PlayerControlLayer extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          Focus(
-                            onKeyEvent: isTv ? onTvTimelineKey : null,
-                            onFocusChange: isTv
-                                ? onTvTimelineFocusChange
-                                : null,
-                            child: Slider(
-                              value: position,
-                              max: maximum,
-                              secondaryTrackValue: bufferedPosition,
-                              onChangeStart: canSeek && !isTv
-                                  ? (_) => onSeekStart()
-                                  : null,
-                              onChanged: canSeek && !isTv
-                                  ? onSeekChanged
-                                  : null,
-                              onChangeEnd: canSeek && !isTv ? onSeekEnd : null,
-                            ),
+                          Slider(
+                            value: position,
+                            max: maximum,
+                            secondaryTrackValue: bufferedPosition,
+                            onChangeStart: canSeek ? (_) => onSeekStart() : null,
+                            onChanged: canSeek ? onSeekChanged : null,
+                            onChangeEnd: canSeek ? onSeekEnd : null,
                           ),
                           if (timelineChapters.isNotEmpty)
                             Positioned.fill(

@@ -7,13 +7,11 @@ abstract final class DeviceCapabilities {
   static const _channel = MethodChannel('cove_player/device_capabilities');
   static const _reducedMemoryThresholdBytes = 1152 * 1024 * 1024;
 
-  static bool _isTelevision = false;
   static DevicePerformanceTier _performanceTier =
       DevicePerformanceTier.standard;
   static Set<String> _videoCodecs = const {};
   static Set<String> _audioCodecs = const {};
 
-  static bool get isTelevision => _isTelevision;
   static DevicePerformanceTier get performanceTier => _performanceTier;
   static bool get prefersReducedEffects =>
       _performanceTier == DevicePerformanceTier.reduced;
@@ -23,8 +21,6 @@ abstract final class DeviceCapabilities {
   static Future<void> initialize() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
-      _isTelevision =
-          await _channel.invokeMethod<bool>('isTelevision') ?? false;
       final memory = await _channel.invokeMapMethod<String, dynamic>(
         'memoryInfo',
       );
@@ -43,12 +39,10 @@ abstract final class DeviceCapabilities {
       _videoCodecs = _codecSet(codecs?['video']);
       _audioCodecs = _codecSet(codecs?['audio']);
     } on PlatformException {
-      _isTelevision = false;
       _performanceTier = DevicePerformanceTier.standard;
       _videoCodecs = const {};
       _audioCodecs = const {};
     } on MissingPluginException {
-      _isTelevision = false;
       _performanceTier = DevicePerformanceTier.standard;
       _videoCodecs = const {};
       _audioCodecs = const {};

@@ -18,6 +18,10 @@ class CupertinoLibraryController extends ChangeNotifier {
   }
   final SessionController session;
   final _repository = MediaServerRepository();
+
+  Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
+      _repository.heroMetadata(server, item);
+
   final sections = <CupertinoMediaSection, AsyncSnapshot<List<MediaItem>>>{};
   final refreshErrors = <CupertinoMediaSection, Object>{};
   final libraryPages = <String, AsyncSnapshot<MediaItemPage>>{};

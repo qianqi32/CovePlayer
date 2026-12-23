@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
@@ -310,15 +311,19 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     String title,
     String content, {
     bool exportable = false,
-  }) => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  }) => showCoveDialog<void>(
+    context,
+    builder: (dialogContext) => CoveDialog(
       title: Text(title),
-      scrollable: true,
-      content: SelectableText(content),
+      constraints: BoxConstraints(
+        maxWidth: 480,
+        maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.72,
+      ),
+      content: SingleChildScrollView(child: SelectableText(content)),
       actions: [
         if (exportable)
-          TextButton(
+          CoveDialogAction(
+            label: '导出专项记录',
             onPressed: _busy
                 ? null
                 : () {
@@ -330,11 +335,11 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
                       successMessage: 'Apple 专项记录已导出',
                     );
                   },
-            child: const Text('导出专项记录'),
           ),
-        TextButton(
+        CoveDialogAction(
+          label: '关闭',
+          tone: CoveButtonTone.filled,
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('关闭'),
         ),
       ],
     ),

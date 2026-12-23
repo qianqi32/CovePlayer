@@ -6,7 +6,6 @@ import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/cove_settings.dart';
-import '../../app/device_layout.dart';
 import '../../core/storage/app_preferences.dart';
 import 'cupertino_general_settings_page.dart'
     show cupertinoSettingsSectionDensity;
@@ -26,7 +25,7 @@ class AppearanceSettingsContent extends StatelessWidget {
       final isCupertino =
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
       final useCupertinoDensity =
-          isCupertino && !isWindows && !DeviceLayout.isTv(context);
+          isCupertino && !isWindows;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -146,6 +145,84 @@ class AppearanceSettingsPage extends StatelessWidget {
   );
 }
 
+class CupertinoAppearanceSheet extends StatelessWidget {
+  const CupertinoAppearanceSheet({super.key, required this.preferences});
+
+  final AppPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: preferences,
+    builder: (context, _) => Material(
+      color: Colors.transparent,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          child: Column(
+            children: [
+              Text(context.l10n.text('主题'), style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 16),
+              Row(children: [
+                for (final mode in ThemeMode.values)
+                  Expanded(child: _preview(context, mode)),
+              ]),
+              const SizedBox(height: 12),
+              _AccentColorTile(preferences: preferences, compact: true),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _preview(BuildContext context, ThemeMode mode) {
+    final selected = mode == preferences.themeMode;
+    const ink = Color(0xFF19191B);
+    final split = mode == ThemeMode.system;
+    final dark = mode == ThemeMode.dark;
+    final label = switch (mode) {
+      ThemeMode.system => '跟随系统',
+      ThemeMode.light => '浅色',
+      ThemeMode.dark => '深色',
+    };
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: () => preferences.setThemeMode(mode),
+        borderRadius: BorderRadius.circular(16),
+        child: Column(children: [
+          Container(
+            height: 84,
+            margin: const EdgeInsets.all(5),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: dark ? ink : Colors.white,
+              gradient: split
+                  ? const LinearGradient(colors: [Colors.white, ink], stops: [.5, .5])
+                  : null,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: selected ? Theme.of(context).colorScheme.primary : Colors.grey.shade400, width: selected ? 2 : .5),
+            ),
+            child: split
+                ? ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [ink, Colors.white],
+                      stops: [.5, .5],
+                    ).createShader(bounds),
+                    child: const Text('Aa', style: TextStyle(fontSize: 32)),
+                  )
+                : Text('Aa', style: TextStyle(fontSize: 32, color: dark ? Colors.white : ink)),
+          ),
+          Text(context.l10n.text(label)),
+        ]),
+      ),
+    );
+  }
+}
+
 class _ThemeModeTile extends StatelessWidget {
   const _ThemeModeTile({required this.preferences});
 
@@ -254,7 +331,9 @@ DynamicSchemeVariant _dynamicSchemeVariant(AppPaletteStyle value) =>
     };
 
 class _AccentColorTile extends StatelessWidget {
-  const _AccentColorTile({required this.preferences});
+  const _AccentColorTile({required this.preferences, this.compact = false});
+
+  final bool compact;
 
   final AppPreferences preferences;
 
@@ -262,6 +341,45 @@ class _AccentColorTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = preferences.accentColors;
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(context.l10n.text('应用强调色'))),
+                if (colors.length < AppPreferences.maxAccentColors)
+                  IconButton(
+                    tooltip: context.l10n.text('添加颜色'),
+                    icon: const Icon(Icons.add_rounded),
+                    onPressed: () => _addColor(context, colors),
+                  ),
+                IconButton(
+                  tooltip: context.l10n.text('恢复默认色板'),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  onPressed: preferences.resetAccentColors,
+                ),
+              ],
+            ),
+            LayoutBuilder(builder: (context, constraints) {
+              final columns = (constraints.maxWidth / 40).floor().clamp(1, 8);
+              final extent = constraints.maxWidth / columns;
+              return Wrap(
+                children: [
+                  for (final color in <Color?>[null, ...colors])
+                    SizedBox(
+                      width: extent,
+                      height: 44,
+                      child: _colorDot(context, color),
+                    ),
+                ],
+              );
+            }),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         CoveDesign.space16,
@@ -356,6 +474,43 @@ class _AccentColorTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _colorDot(BuildContext context, Color? color) {
+    final selected = preferences.accentColor == color;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: color == null
+          ? context.l10n.text('跟随系统颜色')
+          : context.l10n.format('使用 #{hex}，长按可移除', {'hex': _hex(color)}),
+      child: InkResponse(
+        onTap: () => preferences.setAccentColor(color),
+        onLongPress: color == null ? null : () => _removeColor(context, color),
+        child: Center(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: 15,
+                backgroundColor: color ?? Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: color == null ? const Icon(Icons.auto_awesome, size: 17) : null,
+              ),
+              if (selected)
+                const Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: CircleAvatar(
+                    radius: 8,
+                    backgroundColor: Colors.white,
+                    child: Icon(Icons.check_rounded, size: 14, color: Colors.black),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -633,12 +788,14 @@ class _AccentColorEditorState extends State<_AccentColorEditor> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
+                  CoveButton(
+                    tone: CoveButtonTone.outlined,
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(context.l10n.text('取消')),
                   ),
                   const SizedBox(width: CoveDesign.space8),
-                  FilledButton(
+                  CoveButton(
+                    tone: CoveButtonTone.filled,
                     onPressed: () => Navigator.of(context).pop(color),
                     child: Text(context.l10n.text('添加')),
                   ),

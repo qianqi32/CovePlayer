@@ -173,21 +173,25 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     stretchImageSubtitlesEnabled ? 'yes' : 'no',
   ]);
   if (dolbyVisionFixEnabled) {
-    await _applyOptionalCommand(nativePlayer, const [
-      'set',
-      'target-colorspace-hint',
-      'yes',
-    ]);
-    await _applyOptionalCommand(nativePlayer, const [
-      'set',
-      'tone-mapping',
-      'spline',
-    ]);
-    await _applyOptionalCommand(nativePlayer, const [
-      'set',
-      'hdr-compute-peak',
-      'no',
-    ]);
+    for (final option in const {
+      'target-colorspace-hint': 'yes',
+      'tone-mapping': 'spline',
+      'hdr-compute-peak': 'no',
+    }.entries) {
+      try {
+        await nativePlayer.command(['set', option.key, option.value], throwOnError: true);
+      } on Object catch (error) {
+        if (!optionIssues.contains(MpvNativeOptionIssue.dolbyVision)) {
+          optionIssues.add(MpvNativeOptionIssue.dolbyVision);
+        }
+        RuntimeDiagnosticLog.instance.record(
+          level: RuntimeDiagnosticLevel.warning,
+          category: RuntimeDiagnosticCategory.playback,
+          event: 'mpv_dv_option_rejected',
+          fields: {'option': option.key, 'error_type': error.runtimeType.toString()},
+        );
+      }
+    }
   }
   if (Platform.isWindows) {
     try {
@@ -243,7 +247,8 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   ).commands) {
     await _applyOptionalCommand(nativePlayer, command);
   }
-  final requestedHwdec = dolbyVisionFixEnabled
+  final requestedHwdec = dolbyVisionFixEnabled &&
+          decoderPreference != DecoderPreference.hardwareCopy
       ? 'no'
       : switch (decoderPreference) {
           DecoderPreference.automatic => 'auto-safe',
