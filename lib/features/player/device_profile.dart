@@ -2,7 +2,7 @@
 ///
 /// This module deliberately does not inspect the host. Callers inject both
 /// [platform] and [isWeb], which keeps negotiation deterministic and testable.
-enum PlaybackPlatform { android, windows, other }
+enum PlaybackPlatform { android, windows, linux, ios, other }
 
 /// The concrete playback route that owns a negotiated stream.
 enum PlaybackRuntime {
@@ -12,6 +12,8 @@ enum PlaybackRuntime {
   androidCast,
   windowsMpv,
   windowsMdk,
+  linuxMpv,
+  iosMpv,
   webBrowser,
 }
 
@@ -85,6 +87,14 @@ class PlaybackRuntimeResolver {
         requestedPreference: preference,
         fallbackApplied: preference == PlaybackKernelPreference.media3,
       ),
+      PlaybackPlatform.linux || PlaybackPlatform.ios => PlaybackRuntimeResolution(
+        runtime: platform == PlaybackPlatform.linux
+            ? PlaybackRuntime.linuxMpv
+            : PlaybackRuntime.iosMpv,
+        requestedPreference: preference,
+        fallbackApplied: preference == PlaybackKernelPreference.media3 ||
+            preference == PlaybackKernelPreference.mdk,
+      ),
       PlaybackPlatform.other => throw UnsupportedPlaybackRuntime(platform),
     };
   }
@@ -113,6 +123,8 @@ extension PlaybackRuntimeProfileIdentity on PlaybackRuntime {
     PlaybackRuntime.androidMdk => 'android-mdk',
     PlaybackRuntime.androidCast => 'android-cast',
     PlaybackRuntime.windowsMpv => 'windows-mpv',
+    PlaybackRuntime.linuxMpv => 'linux-mpv',
+    PlaybackRuntime.iosMpv => 'ios-mpv',
     PlaybackRuntime.windowsMdk => 'windows-mdk',
     PlaybackRuntime.webBrowser => 'web-browser',
   };
@@ -123,6 +135,8 @@ extension PlaybackRuntimeProfileIdentity on PlaybackRuntime {
     PlaybackRuntime.androidMdk => 'CovePlayer Android MDK',
     PlaybackRuntime.androidCast => 'CovePlayer Android Cast',
     PlaybackRuntime.windowsMpv => 'CovePlayer Windows MPV',
+    PlaybackRuntime.linuxMpv => 'CovePlayer Linux MPV',
+    PlaybackRuntime.iosMpv => 'CovePlayer iOS MPV',
     PlaybackRuntime.windowsMdk => 'CovePlayer Windows MDK',
     PlaybackRuntime.webBrowser => 'CovePlayer Web Browser',
   };
@@ -133,6 +147,8 @@ extension PlaybackRuntimeProfileIdentity on PlaybackRuntime {
     PlaybackRuntime.androidMdk => 'Android MDK',
     PlaybackRuntime.androidCast => 'Android Cast',
     PlaybackRuntime.windowsMpv => 'Windows MPV',
+    PlaybackRuntime.linuxMpv => 'Linux MPV',
+    PlaybackRuntime.iosMpv => 'iOS MPV',
     PlaybackRuntime.windowsMdk => 'Windows MDK',
     PlaybackRuntime.webBrowser => 'Web Browser',
   };
@@ -184,6 +200,8 @@ DeviceProfileCapabilities interoperabilityFloorFor(
     PlaybackRuntime.androidMdk ||
     PlaybackRuntime.windowsMdk ||
     PlaybackRuntime.androidMpv ||
+    PlaybackRuntime.linuxMpv ||
+    PlaybackRuntime.iosMpv ||
     PlaybackRuntime.windowsMpv => [
       {
         'Type': 'Video',
