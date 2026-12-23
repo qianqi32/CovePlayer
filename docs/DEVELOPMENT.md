@@ -117,8 +117,19 @@ CI 执行架构检查、格式检查、静态分析和测试。只修改文档�
 | `.github/workflows/release.yml` | 手动、标签、可选主分支推送和每周计划 | 构建验收包、尝鲜版或正式版 |
 | `.github/workflows/channels.yml` | 发布流程结束、每天、手动 | 将每日版和尝鲜版写入独立的 channels 分支 |
 | `.github/workflows/build-libmpv-candidate.yml` | 手动 | 生成 libmpv 候选包 |
-| `.github/workflows/ios.yml` | 手动（main） | 在 macOS 上生成未签名的 iOS 真机 IPA，不发布 |
+| `.github/workflows/ios.yml` | 手动（main） | 在 macOS（可选 `macos-15-intel` / `macos-15` / `macos-26`，默认 `macos-15-intel`）上生成未签名的 iOS 真机 IPA，不发布 |
 | `.github/workflows/linux.yml` | 手动（main） | 在 Ubuntu 24.04 上生成 Linux x64 压缩包 |
+
+### 标准发布与补挂约定
+
+1. **仓库分工**：日常开发使用 `CovePlayer`，对外发布使用 `CovePlayer-Public`（`qianqi32/CovePlayer`），Android TV 源码独立维护在 `CovePlayer-TV`（`qianqi32/CovePlayer-TV`）。
+2. **中文更新日志**：每次发布须对照上一个公开发布版本，梳理从开发仓同步的新增功能与修复，按模块撰写简洁中文更新日志（通过 `release_notes` 或环境变量 `RELEASE_NOTES` 传入 `tool/release_page.cjs`），不得只留 GitHub 自动生成的对比链接。
+3. **五平台统一资产与下载徽章表**：每个对外版本尽量配齐 5 个平台，统一由 `tool/release_page.cjs` 生成总下载量徽章与 shields.io 下载表（顺序：Android、Android TV、Windows、Linux、iOS）：
+   - **Android & Windows**：由 `release.yml` 自动构建并随 Release 上传。
+   - **Linux x64**：运行 `linux.yml`（填入相同 `release_version`），使用 `ubuntu-24.04` 并保留 `libwebkit2gtk-4.1-dev`、`libsoup-3.0-dev`、`libcurl4-openssl-dev`、`libssl-dev`、`zlib1g-dev`、`libmpv-dev` 等依赖；产物 `CovePlayer_linux_*_x64.tar.gz` 上传至同一 Release。
+   - **iOS 未签名 IPA**：运行 `ios.yml`（填入相同 `release_version`、`simulator=false`）；GitHub macOS ARM64 池排队拥堵时默认使用 `macos-15-intel`，工作流会自动处理 Xcode `< 26` SDK 下 `connectivity_plus` 的 `isUltraConstrained` 兼容；产物 `CovePlayer_ios_*_unsigned.ipa` 上传至同一 Release。
+   - **Android TV 独立版资产镜像**：从 `qianqi32/CovePlayer-TV` 最新正式版下载 3 个核心包（`CovePlayer-TV-<ver>-arm64-v8a.apk`、`CovePlayer-TV-<ver>-armeabi-v7a.apk`、`CovePlayer-TV-Lite-<ver>.apk`）并直接上传到本次 `CovePlayer` Release 资产列表，用户无需跳转外部仓库即可下载（文件名使用连字符，不与手机端 `_arm64-v8a.apk` 冲突；`x86` / `x86_64` 仍引导至 TV 独立发布页）。`tool/release_page.cjs` 会优先自动识别本版本中的 TV 资产并生成本版本直链，未附带时回退到 `CovePlayer-TV/releases/latest` 动态徽章。
+4. **补传后刷新与核验**：所有补挂资产上传完成后，须按线上最新完整资产列表重新运行 `tool/release_page.cjs`（以 UTF-8 编码提交）刷新 Release 正文，并复核全部资产大小、中文显示与下载链接有效性。
 
 手动发布时可填写 `release_notes`（中文 Markdown）。发布页按本次上传的文件生成下载表。Linux 与 iOS 体验包在 main 单独构建，补发时填写对应的 `release_version`（如 `0.1.1-dev.16`），上传后按实际附件更新下载表。
 
