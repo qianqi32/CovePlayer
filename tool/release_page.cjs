@@ -19,6 +19,33 @@ function add(platform, suffix, label, color, logo) {
 
 add('Android', '_arm64-v8a.apk', 'APK-ARM64', '168039', 'android');
 add('Android', '_armeabi-v7a.apk', 'APK-ARMv7', '45bf55', 'android');
+
+const tvRepo = process.env.TV_REPO?.trim() || 'qianqi32/CovePlayer-TV';
+const tvTag = process.env.TV_TAG?.trim();
+if (tvTag) {
+  const tvVer = tvTag.replace(/^v/, '');
+  const tvLink = (file, label, color) => {
+    const url = 'https://github.com/' + tvRepo + '/releases/download/' + tvTag + '/' + encodeURIComponent(file);
+    const badge = 'https://img.shields.io/badge/' + label + '-' + color + '.svg?logo=android';
+    return '<a href="' + url + '"><img alt="' + label + '" src="' + badge + '"></a>';
+  };
+  downloads.push({
+    platform: 'Android TV（<a href="https://github.com/' + tvRepo + '/releases/tag/' + tvTag + '">独立版 ' + tvTag + '</a>）',
+    links: [
+      tvLink('CovePlayer-TV-' + tvVer + '-arm64-v8a.apk', 'APK-ARM64', '168039'),
+      tvLink('CovePlayer-TV-' + tvVer + '-armeabi-v7a.apk', 'APK-ARMv7', '45bf55'),
+      tvLink('CovePlayer-TV-Lite-' + tvVer + '.apk', 'APK-Lite', '2ea44f'),
+    ],
+  });
+} else if (tvRepo) {
+  const latestUrl = 'https://github.com/' + tvRepo + '/releases/latest';
+  const latestBadge = 'https://img.shields.io/github/v/release/' + tvRepo + '?label=CovePlayer-TV&amp;color=168039&amp;logo=android';
+  downloads.push({
+    platform: 'Android TV（独立仓库）',
+    links: ['<a href="' + latestUrl + '"><img alt="CovePlayer-TV" src="' + latestBadge + '"></a>'],
+  });
+}
+
 add('Windows', '_x64_installer.exe', 'Setup-x64', '2d7d9a', 'windows');
 add('Windows', '_x64_portable.zip', 'Portable-x64', '67b7d1', 'windows');
 add('Linux（体验版）', '_x64.tar.gz', 'tar.gz-x64', 'e95420', 'linux');
