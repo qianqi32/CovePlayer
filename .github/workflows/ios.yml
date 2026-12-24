@@ -104,7 +104,28 @@ jobs:
           flutter build ios --release --no-codesign --no-pub --build-name="$version" --build-number="$GITHUB_RUN_NUMBER" --dart-define="COVE_BUILD_VERSION=$build" --dart-define-from-file="$RUNNER_TEMP/cove-services.json"
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          ditto -c -k --keepParent --norsrc Payload "CovePlayer_ios_${build}_unsigned.ipa"
+          python3 - "CovePlayer_ios_${build}_unsigned.ipa" <<'PY'
+          import plistlib
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          # 使用可回写的文件填充 ZIP 本地文件头，兼容全能签导入。
+          payload = Path('Payload')
+          with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as ipa:
+              ipa.write(payload)
+              for path in sorted(payload.rglob('*')):
+                  ipa.write(path)
+
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              app = 'Payload/Runner.app/'
+              info = plistlib.loads(ipa.read(app + 'Info.plist'))
+              executable = ipa.getinfo(app + info['CFBundleExecutable'])
+              if not (executable.external_attr >> 16) & 0o111:
+                  raise SystemExit('IPA 主程序缺少执行权限')
+              if any(entry.flag_bits & 0x08 for entry in ipa.infolist()):
+                  raise SystemExit('IPA 含有不兼容的 ZIP Data Descriptor')
+          PY
 
       - uses: actions/upload-artifact@v4
         if: inputs.simulator == false
