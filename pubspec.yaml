@@ -91,6 +91,7 @@ flutter:
     - assets/images/cove_icon_dusk.png
     - assets/images/cove_icon_amber.png
     - assets/images/tmdb_logo.svg
+    - assets/images/ducklog.svg
     - assets/widgets/
     - assets/images/ratings/
     - assets/images/servers/emby.png

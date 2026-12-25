@@ -8,10 +8,10 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     );
   }
 
-  Future<void> _recordLocalProgress({bool completed = false}) {
+  Future<void> _recordLocalProgress({bool completed = false, bool explicitSeek = false}) {
     if (_source.offlineOnly) {
       if (!_primaryMediaOpened ||
-          (_position <= Duration.zero &&
+          (!explicitSeek && _position <= Duration.zero &&
               !completed &&
               !_localPlaybackCompleted)) {
         return Future<void>.value();
@@ -256,7 +256,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     final item = _currentItem;
     if (!_isServerPlayback ||
         item == null ||
-        _traktCompletedItems.contains(item.id)) {
+        (!pause && (_switchingItem || _isLeaving || !_acceptsPlaybackEvents))) {
       return;
     }
     _traktPlaybackReporter.update(

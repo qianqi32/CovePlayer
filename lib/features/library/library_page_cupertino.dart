@@ -1,7 +1,7 @@
 part of 'library_page.dart';
 
 extension _LibraryPageCupertino on _LibraryPageState {
-  static const _pageHorizontalPadding = CoveCupertinoTokens.pageHorizontalInset;
+  double get _pageHorizontalPadding => CoveCupertinoLayout.pageHorizontalInset(context);
   static const _gridSpacing = CoveCupertinoTokens.posterCardSpacing;
 
   Widget _cupertinoViewTabs(BuildContext context) {
@@ -94,7 +94,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
       _pageHorizontalPadding,
       8,
       _pageHorizontalPadding,
-      44 + CoveFloatingNavigationInsets.bottomOf(context),
+      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context) ? MediaQuery.viewPaddingOf(context).bottom : 0),
     );
     if (_layout == _LibraryLayout.list) {
       return SliverPadding(
@@ -134,7 +135,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
               ((constraints.crossAxisExtent + _gridSpacing) /
                       (minimumWidth + _gridSpacing))
                   .floor()
-                  .clamp(minimumColumns, landscape ? 5 : 7);
+                  .clamp(minimumColumns, CoveCupertinoLayout.isAndroidPad(context)
+                      ? (landscape ? 6 : 10) : (landscape ? 5 : 7));
           final itemWidth =
               (constraints.crossAxisExtent - (columns - 1) * _gridSpacing) /
               columns;
@@ -485,7 +487,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
       _pageHorizontalPadding,
       8,
       _pageHorizontalPadding,
-      44 + CoveFloatingNavigationInsets.bottomOf(context),
+      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context) ? MediaQuery.viewPaddingOf(context).bottom : 0),
     ),
     sliver: SliverLayoutBuilder(
       builder: (context, constraints) {

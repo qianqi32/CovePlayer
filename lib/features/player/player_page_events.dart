@@ -42,9 +42,14 @@ extension _PlayerPageEvents on _PlayerPageState {
           final bufferedPosition = rawBufferedPosition < position
               ? position
               : rawBufferedPosition;
-          final canSeek = event['canSeek'] as bool? ?? false;
+          final canSeek = !_target.isLive && (event['canSeek'] as bool? ?? false);
           final isPlaying = event['isPlaying'] as bool? ?? false;
           final isBuffering = event['isBuffering'] as bool? ?? false;
+          final rendered = _eventInt(event['renderedFrames']);
+          if (!_primaryFirstFrameRendered && ((rendered ?? 0) > 0 ||
+              (isPlaying && _isCurrentQueueItemAudio))) {
+            _markPrimaryFirstFrameRendered();
+          }
           _updatePlayerState(() {
             _position = position;
             _duration = duration;
@@ -82,6 +87,14 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoFrameRate: _eventDouble(event['videoFrameRate']),
               videoDecoder: _technicalEventValue(event['videoDecoder']),
               audioDecoder: _technicalEventValue(event['audioDecoder']),
+              inputBitrate: _eventInt(event['inputBitrate']),
+              videoHardware: event['videoHardware'] as bool?,
+              videoHardwareAvailable: event['videoHardwareAvailable'] as bool?,
+              renderedFrames: rendered,
+              videoBitDepth: _eventInt(event['videoBitDepth']),
+              stallReason: _stallWindow.sample(_playbackRuns.run, position, bufferedPosition,
+                  isPlaying, isBuffering, _eventInt(event['droppedFrames']), null,
+                  _eventInt(event['inputBitrate']), _eventInt(event['videoBitrate']) ?? _target.videoBitrate),
               droppedFrames: _eventInt(event['droppedFrames']),
               audioSampleRate: _eventInt(event['audioSampleRate']),
               audioChannels: _eventInt(event['audioChannels']),
@@ -129,7 +142,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             milliseconds: (event['positionMs'] as num).toInt(),
           );
           if (_shouldIgnoreSeekEvent(position.inMilliseconds)) return;
-          final canSeek = event['canSeek'] as bool? ?? false;
+          final canSeek = !_target.isLive && (event['canSeek'] as bool? ?? false);
           _updatePlayerState(() {
             _duration = duration;
             _position = position;
@@ -149,6 +162,7 @@ extension _PlayerPageEvents on _PlayerPageState {
       case 'playing':
         if (mounted) {
           final isPlaying = event['value'] as bool;
+          if (isPlaying && _isCurrentQueueItemAudio) _markPrimaryFirstFrameRendered();
           _updatePlayerState(() {
             _playing = isPlaying;
             _inspectorSnapshot = _inspectorSnapshot.copyWith(
@@ -195,6 +209,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           if (state == 'ready') {
             _networkFailurePlaybackRun = null;
             _media3PrimaryMediaOpened = true;
+            if (_playing && _isCurrentQueueItemAudio) _markPrimaryFirstFrameRendered();
             _loadDuration();
             unawaited(_preloadNextEpisode());
           }
@@ -449,7 +464,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
         if (_fallbackRemoteDirectSource(failureCategory: category)) return;
-        if (category == 'decoder' &&
+        if (category == 'decoder' && _pendingDecoder == null &&
             widget.preferences.playerUiPreferences.autoEngine &&
             _canRecoverMedia3WithMpv &&
             !_usesMpv) {
@@ -460,15 +475,6 @@ extension _PlayerPageEvents on _PlayerPageState {
             fields: {'reason': category, 'from': 'Media3', 'to': 'MPV'},
           );
           unawaited(_switchToMpv(reason: 'decoder'));
-          return;
-        }
-        if (category == 'decoder' &&
-            _isServerPlayback &&
-            !_refreshedCurrentStream) {
-          _rememberFailedPlaybackCodecs();
-          unawaited(
-            _refreshPlaybackTarget(forceTranscode: true, retryReason: '设备解码失败'),
-          );
           return;
         }
         if (category == 'stream_expired' && !_refreshedCurrentStream) {

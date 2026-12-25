@@ -10,17 +10,21 @@ import '../../core/network/abortable_http_request.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/network/server_http_error_message.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/trakt/trakt_service.dart';
 import '../player/device_profile.dart';
 import '../servers/server.dart';
 import '../servers/server_session_cache.dart';
 import '../player/playback_target.dart';
 import '../player/player_setting_models.dart';
+import 'episode_mapping.dart';
 import 'media_item.dart';
+import 'media_identity.dart';
 import 'media_image_request.dart';
 import 'playback_media_source.dart';
 import 'remote_subtitle.dart';
 
 part 'media_server_repository_requests.dart';
+part 'media_server_repository_activity.dart';
 part 'media_server_repository_details.dart';
 part 'media_server_repository_metadata.dart';
 part 'media_server_repository_playback.dart';
@@ -29,6 +33,7 @@ part 'media_server_repository_subtitles.dart';
 
 class MediaServerRepository {
   MediaServerRepository({
+    this.activityPreferences,
     http.Client? client,
     Future<bool> Function()? isWifiConnection,
     ServerSessionCache? sessionCache,
@@ -44,6 +49,7 @@ class MediaServerRepository {
        _now = now ?? DateTime.now;
 
   final bool _ownsClient;
+  final AppPreferences? activityPreferences;
   final http.Client _client;
   final ServerSessionCache _sessionCache;
   final Future<bool> Function() _isWifiConnection;
@@ -257,6 +263,60 @@ class MediaServerRepository {
     );
   }
 
+  Future<MediaItemPage> liveChannels(
+    Server server, {
+    int startIndex = 0,
+    int limit = 60,
+    bool favoritesOnly = false,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await _getWithEmbyBase(server, '/LiveTv/Channels', {
+      if (favoritesOnly) 'IsFavorite': 'true',
+      'UserId': server.userId,
+      'StartIndex': '$startIndex',
+      'Limit': '$limit',
+      'AddCurrentProgram': 'true',
+      'EnableUserData': 'true',
+    }, abortTrigger: abortTrigger);
+    return _page(server, response);
+  }
+
+  Future<List<({String name, DateTime start, DateTime end})>> livePrograms(
+    Server server,
+    String channelId,
+  ) async {
+    final now = _now().toUtc();
+    final response = await _getWithEmbyBase(server, '/LiveTv/Programs', {
+      'UserId': server.userId,
+      'ChannelIds': channelId,
+      'MinEndDate': now.toIso8601String(),
+      'MaxStartDate': now.add(const Duration(days: 1)).toIso8601String(),
+      'SortBy': 'StartDate',
+      'SortOrder': 'Ascending',
+      'EnableImages': 'false',
+    });
+    final rows = _decode(response)['Items'] as List;
+    return [
+      for (final row in rows)
+        (
+          name: row['Name'] as String,
+          start: DateTime.parse(row['StartDate'] as String).toLocal(),
+          end: DateTime.parse(row['EndDate'] as String).toLocal(),
+        ),
+    ];
+  }
+
+  Future<List<MediaItem>> instantMix(Server server, MediaItem album) async {
+    final response = await _getWithEmbyBase(server, '/Albums/${Uri.encodeComponent(album.id)}/InstantMix', {
+      'UserId': server.userId,
+      'Limit': '50',
+      'Fields': 'ProviderIds,UserData,MediaSources',
+    });
+    return _page(server, response).items
+        .where((item) => item.isAudio && item.isPlayable)
+        .toList();
+  }
+
   Future<MediaItemPage> musicAlbums(
     Server server,
     String parentId, {
@@ -276,16 +336,42 @@ class MediaServerRepository {
   Future<List<MediaItem>> resumeItems(
     Server server, {
     Future<void>? abortTrigger,
+    bool serverOnly = false,
   }) async {
+    final preferences = serverOnly ? null : activityPreferences;
+    final service = preferences?.syncServiceFor(preferences.syncContinueSource);
+    if (service != null) {
+      return _activityItems(server, service, 'playback', abortTrigger: abortTrigger);
+    }
     final items = server.kind == ServerKind.jellyfin
         ? await _jellyfinResumeItems(server, abortTrigger: abortTrigger)
         : await _embyResumeItems(server, abortTrigger: abortTrigger);
     // Resume endpoints already filter for resumable items. The client only
     // removes unplayable or completed anomalies. Some Emby servers omit the
     // playback position for episodes that they still include in this feed.
-    return items
-        .where((item) => item.isPlayable && !item.isPlayed)
-        .toList(growable: false);
+    return _enrichSeriesIds(server, items
+        .where((item) => item.isPlayable && (!item.isPlayed || item.hasResume))
+        .toList(growable: false), abortTrigger);
+  }
+
+  Future<List<MediaItem>> _enrichSeriesIds(Server server, List<MediaItem> rows, Future<void>? abortTrigger) async {
+    final ids = {for (final row in rows) if (row.type == 'Episode' && row.seriesProviderIds.isEmpty) ?row.seriesId};
+    if (ids.isEmpty) return rows;
+    try {
+      final response = await _getUserItems(server, {
+        'Ids': ids.join(','), 'Fields': 'ProviderIds', 'IncludeItemTypes': 'Series', 'Recursive': 'true', 'Limit': '${ids.length}',
+      }, abortTrigger: abortTrigger);
+      final shows = {for (final show in _page(server, response).items) if (show.isSeries) show.id: show.providerIds};
+      return [for (final item in rows)
+        if (item.seriesProviderIds.isEmpty && shows.containsKey(item.seriesId))
+          item.withSeriesIds(shows[item.seriesId]!)
+        else item];
+    } on http.RequestAbortedException {
+      rethrow;
+    } on Object {
+      // 部分兼容服务不支持批量 Id 查询，保留原有单集身份。
+      return rows;
+    }
   }
 
   Future<List<MediaItem>> _embyResumeItems(
@@ -307,6 +393,11 @@ class MediaServerRepository {
       abortTrigger: abortTrigger,
     );
     return _page(server, response).items;
+  }
+
+  Future<List<MediaItem>> recentCompletions(Server server, {Future<void>? abortTrigger}) async {
+    final history = await watchHistory(server, maxItems: 20, abortTrigger: abortTrigger);
+    return _enrichSeriesIds(server, history.where((item) => item.isPlayed && (item.resumeTicks ?? 0) == 0).toList(), abortTrigger);
   }
 
   Future<List<MediaItem>> watchHistory(
@@ -514,6 +605,14 @@ class MediaServerRepository {
     bool descending = false,
     Future<void>? abortTrigger,
   }) async {
+    final preferences = activityPreferences;
+    final service = preferences?.syncServiceFor(preferences.syncFavoritesSource);
+    if (service != null) {
+      final items = await _activityItems(server, service, 'favorites',
+          abortTrigger: abortTrigger, types: includeItemTypes.split(',').toSet());
+      if (sortBy == 'SortName') items.sort((a, b) => a.name.compareTo(b.name));
+      return items;
+    }
     final response = await _getUserItems(server, {
       'Recursive': 'true',
       'IncludeItemTypes': includeItemTypes,
@@ -627,15 +726,16 @@ class MediaServerRepository {
   ).uri;
 
   Future<List<MediaItem>> searchByProvider(
-    Server server, MapEntry<String, String> provider, String types,
-  ) async {
+    Server server, MapEntry<String, String> provider, String types, {
+    Future<void>? abortTrigger,
+  }) async {
     final response = await _getUserItems(server, {
       'AnyProviderIdEquals': '${provider.key}.${provider.value}',
       'Recursive': 'true',
       'IncludeItemTypes': types,
-      'Fields': 'ProviderIds,ProductionYear,UserData,Overview,PrimaryImageAspectRatio',
+      'Fields': _resumeFields,
       'Limit': '50',
-    });
+    }, abortTrigger: abortTrigger);
     final page = _page(server, response);
     if (page.total > page.items.length) return const [];
     return page.items.where((item) => item.providerIds.entries.any((pair) =>
@@ -759,9 +859,7 @@ class MediaServerRepository {
     required bool requireSeriesTmdbMatch,
     Future<void>? abortTrigger,
   }) async {
-    if (reference.type == 'Episode' &&
-        reference.parentIndexNumber != null &&
-        reference.indexNumber != null) {
+    if (reference.type == 'Episode') {
       return _searchMatchingEpisode(
         server,
         reference: reference,
@@ -804,6 +902,22 @@ class MediaServerRepository {
     required bool requireSeriesTmdbMatch,
     required Future<void>? abortTrigger,
   }) async {
+    final season = reference.numbering.season;
+    final number = reference.numbering.episode;
+    if (season == null || number == null) return const [];
+    final mapped = seriesTmdbId == null ? null : await EpisodeMapping(server, seriesTmdbId).target(season, number);
+    if (mapped != null) {
+      final detail = await _detailJson(server, mapped);
+      final item = _mediaItem(server, detail.json);
+      if (item.id != mapped || item.type != 'Episode' || !item.isPlayable || item.seriesId == null) return const [];
+      final parent = await _detailJson(server, item.seriesId!);
+      if (_mediaItem(server, parent.json).tmdbId != seriesTmdbId ||
+          compareIds(reference.providerIds, item.providerIds) == IdentityAgreement.conflict) {
+        return const [];
+      }
+      final source = await _otherPlaybackSource(server, item, detail.json);
+      return source.mediaSources.isEmpty ? const [] : [source];
+    }
     for (final term in terms) {
       final seriesResponse = await _getUserItems(server, {
         'SearchTerm': term,
@@ -812,7 +926,7 @@ class MediaServerRepository {
         'Fields': 'PrimaryImageAspectRatio,ProductionYear,RecursiveItemCount,UserData,ImageTags,ProviderIds',
         'Limit': '20',
       }, abortTrigger: abortTrigger);
-      final series = _itemJsonValues(seriesResponse)
+      final candidates = _itemJsonValues(seriesResponse)
           .map((json) => (json: json, item: _mediaItem(server, json)))
           .where(
             (candidate) => (requireSeriesTmdbMatch ||
@@ -820,8 +934,10 @@ class MediaServerRepository {
                 ? candidate.item.tmdbId == seriesTmdbId
                 : _sameTitle(candidate.item.name, term),
           )
-          .firstOrNull;
-      if (series == null) continue;
+          .toList();
+      if (candidates.length != 1) continue;
+      final series = candidates.single;
+      if (compareIds(reference.seriesProviderIds, series.item.providerIds) == IdentityAgreement.conflict) continue;
 
       final episodeResponse = await _getWithEmbyBase(
         server,
@@ -831,7 +947,7 @@ class MediaServerRepository {
           'Fields': 'PrimaryImageAspectRatio,ProductionYear,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,MediaSources,ProviderIds,DateCreated',
           'EnableUserData': 'true',
           if (requireSeriesTmdbMatch)
-            'Season': '${reference.parentIndexNumber}',
+            'Season': '$season',
           'IsMissing': 'false',
           'Limit': '500',
         },
@@ -846,8 +962,12 @@ class MediaServerRepository {
         if (item.type != 'Episode' ||
             item.isMissing ||
             item.isVirtual ||
-            item.parentIndexNumber != reference.parentIndexNumber ||
-            item.indexNumber != reference.indexNumber) {
+            compareIds(reference.providerIds,item.providerIds) == IdentityAgreement.conflict ||
+            item.numbering.extra ||
+            (item.numbering.special && season != 0) ||
+            (compareIds(reference.providerIds, item.providerIds) != IdentityAgreement.same &&
+              (item.numbering.season != season || item.numbering.episode != number ||
+               item.numbering.end != reference.numbering.end))) {
           continue;
         }
         final match = await _otherPlaybackSource(
@@ -920,34 +1040,14 @@ class MediaServerRepository {
     List<String> terms,
   ) {
     if (reference.type != candidate.type) return false;
-    if (reference.tmdbId != null && candidate.tmdbId != null) {
-      return reference.tmdbId == candidate.tmdbId;
-    }
-    if (_sharesProviderId(reference.providerIds, candidate.providerIds)) {
-      return true;
-    }
+    final agreement = compareIds(reference.providerIds, candidate.providerIds);
+    if (agreement != IdentityAgreement.insufficient) return agreement == IdentityAgreement.same;
     if (reference.year != null &&
         candidate.year != null &&
         reference.year != candidate.year) {
       return false;
     }
     return terms.any((term) => _sameTitle(candidate.name, term));
-  }
-
-  bool _sharesProviderId(
-    Map<String, String> reference,
-    Map<String, String> candidate,
-  ) {
-    for (final entry in reference.entries) {
-      final value = candidate.entries
-          .where((other) => other.key.toLowerCase() == entry.key.toLowerCase())
-          .map((other) => other.value.trim())
-          .firstOrNull;
-      if (value != null && value.isNotEmpty && value == entry.value.trim()) {
-        return true;
-      }
-    }
-    return false;
   }
 
   bool _sameTitle(String left, String right) =>
@@ -1006,11 +1106,11 @@ List<int> _integerList(Object? value) => value is List
     : const [];
 
 int _byIndexNumber(MediaItem left, MediaItem right) =>
-    (left.indexNumber ?? 0).compareTo(right.indexNumber ?? 0);
+    (left.numbering.episode ?? 0).compareTo(right.numbering.episode ?? 0);
 
 int _byEpisodeIndex(MediaItem left, MediaItem right) {
-  final season = (left.parentIndexNumber ?? 0).compareTo(
-    right.parentIndexNumber ?? 0,
+  final season = (left.numbering.season ?? 0).compareTo(
+    right.numbering.season ?? 0,
   );
   if (season != 0) return season;
   final episode = (left.indexNumber ?? 0).compareTo(right.indexNumber ?? 0);

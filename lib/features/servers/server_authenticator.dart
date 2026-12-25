@@ -89,6 +89,90 @@ class ServerAuthenticator {
       );
     }
 
+    return _authenticatedServer(response, kind, url, deviceId);
+  }
+
+  Future<Server> quickConnect({
+    required String serverUrl,
+    required void Function(String) onCode,
+    required Completer<void> cancel,
+  }) async {
+    var url = _normalizeUrl(serverUrl);
+    final deviceId = _newDeviceId();
+    final headers = _loginHeaders(deviceId);
+    void check(http.Response response) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ServerAuthenticationException(
+          '快速连接失败：${serverHttpErrorMessage(response.statusCode)}',
+          statusCode: response.statusCode,
+        );
+      }
+    }
+
+    Future<http.Response> enabled() => _get(
+      Uri.parse('$url/QuickConnect/Enabled'),
+      headers: headers,
+      abortTrigger: cancel.future,
+    );
+    var available = await enabled();
+    final modern = jellyfinBaseWithoutLegacyPrefix(url);
+    if (modern != null && _isRouteCompatibilityFailure(available)) {
+      url = modern;
+      available = await enabled();
+    }
+    check(available);
+    if (available.body.trim() != 'true') {
+      throw const ServerAuthenticationException('服务器未启用快速连接');
+    }
+    final response = await _post(
+      Uri.parse('$url/QuickConnect/Initiate'),
+      headers: headers,
+      body: '{}',
+      abortTrigger: cancel.future,
+    );
+    check(response);
+    final request = _authenticationBody(response.body);
+    final code = request['Code'];
+    final secret = request['Secret'];
+    if (code is! String || code.isEmpty || secret is! String || secret.isEmpty) {
+      throw const ServerAuthenticationException('服务器返回的快速连接信息无效');
+    }
+    final elapsed = Stopwatch()..start();
+    if (!cancel.isCompleted) onCode(code);
+    while (!cancel.isCompleted && elapsed.elapsed < const Duration(minutes: 10)) {
+      await Future.any([cancel.future, Future<void>.delayed(const Duration(seconds: 3))]);
+      if (cancel.isCompleted || elapsed.elapsed >= const Duration(minutes: 10)) break;
+      final state = await _get(
+        Uri.parse('$url/QuickConnect/Connect').replace(queryParameters: {'secret': secret}),
+        headers: headers,
+        abortTrigger: cancel.future,
+      );
+      if (state.statusCode == 404) break;
+      check(state);
+      if (_authenticationBody(state.body)['Authenticated'] != true) continue;
+      if (cancel.isCompleted) break;
+      final result = await _post(
+        Uri.parse('$url/Users/AuthenticateWithQuickConnect'),
+        headers: headers,
+        body: jsonEncode({'Secret': secret}),
+        abortTrigger: cancel.future,
+      );
+      check(result);
+      return _authenticatedServer(
+        result, ServerKind.jellyfin, url, deviceId, abortTrigger: cancel.future,
+      );
+    }
+    if (cancel.isCompleted) throw http.RequestAbortedException();
+    throw const ServerAuthenticationException('快速连接已过期，请重新获取授权码');
+  }
+
+  Future<Server> _authenticatedServer(
+    http.Response response,
+    ServerKind kind,
+    String url,
+    String deviceId, {
+    Future<void>? abortTrigger,
+  }) async {
     final body = _authenticationBody(response.body);
     final user = body['User'] as Map<String, dynamic>?;
     final token = body['AccessToken'] as String?;
@@ -99,7 +183,7 @@ class ServerAuthenticator {
       throw const ServerAuthenticationException('服务器返回了无效的登录信息');
     }
 
-    final serverInfo = await _publicServerInfo(url, token);
+    final serverInfo = await _publicServerInfo(url, token, abortTrigger: abortTrigger);
     final serverName = serverInfo?['ServerName'] as String?;
     final productName = (serverInfo?['ProductName'] as String?)?.toLowerCase();
     final detectedKind = productName?.contains('jellyfin') == true

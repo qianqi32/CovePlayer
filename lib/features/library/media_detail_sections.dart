@@ -746,9 +746,14 @@ String _offlineSizeLabel(int bytes) {
 }
 
 class _MusicTrackSection extends StatelessWidget {
-  const _MusicTrackSection({required this.tracks, required this.onPlay});
+  const _MusicTrackSection({
+    required this.tracks,
+    required this.onPlay,
+    required this.onInstantMix,
+  });
 
   final List<MediaItem> tracks;
+  final VoidCallback? onInstantMix;
   final ValueChanged<MediaItem> onPlay;
 
   @override
@@ -764,6 +769,11 @@ class _MusicTrackSection extends StatelessWidget {
                 text.text('曲目'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+            ),
+            IconButton(
+              tooltip: '相似曲目混播',
+              onPressed: onInstantMix,
+              icon: const Icon(Icons.shuffle),
             ),
             Text(
               text.format('{count} 首', {'count': tracks.length}),

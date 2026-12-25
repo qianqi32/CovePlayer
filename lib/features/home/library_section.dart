@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -13,6 +15,7 @@ import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../library/media_swr_controller.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import 'media_rail.dart';
 
 void _openLibraryRoute(BuildContext context, Server server, MediaItem library) {
@@ -63,12 +66,18 @@ class _LibrarySectionsState extends State<LibrarySections> {
   late final MediaServerRepository _repository;
   late final bool _ownsRepository;
   late MediaSwrController<List<MediaItem>> _libraries;
+  late final StreamSubscription<MediaChange> _changes;
 
   @override
   void initState() {
     super.initState();
     _ownsRepository = widget.repository == null;
     _repository = widget.repository ?? MediaServerRepository();
+    _changes = MediaChange.events.listen((change) {
+      if (change.libraryChanged && change.matches(widget.server)) {
+        unawaited(_libraries.refresh());
+      }
+    });
     _loadLibraries();
   }
 
@@ -126,6 +135,7 @@ class _LibrarySectionsState extends State<LibrarySections> {
   @override
   void dispose() {
     if (_ownsRepository) _repository.dispose();
+    unawaited(_changes.cancel());
     _libraries.dispose();
     super.dispose();
   }
@@ -506,6 +516,21 @@ class _LibraryRail extends StatefulWidget {
 
 class _LibraryRailState extends State<_LibraryRail> {
   late final MediaSwrController<MediaItemPage> _items;
+  late final StreamSubscription<MediaChange> _changes;
+
+  Future<MediaItemPage> _fetch([Future<void>? abortTrigger]) {
+    if (widget.library.isLiveTvLibrary) {
+      return widget.repository.liveChannels(widget.server, abortTrigger: abortTrigger);
+    }
+    if (widget.library.isMusicLibrary) {
+      return widget.repository.musicAlbums(
+        widget.server, widget.library.id, abortTrigger: abortTrigger,
+      );
+    }
+    return widget.repository.items(
+      widget.server, widget.library.id, abortTrigger: abortTrigger,
+    );
+  }
 
   @override
   void initState() {
@@ -513,27 +538,19 @@ class _LibraryRailState extends State<_LibraryRail> {
     _items = MediaSwrController(
       widget.server,
       'library/${widget.library.id}/items',
-      () => widget.library.isMusicLibrary
-          ? widget.repository.musicAlbums(widget.server, widget.library.id)
-          : widget.repository.items(widget.server, widget.library.id),
+      _fetch,
       (page) => page.toSnapshotJson(),
       MediaItemPage.fromSnapshotJson,
-      abortableFetch: (abortTrigger) => widget.library.isMusicLibrary
-          ? widget.repository.musicAlbums(
-              widget.server,
-              widget.library.id,
-              abortTrigger: abortTrigger,
-            )
-          : widget.repository.items(
-              widget.server,
-              widget.library.id,
-              abortTrigger: abortTrigger,
-            ),
+      abortableFetch: _fetch,
     )..load();
+    _changes = MediaChange.events.listen((change) {
+      if (change.matches(widget.server)) unawaited(_items.refresh());
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     _items.dispose();
     super.dispose();
   }

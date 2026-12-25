@@ -28,6 +28,8 @@ class MediaRail extends StatefulWidget {
     required this.server,
     required this.items,
     required this.onOpen,
+    this.onDetails,
+    this.onSources,
     this.onQuickPlay,
     this.onLongPress,
     this.onViewAll,
@@ -47,6 +49,8 @@ class MediaRail extends StatefulWidget {
   final Server server;
   final List<MediaItem> items;
   final ValueChanged<MediaItem> onOpen;
+  final ValueChanged<MediaItem>? onDetails;
+  final VoidCallback? Function(MediaItem)? onSources;
   final ValueChanged<MediaItem>? onQuickPlay;
   final ValueChanged<MediaItem>? onLongPress;
   final VoidCallback? onViewAll;
@@ -174,8 +178,14 @@ class _MediaRailState extends State<MediaRail> {
               CoveWindowsMenuItem(
                 label: context.l10n.text('查看详情'),
                 icon: Icons.info_outline_rounded,
-                onPressed: () => widget.onOpen(item),
+                onPressed: () => (widget.onDetails ?? widget.onOpen)(item),
               ),
+              if (widget.onSources?.call(item) case final action?)
+                CoveWindowsMenuItem(
+                  label: context.l10n.text('选择播放来源'),
+                  icon: Icons.dns_outlined,
+                  onPressed: action,
+                ),
               if (widget.onLongPress != null)
                 CoveWindowsMenuItem(
                   label: context.l10n.text('从继续观看中移除'),

@@ -1,5 +1,36 @@
 import '../player/player_setting_models.dart';
 
+String? playbackResolution(int width, int height) {
+  if (width >= 7600 || height >= 4200) return '8K';
+  if (width >= 3800 || height >= 2100) return '4K';
+  if (width >= 2500 || height >= 1400) return '2K';
+  if (width >= 1900 || height >= 1040) return '1080P';
+  if (width >= 1260 || height >= 700) return '720P';
+  return height > 0 ? '${height}P' : null;
+}
+
+final _summaryCodecToken = RegExp(
+  r'^(?:video/)?(?:x-)?(?:vnd[.]on2[.])?(h[.]26[45]|vc-1|ms-wvc1|mpeg-[24]|[a-z][a-z0-9]*)',
+);
+
+String? playbackVideoCodec(String? value) {
+  if (value == null) return null;
+  final token = _summaryCodecToken.firstMatch(value.trim().toLowerCase())?[1];
+  return switch (token) {
+    'avc' || 'avc1' || 'avc3' || 'h264' || 'h.264' || 'x264' ||
+    'dvav' || 'dva1' => 'H.264',
+    'hevc' || 'hev1' || 'hvc1' || 'h265' || 'h.265' || 'x265' ||
+    'dvhe' || 'dvh1' => 'HEVC',
+    'av01' || 'av1' => 'AV1',
+    'vp09' || 'vp9' => 'VP9',
+    'mpeg2' || 'mpeg-2' || 'mpeg2video' || 'mp2v' => 'MPEG2',
+    'mpeg4' || 'mpeg-4' || 'mp4v' || 'xvid' || 'divx' => 'MPEG4',
+    'vc1' || 'vc-1' || 'wvc1' || 'ms-wvc1' => 'VC-1',
+    null || 'unknown' || 'video' => null,
+    _ => token.length <= 12 ? token.toUpperCase() : null,
+  };
+}
+
 /// A concise, display-safe description of one server media version.
 ///
 /// This deliberately models an Emby/Jellyfin `MediaSources` entry rather than
@@ -14,6 +45,7 @@ class PlaybackMediaSource {
     this.container,
     this.fileName,
     this.sizeBytes,
+    this.runtimeTicks,
     this.bitrate,
     this.videoBitrate,
     this.width,
@@ -92,6 +124,7 @@ class PlaybackMediaSource {
       container: container,
       fileName: _basename(json['Path']),
       sizeBytes: _integer(json['Size']),
+      runtimeTicks: _integer(json['RunTimeTicks']),
       bitrate: _integer(json['Bitrate']),
       videoBitrate:
           _integer(videoStream?['BitRate']) ?? _integer(videoStream?['Bitrate']),
@@ -158,6 +191,7 @@ class PlaybackMediaSource {
   final String? container;
   final String? fileName;
   final int? sizeBytes;
+  final int? runtimeTicks;
   final int? bitrate;
   final int? videoBitrate;
   final int? width;
@@ -188,6 +222,38 @@ class PlaybackMediaSource {
     return parts.isEmpty ? null : parts.join(' ');
   }
 
+  ({String title, String? detail}) get versionMenuLabel {
+    final resolution = playbackResolution(width ?? 0, height ?? 0);
+    final range = specificationLabels.where(const {
+      'Dolby Vision', 'HDR10+', 'HDR10', 'HDR', 'HLG', 'SDR',
+    }.contains).firstOrNull;
+    final bits = (bitrate ?? 0) > 0 ? bitrate : videoBitrate;
+    final mbps = bits != null && bits > 0 ? bits / 1000000 : null;
+    final codec = playbackVideoCodec(videoCodec);
+    final quality = [
+      ?resolution,
+      if (range != null && range != 'SDR') (range == 'Dolby Vision' ? 'DV' : range)
+      else ?codec,
+    ].join(' ');
+    final title = [
+      quality.isEmpty ? label : quality,
+      if (mbps != null) '${mbps.toStringAsFixed(mbps < 1 ? 2 : 0)} Mbps',
+    ].join(' · ');
+    final fps = videoFrameRate;
+    final detail = [
+      if ((sizeBytes ?? 0) > 0) '${(sizeBytes! / 1073741824).toStringAsFixed(1)} GB',
+      if (codec != null && !quality.contains(codec)) codec,
+      if ((videoBitDepth ?? 0) > 0) '${videoBitDepth}bit',
+      if (fps != null && fps.isFinite && fps > 0) '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'.?0+$'), '')} FPS',
+      if (container != null && !const {'','unknown','null'}.contains(container!.toLowerCase())) container!.toUpperCase(),
+      if (audioTracks.isNotEmpty) '♫ ×${audioTracks.length}',
+      if (subtitleTracks.isNotEmpty) 'CC ×${subtitleTracks.length}',
+      if (quality.isNotEmpty && !label.startsWith('版本 ') && label != quality &&
+          !const {'null','unknown',''}.contains(label.toLowerCase())) label,
+    ].join(' · ');
+    return (title: title, detail: detail.isEmpty ? null : detail);
+  }
+
   List<String> get specificationLabels {
     final pixels = height ?? 0;
     final columns = width ?? 0;
@@ -195,13 +261,11 @@ class PlaybackMediaSource {
         .whereType<String>().join(' ').toLowerCase();
     final audio = audioTracks.firstOrNull?.codec;
     return [
-      if (columns >= 7680 || pixels >= 4320) '8K'
-      else if (columns >= 3840 || pixels >= 2160) '4K'
-      else if (columns >= 1920 || pixels >= 1080) '1080P'
-      else if (pixels > 0) '${pixels}P',
+      ?playbackResolution(columns,pixels),
       if (dolbyVisionDetails?.startsWith('P') == true || range.contains('dolby') || range.contains('dovi') || range.startsWith('dv')) 'Dolby Vision'
       else if (range.contains('hlg') || range.contains('arib-std-b67')) 'HLG'
-      else if (range.contains('hdr10+')) 'HDR10+'
+      else if (range.contains('hdr10+') || range.contains('hdr10plus')) 'HDR10+'
+      else if (range.contains('hdr10')) 'HDR10'
       else if (range.contains('hdr') || range.contains('smpte2084')) 'HDR'
       else if (range.contains('sdr')) 'SDR',
       if (videoCodec?.isNotEmpty == true) videoCodec!.toUpperCase(),
@@ -238,7 +302,7 @@ class PlaybackMediaSource {
         width: width,
         height: height,
         bitDepth: videoBitDepth,
-        videoRange: videoRange,
+        videoRange: videoRangeType ?? videoRange,
       );
 
   bool get isSelectable => id.isNotEmpty;

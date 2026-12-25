@@ -6,6 +6,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
     required this.onSelectTab,
     required this.onClose,
     required this.supportsEngineSwitch,
+    required this.decoderChoices,
     required this.currentEngine,
     required this.onSelectEngine,
     required this.speed,
@@ -55,6 +56,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   final ValueChanged<int> onSelectTab;
   final VoidCallback onClose;
   final bool supportsEngineSwitch;
+  final Widget? decoderChoices;
   final PlayerEnginePreference currentEngine;
   final ValueChanged<PlayerEnginePreference> onSelectEngine;
   final double speed;
@@ -187,6 +189,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
               child: switch (resolvedTab) {
                 0 => _AudioVideoDrawerTab(
                   supportsEngineSwitch: supportsEngineSwitch,
+                  decoderChoices: decoderChoices,
                   currentEngine: currentEngine,
                   onSelectEngine: onSelectEngine,
                   speed: speed,
@@ -359,6 +362,7 @@ class _DrawerChoicePill extends StatelessWidget {
 class _AudioVideoDrawerTab extends StatelessWidget {
   const _AudioVideoDrawerTab({
     required this.supportsEngineSwitch,
+    required this.decoderChoices,
     required this.currentEngine,
     required this.onSelectEngine,
     required this.speed,
@@ -376,6 +380,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
   });
 
   final bool supportsEngineSwitch;
+  final Widget? decoderChoices;
   final PlayerEnginePreference currentEngine;
   final ValueChanged<PlayerEnginePreference> onSelectEngine;
   final double speed;
@@ -422,6 +427,11 @@ class _AudioVideoDrawerTab extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+        ],
+        if (decoderChoices != null) ...[
+          _DrawerSectionHeader(l10n.text('解码模式')),
+          decoderChoices!,
           const SizedBox(height: 16),
         ],
         _DrawerSectionHeader(l10n.text('播放速度')),

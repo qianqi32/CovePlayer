@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../../core/storage/app_preferences.dart';
 import '../../player/platform_channel_contract.dart';
+import '../servers/server.dart';
+import 'offline_download_manifest.dart';
 
 class OfflineDownload {
   const OfflineDownload({
@@ -160,6 +162,51 @@ class OfflineDownloads {
   static bool isMusicCacheId(String id) => id.startsWith('music:');
 
   static Stream<OfflineDownload> get changes => _changes;
+
+  static final _admitting = <String>{};
+
+  static Future<String?> integrity(String id) =>
+      _channel.invokeMethod<String>('offlineIntegrity', {'id': id});
+
+  static Future<bool> enqueueMedia({
+    required Server server,
+    required OfflineDownloadManifestEntry entry,
+    required Uri source,
+    required Map<String, String> headers,
+    required int? expectedBytes,
+    bool Function()? stillWanted,
+  }) async {
+    final id = entry.downloadId;
+    if (!_admitting.add(id)) return false;
+    final store = OfflineDownloadManifestStore.shared;
+    try {
+      if ((await status(id)).state != OfflineDownloadState.none ||
+          stillWanted?.call() == false) {
+        return false;
+      }
+      await store.put(entry);
+      try {
+        await store.pinArtwork(entry, server);
+        if (stillWanted?.call() == false) {
+          await store.remove(id);
+          return false;
+        }
+        await enqueue(
+          id: id,
+          source: source,
+          headers: headers,
+          title: entry.item.title,
+          expectedBytes: expectedBytes,
+        );
+        return true;
+      } on Object {
+        await store.remove(id);
+        rethrow;
+      }
+    } finally {
+      _admitting.remove(id);
+    }
+  }
 
   static Future<OfflineDownload> status(String id) async {
     final map = await _channel.invokeMethod<Map<Object?, Object?>>('status', {

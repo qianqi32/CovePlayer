@@ -11,6 +11,17 @@ http.Client createClient(
   bool Function() ignoreInvalidCertificates,
   CoveProxyRoute Function() proxyRoute,
 ) {
+  return _CoveProxyClient(
+    IOClient(_createDirectClient(ignoreInvalidCertificates, proxyRoute)),
+    ignoreInvalidCertificates,
+    proxyRoute,
+  );
+}
+
+HttpClient _createDirectClient(
+  bool Function() ignoreInvalidCertificates,
+  CoveProxyRoute Function() proxyRoute,
+) {
   final client = HttpClient()
     ..badCertificateCallback = (certificate, host, port) =>
         ignoreInvalidCertificates();
@@ -42,11 +53,19 @@ http.Client createClient(
     );
     return true;
   };
-  return _CoveProxyClient(
-    IOClient(client),
-    ignoreInvalidCertificates,
-    proxyRoute,
-  );
+  return client;
+}
+
+Future<HttpClient> createSocketClient(
+  Uri uri,
+  CoveProxyRoute route,
+  bool Function() ignoreInvalidCertificates,
+) async {
+  if (route.mode != CoveProxyMode.socks5 || route.shouldBypass(uri)) {
+    return _createDirectClient(ignoreInvalidCertificates, () => route);
+  }
+  if (!route.isConfigured) throw StateError('SOCKS5 代理配置无效');
+  return _createSocksClient(route, ignoreInvalidCertificates);
 }
 
 class _CoveProxyClient extends http.BaseClient {
@@ -68,7 +87,8 @@ class _CoveProxyClient extends http.BaseClient {
     if (!identical(_activeSocksRoute, route)) {
       final previous = _activeSocksClient;
       _activeSocksRoute = route;
-      _activeSocksClient = _createSocksClient(route);
+      _activeSocksClient = _createSocksClient(route, _ignoreInvalidCertificates)
+          .then(IOClient.new);
       if (previous != null) {
         unawaited(previous.then<void>((client) => client.close(),
             onError: (Object _) {}));
@@ -87,27 +107,6 @@ class _CoveProxyClient extends http.BaseClient {
     return client.send(request);
   }
 
-  Future<http.Client> _createSocksClient(CoveProxyRoute route) async {
-    final addresses = await InternetAddress.lookup(route.host);
-    if (addresses.isEmpty) throw SocketException('SOCKS5 代理主机无法解析');
-    final client = HttpClient()
-      ..badCertificateCallback = (certificate, host, port) =>
-          _ignoreInvalidCertificates();
-    SocksTCPClient.assignToHttpClientWithSecureOptions(
-      client,
-      [
-        ProxySettings(
-          addresses.first,
-          route.port,
-          username: route.username.isEmpty ? null : route.username,
-          password: route.username.isEmpty ? null : route.password,
-        ),
-      ],
-      onBadCertificate: (certificate) => _ignoreInvalidCertificates(),
-    );
-    return IOClient(client);
-  }
-
   @override
   void close() {
     _direct.close();
@@ -117,4 +116,28 @@ class _CoveProxyClient extends http.BaseClient {
           onError: (Object _) {}));
     }
   }
+}
+
+Future<HttpClient> _createSocksClient(
+  CoveProxyRoute route,
+  bool Function() ignoreInvalidCertificates,
+) async {
+  final addresses = await InternetAddress.lookup(route.host);
+  if (addresses.isEmpty) throw SocketException('SOCKS5 代理主机无法解析');
+  final client = HttpClient()
+    ..badCertificateCallback = (certificate, host, port) =>
+        ignoreInvalidCertificates();
+  SocksTCPClient.assignToHttpClientWithSecureOptions(
+    client,
+    [
+      ProxySettings(
+        addresses.first,
+        route.port,
+        username: route.username.isEmpty ? null : route.username,
+        password: route.username.isEmpty ? null : route.password,
+      ),
+    ],
+    onBadCertificate: (certificate) => ignoreInvalidCertificates(),
+  );
+  return client;
 }

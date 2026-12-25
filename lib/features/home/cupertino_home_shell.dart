@@ -14,6 +14,7 @@ import '../../ui/apple_navigation_dock.dart';
 import '../../ui/apple_material.dart';
 import '../../ui/apple_theme.dart';
 import '../../ui/typography.dart';
+import '../library/media_detail_page.dart' show resumeServerMedia;
 import '../library/media_image_request.dart';
 import '../library/media_item.dart';
 import '../library/remote_media_connection.dart';
@@ -88,7 +89,7 @@ class CupertinoHomeShell extends StatefulWidget {
 
 class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTickerProviderStateMixin {
   late final _tabFade = AnimationController(vsync: this, value: 1);
-  late final _data = CupertinoLibraryController(widget.session);
+  late final _data = CupertinoLibraryController(widget.session, preferences: widget.preferences);
   late final _heroController = AppleHomeCarouselController(
     onAdvance: _advanceHero,
   );
@@ -276,6 +277,27 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     if (_heroController.hasClients) _heroController.jumpToPage(0);
   }
 
+  bool _resuming = false;
+
+  Future<void> _resume(Server server, MediaItem item) async {
+    if (_resuming) return;
+    _resuming = true;
+    try {
+      await resumeServerMedia(
+        context,
+        preferences: widget.preferences,
+        session: widget.session,
+        server: server,
+        item: item,
+      );
+      if (mounted && _data.server?.id == server.id) {
+        unawaited(_data.load(CupertinoMediaSection.resume));
+      }
+    } finally {
+      _resuming = false;
+    }
+  }
+
   void _open(MediaItem item, {bool play = false, Rect? origin}) {
     final server = _data.server!;
     _openFor(server, item, play: play, origin: origin);
@@ -422,13 +444,14 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
             notifier: widget.preferences.cupertinoBackgroundStyle == CupertinoBackgroundStyle.artwork
                 ? _homeArtwork
                 : null,
-            child: Stack(
+            child: Builder(builder: (context) => Stack(
               fit: StackFit.expand,
               children: [
                 Padding(
                   padding: EdgeInsets.only(
                     top:
-                        CoveCupertinoLayout.topNavigation(context) &&
+                         !CoveCupertinoLayout.isAndroidPad(context) &&
+                            CoveCupertinoLayout.topNavigation(context) &&
                             _selectedIndex != 0
                         ? 56
                         : 0,
@@ -502,14 +525,17 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                           enabled: _selectedIndex == 1,
                           child: CupertinoWatchingPage(
                             key: ValueKey(
+                              (widget.preferences.resumeIdentity,
+                              widget.preferences.favoritesIdentity,
                               widget.session.servers
                                   .map(
                                     (server) => '${server.id}/${server.userId}',
                                   )
-                                  .join('|'),
+                                  .join('|')),
                             ),
                             session: widget.session,
                             trakt: widget.preferences.trakt,
+                            onResume: _resume,
                             preferences: widget.preferences,
                           ),
                         )
@@ -596,13 +622,16 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                     ),
                   ),
                 if (CoveCupertinoLayout.topNavigation(context))
-                  CoveCupertinoTabletNavigation(
+                  ValueListenableBuilder(
+                    valueListenable: _dockBackdrop,
+                    builder: (context, backdrop, _) => CoveCupertinoTabletNavigation(
+                    onMedia: _selectedIndex == 0 && backdrop == (_activeHomePageKey, true),
                     index: _selectedIndex,
                     onSearch: _openSearch,
                     onChanged: (index) {
                       _selectTab(index);
                     },
-                  )
+                  ))
                 else
                   AnimatedBuilder(
                     animation: Listenable.merge([
@@ -633,7 +662,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                     ),
                   ),
               ],
-            ),
+            )),
           ),
         ),
       ),
@@ -654,7 +683,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
         : server == null
         ? null
         : CupertinoServerPageIcon(server: server, size: 28);
-    if (!AppleHomeCanvas.usesPhoneLayout(context) ||
+    if (!CoveCupertinoLayout.usesAndroidStyle(context) ||
         (_data.sources.isEmpty &&
             widget.preferences.cupertinoHomePages.isEmpty)) {
       return AppleHomeSourceControl(
@@ -993,6 +1022,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                     ? immersiveHeroBackground ?? heroColors?.upper ?? background
                     : background,
                 onOpen: _open,
+                onResume: (item) => _resume(server, item),
                 onOpenLibrary: (library) =>
                     _openLibraryPage(context, server, library),
                 onHeroImageProvider: (item, request, provider) => unawaited(
@@ -1002,7 +1032,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                 onSelectSource: (source) =>
                     unawaited(_selectAppleHomeSource(source)),
                 onManageHome: () => unawaited(_showPageManager()),
-                phoneSourceControl: AppleHomeCanvas.usesPhoneLayout(context)
+                phoneSourceControl: CoveCupertinoLayout.usesAndroidStyle(context)
                     ? _sourcePill(context)
                     : null,
                 onRefresh: _data.refresh,
@@ -1066,6 +1096,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     sourceFooter: sourcePage ? _homeFooter(context) : null,
     sourceControl: _sourcePill(context),
     onOpen: (server, item) => _openFor(server, item),
+    onResume: _resume,
     onOpenLibrary: (server, library) =>
         _libraryOpener(context, server)(library),
   );

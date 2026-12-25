@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart' show SvgPicture;
 import 'package:file_selector/file_selector.dart';
 import 'package:http/http.dart' as http;
 
@@ -31,6 +32,7 @@ import '../../core/cache/media_snapshot_store.dart';
 import '../../core/diagnostics/crash_reporter.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/trakt/trakt_service.dart';
 import '../../core/domain/mpv_custom_configuration.dart';
 import '../player/player_toolbar_editor.dart';
 import 'runtime_diagnostics_page.dart';
@@ -90,6 +92,7 @@ import '../library/open_subtitles_service.dart';
 import 'assrt_subtitle_settings_page.dart';
 
 part 'home_settings.dart';
+part 'sync_settings_page.dart';
 part 'home_settings_cupertino.dart';
 part 'home_settings_choices.dart';
 part 'home_settings_player_directory.dart';
@@ -432,48 +435,48 @@ class _HomePageState extends State<HomePage> {
       BuildContext context,
       ScrollController? scrollController,
     ) => CoveModalSheetContent(
-        title: context.l10n.text('添加媒体源'),
-        subtitle: context.l10n.text('选择要添加的媒体来源'),
-        showDragHandle: MediaQuery.sizeOf(context).width < 720,
-        scrollController: scrollController,
-        content: Column(
-          children: [
-            _MediaSourceOption(
-              icon: Image.asset(
-                'assets/images/servers/emby.png',
-                fit: BoxFit.contain,
-              ),
-              label: 'Emby',
-              autofocus: true,
-              onTap: () => Navigator.of(context).pop(_MediaSourceType.emby),
+      title: context.l10n.text('添加媒体源'),
+      subtitle: context.l10n.text('选择要添加的媒体来源'),
+      showDragHandle: MediaQuery.sizeOf(context).width < 720,
+      scrollController: scrollController,
+      content: Column(
+        children: [
+          _MediaSourceOption(
+            icon: Image.asset(
+              'assets/images/servers/emby.png',
+              fit: BoxFit.contain,
             ),
-            const Divider(height: 1, indent: 74, endIndent: 16),
-            _MediaSourceOption(
-              icon: Image.asset(
-                'assets/images/servers/jellyfin.png',
-                fit: BoxFit.contain,
-              ),
-              label: 'Jellyfin',
-              onTap: () => Navigator.of(context).pop(_MediaSourceType.jellyfin),
+            label: 'Emby',
+            autofocus: true,
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.emby),
+          ),
+          const Divider(height: 1, indent: 74, endIndent: 16),
+          _MediaSourceOption(
+            icon: Image.asset(
+              'assets/images/servers/jellyfin.png',
+              fit: BoxFit.contain,
             ),
-            const Divider(height: 1, indent: 74, endIndent: 16),
-            if (!kIsWeb)
-              _MediaSourceOption(
-                icon: const Icon(Icons.folder_open_rounded, size: 32),
-                label: context.l10n.text('本地文件夹'),
-                onTap: () =>
-                    Navigator.of(context).pop(_MediaSourceType.localMedia),
-              ),
-            if (!kIsWeb) const Divider(height: 1, indent: 74, endIndent: 16),
+            label: 'Jellyfin',
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.jellyfin),
+          ),
+          const Divider(height: 1, indent: 74, endIndent: 16),
+          if (!kIsWeb)
             _MediaSourceOption(
-              icon: const Icon(Icons.cloud_outlined, size: 32),
-              label: context.l10n.text('远程媒体'),
+              icon: const Icon(Icons.folder_open_rounded, size: 32),
+              label: context.l10n.text('本地文件夹'),
               onTap: () =>
-                  Navigator.of(context).pop(_MediaSourceType.remoteMedia),
+                  Navigator.of(context).pop(_MediaSourceType.localMedia),
             ),
-          ],
-        ),
-      );
+          if (!kIsWeb) const Divider(height: 1, indent: 74, endIndent: 16),
+          _MediaSourceOption(
+            icon: const Icon(Icons.cloud_outlined, size: 32),
+            label: context.l10n.text('远程媒体'),
+            onTap: () =>
+                Navigator.of(context).pop(_MediaSourceType.remoteMedia),
+          ),
+        ],
+      ),
+    );
     final selection = await showCoveAdaptiveSheet<_MediaSourceType>(
       context,
       barrierLabel: context.l10n.text('关闭添加媒体源'),
@@ -503,35 +506,35 @@ class _HomePageState extends State<HomePage> {
       BuildContext context,
       ScrollController? scrollController,
     ) => CoveModalSheetContent(
-            title: context.l10n.text('选择服务器类型'),
-            subtitle: context.l10n.text('选择要连接的媒体服务器'),
-            showDragHandle: MediaQuery.sizeOf(context).width < 720,
-            scrollController: scrollController,
-            content: Column(
-              children: [
-                _MediaSourceOption(
-                  icon: Image.asset(
-                    'assets/images/servers/emby.png',
-                    fit: BoxFit.contain,
-                  ),
-                  label: 'Emby',
-                  description: context.l10n.text('功能丰富，可自部署的媒体服务器'),
-                  autofocus: true,
-                  onTap: () => Navigator.of(context).pop(ServerKind.emby),
-                ),
-                const Divider(height: 1, indent: 74, endIndent: 16),
-                _MediaSourceOption(
-                  icon: Image.asset(
-                    'assets/images/servers/jellyfin.png',
-                    fit: BoxFit.contain,
-                  ),
-                  label: 'Jellyfin',
-                  description: context.l10n.text('免费开源，无会员限制'),
-                  onTap: () => Navigator.of(context).pop(ServerKind.jellyfin),
-                ),
-              ],
+      title: context.l10n.text('选择服务器类型'),
+      subtitle: context.l10n.text('选择要连接的媒体服务器'),
+      showDragHandle: MediaQuery.sizeOf(context).width < 720,
+      scrollController: scrollController,
+      content: Column(
+        children: [
+          _MediaSourceOption(
+            icon: Image.asset(
+              'assets/images/servers/emby.png',
+              fit: BoxFit.contain,
             ),
-          );
+            label: 'Emby',
+            description: context.l10n.text('功能丰富，可自部署的媒体服务器'),
+            autofocus: true,
+            onTap: () => Navigator.of(context).pop(ServerKind.emby),
+          ),
+          const Divider(height: 1, indent: 74, endIndent: 16),
+          _MediaSourceOption(
+            icon: Image.asset(
+              'assets/images/servers/jellyfin.png',
+              fit: BoxFit.contain,
+            ),
+            label: 'Jellyfin',
+            description: context.l10n.text('免费开源，无会员限制'),
+            onTap: () => Navigator.of(context).pop(ServerKind.jellyfin),
+          ),
+        ],
+      ),
+    );
     final kind =
         initialKind ??
         await showCoveAdaptiveSheet<ServerKind>(
@@ -1267,7 +1270,8 @@ class _HomePageState extends State<HomePage> {
                   _libraryServer?.url == server.url &&
                   _libraryServer?.userId == server.userId)
                 for (final library in server.arrangeLibraries(
-                  _windowsLibraries, (item) => item.id,
+                  _windowsLibraries,
+                  (item) => item.id,
                 ))
                   CoveWindowsServerSectionDestination(
                     id: 'library-${library.id}',
@@ -1284,7 +1288,10 @@ class _HomePageState extends State<HomePage> {
                       _selectTab(0);
                       _contentNavigator(context).pushNamed(
                         AppRoutes.library,
-                        arguments: ServerLibraryArguments(server: server, library: library),
+                        arguments: ServerLibraryArguments(
+                          server: server,
+                          library: library,
+                        ),
                       );
                     },
                   ),
@@ -1417,7 +1424,8 @@ class _HomePageState extends State<HomePage> {
           if (server?.id != event.server.id) return false;
           if (event.authorized != null) {
             widget.sessionController.reportLibraryAccess(
-              event.server, authorized: event.authorized!,
+              event.server,
+              authorized: event.authorized!,
             );
           }
           setState(() {
@@ -1446,18 +1454,24 @@ class _HomePageState extends State<HomePage> {
     listenable: widget.preferences,
     child: _buildHome(),
     builder: (context, child) {
-      final confirmExit = !kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
-          widget.preferences.doubleBackToExit && ModalRoute.of(context)?.isFirst == true;
+      final confirmExit =
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          widget.preferences.doubleBackToExit &&
+          ModalRoute.of(context)?.isFirst == true;
       return PopScope<Object?>(
         canPop: !confirmExit,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop || !confirmExit) return;
-          if (_exitWindow.isRunning && _exitWindow.elapsed < const Duration(seconds: 2)) {
+          if (_exitWindow.isRunning &&
+              _exitWindow.elapsed < const Duration(seconds: 2)) {
             _exitWindow.stop();
             unawaited(SystemNavigator.pop());
             return;
           }
-          _exitWindow..reset()..start();
+          _exitWindow
+            ..reset()
+            ..start();
           showCoveFeedback(context, '再按一次返回退出');
         },
         child: child!,
@@ -1513,10 +1527,15 @@ class _HomePageState extends State<HomePage> {
                   mediaLibrariesPage,
                 if (hasWindowsFavorites)
                   FavoritesPage(
-                    key: ValueKey('windows-favorites-${windowsServer.id}'),
+                    key: ValueKey((windowsServer.id, widget.preferences.favoritesIdentity)),
+                    preferences: widget.preferences,
                     server: windowsServer,
                   ),
-                AggregateHomePage(sessionController: widget.sessionController),
+                AggregateHomePage(
+                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  sessionController: widget.sessionController,
+                  preferences: widget.preferences,
+                ),
                 _SettingsTab(
                   preferences: widget.preferences,
                   sessionController: widget.sessionController,
@@ -1524,7 +1543,11 @@ class _HomePageState extends State<HomePage> {
               ]
             : useCupertinoRoot
             ? [
-                AggregateHomePage(sessionController: widget.sessionController),
+                AggregateHomePage(
+                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  sessionController: widget.sessionController,
+                  preferences: widget.preferences,
+                ),
                 _WatchingTab(
                   sessionController: widget.sessionController,
                   onAdd: _showAddMediaSource,
@@ -1537,7 +1560,11 @@ class _HomePageState extends State<HomePage> {
               ]
             : [
                 mediaLibrariesPage,
-                AggregateHomePage(sessionController: widget.sessionController),
+                AggregateHomePage(
+                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  sessionController: widget.sessionController,
+                  preferences: widget.preferences,
+                ),
                 _SettingsTab(
                   preferences: widget.preferences,
                   sessionController: widget.sessionController,

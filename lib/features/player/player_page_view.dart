@@ -115,7 +115,7 @@ extension _PlayerPageView on _PlayerPageState {
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
                               decoderPreference:
-                                  _preferences.mpvDecoderPreference,
+                                  _currentDecoder,
                               bufferTimeLimit: _preferences.mpvBufferTimeLimit,
                               bufferByteLimit: _preferences.mpvBufferByteLimit,
                               audioOutputMode: _preferences.audioOutputMode,
@@ -338,7 +338,7 @@ extension _PlayerPageView on _PlayerPageState {
                               hlsPrefetchEnabled:
                                   _preferences.exoHlsPrefetchEnabled,
                               videoDecoderPreference:
-                                  _preferences.exoVideoDecoderPreference,
+                                  _currentDecoder,
                               audioDecoderPreference:
                                   _preferences.exoAudioDecoderPreference,
                               mediaSessionEnabled:
@@ -1293,6 +1293,7 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                             onClose: _closeWindowsSideDrawer,
                             supportsEngineSwitch: _supportsInSessionEngineSwitch,
+                            decoderChoices: _decoderChoices,
                             currentEngine: _engine,
                             onSelectEngine: (choice) => unawaited(
                               _switchPlaybackEngine(choice),

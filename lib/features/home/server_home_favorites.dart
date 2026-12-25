@@ -1,14 +1,16 @@
 part of 'server_home_page.dart';
 
 class FavoritesPage extends StatefulWidget {
-  const FavoritesPage({super.key, required this.server});
+  const FavoritesPage({super.key, required this.server, this.preferences});
+  final AppPreferences? preferences;
   final Server server;
   @override
   State<FavoritesPage> createState() => _FavoritesPageState();
 }
 
 class _FavoritesPageState extends State<FavoritesPage> {
-  final _repository = MediaServerRepository();
+  late final StreamSubscription<MediaChange> _changes;
+  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
   late Future<List<MediaItem>> _items;
   var _type = _FavoritesType.all;
   var _sort = _FavoritesSort.name;
@@ -18,10 +20,14 @@ class _FavoritesPageState extends State<FavoritesPage> {
   void initState() {
     super.initState();
     _reload();
+    _changes = MediaChange.events.listen((change) {
+      if (change.matches(widget.server)) setState(_reload);
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     _repository.dispose();
     super.dispose();
   }
@@ -95,11 +101,12 @@ class _FavoritesPageState extends State<FavoritesPage> {
             icon: Icons.info_outline_rounded,
             onPressed: () => _open(item),
           ),
-          CoveWindowsMenuItem(
-            label: context.l10n.text('取消收藏'),
-            icon: Icons.favorite_border_rounded,
-            onPressed: () => unawaited(_removeFavorite(item)),
-          ),
+          if ((widget.preferences?.syncFavoritesSource ?? 'mediaServer') == 'mediaServer')
+            CoveWindowsMenuItem(
+              label: context.l10n.text('取消收藏'),
+              icon: Icons.favorite_border_rounded,
+              onPressed: () => unawaited(_removeFavorite(item)),
+            ),
         ],
         child: child,
       );

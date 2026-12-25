@@ -24,6 +24,7 @@ import '../../app/cove_motion.dart';
 import '../../app/device_capabilities.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_home_card_button.dart';
+import '../../ui/apple_material.dart';
 import '../../ui/typography.dart';
 
 import '../../core/cache/cove_image_cache_manager.dart';
@@ -57,6 +58,9 @@ class CoveCupertinoPage extends StatelessWidget {
       role != CoveCupertinoPageRole.immersive,
       '沉浸页面必须让内容延伸至安全区，并自行提供叠加导航。',
     );
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
+    final padRoot = pad && role == CoveCupertinoPageRole.root;
+    final inset = CoveCupertinoLayout.pageHorizontalInset(context);
     final canPop =
         role == CoveCupertinoPageRole.standard &&
         Navigator.of(context).canPop();
@@ -81,11 +85,9 @@ class CoveCupertinoPage extends StatelessWidget {
                   child: SafeArea(
                     bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        CoveCupertinoTokens.pageHorizontalInset,
-                        CoveCupertinoTokens.pageTopInset,
-                        CoveCupertinoTokens.pageHorizontalInset,
-                        CoveCupertinoTokens.pageTopInset,
+                      padding: EdgeInsets.fromLTRB(
+                        inset, padRoot ? 8 : CoveCupertinoTokens.pageTopInset,
+                        inset, CoveCupertinoTokens.pageTopInset,
                       ),
                       child:
                           header ??
@@ -129,7 +131,9 @@ class CoveCupertinoPage extends StatelessWidget {
                                     ],
                                   ),
                                 )
-                              : Row(
+                              : SizedBox(
+                                  height: padRoot ? 48 : null,
+                                  child: Row(
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -144,7 +148,7 @@ class CoveCupertinoPage extends StatelessWidget {
                                     ),
                                     ?trailing,
                                   ],
-                                )),
+                                ))),
                     ),
                   ),
                 ),
@@ -152,10 +156,10 @@ class CoveCupertinoPage extends StatelessWidget {
                   CupertinoSliverRefreshControl(onRefresh: onRefresh),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.pageHorizontalInset,
+                    inset,
                     6,
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    (role == CoveCupertinoPageRole.root
+                    inset,
+                    padRoot ? CoveCupertinoLayout.bottomClearance(context) : (role == CoveCupertinoPageRole.root
                             ? CoveCupertinoTokens.rootNavigationClearance
                             : CoveCupertinoTokens.pageBottomInset) +
                         MediaQuery.paddingOf(context).bottom,
@@ -339,79 +343,76 @@ class CoveCupertinoTabletNavigation extends StatelessWidget {
     required this.index,
     required this.onChanged,
     required this.onSearch,
+    this.onMedia = false,
   });
+
   final int index;
   final ValueChanged<int> onChanged;
   final VoidCallback onSearch;
+  final bool onMedia;
 
   @override
-  Widget build(BuildContext context) => Positioned(
-    top: MediaQuery.paddingOf(context).top + 8,
-    left: (MediaQuery.sizeOf(context).width - 360) / 2,
-    width: 360,
-    height: 48,
-    child: CoveCupertinoLiquidSurface(
-      radius: 26,
-      floating: true,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: [
-            for (var value = 0; value < 4; value++)
-              Expanded(
-                child: Semantics(
-                  selected: value == index,
-                  button: true,
-                  child: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 40),
-                    onPressed: () => onChanged(value),
-                    child: AnimatedContainer(
-                      duration: CoveMotion.duration(
-                        context,
-                        standard: CoveCupertinoTokens.stateDuration,
-                        reduced: Duration.zero,
-                      ),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        color: value == index
-                            ? CupertinoColors.tertiarySystemFill.resolveFrom(
-                                context,
-                              )
-                            : null,
-                      ),
-                      child: Text(
-                        context.l10n.text(
-                          const ['媒体', '观看', '资源', '设置'][value],
-                        ),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: value == index
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: CupertinoColors.label.resolveFrom(context),
-                        ),
-                      ),
-                    ),
-                  ),
+  Widget build(BuildContext context) {
+    final width = CoveCupertinoLayout.navigationWidth(context);
+    final dark = onMedia || Theme.of(context).brightness == Brightness.dark;
+    final ink = onMedia ? CupertinoColors.white : CupertinoColors.label.resolveFrom(context);
+    return Positioned(
+      top: MediaQuery.paddingOf(context).top + 8,
+      left: (MediaQuery.sizeOf(context).width - width) / 2,
+      width: width,
+      height: 48,
+      child: AppleMaterialSurface(
+        role: 'tablet-navigation',
+        borderRadius: BorderRadius.circular(24),
+        elevated: true,
+        blur: 22,
+        fillColor: dark ? const Color(0xAA1C1C1E) : const Color(0xBBFFFFFF),
+        borderColor: dark ? const Color(0x24FFFFFF) : const Color(0x99FFFFFF),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(children: [
+            Expanded(child: Stack(fit: StackFit.expand, children: [
+              AnimatedAlign(
+                alignment: Alignment(-1 + index * 2 / 3, 0),
+                duration: CoveMotion.duration(context,
+                    standard: CoveCupertinoTokens.stateDuration, reduced: Duration.zero),
+                curve: Curves.easeOutCubic,
+                child: FractionallySizedBox(widthFactor: .25, heightFactor: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    color: ink.withValues(alpha: dark ? .16 : .09),
+                  )),
                 ),
               ),
+              Row(children: [
+                for (var value = 0; value < 4; value++)
+                  Expanded(child: Semantics(selected: value == index,
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      minimumSize: const Size(0, 40),
+                      onPressed: () => onChanged(value),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(
+                        context.l10n.text(const ['媒体', '观看', '资源', '设置'][value]),
+                        style: TextStyle(fontSize: 15,
+                          fontWeight: value == index ? FontWeight.w600 : FontWeight.w500,
+                          color: value == index ? ink : ink.withValues(alpha: .78)),
+                      )),
+                    ),
+                  )),
+              ]),
+            ])),
             CupertinoButton(
               padding: EdgeInsets.zero,
               minimumSize: const Size.square(40),
               onPressed: onSearch,
-              child: const Icon(
-                CupertinoIcons.search,
-                semanticLabel: '搜索媒体',
-                size: 23,
-              ),
+              child: Icon(CupertinoIcons.search, color: ink,
+                  semanticLabel: context.l10n.text('搜索媒体'), size: 23),
             ),
-          ],
+          ]),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _CoveCupertinoFloatingTabBarState
@@ -1387,8 +1388,9 @@ class CoveCupertinoContentRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width =
-        (hero
+    final width = CoveCupertinoLayout.isAndroidPad(context) && !hero
+        ? (landscape || resume ? 240.0 : 132.0) * scale
+        : (hero
             ? 300.0
             : resume
             // Capy 基准：继续观看卡固定 156dp 宽，16:9 图 + 下方标题/元数据。
@@ -1518,7 +1520,7 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height:
-        124 * scale +
+        (CoveCupertinoLayout.isAndroidPad(context) ? 135 : 124) * scale +
         (showTitle
             ? 14 +
                   MediaQuery.textScalerOf(context).scale(
@@ -1544,8 +1546,8 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 188 * scale,
-              height: 124 * scale,
+              width: (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) * scale,
+              height: (CoveCupertinoLayout.isAndroidPad(context) ? 135 : 124) * scale,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -1606,7 +1608,7 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
           ],
         );
         return SizedBox(
-          width: 188 * scale,
+          width: (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) * scale,
           child: onOpen == null
               ? content
               : AppleScopedCardButton(

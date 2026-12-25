@@ -5,37 +5,6 @@ String _playerEngineDisplayName(String engine) => switch (engine) {
   _ => engine,
 };
 
-String? _summaryResolution(int width, int height) {
-  if (width >= 7600 || height >= 4200) return '8K';
-  if (width >= 3800 || height >= 2100) return '4K';
-  if (width >= 2500 || height >= 1400) return '2K';
-  if (width >= 1900 || height >= 1040) return '1080P';
-  if (width >= 1260 || height >= 700) return '720P';
-  return height > 0 ? '${height}P' : null;
-}
-
-final _summaryCodecToken = RegExp(
-  r'^(?:video/)?(?:x-)?(?:vnd[.]on2[.])?(h[.]26[45]|vc-1|ms-wvc1|mpeg-[24]|[a-z][a-z0-9]*)',
-);
-
-String? _summaryVideoCodec(String? value) {
-  if (value == null) return null;
-  final token = _summaryCodecToken.firstMatch(value.trim().toLowerCase())?[1];
-  return switch (token) {
-    'avc' || 'avc1' || 'avc3' || 'h264' || 'h.264' || 'x264' ||
-    'dvav' || 'dva1' => 'H.264',
-    'hevc' || 'hev1' || 'hvc1' || 'h265' || 'h.265' || 'x265' ||
-    'dvhe' || 'dvh1' => 'HEVC',
-    'av01' || 'av1' => 'AV1',
-    'vp09' || 'vp9' => 'VP9',
-    'mpeg2' || 'mpeg-2' || 'mpeg2video' || 'mp2v' => 'MPEG2',
-    'mpeg4' || 'mpeg-4' || 'mp4v' || 'xvid' || 'divx' => 'MPEG4',
-    'vc1' || 'vc-1' || 'wvc1' || 'ms-wvc1' => 'VC-1',
-    null || 'unknown' || 'video' => null,
-    _ => token.length <= 12 ? token.toUpperCase() : null,
-  };
-}
-
 class _PlayerControlLayer extends StatelessWidget {
   const _PlayerControlLayer({
     required this.visible,
@@ -448,14 +417,14 @@ class _PlayerControlLayer extends StatelessWidget {
                 builder: (context, constraints) {
                   final touchLayout =
                       defaultTargetPlatform == TargetPlatform.android;
+                  final tabletTouch = touchLayout && CoveCupertinoLayout.isTablet(context);
                   final wide = !touchLayout && constraints.maxWidth >= 1120;
                   final compact = touchLayout || constraints.maxWidth < 720;
                   final showTouchSideRails =
                       touchLayout && constraints.maxWidth >= 640;
                   final referenceTouch =
-                      touchLayout &&
-                      constraints.maxWidth >= 520 &&
-                      constraints.maxWidth > constraints.maxHeight;
+                      tabletTouch || (touchLayout && constraints.maxWidth >= 520 &&
+                      constraints.maxWidth > constraints.maxHeight);
                   final cupertinoTouch = _isCupertinoAndroidPlayer(context);
                   final cupertinoReferenceTouch =
                       referenceTouch && cupertinoTouch;
@@ -480,7 +449,7 @@ class _PlayerControlLayer extends StatelessWidget {
                           onPressed: () => _showCurrentItem(context),
                         )
                       : _PlayerTitleLabel(title: title);
-                  final horizontalInset = cupertinoReferenceTouch
+                  final horizontalInset = tabletTouch ? 32.0 : cupertinoReferenceTouch
                       ? 16.0
                       : referenceTouch
                       ? (constraints.maxWidth * .07).clamp(24.0, 48.0)
@@ -509,7 +478,7 @@ class _PlayerControlLayer extends StatelessWidget {
                         top: 0,
                         left: 0,
                         right: 0,
-                        height: referenceTouch
+                        height: tabletTouch ? (constraints.maxHeight * .20).clamp(108.0, 148.0) : referenceTouch
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .28 : .19)
                             : 112,
@@ -519,7 +488,7 @@ class _PlayerControlLayer extends StatelessWidget {
                               gradient: LinearGradient(
                                 colors: [
                                   cupertinoReferenceTouch
-                                      ? const Color(0x99000000)
+                                      ? Color(tabletTouch ? 0x80000000 : 0x99000000)
                                       : referenceTouch
                                       ? const Color(0x80000000)
                                       : const Color(0xB3000000),
@@ -536,7 +505,7 @@ class _PlayerControlLayer extends StatelessWidget {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: referenceTouch
+                        height: tabletTouch ? (constraints.maxHeight * .28).clamp(168.0, 220.0) : referenceTouch
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .43 : .31)
                             : 224,
@@ -547,7 +516,7 @@ class _PlayerControlLayer extends StatelessWidget {
                                 colors: [
                                   Colors.transparent,
                                   cupertinoReferenceTouch
-                                      ? const Color(0xC2000000)
+                                      ? Color(tabletTouch ? 0xA6000000 : 0xC2000000)
                                       : referenceTouch
                                       ? const Color(0xB3000000)
                                       : const Color(0xE6000000),
@@ -826,8 +795,8 @@ class _PlayerControlLayer extends StatelessWidget {
                                   children: [
                                     Image.memory(
                                       seekThumbnail!,
-                                      width: isWindowsDesktop ? 192 : 160,
-                                      height: isWindowsDesktop ? 108 : 90,
+                                      width: tabletTouch ? 224 : isWindowsDesktop ? 192 : 160,
+                                      height: tabletTouch ? 126 : isWindowsDesktop ? 108 : 90,
                                       fit: BoxFit.cover,
                                       gaplessPlayback: true,
                                       semanticLabel:
@@ -882,7 +851,9 @@ class _PlayerControlLayer extends StatelessWidget {
                       Positioned(
                         left: leftInset,
                         right: rightInset,
-                        bottom: bottomInset,
+                        bottom: tabletTouch
+                            ? math.max(math.max(bottomInset, 20.0), MediaQuery.viewPaddingOf(context).bottom)
+                            : bottomInset,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -914,27 +885,29 @@ class _PlayerControlLayer extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Align(
                                     alignment: Alignment.centerLeft,
-                                    child: GestureDetector(
-                                      onTap:
-                                          referenceTouch &&
-                                              mediaSources.length > 1
-                                          ? () =>
-                                                _showTouchMediaSources(context)
-                                          : null,
-                                      child: Text(
-                                        technicalSummary,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style:
-                                            const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12,
-                                              fontFeatures: [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ).copyWith(
-                                              fontSize: referenceTouch ? 9 : 12,
-                                            ),
+                                    child: Builder(
+                                      builder: (anchor) => GestureDetector(
+                                        onTap:
+                                            referenceTouch &&
+                                                mediaSources.length > 1
+                                            ? () =>
+                                                  _showTouchMediaSources(anchor)
+                                            : null,
+                                        child: Text(
+                                          technicalSummary,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style:
+                                              const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 12,
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ).copyWith(
+                                                fontSize: referenceTouch ? 9 : 12,
+                                              ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1130,6 +1103,9 @@ class _PlayerControlLayer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (CoveCupertinoLayout.isAndroidPad(context) && item?.seriesName?.trim().isNotEmpty == true)
+          Text(item!.seriesName!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: CoveTextStyle.title3.of(context, emphasized: true).copyWith(color: Colors.white, shadows: shadow)),
         Text(
           _touchMediaTitle(item),
           maxLines: 1,
@@ -1141,21 +1117,23 @@ class _PlayerControlLayer extends StatelessWidget {
         ),
         if (technicalSummary.isNotEmpty) ...[
           const SizedBox(height: 4),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: mediaSources.length > 1
-                ? () => _showTouchMediaSources(context)
-                : null,
-            child: Semantics(
-              button: mediaSources.length > 1,
-              child: Text(
-                technicalSummary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.caption1.of(context).copyWith(
-                  color: Colors.white70,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  shadows: shadow,
+          Builder(
+            builder: (anchor) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: mediaSources.length > 1
+                  ? () => _showTouchMediaSources(anchor)
+                  : null,
+              child: Semantics(
+                button: mediaSources.length > 1,
+                child: Text(
+                  technicalSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveTextStyle.caption1.of(context).copyWith(
+                    color: Colors.white70,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    shadows: shadow,
+                  ),
                 ),
               ),
             ),
@@ -1216,7 +1194,9 @@ class _PlayerControlLayer extends StatelessWidget {
           final label = anchor.l10n.text(tool.label);
           final VoidCallback action = switch (tool) {
             PlayerTool.pip => onPip,
-            PlayerTool.rotate => () => onOrientationAction(PlayerScreenOrientation.portrait),
+            PlayerTool.rotate => () => onOrientationAction(
+              CoveCupertinoLayout.isAndroidPad(anchor) && MediaQuery.orientationOf(anchor) == Orientation.portrait
+                  ? PlayerScreenOrientation.landscape : PlayerScreenOrientation.portrait),
             PlayerTool.next => onNext,
             PlayerTool.queue => onShowQueue,
             PlayerTool.speed => () => _showTouchSpeedMenu(anchor),
@@ -1465,7 +1445,8 @@ class _PlayerControlLayer extends StatelessWidget {
     final playerUi = preferences.playerUiPreferences;
     final now = DateTime.now();
     final tools = _cupertinoTools(playerUi.topTools);
-    final toolsWidth = (tools.length * 40.0).clamp(0.0, MediaQuery.sizeOf(context).width * .42).toDouble();
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
+    final toolsWidth = (tools.length * (pad ? 44.0 : 40.0)).clamp(0.0, MediaQuery.sizeOf(context).width * .42).toDouble();
     final actions = <Widget>[
       SizedBox(width: toolsWidth, child: SingleChildScrollView(
         scrollDirection: Axis.horizontal, child: Row(children: tools),
@@ -1484,13 +1465,13 @@ class _PlayerControlLayer extends StatelessWidget {
       ),
     ];
     return SizedBox(
-      height: 76,
+      height: pad ? 94 : 76,
       child: Stack(
         children: [
           Positioned(
             left: 0,
             right: toolsWidth + 44,
-            top: 6,
+            top: pad ? 22 : 6,
             child: Row(
               children: [
                 _PlayerOverlayIconButton(
@@ -1522,6 +1503,11 @@ class _PlayerControlLayer extends StatelessWidget {
               ],
             ),
           ),
+          if (pad && showSystemStatus && playerUi.showClock)
+            Positioned(left: 0, top: 0, child: Text(
+              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+              style: const _PlayerStatusTextStyle(fontSize: 13),
+            )),
           if (showSystemStatus)
             Positioned(
               top: 0,
@@ -1529,7 +1515,7 @@ class _PlayerControlLayer extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (playerUi.showClock)
+                  if (!pad && playerUi.showClock)
                     Text(
                       '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
                       style: const _PlayerStatusTextStyle(fontSize: 11),
@@ -1537,7 +1523,7 @@ class _PlayerControlLayer extends StatelessWidget {
                   _PlayerDeviceStatusStrip(
                     status: deviceStatus,
                     compact: true,
-                    textOnly: true,
+                    textOnly: !pad,
                     showNetworkSpeed: playerUi.showNetworkSpeed,
                     showBattery: playerUi.showBattery,
                   ),
@@ -1553,8 +1539,8 @@ class _PlayerControlLayer extends StatelessWidget {
             Positioned(
               left: 48,
               right: toolsWidth + 44,
-              top: 52,
-              child: Text(
+              top: pad ? 68 : 52,
+              child: pad ? _PlayerSourceBadge(server: server, compact: true) : Text(
                 server.displayName.trim(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1641,9 +1627,9 @@ class _PlayerControlLayer extends StatelessWidget {
         _playerDynamicRangeBadgeLabel(source?.videoRange);
     return [
       _playerEngineDisplayName(snapshot.engine),
-      _summaryResolution(width, height),
-      _summaryVideoCodec(snapshot.videoCodec) ??
-          _summaryVideoCodec(source?.videoCodec),
+      playbackResolution(width, height),
+      playbackVideoCodec(snapshot.videoCodec) ??
+          playbackVideoCodec(source?.videoCodec),
       if (range != 'SDR') range,
       if (transcoding) text.text('转码'),
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
@@ -1758,10 +1744,17 @@ class _PlayerControlLayer extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!isLocalPlayback &&
-              (supportsOtherSources || mediaSources.length > 1))
+          if (!isLocalPlayback && mediaSources.length > 1)
+            Builder(
+              builder: (anchor) => _PlayerOverlayIconButton(
+                tooltip: text.text('播放版本'),
+                icon: Icons.video_library_outlined,
+                onPressed: () => _showTouchMediaSources(anchor),
+              ),
+            ),
+          if (!isLocalPlayback && supportsOtherSources)
             _PlayerOverlayIconButton(
-              tooltip: text.text('版本与其他服务器资源'),
+              tooltip: text.text('其他服务器版本'),
               icon: Icons.arrow_circle_right_outlined,
               onPressed: onShowOtherSources,
             ),

@@ -415,6 +415,7 @@ class CoveSettingsTile extends StatelessWidget {
     this.onTap,
     this.enabled = true,
     this.requiresRestart = false,
+    this.leading,
     this.trailing,
     this.trailingInset,
     this.autofocus = false,
@@ -430,6 +431,7 @@ class CoveSettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
   final bool requiresRestart;
+  final Widget? leading;
   final Widget? trailing;
   final double? trailingInset;
   final bool autofocus;
@@ -514,7 +516,9 @@ class CoveSettingsTile extends StatelessWidget {
           builder: (context, constraints) => Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              if (showAndroidIcon)
+              if (leading != null)
+                Opacity(opacity: enabled ? 1 : .45, child: leading)
+              else if (showAndroidIcon)
                 Opacity(
                   opacity: enabled ? 1 : .45,
                   child: CoveCupertinoSettingsIcon(icon: icon),
@@ -527,7 +531,7 @@ class CoveSettingsTile extends StatelessWidget {
                       ? fluentTheme!.resources.textFillColorSecondary
                       : secondary,
                 ),
-              if (showAndroidIcon)
+              if (leading != null || showAndroidIcon)
                 const SizedBox(width: 12)
               else if (showMaterialOrFluentIcon)
                 const SizedBox(width: CoveDesign.space16 - 2),

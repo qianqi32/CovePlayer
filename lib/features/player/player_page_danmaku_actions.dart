@@ -189,8 +189,14 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
   }
 
   Future<void> _loadDanmakuForCurrentItem() async {
+    final playback = _playbackRuns.snapshot();
+    final source = _source;
     await _loadDanmaku();
-    if (!mounted || !_sessionDanmakuEnabled) return;
+    if (!mounted || _isLeaving || !_sessionDanmakuEnabled ||
+        !_playbackRuns.isCurrent(playback) || !identical(source, _source) ||
+        _target.isLive || _currentItem?.isAudio == true) {
+      return;
+    }
     if (_canLoadEmbyDanmaku &&
         !_danmakuTracks.any(
           (track) => track.id.startsWith(_embyDanmakuTrackPrefix),

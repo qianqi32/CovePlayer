@@ -29,6 +29,7 @@ import '../home/cupertino_search_page.dart';
 import '../home/library_section.dart';
 import '../home/media_rail.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 import 'media_image_request.dart';
 import 'cupertino_media_menu.dart';
@@ -96,6 +97,7 @@ class _LibraryPageState extends State<LibraryPage> {
   int? _year;
   var _requestVersion = 0;
   var _displayPreferencesVersion = 0;
+  late final StreamSubscription<MediaChange> _changes;
   Completer<void>? _requestAbort;
 
   @override
@@ -104,6 +106,11 @@ class _LibraryPageState extends State<LibraryPage> {
     _repository = widget.repository ?? MediaServerRepository();
     _ownsRepository = widget.repository == null;
     _scrollController.addListener(_onScroll);
+    _changes = MediaChange.events.listen((change) {
+      if (change.matches(widget.server) && _requestVersion > 0) {
+        unawaited(_load(reset: true, preservePosition: true));
+      }
+    });
     unawaited(_initialize());
   }
 
@@ -713,6 +720,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     if (_savePositionTimer?.isActive == true) {
       _savePositionTimer?.cancel();
       unawaited(_saveDisplayPreferences(saveOffset: true));
@@ -1118,10 +1126,10 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            CoveCupertinoTokens.pageHorizontalInset,
+          padding: EdgeInsets.fromLTRB(
+            CoveCupertinoLayout.pageHorizontalInset(context),
             CoveCupertinoTokens.pageTopInset,
-            CoveCupertinoTokens.pageHorizontalInset,
+            CoveCupertinoLayout.pageHorizontalInset(context),
             8,
           ),
           child: Column(
@@ -1234,10 +1242,10 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
     BuildContext context,
     List<String> labels,
   ) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.pageHorizontalInset,
+    padding: EdgeInsets.fromLTRB(
+      CoveCupertinoLayout.pageHorizontalInset(context),
       0,
-      CoveCupertinoTokens.pageHorizontalInset,
+      CoveCupertinoLayout.pageHorizontalInset(context),
       2,
     ),
     child: Row(
@@ -1305,12 +1313,20 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
     return _refinedCupertinoItemsSliver(context, items);
   }
 
+  int _maxCupertinoColumns(BuildContext context, bool landscape) {
+    if (CoveCupertinoLayout.isAndroidPad(context)) return landscape ? 6 : 10;
+    return landscape ? 5 : 7;
+  }
+
   Widget _refinedCupertinoGenresSliver(BuildContext context) => SliverPadding(
     padding: EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.pageHorizontalInset,
+      CoveCupertinoLayout.pageHorizontalInset(context),
       6,
-      CoveCupertinoTokens.pageHorizontalInset,
-      44 + CoveFloatingNavigationInsets.bottomOf(context),
+      CoveCupertinoLayout.pageHorizontalInset(context),
+      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context)
+              ? MediaQuery.viewPaddingOf(context).bottom
+              : 0),
     ),
     sliver: SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -1318,11 +1334,11 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
         final textScaler = MediaQuery.textScalerOf(context);
         const spacing = CoveCupertinoTokens.posterCardSpacing;
         final minimumWidth =
-            (landscape ? 152.0 : 100.0) * textScaler.scale(14) / 14;
+            (landscape ? 152.0 : (CoveCupertinoLayout.isAndroidPad(context) ? 106.0 : 100.0)) * textScaler.scale(14) / 14;
         final columns = ((constraints.crossAxisExtent + spacing) /
                 (minimumWidth + spacing))
             .floor()
-            .clamp(1, landscape ? 5 : 7)
+            .clamp(1, _maxCupertinoColumns(context, landscape))
             .toInt();
         final width =
             (constraints.crossAxisExtent - (columns - 1) * spacing) / columns;
@@ -1391,10 +1407,13 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
     List<MediaItem> items,
   ) {
     final padding = EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.pageHorizontalInset,
+      CoveCupertinoLayout.pageHorizontalInset(context),
       6,
-      CoveCupertinoTokens.pageHorizontalInset,
-      44 + CoveFloatingNavigationInsets.bottomOf(context),
+      CoveCupertinoLayout.pageHorizontalInset(context),
+      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context)
+              ? MediaQuery.viewPaddingOf(context).bottom
+              : 0),
     );
     if (_layout == _LibraryLayout.list) {
       return SliverPadding(
@@ -1431,11 +1450,11 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
           final textScaler = MediaQuery.textScalerOf(context);
           final scale = textScaler.scale(14) / 14;
           const spacing = CoveCupertinoTokens.posterCardSpacing;
-          final minimumWidth = (landscape ? 152.0 : 100.0) * scale;
+          final minimumWidth = (landscape ? 152.0 : (CoveCupertinoLayout.isAndroidPad(context) ? 106.0 : 100.0)) * scale;
           final columns = ((constraints.crossAxisExtent + spacing) /
                   (minimumWidth + spacing))
               .floor()
-              .clamp(1, landscape ? 5 : 7)
+              .clamp(1, _maxCupertinoColumns(context, landscape))
               .toInt();
           final width = (constraints.crossAxisExtent - (columns - 1) * spacing) /
               columns;

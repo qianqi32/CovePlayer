@@ -15,6 +15,8 @@ import '../../app/cove_modal.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_item.dart';
+import '../library/episode_mapping.dart';
+import '../../app/cove_feedback.dart';
 import '../library/cupertino_detail_components.dart';
 import '../library/cupertino_episode_browser.dart';
 import '../../app/display_layout.dart';
@@ -212,6 +214,64 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     }
   }
 
+  bool _mappingEpisode = false;
+
+  Future<void> _rematchEpisode() async {
+    final season = _seasonNumber;
+    final number = _selectedEpisodeNumber;
+    if (season == null || number == null || _mappingEpisode) return;
+    final revision = _revision;
+    final show = widget.item.id.toString();
+    final text = context.l10n;
+    final servers = widget.session.servers.where((server) => server.token.isNotEmpty).toList();
+    if (servers.isEmpty) return;
+    setState(() => _mappingEpisode = true);
+    try {
+      final server = servers.length == 1 ? servers.first : await showCoveChoiceDialog(context,
+        title: text.text('选择播放来源'), value: null,
+        choices: [for (final server in servers) CoveChoiceOption(value: server, label: server.label)],
+      );
+      if (server == null || !mounted || revision != _revision) return;
+      final shows = <String, MediaItem>{};
+      for (final term in _sourceTitles) {
+        final results = await _repository.search(server, term, includeItemTypes: 'Series');
+        for (final result in results) {
+          if (result.isSeries && result.tmdbId == show) shows[result.id] = result;
+        }
+        if (shows.isNotEmpty) break;
+      }
+      if (!mounted || revision != _revision) return;
+      if (shows.isEmpty) {
+        showCoveFeedback(context, text.text('媒体库中未找到本集'));
+        return;
+      }
+      final series = shows.length == 1 ? shows.values.single : await showCoveChoiceDialog<MediaItem>(context,
+        title: text.text('选择剧集'), value: null,
+        choices: [for (final row in shows.values) CoveChoiceOption(value: row, label: row.title, description: row.year?.toString())],
+      );
+      if (series == null || !mounted || revision != _revision) return;
+      final items = await _repository.playableEpisodesFor(server, series);
+      if (!mounted || revision != _revision) return;
+      final choice = await showCoveChoiceDialog<String>(context,
+        title: '${text.text('重新匹配分集')} · S$season E$number', value: null,
+        choices: [
+          CoveChoiceOption(value: '', label: text.text('恢复自动匹配')),
+          for (final item in items) if (item.isPlayable && item.seriesId == series.id)
+            CoveChoiceOption(value: item.id, label: item.title,
+              description: [if (item.numbering.season != null) 'S${item.numbering.season}',
+                if (item.numbering.episode != null) 'E${item.numbering.episode}', ?item.premiereDate].join(' · ')),
+        ],
+      );
+      if (choice == null || !mounted || revision != _revision || !widget.session.servers.contains(server)) return;
+      await EpisodeMapping(server, show).confirm(season, number, choice.isEmpty ? null : choice);
+      if (mounted && revision == _revision) _loadSources();
+    } on Object {
+      if (mounted && revision == _revision) showCoveFeedback(context, text.text('分集匹配失败'));
+    } finally {
+      if (mounted) setState(() => _mappingEpisode = false);
+    }
+  }
+
   void _loadSources() {
     final revision = ++_revision;
     unawaited(_sourceSubscription?.cancel());
@@ -357,6 +417,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
 
   Widget _buildScene(BuildContext context) {
     final item = widget.item;
+    final rating = _detail?.voteAverage ?? item.rating;
     final overview = _detail?.overview?.trim().isNotEmpty == true
         ? _detail!.overview!.trim()
         : item.overview.trim();
@@ -399,9 +460,9 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         SliverToBoxAdapter(child: _buildHero(context, playButton)),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
-            CoveCupertinoTokens.pageHorizontalInset,
+            CoveCupertinoLayout.pageHorizontalInset(context),
             12,
-            CoveCupertinoTokens.pageHorizontalInset,
+            CoveCupertinoLayout.pageHorizontalInset(context),
             CoveCupertinoTokens.rootNavigationClearance +
                 MediaQuery.paddingOf(context).bottom,
           ),
@@ -414,6 +475,15 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                     child: CupertinoDetailOverview(overview: overview),
                   ),
                 ),
+              if (rating != null && rating > 0) ...[
+                const SizedBox(height: 12),
+                CupertinoDetailRatingsRow(badges: [
+                  CupertinoDetailRatingBadge(
+                    source: CupertinoRatingSource.tmdb,
+                    value: rating.toStringAsFixed(1),
+                  ),
+                ]),
+              ],
               if (_detailLoading && _detail == null)
                 const CoveCupertinoStatus(message: '正在加载详细资料')
               else if (_detailFailure)
@@ -450,6 +520,11 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                             : _loadSources,
                       ),
               ),
+              if (!widget.item.isMovie && _selectedEpisodeNumber != null)
+                CupertinoButton(
+                  onPressed: _mappingEpisode || _startingPlayback ? null : _rematchEpisode,
+                  child: Text(context.l10n.text('重新匹配分集')),
+                ),
               if (_sources.isNotEmpty)
                 SizedBox(
                   height:
@@ -538,23 +613,14 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final imageHeight = hasArtwork
         ? (portrait
                   ? (size.width * 1.10).clamp(300.0, 560.0)
+                  : CoveCupertinoLayout.isAndroidPad(context)
+                  ? CoveCupertinoLayout.heroHeight(context, detail: true)
                   : (size.height * .72).clamp(200.0, 440.0))
               .toDouble()
         : MediaQuery.paddingOf(context).top + 76;
     final logo = tmdbImageUrl(_detail?.logoPath, preferences: widget.preferences);
     final titleStyle = widget.preferences?.detailTitleStyle;
     final title = _detail?.title.trim().isNotEmpty == true ? _detail!.title.trim() : item.title;
-    final rating = _detail?.voteAverage ?? item.rating;
-    final releaseDateText = _detail?.releaseDate ?? item.date;
-    final releaseDate = DateTime.tryParse(releaseDateText ?? '');
-    final runtime = _detail?.runtimeMinutes;
-    final secondaryMetadata = <String>[
-      if (runtime != null && runtime > 0) '$runtime 分钟',
-      if (releaseDate != null)
-        material.MaterialLocalizations.of(context).formatMediumDate(releaseDate)
-      else if (releaseDateText?.isNotEmpty == true)
-        releaseDateText!.split('-').first,
-    ];
     return Stack(
       children: [
         if (hasArtwork)
@@ -601,10 +667,10 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
           ),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            CoveCupertinoTokens.pageHorizontalInset,
+            CoveCupertinoLayout.pageHorizontalInset(context),
             imageHeight -
                 (hasArtwork ? (portrait ? imageHeight * .18 : 44) : 0),
-            CoveCupertinoTokens.pageHorizontalInset,
+            CoveCupertinoLayout.pageHorizontalInset(context),
             8,
           ),
           child: Center(
@@ -625,12 +691,6 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                           ),
                     titleMetadataSpacing: useSenPlayerLayout ? 16 : 38,
                     metadataGenreSpacing: useSenPlayerLayout ? 8 : 12,
-                    secondaryMetadata: useSenPlayerLayout
-                        ? secondaryMetadata
-                        : null,
-                    ratingColor: useSenPlayerLayout
-                        ? const Color(0xFFFF6B4A)
-                        : CupertinoColors.systemYellow,
                     metadataStyle: CoveCupertinoLayout.usesAndroidStyle(context)
                         ? null
                         : TextStyle(
@@ -658,7 +718,6 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                         if (titleStyle == DetailTitleStyle.textAndLogo) Text(title),
                       ],
                     ),
-                    rating: rating != null && rating > 0 ? rating : null,
                     year: (_detail?.releaseDate ?? item.date)?.split('-').first,
                     duration: _detail?.runtimeMinutes == null
                         ? null

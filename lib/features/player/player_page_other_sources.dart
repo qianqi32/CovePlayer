@@ -45,6 +45,7 @@ extension _PlayerPageOtherSources on _PlayerPageState {
         _refreshingStream) {
       return;
     }
+    final run = _playbackRuns.run;
     final terms = item.type == 'Episode'
         ? [if (item.seriesName?.trim().isNotEmpty == true) item.seriesName!]
         : [item.name];
@@ -69,18 +70,32 @@ extension _PlayerPageOtherSources on _PlayerPageState {
         ),
       ),
     );
-    if (selected == null || !mounted || _isLeaving) return;
+    if (selected == null || !mounted || _isLeaving || run != _playbackRuns.run) return;
     if (selected.entry.server.id == _activeServer.id &&
         selected.entry.item.id == _target.itemId) {
       await _selectPlaybackMediaSource(selected.source);
       return;
     }
+    final destination = selected.entry.item;
+    final position = await _versionPosition(selected.source.runtimeTicks ?? destination.runtimeTicks);
+    if (position == null || !mounted || run != _playbackRuns.run) return;
+    var queue = [destination];
+    if (destination.type == 'Episode') {
+      try {
+        final episodes = await _repository.episodeQueue(selected.entry.server,destination);
+        if (episodes.any((episode) => episode.id == destination.id)) queue = episodes;
+      } on Object {
+        if (!mounted || run != _playbackRuns.run) return;
+        showCoveFeedback(context, context.l10n.text('无法加载分集列表，仅播放当前集'));
+      }
+    }
+    if (!mounted || _isLeaving || run != _playbackRuns.run) return;
     await _switchTo(
-      0,
-      queue: [selected.entry.item],
+      queue.indexWhere((episode) => episode.id == destination.id),
+      queue: queue,
       server: selected.entry.server,
       mediaSourceId: selected.source.id,
-      startPosition: _position,
+      startPosition: position == Duration.zero ? position : _position,
     );
   }
 }

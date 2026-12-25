@@ -60,6 +60,7 @@ extension AppPreferencesBackup on AppPreferences {
     'playbackVersionPreference': _playbackVersionPreference.name,
     'livePlaybackPreference': _livePlaybackPreference.name,
     'autoPlayNext': _autoPlayNext,
+    'downloadNextEpisode': _downloadNextEpisode,
     'rememberVideoSource': _rememberVideoSource,
     'rememberVideoQuality': _rememberVideoQuality,
     'rememberAudioTrack': _rememberAudioTrack,
@@ -75,6 +76,10 @@ extension AppPreferencesBackup on AppPreferences {
     'calendarServerSources': _calendarServerSources
         .map((source) => source.name)
         .toList(),
+    'syncCalendarSource': _syncCalendarSource,
+    'syncContinueSource': _syncContinueSource,
+    'syncFavoritesSource': _syncFavoritesSource,
+    'syncDetailHistorySource': _syncDetailHistorySource,
     'backgroundPlaybackBehavior': _backgroundPlaybackBehavior.name,
     'autoPictureInPicture': _autoPictureInPicture,
     'mediaSessionEnabled': _mediaSessionEnabled,
@@ -423,6 +428,7 @@ extension AppPreferencesBackup on AppPreferences {
         ) ??
         _offlineDownloadStorageReserve;
     _playerEngine = _engineFor(engine) ?? _playerEngine;
+    _downloadNextEpisode = value['downloadNextEpisode'] as bool? ?? _downloadNextEpisode;
     _playbackVersionPreference = _playbackVersionPreferenceFor(
       value['playbackVersionPreference'] as String?,
     );
@@ -459,6 +465,23 @@ extension AppPreferencesBackup on AppPreferences {
       _calendarServerSources = Set.unmodifiable(
         serverSources.cast<String>().map(CalendarServerSource.values.byName),
       );
+    }
+    const syncSources = {'mediaServer', 'trakt', 'ducklog'};
+    final syncCalendarSource = value['syncCalendarSource'];
+    if (syncCalendarSource is String && syncSources.contains(syncCalendarSource)) {
+      _syncCalendarSource = syncCalendarSource;
+    }
+    final syncContinueSource = value['syncContinueSource'];
+    if (syncContinueSource is String && syncSources.contains(syncContinueSource)) {
+      _syncContinueSource = syncContinueSource;
+    }
+    final syncFavoritesSource = value['syncFavoritesSource'];
+    if (syncFavoritesSource is String && syncSources.contains(syncFavoritesSource)) {
+      _syncFavoritesSource = syncFavoritesSource;
+    }
+    final syncDetailHistorySource = value['syncDetailHistorySource'];
+    if (syncDetailHistorySource is String && syncSources.contains(syncDetailHistorySource)) {
+      _syncDetailHistorySource = syncDetailHistorySource;
     }
     _backgroundPlaybackBehavior =
         _backgroundPlaybackBehaviorFor(
@@ -1003,6 +1026,10 @@ extension AppPreferencesBackup on AppPreferences {
         value: _livePlaybackPreference.name,
       ),
       _storage.write(
+        key: AppPreferences._downloadNextEpisodeKey,
+        value: _downloadNextEpisode.toString(),
+      ),
+      _storage.write(
         key: AppPreferences._autoPlayNextKey,
         value: _autoPlayNext.toString(),
       ),
@@ -1048,6 +1075,10 @@ extension AppPreferencesBackup on AppPreferences {
         key: AppPreferences._calendarPublicTraktUsernameKey,
         value: _calendarPublicTraktUsername,
       ),
+      _storage.write(key: AppPreferences._syncCalendarSourceKey, value: _syncCalendarSource),
+      _storage.write(key: AppPreferences._syncContinueSourceKey, value: _syncContinueSource),
+      _storage.write(key: AppPreferences._syncFavoritesSourceKey, value: _syncFavoritesSource),
+      _storage.write(key: AppPreferences._syncDetailHistorySourceKey, value: _syncDetailHistorySource),
       _storage.write(
         key: AppPreferences._calendarServerSourcesKey,
         value: jsonEncode(

@@ -34,8 +34,12 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/platform/safe_stream_cancel.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/trakt/trakt_service.dart';
 import 'player_toolbar_editor.dart';
+import '../../features/library/cupertino_media_menu.dart';
 import '../../features/library/media_item.dart';
+import '../library/media_identity.dart';
+import '../library/episode_mapping.dart';
 import '../../features/library/assrt_subtitle_service.dart';
 import '../../features/library/open_subtitles_service.dart';
 import '../../features/library/media_image_request.dart';
@@ -72,6 +76,8 @@ import '../../features/player/playback_run_guard.dart';
 import '../../features/player/playback_runtime_selection.dart';
 import '../../features/player/playback_session_reporter.dart';
 import '../../features/player/offline_download.dart';
+import 'offline_download_manifest.dart';
+import 'series_downloads.dart';
 import 'offline_playback_progress.dart';
 import '../../features/player/server_playback_history_resume.dart';
 import '../../features/player/playback_target.dart';
@@ -125,6 +131,8 @@ import 'secondary_subtitle_loader_stub.dart'
     if (dart.library.io) 'secondary_subtitle_loader_io.dart';
 import 'secondary_subtitle_content.dart';
 part 'player_page_controls.dart';
+part 'player_page_decoder.dart';
+part 'player_page_versions.dart';
 part 'player_page_control_danmaku.dart';
 part 'player_page_control_subtitles.dart';
 part 'player_page_control_selection.dart';
@@ -233,8 +241,9 @@ MediaItem _localMediaItem(MediaResource resource) => MediaItem(
 );
 
 String? localDirectorySelectionScope(MediaResource resource, Uri sourceUrl) {
-  final rawPath =
-      sourceUrl.path.isNotEmpty ? sourceUrl.path : resource.ref.resourceId;
+  final rawPath = sourceUrl.path.isNotEmpty
+      ? sourceUrl.path
+      : resource.ref.resourceId;
   final normalized = rawPath.replaceAll('\\', '/');
   final slash = normalized.lastIndexOf('/');
   if (slash <= 0) return null;
@@ -538,7 +547,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Duration _bufferedPosition = Duration.zero;
   bool _canSeek = false;
   bool _playing = true;
-  final Set<String> _traktCompletedItems = {};
+  final Map<TraktService, int> _completedHistoryAccounts = {};
+  final Map<TraktService, int> _historyAttempts = {};
   late final TraktPlaybackReporter _traktPlaybackReporter;
   late final SimklPlaybackReporter _simklPlaybackReporter;
   SimklPlaybackSelection? _simklPlayback;
@@ -731,6 +741,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _nextPreloadResolving = false;
   late bool _lastNextPreloadAvailable;
   var _primaryFirstFrameRendered = false;
+  bool _startupSuspended = false;
   final Stopwatch _media3StartupElapsed = Stopwatch();
   Stopwatch? _episodeSwitchTimer;
   Duration _media3StartupDeadline = Duration.zero;
@@ -785,6 +796,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final PlaybackSessionDiagnostics _sessionDiagnostics =
       PlaybackSessionDiagnostics();
   late PlaybackInspectorSnapshot _inspectorSnapshot;
+  final _stallWindow = _PlaybackStallWindow();
+  int? _pauseOnFrameRun;
+  DecoderPreference? _pendingDecoder;
+  bool _changingDecoder = false;
   var _inspectorHasStarted = false;
   var _appVersion = CoveAppVersion.fallback;
   late final SleepTimerController _sleepTimer;
@@ -865,12 +880,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   bool get _isBlurayIso {
-    if (kIsWeb || _target.isLive || _target.playMethod == 'Transcode') return false;
+    if (kIsWeb || _target.isLive || _target.playMethod == 'Transcode') {
+      return false;
+    }
     if (_source.url.path.toLowerCase().endsWith('.iso')) return true;
     if (_isLocalPlayback) return _source.title.toLowerCase().endsWith('.iso');
     if (_target.playMethod != 'DirectPlay' &&
-        !_source.url.queryParameters.entries.any((entry) =>
-            entry.key.toLowerCase() == 'static' && entry.value.toLowerCase() == 'true')) {
+        !_source.url.queryParameters.entries.any(
+          (entry) =>
+              entry.key.toLowerCase() == 'static' &&
+              entry.value.toLowerCase() == 'true',
+        )) {
       return false;
     }
     final version = _target.mediaSources
@@ -891,27 +911,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ? 'MPV'
       : 'Media3';
 
-  String get _requestedEngineLabel => switch (widget.requestedEngine ?? widget.engine) {
-    PlayerEnginePreference.automatic => 'automatic',
-    PlayerEnginePreference.exoPlayer => 'Media3',
-    PlayerEnginePreference.mpv => 'MPV',
-    PlayerEnginePreference.mdk => 'MDK',
-  };
+  String get _requestedEngineLabel =>
+      switch (widget.requestedEngine ?? widget.engine) {
+        PlayerEnginePreference.automatic => 'automatic',
+        PlayerEnginePreference.exoPlayer => 'Media3',
+        PlayerEnginePreference.mpv => 'MPV',
+        PlayerEnginePreference.mdk => 'MDK',
+      };
 
-  bool get _requestDvCorrection => _usesMpv &&
+  bool get _requestDvCorrection =>
+      _usesMpv &&
       _preferences.mpvDolbyVisionFixEnabled &&
       _inspectorUsesSourceVideoMetadata &&
       _target.videoHdrFormat == 'Dolby Vision';
 
-  String? get _decoderRequest => _usesMdk || _runtime == PlaybackRuntime.webBrowser
+  String? get _decoderRequest =>
+      _usesMdk || _runtime == PlaybackRuntime.webBrowser
       ? null
       : _usesMpv
       ? (_requestDvCorrection
-            ? (_preferences.mpvDecoderPreference == DecoderPreference.hardwareCopy
+            ? (_currentDecoder ==
+                      DecoderPreference.hardwareCopy
                   ? 'hardwareCopy (DV)'
                   : 'software (DV)')
-            : _preferences.mpvDecoderPreference.name)
-      : _preferences.exoVideoDecoderPreference.name;
+            : _currentDecoder.name)
+      : _currentDecoder.name;
   NativeVideoController get _nativeController =>
       _usesMdk ? (_mdkController ??= MdkVideoController()) : _mpvController;
 
@@ -1346,7 +1370,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     super.initState();
     _traktPlaybackReporter = TraktPlaybackReporter(
       trakt: widget.preferences.trakt,
+      additionalServices: () => [widget.preferences.ducklog],
+      historyRecorded: (service) =>
+          _completedHistoryAccounts[service] == service.accountRevision,
       resolveShowIds: _resolveTraktShowIds,
+      currentServer: () => _activeServer,
     );
     _simklPlaybackReporter = SimklPlaybackReporter(widget.preferences.simkl);
     _simklPlayback = widget.simklPlayback;
@@ -1570,7 +1598,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _armPrimaryMediaStartupTimeout({Duration? retryDelay}) {
-    if (!_isServerPlayback || _isLeaving || !_acceptsPlaybackEvents) {
+    if (_startupSuspended || _primaryFirstFrameRendered || !_isServerPlayback || _isLeaving || !_acceptsPlaybackEvents) {
       _cancelPrimaryMediaStartupTimeout();
       return;
     }
@@ -1582,7 +1610,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final run = _playbackRuns.run;
     final baseTimeout = _usesNativeVideo
         ? MpvNetworkPolicy.initialReadTimeout + const Duration(seconds: 5)
-        : const Duration(seconds: 15);
+        : const Duration(seconds: 30);
     final requestedTimeout = baseTimeout + (retryDelay ?? Duration.zero);
     final elapsed = _media3StartupElapsed.elapsed;
     final requestedDeadline = elapsed + requestedTimeout;
@@ -1599,14 +1627,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _media3StartupDeadline = deadline;
     final timeout = deadline > elapsed ? deadline - elapsed : Duration.zero;
     _primaryMediaStartupTimer = Timer(timeout, () {
-      if (!mounted || _isLeaving || run != _playbackRuns.run ||
+      if (!mounted ||
+          _isLeaving ||
+          run != _playbackRuns.run ||
           !_acceptsPlaybackEvents) {
         return;
       }
-      if (_primaryFirstFrameRendered ||
-          _refreshingStream ||
+      if (_primaryFirstFrameRendered) return;
+      if (_buffering && _media3StartupElapsed.elapsed < const Duration(seconds: 60)) {
+        _armPrimaryMediaStartupTimeout(retryDelay: Duration.zero);
+        return;
+      }
+      if (_refreshingStream ||
           _switchingItem ||
           _switchingEngine) {
+        _armPrimaryMediaStartupTimeout();
         return;
       }
       _recordPlaybackDiagnostic(
@@ -1623,21 +1658,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           'play_method': _target.playMethod,
           'media_opened': _primaryMediaOpened,
           'action': !_startupTimeoutRetryUsed
-              ? (!_usesNativeVideo && _supportsInSessionEngineSwitch && widget.preferences.playerUiPreferences.autoEngine
+              ? (!_usesNativeVideo &&
+                        _supportsInSessionEngineSwitch &&
+                        widget.preferences.playerUiPreferences.autoEngine
                     ? 'switch_to_mpv'
                     : 'renegotiate')
               : 'other_source_or_error',
         },
       );
+      if (_pendingDecoder != null) {
+        _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
+        return;
+      }
       if (!_startupTimeoutRetryUsed) {
         _startupTimeoutRetryUsed = true;
-        if (!_usesNativeVideo && _supportsInSessionEngineSwitch && widget.preferences.playerUiPreferences.autoEngine) {
+        if (!_usesNativeVideo &&
+            _supportsInSessionEngineSwitch &&
+            widget.preferences.playerUiPreferences.autoEngine) {
           unawaited(_switchToMpv(reason: 'first_frame_timeout'));
         } else {
           unawaited(
             _refreshPlaybackTarget(
               retryReason: '播放启动超时，未收到首帧',
-              forceTranscode: !_usesNativeVideo,
+              forceTranscode: false,
             ),
           );
         }
@@ -1658,10 +1701,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               }
             }());
           } else {
-            _showPlaybackError(
-              '加载超时，未收到视频画面',
-              category: 'first_frame_timeout',
-            );
+            _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
           }
         }
       }
@@ -1678,12 +1718,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   String? get _sourceDvDetails {
-    if (_target.playMethod == 'Transcode' || _target.videoHdrFormat != 'Dolby Vision') {
+    if (_target.playMethod == 'Transcode' ||
+        _target.videoHdrFormat != 'Dolby Vision') {
       return null;
     }
     return _target.mediaSources
         .where((source) => source.id == _target.mediaSourceId)
-        .firstOrNull?.dolbyVisionDetails;
+        .firstOrNull
+        ?.dolbyVisionDetails;
   }
 
   Future<void> _readDisplayHdr(int run) async {
@@ -1710,22 +1752,46 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _markPrimaryFirstFrameRendered() {
     if (_primaryFirstFrameRendered) return;
     _primaryFirstFrameRendered = true;
+    _rememberSuccessfulVersion();
+    if (_pauseOnFrameRun == _playbackRuns.run) {
+      _pauseOnFrameRun = null;
+      unawaited(_control('pause'));
+    }
+    final decoder = _pendingDecoder;
+    if (decoder != null) {
+      _pendingDecoder = null;
+      unawaited(_persistDecoder(decoder, _usesMpv));
+    }
     unawaited(_readDisplayHdr(_playbackRuns.run));
     final switchTimer = _episodeSwitchTimer;
     _episodeSwitchTimer = null;
-    if (widget.preferences.playerUiPreferences.prefetchEpisode &&
-        _isServerPlayback && !_target.isLive && _hasNext && _queueIndex >= 0) {
-      final next = _queue[_queueIndex + 1];
-      if (next.type.toLowerCase() == 'episode' && next.seriesId != null &&
+    if (_isServerPlayback &&
+        !_target.isLive &&
+        _hasNext &&
+        _queueIndex >= 0) {
+      final next = _queue[_nextQueueIndex];
+      if (next.type.toLowerCase() == 'episode' &&
+          next.seriesId != null &&
           next.seriesId == _queue[_queueIndex].seriesId) {
-        _repository.prefetchChapters(_activeServer, next.id);
+        if (widget.preferences.playerUiPreferences.prefetchEpisode) {
+          _repository.prefetchChapters(_activeServer, next.id);
+        }
+        if (OfflineDownloads.isSupported && SeriesDownloads.shared.ready &&
+            widget.preferences.downloadNextEpisode &&
+            SeriesDownloads.shared.rule(SeriesDownloads.shared.key(_activeServer, next.seriesId!)) == null &&
+            next.isPlayable && !next.isPlayed && next.canDownload != false &&
+            next.parentIndexNumber != 0) {
+          unawaited(_downloadNextEpisode(next));
+        }
       }
     }
     if (_playbackRetry != null && mounted) {
       setState(_dismissPlaybackErrorFeedback);
     }
     _inspectorSnapshot = _inspectorSnapshot.copyWith(
-      engineStage: _usesMpv && !_isAndroid ? 'video_size_available' : 'first_frame',
+      engineStage: _usesMpv && !_isAndroid
+          ? 'video_size_available'
+          : 'first_frame',
       switchFirstFrameMs: switchTimer?.elapsedMilliseconds,
     );
     _cancelPrimaryMediaStartupTimeout();
@@ -1735,7 +1801,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   bool _tryNextMediaSourceFallback(String reason, {bool allowRoute = true}) {
-    if (!_isServerPlayback ||
+    if (!_isServerPlayback || _pendingDecoder != null ||
         _primaryFirstFrameRendered ||
         _refreshingStream ||
         _switchingItem ||
@@ -1743,11 +1809,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return false;
     }
     final policy = widget.preferences.playerUiPreferences;
-    if (allowRoute && policy.autoRoute && _canSelectPlaybackRoute &&
-        _playbackRouteUrl == null && !_triedAlternateRoute) {
+    if (allowRoute &&
+        policy.autoRoute &&
+        _canSelectPlaybackRoute &&
+        _playbackRouteUrl == null &&
+        !_triedAlternateRoute) {
       final routes = _repository.playbackRouteUrls(_activeServer);
-      final current = routes.where((url) => _target.reportServerUrl == url ||
-          _target.reportServerUrl == '$url/emby').firstOrNull ?? _activeServer.url;
+      final current =
+          routes
+              .where(
+                (url) =>
+                    _target.reportServerUrl == url ||
+                    _target.reportServerUrl == '$url/emby',
+              )
+              .firstOrNull ??
+          _activeServer.url;
       final alternative = routes.where((url) => url != current).firstOrNull;
       if (alternative != null) {
         _triedAlternateRoute = true;
@@ -1757,10 +1833,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           event: 'playback_route_fallback',
           fields: {'routes': routes.length},
         );
-        unawaited(_refreshPlaybackTarget(
-          routeUrl: alternative,
-          retryReason: '$reason，正在尝试备用线路',
-        ));
+        unawaited(
+          _refreshPlaybackTarget(
+            routeUrl: alternative,
+            retryReason: '$reason，正在尝试备用线路',
+          ),
+        );
         return true;
       }
     }
@@ -1873,7 +1951,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final latest = _duration - const Duration(milliseconds: 250);
       return _localSeekThumbnail.load(
         target.source,
-        latest.isNegative ? Duration.zero : position > latest ? latest : position,
+        latest.isNegative
+            ? Duration.zero
+            : position > latest
+            ? latest
+            : position,
         headers: _source.requestHeaders,
         ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
         isCurrent: isCurrent,
@@ -1996,7 +2078,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _appliedAudioLanguage = false;
       _applyLanguagePreferences();
     }
-    if (_lastSubtitleChineseConversion != preferences.subtitleChineseConversion) {
+    if (_lastSubtitleChineseConversion !=
+        preferences.subtitleChineseConversion) {
       _lastSubtitleChineseConversion = preferences.subtitleChineseConversion;
       _onAutomaticSubtitlePreferenceChanged();
     }
@@ -2216,7 +2299,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void _beginInspectorSession({Stopwatch? switchTimer}) {
     if (_isBlurayIso && !_usesMpv) {
-      _runtime = resolveCurrentPlaybackRuntime(PlayerEnginePreference.mpv).runtime;
+      _runtime = resolveCurrentPlaybackRuntime(PlayerEnginePreference.mpv)
+          .runtime;
       _engine = PlayerEnginePreference.mpv;
     }
     _episodeSwitchTimer = _usesMdk ? null : switchTimer;
@@ -2225,7 +2309,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final reason = _inspectorHasStarted
         ? _inspectorSnapshot.engineReason
         : widget.initialEngineReason ??
-            (resolution.fallbackApplied ? 'platform_fallback' : null);
+              (resolution.fallbackApplied ? 'platform_fallback' : null);
     _inspectorHasStarted = true;
     _inspectorSnapshot =
         PlaybackInspectorSnapshot.initial(
@@ -2402,6 +2486,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   ) {
     if (playbackRun != _playbackRuns.run || !_acceptsPlaybackEvents) return;
     if (_usesMdk) unawaited(_nativeBridge.update(snapshot));
+    if (_isCurrentQueueItemAudio && snapshot.playing) _markPrimaryFirstFrameRendered();
     final hasMediaReadyEvidence =
         snapshot.mediaReady ||
         snapshot.duration > Duration.zero ||
@@ -2419,7 +2504,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final reporter = _nativeReporter;
     if (reporter != null) {
       reporter.updateSnapshot(reportSnapshot);
-      if (snapshot.duration > Duration.zero) {
+      if (snapshot.duration > Duration.zero || (_target.isLive && snapshot.playing)) {
         unawaited(reporter.onReady(reportSnapshot));
       }
       unawaited(reporter.onPlaybackStateChanged(reportSnapshot));
@@ -2443,7 +2528,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _position = snapshot.position;
       _duration = displayDuration;
       _bufferedPosition = bufferedPosition;
-      _canSeek = displayDuration > Duration.zero;
+      _canSeek = !_target.isLive && displayDuration > Duration.zero;
       _playing = snapshot.playing;
       _buffering = snapshot.buffering;
       _volume = volume;
@@ -2456,7 +2541,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         bufferedPosition: bufferedPosition,
         isPlaying: snapshot.playing,
         isBuffering: snapshot.buffering,
-        canSeek: displayDuration > Duration.zero,
+        canSeek: !_target.isLive && displayDuration > Duration.zero,
         videoCodec: sanitizePlaybackTechnicalValue(snapshot.videoCodec),
         audioCodec: sanitizePlaybackTechnicalValue(snapshot.audioCodec),
         videoWidth: snapshot.videoWidth,
@@ -2486,6 +2571,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         displayHdr: _inspectorSnapshot.displayHdr,
         renderPath: snapshot.renderPath,
         videoFrameRate: snapshot.videoFrameRate,
+        videoHardware: snapshot.videoHardware,
+        renderedFrames: snapshot.renderedFrames,
+        decoderDrops: snapshot.decoderDrops,
+        inputBitrate: snapshot.inputBitrate,
+        droppedFrames: snapshot.droppedFrames,
+        videoBitDepth: snapshot.videoBitDepth,
+        stallReason: _stallWindow.sample(playbackRun, snapshot.position, snapshot.bufferedPosition,
+            snapshot.playing, snapshot.buffering, snapshot.droppedFrames, snapshot.decoderDrops,
+            snapshot.inputBitrate, _target.videoBitrate),
         videoDecoder: sanitizePlaybackTechnicalValue(snapshot.videoDecoder),
         audioDecoder: sanitizePlaybackTechnicalValue(snapshot.audioDecoder),
         audioSampleRate: snapshot.audioSampleRate,
@@ -2494,11 +2588,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       );
     });
     if (_usesMpv && _nextPreloadAvailable) {
-      if (_nextPreloadAttemptId != null && (snapshot.buffering ||
-          (_inspectorSnapshot.bufferAhead < const Duration(seconds: 2) &&
-              displayDuration - snapshot.position > const Duration(seconds: 2)))) {
+      if (_nextPreloadAttemptId != null &&
+          (snapshot.buffering ||
+              (_inspectorSnapshot.bufferAhead < const Duration(seconds: 2) &&
+                  displayDuration - snapshot.position >
+                      const Duration(seconds: 2)))) {
         _cancelNextPreload(reason: 'current_buffer_low');
-      } else if (_nextPreloadSession == null && snapshot.playing && !snapshot.buffering) {
+      } else if (_nextPreloadSession == null &&
+          snapshot.playing &&
+          !snapshot.buffering) {
         unawaited(_preloadNextEpisode());
       }
     }
@@ -2557,9 +2655,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               selected: track.selected,
               secondarySelected: _usesMpv
                   ? track.id == tracks.secondarySubtitleId ||
-                      (_mpvController.externalSubtitleUriForId(track.id) != null &&
-                       _mpvController.externalSubtitleUriForId(track.id) ==
-                           _mpvController.externalSubtitleUriForId(tracks.secondarySubtitleId))
+                        (_mpvController.externalSubtitleUriForId(track.id) !=
+                                null &&
+                            _mpvController.externalSubtitleUriForId(track.id) ==
+                                _mpvController.externalSubtitleUriForId(
+                                  tracks.secondarySubtitleId,
+                                ))
                   : _nonMpvSecondaryTrack != null &&
                         track.id == _nonMpvSecondaryTrack!.id &&
                         track.streamIndex ==
@@ -2904,8 +3005,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     if (failure.category != 'security' &&
-        _tryNextMediaSourceFallback('$_engineLabel 未能打开当前媒体源',
-          allowRoute: failure.category == 'network' || failure.category == 'stream_expired')) {
+        _tryNextMediaSourceFallback(
+          '$_engineLabel 未能打开当前媒体源',
+          allowRoute:
+              failure.category == 'network' ||
+              failure.category == 'stream_expired',
+        )) {
       return;
     }
     final replacement = _playbackRuns.beginReplacement();
@@ -2938,9 +3043,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       failureStage: failure.stage,
     );
     _showPlaybackError(
-      context.l10n.format('${_playerEngineDisplayName(_engineLabel)} 播放失败：{error}', {
-        'error': context.l10n.text(failure.message),
-      }),
+      context.l10n.format(
+        '${_playerEngineDisplayName(_engineLabel)} 播放失败：{error}',
+        {'error': context.l10n.text(failure.message)},
+      ),
       category: failure.category,
     );
     _revealControls();
@@ -2960,7 +3066,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         if (_queue.length <= 1) {
           await _repeatCurrent();
         } else {
-          await _switchTo(_hasNext ? _queueIndex + 1 : 0);
+          await _switchTo(_hasNext ? _nextQueueIndex : 0);
         }
       case _CompletionBehavior.stop:
       case _CompletionBehavior.repeatOne:
@@ -2980,6 +3086,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _target = _target.copyWith(resumePosition: Duration.zero);
         _position = Duration.zero;
       });
+      if (_source.offlineOnly) unawaited(_recordLocalProgress(explicitSeek: true));
     }
   }
 
@@ -3042,69 +3149,72 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  void _recordCurrentTraktCompletion() {
-    final completedItem = _currentItem;
-    if (_isServerPlayback &&
-        widget.preferences.trakt.syncEnabled &&
-        completedItem != null &&
-        completedItem.type == 'Episode' &&
-        _traktCompletedItems.add(completedItem.id)) {
-      unawaited(_recordTraktCompletion(completedItem));
+  void _recordCurrentTraktCompletion({bool ended = true}) {
+    final item = _currentItem;
+    if (!_isServerPlayback || item == null ||
+        (item.type != 'Episode' && item.type != 'Movie')) {
+      return;
     }
+    final accounts = <TraktService, int>{};
+    for (final service in widget.preferences.connectedActivitySyncServices) {
+      if (_historyAttempts[service] == service.accountRevision) continue;
+      if (!ended &&
+          _position.inMilliseconds * 100 <
+              _duration.inMilliseconds * service.watchedThresholdPercent) {
+        continue;
+      }
+      accounts[service] = service.accountRevision;
+    }
+    if (accounts.isEmpty) return;
+    _historyAttempts.addAll(accounts);
+    unawaited(_recordTraktCompletion(item, accounts));
   }
 
-  Future<void> _recordTraktCompletion(MediaItem item) async {
-    final trakt = widget.preferences.trakt;
-    final server = _serverForTarget(_target);
+  Future<void> _recordTraktCompletion(
+    MediaItem item,
+    Map<TraktService, int> accounts,
+  ) async {
+    final services = accounts.keys.where(
+      (service) => service.accountRevision == accounts[service],
+    );
     try {
-      await trakt.load();
-      if (!trakt.syncEnabled) return;
-      final season = item.parentIndexNumber;
-      final episode = item.indexNumber;
-      if (season == null || episode == null) {
-        trakt.reportSyncError('无法同步 ${item.name}：缺少季集号');
-        return;
+      final server = _activeServer;
+      final movie = item.type == 'Movie';
+      if (!movie && !item.hasUnambiguousEpisodeNumber) return;
+      final id = int.tryParse(item.tmdbId ?? '');
+      final showId = !movie && id == null
+          ? (await _resolveTraktShowIds(item)).tmdbId
+          : null;
+      if (id == null && (showId == null || item.parentIndexNumber == null || item.indexNumber == null)) {
+        throw StateError('无法同步 ${item.title}，缺少 TMDB ID 或季集号');
       }
-      MediaItem? series = _programDetailItem;
-      if (series?.id != item.seriesId) {
-        final ancestors = await _repository.ancestors(server, item.id);
-        series = ancestors
-            .where((ancestor) => ancestor.id == item.seriesId)
-            .firstOrNull;
-      }
-      final showId = int.tryParse(series?.tmdbId ?? '');
-      if (showId == null) {
-        trakt.reportSyncError('无法同步 ${item.name}：系列缺少 TMDB ID');
-        return;
-      }
-      await trakt.recordWatched(
-        showTmdbId: showId,
-        episodeTmdbId: int.tryParse(item.tmdbId ?? ''),
-        season: season,
-        episode: episode,
-        title: '${series?.name ?? item.seriesName} S${season}E$episode',
-      );
+      final mapping = showId == null ? null : await EpisodeMapping(server, showId.toString()).source(item);
+      if (showId != null && mapping == null) return;
+      if (identical(item, _currentItem)) _completedHistoryAccounts.addAll(accounts);
+      await Future.wait(services.map((service) async {
+        try {
+          await service.recordWatched(
+            movieTmdbId: movie ? id : null,
+            showTmdbId: showId,
+            episodeTmdbId: movie ? null : id,
+            season: mapping?.season ?? item.parentIndexNumber,
+            episode: mapping?.episode ?? item.indexNumber,
+            title: item.title,
+          );
+        } on Object catch (error) {
+          if (service.accountRevision == accounts[service]) service.reportSyncError(error);
+        }
+      }));
     } on Object catch (error) {
-      trakt.reportSyncError(error);
+      for (final service in services) {
+        service.reportSyncError(error);
+      }
     }
   }
 
   void _maybeRecordTraktProgress() {
-    final item = _currentItem;
-    if (!_isServerPlayback ||
-        item == null ||
-        item.type != 'Episode' ||
-        _duration <= Duration.zero ||
-        !widget.preferences.trakt.syncEnabled) {
-      return;
-    }
-    final threshold = widget.preferences.trakt.watchedThresholdPercent;
-    if (_position.inMilliseconds * 100 < _duration.inMilliseconds * threshold) {
-      return;
-    }
-    if (_traktCompletedItems.add(item.id)) {
-      unawaited(_recordTraktCompletion(item));
-    }
+    if (_switchingItem || _isLeaving || _duration <= Duration.zero) return;
+    _recordCurrentTraktCompletion(ended: false);
   }
 
   void _cancelNextEpisode() {
@@ -3140,6 +3250,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _refreshingRun = replacement;
     final itemId = _target.itemId;
     final selectingMediaSource = mediaSourceIdOverride != null;
+    final keepPaused = !_playing && !_buffering && (!fromBeginning || selectingMediaSource);
+    final requestedSource = _target.mediaSources.where((s) => s.id == mediaSourceIdOverride).firstOrNull;
     final mediaSourceId =
         selectingMediaSource || _mediaSourceLocked || routeUrl != null
         ? mediaSourceIdOverride ?? _target.mediaSourceId
@@ -3159,12 +3271,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           (stream) => stream.index == _preferredSecondarySubtitleStreamIndex,
         )
         .firstOrNull;
-    final audioStreamIndex =
-        selectedAudioStream?.index ?? _preferredAudioStreamIndex;
-    final subtitleStreamIndex = _subtitleSelectionDisabled
-        ? -1
+    final audioStreamIndex = selectingMediaSource
+        ? _versionTrack(requestedSource?.selectableAudioTracks,selectedAudioStream)
+        : selectedAudioStream?.index ?? _preferredAudioStreamIndex;
+    final subtitleStreamIndex = _subtitleSelectionDisabled ? -1 : selectingMediaSource
+        ? _versionTrack(requestedSource?.selectableSubtitleTracks,selectedSubtitleStream)
         : selectedSubtitleStream?.index ?? _preferredSubtitleStreamIndex;
     _sleepTimer.cancelForPlaybackReplacement();
+    final previouslyBuffering = _buffering;
     final previouslyRefreshedCurrentStream = _refreshedCurrentStream;
     final previouslyAttemptedRemoteFallback = _remoteDirectFallbackAttempted;
     _refreshedCurrentStream = !fromBeginning;
@@ -3215,7 +3329,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             startPosition: resumePosition,
             maxStreamingBitrateMbps: maxBitrateMbps,
             subtitleMode: requestedSubtitleMode,
-            enableDirectPlay: !_remoteDirectFallbackAttempted && !forceTranscode,
+            enableDirectPlay:
+                !_remoteDirectFallbackAttempted && !forceTranscode,
             forceTranscode:
                 forceTranscode ||
                 requestedSubtitleMode == PlaybackSubtitleMode.burn,
@@ -3226,24 +3341,44 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       try {
         target = await resolveRefreshedTarget(requestedMaxBitrate);
       } on PlaybackBitrateLimitException catch (error) {
+        if (!mounted || !_ownsPlaybackReplacement(replacement)) return false;
+        final confirmed = await _confirmOriginalBitrate(error);
+        if (!mounted || !_ownsPlaybackReplacement(replacement)) return false;
+        if (!confirmed) {
+          if (stoppedBeforeNegotiation) rethrow;
+          _refreshedCurrentStream = previouslyRefreshedCurrentStream;
+          _remoteDirectFallbackAttempted = previouslyAttemptedRemoteFallback;
+          setState(() => _buffering = previouslyBuffering);
+          return false;
+        }
         requestedMaxBitrate = (error.sourceBitrate / 1000000).ceil() + 1;
         target = await resolveRefreshedTarget(requestedMaxBitrate);
       }
       if (!_ownsPlaybackReplacement(replacement)) return false;
-      if (routeUrl != null && !fromBeginning) resumePosition = _position;
+      if ((routeUrl != null || selectingMediaSource) && !fromBeginning) resumePosition = _position;
       final refreshedTarget = target.copyWith(resumePosition: resumePosition);
       final changedMediaSource = target.mediaSourceId != _target.mediaSourceId;
-      final hadEmbyDanmaku = changedMediaSource &&
-          _danmakuTracks.any((track) => track.id.startsWith(_embyDanmakuTrackPrefix));
+      final hadEmbyDanmaku =
+          changedMediaSource &&
+          _danmakuTracks.any(
+            (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
+          );
       if (!stoppedBeforeNegotiation) {
         currentPlaybackStopRequested = true;
         final stopped = await _endCurrentPlaybackForReplacement(
           replacement,
-          resumePosition,
+          selectingMediaSource ? _position : resumePosition,
         );
         if (!stopped || !_ownsPlaybackReplacement(replacement)) return false;
       }
       if (!_playbackRuns.commit(replacement)) return false;
+      if (selectingMediaSource) _mediaSourceLocked = true;
+      final previousPosition = _position;
+      _pauseOnFrameRun = keepPaused ? _playbackRuns.run : null;
+      if (selectingMediaSource && changedMediaSource && _queueIndex >= 0 && _queueIndex < _queue.length) {
+        _previousPlaybackSource = (server:_activeServer,queue:_queue,index:_queueIndex,
+            position:previousPosition,mediaSourceId:_target.mediaSourceId);
+      }
       if (_aiTranslationSession?.active == true) {
         _aiTranslationSession!.playbackRun = _playbackRuns.run;
       }
@@ -3258,13 +3393,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             target.audioStreams,
             selectedAudioStream,
           )?.index ??
-          _preferredAudioStreamIndex;
+          (changedMediaSource ? audioStreamIndex : _preferredAudioStreamIndex);
       _preferredSubtitleStreamIndex =
           _matchingMediaStream(
             target.subtitleStreams,
             selectedSubtitleStream,
           )?.index ??
-          _preferredSubtitleStreamIndex;
+          (changedMediaSource ? subtitleStreamIndex : _preferredSubtitleStreamIndex);
       _preferredSecondarySubtitleStreamIndex = _matchingMediaStream(
         target.subtitleStreams,
         selectedSecondarySubtitleStream,
@@ -3278,11 +3413,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _cancelEmbyDanmakuLoad();
         if (changedMediaSource) {
           _danmakuLoadGeneration++;
-          _danmakuTracks = _danmakuTracks.where((track) =>
-              track.id != _apiDanmakuTrackId &&
-              !track.id.startsWith(_embyDanmakuTrackPrefix)).toList();
+          _danmakuTracks = _danmakuTracks
+              .where(
+                (track) =>
+                    (selectingMediaSource || track.id != _apiDanmakuTrackId) &&
+                    !track.id.startsWith(_embyDanmakuTrackPrefix),
+              )
+              .toList();
           _danmakuLoadState = _danmakuTracks.isEmpty
-              ? _DanmakuLoadState.idle : _DanmakuLoadState.loaded;
+              ? _DanmakuLoadState.idle
+              : _DanmakuLoadState.loaded;
           _danmakuLoadError = null;
           _loadingDanmakuFromApi = false;
         }
@@ -3350,15 +3490,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _nativeReporter = _createNativeReporter(refreshedTarget);
       }
       _loadPlaybackMetadata(refreshedTarget);
-      if (hadEmbyDanmaku && mounted) {
-        showCoveFeedback(context, context.l10n.text('切换版本后请重新载入服务器弹幕'));
+      if (hadEmbyDanmaku && mounted && _sessionDanmakuEnabled) {
+        unawaited(_loadEmbyDanmaku(silent: true));
       }
-      if (changedMediaSource && _sessionDanmakuEnabled && _hasEnabledDanmakuApiEndpoint) {
+      if (changedMediaSource && !selectingMediaSource &&
+          _sessionDanmakuEnabled &&
+          _hasEnabledDanmakuApiEndpoint) {
         switch (widget.preferences.danmakuMatchPolicy) {
           case DanmakuMatchPolicy.automatic:
             unawaited(_loadDanmakuFromApi(interactive: false));
           case DanmakuMatchPolicy.ask:
-            unawaited(_loadDanmakuFromApi(interactive: true, forceRematch: true));
+            unawaited(
+              _loadDanmakuFromApi(interactive: true, forceRematch: true),
+            );
           case DanmakuMatchPolicy.manualOnly:
             break;
         }
@@ -3834,11 +3978,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void _applyPreferredSecondarySubtitle({bool forcePreference = false}) {
     final candidates = _usesMpv ? _subtitleTracks : _subtitleTracksForPicker;
-    final availableTracks = candidates.where((track) {
-      if (track.selected || !track.selectable) return false;
-      return _preferredSubtitleStreamIndex == null ||
-          track.streamIndex != _preferredSubtitleStreamIndex;
-    }).toList(growable: false);
+    final availableTracks = candidates
+        .where((track) {
+          if (track.selected || !track.selectable) return false;
+          return _preferredSubtitleStreamIndex == null ||
+              track.streamIndex != _preferredSubtitleStreamIndex;
+        })
+        .toList(growable: false);
     if (!_supportsSecondarySubtitle ||
         availableTracks.isEmpty ||
         _appliedSecondarySubtitleLanguage) {
@@ -4032,9 +4178,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _onPlayerControlFocusChange(bool focused) {
-    if (!_isWindows ||
-        !mounted ||
-        _controlsHaveFocus == focused) {
+    if (!_isWindows || !mounted || _controlsHaveFocus == focused) {
       return;
     }
     setState(() => _controlsHaveFocus = focused);
@@ -4192,7 +4336,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ),
       if (_supportsInSessionEngineSwitch)
         CoveWindowsMenuItem(
-          label: '${context.l10n.text('播放内核')}: ${_playerEngineDisplayName(_engineLabel)}',
+          label:
+              '${context.l10n.text('播放内核')}: ${_playerEngineDisplayName(_engineLabel)}',
           icon: Icons.swap_horiz_rounded,
           separatorBefore: _queue.isEmpty,
           onPressed: () => unawaited(_togglePlaybackEngine(context)),
@@ -4346,7 +4491,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       completed: completed,
       status: _playbackErrorFeedback != null
           ? 'failed'
-          : completed || _primaryMediaOpened ? 'ready' : 'cancelled',
+          : completed || _primaryMediaOpened
+          ? 'ready'
+          : 'cancelled',
     ));
   }
 
@@ -4436,9 +4583,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _timelineCache.clear();
     _localProgressCheckpoint?.cancel();
     if (widget.source.offlineOnly) {
-      unawaited(_recordLocalProgress().whenComplete(
-        () => OfflinePlaybackProgress.shared.end(widget.server, widget.target.itemId),
-      ));
+      unawaited(
+        _recordLocalProgress().whenComplete(
+          () => OfflinePlaybackProgress.shared.end(
+            widget.server,
+            widget.target.itemId,
+          ),
+        ),
+      );
     } else if (_isLocalPlayback) {
       unawaited(_recordLocalProgress());
     }
@@ -4480,7 +4632,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
-      if ((state == AppLifecycleState.hidden || state == AppLifecycleState.paused) &&
+      if ((state == AppLifecycleState.hidden ||
+              state == AppLifecycleState.paused) &&
           _nextPreloadSession != null) {
         _cancelNextPreload(reason: 'background');
       }
@@ -4491,12 +4644,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           _preferences.backgroundPlaybackBehavior ==
               BackgroundPlaybackBehavior.pause &&
           !_isInPictureInPicture) {
+        _startupSuspended = true;
+        _cancelPrimaryMediaStartupTimeout();
         unawaited(_control('pause'));
       }
       if (_isLocalPlayback || _source.offlineOnly) {
         unawaited(_recordLocalProgress());
       }
       return;
+    }
+    if (_startupSuspended) {
+      _startupSuspended = false;
+      if (!_primaryFirstFrameRendered && _playbackRetry == null) _armPrimaryMediaStartupTimeout();
     }
     _startDeviceStatusUpdates();
     if (_isAndroid && !_isLeaving && !_isInPictureInPicture) {
@@ -4767,10 +4926,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final position = _position;
     if (position < Duration.zero || position >= _duration) return;
     setState(() => _manualIntroDraftStart = position);
-    showCoveFeedback(
-      context,
-      context.l10n.text('片头起点已标记，请在结束处标记片头结束'),
-    );
+    showCoveFeedback(context, context.l10n.text('片头起点已标记，请在结束处标记片头结束'));
   }
 
   Future<void> _cancelManualIntroDraft() async {
@@ -4784,7 +4940,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final serverId = _activeServer.id;
     final position = _position;
     if (position <= Duration.zero || position >= _duration) return;
-    final start = _manualIntroDraftStart ??
+    final start =
+        _manualIntroDraftStart ??
         (_manualMarkerItemId == itemId ? _manualIntroStart : null) ??
         Duration.zero;
     if (position <= start) {
@@ -4939,11 +5096,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_isLocalPlayback || _source.offlineOnly) await _recordLocalProgress();
     await _endCurrentPlayback(_position);
     await _traktPlaybackReporter
-        .flushStop(
-          item: _currentItem,
-          position: _position,
-          duration: _duration,
-        )
+        .flushStop(item: _currentItem, position: _position, duration: _duration)
         .timeout(const Duration(seconds: 5), onTimeout: () {});
     if (_usesMpv && _dynamicBlackBarCropEnabled) {
       await _mpvController.setDynamicBlackBarCrop(false);
@@ -5041,9 +5194,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     if (type == 'subtitle') {
-      if (revealControls && !_usesNativeVideo &&
+      if (revealControls &&
+          !_usesNativeVideo &&
           _automaticPrimaryPendingSelection != null &&
-          track != null && track.id == null) {
+          track != null &&
+          track.id == null) {
         if (mounted) {
           showCoveFeedback(context, context.l10n.text('播放器正在准备，请稍后重试'));
         }
@@ -5054,19 +5209,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _automaticPrimaryRestoring = false;
       }
       _nextAutomaticSubtitleGeneration(false);
-      _automaticSubtitleAttempts.removeWhere((value) => value.contains('|primary|'));
+      _automaticSubtitleAttempts.removeWhere(
+        (value) => value.contains('|primary|'),
+      );
       if (track == null || !_isAutomaticSubtitleTrack(track)) {
         _automaticSubtitleOriginalPrimary = track;
       }
     } else if (type == 'secondarySubtitle') {
       _nextAutomaticSubtitleGeneration(true);
-      _automaticSubtitleAttempts.removeWhere((value) => value.contains('|secondary|'));
+      _automaticSubtitleAttempts.removeWhere(
+        (value) => value.contains('|secondary|'),
+      );
       if (track == null || !_isAutomaticSubtitleTrack(track)) {
         _automaticSubtitleOriginalSecondary = track;
       }
     }
-    if (revealControls &&
-        (type == 'subtitle' || type == 'secondarySubtitle')) {
+    if (revealControls && (type == 'subtitle' || type == 'secondarySubtitle')) {
       _cancelWholeSubtitleTranslation();
     }
     if (type == 'subtitle' && revealControls && _aiTranslationSession != null) {
@@ -5139,8 +5297,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // 转码后轨道列表仍可能包含只有服务器索引的条目，避免自动选择再次发出相同请求。
       final negotiated = _negotiatedTracks;
       final index = track == null ? -1 : selectedStream?.index;
-      if (!revealControls && negotiated != null && negotiated.run == playbackRun &&
-          index != null && index == (type == 'audio' ? negotiated.audio : negotiated.subtitle)) {
+      if (!revealControls &&
+          negotiated != null &&
+          negotiated.run == playbackRun &&
+          index != null &&
+          index == (type == 'audio' ? negotiated.audio : negotiated.subtitle)) {
         return;
       }
       unawaited(
@@ -5245,22 +5406,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               }),
         );
       } else {
-        unawaited(selection.then<void>((_) {
-          if (!mounted || _isLeaving || playbackRun != _playbackRuns.run ||
-              !revealControls || (audioChoiceRun != null && audioChoiceRun != _audioChoiceRun) ||
-              (subtitleChoiceRun != null && subtitleChoiceRun != _subtitleChoiceRun)) {
-            return;
-          }
-          if (track == null || selectedStream != null || _isLocalPlayback) {
-            _rememberTrackSelection(type, selectedStream, track: track);
-          }
-          if (type == 'subtitle') _rememberLocalSubtitleSelection(track);
-        }, onError: (Object error) {
-          if (mounted && !_isLeaving && playbackRun == _playbackRuns.run) {
-            showCoveFeedback(context, context.l10n.text('切换轨道失败，请重试'),
-                severity: CoveFeedbackSeverity.error);
-          }
-        }));
+        unawaited(
+          selection.then<void>(
+            (_) {
+              if (!mounted ||
+                  _isLeaving ||
+                  playbackRun != _playbackRuns.run ||
+                  !revealControls ||
+                  (audioChoiceRun != null &&
+                      audioChoiceRun != _audioChoiceRun) ||
+                  (subtitleChoiceRun != null &&
+                      subtitleChoiceRun != _subtitleChoiceRun)) {
+                return;
+              }
+              if (track == null || selectedStream != null || _isLocalPlayback) {
+                _rememberTrackSelection(type, selectedStream, track: track);
+              }
+              if (type == 'subtitle') _rememberLocalSubtitleSelection(track);
+            },
+            onError: (Object error) {
+              if (mounted && !_isLeaving && playbackRun == _playbackRuns.run) {
+                showCoveFeedback(
+                  context,
+                  context.l10n.text('切换轨道失败，请重试'),
+                  severity: CoveFeedbackSeverity.error,
+                );
+              }
+            },
+          ),
+        );
       }
     } else if (type == 'subtitle' &&
         track != null &&
@@ -5475,7 +5649,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   bool get _hasPrevious => _queueIndex > 0;
-  bool get _hasNext => _queueIndex + 1 < _queue.length;
+  int get _nextQueueIndex {
+    final start = _queueIndex + 1;
+    if (start >= _queue.length || _queueIndex < 0 || _queue[_queueIndex].type != 'Episode') return start;
+    final current = _queue[_queueIndex].numbering;
+    for (var i = start; i < _queue.length; i++) {
+      final item = _queue[i];
+      if (item.type != 'Episode' || item.seriesId != _queue[_queueIndex].seriesId) return i;
+      final next = item.numbering;
+      if (next.extra || (!current.special && next.special)) continue;
+      if (next.season == current.season && current.end != null && next.episode != null && next.episode! <= current.end!) continue;
+      return i;
+    }
+    return _queue.length;
+  }
+
+  bool get _hasNext => _nextQueueIndex < _queue.length;
 
   void _showPlaybackError(String message, {String? category}) {
     final recoveryDenied =
@@ -5503,10 +5692,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           'unknown',
         }.contains(category);
     CoveFeedbackAction? action;
-    if (canRetryWithMpv) {
+    if (_pendingDecoder != null && !recoveryDenied) {
+      final previous = _usesMpv ? _preferences.mpvDecoderPreference : _preferences.exoVideoDecoderPreference;
+      _pendingDecoder = null;
+      action = CoveFeedbackAction(
+        label: context.l10n.text('恢复原解码模式'),
+        onPressed: () => unawaited(_switchPlaybackEngine(_engine, decoder: previous)),
+      );
+    } else if (canRetryWithMpv) {
       action = CoveFeedbackAction(
         label: context.l10n.text('改用 MPV 重试'),
         onPressed: () => unawaited(_switchToMpv(reason: 'manual')),
+      );
+    } else if (canRenegotiate && category == 'decoder') {
+      action = CoveFeedbackAction(
+        label: context.l10n.text('请求服务器转码'),
+        onPressed: () {
+          _rememberFailedPlaybackCodecs();
+          unawaited(_refreshPlaybackTarget(forceTranscode: true, retryReason: '设备解码失败'));
+        },
       );
     } else if (canRenegotiate) {
       action = CoveFeedbackAction(
@@ -5514,10 +5718,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         onPressed: () {
           if (category != 'decoder') _remoteDirectFallbackAttempted = false;
           unawaited(
-            _refreshPlaybackTarget(
-              forceTranscode: category == 'decoder',
-              retryReason: category == 'decoder' ? '设备解码失败' : null,
-            ),
+            _refreshPlaybackTarget(),
           );
         },
       );
@@ -5537,9 +5738,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             }.contains(category))) {
       action = CoveFeedbackAction(
         label: context.l10n.text('重试播放'),
-        onPressed: () => unawaited(
-          _switchTo(_queueIndex, startPosition: _position),
-        ),
+        onPressed: () =>
+            unawaited(_switchTo(_queueIndex, startPosition: _position)),
       );
     } else {
       action = null;
@@ -5645,32 +5845,47 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _restoreRemoteFocus();
   }
 
-  List<MapEntry<String, String>> _playbackSelectionFields(CoveLocalizations text) {
+  List<MapEntry<String, String>> _playbackSelectionFields(
+    CoveLocalizations text,
+  ) {
     final version = _target.mediaSources
         .where((source) => source.id == _target.mediaSourceId)
         .firstOrNull;
     final audio = _audioTracks.where((track) => track.selected).firstOrNull;
-    final primary = _subtitleTracks.where((track) => track.selected).firstOrNull;
+    final primary = _subtitleTracks
+        .where((track) => track.selected)
+        .firstOrNull;
     final secondary = _usesMpv
         ? _subtitleTracks.where((track) => track.secondarySelected).firstOrNull
         : _nonMpvSecondaryTrack;
     final report = Uri.tryParse(_target.reportServerUrl);
     final route = _activeServer.manualRoutes.where((entry) {
       final uri = Uri.tryParse(entry.url);
-      return uri != null && report != null && uri.host.isNotEmpty &&
-          uri.scheme == report.scheme && uri.host == report.host && uri.port == report.port &&
+      return uri != null &&
+          report != null &&
+          uri.host.isNotEmpty &&
+          uri.scheme == report.scheme &&
+          uri.host == report.host &&
+          uri.port == report.port &&
           (uri.path == report.path || '${uri.path}/emby' == report.path);
     }).firstOrNull;
     final routeLabel = route?.name.trim();
     return [
-      if (version != null) MapEntry(text.text('播放版本'), PlaybackDiagnostic.redact(version.label)),
-      if (audio != null) MapEntry(text.text('音轨'), PlaybackDiagnostic.redact(audio.label)),
-      if (primary != null) MapEntry(text.text('主字幕'), PlaybackDiagnostic.redact(primary.label)),
-      if (secondary != null) MapEntry(text.text('副字幕'), PlaybackDiagnostic.redact(secondary.label)),
+      if (version != null)
+        MapEntry(text.text('播放版本'), PlaybackDiagnostic.redact(version.label)),
+      if (audio != null)
+        MapEntry(text.text('音轨'), PlaybackDiagnostic.redact(audio.label)),
+      if (primary != null)
+        MapEntry(text.text('主字幕'), PlaybackDiagnostic.redact(primary.label)),
+      if (secondary != null)
+        MapEntry(text.text('副字幕'), PlaybackDiagnostic.redact(secondary.label)),
       if (_isServerPlayback && report != null && report.host.isNotEmpty)
-        MapEntry(text.text('服务器线路'), routeLabel != null && routeLabel.isNotEmpty
-            ? PlaybackDiagnostic.redact(routeLabel)
-            : report.host),
+        MapEntry(
+          text.text('服务器线路'),
+          routeLabel != null && routeLabel.isNotEmpty
+              ? PlaybackDiagnostic.redact(routeLabel)
+              : report.host,
+        ),
     ];
   }
 
@@ -5692,6 +5907,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               deviceStatus: _deviceStatus,
               playbackSpeed: _speed,
               asPanel: true,
+              decoderChoices: _decoderChoices,
             ),
           ),
         ),

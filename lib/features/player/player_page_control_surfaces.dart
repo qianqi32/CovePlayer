@@ -815,6 +815,9 @@ class _WindowsMediaInfoFlyoutBodyState
         text.text('进度与缓冲'),
         '${widget.clock(snap.position)} / ${widget.clock(snap.duration)} · 缓冲 ${widget.clock(snap.bufferAhead)}',
       ),
+      (text.text('实际解码'), _actualDecode(snap, text)),
+      if (snap.inputBitrate != null) (text.text('估算拉流速率'), '${(snap.inputBitrate! / 1000000).toStringAsFixed(2)} Mbps'),
+      if (snap.stallReason != null) (text.text('卡顿诊断'), text.text(snap.stallReason!)),
       if (snap.droppedFrames != null)
         (text.text('丢帧'), '${snap.droppedFrames}'),
     ];

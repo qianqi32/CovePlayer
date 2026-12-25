@@ -11,27 +11,83 @@ import '../../app/cove_motion.dart';
 import '../../app/cove_navigation.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/router.dart';
+import '../../core/storage/app_preferences.dart';
 import '../library/aggregate_search_page.dart';
 import '../library/media_item.dart';
+import '../library/media_identity.dart';
+import '../library/media_detail_page.dart' show resumeServerMedia;
+import '../../app/cove_modal.dart';
 import '../library/media_server_repository.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 import '../servers/session_restore_failure.dart';
 import 'library_section.dart';
 import 'media_rail.dart';
 
 class AggregateHomePage extends StatefulWidget {
-  const AggregateHomePage({super.key, required this.sessionController});
+  const AggregateHomePage({super.key, required this.sessionController, this.preferences});
 
   final SessionController sessionController;
+  final AppPreferences? preferences;
 
   @override
   State<AggregateHomePage> createState() => _AggregateHomePageState();
 }
 
 class _AggregateHomePageState extends State<AggregateHomePage> {
-  final _repository = MediaServerRepository();
+  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
   late _AggregateRequests _requests;
+  final _completedRows = <String, List<MediaItem>>{};
+  final _resumeRows = <String,List<MediaItem>>{};
+  final _resumeFailures = <String>{};
+  bool _opening = false;
+
+  void _observeResume(Server server) {
+    final request = _requests.resumeFor(server);
+    bool current() => mounted && _requests.resumeByServer[server.id] == request;
+    if (_visibleServers.length > 1) {
+      _repository.recentCompletions(server, abortTrigger: _requestAbort?.future).then((items) {
+        if (current()) setState(() => _completedRows[server.id] = items);
+      }, onError: (Object _) {
+        if (current()) setState(() => _completedRows.remove(server.id));
+      });
+    }
+    request.then((items) {
+      if (!current()) return;
+      setState(() {
+        _resumeRows[server.id] = items;
+        _resumeFailures.remove(server.id);
+      });
+    }, onError: (Object error) {
+      if (current()) setState(() => _resumeFailures.add(server.id));
+    });
+  }
+
+  Future<void> _resume(ResumeSource source) async {
+    if (_opening || !_visibleServers.any(MediaChange(source.server,libraryChanged: false).matches)) return;
+    final preferences = widget.preferences;
+    if (preferences == null) {
+      _open(source.server,source.item, autoplay:true);
+      return;
+    }
+    _opening = true;
+    try {
+      await resumeServerMedia(context, preferences:preferences,session:widget.sessionController,
+        server:source.server,item:source.item);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<void> _chooseSource(List<ResumeSource> group) async {
+    final source = await showCoveChoiceDialog<ResumeSource>(context,
+      title: context.l10n.text('选择播放来源'), value: group.first,
+      choices:[for(final source in group) CoveChoiceOption(value: source,label: source.server.label)],
+    );
+    if (mounted && source != null) await _resume(source);
+  }
+  late final StreamSubscription<MediaChange> _changes;
   Completer<void>? _requestAbort;
   var _section = _AggregateSection.continueWatching;
   String? _selectedServerId;
@@ -40,6 +96,14 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
   void initState() {
     super.initState();
     widget.sessionController.addListener(_onSessionChanged);
+    _changes = MediaChange.events.listen((change) {
+      if (!_visibleServers.any(change.matches)) return;
+      setState(() {
+        _requests.retryResume(change.server, _repository);
+        _observeResume(change.server);
+        _requests.retryFavorites(change.server, _repository);
+      });
+    });
     _loadAll();
   }
 
@@ -62,6 +126,12 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
       _repository,
       abortTrigger: requestAbort.future,
     );
+    _completedRows.clear();
+    _resumeRows.clear();
+    _resumeFailures.clear();
+    for (final server in _visibleServers) {
+      _observeResume(server);
+    }
   }
 
   Future<void> _refresh() async {
@@ -306,31 +376,47 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
     List<Server> servers, {
     double horizontalPadding = 20,
     bool compactFailure = false,
-  }) => [
-    for (final server in servers) ...[
-      _serverHeading(context, server, horizontalPadding: horizontalPadding),
-      MediaRailSection(
-        key: ValueKey(server.id),
-        title: '',
-        server: server,
-        future: _requests.resumeFor(server),
-        onOpen: (item) => _open(server, item),
-        onQuickPlay: (item) => _open(server, item, autoplay: true),
-        onRetry: () =>
-            setState(() => _requests.retryResume(server, _repository)),
-        showHeader: false,
-        compactFailure: compactFailure,
-        showProgress: true,
-        showMediaType: false,
-        showRemainingTime: false,
-        centerText: true,
-        hideWhenEmpty: true,
-        landscape: true,
-        landscapeCardWidthScale: isWindowsDesktop ? 1.55 : 1.3,
-        horizontalPadding: horizontalPadding,
-      ),
-    ],
-  ];
+  }) {
+    final groups = groupResume([
+      for (final server in servers)
+        for (final item in _resumeRows[server.id] ?? const <MediaItem>[]) (server:server,item:item),
+    ], completed: [
+      for (final server in servers)
+        for (final item in _completedRows[server.id] ?? const <MediaItem>[]) (server: server, item: item),
+    ]);
+    final byItem = {for(final group in groups) group.first.item:group};
+    return [
+      for (final server in servers) ...[
+        if (_resumeFailures.contains(server.id))
+          TextButton.icon(icon: const Icon(Icons.refresh),label: Text('${server.displayName} · ${context.l10n.text('重试')}'),
+            onPressed: () => setState(() {
+              _resumeFailures.remove(server.id);
+              _requests.retryResume(server,_repository);
+              _observeResume(server);
+            })),
+        if (groups.any((group) => group.first.server.id == server.id)) ...[
+          _serverHeading(context,server,horizontalPadding:horizontalPadding),
+          MediaRail(
+            key:ValueKey(server.id),title:'',server:server,
+            items:[for(final group in groups) if(group.first.server.id == server.id) group.first.item],
+            onOpen:(item) => _resume((server:server,item:item)),
+            onQuickPlay:(item) => _resume((server:server,item:item)),
+            onDetails:(item) => _open(server,item),
+            onSources:(item) => byItem[item]!.length > 1 ? () => _chooseSource(byItem[item]!) : null,
+            onLongPress:isWindowsDesktop ? null : (item) => _open(server,item),
+            showHeader:false,showProgress:true,showMediaType:false,
+            showRemainingTime:false,centerText:true,landscape:true,
+            landscapeCardWidthScale:isWindowsDesktop ? 1.55 : 1.3,
+            horizontalPadding:horizontalPadding,
+          ),
+        ],
+      ],
+      if (servers.any((s) => !_resumeRows.containsKey(s.id) && !_resumeFailures.contains(s.id)))
+        const Center(child:CircularProgressIndicator.adaptive())
+      else if (groups.isEmpty && _resumeFailures.isEmpty)
+        MediaContentState(icon:Icons.history,message:context.l10n.text('暂无内容')),
+    ];
+  }
 
   List<Widget> _favoriteChildren(
     BuildContext context,
@@ -375,6 +461,7 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
   @override
   void dispose() {
     widget.sessionController.removeListener(_onSessionChanged);
+    unawaited(_changes.cancel());
     final requestAbort = _requestAbort;
     if (requestAbort != null && !requestAbort.isCompleted) {
       requestAbort.complete();

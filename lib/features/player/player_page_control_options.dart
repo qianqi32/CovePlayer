@@ -506,9 +506,10 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           children: [
             if (includeMediaActions)
               for (final action in [
-                if (!isLocalPlayback &&
-                    (supportsOtherSources || mediaSources.length > 1))
-                  ('sources', CupertinoIcons.square_stack_3d_up, '版本与其他服务器资源'),
+                if (!isLocalPlayback && mediaSources.length > 1)
+                  ('versions', CupertinoIcons.square_stack_3d_up, '播放版本'),
+                if (!isLocalPlayback && supportsOtherSources)
+                  ('sources', CupertinoIcons.globe, '其他服务器版本'),
                 ('skip', CupertinoIcons.forward_end, '跳过片头/片尾'),
               ])
                 CoveCupertinoGlassMenuRow(
@@ -676,6 +677,8 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
     );
     if (!anchorContext.mounted) return;
     switch (selected) {
+      case 'versions':
+        await _showTouchMediaSources(anchorContext);
       case 'sources':
         onShowOtherSources();
       case 'skip':
@@ -1349,8 +1352,8 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                     icon: source.id == selectedMediaSourceId
                         ? Icons.check_circle_outline
                         : Icons.video_library_outlined,
-                    label: source.label,
-                    detail: source.description,
+                    label: source.versionMenuLabel.title,
+                    detail: source.versionMenuLabel.detail,
                     selected: source.id == selectedMediaSourceId,
                     onTap: () {
                       _popPlayerPanel(sheetContext);
@@ -1363,167 +1366,21 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
         ),
       );
 
-  Future<void> _showTouchMediaSources(
-    BuildContext context,
-  ) => _withControlPanel(
-    () => showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: const Color(0x66000000),
-      pageBuilder: (dialogContext, _, _) {
-        final viewport = MediaQuery.sizeOf(dialogContext);
-        final appleTouch = _isCupertinoAndroidPlayer(context);
-        final textScaler = MediaQuery.textScalerOf(dialogContext);
-        final textScale = textScaler.scale(CoveTextStyle.caption1.size) /
-            CoveTextStyle.caption1.size;
-        final cardWidth = (viewport.width * .205 +
-                (appleTouch ? math.max(0.0, textScale - 1) * 40 : 0))
-            .clamp(130.0, appleTouch ? 250.0 : 210.0);
-        final cardHeight = appleTouch
-            ? math.max(
-                116.0,
-                50 +
-                    textScaler.scale(CoveTextStyle.caption1.size) *
-                        CoveTextStyle.caption1.leading /
-                        CoveTextStyle.caption1.size +
-                    3 *
-                        textScaler.scale(CoveTextStyle.caption2.size) *
-                        CoveTextStyle.caption2.leading /
-                        CoveTextStyle.caption2.size,
-              )
-            : 116.0;
-        final titleStyle = appleTouch
-            ? CoveTextStyle.caption1.of(context, emphasized: true).copyWith(
-                color: Colors.white,
-              )
-            : const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              );
-        final metadataStyle = appleTouch
-            ? CoveTextStyle.caption2.of(context).copyWith(color: Colors.white70)
-            : const TextStyle(color: Colors.white70, fontSize: 10);
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: Colors.transparent,
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                height: cardHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: (viewport.width * .055).clamp(12.0, 48.0),
-                    vertical: 8,
-                  ),
-                  itemCount: mediaSources.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (cardContext, index) {
-                    final source = mediaSources[index];
-                    final selected = source.id == selectedMediaSourceId;
-                    return SizedBox(
-                      width: cardWidth,
-                      child: Material(
-                        color: const Color(0xFF151517),
-                        borderRadius: BorderRadius.circular(8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            Navigator.of(dialogContext).pop();
-                            if (!selected) onSelectMediaSource(source);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: selected
-                                    ? Colors.white
-                                    : Colors.transparent,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  source.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: titleStyle,
-                                ),
-                                const Spacer(),
-                                Text(
-                                  source.description ??
-                                      source.container?.toUpperCase() ??
-                                      '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: metadataStyle,
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.graphic_eq_rounded,
-                                      size: 11,
-                                      color: Colors.white60,
-                                    ),
-                                    Text(
-                                      ' ${source.audioTracks.length}',
-                                      style: metadataStyle,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Icon(
-                                      Icons.closed_caption_outlined,
-                                      size: 11,
-                                      color: Colors.white60,
-                                    ),
-                                    Text(
-                                      ' ${source.subtitleTracks.length}',
-                                      style: metadataStyle,
-                                    ),
-                                    const Spacer(),
-                                    if (source.bitrate != null)
-                                      Flexible(
-                                        child: Text(
-                                          '${(source.bitrate! / 1000000).toStringAsFixed(1)} Mbps',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: metadataStyle,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                if (source.sizeBytes != null)
-                                  Text(
-                                    '${(source.sizeBytes! / 1073741824).toStringAsFixed(1)} GB',
-                                    maxLines: appleTouch ? 1 : null,
-                                    overflow: appleTouch
-                                        ? TextOverflow.ellipsis
-                                        : null,
-                                    style: metadataStyle.copyWith(
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
+  Future<void> _showTouchMediaSources(BuildContext anchor) =>
+      _withControlPanel(() async {
+        final sources = currentMediaSources();
+        final selected = await showPlaybackVersionMenu(
+          anchor,
+          sources,
+          currentSelectedMediaSourceId(),
+          onMedia: true,
         );
-      },
-    ),
-  );
+        if (anchor.mounted && selected != null &&
+            currentMediaSources().contains(selected) &&
+            selected.id != currentSelectedMediaSourceId()) {
+          onSelectMediaSource(selected);
+        }
+      });
 
   Future<void> _showBitratePicker(BuildContext context) => _withControlPanel(
     () => _showPlayerPanel<void>(
@@ -1736,10 +1593,14 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
       if (!isLocalPlayback && mediaSources.length > 1)
         CoveMenuAction(
           label: selectedSource == null
-              ? text.text('媒体源')
-              : '${text.text('媒体源')}: $selectedSource',
+              ? text.text('播放版本')
+              : '${text.text('播放版本')}: $selectedSource',
           icon: Icons.video_library_outlined,
-          onPressed: () => unawaited(_showMediaSourcePicker(context)),
+          onPressed: () => unawaited(
+            isWindowsDesktop
+                ? _showMediaSourcePicker(context)
+                : _showTouchMediaSources(context),
+          ),
         ),
       if (supportsOtherSources)
         CoveMenuAction(

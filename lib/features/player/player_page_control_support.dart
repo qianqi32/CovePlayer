@@ -36,7 +36,9 @@ Widget _playerDarkControlTheme(BuildContext context, Widget child) {
 }
 
 double _playerTouchMenuWidth(BuildContext context) =>
-    math.min(232.0, math.max(0.0, MediaQuery.sizeOf(context).width - 24));
+    CoveCupertinoLayout.isAndroidPad(context)
+        ? (MediaQuery.sizeOf(context).width * .26).clamp(280.0, 320.0)
+        : math.min(232.0, math.max(0.0, MediaQuery.sizeOf(context).width - 24));
 
 Future<T?> _showPlayerTouchMenu<T>({
   required BuildContext context,
@@ -97,6 +99,7 @@ class _PlayerTouchProgramIdentity extends StatelessWidget {
     final compact =
         defaultTargetPlatform == TargetPlatform.android &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
     final appleLandscape = compact && _isCupertinoAndroidPlayer(context);
     Widget fallback() => _PlayerTitleLabel(
       title: fallbackTitle,
@@ -116,14 +119,14 @@ class _PlayerTouchProgramIdentity extends StatelessWidget {
             onTap: onPressed,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: appleLandscape
+                maxWidth: pad ? (MediaQuery.sizeOf(context).width * .42).clamp(260.0, 520.0) : appleLandscape
                     ? 170
                     : compact
                     ? 150
                     : 220,
               ),
               child: SizedBox(
-                height: appleLandscape
+                height: pad ? 44 : appleLandscape
                     ? 36
                     : compact
                     ? 32
@@ -621,7 +624,9 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
         : widget.surface
         ? Colors.black.withValues(alpha: .38)
         : Colors.transparent;
-    final iconSize = appleTouch && referenceStyle
+    final iconSize = CoveCupertinoLayout.isAndroidPad(context)
+        ? (widget.prominent ? 32.0 : 23.0)
+        : appleTouch && referenceStyle
         ? widget.prominent
               ? 26.0
               : 19.0
@@ -1097,10 +1102,12 @@ Future<T?> _showPlayerPanel<T>(
       pageBuilder: (panelContext, _, _) {
         final size = MediaQuery.sizeOf(panelContext);
         final portrait = size.height > size.width;
-        final width = appleTouch && portrait
+        final pad = CoveCupertinoLayout.isAndroidPad(panelContext);
+        final width = pad ? (size.width * .34).clamp(340.0, 400.0) : appleTouch && portrait
             ? (size.width * .92).clamp(240.0, 560.0)
             : (size.width * .42).clamp(240.0, 560.0);
-        const radius = BorderRadius.horizontal(left: Radius.circular(20));
+        final radius = pad ? BorderRadius.circular(20)
+            : const BorderRadius.horizontal(left: Radius.circular(20));
         final navigator = _PlayerPanelNavigatorScope(
           navigatorKey: navigatorKey,
           child: NavigatorPopHandler<dynamic>(
@@ -1121,8 +1128,9 @@ Future<T?> _showPlayerPanel<T>(
           alignment: Alignment.centerRight,
           child: SafeArea(
             left: false,
-            top: !appleTouch,
-            bottom: !appleTouch,
+            minimum: pad ? const EdgeInsets.all(12) : EdgeInsets.zero,
+            top: pad || !appleTouch,
+            bottom: pad || !appleTouch,
             child: SizedBox(
               width: width.clamp(0.0, size.width).toDouble(),
               height: double.infinity,
@@ -1131,7 +1139,7 @@ Future<T?> _showPlayerPanel<T>(
                 child: apple
                     ? CoveCupertinoMaterialSurface(
                         borderRadius: radius,
-                        fallbackColor: const Color(0xF20F1012),
+                        fallbackColor: Color(pad ? 0xCE101014 : 0xF20F1012),
                         borderColor: Colors.white.withValues(alpha: .06),
                         liquid: false,
                         frostedFallback: true,

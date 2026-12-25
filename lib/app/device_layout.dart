@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/storage/app_preferences.dart';
 
 abstract final class DeviceLayout {
+  static bool isTablet(BuildContext context) =>
+      MediaQuery.sizeOf(context).shortestSide >= 600;
+
   static bool useSidebar(
     BuildContext context, [
     AppNavigationMode navigationMode = AppNavigationMode.automatic,

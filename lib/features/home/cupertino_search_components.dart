@@ -86,11 +86,13 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
               builder: (context, constraints) {
                 final compact = constraints.maxHeight < 320;
                 final veryCompact = constraints.maxHeight < 150;
+                final pad = CoveCupertinoLayout.isAndroidPad(context);
+                final inset = pad ? CoveCupertinoLayout.pageHorizontalInset(context) : CoveCupertinoTokens.compactPageInset;
                 Widget toolbar() => Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.compactPageInset,
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
                     CoveCupertinoTokens.pageTopInset,
-                    CoveCupertinoTokens.compactPageInset,
+                    inset,
                     0,
                   ),
                   child: ConstrainedBox(
@@ -126,13 +128,15 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                   ),
                 );
                 Widget searchBar() => Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.compactPageInset,
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
                     8,
-                    CoveCupertinoTokens.compactPageInset,
+                    inset,
                     10,
                   ),
-                  child: CoveCupertinoSearchBar(
+                  child: Align(child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: pad ? 820 : double.infinity),
+                    child: CoveCupertinoSearchBar(
                     searching: searching,
                     controller: controller,
                     placeholder: placeholder,
@@ -140,7 +144,7 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                     focusNode: focusNode,
                     onChanged: onChanged,
                     onSubmitted: onSubmitted,
-                  ),
+                  ))),
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,6 +257,7 @@ class CoveCupertinoSearchBar extends StatelessWidget {
           valueListenable: controller,
           builder: (context, value, _) => CupertinoTextField(
             controller: controller,
+            cursorOpacityAnimates: false,
             focusNode: focusNode,
             autofocus: autofocus,
             textInputAction: TextInputAction.search,
@@ -969,7 +974,7 @@ class CoveCupertinoSearchMediaGrid extends StatelessWidget {
       final minimumWidth = CoveCupertinoTokens.posterCardWidth * scale;
       final columns = ((constraints.maxWidth + spacing) / minimumWidth)
           .floor()
-          .clamp(minColumns, 7)
+          .clamp(minColumns, CoveCupertinoLayout.isAndroidPad(context) ? 10 : 7)
           .toInt();
       final width = (constraints.maxWidth - (columns - 1) * spacing) / columns;
       final captionHeight =

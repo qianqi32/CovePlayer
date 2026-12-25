@@ -91,8 +91,8 @@ class DanmuApiRequest {
     title: item.seriesName?.trim().isNotEmpty == true
         ? item.seriesName!.trim()
         : item.name,
-    season: item.parentIndexNumber,
-    episode: item.indexNumber,
+    season: item.parentIndexNumber ?? (item.type == 'Episode' ? item.numbering.season : null),
+    episode: item.indexNumber ?? (item.type == 'Episode' ? item.numbering.episode : null),
     year: item.year,
     mediaType: item.type,
     durationSeconds: item.runtimeTicks == null

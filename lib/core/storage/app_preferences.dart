@@ -37,12 +37,26 @@ part 'app_preferences_cupertino_general.dart';
 class AppPreferences extends ChangeNotifier {
   AppPreferences({FlutterSecureStorage? storage, CoveAppConfig? config})
     : _storage = storage ?? coveSecureStorage,
-      _config = config ?? const CoveAppConfig();
+      _config = config ?? const CoveAppConfig() {
+    trakt.addListener(_accountChanged);
+    ducklog.addListener(_accountChanged);
+  }
+
+  var _revisions = (0, 0);
+  void _accountChanged() {
+    final revisions = (trakt.accountRevision, ducklog.accountRevision);
+    if (_revisions == revisions) return;
+    _revisions = revisions;
+    notifyListeners();
+  }
+
+  (String, int?) get resumeIdentity =>
+      (syncContinueSource, syncServiceFor(syncContinueSource)?.accountRevision);
+  (String, int?) get favoritesIdentity =>
+      (syncFavoritesSource, syncServiceFor(syncFavoritesSource)?.accountRevision);
 
   final CoveAppConfig _config;
-  bool get hasBuiltInDandan => _config.hasDandanPlayCredentials &&
-      _config.dandanPlayBaseUrl == 'https://api.dandanplay.net';
-
+  bool get hasBuiltInDandan => _config.hasDandanPlayCredentials && _config.dandanPlayBaseUrl == 'https://api.dandanplay.net';
   String _tmdbUserToken = '';
   String _tmdbApiBaseUrl = 'https://api.themoviedb.org';
   String _tmdbImageBaseUrl = 'https://image.tmdb.org/t/p';
@@ -63,8 +77,14 @@ class AppPreferences extends ChangeNotifier {
   String _aiSpeechLanguage = '';
   bool _aiSpeechTranslateAfterRecognition = false;
   late final TraktService trakt = TraktService(_config);
-  late final SimklService simkl = SimklService(_config);
+  late final TraktService ducklog = TraktService(
+    _config,
+    serviceOptions: TraktServiceOptions.ducklog(_config),
+  );
 
+  TraktService get activitySync =>
+      ducklog.syncEnabled && ducklog.connected ? ducklog : trakt;
+  late final SimklService simkl = SimklService(_config);
 
   static const _themeModeKey = 'theme_mode';
   static const _materialDynamicColorEnabledKey =
@@ -125,6 +145,7 @@ class AppPreferences extends ChangeNotifier {
   static const _playbackVersionPreferenceKey = 'playback_version_preference';
   static const _livePlaybackPreferenceKey = 'live_playback_preference';
   static const _autoPlayNextKey = 'auto_play_next';
+  static const _downloadNextEpisodeKey = 'download_next_episode';
   static const _rememberVideoSourceKey = 'remember_video_source';
   static const _rememberVideoQualityKey = 'remember_video_quality';
   static const _rememberAudioTrackKey = 'remember_audio_track';
@@ -137,6 +158,10 @@ class AppPreferences extends ChangeNotifier {
   static const _calendarPublicTraktUsernameKey =
       'calendar_public_trakt_username';
   static const _calendarServerSourcesKey = 'calendar_server_sources';
+  static const _syncCalendarSourceKey = 'sync_calendar_source';
+  static const _syncContinueSourceKey = 'sync_continue_source';
+  static const _syncFavoritesSourceKey = 'sync_favorites_source';
+  static const _syncDetailHistorySourceKey = 'sync_detail_history_source';
   static const _backgroundPlaybackBehaviorKey = 'background_playback_behavior';
   static const _autoPictureInPictureKey = 'auto_picture_in_picture';
   static const _mediaSessionEnabledKey = 'media_session_enabled';
@@ -552,6 +577,7 @@ class AppPreferences extends ChangeNotifier {
   LivePlaybackPreference _livePlaybackPreference =
       LivePlaybackPreference.automatic;
   bool _autoPlayNext = true;
+  bool _downloadNextEpisode = false;
   bool _rememberVideoSource = true;
   bool _rememberVideoQuality = false;
   bool _rememberAudioTrack = true;
@@ -563,6 +589,10 @@ class AppPreferences extends ChangeNotifier {
   bool _calendarBangumiEnabled = false;
   String _calendarPublicTraktUsername = '';
   Set<CalendarServerSource> _calendarServerSources = const {};
+  String _syncCalendarSource = 'trakt';
+  String _syncContinueSource = 'mediaServer';
+  String _syncFavoritesSource = 'mediaServer';
+  String _syncDetailHistorySource = 'mediaServer';
   BackgroundPlaybackBehavior _backgroundPlaybackBehavior =
       BackgroundPlaybackBehavior.pause;
   bool _autoPictureInPicture = false;
@@ -775,6 +805,7 @@ class AppPreferences extends ChangeNotifier {
       _playbackVersionPreference;
   LivePlaybackPreference get livePlaybackPreference => _livePlaybackPreference;
   bool get autoPlayNext => _autoPlayNext;
+  bool get downloadNextEpisode => _downloadNextEpisode;
   bool get rememberVideoSource => _rememberVideoSource;
   bool get rememberVideoQuality => _rememberVideoQuality;
   bool get rememberAudioTrack => _rememberAudioTrack;
@@ -788,6 +819,21 @@ class AppPreferences extends ChangeNotifier {
   String get calendarPublicTraktUsername => _calendarPublicTraktUsername;
   Set<CalendarServerSource> get calendarServerSources =>
       Set.unmodifiable(_calendarServerSources);
+  String get syncCalendarSource => _syncCalendarSource;
+  String get syncContinueSource => _syncContinueSource;
+  String get syncFavoritesSource => _syncFavoritesSource;
+  String get syncDetailHistorySource => _syncDetailHistorySource;
+  TraktService? get calendarSyncService => syncServiceFor(_syncCalendarSource);
+  TraktService? syncServiceFor(String source) => switch (source) {
+    'trakt' => trakt,
+    'ducklog' => ducklog,
+    _ => null,
+  };
+
+  List<TraktService> get connectedActivitySyncServices => [
+    for (final service in [trakt, ducklog])
+      if (service.connected && service.syncEnabled) service,
+  ];
   BackgroundPlaybackBehavior get backgroundPlaybackBehavior =>
       _backgroundPlaybackBehavior;
   bool get autoPictureInPicture => _autoPictureInPicture;
@@ -1532,6 +1578,7 @@ class AppPreferences extends ChangeNotifier {
   @override
   void dispose() {
     trakt.dispose();
+    ducklog.dispose();
     simkl.dispose();
     for (final timer in _debounceTimers.values) {
       timer.cancel();
@@ -1936,6 +1983,13 @@ class AppPreferences extends ChangeNotifier {
     );
   }
 
+  Future<void> setDownloadNextEpisode(bool value) async {
+    if (_downloadNextEpisode == value) return;
+    await _storage.write(key: _downloadNextEpisodeKey, value: value.toString());
+    _downloadNextEpisode = value;
+    notifyListeners();
+  }
+
   Future<void> setOfflineDownloadNetworkPolicy(
     OfflineDownloadNetworkPolicy value,
   ) async {
@@ -2084,6 +2138,34 @@ class AppPreferences extends ChangeNotifier {
       value: jsonEncode(value.map((source) => source.name).toList()),
     );
     _calendarServerSources = Set.unmodifiable(value);
+    notifyListeners();
+  }
+
+  Future<void> setSyncDataSource(String scope, String source) async {
+    const allowed = {'mediaServer', 'trakt', 'ducklog'};
+    if (!allowed.contains(source)) return;
+    final (key, current) = switch (scope) {
+      'calendar' => (_syncCalendarSourceKey, _syncCalendarSource),
+      'continueWatching' => (_syncContinueSourceKey, _syncContinueSource),
+      'favorites' => (_syncFavoritesSourceKey, _syncFavoritesSource),
+      'detailHistory' => (
+        _syncDetailHistorySourceKey,
+        _syncDetailHistorySource,
+      ),
+      _ => throw ArgumentError.value(scope, 'scope'),
+    };
+    if (current == source) return;
+    await _storage.write(key: key, value: source);
+    switch (scope) {
+      case 'calendar':
+        _syncCalendarSource = source;
+      case 'continueWatching':
+        _syncContinueSource = source;
+      case 'favorites':
+        _syncFavoritesSource = source;
+      case 'detailHistory':
+        _syncDetailHistorySource = source;
+    }
     notifyListeners();
   }
 

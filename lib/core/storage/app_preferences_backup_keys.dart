@@ -1,6 +1,7 @@
 part of 'app_preferences.dart';
 
 const _optionalBackupKeys = <String>{
+  'downloadNextEpisode',
   'rememberLibraryTab',
   'rememberLibraryPosition',
   'episodeStillBackground',
@@ -74,6 +75,10 @@ const _optionalBackupKeys = <String>{
   'calendarBangumiEnabled',
   'calendarPublicTraktUsername',
   'calendarServerSources',
+  'syncCalendarSource',
+  'syncContinueSource',
+  'syncFavoritesSource',
+  'syncDetailHistorySource',
   'subtitleTopPadding',
   'subtitleBackgroundColor',
   'subtitleBackgroundOpacity',
@@ -129,6 +134,7 @@ const _localConfigurationKeys = <String>{
   'playbackVersionPreference',
   'livePlaybackPreference',
   'autoPlayNext',
+  'downloadNextEpisode',
   'rememberVideoSource',
   'rememberVideoQuality',
   'rememberAudioTrack',
@@ -140,6 +146,10 @@ const _localConfigurationKeys = <String>{
   'calendarBangumiEnabled',
   'calendarPublicTraktUsername',
   'calendarServerSources',
+  'syncCalendarSource',
+  'syncContinueSource',
+  'syncFavoritesSource',
+  'syncDetailHistorySource',
   'backgroundPlaybackBehavior',
   'autoPictureInPicture',
   'mediaSessionEnabled',

@@ -1,3 +1,4 @@
+import '../library/episode_numbering.dart';
 import '../library/media_item.dart';
 import 'danmaku/danmu_api.dart';
 import 'player_setting_models.dart';
@@ -128,24 +129,15 @@ class DanmakuEpisodeMatcher {
     ]) {
       final text = raw?.trim();
       if (text == null || text.isEmpty) continue;
-      for (final pattern in const [
-        r'\bS(\d{1,3})(?:E\d{1,4})?\b',
-        r'\bseason\s*(\d{1,3})\b',
-        r'第\s*([零〇一二两兩三四五六七八九十百千\d]+)\s*季',
-      ]) {
-        for (final match in RegExp(
-          pattern,
-          caseSensitive: false,
-        ).allMatches(text)) {
-          final value = _parseOrdinal(match.group(1) ?? '');
-          if (value != null && value > 0) found.add(value);
-        }
-      }
+      final parsed = EpisodeNumbering.parse(text);
+      if (parsed.ambiguous) return null;
+      if (parsed.season != null) found.add(parsed.season!);
     }
     return found.length == 1 ? found.single : null;
   }
 
   bool isComplexMediaEpisode(MediaItem item) =>
+      item.numbering.special || item.numbering.ambiguous || item.numbering.end != null ||
       (item.indexNumberEnd != null && item.indexNumberEnd != item.indexNumber) ||
       isSpecialEpisodeText(item.name) ||
       RegExp(r'\bS\d{1,3}E\d{1,4}\s*E\d{1,4}\b', caseSensitive: false)
@@ -153,7 +145,7 @@ class DanmakuEpisodeMatcher {
       RegExp(r'\d\s*[集话話]?\s*[-~～–—/＋+&、,]\s*(?:EP|E|第)?\s*\d', caseSensitive: false)
           .hasMatch(item.name);
 
-  bool isSpecialEpisodeText(String value) => RegExp(
+  bool isSpecialEpisodeText(String value) => EpisodeNumbering.parse(value).special || RegExp(
     r'特别篇|特別篇|番外|剧场版|劇場版|总集篇|總集篇|特别节目|特別節目|\b(?:special|ova|oad|ona|movie|trailer|extra|recap)\b',
     caseSensitive: false,
   ).hasMatch(value);
@@ -189,24 +181,8 @@ class DanmakuEpisodeMatcher {
             .hasMatch(title)) {
       return null;
     }
-    final numbers = <int>{};
-    for (final pattern in const [
-      r'\bS\d{1,3}E(\d{1,4})\b',
-      r'\b(?:EPISODE|EP)\s*0*(\d{1,4})\b',
-      r'第\s*([零〇一二两兩三四五六七八九十百千\d]+)\s*[集话話]',
-    ]) {
-      for (final match in RegExp(pattern, caseSensitive: false).allMatches(title)) {
-        final value = _parseOrdinal(match.group(1) ?? '');
-        if (value != null && value > 0) numbers.add(value);
-      }
-    }
-    if (numbers.length > 1) return null;
-    if (numbers.length == 1) return numbers.single;
-    final numeric = RegExp(
-      r'^\s*0*(\d{1,4})(?:\s*[集话話])?\s*$',
-    ).firstMatch(title);
-    final value = int.tryParse(numeric?.group(1) ?? '');
-    return value != null && value > 0 ? value : null;
+    final parsed = EpisodeNumbering.parse(title);
+    return parsed.end == null ? parsed.episode : null;
   }
 
   /// Normalizes titles across Roman/Arabic numerals, fullwidth forms,
@@ -284,13 +260,14 @@ class DanmakuEpisodeMatcher {
   }
 
   /// Selects the best automatic candidate using normalized title similarity,
-  /// episode/season/year verification, and trailer filtering while preserving
-  /// server preference order on ties.
+  /// episode/season/year verification, and trailer filtering. Ambiguous results need confirmation.
   DanmuApiMatchCandidate? selectBestAutomaticCandidate({
     required DanmuApiRequest request,
     required List<DanmuApiMatchCandidate> candidates,
   }) {
-    if (candidates.isEmpty) return null;
+    if (candidates.isEmpty || request.season == 0) return null;
+    final hint = EpisodeNumbering.parse([request.title, ?request.fileNameHint].join(' '));
+    if (hint.ambiguous || hint.special || hint.end != null) return null;
     final requestIsPreview = RegExp(
       r'预告|預告|trailer|teaser',
       caseSensitive: false,
@@ -300,18 +277,24 @@ class DanmakuEpisodeMatcher {
       final filtered = candidates
           .where((candidate) => !isPreviewOrTrailer(candidate))
           .toList(growable: false);
-      if (filtered.isNotEmpty) pool = filtered;
+      pool = filtered;
     }
 
     DanmuApiMatchCandidate? bestCandidate;
     var bestScore = double.negativeInfinity;
+    var runnerUp = double.negativeInfinity;
 
     for (final candidate in pool) {
+      final parsed = EpisodeNumbering.parse([?candidate.animeTitle, ?candidate.episodeTitle, candidate.label].join(' '));
+      if (parsed.ambiguous || parsed.extra || parsed.special || parsed.end != null ||
+          parsed.part != hint.part) {
+        continue;
+      }
       var score = 0.0;
       final reqEpisode = request.episode;
       final candEp = candidateEpisodeNumber(candidate);
       if (reqEpisode != null && reqEpisode > 0) {
-        if (candEp != null && candEp != reqEpisode) continue;
+        if (candEp != reqEpisode) continue;
         if (candEp == reqEpisode) score += 0.40;
       }
 
@@ -336,7 +319,7 @@ class DanmakuEpisodeMatcher {
         if (candSeason == reqSeason) {
           score += 0.18;
         } else if (candSeason != null && candSeason != reqSeason) {
-          score -= 0.40;
+          continue;
         }
       }
 
@@ -347,24 +330,24 @@ class DanmakuEpisodeMatcher {
         if (candYear == reqYear) {
           score += 0.12;
         } else if (candYear != null && candYear != reqYear) {
-          score -= 0.30;
+          continue;
         }
       }
 
       if (candidate.automaticMatch) score += 0.16;
 
-      final qualifiesTitle =
-          candidate.automaticMatch ||
-          tScore >= 0.55 ||
-          (candidates.length == 1 && !hasAnimeTitle);
-      if (!qualifiesTitle || score < 0.65) continue;
-
+      if (tScore < 0.80 && !(candidate.automaticMatch && !hasAnimeTitle)) continue;
+      if (reqEpisode == null && reqYear == null && !candidate.automaticMatch) continue;
+      if (reqSeason != null && reqSeason > 1 && parsed.season == null) continue;
       if (score > bestScore) {
+        runnerUp = bestScore;
         bestScore = score;
         bestCandidate = candidate;
+      } else if (score > runnerUp) {
+        runnerUp = score;
       }
     }
-    return bestCandidate;
+    return bestScore - runnerUp < 0.10 ? null : bestCandidate;
   }
 
   static Set<String> _bigrams(String normalized) {
@@ -411,35 +394,4 @@ class DanmakuEpisodeMatcher {
     return buffer.toString();
   }
 
-  static int? _parseOrdinal(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    final direct = int.tryParse(trimmed);
-    if (direct != null) return direct;
-    const digits = {
-      '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '兩': 2,
-      '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9,
-    };
-    if (!RegExp(r'^[零〇一二两兩三四五六七八九十百千]+$').hasMatch(trimmed)) {
-      return null;
-    }
-    if (!RegExp(r'[十百千]').hasMatch(trimmed)) {
-      final text = trimmed.split('').map((c) => '${digits[c]}').join();
-      return int.tryParse(text);
-    }
-    const units = {'十': 10, '百': 100, '千': 1000};
-    var total = 0;
-    var digit = 0;
-    for (final ch in trimmed.split('')) {
-      final unit = units[ch];
-      if (unit != null) {
-        total += (digit == 0 ? 1 : digit) * unit;
-        digit = 0;
-      } else {
-        digit = digits[ch] ?? 0;
-      }
-    }
-    final result = total + digit;
-    return result > 0 ? result : null;
-  }
 }

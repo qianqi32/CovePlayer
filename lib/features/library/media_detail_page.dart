@@ -38,6 +38,7 @@ import '../home/media_rail.dart';
 import 'cupertino_media_menu.dart';
 import '../home/cupertino_home_components.dart';
 import '../player/offline_download.dart';
+import '../player/series_downloads.dart';
 import '../player/offline_playback_progress.dart';
 import '../player/offline_download_manifest.dart';
 import '../player/offline_download_plan.dart';
@@ -53,6 +54,7 @@ import '../player/windows_external_mpv_session.dart';
 import '../../player/player_engine.dart';
 import '../../player/platform_channel_contract.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/server_routes_page.dart';
 import '../servers/session_controller.dart';
@@ -62,6 +64,7 @@ import 'cupertino_episode_browser.dart';
 import 'media_brand_icons.dart';
 import 'media_detail_info_builder.dart';
 import 'media_item.dart';
+import 'media_identity.dart';
 import 'playback_media_source.dart';
 import 'person_page.dart';
 import 'media_server_repository.dart';
@@ -211,7 +214,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? MediaServerRepository();
+    _repository = widget.repository ?? MediaServerRepository(activityPreferences: widget.preferences);
     _ownsRepository = widget.repository == null;
     _snapshotStore = MediaSnapshotStore();
     _server = widget.server;
@@ -273,7 +276,15 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
             CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino &&
             CoveCupertinoLayout.usesAndroidPhoneLayout(context);
         final baseDetail = phoneCupertino ? _baseDetail : snapshot.data;
-        final detail = _hierarchyDetail ?? baseDetail;
+        final original = _hierarchyDetail ?? baseDetail;
+        final detail = original != null && _activeItem.externalProgress &&
+                original.id == _activeItem.id
+            ? original.withHierarchy(
+                children: original.children,
+                seasons: original.seasons,
+                activity: _activeItem,
+              )
+            : original;
         final useCupertinoInlineEpisodes =
             CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
         if (widget.autoplay &&
@@ -290,6 +301,16 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           });
         }
         return _DetailContent(
+          activityPanel: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (original != null && const {'Movie', 'Series', 'Episode'}.contains(original.type))
+                _DetailWatchHistory(item: original, preferences: widget.preferences),
+              if (original != null && original.isSeries && original.canDownload != false &&
+                  OfflineDownloads.isSupported && widget.sessionController != null)
+                _SeriesDownloadButton(id: SeriesDownloads.shared.key(_server, original.id)),
+            ],
+          ),
           server: _server,
           initialItem: _activeItem,
           detail: detail,
@@ -309,7 +330,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           onSetPlayed: detail == null ? null : _setPlayed,
           isResumeHidden: _resumeHidden,
           isUpdatingResume: _isUpdatingResume,
-          onHideFromResume: detail == null
+          onHideFromResume: detail == null || _activeItem.externalProgress
               ? null
               : () => _hideFromResume(detail),
           onRetry: _reload,
@@ -324,6 +345,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           isUpdatingOfflineDownload: _isUpdatingOfflineDownload,
           onOfflineDownload:
               detail == null ||
+                  detail.isChannel ||
                   !detail.isPlayable ||
                   !OfflineDownloads.isSupported ||
                   detail.canDownload == false
@@ -396,6 +418,16 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               ? null
               : () => _castToDevice(detail),
           selectedMediaSourceId: _selectedMediaSourceId,
+          savedVersionId: (current) {
+            final saved = widget.preferences.playbackSelection(
+              _server.id,
+              _server.userId,
+              current.id,
+              seriesId: current.seriesId,
+            );
+            if (saved.sourceDefault == true) return null;
+            return _sourceForFingerprint(current.mediaVersions, saved.source)?.id;
+          },
           selectedAudioStreamIndex: _selectedAudioStreamIndex,
           selectedSubtitleStreamIndex: _selectedSubtitleStreamIndex,
           selectedSecondarySubtitleStreamIndex:
@@ -410,6 +442,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           onEpisode: detail == null || detail.isSeries || detail.isSeason
               ? null
               : (episode) => _playEpisode(detail, episode),
+          onInstantMix: detail != null && detail.isMusicAlbum &&
+                  !_isStartingPlayback && !_isResolvingPlayback
+              ? () => _playInstantMix(detail)
+              : null,
           onContinueEpisode: detail == null
               ? null
               : (episode, playbackQueue) async =>

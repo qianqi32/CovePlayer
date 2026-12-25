@@ -1,6 +1,35 @@
 part of 'media_detail_page.dart';
 
 extension _MediaDetailPlaybackActions on _MediaDetailPageState {
+  Future<void> _playInstantMix(MediaDetail album) async {
+    if (_isResolvingPlayback || _isStartingPlayback) return;
+    final generation = _detailGeneration;
+    _updateState(() => _isResolvingPlayback = true);
+    try {
+      final tracks = await _repository.instantMix(_server, album);
+      if (!mounted || generation != _detailGeneration) return;
+      if (tracks.isEmpty) {
+        _showError('服务器没有返回可播放的相似曲目');
+        return;
+      }
+      await _startPlayback(
+        album,
+        tracks.first,
+        fromBeginning: true,
+        subtitleSelectionDisabled: false,
+        playbackQueue: tracks,
+      );
+    } on MediaServerException catch (error) {
+      if (mounted) _showError(error.message);
+    } on TimeoutException {
+      if (mounted) _showError('请求相似曲目超时');
+    } on http.ClientException {
+      if (mounted) _showError('无法连接到服务器');
+    } finally {
+      if (mounted) _updateState(() => _isResolvingPlayback = false);
+    }
+  }
+
   Future<void> _playEpisode(
     MediaDetail detail,
     MediaItem episode, {
@@ -135,7 +164,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         detail,
         item,
         fromBeginning: fromBeginning,
-        mediaSourceId: _selectedMediaSourceId ?? savedSource?.id,
+        mediaSourceId: _selectedMediaSourceId,
         audioStreamIndex:
             _audioSelectionOverridden && _selectedAudioStreamIndex == null
             ? null
@@ -362,42 +391,6 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     );
   }
 
-  PlaybackMediaSource? _sourceForFingerprint(
-    Iterable<PlaybackMediaSource> sources,
-    PlaybackSourceFingerprint? fingerprint,
-  ) {
-    if (fingerprint == null || fingerprint.isEmpty) return null;
-    PlaybackMediaSource? result;
-    var score = 0;
-    for (final source in sources) {
-      final candidateScore = fingerprint.matchScore(
-        source.selectionFingerprint,
-      );
-      if (candidateScore > score) {
-        result = source;
-        score = candidateScore;
-      }
-    }
-    return result;
-  }
-
-  PlaybackMediaStream? _trackForFingerprint(
-    Iterable<PlaybackMediaStream> tracks,
-    PlaybackTrackFingerprint? fingerprint,
-  ) {
-    if (fingerprint == null || fingerprint.isEmpty) return null;
-    PlaybackMediaStream? result;
-    var score = 0;
-    for (final track in tracks) {
-      final candidateScore = fingerprint.matchScore(track.selectionFingerprint);
-      if (candidateScore > score) {
-        result = track;
-        score = candidateScore;
-      }
-    }
-    return result;
-  }
-
   void _selectVersion(PlaybackMediaSource version) => _updateState(() {
     _selectedMediaSourceId = version.id;
     _selectedAudioStreamIndex = null;
@@ -469,6 +462,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
       final explicitQueue = playbackQueue
           ?.where((entry) => entry.isPlayable)
           .toList(growable: false);
+      var opened = false;
       await startServerMediaPlayback(
         context,
         repository: _repository,
@@ -493,6 +487,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
             : [item],
         onError: _showError,
         onNegotiated: (target) {
+          opened = true;
           _rememberExplicitPlaybackSelection(
             item,
             target,
@@ -505,6 +500,19 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
           _recordServerPlayback(targetServer);
         },
       );
+      if (opened && mounted && targetServer.id == _server.id && item.id == _activeItem.id) {
+        if (_activeItem.externalProgress) {
+          try {
+            final items = await _repository.resumeItems(_server);
+            if (!mounted || _activeItem.id != item.id) return;
+            _activeItem = items.where((entry) => entry.id == item.id).firstOrNull ?? _baseDetail ?? detail;
+          } on Object {
+            if (mounted) _showError('无法刷新外部续播位置');
+            return;
+          }
+        }
+        _reload();
+      }
     } finally {
       if (mounted) _updateState(() => _isStartingPlayback = false);
     }
@@ -521,17 +529,6 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   }) {
     final targetServer = server ?? _server;
     if (targetServer.id != _server.id) return;
-    if (_selectedMediaSourceId != null &&
-        target.mediaSourceFingerprint != null) {
-      unawaited(
-        _rememberPlaybackSelection(
-          item,
-          PlaybackSelectionPreference(source: target.mediaSourceFingerprint),
-          server: targetServer,
-        ),
-      );
-    }
-
     if (_audioSelectionOverridden) {
       final stream = target.audioStreams
           .where((candidate) => candidate.index == audioStreamIndex)
@@ -639,6 +636,119 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   }
 }
 
+PlaybackMediaSource? _sourceForFingerprint(
+  Iterable<PlaybackMediaSource> sources,
+  PlaybackSourceFingerprint? fingerprint,
+) {
+  if (fingerprint == null || fingerprint.isEmpty) return null;
+  PlaybackMediaSource? result;
+  var score = 0;
+  for (final source in sources) {
+    final candidateScore = fingerprint.matchScore(
+      source.selectionFingerprint,
+    );
+    if (candidateScore > score) {
+      result = source;
+      score = candidateScore;
+    }
+  }
+  return result;
+}
+
+PlaybackMediaStream? _trackForFingerprint(
+  Iterable<PlaybackMediaStream> tracks,
+  PlaybackTrackFingerprint? fingerprint,
+) {
+  if (fingerprint == null || fingerprint.isEmpty) return null;
+  PlaybackMediaStream? result;
+  var score = 0;
+  for (final track in tracks) {
+    final candidateScore = fingerprint.matchScore(track.selectionFingerprint);
+    if (candidateScore > score) {
+      result = track;
+      score = candidateScore;
+    }
+  }
+  return result;
+}
+
+Future<void> resumeServerMedia(
+  BuildContext context, {
+  required AppPreferences preferences,
+  required SessionController session,
+  required Server server,
+  required MediaItem item,
+}) async {
+  final repository = MediaServerRepository();
+  void report(String message) {
+    if (!context.mounted) return;
+    showCoveFeedback(context, context.l10n.text(message), severity: CoveFeedbackSeverity.error);
+  }
+
+  try {
+    // 部分 Emby 服务器的续播列表缺少进度和版本信息。
+    final detail = await repository.detail(
+      server,
+      item.id,
+      versionPreference: preferences.playbackVersionPreference,
+    );
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    final saved = preferences.playbackSelection(
+      server.id,
+      server.userId,
+      item.id,
+      seriesId: detail.seriesId ?? item.seriesId,
+    );
+    final version = saved.sourceDefault == true
+        ? null
+        : _sourceForFingerprint(detail.mediaVersions, saved.source);
+    final source = version ?? detail.mediaVersions.firstOrNull;
+    final subtitles = source?.subtitleTracks ?? const <PlaybackMediaStream>[];
+    await startServerMediaPlayback(
+      context,
+      repository: repository,
+      preferences: preferences,
+      targetServer: server,
+      item: (item.externalProgress || detail.resumeTicks == null) &&
+              incomingWins(detail, item.lastPlayedAt) &&
+              (detail.runtimeTicks == null || item.runtimeTicks == null || compatibleRuntime(detail.runtimeTicks, item.runtimeTicks))
+          ? item : detail,
+      mediaSourceId: null,
+      audioStreamIndex: saved.audioDefault == true
+          ? null
+          : _trackForFingerprint(source?.audioTracks ?? const [], saved.audio)?.index,
+      subtitleStreamIndex: saved.primarySubtitleDefault == true || saved.subtitlesDisabled == true
+          ? null
+          : _trackForFingerprint(subtitles, saved.primarySubtitle)?.index,
+      secondarySubtitleStreamIndex: saved.secondarySubtitleDisabled == true
+          ? null
+          : _trackForFingerprint(subtitles, saved.secondarySubtitle)?.index,
+      subtitleSelectionDisabled: saved.subtitlesDisabled == true,
+      savedMaxBitrateMbps: saved.maxStreamingBitrateMbps,
+      resolveQueue: () async {
+        try {
+          final queue = await repository.episodeQueue(server, detail);
+          if (queue.any((entry) => entry.id == item.id)) return queue;
+        } on MediaServerException {
+          // 分集列表不可用时仍可播放已协商成功的本集。
+          report('无法加载分集列表，仅播放当前集');
+        }
+        return [detail];
+      },
+      onNegotiated: (_) => unawaited(session.markOpened(server)),
+      onError: report,
+    );
+  } on MediaServerException catch (error) {
+    report(error.message);
+  } on http.ClientException {
+    report('无法连接到服务器');
+  } on TimeoutException {
+    report('连接服务器超时，请重试。');
+  } finally {
+    repository.dispose();
+  }
+}
+
 Future<void> startServerMediaPlayback(
   BuildContext context, {
   required MediaServerRepository repository,
@@ -658,6 +768,14 @@ Future<void> startServerMediaPlayback(
   int? savedMaxBitrateMbps,
 }) async {
   try {
+    final remembered = preferences.playbackSelection(targetServer.id,targetServer.userId,
+        item.id,seriesId:item.seriesId);
+    savedMaxBitrateMbps ??= remembered.maxStreamingBitrateMbps;
+    if (subtitleStreamIndex == null && remembered.subtitlesDisabled == true) {
+      subtitleSelectionDisabled = true;
+    }
+    final preferredVersion = mediaSourceId == null && remembered.sourceDefault != true
+        ? remembered.source : null;
     final simklPlayback = await resolveSimklPlayback(
       context: context,
       simkl: preferences.simkl,
@@ -687,6 +805,7 @@ Future<void> startServerMediaPlayback(
       item.id,
       preferences: preferences.playbackPreferences(),
       runtime: resolveCurrentPlaybackRuntime(engine).runtime,
+      mediaSourceFingerprint: preferredVersion,
       maxStreamingBitrateMbps: maxBitrateMbps,
       mediaSourceId: mediaSourceId,
       audioStreamIndex: audioStreamIndex,
@@ -744,7 +863,7 @@ Future<void> startServerMediaPlayback(
           error is TimeoutException ||
           (error is MediaServerException && error.isTransportFailure);
       if (!isTransportFailure) rethrow;
-      if (!OfflinePlaybackFallback.canUse(
+      if (item.isChannel || !OfflinePlaybackFallback.canUse(
         platform: defaultTargetPlatform,
         mediaSourceId: mediaSourceId,
       )) {
@@ -775,7 +894,17 @@ Future<void> startServerMediaPlayback(
       );
     }
     if (!context.mounted) return;
-    final resolvedTarget = fromBeginning
+    if (!isOfflineFallback) {
+      final selected = target.mediaSources.where((source) => source.id == target.mediaSourceId).firstOrNull;
+      if (selected != null) {
+        audioStreamIndex ??= _trackForFingerprint(selected.audioTracks,remembered.audio)?.index;
+        subtitleStreamIndex ??= _trackForFingerprint(selected.subtitleTracks,remembered.primarySubtitle)?.index;
+        secondarySubtitleStreamIndex ??= _trackForFingerprint(selected.subtitleTracks,remembered.secondarySubtitle)?.index;
+      }
+    }
+    final resolvedTarget = item.isChannel
+        ? target.copyWith(isLive: true, resumePosition: Duration.zero)
+        : fromBeginning
         ? target.copyWith(resumePosition: Duration.zero)
         : target;
     final effectiveSubtitleStreamIndex = subtitleSelectionDisabled
@@ -871,6 +1000,9 @@ Future<void> startServerMediaPlayback(
         danmuApiEndpoints: preferences.danmuApiEndpoints,
       ),
     );
+    if (!isOfflineFallback && !item.isChannel) {
+      MediaChange(targetServer, libraryChanged: false).publish();
+    }
   } on MediaServerException catch (error) {
     if (context.mounted) onError(error.message);
   } on PlaybackException catch (error) {

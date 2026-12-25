@@ -20,6 +20,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._imageQualityKey,
       AppPreferences._playerEngineKey,
       AppPreferences._autoPlayNextKey,
+      AppPreferences._downloadNextEpisodeKey,
       AppPreferences._rememberVideoSourceKey,
       AppPreferences._rememberVideoQualityKey,
       AppPreferences._rememberAudioTrackKey,
@@ -31,6 +32,10 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._calendarBangumiEnabledKey,
       AppPreferences._calendarPublicTraktUsernameKey,
       AppPreferences._calendarServerSourcesKey,
+      AppPreferences._syncCalendarSourceKey,
+      AppPreferences._syncContinueSourceKey,
+      AppPreferences._syncFavoritesSourceKey,
+      AppPreferences._syncDetailHistorySourceKey,
       AppPreferences._backgroundPlaybackBehaviorKey,
       AppPreferences._autoPictureInPictureKey,
       AppPreferences._mediaSessionEnabledKey,
@@ -250,6 +255,7 @@ extension AppPreferencesRestore on AppPreferences {
         _engineFor(values[AppPreferences._playerEngineKey]) ??
         PlayerEnginePreference.automatic;
     _autoPlayNext = values[AppPreferences._autoPlayNextKey] != 'false';
+    _downloadNextEpisode = values[AppPreferences._downloadNextEpisodeKey] == 'true';
     _rememberVideoSource =
         values[AppPreferences._rememberVideoSourceKey] != 'false';
     _rememberVideoQuality =
@@ -306,6 +312,19 @@ extension AppPreferencesRestore on AppPreferences {
                 CalendarServerSource.values.byName(value as String),
           ])
         : const {};
+    const syncSources = {'mediaServer', 'trakt', 'ducklog'};
+    _syncCalendarSource = syncSources.contains(values[AppPreferences._syncCalendarSourceKey])
+        ? values[AppPreferences._syncCalendarSourceKey]!
+        : 'trakt';
+    _syncContinueSource = syncSources.contains(values[AppPreferences._syncContinueSourceKey])
+        ? values[AppPreferences._syncContinueSourceKey]!
+        : 'mediaServer';
+    _syncFavoritesSource = syncSources.contains(values[AppPreferences._syncFavoritesSourceKey])
+        ? values[AppPreferences._syncFavoritesSourceKey]!
+        : 'mediaServer';
+    _syncDetailHistorySource = syncSources.contains(values[AppPreferences._syncDetailHistorySourceKey])
+        ? values[AppPreferences._syncDetailHistorySourceKey]!
+        : 'mediaServer';
     _backgroundPlaybackBehavior =
         _backgroundPlaybackBehaviorFor(
           values[AppPreferences._backgroundPlaybackBehaviorKey],
@@ -888,7 +907,7 @@ extension AppPreferencesRestore on AppPreferences {
     _cupertinoHomePageSelection = _cupertinoHomePageSelectionFor(
       values[AppPreferences._cupertinoHomePageSelectionKey],
     );
-    await Future.wait([trakt.load(), simkl.load()]);
+    await Future.wait([trakt.load(), ducklog.load(), simkl.load()]);
     _reportRestoreFailures(failedKeys);
     notifyListeners();
   }

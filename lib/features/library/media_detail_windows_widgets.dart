@@ -309,10 +309,10 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
     final menuMaximumHeight = (MediaQuery.heightOf(context) * .6)
         .clamp(240.0, 520.0)
         .toDouble();
-    final sourceLabel = source?.label ?? text.text('自动选择');
+    final sourceLabel = source?.versionMenuLabel.title ?? text.text('自动选择');
     final sourceDetail = source == null
         ? text.text('播放时协商')
-        : source.description ?? _sourceVideoSubtitle(source);
+        : source.versionMenuLabel.detail ?? _sourceVideoSubtitle(source);
 
     final fluentTheme = fluent.FluentTheme.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -385,7 +385,7 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
                         fluent.MenuFlyoutItem(
                           key: ValueKey('playback-source-choice-${option.id}'),
                           leading: const Icon(Icons.movie_outlined, size: 17),
-                          text: Text(option.label),
+                          text: Text([option.versionMenuLabel.title, ?option.versionMenuLabel.detail].join('\n')),
                           selected: option.id == source?.id,
                           onPressed: onSelectSource == null
                               ? null

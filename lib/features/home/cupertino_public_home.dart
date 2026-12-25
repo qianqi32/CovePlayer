@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_theme.dart';
 import '../../app/cove_cupertino_scope.dart';
+import '../../app/cove_cupertino_design.dart' show CoveCupertinoLayout;
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
 import '../library/tmdb_api.dart';
@@ -302,10 +303,12 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                16,
+                CoveCupertinoLayout.pageHorizontalInset(context),
                 0,
-                16,
-                128 + MediaQuery.paddingOf(context).bottom,
+                CoveCupertinoLayout.pageHorizontalInset(context),
+                CoveCupertinoLayout.isAndroidPad(context)
+                    ? CoveCupertinoLayout.bottomClearance(context)
+                    : 128 + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverList.list(
                 children: [
@@ -361,17 +364,13 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 18, color: CupertinoColors.secondaryLabel.resolveFrom(context)),
+        Icon(icon, size: 18),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             context.l10n.text(title),
             maxLines: 1,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: CupertinoColors.label.resolveFrom(context),
-            ),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -446,7 +445,6 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
     final active = items[activeIndex];
     return Builder(
       builder: (heroContext) => AppleHeroComposition(
-        artworkTitle: active.title,
         background: background,
         statusBarBackground: statusBarBackground,
         immersivePhone: immersivePhone,

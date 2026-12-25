@@ -8,6 +8,7 @@ import '../config/cove_app_config.dart';
 import '../storage/service_credentials.dart';
 import '../network/cove_http_client.dart';
 import '../storage/cove_secure_storage.dart';
+import '../storage/pending_playback.dart';
 
 class SimklException implements Exception {
   const SimklException(this.message);
@@ -21,6 +22,7 @@ class SimklException implements Exception {
 class SimklPlaybackRecord {
   const SimklPlaybackRecord({
     required this.progress,
+    this.pausedAt,
     this.season,
     this.episode,
     this.sameEpisode = true,
@@ -28,6 +30,7 @@ class SimklPlaybackRecord {
   });
 
   final double progress;
+  final DateTime? pausedAt;
   final int? season;
   final int? episode;
   final bool sameEpisode;
@@ -76,6 +79,9 @@ class SimklService extends ChangeNotifier {
   List<dynamic>? _playbackSessions;
   bool _disposed = false;
   String? syncError;
+  final _pending = PendingPlayback('simkl');
+  int get pendingCount => _pending.length;
+  bool _retrying = false;
 
   bool get connected =>
       _account != null && _account!['client_id'] == config.simklClientId;
@@ -97,6 +103,7 @@ class SimklService extends ChangeNotifier {
       coveSecureStorage.read(key: _accountKey),
       coveSecureStorage.read(key: _syncKey),
     ]);
+    await _pending.load();
     final saved = values[0];
     if (saved != null) {
       try {
@@ -134,6 +141,7 @@ class SimklService extends ChangeNotifier {
         'redirect_uri': redirectUri,
         'code_verifier': codeVerifier,
       });
+      await _pending.clear();
       await _saveToken(response);
       await coveSecureStorage.write(key: _syncKey, value: 'false');
       _playbackSyncEnabled = false;
@@ -154,7 +162,10 @@ class SimklService extends ChangeNotifier {
       _playbackSyncEnabled = enabled;
       _playbackSyncRevision += 1;
       _clearPlaybackCache();
-      if (!enabled) syncError = null;
+      if (!enabled) {
+        await _pending.clear();
+        syncError = null;
+      }
       _notify();
     });
   }
@@ -168,6 +179,7 @@ class SimklService extends ChangeNotifier {
           'token': _account!['refresh_token'] as String,
         });
       }
+      await _pending.clear();
       await coveSecureStorage.delete(key: _accountKey);
       await coveSecureStorage.delete(key: _syncKey);
       _account = null;
@@ -188,6 +200,44 @@ class SimklService extends ChangeNotifier {
     await load();
     await _serialize(() async {
       if (!playbackSyncEnabled || syncRevision != _playbackSyncRevision) return;
+      await _pending.send(media, action, progress, () => _submit(action, progress, media));
+      _notify();
+    });
+  }
+
+  Future<void> retryPending() async {
+    if (_retrying) return;
+    _retrying = true;
+    try {
+      await load();
+      final revision = playbackSyncRevision;
+      if (!playbackSyncEnabled) return;
+      for (final entry in _pending.entries) {
+        final row = entry.value as Map;
+        final media = Map<String, Object>.from(row['media'] as Map);
+        final remote = await playbackProgress(media, syncRevision: revision);
+        await _serialize(() async {
+          if (!playbackSyncEnabled || revision != playbackSyncRevision ||
+              !_pending.entries.any((current) => identical(current.value, row))) {
+            return;
+          }
+          if (remote != null && remote.episodeUncertain) throw const SimklException('分集匹配失败');
+          final date = DateTime.parse(row['at'] as String);
+          if (remote == null || !remote.sameEpisode || remote.pausedAt?.isBefore(date) == true) {
+            await _submit(row['action'] as String, (row['progress'] as num).toDouble(), media);
+          }
+          await _pending.update(entry.key, null);
+          _notify();
+        });
+      }
+    } on Object catch (error) {
+      reportSyncError(error);
+    } finally {
+      _retrying = false;
+    }
+  }
+
+  Future<void> _submit(String action, double progress, Map<String, Object> media) async {
       _clearPlaybackCache();
       final expiresAt = _account!['expires_at'] as int;
       if (DateTime.now().millisecondsSinceEpoch >= expiresAt - 60000) {
@@ -241,7 +291,6 @@ class SimklService extends ChangeNotifier {
         syncError = null;
         _notify();
       }
-    });
   }
 
   Future<SimklPlaybackRecord?> playbackProgress(
@@ -346,6 +395,7 @@ class SimklService extends ChangeNotifier {
         }
       }
       if (matching == null) return null;
+      final pausedAt = DateTime.tryParse(matching['paused_at']?.toString() ?? '');
       final progress = matching['progress'];
       if (progress is! num ||
           !progress.isFinite ||
@@ -354,7 +404,7 @@ class SimklService extends ChangeNotifier {
         throw const SimklException('Simkl 暂停记录的进度不明确');
       }
       if (movie != null) {
-        return SimklPlaybackRecord(progress: progress.toDouble());
+        return SimklPlaybackRecord(progress: progress.toDouble(), pausedAt: pausedAt);
       }
 
       final episode = matching['episode'];
@@ -387,6 +437,7 @@ class SimklService extends ChangeNotifier {
       final requested = requestedEpisode as Map;
       return SimklPlaybackRecord(
         progress: progress.toDouble(),
+        pausedAt: pausedAt,
         season: season,
         episode: number,
         sameEpisode:

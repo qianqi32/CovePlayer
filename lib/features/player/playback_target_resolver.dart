@@ -38,6 +38,7 @@ class PlaybackResolver {
       requestedMediaSourceId == null || requestedMediaSourceId.isEmpty
           ? null
           : requestedMediaSourceId,
+      automatic: versionPreference == PlaybackVersionPreference.automatic,
       mediaSourceFingerprint: mediaSourceFingerprint?.isEmpty == true
           ? null
           : mediaSourceFingerprint,
@@ -212,6 +213,7 @@ class PlaybackResolver {
     String itemId,
     List<Map<String, dynamic>> sources,
     String? requestedMediaSourceId, {
+    required bool automatic,
     PlaybackSourceFingerprint? mediaSourceFingerprint,
     DeviceProfileCapabilities? capabilities,
     int? audioStreamIndex,
@@ -286,6 +288,7 @@ class PlaybackResolver {
 
     // Preserve the server's ranking for the default while skipping a source
     // that has no endpoint compatible with this negotiated profile.
+    _ResolvedMediaSource? transcode;
     for (final source in sources) {
       final selection = _streamSelection(
         server,
@@ -299,8 +302,15 @@ class PlaybackResolver {
         maxStreamingBitrate: maxStreamingBitrate,
         livePlaybackPreference: livePlaybackPreference,
       );
-      if (selection != null) return _ResolvedMediaSource(source, selection);
+      if (selection == null) continue;
+      final candidate = _ResolvedMediaSource(source,selection);
+      if (!automatic || preferTranscode || selection.playMethod != 'Transcode' ||
+          source['IsInfiniteStream'] == true) {
+        return candidate;
+      }
+      transcode ??= candidate;
     }
+    if (transcode != null) return transcode;
     if (preferTranscode) {
       throw const PlaybackException('服务器未返回可用的转码地址');
     }
@@ -383,6 +393,8 @@ class PlaybackResolver {
           (mediaSource['BitDepth'] as num?)?.toInt() ??
           (video?['BitDepth'] as num?)?.toInt(),
       videoRange: _firstToken([
+        mediaSource['VideoRangeType'],
+        video?['VideoRangeType'],
         mediaSource['VideoRange'],
         video?['VideoRange'],
       ]),

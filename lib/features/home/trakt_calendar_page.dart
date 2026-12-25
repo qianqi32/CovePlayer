@@ -56,7 +56,7 @@ class TraktCalendarView extends StatefulWidget {
   final AppPreferences preferences;
   final Future<CalendarServerShows> Function(bool forceRefresh)? serverShows;
   final Future<void> Function(TraktEpisode episode, bool Function() isCurrent)?
-      playLibraryEpisode;
+  playLibraryEpisode;
 
   @override
   State<TraktCalendarView> createState() => TraktCalendarViewState();
@@ -83,6 +83,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
   late bool _lastBangumiEnabled;
   late String _lastPublicTraktUsername;
   late Set<CalendarServerSource> _lastServerSources;
+  TraktService? _listenedCalendarService;
   late String _lastTmdbToken;
   Object? _storageError;
   Object? _calendarLoadError;
@@ -126,7 +127,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
       preferences: widget.preferences,
     );
     _tvmaze = TvmazeCalendarClient();
-    widget.trakt.addListener(_onTraktChanged);
+    _updateCalendarServiceListener();
     widget.preferences.addListener(_onCalendarPreferencesChanged);
     _initialize();
   }
@@ -149,7 +150,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
 
   Future<void> _initialize() async {
     try {
-      await widget.trakt.load();
+      await widget.preferences.calendarSyncService?.load();
       if (!mounted) return;
       setState(() {
         _storageReady = true;
@@ -164,11 +165,21 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
 
   void _onTraktChanged() {
     if (!mounted) return;
-    if (_storageReady && _requestUsesAccount != widget.trakt.connected) {
+    if (_storageReady &&
+        _requestUsesAccount !=
+            (widget.preferences.calendarSyncService?.connected ?? false)) {
       setState(_reload);
     } else {
       setState(() {});
     }
+  }
+
+  void _updateCalendarServiceListener() {
+    final service = widget.preferences.calendarSyncService;
+    if (identical(_listenedCalendarService, service)) return;
+    _listenedCalendarService?.removeListener(_onTraktChanged);
+    _listenedCalendarService = service;
+    service?.addListener(_onTraktChanged);
   }
 
   bool _dateInRange(DateTime date) {
@@ -192,6 +203,12 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     if (_lastBangumiEnabled != widget.preferences.calendarBangumiEnabled) {
       _lastBangumiEnabled = widget.preferences.calendarBangumiEnabled;
       if (_lastBangumiEnabled) _reloadBangumi();
+      setState(_reload);
+      return;
+    }
+    final nextService = widget.preferences.calendarSyncService;
+    if (!identical(_listenedCalendarService, nextService)) {
+      _updateCalendarServiceListener();
       setState(_reload);
       return;
     }
@@ -244,10 +261,12 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     _calendarLoadError = null;
     _watchedProgressUnavailable = false;
     _enrichingCalendar = false;
+    final calendarService = widget.preferences.calendarSyncService;
     final hasTraktSource =
-        widget.trakt.config.traktClientId.isNotEmpty &&
-        (widget.trakt.connected ||
-            widget.preferences.calendarPublicTraktUsername.isNotEmpty);
+        calendarService != null &&
+        (calendarService.connected ||
+            (identical(calendarService, widget.trakt) &&
+                widget.preferences.calendarPublicTraktUsername.isNotEmpty));
     final hasServerSource =
         widget.serverShows != null &&
         widget.preferences.calendarServerSources.isNotEmpty;
@@ -255,15 +274,15 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         (!hasTraktSource &&
             !hasServerSource &&
             !widget.preferences.calendarBangumiEnabled)) {
-      _requestUsesAccount = widget.trakt.connected;
+      _requestUsesAccount = calendarService?.connected ?? false;
       _request = null;
       _localizedRequest = null;
       return;
     }
-    _requestUsesAccount = widget.trakt.connected;
+    _requestUsesAccount = calendarService?.connected ?? false;
     final start = _startOfWeek(_selectedDate);
-    final request = hasTraktSource && widget.trakt.connected
-        ? widget.trakt.calendarEntries(
+    final request = hasTraktSource && calendarService.connected
+        ? calendarService.calendarEntries(
             start.subtract(const Duration(days: 7)),
             mine: true,
             days: 21,
@@ -317,15 +336,17 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     final entries = await request;
     final end = start.add(const Duration(days: 6));
     final trackedByTmdb = <int, TraktTrackedShow>{};
+    final calendarService = widget.preferences.calendarSyncService;
     var traktUnavailable = false;
     var serverFailures = 0;
-    if (widget.trakt.config.traktClientId.isNotEmpty &&
-        (widget.trakt.connected ||
-            widget.preferences.calendarPublicTraktUsername.isNotEmpty)) {
+    if (calendarService != null &&
+        (calendarService.connected ||
+            (identical(calendarService, widget.trakt) &&
+                widget.preferences.calendarPublicTraktUsername.isNotEmpty))) {
       try {
-        final traktShows = widget.trakt.connected
-            ? await widget.trakt.trackedShows(forceRefresh: forceRefresh)
-            : await widget.trakt.publicTrackedShows(
+        final traktShows = calendarService.connected
+            ? await calendarService.trackedShows(forceRefresh: forceRefresh)
+            : await calendarService.publicTrackedShows(
                 widget.preferences.calendarPublicTraktUsername,
                 forceRefresh: forceRefresh,
               );
@@ -366,10 +387,10 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
           entry.episode.showTraktId!: entry.progress!,
     };
     var progressFailed = false;
-    if (widget.trakt.connected) {
+    if (calendarService != null && calendarService.connected) {
       try {
         progress.addAll(
-          await widget.trakt.watchedProgress(forceRefresh: forceRefresh),
+          await calendarService.watchedProgress(forceRefresh: forceRefresh),
         );
       } on Object {
         progressFailed = true;
@@ -386,7 +407,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     Future<void> loadNext() async {
       while (next < tracked.length) {
         final show = tracked[next++];
-        if (widget.trakt.connected &&
+        if (calendarService?.connected == true &&
             widget.preferences.calendarHideWatched &&
             progressFailed &&
             (show.traktId == null || !progress.containsKey(show.traktId))) {
@@ -531,7 +552,11 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
   }
 
   Future<void> _openTraktAccount() async {
-    await Navigator.of(context).pushNamed(AppRoutes.traktAccount);
+    await Navigator.of(context).pushNamed(
+      widget.preferences.syncCalendarSource == 'ducklog'
+          ? AppRoutes.ducklogAccount
+          : AppRoutes.traktAccount,
+    );
     if (mounted) setState(_reload);
   }
 
@@ -567,7 +592,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
       while (nextShow < shows.length) {
         final show = shows[nextShow++];
         try {
-          showValues[show.key] = await widget.trakt.localizedShow(
+          showValues[show.key] = await widget.preferences.calendarSyncService?.localizedShow(
             show.key,
             language: 'zh',
             country: 'cn',
@@ -675,7 +700,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
 
   @override
   void dispose() {
-    widget.trakt.removeListener(_onTraktChanged);
+    _listenedCalendarService?.removeListener(_onTraktChanged);
     widget.preferences.removeListener(_onCalendarPreferencesChanged);
     _tmdb.dispose();
     _tvmaze.dispose();
@@ -1034,20 +1059,21 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     final hasServerSource =
         widget.serverShows != null &&
         widget.preferences.calendarServerSources.isNotEmpty;
-    if (widget.trakt.config.traktClientId.isEmpty &&
+    final service = widget.preferences.calendarSyncService;
+    if (service != null && !service.hasCredentials &&
         !hasServerSource &&
         !widget.preferences.calendarBangumiEnabled) {
       return _status(
         context,
         icon: CupertinoIcons.exclamationmark_triangle,
-        message: '当前构建未配置 Trakt',
+        message: '当前构建未配置所选同步服务',
       );
     }
     if (_storageError != null) {
       return _status(
         context,
         icon: CupertinoIcons.exclamationmark_circle,
-        message: 'Trakt 数据读取失败',
+        message: '同步服务数据读取失败',
         detail: _errorText(_storageError!),
         onRetry: _initialize,
       );
@@ -1058,17 +1084,18 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         child: Center(child: CupertinoActivityIndicator(radius: 14)),
       );
     }
-    if (!widget.trakt.connected &&
-        widget.preferences.calendarPublicTraktUsername.isEmpty &&
+    if (widget.preferences.calendarSyncService?.connected != true &&
+        widget.preferences.syncCalendarSource != 'mediaServer' &&
+        (!identical(service, widget.trakt) || widget.preferences.calendarPublicTraktUsername.isEmpty) &&
         !hasServerSource &&
         !widget.preferences.calendarBangumiEnabled) {
       return _status(
         context,
         icon: CupertinoIcons.person_crop_circle_badge_plus,
-        message: '连接 Trakt 后查看追更',
-        detail: '这里只显示你在 Trakt 关注的剧集与播出日历',
+        message: '连接所选同步服务后查看追更',
+        detail: '追更列表与播出日历来自当前选择的同步服务',
         onRetry: _openTraktAccount,
-        actionLabel: '连接 Trakt',
+        actionLabel: '连接 ${service?.displayName}',
       );
     }
     if (_calendarLoadError != null) {
@@ -1186,12 +1213,13 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     final issues = <String>[
       if (_tmdbFailures < 0) '播出日期补充失败，请重试',
       if (_tmdbFailures > 0) 'TMDB 有 $_tmdbFailures 部剧集未能核实日期',
-      if (_traktListUnavailable) 'Trakt 追看列表读取失败',
+      if (_traktListUnavailable) '同步服务追看列表读取失败',
       if (_tvmazeFailures > 0) 'TVmaze 有 $_tvmazeFailures 部剧集未能核实日期',
       if (_bangumiFailures > 0) 'Bangumi 有 $_bangumiFailures 部番剧未能核实分集日期',
       if (_serverSourceFailures > 0) '有 $_serverSourceFailures 个服务器来源未能读取',
       if (_watchedProgressUnavailable) '观看状态读取失败，未纳入状态未知的 TMDB 分集',
-      if (!widget.trakt.connected &&
+      if (widget.preferences.calendarSyncService?.connected != true &&
+          widget.preferences.syncCalendarSource == 'trakt' &&
           widget.preferences.calendarPublicTraktUsername.isNotEmpty &&
           widget.preferences.calendarHideWatched)
         '公开 Trakt 用户名无法判断逐集已看状态',
@@ -1215,7 +1243,8 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
       if (episode.rating != null) episode.rating!.toStringAsFixed(1),
     ].join('  ·  ');
     final progress = entry.progress;
-    final canFindLibraryEpisode = widget.playLibraryEpisode != null &&
+    final canFindLibraryEpisode =
+        widget.playLibraryEpisode != null &&
         episode.showId != null &&
         episode.showId! > 0 &&
         episode.number > 0;
@@ -1301,11 +1330,13 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
                         onPressed: _openingLibraryEpisode == null
                             ? () => _openLibraryEpisode(episode)
                             : null,
-                        child: Text(context.l10n.text(
-                          identical(_openingLibraryEpisode, episode)
-                              ? '正在查找本集…'
-                              : '播放库内分集',
-                        )),
+                        child: Text(
+                          context.l10n.text(
+                            identical(_openingLibraryEpisode, episode)
+                                ? '正在查找本集…'
+                                : '播放库内分集',
+                          ),
+                        ),
                       ),
                     if (progress != null && progress.aired > 0) ...[
                       const SizedBox(height: 5),
@@ -1360,22 +1391,22 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
   }
 
   Future<bool?> _showHideSheet(String title) => showCupertinoModalPopup<bool>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(title),
-        actions: [
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(sheetContext, true),
-            child: const Text('从追剧日历隐藏'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(sheetContext, false),
-          child: const Text('取消'),
+    context: context,
+    builder: (sheetContext) => CupertinoActionSheet(
+      title: Text(title),
+      actions: [
+        CupertinoActionSheetAction(
+          isDestructiveAction: true,
+          onPressed: () => Navigator.pop(sheetContext, true),
+          child: const Text('从追剧日历隐藏'),
         ),
+      ],
+      cancelButton: CupertinoActionSheetAction(
+        onPressed: () => Navigator.pop(sheetContext, false),
+        child: const Text('取消'),
       ),
-    );
+    ),
+  );
 
   Widget _badge(BuildContext context, String label, Color color) {
     final resolvedColor = color is CupertinoDynamicColor

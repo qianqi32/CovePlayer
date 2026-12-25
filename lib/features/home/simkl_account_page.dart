@@ -1,3 +1,4 @@
+import '../../app/cove_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -253,6 +254,13 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
             onChanged: (value) =>
                 _perform(() => widget.simkl.setPlaybackSyncEnabled(value)),
           ),
+          if (widget.simkl.pendingCount > 0)
+            CoveSettingsTile(
+              icon: statusIcon,
+              title: context.l10n.text('等待同步'),
+              description: '${widget.simkl.pendingCount} · ${context.l10n.text('重试')}',
+              onTap: () => _perform(widget.simkl.retryPending),
+            ),
           if (widget.simkl.syncError != null)
             CoveSettingsTile(
               icon: statusIcon,

@@ -21,7 +21,6 @@ class SimklPlaybackReporter {
     required Map<String, Object> media,
     required int syncRevision,
   }) {
-    if (_failed) return;
     if (!simkl.playbackSyncEnabled ||
         syncRevision != simkl.playbackSyncRevision) {
       _session = null;
@@ -104,7 +103,6 @@ class SimklPlaybackReporter {
   ) {
     final progress = position.inMilliseconds * 100 / duration.inMilliseconds;
     _operation = _operation.then((_) async {
-      if (_failed) return;
       try {
         await simkl.scrobble(
           action: action,
@@ -112,6 +110,7 @@ class SimklPlaybackReporter {
           media: session.media,
           syncRevision: session.syncRevision,
         );
+        _failed = false;
       } on Object catch (error) {
         _failed = true;
         simkl.reportSyncError(error);

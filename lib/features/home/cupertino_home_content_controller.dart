@@ -8,6 +8,7 @@ import '../library/media_server_repository.dart';
 import '../library/tmdb_api.dart';
 import 'forward_widgets.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 
 class CupertinoHomeContentSnapshot {
@@ -45,6 +46,15 @@ class CupertinoHomeContentController extends ChangeNotifier {
     this._defaultServerId,
   }) : _tmdb = TmdbClient(token: tmdbToken, preferences: preferences) {
     session.addListener(_onServersChanged);
+    _changes = MediaChange.events.listen((change) {
+      for (final entry in snapshots.entries.toList()) {
+        final source = entry.value.source;
+        if (source.provider == CupertinoHomeDataProvider.server &&
+            change.matches(_serverFor(source.serverId))) {
+          unawaited(load(entry.key, source));
+        }
+      }
+    });
     ForwardWidgets.instance.addListener(_widgetsChanged);
     preferences?.addListener(_onTmdbPreferencesChanged);
     unawaited(refresh());
@@ -53,8 +63,9 @@ class CupertinoHomeContentController extends ChangeNotifier {
   static const carouselKey = '__carousel__';
 
   final SessionController session;
+  late final StreamSubscription<MediaChange> _changes;
   final AppPreferences? preferences;
-  final _repository = MediaServerRepository();
+  late final _repository = MediaServerRepository(activityPreferences: preferences);
 
   Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
       _repository.heroMetadata(server, item);
@@ -209,6 +220,9 @@ class CupertinoHomeContentController extends ChangeNotifier {
           .where((item) => item.id == libraryId)
           .firstOrNull;
       if (library == null) throw StateError('所选媒体库已不可用');
+      if (library.isLiveTvLibrary) {
+        return (await _repository.liveChannels(server, limit: 30)).items;
+      }
       final result = await _repository.items(
         server,
         libraryId,
@@ -308,9 +322,11 @@ class CupertinoHomeContentController extends ChangeNotifier {
     final value = preferences;
     if (_disposed || value == null) return;
     final configuration =
-        '${value.tmdbReadAccessToken}|${value.tmdbApiBaseUrl}|${value.tmdbLanguage}';
+        '${value.tmdbReadAccessToken}|${value.tmdbApiBaseUrl}|${value.tmdbLanguage}|${value.resumeIdentity}';
     if (_tmdbConfiguration == configuration) return;
     _tmdbConfiguration = configuration;
+    snapshots.removeWhere((_, snapshot) =>
+        snapshot.source.serverSource == CupertinoHomeComponentSource.resume);
     unawaited(refresh());
   }
 
@@ -323,6 +339,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     session.removeListener(_onServersChanged);
+    unawaited(_changes.cancel());
     ForwardWidgets.instance.removeListener(_widgetsChanged);
     preferences?.removeListener(_onTmdbPreferencesChanged);
     _repository.dispose();

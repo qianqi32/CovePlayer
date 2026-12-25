@@ -15,6 +15,8 @@ class _SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<_SettingsTab> {
   static const _wideSettingsBreakpoint = 920.0;
 
+  String _padSection = '主题';
+  WidgetBuilder? _padDetail;
   final _cupertinoSearch = TextEditingController();
   var _selectedDestination = _SettingsDestination.appearance;
   final _windowsDestinationKeys = <_SettingsDestination, GlobalKey>{};
@@ -26,6 +28,13 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   AppPreferences get preferences => widget.preferences;
   SessionController get sessionController => widget.sessionController;
+
+  void _selectPadSection(String title, WidgetBuilder builder) {
+    setState(() {
+      _padSection = title;
+      _padDetail = builder;
+    });
+  }
 
   @override
   void initState() {
@@ -677,6 +686,9 @@ class _SettingsTabState extends State<_SettingsTab> {
           return;
       }
       switch (setting.destination) {
+        case _SettingsDestination.sync:
+          _openCupertinoSyncSettings(context);
+          return;
         case _SettingsDestination.layout:
           _openCupertinoDisplaySettings(context);
           return;
@@ -2970,9 +2982,15 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
     CoveSettingsTile(
       icon: Icons.sync_alt_outlined,
-      title: context.l10n.text('Trakt 同步'),
-      subtitle: _traktStatus,
-      onTap: () => Navigator.of(context).pushNamed(AppRoutes.traktAccount),
+      title: '同步服务与数据来源',
+      subtitle: 'Trakt · $_traktStatus / DuckLog · ${preferences.ducklog.connected ? '已登录' : '未登录'}',
+      onTap: () => Navigator.of(context).push(
+        CoveRoute<void>(
+          preference: preferences.motionPreference,
+          pageTransition: preferences.pageTransition,
+          builder: (_) => SyncSettingsPage(preferences: preferences),
+        ),
+      ),
     ),
     CoveSettingsTile(
       icon: Icons.sync_alt_outlined,
@@ -3050,8 +3068,8 @@ class _SettingsTabState extends State<_SettingsTab> {
       ),
     CoveSettingsSwitchTile(
       icon: Icons.visibility_off_outlined,
-      title: context.l10n.text('隐藏 Trakt 已看的剧集'),
-      subtitle: context.l10n.text('按 Trakt 的分集观看记录筛选'),
+      title: '隐藏已看的剧集',
+      subtitle: '按所选日历服务的分集观看记录筛选',
       value: preferences.calendarHideWatched,
       onChanged: preferences.setCalendarHideWatched,
     ),
@@ -3169,6 +3187,14 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   List<Widget> _dataTiles(BuildContext context) => [
     if (!isWindowsDesktop) ...[
+      if (OfflineDownloads.isSupported)
+        CoveSettingsSwitchTile(
+          icon: Icons.download_for_offline_outlined,
+          title: '自动下载下一集',
+          subtitle: '开始播放后下载同一剧集的下一集，跳过已看和特别篇，遵循下载网络与保留空间设置',
+          value: preferences.downloadNextEpisode,
+          onChanged: preferences.setDownloadNextEpisode,
+        ),
       CoveSettingsChoiceTile<OfflineDownloadNetworkPolicy>(
         icon: Icons.wifi_outlined,
         title: context.l10n.text('下载网络'),

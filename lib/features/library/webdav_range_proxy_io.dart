@@ -21,37 +21,31 @@ class _WebDavProxyResponse {
   _WebDavProxyResponse(this.response);
 
   final HttpResponse response;
-  final Completer<void> _done = Completer<void>();
-  StreamSubscription<List<int>>? _subscription;
+  StreamIterator<List<int>>? _chunks;
   Future<void>? _closeFuture;
-  var _closed = false;
 
-  Future<void> get done => _done.future;
+  // HttpResponse.flush 在对端断开后仍可能成功。让套接字通过 addStream
+  // 直接传递背压和取消，避免跳播后继续拉取旧 Range 的全部剩余数据。
+  Future<void> send(Stream<List<int>> stream) {
+    final chunks = StreamIterator(stream);
+    _chunks = chunks;
+    return response.addStream(_body(chunks));
+  }
 
-  bool get isClosed => _closed;
-
-  void attach(StreamSubscription<List<int>> subscription) {
-    if (_closed) {
-      unawaited(subscription.cancel());
-      return;
+  Stream<List<int>> _body(StreamIterator<List<int>> chunks) async* {
+    try {
+      while (await chunks.moveNext()) {
+        yield chunks.current;
+      }
+    } finally {
+      await chunks.cancel();
     }
-    _subscription = subscription;
-  }
-
-  void complete() {
-    if (!_done.isCompleted) _done.complete();
-  }
-
-  void completeError(Object error, StackTrace stack) {
-    if (!_done.isCompleted) _done.completeError(error, stack);
   }
 
   Future<void> close() => _closeFuture ??= _close();
 
   Future<void> _close() async {
-    _closed = true;
-    await _subscription?.cancel();
-    complete();
+    await _chunks?.cancel();
     try {
       await response.close();
     } on StateError {
@@ -239,34 +233,7 @@ class WebDavRangeProxy {
           response.statusCode = HttpStatus.notFound;
           return;
         }
-        late final StreamSubscription<List<int>> subscription;
-        subscription = stream.listen(
-          (chunk) {
-            if (activeResponse.isClosed) return;
-            subscription.pause();
-            try {
-              response.add(chunk);
-              unawaited(
-                response.flush().then(
-                  (_) {
-                    if (!activeResponse.isClosed) subscription.resume();
-                  },
-                  onError: (Object error, StackTrace stack) {
-                    activeResponse.completeError(error, stack);
-                  },
-                ),
-              );
-            } on Object catch (error, stack) {
-              activeResponse.completeError(error, stack);
-            }
-          },
-          onError: (Object error, StackTrace stack) {
-            activeResponse.completeError(error, stack);
-          },
-          onDone: activeResponse.complete,
-        );
-        activeResponse.attach(subscription);
-        await activeResponse.done;
+        await activeResponse.send(stream);
       }
     } on Object {
       try {

@@ -1675,6 +1675,52 @@ class _MpvVideoState extends State<MpvVideo> {
   }
 
   String? _renderPath;
+  final _sampleClock = Stopwatch()..start();
+  bool _readingDecodeStats = false;
+  bool? _hardware;
+  int? _inputBitrate;
+  int? _decoderDrops;
+  int? _outputDrops;
+  int? _bitDepth;
+  String? _decoder;
+
+  Future<void> _sampleDecodeStats(NativePlayer native) async {
+    _readingDecodeStats = true;
+    _sampleClock.reset();
+    Future<String?> read(String key) async {
+      try {
+        final value = (await native.getProperty(key)).trim();
+        return value.isEmpty || value == 'null' ? null : value;
+      } on Object {
+        // 不同 libmpv 构建可读取的属性不同。
+        return null;
+      }
+    }
+    try {
+      final values = await Future.wait([
+        read('hwdec-current'), read('decoder-frame-drop-count'),
+        read('frame-drop-count'), read('video-params/pixelformat'),
+        read('video-codec'), read('current-vo'), read('video-frame-info/interlaced'), read('cache-speed'),
+      ]);
+      if (_disposed || _reportedOpenFailure) return;
+      _hardware = switch (values[0]) {null => null, 'no' => false, _ => true};
+      _decoderDrops = int.tryParse(values[1] ?? '');
+      _outputDrops = int.tryParse(values[2] ?? '');
+      final pixel = values[3] ?? '';
+      _bitDepth = int.tryParse(RegExp(r'(?:p0?|yuv)(10|12|16)(?:le|be)?$').firstMatch(pixel)?.group(1) ?? '');
+      _decoder = values[4];
+      final speed = double.tryParse(values[7] ?? '');
+      _inputBitrate = speed != null && speed.isFinite && speed >= 0 ? (speed * 8).round() : null;
+      if (!_reportedFirstFrame && values[5] != null &&
+          (values[6] == 'yes' || values[6] == 'no')) {
+        _reportedFirstFrame = true;
+        widget.onFirstFrame();
+      }
+      _emitSnapshot();
+    } finally {
+      _readingDecodeStats = false;
+    }
+  }
   String? _videoFormat;
   double? _containerFps;
   String? _enhancementStatus;
@@ -1717,17 +1763,18 @@ class _MpvVideoState extends State<MpvVideo> {
         path.add('${names[i]}=$value');
       }
     }
+    final profile = int.tryParse(
+      await property('current-tracks/video/dolby-vision-profile') ?? '',
+    );
+    if (_disposed) return;
+    _dvProfile = profile != null && profile > 0 && profile <= 15 ? profile : null;
     if (defaultTargetPlatform == TargetPlatform.windows) {
-      _dvProfile = int.tryParse(
-        await property('current-tracks/video/dolby-vision-profile') ?? '',
-      );
-      if (_disposed) return;
       // P7 也可能是 MEL。只报告实际渲染阶段或内核明确返回的失败。
       if (values[0] == 'gpu-next' &&
           (_dvProfile == 7 || widget.dolbyVisionFixEnabled)) {
         final passes = await property('vo-passes', osd: true);
         if (_disposed) return;
-        if (passes?.contains('enhancement layer') == true) {
+        if (passes?.toLowerCase().contains('enhancement layer') == true) {
           _enhancementStatus ??= '已观察到增强层渲染阶段';
         }
       } else if (_dvProfile == 7 && values[0] != null && values[0] != 'gpu-next') {
@@ -1854,6 +1901,10 @@ class _MpvVideoState extends State<MpvVideo> {
 
   void _markPrimaryMediaReadyIfAvailable() {
     final state = _player.state;
+    if (!kIsWeb && !widget.isMusic && !_readingDecodeStats && !_disposed &&
+        _sampleClock.elapsedMilliseconds >= 2000 && _player.platform is NativePlayer) {
+      unawaited(_sampleDecodeStats(_player.platform as NativePlayer));
+    }
     final video = state.track.video;
     final audio = state.track.audio;
     final videoParams = state.videoParams;
@@ -2166,7 +2217,12 @@ class _MpvVideoState extends State<MpvVideo> {
         renderPath: _renderPath,
         dvProfile: _dvProfile,
         enhancementStatus: _enhancementStatus,
-        videoDecoder: video.decoder,
+        inputBitrate: _inputBitrate,
+        videoHardware: _hardware,
+        decoderDrops: _decoderDrops,
+        droppedFrames: _outputDrops,
+        videoBitDepth: _bitDepth,
+        videoDecoder: video.decoder ?? _decoder,
         audioDecoder: audio.decoder,
         audioSampleRate: audioParams.sampleRate ?? audio.samplerate,
         audioChannels: audioParams.channelCount ?? audio.channelscount,

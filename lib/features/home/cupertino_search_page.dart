@@ -511,13 +511,15 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         CoveCupertinoSearchMediaType.all: context.l10n.text('全部'),
         CoveCupertinoSearchMediaType.movies: context.l10n.text('电影'),
         CoveCupertinoSearchMediaType.series: context.l10n.text('剧集'),
+        if (_scope == CoveCupertinoSearchScope.myMedia) ...{
         CoveCupertinoSearchMediaType.episodes: context.l10n.text('单集'),
         CoveCupertinoSearchMediaType.videoAudio: context.l10n.text('视频与音频'),
         CoveCupertinoSearchMediaType.collections: context.l10n.text('合集与音乐'),
+        },
       },
       selected: _mediaType,
     );
-    if (mounted && type != null && _scope == CoveCupertinoSearchScope.myMedia) {
+    if (mounted && type != null) {
       _switchMediaType(type);
     }
   }
@@ -536,6 +538,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
   @override
   Widget build(BuildContext context) => CoveCupertinoSearchFrame(
     title: '搜索',
+    autofocus: !CoveCupertinoLayout.isAndroidPad(context),
     controller: _query,
     placeholder: '搜索影片、剧集或演员',
     inlineTitle: true,
@@ -548,6 +551,26 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       onPressed: () => Navigator.maybePop(context),
     ),
     topActions: [
+      if (CoveCupertinoLayout.isAndroidPad(context))
+        CoveCupertinoFloatingSurface(
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: CupertinoSlidingSegmentedControl<_PublicSearchMode>(
+              backgroundColor: CupertinoColors.transparent,
+              groupValue: _mode,
+              onValueChanged: (mode) { if (mode != null) _switchMode(mode); },
+              children: {
+                for (final mode in _PublicSearchMode.values)
+                  mode: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    child: Text(context.l10n.text(mode == _PublicSearchMode.titles ? '影视' : '演员'),
+                        style: TextStyle(color: CupertinoColors.label.resolveFrom(context), fontSize: 14)),
+                  ),
+              },
+            ),
+          ),
+        ),
       if (_hasPrivateSearchScope && _hasPublicSearchScope)
         Builder(builder: (anchor) => CoveCupertinoGlassIconButton(
           icon: _scope == CoveCupertinoSearchScope.myMedia ? CupertinoIcons.cloud : CupertinoIcons.globe,
@@ -568,6 +591,12 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           icon: CupertinoIcons.slider_horizontal_3,
           label: '选择搜索来源',
           onPressed: _availableSourceIds.isEmpty ? null : _showSourcePicker,
+        )
+      else if (CoveCupertinoLayout.isAndroidPad(context))
+        CoveCupertinoGlassIconButton(
+          icon: CupertinoIcons.slider_horizontal_3,
+          label: context.l10n.text('内容类型'),
+          onPressed: _mode == _PublicSearchMode.titles ? _showMoreMediaTypes : null,
         ),
     ],
     child: _content(context),
@@ -576,7 +605,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
   Widget _content(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_query.text.trim().isNotEmpty)
+      if (!CoveCupertinoLayout.isAndroidPad(context) && _query.text.trim().isNotEmpty)
         CoveCupertinoSearchTypeSelector<_PublicSearchMode>(
           value: _mode,
           options: {
@@ -750,10 +779,10 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       _ServerSearchResult(result.server, result.items.where((item) => !grouped.contains(item)).toList(), result.error),
     ];
     return ListView(
-    padding: const EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.compactPageInset,
+    padding: EdgeInsets.fromLTRB(
+      CoveCupertinoLayout.pageHorizontalInset(context),
       0,
-      CoveCupertinoTokens.compactPageInset,
+      CoveCupertinoLayout.pageHorizontalInset(context),
       16,
     ),
     physics: const BouncingScrollPhysics(),
@@ -814,10 +843,10 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     List<_ServerPeopleSearchResult> servers,
     bool hasFailure,
   ) => ListView(
-    padding: const EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.compactPageInset,
+    padding: EdgeInsets.fromLTRB(
+      CoveCupertinoLayout.pageHorizontalInset(context),
       0,
-      CoveCupertinoTokens.compactPageInset,
+      CoveCupertinoLayout.pageHorizontalInset(context),
       16,
     ),
     physics: const BouncingScrollPhysics(),
@@ -1330,7 +1359,7 @@ class _SearchPosterGrid extends StatelessWidget {
           ((constraints.maxWidth + spacing) /
                   (CoveCupertinoTokens.posterCardWidth * scale + spacing))
               .floor()
-              .clamp(1, 7);
+              .clamp(1, CoveCupertinoLayout.isAndroidPad(context) ? 10 : 7);
       final width = (constraints.maxWidth - (columns - 1) * spacing) / columns;
       return Wrap(
         spacing: spacing,
@@ -1899,7 +1928,7 @@ class _CupertinoServerPeopleGrid extends StatelessWidget {
       final scale = textScaler.scale(13) / 13;
       final columns = ((constraints.maxWidth + spacing) / (96 * scale))
           .floor()
-          .clamp(scale > 1 ? 2 : 3, 7)
+          .clamp(scale > 1 ? 2 : 3, CoveCupertinoLayout.isAndroidPad(context) ? 10 : 7)
           .toInt();
       final width = (constraints.maxWidth - (columns - 1) * spacing) / columns;
       final imageSize = width.clamp(72, 112).toDouble();

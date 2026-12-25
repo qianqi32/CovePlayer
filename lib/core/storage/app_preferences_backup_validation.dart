@@ -102,6 +102,7 @@ extension AppPreferencesBackupValidation on AppPreferences {
       LivePlaybackPreference.values,
     );
     _validateBool(value, 'autoPlayNext');
+    _validateBool(value, 'downloadNextEpisode');
     _validateBool(value, 'rememberVideoSource');
     _validateBool(value, 'rememberVideoQuality');
     _validateBool(value, 'rememberAudioTrack');
@@ -147,6 +148,19 @@ extension AppPreferencesBackupValidation on AppPreferences {
                   ),
             ))) {
       _invalidBackupValue('calendarServerSources');
+    }
+    const syncSources = {'mediaServer', 'trakt', 'ducklog'};
+    for (final key in [
+      'syncCalendarSource',
+      'syncContinueSource',
+      'syncFavoritesSource',
+      'syncDetailHistorySource',
+    ]) {
+      final source = value[key];
+      if (source != null &&
+          (source is! String || !syncSources.contains(source))) {
+        _invalidBackupValue(key);
+      }
     }
     _validateEnum(
       value,

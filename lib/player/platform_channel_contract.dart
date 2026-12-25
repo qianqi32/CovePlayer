@@ -169,6 +169,11 @@ abstract final class CovePlatformChannels {
     'videoFrameRate',
     'videoDecoder',
     'audioDecoder',
+    'inputBitrate',
+    'videoHardware',
+    'videoHardwareAvailable',
+    'videoBitDepth',
+    'renderedFrames',
     'droppedFrames',
     'audioSampleRate',
     'audioChannels',
@@ -185,6 +190,7 @@ abstract final class CovePlatformChannels {
     'status',
     'list',
     'storageStatus',
+    'offlineIntegrity',
     'completedSource',
   };
 

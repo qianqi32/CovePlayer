@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import '../../core/storage/app_preferences.dart';
 
 import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 import 'server_library_summary_controller.dart';
 
@@ -12,12 +14,32 @@ enum CupertinoMediaSection { resume, featured, latest, libraries }
 
 /// 首页与媒体库共同消费当前来源的请求，切换来源立即隔离旧结果。
 class CupertinoLibraryController extends ChangeNotifier {
-  CupertinoLibraryController(this.session) {
+  CupertinoLibraryController(this.session, {this.preferences}) {
+    _resumeSource = preferences?.resumeIdentity;
+    preferences?.addListener(_syncResumeSource);
     session.addListener(_syncServer);
+    _changes = MediaChange.events.listen((change) {
+      if (!change.matches(server)) return;
+      if (change.libraryChanged) {
+        unawaited(refresh());
+      } else {
+        unawaited(load(CupertinoMediaSection.resume));
+      }
+    });
     _syncServer();
   }
   final SessionController session;
-  final _repository = MediaServerRepository();
+  late final StreamSubscription<MediaChange> _changes;
+  final AppPreferences? preferences;
+  (String, int?)? _resumeSource;
+  late final _repository = MediaServerRepository(activityPreferences: preferences);
+
+  void _syncResumeSource() {
+    if (_resumeSource == preferences?.resumeIdentity) return;
+    _resumeSource = preferences?.resumeIdentity;
+    sections.remove(CupertinoMediaSection.resume);
+    unawaited(refresh());
+  }
 
   Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
       _repository.heroMetadata(server, item);
@@ -179,7 +201,9 @@ class CupertinoLibraryController extends ChangeNotifier {
         : AsyncSnapshot.withData(ConnectionState.waiting, previous);
     _notifyLibrary(library.id);
     try {
-      final page = await _repository.items(
+      final page = library.isLiveTvLibrary
+          ? await _repository.liveChannels(source, limit: 12, abortTrigger: abort?.future)
+          : await _repository.items(
         source,
         library.id,
         includeItemTypes: switch (library.collectionType) {
@@ -238,6 +262,8 @@ class CupertinoLibraryController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     session.removeListener(_syncServer);
+    preferences?.removeListener(_syncResumeSource);
+    unawaited(_changes.cancel());
     _abort?.complete();
     summary?.dispose();
     _repository.dispose();

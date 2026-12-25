@@ -6,18 +6,36 @@ class OfflineDownloadManifestEntry {
     required this.serverId,
     required this.userId,
     required this.item,
+    this.originalTitle,
+    this.version,
   });
 
   final String downloadId;
   final String serverId;
   final String userId;
   final MediaItem item;
+  final String? originalTitle;
+  final String? version;
+
+  String? get _versionSummary {
+    final detail = item;
+    if (detail is! MediaDetail || detail.mediaVersions.length != 1) return version;
+    final source = detail.mediaVersions.single;
+    return [
+      source.versionMenuLabel.title,
+      ?source.versionMenuLabel.detail,
+      for (final track in [...source.audioTracks, ...source.subtitleTracks])
+        if (!track.isExternal) track.label,
+    ].join(' · ');
+  }
 
   Map<String, Object?> toJson() => {
     'downloadId': downloadId,
     'serverId': serverId,
     'userId': userId,
-    'item': item.toSnapshotJson(),
+    'item': item.toItemSnapshotJson(),
+    'originalTitle': ?(item is MediaDetail ? (item as MediaDetail).originalTitle : originalTitle),
+    'version': ?_versionSummary,
   };
 
   factory OfflineDownloadManifestEntry.fromJson(Map<String, dynamic> json) {
@@ -38,7 +56,9 @@ class OfflineDownloadManifestEntry {
       downloadId: downloadId,
       serverId: serverId,
       userId: userId,
-      item: MediaItem.fromSnapshotJson(Map<String, dynamic>.from(item)),
+      item: MediaItem.fromSnapshotJson(Map<String, dynamic>.from(item['item'] as Map? ?? item)),
+      originalTitle: (json['originalTitle'] ?? item['originalTitle']) as String?,
+      version: json['version'] as String?,
     );
   }
 }

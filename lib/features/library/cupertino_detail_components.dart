@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../app/cove_cupertino_design.dart';
+import '../../app/cove_modal.dart';
+import '../../app/cove_localizations.dart';
 import '../../ui/typography.dart';
 import 'media_brand_icons.dart';
 
@@ -72,8 +74,9 @@ class CupertinoDetailNavigation extends StatelessWidget {
                     child: ColoredBox(
                       color: background.withValues(alpha: .86),
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(68, top, trailingInset, 0),
-                        child: Center(
+                        padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.isAndroidPad(context) ? 80 : 68, top, trailingInset, 0),
+                        child: Align(
+                          alignment: CoveCupertinoLayout.isAndroidPad(context) ? Alignment.centerLeft : Alignment.center,
                           child: Text(
                             title,
                             maxLines: 1,
@@ -147,15 +150,12 @@ class CupertinoDetailIdentity extends StatelessWidget {
     super.key,
     required this.title,
     this.titleWidget,
-    this.rating,
-    this.ratingBadges = const [],
     this.year,
     this.duration,
     this.officialRating,
     this.genres = const [],
     this.secondaryMetadata,
     this.techBadges = const [],
-    this.ratingColor = const Color(0xFFFF6B4A),
     this.titleStyle,
     this.metadataStyle,
     this.genreStyle,
@@ -165,15 +165,12 @@ class CupertinoDetailIdentity extends StatelessWidget {
 
   final String title;
   final Widget? titleWidget;
-  final double? rating;
-  final List<CupertinoDetailRatingBadge> ratingBadges;
   final String? year;
   final String? duration;
   final String? officialRating;
   final List<String> genres;
   final List<String>? secondaryMetadata;
   final List<CupertinoDetailTechBadge> techBadges;
-  final Color ratingColor;
 
   // Optional so the public-detail callers retain their existing presentation.
   final TextStyle? titleStyle;
@@ -205,8 +202,6 @@ class CupertinoDetailIdentity extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             );
     final hasFirstRow =
-        rating != null ||
-        ratingBadges.isNotEmpty ||
         metadata.isNotEmpty ||
         officialRating?.trim().isNotEmpty == true;
     final hasSecondRow =
@@ -238,33 +233,12 @@ class CupertinoDetailIdentity extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                if (rating != null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        CupertinoIcons.star_fill,
-                        size: 15,
-                        color: ratingColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        rating!.toStringAsFixed(1),
-                        style: effectiveMetaStyle.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: primaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
                 for (var index = 0; index < metadata.length; index++) ...[
-                  if (rating != null || index > 0) const Text('·'),
+                  if (index > 0) const Text('·'),
                   Text(metadata[index]),
                 ],
-                for (final badge in ratingBadges)
-                  _RatingBadgeItem(badge: badge, textColor: primaryColor),
-                if (officialRating?.trim().isNotEmpty == true)
+                if (officialRating?.trim().isNotEmpty == true) ...[
+                  if (metadata.isNotEmpty) const Text('·'),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border.all(
@@ -290,6 +264,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
                       ),
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -367,7 +342,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
   }
 }
 
-class CupertinoDetailOverview extends StatefulWidget {
+class CupertinoDetailOverview extends StatelessWidget {
   const CupertinoDetailOverview({
     super.key,
     required this.overview,
@@ -380,85 +355,51 @@ class CupertinoDetailOverview extends StatefulWidget {
   final String? tagline;
 
   @override
-  State<CupertinoDetailOverview> createState() =>
-      _CupertinoDetailOverviewState();
-}
-
-class _CupertinoDetailOverviewState extends State<CupertinoDetailOverview> {
-  bool _expanded = false;
-
-  @override
-  void didUpdateWidget(CupertinoDetailOverview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.overview != widget.overview ||
-        oldWidget.contextPrefix != widget.contextPrefix) {
-      _expanded = false;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final prefix = widget.contextPrefix?.trim();
-    final tagline = widget.tagline?.trim();
-    final canToggle = (widget.overview.length + (prefix?.length ?? 0)) > 60 ||
-        (tagline?.isNotEmpty == true && (prefix == null || prefix.isEmpty));
-    final primaryColor = CoveCupertinoColors.primaryText(context);
-    final bodyColor = primaryColor.withValues(alpha: 0.86);
-    final baseStyle = CoveTextStyle.footnote
-        .of(context)
-        .copyWith(height: 1.48, color: bodyColor);
+    final prefix = contextPrefix?.trim();
+    final quote = tagline?.trim();
+    Widget summary(BuildContext context, {required bool preview}) {
+      final foreground = CoveCupertinoColors.primaryText(context);
+      return Text.rich(
+        TextSpan(children: [
+          if (prefix != null && prefix.isNotEmpty)
+            TextSpan(
+              text: '$prefix ',
+              style: TextStyle(fontWeight: FontWeight.w600, color: foreground),
+            ),
+          TextSpan(text: overview),
+        ]),
+        style: (preview ? CoveTextStyle.footnote : CoveTextStyle.body)
+            .of(context)
+            .copyWith(height: 1.5, color: foreground.withValues(alpha: .9)),
+        maxLines: preview ? 3 : null,
+        overflow: preview ? TextOverflow.ellipsis : TextOverflow.visible,
+      );
+    }
 
     return Semantics(
-      button: canToggle,
-      label: canToggle ? (_expanded ? '收起简介' : '展开简介') : null,
+      button: true,
+      label: context.l10n.text('简介'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: canToggle ? () => setState(() => _expanded = !_expanded) : null,
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topLeft,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_expanded && tagline != null &&
-                  tagline.isNotEmpty &&
-                  (prefix == null || prefix.isEmpty)) ...[
-                Text(
-                  '“$tagline”',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: CoveTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: primaryColor.withValues(alpha: 0.72),
-                      ),
-                ),
-                const SizedBox(height: 6),
+        onTap: () => showCoveAdaptiveSheet<void>(
+          context,
+          builder: (sheetContext) => CoveModalSheetContent(
+            title: sheetContext.l10n.text('简介'),
+            contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (quote != null && quote.isNotEmpty) ...[
+                  Text('“$quote”', style: CoveTextStyle.footnote.of(sheetContext)),
+                  const SizedBox(height: 10),
+                ],
+                summary(sheetContext, preview: false),
               ],
-              Text.rich(
-                TextSpan(
-                  children: [
-                    if (prefix != null && prefix.isNotEmpty)
-                      TextSpan(
-                        text: '$prefix ',
-                        style: baseStyle.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: primaryColor.withValues(alpha: 0.96),
-                        ),
-                      ),
-                    TextSpan(text: widget.overview, style: baseStyle),
-                  ],
-                ),
-                maxLines: _expanded ? null : 3,
-                overflow: _expanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-              ),
-            ],
+            ),
           ),
         ),
+        child: summary(context, preview: true),
       ),
     );
   }

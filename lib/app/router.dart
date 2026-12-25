@@ -6,6 +6,7 @@ import '../features/home/server_home_page.dart';
 import '../features/home/trakt_account_page.dart';
 import '../features/home/simkl_account_page.dart';
 import '../features/library/library_page.dart';
+import '../features/library/live_tv_page.dart';
 import '../features/library/media_detail_page.dart';
 import '../features/library/media_item.dart';
 import '../features/library/search_page.dart';
@@ -32,6 +33,7 @@ abstract final class AppRoutes {
   static const search = '/search';
   static const downloads = '/downloads';
   static const traktAccount = '/trakt-account';
+  static const ducklogAccount = '/ducklog-account';
   static const simklAccount = '/simkl-account';
   static const appSettings = '/settings';
   static const serverConfiguration = '/server-configuration';
@@ -112,6 +114,7 @@ abstract final class AppRoutes {
         ),
         search => SearchPage(server: settings.arguments! as Server),
         traktAccount => TraktAccountPage(trakt: preferences.trakt),
+        ducklogAccount => TraktAccountPage(trakt: preferences.ducklog),
         simklAccount => SimklAccountPage(simkl: preferences.simkl),
         downloads => OfflineDownloadsPage(
           sessionController: sessionController,
@@ -129,12 +132,18 @@ abstract final class AppRoutes {
     ServerLibraryArguments arguments,
     AppPreferences preferences,
     SessionController sessionController,
-  ) => LibraryPage(
-    server: arguments.server,
-    library: arguments.library,
-    preferences: preferences,
-    session: sessionController,
-  );
+  ) => arguments.library.isLiveTvLibrary
+      ? LiveTvPage(
+          server: arguments.server,
+          preferences: preferences,
+          session: sessionController,
+        )
+      : LibraryPage(
+          server: arguments.server,
+          library: arguments.library,
+          preferences: preferences,
+          session: sessionController,
+        );
 
   static Widget _detailRoute(
     ServerMediaItemArguments arguments,

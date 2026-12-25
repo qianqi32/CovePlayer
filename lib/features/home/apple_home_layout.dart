@@ -193,6 +193,15 @@ class AppleHomeCanvas extends StatefulWidget {
       usesPhoneLayout(context) &&
       MediaQuery.orientationOf(context) == Orientation.portrait;
 
+  static double railWidth(BuildContext context, {required bool landscape, bool library = false}) {
+    if (!CoveCupertinoLayout.isAndroidPad(context)) {
+      return library ? 196 : landscape ? 184 : 116;
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    return landscape || library ? (width / 5).clamp(232.0, 256.0)
+        : (width / 9).clamp(124.0, 136.0);
+  }
+
   static double sourceClearance(BuildContext context) =>
       MediaQuery.paddingOf(context).top + (usesPhoneLayout(context) ? 58 : 76);
 
@@ -239,7 +248,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
     final height = measuredHeight ?? _heroFade.value.height;
     // 海报和状态栏都已完成渐变后，滚动只需移动内容与背景图。
     final offset = widget.immersiveHeroBackground == null
-        ? 0.0
+        ? (_scrollOffset < 55 ? 0.0 : 55.0)
         : _scrollOffset.clamp(0.0, math.max(height, 110.0)).toDouble();
     _heroFade.value = (height: height, offset: offset);
   }
@@ -299,7 +308,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
         ? null
         : CoveCupertinoBackdrop(color: background, image: widget.artworkBackground);
     return AnimatedBuilder(
-      animation: heroColor == null
+      animation: heroColor == null && !CoveCupertinoLayout.isAndroidPad(context)
           ? kAlwaysDismissedAnimation
           : _heroFade,
       child: scroll,
@@ -350,9 +359,11 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
     final background = widget.background;
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     final statusFadeHeight = AppleHomeCanvas.sourceClearance(context) + 12;
-    final dockOnMedia = transition != null && transition.progress < .5 &&
-        transition.foreground.computeLuminance() <= .45;
-    if (phone && dockOnMedia != _publishedDockOnMedia) {
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
+    final dockOnMedia = transition != null
+        ? transition.progress < .5 && transition.foreground.computeLuminance() <= .45
+        : pad && widget.statusBarBackground != null && _scrollOffset < 55;
+    if ((phone || pad) && dockOnMedia != _publishedDockOnMedia) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
             !CoveCupertinoGeneralScope.canPublishArtwork(context) ||
@@ -439,13 +450,13 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
                 ),
               ),
             ),
-          if (phone)
+          if (phone || pad)
             PositionedDirectional(
-              top: MediaQuery.paddingOf(context).top + 6,
-              start: CoveCupertinoTokens.pageHorizontalInset,
+              top: MediaQuery.paddingOf(context).top + (pad ? 8 : 6),
+              start: CoveCupertinoLayout.pageHorizontalInset(context),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * .72,
+                  maxWidth: pad ? CoveCupertinoLayout.headerSideWidth(context) : MediaQuery.sizeOf(context).width * .72,
                 ),
                 child: AnimatedBuilder(
                   animation: transition == null
@@ -462,43 +473,6 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
                       child: child!,
                     );
                   },
-                ),
-              ),
-            )
-          else if (CoveCupertinoLayout.usesAndroidStyle(context))
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: AnnotatedRegion<SystemUiOverlayStyle>(
-                value: appleHomeOverlayStyle(background),
-                child: ColoredBox(
-                  color: background,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              context.l10n.text('媒体'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CoveTextStyle.largeTitle
-                                  .of(context, emphasized: true)
-                                  .copyWith(
-                                    color: AppleHomeTypography.ink(background),
-                                  ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Flexible(flex: 2, child: widget.sourceControl),
-                        ],
-                      ),
-                    ),
-                  ),
                 ),
               ),
             )
@@ -592,7 +566,6 @@ class AppleHeroComposition extends StatelessWidget {
     super.key,
     required this.artwork,
     required this.title,
-    this.artworkTitle,
     required this.metadata,
     required this.background,
     this.statusBarBackground,
@@ -606,7 +579,6 @@ class AppleHeroComposition extends StatelessWidget {
 
   final Widget artwork;
   final Widget title;
-  final String? artworkTitle;
   final Widget metadata;
   final Color background;
   final Color? statusBarBackground;
@@ -620,102 +592,8 @@ class AppleHeroComposition extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = AppleHomeCanvas.usesPhoneLayout(context);
-    return CoveCupertinoLayout.usesAndroidStyle(context) && !phone
-        ? _featuredCard(context)
-        : _immersiveLayout(context, phone: phone);
+    return _immersiveLayout(context, phone: phone);
   }
-
-  Widget _featuredCard(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      const inset = CoveCupertinoTokens.pageHorizontalInset;
-      final name = artworkTitle;
-      final viewport = MediaQuery.sizeOf(context);
-      final cardHeight = math.min(
-        (constraints.maxWidth - 2 * inset) * .73,
-        viewport.height * .46,
-      );
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          inset,
-          MediaQuery.paddingOf(context).top + 68,
-          inset,
-          14,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(
-                CoveCupertinoTokens.groupRadius,
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(child: artwork),
-                  IgnorePointer(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: cardHeight),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (name != null)
-                            DecoratedBox(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.transparent,
-                                    Color(0xD9000000),
-                                  ],
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  inset,
-                                  34,
-                                  inset,
-                                  inset,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    title,
-                                    const SizedBox(height: 4),
-                                    metadata,
-                                    if (overview?.trim().isNotEmpty == true) ...[
-                                      const SizedBox(height: 6),
-                                      Text(overview!.trim(), maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 13),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.all(inset),
-                              child: Column(children: [title, metadata]),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (pageIndicators != null) ...[
-              const SizedBox(height: 10),
-              pageIndicators!,
-            ],
-          ],
-        ),
-      );
-    },
-  );
 
   Widget _immersiveLayout(
     BuildContext context, {
@@ -723,7 +601,8 @@ class AppleHeroComposition extends StatelessWidget {
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final viewport = MediaQuery.sizeOf(context);
-      final artLead = immersivePhone
+      final pad = CoveCupertinoLayout.isAndroidPad(context);
+      final artLead = pad ? AppleHomeCanvas.sourceClearance(context) : immersivePhone
           ? math.max(
               AppleHomeCanvas.sourceClearance(context),
               math.min(constraints.maxWidth, viewport.height * .44),
@@ -734,7 +613,7 @@ class AppleHeroComposition extends StatelessWidget {
               math.min(constraints.maxWidth * .92, viewport.height * .41),
             )
           : math.min(constraints.maxWidth, viewport.height * .6);
-      final minHeight = immersivePhone ? viewport.height * .635 : 0.0;
+      final minHeight = pad ? CoveCupertinoLayout.heroHeight(context) : immersivePhone ? viewport.height * .635 : 0.0;
       return Stack(
         children: [
           Positioned.fill(child: artwork),
@@ -773,7 +652,7 @@ class AppleHeroComposition extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: onOpen,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 0, CoveCupertinoTokens.pageHorizontalInset, 10),
+                    padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.pageHorizontalInset(context), 0, CoveCupertinoLayout.pageHorizontalInset(context), 10),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -803,7 +682,9 @@ class AppleHeroComposition extends StatelessWidget {
                         if (overviewContent != null ||
                             overview?.trim().isNotEmpty == true) ...[
                           const SizedBox(height: 8),
-                          overviewContent ??
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: pad ? 680 : double.infinity),
+                            child: overviewContent ??
                               Text(
                                 overview!.trim(),
                                 maxLines: 2,
@@ -817,6 +698,7 @@ class AppleHeroComposition extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                          ),
                         ],
                         if (pageIndicators != null) ...[
                           SizedBox(height: immersivePhone ? 12 : 8),
@@ -938,7 +820,6 @@ class AppleHeroArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = AppleHomeCanvas.usesPhoneLayout(context);
-    if (CoveCupertinoLayout.usesAndroidStyle(context) && !phone) return child;
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) => LinearGradient(
@@ -1073,16 +954,9 @@ class AppleHomeRailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = library
-        ? 196.0
-        : landscape
-        ? 184.0
-        : 116.0;
-    final imageHeight = library
-        ? 108.0
-        : landscape
-        ? 184 * 9 / 16
-        : 174.0;
+    final width = AppleHomeCanvas.railWidth(context, landscape: landscape, library: library);
+    final imageHeight = library && !CoveCupertinoLayout.isAndroidPad(context)
+        ? 108.0 : width * (landscape || library ? 9 / 16 : 1.5);
     final textHeight = MediaQuery.textScalerOf(context).scale(16);
     final height = imageHeight + 8 + textHeight * 2 + 12;
     final tint = Theme.of(context).colorScheme.onSurface.withValues(alpha: .06);
@@ -1092,10 +966,10 @@ class AppleHomeRailSkeleton extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+            padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
             scrollDirection: Axis.horizontal,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: 3,
+            itemCount: CoveCupertinoLayout.isAndroidPad(context) ? (MediaQuery.sizeOf(context).width / width).ceil() : 3,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, _) => SizedBox(
               width: width,
@@ -1143,16 +1017,9 @@ class AppleHeroMetadata extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onArtwork =
-        CoveCupertinoLayout.usesAndroidStyle(context) &&
-        !AppleHomeCanvas.usesPhoneLayout(context);
     final foreground = appleHomeHeroForegroundBackground(context, background);
-    final ink = onArtwork ? Colors.white : AppleHomeTypography.ink(foreground);
-    final style = onArtwork
-        ? CoveTextStyle.footnote
-              .of(context)
-              .copyWith(color: ink.withValues(alpha: .9))
-        : AppleHomeTypography.metadata(context, foreground);
+    final ink = AppleHomeTypography.ink(foreground);
+    final style = AppleHomeTypography.metadata(context, foreground);
     final score = rating;
     final hasRating = score != null && score > 0;
     final parts = <Widget>[
@@ -1163,7 +1030,7 @@ class AppleHeroMetadata extends StatelessWidget {
             Icon(
               Icons.star_rounded,
               size: 13,
-              color: onArtwork ? ink : const Color(0xFFFFCC1B),
+              color: const Color(0xFFFFCC1B),
             ),
             const SizedBox(width: 3),
             Text(score.toStringAsFixed(1), style: style),
@@ -1196,7 +1063,7 @@ class AppleHeroMetadata extends StatelessWidget {
       ].join('，'),
       child: ExcludeSemantics(
         child: Wrap(
-          alignment: onArtwork ? WrapAlignment.start : WrapAlignment.center,
+          alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 7,
           runSpacing: 4,

@@ -34,6 +34,7 @@ class CupertinoCustomHomePage extends StatefulWidget {
     required this.preferences,
     required this.sourceControl,
     required this.onOpen,
+    required this.onResume,
     required this.onOpenLibrary,
     this.sourcePage = false,
     this.sourceFooter,
@@ -51,6 +52,7 @@ class CupertinoCustomHomePage extends StatefulWidget {
   final ScrollController scrollController;
   final Widget sourceControl;
   final void Function(Server server, MediaItem item) onOpen;
+  final Future<void> Function(Server server, MediaItem item) onResume;
   final void Function(Server server, MediaItem library) onOpenLibrary;
 
   @override
@@ -250,7 +252,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
                 16,
                 0,
                 16,
-                128 + MediaQuery.paddingOf(context).bottom,
+                CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : 128 + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverList.list(
                 children: _pageContent(
@@ -414,7 +416,6 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
       builder: (context, result) {
         final detail = result.connectionState == ConnectionState.done ? result.data : null;
         return AppleHeroComposition(
-          artworkTitle: activeMedia?.name ?? activeTmdb!.title,
           background: background,
           statusBarBackground: statusBarBackground,
           immersivePhone: immersivePhone,
@@ -897,7 +898,12 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     component: component,
     snapshot: snapshot,
     preferences: widget.preferences,
-    onOpen: widget.onOpen,
+    onOpen: component.dataSource.serverSource == CupertinoHomeComponentSource.resume
+        ? (server, item) async {
+            await widget.onResume(server, item);
+            if (mounted) await _content.load(component.id, snapshot.source);
+          }
+        : widget.onOpen,
     onOpenLibrary: widget.onOpenLibrary,
     onOpenTmdb: _openTmdb,
   );

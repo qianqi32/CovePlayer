@@ -1267,6 +1267,7 @@ class _CupertinoRemoteConnectionPageState
     label: label,
     child: CupertinoTextField(
       controller: controller,
+      cursorOpacityAnimates: false,
       placeholder: placeholder,
       keyboardType: keyboardType,
       obscureText: obscureText,

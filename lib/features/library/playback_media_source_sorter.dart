@@ -143,12 +143,10 @@ abstract final class PlaybackMediaSourceSorter {
       : 0;
 
   static int _hdrRank(PlaybackMediaSource source) {
-    final value = '${source.videoRange ?? ''} ${source.videoColorSpace ?? ''}'
-        .toLowerCase();
-    if (value.contains('dolby') || value.contains('dovi')) return 3;
-    if (value.contains('hdr10+') || value.contains('hdr10plus')) return 2;
-    if (value.contains('hdr')) return 1;
-    return 0;
+    final labels = source.specificationLabels;
+    if (labels.contains('Dolby Vision')) return 3;
+    if (labels.contains('HDR10+')) return 2;
+    return labels.any(const {'HDR10','HLG','HDR'}.contains) ? 1 : 0;
   }
 
   static int _positive(int? value) => value != null && value > 0 ? value : 0;

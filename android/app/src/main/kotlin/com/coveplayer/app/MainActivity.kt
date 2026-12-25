@@ -1142,6 +1142,9 @@ class MainActivity : FlutterFragmentActivity() {
                         ?.let(result::success) ?: result.success(null)
                     "list" -> result.success(offlineDownloads.list())
                     "storageStatus" -> result.success(offlineDownloads.storageStatus())
+                    "offlineIntegrity" -> result.success(
+                        call.argument<String>("id")?.let(offlineDownloads::offlineIntegrity),
+                    )
                     "completedSource" -> result.success(
                         call.argument<String>("id")?.let(offlineDownloads::completedSource),
                     )

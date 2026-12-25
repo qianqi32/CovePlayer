@@ -40,8 +40,146 @@ bool _isMaterialLandscapeDetailLayout(BuildContext context) {
       size.width >= _materialLandscapeDetailMinWidth;
 }
 
+class _SeriesDownloadButton extends StatelessWidget {
+  const _SeriesDownloadButton({required this.id});
+  final String id;
+
+  Future<void> _edit(BuildContext context) async {
+    final downloads = SeriesDownloads.shared;
+    final rule = downloads.rule(id);
+    var count = rule?.count ?? 3;
+    var specials = rule?.specials ?? false;
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('订阅自动下载'),
+          scrollable: true,
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('按季集顺序下载最早的未看分集。已下载文件继续保留，可到下载管理中删除。'),
+            DropdownButton<int>(
+              value: count,
+              items: [
+                for (final n in [1, 3, 5])
+                  DropdownMenuItem(value: n, child: Text('准备 $n 集未看内容')),
+              ],
+              onChanged: (value) => update(() => count = value!),
+            ),
+            SwitchListTile(
+              title: const Text('包含特别篇'),
+              value: specials,
+              onChanged: (value) => update(() => specials = value),
+            ),
+          ]),
+          actions: [
+            if (rule != null)
+              TextButton(onPressed: () => Navigator.pop(context, 0), child: const Text('取消订阅')),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
+            TextButton(onPressed: () => Navigator.pop(context, count), child: const Text('保存')),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    try {
+      await downloads.save(id, result == 0 ? null : (count: result, specials: specials));
+    } on Object {
+      if (context.mounted) showCoveFeedback(context, '无法保存下载订阅', severity: CoveFeedbackSeverity.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final downloads = SeriesDownloads.shared;
+    return ListenableBuilder(
+      listenable: downloads,
+      builder: (context, _) {
+        final rule = downloads.rule(id);
+        final error = downloads.error(id);
+        if (downloads.loadFailed) {
+          return TextButton(onPressed: () => downloads.refresh(), child: const Text('下载订阅读取失败，点击重试'));
+        }
+        if (!downloads.ready) return const SizedBox.shrink();
+        return Wrap(children: [
+          TextButton.icon(
+            onPressed: downloads.saving ? null : () => _edit(context),
+            icon: const Icon(Icons.download_for_offline_outlined),
+            label: Text(rule == null ? '订阅自动下载' : '自动下载 · ${rule.count} 集未看'),
+          ),
+          if (error != null)
+            TextButton(onPressed: () => downloads.refresh(only: id), child: Text('$error，重试')),
+        ]);
+      },
+    );
+  }
+}
+
+class _DetailWatchHistory extends StatefulWidget {
+  const _DetailWatchHistory({required this.item, required this.preferences});
+
+  final MediaDetail item;
+  final AppPreferences preferences;
+
+  @override
+  State<_DetailWatchHistory> createState() => _DetailWatchHistoryState();
+}
+
+class _DetailWatchHistoryState extends State<_DetailWatchHistory> {
+  Object? _identity;
+  Future<DateTime?>? _request;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.preferences,
+    builder: (context, _) {
+      final preferences = widget.preferences;
+      final service = preferences.syncServiceFor(preferences.syncDetailHistorySource);
+      final item = widget.item;
+      if (service == null) {
+        _identity = null;
+        return _date(item.lastPlayedAt, '媒体服务器');
+      }
+      final ids = {'tmdb': item.tmdbId, 'imdb': item.imdbId, 'tvdb': item.tvdbId};
+      final match = ids.entries.where((entry) => entry.value != null).firstOrNull;
+      if (match == null) return Text('缺少媒体 ID，无法匹配 ${service.displayName} 观看记录');
+      final identity = (service, service.accountRevision, item.type, match.key, match.value);
+      if (_identity != identity) {
+        _identity = identity;
+        _request = service.lastWatched(item.type, MapEntry(match.key, match.value!));
+      }
+      return FutureBuilder<DateTime?>(
+        key: ValueKey(identity),
+        future: _request,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const SizedBox.shrink();
+          }
+          if (snapshot.hasError) {
+            return TextButton(
+              onPressed: () => setState(() => _identity = null),
+              child: Text('${service.displayName} 观看记录匹配或读取失败，点击重试'),
+            );
+          }
+          return _date(snapshot.data, service.displayName);
+        },
+      );
+    },
+  );
+
+  Widget _date(DateTime? date, String source) {
+    if (date == null) return const SizedBox.shrink();
+    final local = date.toLocal().toString().substring(0, 16);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text('上次观看  $local · $source', style: Theme.of(context).textTheme.bodySmall),
+    );
+  }
+}
+
 class _DetailContent extends StatefulWidget {
+  final Widget activityPanel;
   const _DetailContent({
+    required this.activityPanel,
     required this.server,
     required this.initialItem,
     required this.detail,
@@ -94,6 +232,7 @@ class _DetailContent extends StatefulWidget {
     required this.onSelectOtherSource,
     required this.onCast,
     required this.selectedMediaSourceId,
+    required this.savedVersionId,
     required this.selectedAudioStreamIndex,
     required this.selectedSubtitleStreamIndex,
     required this.selectedSecondarySubtitleStreamIndex,
@@ -105,6 +244,7 @@ class _DetailContent extends StatefulWidget {
     required this.onDisableSubtitle,
     required this.onSelectSecondarySubtitleTrack,
     required this.onEpisode,
+    required this.onInstantMix,
     required this.onContinueEpisode,
     required this.episodeQueue,
     required this.onEpisodeJump,
@@ -175,6 +315,7 @@ class _DetailContent extends StatefulWidget {
   onSelectOtherSource;
   final Future<void> Function()? onCast;
   final String? selectedMediaSourceId;
+  final String? Function(MediaDetail) savedVersionId;
   final int? selectedAudioStreamIndex;
   final int? selectedSubtitleStreamIndex;
   final int? selectedSecondarySubtitleStreamIndex;
@@ -186,6 +327,7 @@ class _DetailContent extends StatefulWidget {
   final VoidCallback onDisableSubtitle;
   final ValueChanged<PlaybackMediaStream?> onSelectSecondarySubtitleTrack;
   final ValueChanged<MediaItem>? onEpisode;
+  final VoidCallback? onInstantMix;
   final _PlayEpisodeQueue? onContinueEpisode;
   final List<MediaItem> episodeQueue;
   final Future<void> Function(List<MediaItem> episodes, MediaItem? current)?
@@ -656,7 +798,11 @@ class _DetailContentState extends State<_DetailContent> {
   Future<void> Function(_OtherPlaybackSourceSelection selection)
   get onSelectOtherSource => widget.onSelectOtherSource;
   Future<void> Function()? get onCast => widget.onCast;
-  String? get selectedMediaSourceId => widget.selectedMediaSourceId;
+  String? get selectedMediaSourceId {
+    final current = _cupertinoSelectedEpisodeDetail ?? detail;
+    return widget.selectedMediaSourceId ??
+        (current == null ? null : widget.savedVersionId(current));
+  }
   int? get selectedAudioStreamIndex => widget.selectedAudioStreamIndex;
   int? get selectedSubtitleStreamIndex => widget.selectedSubtitleStreamIndex;
   int? get selectedSecondarySubtitleStreamIndex =>
@@ -759,6 +905,7 @@ class _DetailContentState extends State<_DetailContent> {
             onRetry: onRetry,
           ),
           _DetailLoadState.ready => _DetailBody(
+            activityPanel: widget.activityPanel,
             server: server,
             detail: detail!,
             logoOnly: logoOnly,
@@ -789,6 +936,7 @@ class _DetailContentState extends State<_DetailContent> {
             onDisableSubtitle: onDisableSubtitle,
             onSelectSecondarySubtitleTrack: onSelectSecondarySubtitleTrack,
             onEpisode: onEpisode,
+            onInstantMix: widget.onInstantMix,
             onContinueEpisode: onContinueEpisode,
             onBatchSetPlayed: widget.onBatchSetCupertinoPlayed,
             episodeQueue: episodeQueue,
@@ -1094,11 +1242,12 @@ class _DetailContentState extends State<_DetailContent> {
     final size = MediaQuery.sizeOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final portrait = size.height >= size.width;
-    final artworkHeight = portrait
+    final padLandscape = CoveCupertinoLayout.isAndroidPad(context) && !portrait;
+    final artworkHeight = padLandscape ? CoveCupertinoLayout.heroHeight(context, detail: true) : portrait
         ? (size.width * 1.18).clamp(340.0, 620.0).toDouble()
         : (size.height * .74).clamp(220.0, 460.0).toDouble();
     final heroHeight =
-        (portrait
+        (padLandscape ? artworkHeight + 60 : portrait
                 ? (size.width * 1.18).clamp(360.0, 640.0)
                 : (size.height * .74 + 120).clamp(310.0, 560.0))
             .toDouble() +
@@ -1118,10 +1267,11 @@ class _DetailContentState extends State<_DetailContent> {
     final playbackSelectionPending =
         _cupertinoSelectedEpisode != null &&
         _cupertinoSelectedEpisodeDetail == null;
+    final activeVersionId = selectedMediaSourceId;
     final menuSource = playbackSelectionPending || activePlaybackDetail == null
         ? null
         : activePlaybackDetail.mediaVersions
-                  .where((source) => source.id == selectedMediaSourceId)
+                  .where((source) => source.id == activeVersionId)
                   .firstOrNull ??
               activePlaybackDetail.mediaVersions.firstOrNull;
     final detailMenuItems = _cupertinoDetailMenuItems(
@@ -1231,9 +1381,9 @@ class _DetailContentState extends State<_DetailContent> {
                                   ),
                                   Padding(
                                     padding: EdgeInsets.fromLTRB(
-                                      CoveCupertinoTokens.pageHorizontalInset,
+                                      CoveCupertinoLayout.pageHorizontalInset(context),
                                       topInset + 72,
-                                      CoveCupertinoTokens.pageHorizontalInset,
+                                      CoveCupertinoLayout.pageHorizontalInset(context),
                                       8,
                                     ),
                                     child: Align(
@@ -1241,9 +1391,6 @@ class _DetailContentState extends State<_DetailContent> {
                                       child: _cupertinoDetailIdentity(
                                         innerContext,
                                         heroIdentityItem,
-                                        ratingBadges: stageDetail == null
-                                            ? const []
-                                            : _buildDetailRatingBadges(stageDetail),
                                         activeItem:
                                             _cupertinoSelectedEpisodeDetail ??
                                             _cupertinoSelectedEpisode ??
@@ -1259,9 +1406,9 @@ class _DetailContentState extends State<_DetailContent> {
                     ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(
-                        CoveCupertinoTokens.pageHorizontalInset,
+                        CoveCupertinoLayout.pageHorizontalInset(context),
                         8,
-                        CoveCupertinoTokens.pageHorizontalInset,
+                        CoveCupertinoLayout.pageHorizontalInset(context),
                         CoveCupertinoTokens.pageBottomInset +
                             CoveCupertinoTokens.rootNavigationClearance +
                             MediaQuery.paddingOf(innerContext).bottom,
@@ -1313,8 +1460,8 @@ class _DetailContentState extends State<_DetailContent> {
                   trailingInset: hasSearchButton ? 114 : 68,
                 ),
                 Positioned(
-                  left: 14,
-                  right: 14,
+                  left: padLandscape ? CoveCupertinoLayout.pageHorizontalInset(context) : 14,
+                  right: padLandscape ? CoveCupertinoLayout.pageHorizontalInset(context) : 14,
                   top: topInset + 8,
                   child: GlassBackdropGroup(
                     child: Row(
@@ -1419,14 +1566,16 @@ class _DetailContentState extends State<_DetailContent> {
   }) {
     final isSeriesStage = contextDetail.isSeries || contextDetail.isSeason;
     final stageDetail = isSeriesStage ? contextDetail : detail;
+    final badges = _buildDetailRatingBadges(stageDetail);
     final playbackDetail = _cupertinoSelectedEpisodeDetail ?? detail;
     final playbackSelectionPending =
         _cupertinoSelectedEpisode != null &&
         _cupertinoSelectedEpisodeDetail == null;
+    final versionId = selectedMediaSourceId;
     final selectedSource = playbackSelectionPending
         ? null
         : playbackDetail.mediaVersions
-                  .where((source) => source.id == selectedMediaSourceId)
+                  .where((source) => source.id == versionId)
                   .firstOrNull ??
               playbackDetail.mediaVersions.firstOrNull;
     final canOpenOtherSources =
@@ -1483,6 +1632,7 @@ class _DetailContentState extends State<_DetailContent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        widget.activityPanel,
         if (playbackAction != null || _cupertinoEpisodeDetailLoading) ...[
           const SizedBox(height: 6),
           Center(
@@ -1505,7 +1655,7 @@ class _DetailContentState extends State<_DetailContent> {
         const SizedBox(height: 8),
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 284),
+            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 640 : 376),
             child: _cupertinoDetailActions(
               context,
               detail,
@@ -1526,6 +1676,10 @@ class _DetailContentState extends State<_DetailContent> {
               ),
             ),
           ),
+        ],
+        if (badges.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          CupertinoDetailRatingsRow(badges: badges),
         ],
         if (isSeriesStage) ...[
           const SizedBox(height: 24),
@@ -1822,7 +1976,6 @@ class _DetailContentState extends State<_DetailContent> {
   Widget _cupertinoDetailIdentity(
     BuildContext context,
     MediaItem detail, {
-    required List<CupertinoDetailRatingBadge> ratingBadges,
     MediaItem? activeItem,
     String? fallbackTitle,
     bool showTitleWhileLogoLoads = false,
@@ -1868,7 +2021,6 @@ class _DetailContentState extends State<_DetailContent> {
     return CupertinoDetailIdentity(
       key: _cupertinoScrollController.identityKey,
       title: displayTitle,
-      ratingBadges: ratingBadges,
       titleStyle: titleStyle,
       metadataStyle: CoveTextStyle.footnote
           .of(context, emphasized: true)
@@ -2118,12 +2270,15 @@ class _DetailContentState extends State<_DetailContent> {
             _cupertinoSelectedEpisodeDetail != null) &&
         (_cupertinoSelectedEpisodeDetail != null || onPlay != null);
 
+    final versions = (_cupertinoSelectedEpisodeDetail ?? detail).mediaVersions;
+    final hasVideoPicker = source != null && onSelectVersion != null &&
+        versions.any((version) => version.id.isNotEmpty);
     final hasAudioPicker = source != null && source.audioTracks.isNotEmpty;
     final hasSubtitlePicker = source != null;
 
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 16,
+      spacing: 6,
       runSpacing: 6,
       children: [
         if (canRestart)
@@ -2178,14 +2333,27 @@ class _DetailContentState extends State<_DetailContent> {
               : () =>
                     unawaited(_setCupertinoFavorite(inlineEpisode, !favorite)),
         ),
+        if (hasVideoPicker)
+          CoveCupertinoMenuAnchor(
+            enabled: CoveCupertinoLayout.usesAndroidStyle(context),
+            onPointerOpen: (anchor) => unawaited(
+              _showCupertinoVideoPicker(source, versions, anchor),
+            ),
+            builder: (anchor) => _cupertinoBareAction(
+              context,
+              icon: cupertino.CupertinoIcons.video_camera,
+              label: '视频',
+              onPressed: () => unawaited(
+                _showCupertinoVideoPicker(source, versions, anchor),
+              ),
+            ),
+          ),
         if (hasAudioPicker)
           CoveCupertinoMenuAnchor(
             enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: source.selectableAudioTracks.length <= 3
-                ? (anchorContext) => unawaited(
-                    _showCupertinoAudioPicker(source, anchorContext),
-                  )
-                : null,
+            onPointerOpen: (anchorContext) => unawaited(
+              _showCupertinoAudioPicker(source, anchorContext),
+            ),
             builder: (anchorContext) => _cupertinoBareAction(
               context,
               icon: cupertino.CupertinoIcons.headphones,
@@ -2199,11 +2367,9 @@ class _DetailContentState extends State<_DetailContent> {
         if (hasSubtitlePicker)
           CoveCupertinoMenuAnchor(
             enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: source.selectableSubtitleTracks.length <= 2
-                ? (anchorContext) => unawaited(
-                    _showCupertinoSubtitlePicker(source, anchorContext),
-                  )
-                : null,
+            onPointerOpen: (anchorContext) => unawaited(
+              _showCupertinoSubtitlePicker(source, anchorContext),
+            ),
             builder: (anchorContext) => _cupertinoBareAction(
               context,
               icon: cupertino.CupertinoIcons.captions_bubble,
@@ -2681,6 +2847,11 @@ class _DetailContentState extends State<_DetailContent> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (detail.isMusicAlbum)
+        cupertino.CupertinoButton(
+          onPressed: widget.onInstantMix,
+          child: const Text('相似曲目混播'),
+        ),
       _cupertinoDetailSectionTitle(
         context,
         detail.isMusicAlbum
@@ -3277,13 +3448,50 @@ class _DetailContentState extends State<_DetailContent> {
     }
     final current = _cupertinoSelectedEpisodeDetail ?? detail;
     if (current?.id != detailId) return false;
+    final versionId = selectedMediaSourceId;
     final activeSource =
         current?.mediaVersions
-            .where((candidate) => candidate.id == selectedMediaSourceId)
+            .where((candidate) => candidate.id == versionId)
             .firstOrNull ??
         current?.mediaVersions.firstOrNull;
     return activeSource?.id == source.id;
   }
+
+  Future<void> _showCupertinoVideoPicker(
+    PlaybackMediaSource source,
+    List<PlaybackMediaSource> versions,
+    BuildContext anchor,
+  ) async {
+    final detailId = (_cupertinoSelectedEpisodeDetail ?? detail)?.id;
+    final serverId = server.id;
+    final serverUrl = server.url;
+    final selected = await showPlaybackVersionMenu(anchor, versions, source.id);
+    if (selected == null ||
+        !_isCurrentCupertinoSource(source, detailId, serverId, serverUrl) ||
+        selected.id == selectedMediaSourceId) {
+      return;
+    }
+    onSelectVersion?.call(selected);
+  }
+
+  Future<int?> _showTrackMenu(
+    BuildContext anchor, {
+    required Map<int, String> options,
+    required int selected,
+  }) => showCoveCupertinoAnchoredMenu<int>(
+    context,
+    anchorContext: anchor,
+    barrierLabel: context.l10n.text('关闭选项'),
+    items: [
+      for (final option in options.entries)
+        CoveCupertinoAnchoredMenuItem(
+          value: option.key,
+          label: option.value,
+          labelLines: 3,
+          selected: option.key == selected,
+        ),
+    ],
+  );
 
   Future<void> _showCupertinoAudioPicker(
     PlaybackMediaSource source,
@@ -3307,12 +3515,10 @@ class _DetailContentState extends State<_DetailContent> {
         for (var i = 0; i < source.audioTracks.length; i++)
           -(10 + i): source.audioTracks[i].label,
     };
-    final selected = await showCoveCupertinoPicker<int>(
-      context,
-      title: '音轨',
+    final selected = await _showTrackMenu(
+      anchorContext,
       options: options,
       selected: selectedAudioStreamIndex ?? -1,
-      anchorContext: anchorContext,
     );
     if (selected == null ||
         selected < -1 ||
@@ -3343,14 +3549,12 @@ class _DetailContentState extends State<_DetailContent> {
       for (final track in tracks) track.index!: track.label,
       if (tracks.length > 1) -99: '设置副字幕…',
     };
-    final selected = await showCoveCupertinoPicker<int>(
-      context,
-      title: '字幕',
+    final selected = await _showTrackMenu(
+      anchorContext,
       options: options,
       selected: subtitleSelectionDisabled
           ? -2
           : selectedSubtitleStreamIndex ?? -1,
-      anchorContext: anchorContext,
     );
     if (selected == null ||
         !_isCurrentCupertinoSource(source, detailId, serverId, serverUrl)) {
@@ -3391,12 +3595,10 @@ class _DetailContentState extends State<_DetailContent> {
       -1: '不启用副字幕',
       for (final track in tracks) track.index!: track.label,
     };
-    final selected = await showCoveCupertinoPicker<int>(
-      context,
-      title: '副字幕',
+    final selected = await _showTrackMenu(
+      anchorContext,
       options: options,
       selected: selectedSecondarySubtitleStreamIndex ?? -1,
-      anchorContext: anchorContext,
     );
     if (selected == null ||
         !_isCurrentCupertinoSource(source, detailId, serverId, serverUrl)) {

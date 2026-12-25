@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'episode_numbering.dart';
+
 import 'playback_media_source.dart';
 import 'playback_media_source_sorter.dart';
 import '../player/player_setting_models.dart';
@@ -15,6 +17,7 @@ class MediaItem {
     this.overview,
     this.runtimeTicks,
     this.resumeTicks,
+    this.externalProgress = false,
     this.lastPlayedAt,
     this.seriesName,
     this.seriesId,
@@ -45,6 +48,7 @@ class MediaItem {
     this.officialRating,
     this.recursiveItemCount,
     this.unplayedItemCount,
+    this.seriesProviderIds = const {},
     this.providerIds = const {},
     this.technicalTags = const [],
   });
@@ -58,6 +62,7 @@ class MediaItem {
   final String? overview;
   final int? runtimeTicks;
   final int? resumeTicks;
+  final bool externalProgress;
   final DateTime? lastPlayedAt;
   final String? seriesName;
   final String? seriesId;
@@ -90,6 +95,7 @@ class MediaItem {
   final String? officialRating;
   final int? recursiveItemCount;
   final int? unplayedItemCount;
+  final Map<String, String> seriesProviderIds;
   final Map<String, String> providerIds;
   final List<String> technicalTags;
 
@@ -111,7 +117,51 @@ class MediaItem {
   /// so it is intentionally excluded from snapshots.
   final String? imageBaseUrl;
 
+  EpisodeNumbering get numbering {
+    final filename = path?.split(RegExp(r'[/\\]')).last ?? '';
+    final parsed = EpisodeNumbering.parse('$name $filename'.trim());
+    return EpisodeNumbering(
+      season: parentIndexNumber ?? parsed.season,
+      episode: indexNumber ?? parsed.episode,
+      end: indexNumberEnd ?? parsed.end,
+      part: parsed.part,
+      special: parentIndexNumber == 0 || parsed.special,
+      extra: parsed.extra,
+      ambiguous: parsed.ambiguous,
+    );
+  }
+
+  bool get hasUnambiguousEpisodeNumber => type == 'Episode' &&
+      parentIndexNumber != null && parentIndexNumber! >= 0 && (indexNumber ?? 0) > 0 &&
+      (indexNumberEnd ?? indexNumber) == indexNumber && !numbering.extra && !numbering.ambiguous &&
+      (numbering.end == null || numbering.end == indexNumber) && !(numbering.special && parentIndexNumber != 0);
+
   bool get isMusicLibrary => collectionType == 'music';
+  MediaItem withActivityProgress(int ticks, DateTime? pausedAt) =>
+      _copyProgress(ticks, pausedAt, true, seriesProviderIds);
+
+  MediaItem withSeriesIds(Map<String,String> ids) =>
+      _copyProgress(resumeTicks, lastPlayedAt, externalProgress, ids);
+
+  MediaItem _copyProgress(int? ticks, DateTime? pausedAt, bool external, Map<String, String> ids) => MediaItem(
+    id: id, name: name, type: type, isFolder: isFolder, year: year,
+    premiereDate: premiereDate, overview: overview, runtimeTicks: runtimeTicks,
+    resumeTicks: ticks, externalProgress: external, lastPlayedAt: pausedAt,
+    isPlayed: external ? false : isPlayed, isVirtual: isVirtual, isMissing: isMissing,
+    seriesName: seriesName, seriesId: seriesId, seasonId: seasonId,
+    indexNumber: indexNumber, indexNumberEnd: indexNumberEnd,
+    parentIndexNumber: parentIndexNumber, isFavorite: isFavorite,
+    canDownload: canDownload, primaryImageTag: primaryImageTag,
+    seriesPrimaryImageTag: seriesPrimaryImageTag, backdropImageTag: backdropImageTag,
+    parentBackdropItemId: parentBackdropItemId, parentBackdropImageTag: parentBackdropImageTag,
+    logoImageTag: logoImageTag, path: path, imageBaseUrl: imageBaseUrl,
+    primaryImageAspectRatio: primaryImageAspectRatio, genres: genres,
+    rating: rating, criticRating: criticRating, officialRating: officialRating,
+    seriesProviderIds: ids,
+    providerIds: providerIds, technicalTags: technicalTags,
+  );
+  bool get isLiveTvLibrary => collectionType?.toLowerCase() == 'livetv';
+  bool get isChannel => type == 'TvChannel' || type == 'LiveTvChannel';
   bool get isMusicAlbum => type == 'MusicAlbum';
   bool get isAudio => type == 'Audio';
   bool get isSeries => type == 'Series';
@@ -125,13 +175,15 @@ class MediaItem {
   bool get isPlayable =>
       !isFolder &&
       !isMissing &&
-      !isVirtual &&
+      (!isVirtual || isChannel) &&
       switch (type) {
+        'TvChannel' || 'LiveTvChannel' => true,
         'Movie' || 'Episode' || 'Audio' || 'Video' || 'MusicVideo' => true,
         _ => false,
       };
 
   bool get hasResume {
+    if (isChannel) return false;
     final position = resumeTicks ?? 0;
     final duration = runtimeTicks ?? 0;
     if (position <= 0) return false;
@@ -143,7 +195,9 @@ class MediaItem {
   String get title =>
       seriesName == null || seriesName!.isEmpty ? name : '$seriesName · $name';
 
-  Map<String, dynamic> toSnapshotJson() => {
+  Map<String, dynamic> toSnapshotJson() => toItemSnapshotJson();
+
+  Map<String, dynamic> toItemSnapshotJson() => {
     'id': id,
     'name': name,
     'type': type,
@@ -181,6 +235,7 @@ class MediaItem {
     'officialRating': officialRating,
     'recursiveItemCount': recursiveItemCount,
     'unplayedItemCount': unplayedItemCount,
+    if (seriesProviderIds.isNotEmpty) 'seriesProviderIds': seriesProviderIds,
     'providerIds': Map<String, String>.of(providerIds),
     'technicalTags': List<String>.of(technicalTags),
   };
@@ -224,6 +279,7 @@ class MediaItem {
     officialRating: json['officialRating'] as String?,
     recursiveItemCount: json['recursiveItemCount'] as int?,
     unplayedItemCount: json['unplayedItemCount'] as int?,
+    seriesProviderIds: _stringMap(json['seriesProviderIds']),
     providerIds: _stringMap(json['providerIds']),
     technicalTags: _stringValues(json['technicalTags']),
   );
@@ -240,7 +296,7 @@ class MediaItem {
       isFolder: json['IsFolder'] as bool? ?? false,
       year: json['ProductionYear'] as int?,
       premiereDate: json['PremiereDate'] as String?,
-      overview: json['Overview'] as String?,
+      overview: json['CurrentProgram']?['Name'] as String? ?? json['Overview'] as String?,
       runtimeTicks: json['RunTimeTicks'] as int?,
       resumeTicks: userData?['PlaybackPositionTicks'] as int?,
       lastPlayedAt: DateTime.tryParse(
@@ -285,6 +341,7 @@ class MediaItem {
       officialRating: json['OfficialRating'] as String?,
       recursiveItemCount: (json['RecursiveItemCount'] as num?)?.toInt(),
       unplayedItemCount: (userData?['UnplayedItemCount'] as num?)?.toInt(),
+      seriesProviderIds: _stringMap(json['SeriesProviderIds']),
       providerIds: _stringMap(json['ProviderIds']),
       technicalTags: _mediaTechnicalTags(json),
     );
@@ -411,6 +468,7 @@ class MediaDetail extends MediaItem {
     super.officialRating,
     super.recursiveItemCount,
     super.unplayedItemCount,
+    super.seriesProviderIds,
     super.providerIds,
     this.externalUrls = const [],
     this.dateCreated,
@@ -534,6 +592,7 @@ class MediaDetail extends MediaItem {
       officialRating: item.officialRating,
       recursiveItemCount: item.recursiveItemCount,
       unplayedItemCount: item.unplayedItemCount,
+      seriesProviderIds: item.seriesProviderIds,
       providerIds: item.providerIds,
       externalUrls: (json['externalUrls'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
@@ -601,6 +660,7 @@ class MediaDetail extends MediaItem {
       officialRating: item.officialRating,
       recursiveItemCount: item.recursiveItemCount,
       unplayedItemCount: item.unplayedItemCount,
+      seriesProviderIds: item.seriesProviderIds,
       providerIds: item.providerIds,
       externalUrls: MediaExternalUrl.fromJsonList(json['ExternalUrls']),
       dateCreated: DateTime.tryParse(json['DateCreated'] as String? ?? ''),
@@ -625,6 +685,7 @@ class MediaDetail extends MediaItem {
   MediaDetail withHierarchy({
     required List<MediaItem> children,
     required List<MediaItem> seasons,
+    MediaItem? activity,
   }) => MediaDetail(
     id: id,
     name: name,
@@ -634,8 +695,8 @@ class MediaDetail extends MediaItem {
     premiereDate: premiereDate,
     overview: overview,
     runtimeTicks: runtimeTicks,
-    resumeTicks: resumeTicks,
-    lastPlayedAt: lastPlayedAt,
+    resumeTicks: activity?.resumeTicks ?? resumeTicks,
+    lastPlayedAt: activity?.lastPlayedAt ?? lastPlayedAt,
     seriesName: seriesName,
     seriesId: seriesId,
     seasonId: seasonId,
@@ -665,6 +726,7 @@ class MediaDetail extends MediaItem {
     officialRating: officialRating,
     recursiveItemCount: recursiveItemCount,
     unplayedItemCount: unplayedItemCount,
+    seriesProviderIds: seriesProviderIds,
     providerIds: providerIds,
     externalUrls: externalUrls,
     dateCreated: dateCreated,

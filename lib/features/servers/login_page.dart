@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,6 +59,8 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordFocus = FocusNode(debugLabel: 'server password');
   var _scheme = 'https';
   var _submitting = false;
+  Completer<void>? _quickCancel;
+  String? _quickCode;
   var _testingConnection = false;
   var _passwordVisible = false;
   var _normalizingHost = false;
@@ -113,6 +117,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
+    _cancelQuickConnect();
     _hostController.dispose();
     _portController.dispose();
     _pathController.dispose();
@@ -139,7 +144,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _handleHostChanged(String value) {
+    // 逐字输入时不改写 controller，避免打断 Android 输入法的 composing 状态。
+  }
+
+  void _normalizeHostInput() {
     if (_normalizingHost) return;
+    final value = _hostController.text;
     final uri = _parseHostInput(value);
     if (uri == null || !value.contains('://')) return;
     _normalizingHost = true;
@@ -228,8 +238,45 @@ class _LoginPageState extends State<LoginPage> {
         normalizedPath(leftUri) == normalizedPath(rightUri);
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+  void _cancelQuickConnect() {
+    final cancel = _quickCancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+  }
+
+  bool get _showQuickConnect => !_editing && _kind == ServerKind.jellyfin;
+
+  Widget _quickConnectButton() {
+    final waiting = _quickCancel != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_quickCode != null) ...[
+          const Text('请在已登录的 Jellyfin 客户端中打开快速连接，输入下方授权码'),
+          SelectableText(_quickCode!, style: Theme.of(context).textTheme.headlineMedium),
+        ],
+        CoveButton(
+          tone: CoveButtonTone.text,
+          onPressed: waiting ? _cancelQuickConnect : _busy ? null : () => _submit(quick: true),
+          child: Text(waiting ? '取消快速连接' : 'Jellyfin 快速连接'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submit({bool quick = false}) async {
+    if (_busy) return;
+    if (quick) {
+      final port = _portController.text.trim();
+      final portNumber = int.tryParse(port);
+      if (_parseHostInput(_hostController.text) == null ||
+          (port.isNotEmpty && (portNumber == null || portNumber < 1 || portNumber > 65535))) {
+        _showError('请输入有效的服务器地址和端口');
+        return;
+      }
+      _quickCancel = Completer<void>();
+    } else if (!_formKey.currentState!.validate()) {
+      return;
+    }
     setState(() => _submitting = true);
     try {
       if (_editing) {
@@ -257,12 +304,29 @@ class _LoginPageState extends State<LoginPage> {
           _displayNameController.text,
         );
       } else {
-        final server = await widget.sessionController.login(
-          kind: _kind,
-          serverUrl: _serverUrl(),
-          username: _usernameController.text,
-          password: _passwordController.text,
-        );
+        final server = quick
+            ? await widget.sessionController.quickConnect(
+                serverUrl: _serverUrl(),
+                cancel: _quickCancel!,
+                onCode: (code) {
+                  if (mounted) setState(() => _quickCode = code);
+                },
+                onSaving: () {
+                  if (mounted) {
+                    setState(() {
+                      _quickCancel = null;
+                      _quickCode = null;
+                    });
+                  }
+                },
+              )
+            : await widget.sessionController.login(
+                kind: _kind,
+                serverUrl: _serverUrl(),
+                username: _usernameController.text,
+                password: _passwordController.text,
+              );
+        if (!mounted) return;
         if (_draftManualRoutes.isNotEmpty ||
             _draftRouteOrder.isNotEmpty ||
             _draftHiddenRouteUrls.isNotEmpty) {
@@ -290,11 +354,17 @@ class _LoginPageState extends State<LoginPage> {
       }
       if (mounted) Navigator.of(context).pop();
     } on ServerAuthenticationException catch (error) {
-      if (mounted) _showError(context.l10n.text(error.message));
+      if (mounted && _quickCancel?.isCompleted != true) _showError(context.l10n.text(error.message));
     } on Object {
-      if (mounted) _showError(context.l10n.text('网络异常，无法连接服务器'));
+      if (mounted && _quickCancel?.isCompleted != true) _showError(context.l10n.text('网络异常，无法连接服务器'));
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) {
+        setState(() {
+          _quickCancel = null;
+          _quickCode = null;
+          _submitting = false;
+        });
+      }
     }
   }
 
@@ -608,6 +678,7 @@ class _LoginPageState extends State<LoginPage> {
     label: label,
     child: CupertinoTextField(
       controller: controller,
+      cursorOpacityAnimates: false,
       placeholder: placeholder,
       keyboardType: keyboardType,
       obscureText: obscureText,
@@ -645,7 +716,10 @@ class _LoginPageState extends State<LoginPage> {
 
     return CupertinoPageScaffold(
       backgroundColor: CoveCupertinoColors.background(context),
-      child: DefaultTextStyle(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: DefaultTextStyle(
         style: CupertinoTheme.of(context).textTheme.textStyle
             .copyWith(decoration: TextDecoration.none),
         child: SafeArea(
@@ -737,8 +811,7 @@ class _LoginPageState extends State<LoginPage> {
                       CoveCupertinoTokens.pageHorizontalInset,
                       10,
                       CoveCupertinoTokens.pageHorizontalInset,
-                      MediaQuery.viewInsetsOf(context).bottom +
-                          CoveCupertinoTokens.pageBottomInset +
+                      CoveCupertinoTokens.pageBottomInset +
                           MediaQuery.paddingOf(context).bottom,
                     ),
                     child: Column(
@@ -784,6 +857,10 @@ class _LoginPageState extends State<LoginPage> {
                                 placeholder: 'emby.example.com',
                                 keyboardType: TextInputType.url,
                                 onChanged: _handleHostChanged,
+                                onSubmitted: (_) {
+                                  _normalizeHostInput();
+                                  _usernameFocus.requestFocus();
+                                },
                               ),
                               _insetDivider(context),
                               _insetTextField(
@@ -951,6 +1028,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        if (_showQuickConnect) _quickConnectButton(),
                         CupertinoButton(
                           color: CupertinoColors
                               .secondarySystemGroupedBackground
@@ -976,6 +1054,7 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1078,6 +1157,10 @@ class _LoginPageState extends State<LoginPage> {
                             keyboardType: TextInputType.url,
                             autocorrect: false,
                             onChanged: _handleHostChanged,
+                            onSubmitted: (_) {
+                              _normalizeHostInput();
+                              _usernameFocus.requestFocus();
+                            },
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return text.text('请输入服务器地址');
@@ -1218,6 +1301,7 @@ class _LoginPageState extends State<LoginPage> {
                             },
                             onSubmitted: (_) => _busy ? null : _submit(),
                           ),
+                          if (_showQuickConnect) _quickConnectButton(),
                         ],
                       ),
                     ),
@@ -1398,6 +1482,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 12),
                     passwordField,
+                    if (_showQuickConnect) _quickConnectButton(),
                   ],
                 ),
               ),
@@ -1452,6 +1537,7 @@ class _LoginPageState extends State<LoginPage> {
           usernameField,
           const SizedBox(height: 14),
           passwordField,
+          if (_showQuickConnect) _quickConnectButton(),
           const SizedBox(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,

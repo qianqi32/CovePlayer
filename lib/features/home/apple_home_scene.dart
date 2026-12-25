@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/artwork_average_color.dart';
-import '../../app/cove_cupertino_design.dart' show CoveCupertinoTokens;
+import '../../app/cove_cupertino_design.dart' show CoveCupertinoLayout;
 import '../../app/cove_localizations.dart';
 import '../../app/display_layout.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
@@ -96,6 +96,7 @@ class AppleHomeScene extends StatelessWidget {
     required this.artworkBackground,
     required this.statusBarBackground,
     required this.onOpen,
+    required this.onResume,
     required this.onOpenLibrary,
     required this.onHeroImageProvider,
     required this.onHeroPageChanged,
@@ -135,6 +136,7 @@ class AppleHomeScene extends StatelessWidget {
   final ImageProvider? artworkBackground;
   final Color statusBarBackground;
   final void Function(MediaItem, {Rect? origin}) onOpen;
+  final ValueChanged<MediaItem> onResume;
   final ValueChanged<MediaItem> onOpenLibrary;
   final void Function(
     MediaItem item,
@@ -153,6 +155,7 @@ class AppleHomeScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tablet = CoveCupertinoLayout.isAndroidPad(context);
     final canvas = AppleHomeCanvas(
       background: backgroundColor,
       immersiveHeroBackground: immersiveHeroBackground,
@@ -176,8 +179,9 @@ class AppleHomeScene extends StatelessWidget {
             onManageHome: onManageHome,
           ),
       slivers: [
-        ..._leadingSlivers(),
+        if (!tablet) ..._leadingSlivers(),
         SliverToBoxAdapter(child: Builder(builder: _librarySection)),
+        if (tablet) ..._leadingSlivers(),
         for (final library in libraries)
           SliverToBoxAdapter(
             child: Builder(
@@ -200,7 +204,7 @@ class AppleHomeScene extends StatelessWidget {
         ),
         if (showStatistics)
           SliverToBoxAdapter(child: Builder(builder: _statistics)),
-        const SliverToBoxAdapter(child: SizedBox(height: 128)),
+        SliverToBoxAdapter(child: SizedBox(height: CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : 128)),
       ],
     );
     if (AppleHomeCanvas.usesPhoneLayout(context)) return canvas;
@@ -236,7 +240,7 @@ class AppleHomeScene extends StatelessWidget {
       state: resumeState,
       items: resume,
       landscape: true,
-      action: onOpen,
+      action: (item, {origin}) => onResume(item),
       topPadding: topPadding,
     );
     return [
@@ -311,7 +315,6 @@ class AppleHomeScene extends StatelessWidget {
       builder: (context, snapshot) {
         final detail = snapshot.connectionState == ConnectionState.done ? snapshot.data : null;
         return AppleHeroComposition(
-          artworkTitle: active.name,
           background: background,
           statusBarBackground: statusBarBackground,
           immersivePhone: immersivePhone,
@@ -467,9 +470,9 @@ class AppleHomeScene extends StatelessWidget {
     }
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        CoveCupertinoTokens.pageHorizontalInset,
+        CoveCupertinoLayout.pageHorizontalInset(context),
         AppleHomeCanvas.sourceClearance(context) + 2,
-        CoveCupertinoTokens.pageHorizontalInset,
+        CoveCupertinoLayout.pageHorizontalInset(context),
         26,
       ),
       child: Row(
@@ -520,7 +523,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+            padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
             child: Text(
               context.l10n.text(title),
               style: AppleHomeTypography.section(context),
@@ -603,7 +606,7 @@ class AppleHomeScene extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 24, CoveCupertinoTokens.pageHorizontalInset, 18),
+      padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.pageHorizontalInset(context), 24, CoveCupertinoLayout.pageHorizontalInset(context), 18),
       child: content,
     );
   }
@@ -624,7 +627,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+            padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
             child: Text(
               context.l10n.text('我的媒体'),
               style: AppleHomeTypography.section(context),
@@ -641,9 +644,9 @@ class AppleHomeScene extends StatelessWidget {
           else
             SizedBox(
               height:
-                  108 + 8 + AppleHomeTypography.cardLabelHeight(context) + 12,
+                  (CoveCupertinoLayout.isAndroidPad(context) ? AppleHomeCanvas.railWidth(context, landscape: true) * 9 / 16 : 108) + 8 + AppleHomeTypography.cardLabelHeight(context) + 12,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+                padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
                 scrollDirection: Axis.horizontal,
                 itemCount: libraries.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
@@ -675,7 +678,7 @@ class AppleHomeScene extends StatelessWidget {
       content = const AppleHomeRailSkeleton(landscape: false);
     } else if (state.hasError && items.isEmpty) {
       content = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+        padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
         child: Row(
           children: [
             Expanded(
@@ -699,7 +702,7 @@ class AppleHomeScene extends StatelessWidget {
       );
     } else if (items.isEmpty) {
       content = Padding(
-        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
+        padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.pageHorizontalInset(context), 2, CoveCupertinoLayout.pageHorizontalInset(context), 12),
         child: Text(
           context.l10n.text('当前媒体库暂无内容'),
           style: CoveTextStyle.footnote
@@ -723,7 +726,7 @@ class AppleHomeScene extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: CoveCupertinoTokens.pageHorizontalInset, right: 12),
+            padding: EdgeInsets.only(left: CoveCupertinoLayout.pageHorizontalInset(context), right: 12),
             child: Row(
               children: [
                 Expanded(
@@ -760,7 +763,7 @@ class AppleHomeScene extends StatelessWidget {
   }
 
   Widget _refreshFailure(BuildContext context, VoidCallback onRetry) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+    padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
     child: Row(
       children: [
         Expanded(
@@ -793,7 +796,7 @@ class AppleHomeScene extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     if (state.hasError && items.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
+        padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.pageHorizontalInset(context), 2, CoveCupertinoLayout.pageHorizontalInset(context), 12),
         child: Row(
           children: [
             Expanded(
@@ -823,7 +826,7 @@ class AppleHomeScene extends StatelessWidget {
     }
     if (items.isEmpty && emptyMessage != null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(CoveCupertinoTokens.pageHorizontalInset, 2, CoveCupertinoTokens.pageHorizontalInset, 12),
+        padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.pageHorizontalInset(context), 2, CoveCupertinoLayout.pageHorizontalInset(context), 12),
         child: Text(
           context.l10n.text(emptyMessage),
           style: CoveTextStyle.footnote
@@ -1040,9 +1043,9 @@ class AppleHomeLoadingScene extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      CoveCupertinoTokens.pageHorizontalInset,
+                      CoveCupertinoLayout.pageHorizontalInset(context),
                       index == 0 ? 4 : 14,
-                      CoveCupertinoTokens.pageHorizontalInset,
+                      CoveCupertinoLayout.pageHorizontalInset(context),
                       10,
                     ),
                     child: Text(
@@ -1133,13 +1136,13 @@ class _HomeRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return emptyOrLoading;
-    final imageHeight = landscape ? 184 * 9 / 16 : 174.0;
+    final imageHeight = AppleHomeCanvas.railWidth(context, landscape: landscape) * (landscape ? 9 / 16 : 1.5);
     final height =
         imageHeight + 8 + AppleHomeTypography.cardLabelHeight(context) + 12;
     return SizedBox(
       height: height,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: CoveCupertinoTokens.pageHorizontalInset),
+        padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -1148,13 +1151,18 @@ class _HomeRail extends StatelessWidget {
           item: items[index],
           resume: resume,
           onChanged: onChanged,
-          onOpen: () => onOpen(items[index]),
+          onOpen: resume ? null : () => onOpen(items[index]),
+          onPlay: resume ? () => onOpen(items[index]) : null,
           child: Builder(
             builder: (cardContext) => _MediaCard(
               server: server,
               item: items[index],
               landscape: landscape,
               onTap: () {
+                if (resume) {
+                  onOpen(items[index]);
+                  return;
+                }
                 final render = cardContext.findRenderObject();
                 final origin = render is RenderBox && render.hasSize
                     ? render.localToGlobal(Offset.zero) & render.size
@@ -1224,7 +1232,7 @@ class _MediaCard extends StatelessWidget {
     final progress = landscape && duration > 0 && position > 0
         ? (position / duration).clamp(0.0, 1.0)
         : null;
-    final width = landscape ? 184.0 : 116.0;
+    final width = AppleHomeCanvas.railWidth(context, landscape: landscape);
     final imageAspect = landscape ? 16 / 9 : 2 / 3;
     return SizedBox(
       width: width,
@@ -1337,8 +1345,9 @@ class _LibraryCard extends StatelessWidget {
       role: MediaImageRole.episode,
       quality: quality,
     );
+    final width = AppleHomeCanvas.railWidth(context, landscape: true, library: true);
     return SizedBox(
-      width: 196,
+      width: width,
       child: Semantics(
         button: true,
         label: '打开媒体库 ${library.name}',
@@ -1348,8 +1357,8 @@ class _LibraryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: 108,
-                width: 196,
+                height: CoveCupertinoLayout.isAndroidPad(context) ? width * 9 / 16 : 108,
+                width: width,
                 child: ClipRSuperellipse(
                   borderRadius: CoveRadius.lg,
                   child: CachedNetworkImage(

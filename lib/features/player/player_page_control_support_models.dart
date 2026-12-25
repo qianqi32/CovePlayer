@@ -7,6 +7,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
     required this.clock,
     required this.deviceStatus,
     required this.playbackSpeed,
+    this.decoderChoices,
     this.asPanel = false,
   });
 
@@ -15,6 +16,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   final String Function(Duration) clock;
   final PlayerDeviceStatus deviceStatus;
   final double playbackSpeed;
+  final Widget? decoderChoices;
   final bool asPanel;
 
   @override
@@ -78,6 +80,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
       return _PlayerOverlayPanel(
         title: text.text('OSD 信息'),
         children: [
+          ?decoderChoices,
           for (final section in sections)
             Container(
               margin: const EdgeInsets.fromLTRB(8, 12, 8, 0),
@@ -188,7 +191,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
           MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
         if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
             snapshot.dvDetails?.startsWith('P7') == true)
-          MapEntry('P7 FEL', snapshot.enhancementStatus ?? '增强层合成未验证'),
+          MapEntry('Dolby Vision 增强层', snapshot.enhancementStatus ?? '增强层合成未验证'),
         MapEntry('MPV 渲染路径', snapshot.renderPath ?? ''),
         MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
         MapEntry(text.text('显示端 HDR 输出'), text.text('未知')),
@@ -198,6 +201,17 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   List<MapEntry<String, String>> _decoderFields(CoveLocalizations text) =>
       _fields([
         MapEntry(text.text('解码请求'), _decoderPreference(text, snapshot.decoderRequest)),
+        MapEntry(text.text('实际解码'), _actualDecode(snapshot, text)),
+        if (snapshot.videoBitDepth != null)
+          MapEntry(text.text('位深'), '${snapshot.videoBitDepth} bit'),
+        if (snapshot.renderedFrames != null)
+          MapEntry(text.text('已渲染帧'), '${snapshot.renderedFrames}'),
+        if (snapshot.decoderDrops != null)
+          MapEntry(text.text('解码掉帧'), '${snapshot.decoderDrops}'),
+        if (snapshot.inputBitrate != null)
+          MapEntry(text.text('估算拉流速率'), '${(snapshot.inputBitrate! / 1000000).toStringAsFixed(2)} Mbps'),
+        if (snapshot.stallReason != null)
+          MapEntry(text.text('卡顿诊断'), text.text(snapshot.stallReason!)),
         MapEntry(text.text('视频解码器'), _technical(snapshot.videoDecoder)),
         if (snapshot.droppedFrames != null)
           MapEntry(text.text('掉帧'), '${snapshot.droppedFrames}'),

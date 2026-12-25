@@ -5,9 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/cove_app_config.dart';
-import '../storage/service_credentials.dart';
 import '../network/cove_http_client.dart';
 import '../storage/cove_secure_storage.dart';
+import '../storage/pending_playback.dart';
+import '../storage/service_credentials.dart';
 
 class TraktRequestException implements Exception {
   const TraktRequestException(
@@ -277,32 +278,90 @@ class TraktDeviceCode {
   final Duration expiresIn;
 }
 
-class TraktService extends ChangeNotifier {
-  TraktService(this.defaults, {http.Client? client})
-    : _client =
-          client ??
-          CoveNetworkSecurity.createClient(service: CoveNetworkService.trakt);
+class TraktServiceOptions {
+  const TraktServiceOptions({
+    required this.apiBase,
+    required this.authBase,
+    required this.clientId,
+    required this.storagePrefix,
+    required this.callbackScheme,
+    required this.redirectUri,
+    this.clientSecret = '',
+    this.displayName = 'Trakt',
+  });
 
-  static const _apiBase = 'https://api.trakt.tv';
-  static const _authBase = 'https://auth.trakt.tv';
+  final String apiBase;
+  final String authBase;
+  final String clientId;
+  final String clientSecret;
+  final String storagePrefix;
+  final String callbackScheme;
+  final String redirectUri;
+  final String displayName;
+
+  factory TraktServiceOptions.trakt(CoveAppConfig config) =>
+      TraktServiceOptions(
+        apiBase: 'https://api.trakt.tv',
+        authBase: 'https://auth.trakt.tv',
+        clientId: config.traktClientId,
+        clientSecret: config.traktClientSecret,
+        storagePrefix: 'trakt',
+        callbackScheme: 'coveplayer',
+        redirectUri: 'coveplayer://oauth/trakt',
+      );
+
+  factory TraktServiceOptions.ducklog(CoveAppConfig config) =>
+      TraktServiceOptions(
+        apiBase: 'https://ducklog-api.feifeiduck.cn',
+        authBase: 'https://ducklog.feifeiduck.cn',
+        clientId: config.ducklogClientId,
+        storagePrefix: 'ducklog',
+        callbackScheme: 'coveplayer',
+        redirectUri: 'coveplayer://oauth/ducklog',
+        displayName: 'DuckLog',
+      );
+}
+
+class TraktService extends ChangeNotifier {
+  TraktService(
+    CoveAppConfig config, {
+    http.Client? client,
+    TraktServiceOptions? serviceOptions,
+  }) : defaults = config, options = serviceOptions ?? TraktServiceOptions.trakt(config),
+       _client =
+           client ??
+           CoveNetworkSecurity.createClient(service: CoveNetworkService.trakt);
+
+  final TraktServiceOptions options;
   static const traktCallbackScheme = 'coveplayer';
-  static const traktRedirectUri = 'coveplayer://oauth/trakt';
-  static const _accountKey = 'trakt_account';
-  static const _followsKey = 'trakt_follows';
-  static const _syncKey = 'trakt_sync_enabled';
-  static const _playbackSyncKey = 'trakt_playback_sync_enabled';
-  static const _watchedThresholdKey = 'trakt_watched_threshold_percent';
-  static const _pendingKey = 'trakt_pending_history';
+  String get _apiBase => options.apiBase;
+  String get _authBase => options.authBase;
+  String get clientId => credentials.active ? credentials.id : options.clientId;
+  String get _clientId => clientId;
+  String get _clientSecret => credentials.active ? credentials.secret : options.clientSecret;
+  String get _accountKey => '${options.storagePrefix}_account';
+  String get _followsKey => '${options.storagePrefix}_follows';
+  String get _syncKey => '${options.storagePrefix}_sync_enabled';
+  String get _playbackSyncKey =>
+      '${options.storagePrefix}_playback_sync_enabled';
+  String get _watchedThresholdKey =>
+      '${options.storagePrefix}_watched_threshold_percent';
+  String get _pendingKey => '${options.storagePrefix}_pending_history';
+  bool get hasCredentials =>
+      _clientId.isNotEmpty &&
+      (options.displayName == 'DuckLog' || _clientSecret.isNotEmpty);
+  String get displayName => options.displayName;
+  bool get isDuckLog => options.storagePrefix == 'ducklog';
 
   final CoveAppConfig defaults;
-  final credentials = ServiceCredentials('trakt');
+  late final credentials = ServiceCredentials(options.storagePrefix);
   CoveAppConfig get config => credentials.active
       ? CoveAppConfig(traktClientId: credentials.id, traktClientSecret: credentials.secret)
       : defaults;
 
   Future<void> changeApplication(String id, String secret, bool active) async {
     await load();
-    if (active && (id.isEmpty || secret.isEmpty)) {
+    if (active && (id.isEmpty || (!isDuckLog && secret.isEmpty))) {
       throw const FormatException('请完整填写应用凭据');
     }
     if (credentials.active != active ||
@@ -330,6 +389,8 @@ class TraktService extends ChangeNotifier {
   Map<int, String> _follows = {};
   List<Map<String, dynamic>> _pending = [];
   bool _syncEnabled = false;
+  int _accountRevision = 0;
+  int get accountRevision => _accountRevision;
   bool _playbackSyncEnabled = false;
   int _watchedThresholdPercent = 80;
   String? syncError;
@@ -338,7 +399,8 @@ class TraktService extends ChangeNotifier {
   bool get syncEnabled => _syncEnabled;
   bool get playbackSyncEnabled => _playbackSyncEnabled;
   int get watchedThresholdPercent => _watchedThresholdPercent;
-  int get pendingCount => _pending.length;
+  late final _paused = PendingPlayback(options.storagePrefix);
+  int get pendingCount => _pending.length + _paused.length;
   bool follows(int id) => _follows.containsKey(id);
   Map<int, String> get followedShows => Map.unmodifiable(_follows);
 
@@ -360,6 +422,17 @@ class TraktService extends ChangeNotifier {
       'playbackSyncEnabled': _playbackSyncEnabled,
       'watchedThreshold': _watchedThresholdPercent,
     };
+  }
+
+  static bool _validPendingMedia(Map item) {
+    if (item.length == 2) {
+      return item['movie_tmdb'] is int || item['episode_tmdb'] is int;
+    }
+    return item.length == 5 &&
+        item['tmdb'] is int &&
+        (item['episode_tmdb'] == null || item['episode_tmdb'] is int) &&
+        item['season'] is int &&
+        item['episode'] is int;
   }
 
   static void validateBackupJson(Map<String, dynamic> value) {
@@ -407,11 +480,7 @@ class TraktService extends ChangeNotifier {
         pending.any(
           (item) =>
               item is! Map ||
-              item.length != 5 ||
-              item['tmdb'] is! int ||
-              item['episode_tmdb'] != null && item['episode_tmdb'] is! int ||
-              item['season'] is! int ||
-              item['episode'] is! int ||
+              !_validPendingMedia(item) ||
               item['title'] is! String ||
               (item['title'] as String).length > 256,
         ) ||
@@ -432,6 +501,7 @@ class TraktService extends ChangeNotifier {
     await _historyOperation.catchError((Object _) {});
     await _playbackOperation.catchError((Object _) {});
     if (_refreshing != null) await _refreshing;
+    await _paused.clear();
     final account = value['account'];
     if (account == null) {
       await coveSecureStorage.delete(key: _accountKey);
@@ -461,6 +531,7 @@ class TraktService extends ChangeNotifier {
       key: _watchedThresholdKey,
       value: '${value['watchedThreshold']}',
     );
+    _accountRevision++;
     _account = account == null
         ? null
         : Map<String, dynamic>.from(account as Map);
@@ -474,6 +545,7 @@ class TraktService extends ChangeNotifier {
     _playbackSyncEnabled = value['playbackSyncEnabled'] as bool;
     _watchedThresholdPercent = value['watchedThreshold'] as int;
     _calendarCache.clear();
+    _progressRequests.clear();
     _progressCache.clear();
     _progressBatchCache = null;
     _trackedShowsCache = null;
@@ -501,6 +573,7 @@ class TraktService extends ChangeNotifier {
       coveSecureStorage.read(key: _watchedThresholdKey),
       coveSecureStorage.read(key: _playbackSyncKey),
     ]);
+    await _paused.load();
     _account = values[0] == null
         ? null
         : jsonDecode(values[0]!) as Map<String, dynamic>;
@@ -543,7 +616,7 @@ class TraktService extends ChangeNotifier {
 
   Future<void> setSyncEnabled(bool value) async {
     await load();
-    if (value && !connected) throw StateError('请先连接 Trakt');
+    if (value && !connected) throw StateError('请先连接 $displayName');
     await coveSecureStorage.write(key: _syncKey, value: '$value');
     _syncEnabled = value;
     notifyListeners();
@@ -552,9 +625,13 @@ class TraktService extends ChangeNotifier {
 
   Future<void> setPlaybackSyncEnabled(bool value) async {
     await load();
-    if (value && !connected) throw StateError('请先连接 Trakt');
+    if (value && !connected) throw StateError('请先连接 $displayName');
     await coveSecureStorage.write(key: _playbackSyncKey, value: '$value');
     _playbackSyncEnabled = value;
+    if (!value) {
+      await _playbackOperation.catchError((Object _) {});
+      await _paused.clear();
+    }
     notifyListeners();
   }
 
@@ -598,7 +675,7 @@ class TraktService extends ChangeNotifier {
     if (movieIds.isEmpty &&
         episodeIds.isEmpty &&
         (showIds.isEmpty || season == null || episode == null)) {
-      throw ArgumentError('Trakt 播放进度缺少媒体匹配信息');
+      throw ArgumentError('$displayName 播放进度缺少媒体匹配信息');
     }
     final isMovie = movieIds.isNotEmpty;
     final body = <String, Object?>{
@@ -613,10 +690,38 @@ class TraktService extends ChangeNotifier {
       'progress': progress.clamp(0.0, 100.0),
     };
     final action = stop ? 'stop' : (playing ? 'start' : 'pause');
-    _playbackOperation = _playbackOperation
-        .catchError((Object _) {})
-        .then((_) => _sendPlaybackScrobble(action, body));
+    final revision = accountRevision;
+    final media = Map<String, Object?>.of(body)..remove('progress');
+    _playbackOperation = _playbackOperation.catchError((Object _) {}).then((
+      _,
+    ) async {
+      if (revision != accountRevision || !playbackSyncEnabled) return;
+      await _paused.send(
+        media,
+        action,
+        progress,
+        () => _sendPlaybackScrobble(action, body),
+      );
+      if (pendingCount == 0) syncError = null;
+      notifyListeners();
+    });
     await _playbackOperation;
+  }
+
+  bool _duplicateStop(http.Response response) {
+    if (!isDuckLog || response.statusCode != 409) return false;
+    final body = jsonDecode(response.body);
+    if (body is! Map) return false;
+    final watched = DateTime.tryParse(body['watched_at']?.toString() ?? '');
+    final expires = DateTime.tryParse(body['expires_at']?.toString() ?? '');
+    return watched != null && expires != null && expires.isAfter(watched);
+  }
+
+  void _invalidateWatchedData() {
+    _calendarCache.clear();
+    _trackedShowsCache = null;
+    _progressBatchCache = null;
+    _progressCache.clear();
   }
 
   Future<void> _sendPlaybackScrobble(
@@ -624,19 +729,24 @@ class TraktService extends ChangeNotifier {
     Map<String, Object?> body,
   ) async {
     if (!_playbackSyncEnabled || !connected) return;
-    final response = await _client
-        .post(
-          Uri.parse('$_apiBase/scrobble/$action'),
-          headers: _headers(token: await _accessToken()),
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 15));
+    final response = await _authorizedRequest(
+      Uri.parse('$_apiBase/scrobble/$action'),
+      body: jsonEncode(body),
+    );
+    if (action == 'stop' && _duplicateStop(response)) {
+      _invalidateWatchedData();
+      return;
+    }
     _check(response);
     final result = jsonDecode(response.body) as Map<String, dynamic>;
-    if (result['action'] != action && result['action'] != 'scrobble') {
-      throw StateError('Trakt 未接受播放进度');
+    if (result['action'] == 'scrobble') _invalidateWatchedData();
+    final pausedOnStop = action == 'stop' && result['action'] == 'pause';
+    if (!pausedOnStop &&
+        result['action'] != action &&
+        result['action'] != 'scrobble') {
+      throw StateError('$displayName 未接受播放进度');
     }
-    if (syncError != null) {
+    if (syncError != null && _pending.isEmpty && _paused.length <= 1) {
       syncError = null;
       notifyListeners();
     }
@@ -651,20 +761,25 @@ class TraktService extends ChangeNotifier {
 
   Future<void> disconnect() async {
     await load();
-    await _historyOperation.catchError((Object _) {});
-    await _playbackOperation.catchError((Object _) {});
-    await _refreshing;
+    await Future.wait([
+      _historyOperation.catchError((Object _) {}),
+      _playbackOperation.catchError((Object _) {}),
+      if (_refreshing != null) _refreshing!.catchError((Object _) {}),
+    ]);
     await Future.wait([
       coveSecureStorage.delete(key: _accountKey),
       coveSecureStorage.delete(key: _syncKey),
       coveSecureStorage.delete(key: _playbackSyncKey),
       coveSecureStorage.delete(key: _pendingKey),
+      _paused.clear(),
     ]);
+    _accountRevision++;
     _account = null;
     _syncEnabled = false;
     _playbackSyncEnabled = false;
     _pending = [];
     _calendarCache.clear();
+    _progressRequests.clear();
     _progressCache.clear();
     _progressBatchCache = null;
     _trackedShowsCache = null;
@@ -675,7 +790,7 @@ class TraktService extends ChangeNotifier {
   Map<String, String> _headers({String? token}) => {
     'Content-Type': 'application/json',
     'trakt-api-version': '2',
-    'trakt-api-key': config.traktClientId,
+    'trakt-api-key': _clientId,
     if (token != null) 'Authorization': 'Bearer $token',
   };
 
@@ -689,9 +804,9 @@ class TraktService extends ChangeNotifier {
 
   Future<TraktDeviceCode> requestDeviceCode() async {
     await load();
-    if (!config.hasTraktCredentials) throw StateError('当前构建未配置 Trakt 授权');
+    if (!hasCredentials) throw StateError('当前构建未配置 $displayName 授权');
     final response = await _postOAuth('/oauth/device/code', {
-      'client_id': config.traktClientId,
+      'client_id': _clientId,
     });
     _check(response);
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -708,8 +823,8 @@ class TraktService extends ChangeNotifier {
   Future<bool> pollDeviceCode(String code) async {
     final response = await _postOAuth('/oauth/device/token', {
       'code': code,
-      'client_id': config.traktClientId,
-      'client_secret': config.traktClientSecret,
+      'client_id': _clientId,
+      if (_clientSecret.isNotEmpty) 'client_secret': _clientSecret,
     });
     if (response.statusCode == 400) return false;
     _check(response);
@@ -717,7 +832,11 @@ class TraktService extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _saveAccount(Map<String, dynamic> token) async {
+  Future<void> _saveAccount(
+    Map<String, dynamic> token, {
+    bool refreshing = false,
+  }) async {
+    if (!refreshing && connected) await disconnect();
     final expiry = DateTime.fromMillisecondsSinceEpoch(
       ((token['created_at'] as int? ??
                   DateTime.now().millisecondsSinceEpoch ~/ 1000) +
@@ -730,14 +849,17 @@ class TraktService extends ChangeNotifier {
       'expires_at': expiry.toIso8601String(),
     };
     await coveSecureStorage.write(key: _accountKey, value: jsonEncode(account));
-    if (_account == null) _trackedShowsCache = null;
+    if (_account == null) {
+      _accountRevision++;
+      _trackedShowsCache = null;
+    }
     _account = account;
     notifyListeners();
   }
 
   Future<String> _accessToken({bool forceRefresh = false}) async {
     await load();
-    if (_account == null) throw StateError('请先连接 Trakt');
+    if (_account == null) throw StateError('请先连接 $displayName');
     final expiry = DateTime.parse(_account!['expires_at'] as String);
     if (!forceRefresh &&
         DateTime.now().isBefore(expiry.subtract(const Duration(minutes: 2)))) {
@@ -755,13 +877,16 @@ class TraktService extends ChangeNotifier {
       try {
         final response = await _postOAuth('/oauth/token', {
           'refresh_token': _account!['refresh_token'],
-          'client_id': config.traktClientId,
-          'client_secret': config.traktClientSecret,
-          'redirect_uri': traktRedirectUri,
+          'client_id': _clientId,
+          if (_clientSecret.isNotEmpty) 'client_secret': _clientSecret,
+          'redirect_uri': options.redirectUri,
           'grant_type': 'refresh_token',
         });
         _check(response);
-        await _saveAccount(jsonDecode(response.body) as Map<String, dynamic>);
+        await _saveAccount(
+          jsonDecode(response.body) as Map<String, dynamic>,
+          refreshing: true,
+        );
         return;
       } on TraktRequestException catch (error) {
         lastError = error;
@@ -799,15 +924,15 @@ class TraktService extends ChangeNotifier {
     required String codeVerifier,
   }) async {
     await load();
-    if (!config.hasTraktCredentials) {
-      throw StateError('当前构建未配置 Trakt 授权');
+    if (!hasCredentials) {
+      throw StateError('当前构建未配置 $displayName 授权');
     }
     final response = await _postOAuth('/oauth/token', {
       'code': code,
       'code_verifier': codeVerifier,
-      'client_id': config.traktClientId,
-      'client_secret': config.traktClientSecret,
-      'redirect_uri': traktRedirectUri,
+      'client_id': _clientId,
+      if (_clientSecret.isNotEmpty) 'client_secret': _clientSecret,
+      'redirect_uri': options.redirectUri,
       'grant_type': 'authorization_code',
     });
     _check(response);
@@ -820,8 +945,8 @@ class TraktService extends ChangeNotifier {
     int days = 7,
     bool forceRefresh = false,
   }) async {
-    if (config.traktClientId.isEmpty) {
-      throw StateError('当前构建未配置 Trakt 客户端');
+    if (_clientId.isEmpty) {
+      throw StateError('当前构建未配置 $displayName 客户端');
     }
     final requestedDays = days.clamp(1, 33);
     final date =
@@ -837,7 +962,7 @@ class TraktService extends ChangeNotifier {
       '$_apiBase/calendars/${mine ? 'my' : 'all'}/shows/$date/$requestedDays',
     ).replace(queryParameters: const {'extended': 'full'});
     final response = mine
-        ? await _authorizedGet(uri, timeout: const Duration(seconds: 20))
+        ? await _authorizedRequest(uri, timeout: const Duration(seconds: 20))
         : await _client
               .get(uri, headers: _headers())
               .timeout(const Duration(seconds: 20));
@@ -858,7 +983,7 @@ class TraktService extends ChangeNotifier {
     bool forceRefresh = false,
   }) async {
     await load();
-    if (!connected) throw StateError('请先连接 Trakt');
+    if (!connected) throw StateError('请先连接 $displayName');
     final cached = _trackedShowsCache;
     if (!forceRefresh &&
         cached != null &&
@@ -915,7 +1040,7 @@ class TraktService extends ChangeNotifier {
           },
         );
         final response = authorized
-            ? await _authorizedGet(uri)
+            ? await _authorizedRequest(uri)
             : await _client
                   .get(uri, headers: _headers())
                   .timeout(const Duration(seconds: 15));
@@ -960,7 +1085,7 @@ class TraktService extends ChangeNotifier {
     bool forceRefresh = false,
   }) async {
     await load();
-    if (!connected) throw StateError('请先连接 Trakt');
+    if (!connected) throw StateError('请先连接 $displayName');
     return _batchProgress(forceRefresh: forceRefresh);
   }
 
@@ -969,6 +1094,7 @@ class TraktService extends ChangeNotifier {
     required String language,
     required String country,
   }) async {
+    if (isDuckLog) return null;
     final cacheKey = '$showTraktId:$language:$country';
     if (_translationCache.containsKey(cacheKey)) {
       return _translationCache[cacheKey];
@@ -1099,12 +1225,14 @@ class TraktService extends ChangeNotifier {
         DateTime.now().difference(cached.createdAt) < _dataCacheDuration) {
       return cached.value;
     }
+    final revision = accountRevision;
     final existing = _progressRequests[showTraktId];
     if (existing != null && !forceRefresh) return existing;
     final request = _loadShowProgress(showTraktId);
     _progressRequests[showTraktId] = request;
     try {
       final progress = await request;
+      if (revision != accountRevision) throw StateError('$displayName 账号已变更');
       if (requireEpisodes && progress.watchedEpisodes == null) {
         throw const FormatException('Trakt 未返回分集观看状态');
       }
@@ -1129,7 +1257,7 @@ class TraktService extends ChangeNotifier {
             'extended': 'full',
           },
         );
-    final response = await _authorizedGet(uri);
+    final response = await _authorizedRequest(uri);
     _check(response);
     return TraktShowProgress.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -1145,9 +1273,12 @@ class TraktService extends ChangeNotifier {
         DateTime.now().difference(cached.createdAt) < _dataCacheDuration) {
       return cached.value;
     }
-    final uri = Uri.parse('$_apiBase/sync/progress/watched')
-        .replace(queryParameters: const {'extended': 'full'});
-    final response = await _authorizedGet(uri);
+    final uri = Uri.parse(
+      isDuckLog
+          ? '$_apiBase/sync/watched/shows'
+          : '$_apiBase/sync/progress/watched',
+    ).replace(queryParameters: const {'extended': 'full'});
+    final response = await _authorizedRequest(uri);
     _check(response);
     final decoded = jsonDecode(response.body);
     if (decoded is! List) {
@@ -1160,8 +1291,29 @@ class TraktService extends ChangeNotifier {
       final show = json['show'];
       final ids = show is Map ? show['ids'] : null;
       final traktId = ids is Map ? (ids['trakt'] as num?)?.toInt() : null;
+      if (traktId == null) continue;
+      if (isDuckLog) {
+        final seasons = json['seasons'];
+        if (seasons is! List) throw const FormatException('DuckLog 未返回分集观看状态');
+        final watched = <String>{};
+        for (final season in seasons) {
+          final number = season['number'] as int;
+          for (final episode in season['episodes'] as List) {
+            if (episode['plays'] == 0) continue;
+            watched.add('$number:${episode['number'] as int}');
+          }
+        }
+        progress[traktId] = TraktShowProgress(
+          completed: watched.length,
+          aired: 0,
+          lastEpisode: null,
+          nextEpisode: null,
+          watchedEpisodes: watched,
+        );
+        continue;
+      }
       final data = json['progress'];
-      if (traktId == null || data is! Map) continue;
+      if (data is! Map) continue;
       final item = TraktShowProgress.fromJson(Map<String, dynamic>.from(data));
       progress[traktId] = item;
       _progressCache[traktId] = _TimedProgressValue(item, DateTime.now());
@@ -1171,14 +1323,121 @@ class TraktService extends ChangeNotifier {
     return result;
   }
 
-  Future<http.Response> _authorizedGet(
+  final _activityRequests = <String, Future<List<Map<String, dynamic>>>>{};
+
+  Future<List<Map<String, dynamic>>> activity(String feed) async {
+    await load();
+    if (!connected) throw StateError('请先连接 $displayName');
+    final revision = _accountRevision;
+    final key = '$revision/$feed';
+    final inFlight = _activityRequests[key];
+    if (inFlight != null) return inFlight;
+    final request = _readActivity(feed, revision);
+    _activityRequests[key] = request;
+    try {
+      return await request;
+    } finally {
+      _activityRequests.remove(key);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _readActivity(
+    String feed,
+    int revision,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    for (var page = 1; ; page++) {
+      final uri = Uri.parse('$_apiBase/sync/$feed').replace(
+        queryParameters: {
+          'page': '$page',
+          'limit': feed == 'playback' ? '20' : '100',
+        },
+      );
+      final response = await _authorizedRequest(uri);
+      if (revision != _accountRevision) throw StateError('$displayName 账号已变更');
+      _check(response);
+      rows.addAll(
+        (jsonDecode(response.body) as List).cast<Map<String, dynamic>>(),
+      );
+      final pages = int.parse(
+        response.headers['x-pagination-page-count'] ?? '1',
+      );
+      if (feed != 'favorites' || page >= pages) break;
+    }
+    return rows;
+  }
+
+  Future<DateTime?> lastWatched(
+    String type,
+    MapEntry<String, String> provider, {
+    int? season,
+    int? episode,
+  }) async {
+    await load();
+    final revision = accountRevision;
+    final kind = type == 'Movie'
+        ? 'movie'
+        : type == 'Series'
+        ? 'show'
+        : 'episode';
+    int? id;
+    if (isDuckLog && provider.key == 'tmdb') {
+      id = int.tryParse(provider.value);
+    } else if (!isDuckLog || kind != 'episode') {
+      final lookup = Uri.parse(
+        '$_apiBase/search/${provider.key}/${Uri.encodeComponent(provider.value)}',
+      ).replace(queryParameters: {'type': kind});
+      final response = await _authorizedRequest(lookup);
+      _check(response);
+      final matches = (jsonDecode(response.body) as List)
+          .whereType<Map>()
+          .where(
+            (row) =>
+                row[kind]?['ids']?[provider.key]?.toString() == provider.value,
+          );
+      if (matches.length == 1) {
+        id = matches.single[kind]['ids']['trakt'] as int?;
+      }
+    }
+    if (id == null) throw StateError('$displayName 无法唯一匹配此条目');
+    final filterEpisode = kind == 'show' && season != null && episode != null;
+    final history = await _authorizedRequest(
+      Uri.parse(
+        '$_apiBase/sync/history/${kind}s/$id?limit=${filterEpisode ? 100 : 1}',
+      ),
+    );
+    _check(history);
+    if (revision != accountRevision) throw StateError('$displayName 账号已变更');
+    final rows = jsonDecode(history.body) as List;
+    for (final row in rows) {
+      if (filterEpisode &&
+          (row['episode']?['season'] != season ||
+              row['episode']?['number'] != episode)) {
+        continue;
+      }
+      return DateTime.parse(row['watched_at'] as String);
+    }
+    return null;
+  }
+
+  Future<http.Response> _authorizedRequest(
     Uri uri, {
+    String? body,
     Duration timeout = const Duration(seconds: 15),
   }) async {
+    final revision = _accountRevision;
+    Future<http.Response> send(String token) {
+      if (revision != _accountRevision) throw StateError('$displayName 账号已变更');
+      final headers = _headers(token: token);
+      return (body == null
+              ? _client.get(uri, headers: headers)
+              : _client.post(uri, headers: headers, body: body))
+          .timeout(timeout);
+    }
+
     var token = await _accessToken();
-    var response = await _client
-        .get(uri, headers: _headers(token: token))
-        .timeout(timeout);
+    final response = await send(token);
+    if (revision != _accountRevision) throw StateError('$displayName 账号已变更');
     if (response.statusCode != 401) return response;
 
     // A concurrent request may already have refreshed the single-use token.
@@ -1189,39 +1448,47 @@ class TraktService extends ChangeNotifier {
     } else {
       token = current;
     }
-    response = await _client
-        .get(uri, headers: _headers(token: token))
-        .timeout(timeout);
-    return response;
+    final retry = await send(token);
+    if (revision != _accountRevision) throw StateError('$displayName 账号已变更');
+    return retry;
   }
 
   Future<void> recordWatched({
-    required int showTmdbId,
+    int? movieTmdbId,
+    int? showTmdbId,
     int? episodeTmdbId,
-    required int season,
-    required int episode,
+    int? season,
+    int? episode,
     required String title,
   }) async {
+    final revision = accountRevision;
     await load();
-    if (!_syncEnabled || !connected) return;
+    if (!_syncEnabled || !connected || revision != accountRevision) return;
     final entry = <String, dynamic>{
-      'tmdb': showTmdbId,
-      'episode_tmdb': episodeTmdbId,
-      'season': season,
-      'episode': episode,
+      if (movieTmdbId != null)
+        'movie_tmdb': movieTmdbId
+      else if (episodeTmdbId != null)
+        'episode_tmdb': episodeTmdbId
+      else ...{
+        'tmdb': showTmdbId,
+        'episode_tmdb': null,
+        'season': season,
+        'episode': episode,
+      },
       'title': title,
     };
-    // 同一播放会话的完成事件可能来自多个内核回调；待处理队列同时承担去重。
+    if (!_validPendingMedia(entry)) throw StateError('缺少同步观看历史所需的媒体 ID 或季集号');
     _historyOperation = _historyOperation.catchError((Object _) {}).then((
       _,
     ) async {
-      if (!_syncEnabled || !connected) return;
-      if (_pending.any(
-        (item) =>
-            item['tmdb'] == showTmdbId &&
+      if (!_syncEnabled || !connected || revision != accountRevision) return;
+      if (_pending.any((item) {
+        if (movieTmdbId != null) return item['movie_tmdb'] == movieTmdbId;
+        if (episodeTmdbId != null) return item['episode_tmdb'] == episodeTmdbId;
+        return item['tmdb'] == showTmdbId &&
             item['season'] == season &&
-            item['episode'] == episode,
-      )) {
+            item['episode'] == episode;
+      })) {
         return;
       }
       _pending.add(entry);
@@ -1231,12 +1498,93 @@ class TraktService extends ChangeNotifier {
     await _historyOperation;
   }
 
-  Future<void> retryPending() async {
+  Future<void> _retryPlayback(int revision) async {
+    if (!playbackSyncEnabled ||
+        revision != accountRevision ||
+        _paused.length == 0) {
+      return;
+    }
+    final remote = await activity('playback');
+    for (final entry in _paused.entries) {
+      if (!playbackSyncEnabled || revision != accountRevision) return;
+      try {
+        final row = entry.value as Map;
+        final media = Map<String, Object?>.from(row['media'] as Map);
+        final kind = media.containsKey('movie')
+            ? 'movie'
+            : media.containsKey('show')
+            ? 'show'
+            : 'episode';
+        final ids = (media[kind] as Map)['ids'] as Map;
+        final at = DateTime.parse(row['at'] as String);
+        final provider = ids.containsKey('tmdb')
+            ? 'tmdb'
+            : ids.keys.first as String;
+        final watched = await lastWatched(
+          kind == 'movie'
+              ? 'Movie'
+              : kind == 'show'
+              ? 'Series'
+              : 'Episode',
+          MapEntry(provider, ids[provider].toString()),
+          season: (media['episode'] as Map?)?['season'] as int?,
+          episode: (media['episode'] as Map?)?['number'] as int?,
+        );
+        final stale =
+            (watched != null && !watched.isBefore(at)) ||
+            remote.any((other) {
+              final values = other[kind]?['ids'];
+              if (values is! Map ||
+                  !ids.keys.any((key) => values[key] == ids[key])) {
+                return false;
+              }
+              if (kind == 'show' &&
+                  (other['episode']?['season'] !=
+                          (media['episode'] as Map)['season'] ||
+                      other['episode']?['number'] !=
+                          (media['episode'] as Map)['number'])) {
+                return false;
+              }
+              final paused = DateTime.tryParse(
+                other['paused_at']?.toString() ?? '',
+              );
+              return paused == null || !paused.isBefore(at);
+            });
+        if (revision != accountRevision || !playbackSyncEnabled) return;
+        if (!stale) {
+          await _sendPlaybackScrobble(row['action'] as String, {
+            ...media,
+            'progress': row['progress'],
+          });
+        }
+        await _paused.update(entry.key, null);
+        notifyListeners();
+      } on Object catch (error) {
+        if (revision != accountRevision) return;
+        reportSyncError(error);
+        if (error is! StateError) return;
+      }
+    }
+  }
+
+  Future<void>? _retry;
+
+  Future<void> retryPending() =>
+      _retry ??= _retryPending().whenComplete(() { _retry = null; });
+
+  Future<void> _retryPending() async {
     await load();
+    final revision = accountRevision;
+    _playbackOperation = _playbackOperation
+        .catchError((Object _) {})
+        .then((_) => _retryPlayback(revision))
+        .catchError((Object error) {
+          if (revision == accountRevision) reportSyncError(error);
+        });
     _historyOperation = _historyOperation
         .catchError((Object _) {})
         .then((_) => _flushPending());
-    await _historyOperation;
+    await Future.wait([_historyOperation, _playbackOperation]);
   }
 
   Future<void> _persistPending() async {
@@ -1253,55 +1601,55 @@ class TraktService extends ChangeNotifier {
       await _playbackOperation.catchError((Object _) {});
       while (_pending.isNotEmpty) {
         final entry = _pending.first;
+        final movieId = entry['movie_tmdb'] as int?;
         final episodeId = entry['episode_tmdb'] as int?;
-        final response = await _client
-            .post(
-              Uri.parse(
-                episodeId == null
-                    ? '$_apiBase/sync/history'
-                    : '$_apiBase/scrobble/stop',
-              ),
-              headers: _headers(token: await _accessToken()),
-              body: jsonEncode(
-                episodeId == null
-                    ? {
-                        'shows': [
+        final directId = movieId ?? episodeId;
+        final response = await _authorizedRequest(
+          Uri.parse(
+            directId == null
+                ? '$_apiBase/sync/history'
+                : '$_apiBase/scrobble/stop',
+          ),
+          body: jsonEncode(
+            directId == null
+                ? {
+                    'shows': [
+                      {
+                        'ids': {'tmdb': entry['tmdb']},
+                        'seasons': [
                           {
-                            'ids': {'tmdb': entry['tmdb']},
-                            'seasons': [
-                              {
-                                'number': entry['season'],
-                                'episodes': [
-                                  {'number': entry['episode']},
-                                ],
-                              },
+                            'number': entry['season'],
+                            'episodes': [
+                              {'number': entry['episode']},
                             ],
                           },
                         ],
-                      }
-                    : {
-                        'episode': {
-                          'ids': {'tmdb': episodeId},
-                        },
-                        'progress': 100,
                       },
-              ),
-            )
-            .timeout(const Duration(seconds: 15));
-        _check(response);
+                    ],
+                  }
+                : {
+                    (movieId != null ? 'movie' : 'episode'): {
+                      'ids': {'tmdb': directId},
+                    },
+                    'progress': 100,
+                  },
+          ),
+        );
+        final duplicate = directId != null && _duplicateStop(response);
+        if (!duplicate) _check(response);
         final result = jsonDecode(response.body) as Map<String, dynamic>;
-        final recorded = episodeId == null
-            ? ((result['added'] as Map<String, dynamic>)['episodes'] as int? ??
-                      0) >
-                  0
-            : result['action'] == 'scrobble';
+        final recorded = directId == null
+            ? ((result['added'] as Map)['episodes'] as int? ?? 0) > 0
+            : duplicate || result['action'] == 'scrobble';
         if (!recorded) {
-          throw StateError('Trakt 未匹配到 ${entry['title']} 的剧集');
+          throw StateError('$displayName 未匹配到 ${entry['title']}');
         }
+        _invalidateWatchedData();
         _pending.removeAt(0);
         await _persistPending();
       }
-      syncError = null;
+      if (_paused.length == 0) syncError = null;
+      notifyListeners();
     } on Object catch (error) {
       syncError = error.toString();
       notifyListeners();
@@ -1331,7 +1679,7 @@ class TraktService extends ChangeNotifier {
       }
       throw TraktRequestException(
         response.statusCode,
-        'Trakt 请求失败 (HTTP ${response.statusCode})${detail == null ? '' : ': $detail'}',
+        '$displayName 请求失败 (HTTP ${response.statusCode})${detail == null ? '' : ': $detail'}',
         errorCode: errorCode,
         retryAfter: retryAfter,
       );

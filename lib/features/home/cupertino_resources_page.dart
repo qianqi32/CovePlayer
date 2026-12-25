@@ -159,7 +159,10 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   String? _selectedFolderKey;
   String? _quickFolderKey;
   final _searchController = TextEditingController();
-  late bool _searchVisible;
+  bool? _padSearchVisible;
+  bool get _searchVisible => CoveCupertinoLayout.isAndroidPad(context)
+      ? _padSearchVisible ?? false : _phoneSearchVisible;
+  late bool _phoneSearchVisible;
   final _serverSummaries = <String, _ResourceServerSummary>{};
   List<String>? _dragServerOrder;
   String? _draggingServerId;
@@ -174,7 +177,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     _layout = widget.preferences.serverListLayout == ServerListLayout.list
         ? _ResourceLayout.list
         : _ResourceLayout.grid;
-    _searchVisible = widget.preferences.showResourceSearch;
+    _phoneSearchVisible = widget.preferences.showResourceSearch;
     _loadSupplementarySources();
   }
 
@@ -527,10 +530,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   Future<void> _toggleResourceSearch() async {
     final visible = !_searchVisible;
     setState(() {
-      _searchVisible = visible;
+      if (CoveCupertinoLayout.isAndroidPad(context)) {
+        _padSearchVisible = visible;
+      } else {
+        _phoneSearchVisible = visible;
+      }
       if (!visible) _searchController.clear();
     });
-    await widget.preferences.setShowResourceSearch(visible);
+    if (!CoveCupertinoLayout.isAndroidPad(context)) await widget.preferences.setShowResourceSearch(visible);
   }
 
   Widget _resourceMenuSurface(
@@ -1553,17 +1560,20 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                   child: SafeArea(
                     bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: CoveCupertinoTokens.pageHorizontalInset,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: CoveCupertinoLayout.pageHorizontalInset(context),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 6),
+                          SizedBox(height: CoveCupertinoLayout.isAndroidPad(context) ? 10 : 6),
                           Row(
                             children: [
                               Expanded(
-                                child: _layout == _ResourceLayout.folder &&
+                                child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
+                                      ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
+                                  child: _layout == _ResourceLayout.folder &&
                                         _selectedFolderKey != null
                                     ? _folderBreadcrumbHeader(context)
                                     : Text(
@@ -1574,7 +1584,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                                           context,
                                         ),
                                       ),
-                              ),
+                              ))),
                               const SizedBox(width: 10),
                               if (CoveCupertinoLayout.usesAndroidStyle(context))
                                 _resourceToolbar(context)
@@ -1606,7 +1616,9 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                           ),
                           if (_searchVisible) ...[
                             const SizedBox(height: 12),
-                            CupertinoSearchTextField(
+                            Align(child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 520 : double.infinity),
+                              child: CupertinoSearchTextField(
                               controller: _searchController,
                               placeholder: '搜索资源',
                               onChanged: (_) => setState(() {}),
@@ -1614,7 +1626,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                                 _searchController.clear();
                                 setState(() {});
                               },
-                            ),
+                            ))),
                           ],
                           if (!widget.preferences.hideResourceFolderFilter &&
                               _layout != _ResourceLayout.folder &&
@@ -1630,10 +1642,10 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.pageHorizontalInset,
+                    CoveCupertinoLayout.pageHorizontalInset(context),
                     0,
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    CoveCupertinoTokens.rootNavigationClearance +
+                    CoveCupertinoLayout.pageHorizontalInset(context),
+                    CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : CoveCupertinoTokens.rootNavigationClearance +
                         MediaQuery.paddingOf(context).bottom,
                   ),
                   sliver: _hasSources
@@ -2013,20 +2025,25 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
 
   Widget _buildResourcesSliver(BuildContext context, double width) {
     final scale = _resourceTextScale(context);
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
+    final crossSpacing = pad ? 16.0 : _resourceServerGridCrossSpacing;
+    final mainSpacing = pad ? 16.0 : _resourceServerGridMainSpacing;
     final minCardWidth = 150 * scale;
     final maxReadableColumns = math.max(
       1,
-      ((width + _resourceServerGridCrossSpacing) /
-              (minCardWidth + _resourceServerGridCrossSpacing))
+      ((width + crossSpacing) /
+              (minCardWidth + crossSpacing))
           .floor(),
     );
     final preferredColumns = math.max(
-      width >= minCardWidth * 2 + _resourceServerGridCrossSpacing ? 2 : 1,
-      ((width + _resourceServerGridCrossSpacing) /
-              (200 * scale + _resourceServerGridCrossSpacing))
+      width >= minCardWidth * 2 + crossSpacing ? 2 : 1,
+      ((width + crossSpacing) /
+              (200 * scale + crossSpacing))
           .floor(),
     );
-    final columns = math.min(preferredColumns, maxReadableColumns).clamp(1, 8);
+    final columns = pad
+        ? math.min(maxReadableColumns, ((width + crossSpacing) / 284).round().clamp(2, 4))
+        : math.min(preferredColumns, maxReadableColumns).clamp(1, 8);
 
     if (_layout == _ResourceLayout.folder && _selectedFolderKey == null) {
       final folders = _folderEntries();
@@ -2034,8 +2051,8 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
         itemCount: folders.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          mainAxisSpacing: _resourceServerGridMainSpacing,
-          crossAxisSpacing: _resourceServerGridCrossSpacing,
+          mainAxisSpacing: mainSpacing,
+          crossAxisSpacing: crossSpacing,
           mainAxisExtent: 122.0 * scale,
         ),
         itemBuilder: (context, index) => _FolderGroupCard(
@@ -2052,7 +2069,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     final hasLocal = _localSourceVisible;
     final fileCount = remoteConnections.length + (hasLocal ? 1 : 0);
     final gridHeight = 106.0 * scale;
-    final gridStep = gridHeight + _resourceServerGridMainSpacing;
+    final gridStep = gridHeight + mainSpacing;
     final positions = <Offset>[];
     var listTop = 0.0;
     for (var index = 0; index < servers.length; index++) {
@@ -2060,7 +2077,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
         !listMode
             ? Offset(
                 index % columns *
-                    ((width + _resourceServerGridCrossSpacing) / columns),
+                    ((width + crossSpacing) / columns),
                 index ~/ columns * gridStep,
               )
             : Offset(0, listTop),
@@ -2135,8 +2152,8 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
             findChildIndexCallback: serverIndex,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              mainAxisSpacing: _resourceServerGridMainSpacing,
-              crossAxisSpacing: _resourceServerGridCrossSpacing,
+              mainAxisSpacing: mainSpacing,
+              crossAxisSpacing: crossSpacing,
               mainAxisExtent: gridHeight,
             ),
             itemBuilder: (context, index) => index < servers.length

@@ -181,6 +181,9 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var activeSession: PlayerSession? = null
     private var sessionGeneration = 0L
     private var videoDecoderName: String? = null
+    private var inputBitrate: Long? = null
+    private var videoHardware: Boolean? = null
+    private var videoHardwareAvailable: Boolean? = null
     private var audioDecoderName: String? = null
     private var droppedVideoFrames = 0L
     private var subtitleTypeface: Typeface? = null
@@ -705,6 +708,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         retriedReclaimedDecoder = false
         initialTrackSelections.clear()
         videoDecoderName = null
+        inputBitrate = null
+        videoHardware = null
+        videoHardwareAvailable = null
         audioDecoderName = null
         droppedVideoFrames = 0L
         appContext = context.applicationContext
@@ -1086,6 +1092,16 @@ internal class Media3Player : EventChannel.StreamHandler {
                 )
             }
 
+            override fun onBandwidthEstimate(
+                eventTime: AnalyticsListener.EventTime,
+                totalLoadTimeMs: Int,
+                totalBytesLoaded: Long,
+                bitrateEstimate: Long,
+            ) {
+                if (!isCurrentSession(player, session)) return
+                inputBitrate = bitrateEstimate.takeIf { it > 0L && totalBytesLoaded > 0L }
+            }
+
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
                 decoderName: String,
@@ -1094,6 +1110,17 @@ internal class Media3Player : EventChannel.StreamHandler {
             ) {
                 if (!isCurrentSession(player, session)) return
                 videoDecoderName = decoderName
+                val mime = player.videoFormat?.sampleMimeType
+                val codecs = mime?.let {
+                    runCatching { MediaCodecSelector.DEFAULT.getDecoderInfos(it, false, false) }.getOrNull()
+                }
+                val selected = codecs?.firstOrNull { it.name == decoderName }
+                videoHardware = when {
+                    selected?.hardwareAccelerated == true -> true
+                    selected?.softwareOnly == true -> false
+                    else -> null
+                }
+                videoHardwareAvailable = codecs?.takeIf { it.isNotEmpty() }?.any { it.hardwareAccelerated }
                 emitPlaybackSnapshot(player, session)
             }
 
@@ -1916,6 +1943,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         snapshotTask = null
         retryAttempts = 0
         videoDecoderName = null
+        inputBitrate = null
+        videoHardware = null
+        videoHardwareAvailable = null
         audioDecoderName = null
         droppedVideoFrames = 0L
         val player = exoPlayer
@@ -2072,6 +2102,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0
         val videoFormat = player.videoFormat
         val audioFormat = player.audioFormat
+        val counters = player.videoDecoderCounters?.also { it.ensureUpdated() }
         emit(
             player,
             session,
@@ -2099,7 +2130,12 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoFrameRate" to videoFormat?.frameRate?.takeIf { it > 0f }?.toDouble(),
                 "videoDecoder" to videoDecoderName,
                 "audioDecoder" to audioDecoderName,
-                "droppedFrames" to droppedVideoFrames,
+                "inputBitrate" to inputBitrate,
+                "videoHardware" to videoHardware,
+                "videoHardwareAvailable" to videoHardwareAvailable,
+                "videoBitDepth" to videoFormat?.colorInfo?.lumaBitdepth?.takeIf { it > 0 },
+                "renderedFrames" to counters?.renderedOutputBufferCount,
+                "droppedFrames" to (counters?.droppedBufferCount?.toLong() ?: droppedVideoFrames),
                 "audioSampleRate" to audioFormat?.sampleRate?.takeIf { it > 0 },
                 "audioChannels" to audioFormat?.channelCount?.takeIf { it > 0 },
                 "audioBitrate" to audioFormat?.bitrate?.takeIf { it > 0 },

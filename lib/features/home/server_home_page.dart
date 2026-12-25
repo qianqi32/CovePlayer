@@ -30,6 +30,7 @@ import '../library/media_server_repository.dart';
 import '../library/media_swr_controller.dart';
 import '../library/search_page.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/server_configuration_page.dart';
 import '../servers/session_controller.dart';
@@ -256,7 +257,8 @@ class _ServerHomePageState extends State<ServerHomePage> {
       builder: (context, _) {
         final pages = [
           _ServerHomeContent(
-            key: ValueKey(_server.id),
+            key: ValueKey(('resume', _server.id, widget.preferences.resumeIdentity)),
+            preferences: widget.preferences,
             server: _server,
             onOpen: _open,
             onQuickPlay: (item) => _open(item, autoplay: true),
@@ -266,7 +268,8 @@ class _ServerHomePageState extends State<ServerHomePage> {
             carouselExclusionRules: widget.preferences.carouselExclusionRules,
           ),
           FavoritesPage(
-            key: ValueKey('favorites-${_server.id}'),
+            key: ValueKey(('favorites', _server.id, widget.preferences.favoritesIdentity)),
+            preferences: widget.preferences,
             server: _server,
           ),
           SearchPage(
@@ -759,6 +762,7 @@ class _ServerPickerAvatar extends StatelessWidget {
 class _ServerHomeContent extends StatefulWidget {
   const _ServerHomeContent({
     super.key,
+    required this.preferences,
     required this.server,
     required this.onOpen,
     this.onQuickPlay,
@@ -769,6 +773,7 @@ class _ServerHomeContent extends StatefulWidget {
   });
 
   final Server server;
+  final AppPreferences preferences;
   final ValueChanged<MediaItem> onOpen;
   final ValueChanged<MediaItem>? onQuickPlay;
   final ValueChanged<WatchingSection> onOpenWatching;
@@ -780,7 +785,8 @@ class _ServerHomeContent extends StatefulWidget {
 }
 
 class _ServerHomeContentState extends State<_ServerHomeContent> {
-  final _repository = MediaServerRepository();
+  late final StreamSubscription<MediaChange> _changes;
+  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
   late final MediaSwrController<List<MediaItem>> _resume;
   late final MediaSwrController<List<MediaItem>> _nextUp;
   late final MediaSwrController<List<MediaItem>> _latest;
@@ -807,6 +813,15 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
     _latest.load();
     if (widget.showFeaturedCarousel) _recommended.load();
     _collections.load();
+    _changes = MediaChange.events.listen((change) {
+      if (!change.matches(widget.server)) return;
+      if (change.libraryChanged) {
+        unawaited(_refreshAll());
+      } else {
+        unawaited(_resume.refresh());
+        unawaited(_nextUp.refresh());
+      }
+    });
   }
 
   @override
@@ -833,12 +848,14 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
         .whereType<Map<String, dynamic>>()
         .map(MediaItem.fromSnapshotJson)
         .toList(),
+    persist: resourceKey != 'home/resume' || widget.preferences.syncContinueSource == 'mediaServer',
     abortableFetch: (abortTrigger) =>
         fetch(widget.server, abortTrigger: abortTrigger),
   );
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     _repository.dispose();
     _resume.dispose();
     _nextUp.dispose();
@@ -849,6 +866,10 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
   }
 
   Future<void> _hideFromResume(MediaItem item) async {
+    if (item.externalProgress) {
+      showCoveFeedback(context, '请在所选同步服务中管理这条续播记录');
+      return;
+    }
     try {
       await _repository.hideFromResume(widget.server, item.id);
       await _resume.update(

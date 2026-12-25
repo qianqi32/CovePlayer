@@ -729,7 +729,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       if (target.liveStreamId.isNotEmpty) 'LiveStreamId': target.liveStreamId,
       'PositionTicks': position.inMicroseconds * 10,
       if (endpoint != '/Stopped') 'PlayMethod': target.playMethod,
-      if (endpoint.isEmpty) 'CanSeek': true,
+      if (endpoint.isEmpty) 'CanSeek': !target.isLive,
       if (endpoint == '/Progress') 'EventName': 'timeupdate',
       'AudioStreamIndex': ?audioStreamIndex,
       'SubtitleStreamIndex': ?subtitleStreamIndex,

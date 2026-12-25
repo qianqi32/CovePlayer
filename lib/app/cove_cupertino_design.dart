@@ -13,6 +13,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'cove_motion.dart';
 import 'cove_cupertino_scope.dart';
 import 'device_capabilities.dart';
+import 'device_layout.dart';
 import '../core/storage/app_preferences.dart';
 import '../ui/apple_material.dart';
 import '../ui/apple_theme.dart';
@@ -33,7 +34,36 @@ abstract final class CoveCupertinoLayout {
       defaultTargetPlatform == TargetPlatform.android;
 
   static bool isTablet(BuildContext context) =>
-      MediaQuery.sizeOf(context).shortestSide >= 600;
+      DeviceLayout.isTablet(context);
+
+  static bool isAndroidPad(BuildContext context) =>
+      usesAndroidStyle(context) && isTablet(context);
+
+  static bool isTabletLandscape(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return isTablet(context) && size.width > size.height && size.width >= 840;
+  }
+
+  static double pageHorizontalInset(BuildContext context) {
+    if (!isAndroidPad(context)) return CoveCupertinoTokens.pageHorizontalInset;
+    final size = MediaQuery.sizeOf(context);
+    return size.width >= 960 && size.width > size.height ? 24 : 20;
+  }
+
+  static double navigationWidth(BuildContext context) =>
+      (384 * MediaQuery.textScalerOf(context).scale(1)).clamp(384.0, 410.0);
+
+  static double headerSideWidth(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return topNavigation(context)
+        ? (width - navigationWidth(context)) / 2 - pageHorizontalInset(context) - 12
+        : width * .72;
+  }
+
+  static double bottomClearance(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).bottom +
+      (topNavigation(context) ? CoveCupertinoTokens.pageBottomInset
+          : CoveCupertinoTokens.rootNavigationClearance);
 
   static bool usesAndroidPhoneLayout(BuildContext context) =>
       usesAndroidStyle(context) && !isTablet(context);
@@ -45,6 +75,7 @@ abstract final class CoveCupertinoLayout {
         true) {
       return false;
     }
+    if (usesAndroidStyle(context)) return isTabletLandscape(context);
     return isTablet(context) && size.width >= 960 && size.width > size.height;
   }
 
@@ -57,6 +88,10 @@ abstract final class CoveCupertinoLayout {
         detail ? 360.0 : 340.0,
         detail ? 520.0 : 500.0,
       );
+    }
+    if (isAndroidPad(context) && size.width > size.height) {
+      return detail ? (size.height * .72).clamp(420.0, 620.0)
+          : (size.height * .68).clamp(440.0, 620.0);
     }
     return (size.height * (size.width > size.height ? .74 : .60)).clamp(
       400.0,
@@ -191,6 +226,14 @@ abstract final class CoveCupertinoColors {
       : CupertinoColors.secondaryLabel.resolveFrom(context);
 }
 
+/// 分栏设置由外层统一铺底，避免每个嵌入页面重复绘制独立的背景渐变。
+class CoveSettingsSplitSurface extends InheritedWidget {
+  const CoveSettingsSplitSurface({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(CoveSettingsSplitSurface oldWidget) => false;
+}
+
 class CoveCupertinoBackdrop extends StatelessWidget {
   const CoveCupertinoBackdrop({super.key, this.color, this.heroTint, this.image});
   final ImageProvider? image;
@@ -203,6 +246,10 @@ class CoveCupertinoBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = color ?? CoveCupertinoColors.background(context);
+    if (heroTint == null && image == null &&
+        context.dependOnInheritedWidgetOfExactType<CoveSettingsSplitSurface>() != null) {
+      return ColoredBox(color: background);
+    }
     final style = CoveCupertinoGeneralScope.maybeOf(context)
         ?.cupertinoBackgroundStyle;
     final artwork = CoveCupertinoGeneralScope.artworkOf(context);
@@ -431,6 +478,8 @@ class CoveCupertinoAnchoredMenuItem<T> {
     this.key,
     required this.value,
     required this.label,
+    this.detail,
+    this.labelLines = 1,
     this.icon,
     this.leading,
     this.selected,
@@ -445,6 +494,8 @@ class CoveCupertinoAnchoredMenuItem<T> {
   final Key? key;
   final T value;
   final String label;
+  final String? detail;
+  final int labelLines;
   final IconData? icon;
   final Widget? leading;
   final bool? selected;
@@ -1292,6 +1343,9 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
         collectPreferredWidth(items);
         preferredWidth = math.min(preferredWidth, 260);
       }
+      if (items.any((item) => item.detail != null || item.labelLines > 1)) {
+        preferredWidth = 320;
+      }
       final width = preferredWidth
           .clamp(0.0, safeWidth - horizontalMargin * 2)
           .toDouble();
@@ -1319,6 +1373,8 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
         return verticalInset * 2 +
             headerHeight +
             rowHeight * entries.length +
+            entries.where((item) => item.detail != null).length *
+                (textScaler.scale(12) * 3 + 3) +
             (androidStyle ? 17 : .5) *
                 entries.where((item) => item.separatorBefore).length;
       }
@@ -1869,19 +1925,36 @@ class _CoveCupertinoAnchoredMenuRow<T> extends StatelessWidget {
                 SizedBox(width: androidStyle ? 12 : 10),
               ],
               Expanded(
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: androidStyle
-                      ? CoveTextStyle.subheadline
-                            .of(context)
-                            .copyWith(color: color)
-                      : TextStyle(
-                          color: color,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.label,
+                      maxLines: item.labelLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: androidStyle
+                          ? CoveTextStyle.subheadline
+                                .of(context)
+                                .copyWith(color: color)
+                          : TextStyle(
+                              color: color,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                    ),
+                    if (item.detail case final detail?) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: CoveTextStyle.caption1.of(context).copyWith(
+                          color: CoveCupertinoColors.secondaryText(context),
                         ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (item.hasSubmenu) ...[

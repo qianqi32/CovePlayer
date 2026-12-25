@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'service_application_settings.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -16,7 +17,6 @@ import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
 import '../../core/trakt/trakt_service.dart';
 import 'cupertino_home_components.dart';
-import 'service_application_settings.dart';
 
 class TraktAccountPage extends StatefulWidget {
   const TraktAccountPage({super.key, required this.trakt});
@@ -32,6 +32,8 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   bool _busy = false;
   String? _error;
   int _pollGeneration = 0;
+
+  String get _name => widget.trakt.displayName;
 
   bool get _usesDeviceCode => kIsWeb;
 
@@ -96,7 +98,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
             setState(() => _device = null);
             showCoveFeedback(
               context,
-              'Trakt 已连接',
+              '$_name 已连接',
               severity: CoveFeedbackSeverity.success,
             );
           }
@@ -119,39 +121,47 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   Future<void> _connectWithBrowser() async {
     final codeVerifier = _randomUrlSafe(64);
     final state = _randomUrlSafe(32);
-    final authorizationUrl = Uri.https('auth.trakt.tv', '/oauth/authorize', {
+    final authorizationUrl = Uri.https(
+      widget.trakt.options.authBase
+          .replaceFirst('https://', '')
+          .replaceFirst(RegExp(r'/.*$'), ''),
+      '/oauth/authorize',
+      {
       'response_type': 'code',
-      'client_id': widget.trakt.config.traktClientId,
-      'redirect_uri': TraktService.traktRedirectUri,
+      'client_id': widget.trakt.clientId,
+      'redirect_uri': widget.trakt.options.redirectUri,
       'state': state,
       'scope': 'public offline_access',
       'prompt': 'login',
       'code_challenge': _codeChallenge(codeVerifier),
       'code_challenge_method': 'S256',
-    });
+      },
+    );
     final callback = await FlutterWebAuth2.authenticate(
       url: authorizationUrl.toString(),
-      callbackUrlScheme: TraktService.traktCallbackScheme,
+      callbackUrlScheme: widget.trakt.options.callbackScheme,
     );
     final callbackUri = Uri.parse(callback);
-    if (callbackUri.scheme != TraktService.traktCallbackScheme) {
-      throw StateError('Trakt 授权回调地址无效，请重试');
+    if (callbackUri.scheme != widget.trakt.options.callbackScheme ||
+        callbackUri.toString().split('?').first !=
+            widget.trakt.options.redirectUri) {
+      throw StateError('$_name 授权回调地址无效，请重试');
     }
     if (callbackUri.queryParameters['state'] != state) {
-      throw StateError('Trakt 授权状态校验失败，请重试');
+      throw StateError('$_name 授权状态校验失败，请重试');
     }
     final error = callbackUri.queryParameters['error'];
     if (error != null && error.isNotEmpty) {
       final description = callbackUri.queryParameters['error_description'];
       throw StateError(
         description == null || description.isEmpty
-            ? 'Trakt 授权失败：$error'
-            : 'Trakt 授权失败：$description',
+            ? '$_name 授权失败：$error'
+            : '$_name 授权失败：$description',
       );
     }
     final code = callbackUri.queryParameters['code'];
     if (code == null || code.isEmpty) {
-      throw StateError('Trakt 未返回授权码，请重试');
+      throw StateError('$_name 未返回授权码，请重试');
     }
     await widget.trakt.exchangeAuthorizationCode(
       code: code,
@@ -160,7 +170,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
     if (mounted) {
       showCoveFeedback(
         context,
-        'Trakt 已连接',
+        '$_name 已连接',
         severity: CoveFeedbackSeverity.success,
       );
     }
@@ -178,7 +188,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           .replaceAll('=', '');
 
   String get _authorizationTitle =>
-      _device != null || _busy ? '等待 Trakt 授权' : '连接到 Trakt';
+      _device != null || _busy ? '等待 $_name 授权' : '连接到 $_name';
 
   String get _authorizationDescription {
     final device = _device;
@@ -186,7 +196,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
       return '授权码 ${device.userCode}，点按可重新打开授权页';
     }
     if (_busy && !_usesDeviceCode) return '已打开浏览器，等待授权返回';
-    return _usesDeviceCode ? '打开 Trakt 授权页面' : '在浏览器中完成账户授权';
+    return _usesDeviceCode ? '打开 $_name 授权页面' : '在浏览器中完成账户授权';
   }
 
   Future<void> _launchAuthorization(TraktDeviceCode device) async {
@@ -194,7 +204,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
       Uri.parse(device.url),
       mode: LaunchMode.externalApplication,
     )) {
-      throw StateError('无法打开 Trakt 授权页面');
+      throw StateError('无法打开 $_name 授权页面');
     }
   }
 
@@ -209,18 +219,18 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   }
 
   Widget get _application => ServiceApplicationSettings(
-    name: 'Trakt',
+    name: _name,
     credentials: widget.trakt.credentials,
-    builtIn: widget.trakt.defaults.hasTraktCredentials,
+    builtIn: widget.trakt.isDuckLog ? widget.trakt.options.clientId.isNotEmpty : widget.trakt.defaults.hasTraktCredentials,
     busy: _busy,
-    requiresSecret: true,
-    redirect: TraktService.traktRedirectUri,
-    registration: 'https://trakt.tv/oauth/applications',
+    requiresSecret: !widget.trakt.isDuckLog,
+    redirect: widget.trakt.options.redirectUri,
+    registration: widget.trakt.isDuckLog ? null : 'https://trakt.tv/oauth/applications',
     change: (id, secret, active) async {
       if (widget.trakt.connected && (active || widget.trakt.credentials.active)) {
         final confirmed = await showCoveConfirmationDialog(
           context,
-          title: '更换 Trakt 应用？',
+          title: '更换 $_name 应用？',
           message: '更换后需要重新登录，待同步的已看记录会清除，关注的剧集保留。',
           confirmLabel: '继续',
           icon: Icons.swap_horiz,
@@ -248,7 +258,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   Future<void> _disconnect() async {
     final confirmed = await showCoveConfirmationDialog(
       context,
-      title: '注销 Trakt？',
+      title: '注销 $_name？',
       message: '本机令牌和待同步的已看记录将被清除；关注的剧集保留。',
       confirmLabel: '注销',
       icon: Icons.logout_outlined,
@@ -271,14 +281,27 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
 
   Widget _buildCupertino(BuildContext context) => CoveSettingsIconScope(
     child: CoveCupertinoPage(
-      title: 'Trakt 同步',
+      title: '$_name 同步',
       role: CoveCupertinoPageRole.standard,
       children: [_application, ..._cupertinoSections()],
     ),
   );
 
   List<Widget> _cupertinoSections() {
-    if (!widget.trakt.config.hasTraktCredentials) return const [];
+    if (!widget.trakt.hasCredentials) {
+      return [
+        const CoveCupertinoSectionTitle('账户'),
+        CoveCupertinoGroup(
+          children: [
+            CoveSettingsTile(
+              icon: CupertinoIcons.exclamationmark_circle,
+              title: '当前构建未配置 $_name',
+              description: '请在构建配置中填写 $_name 客户端信息',
+            ),
+          ],
+        ),
+      ];
+    }
     if (!widget.trakt.connected) {
       return [
         const CoveCupertinoSectionTitle('账户'),
@@ -306,7 +329,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           CoveSettingsSwitchTile(
             icon: CupertinoIcons.play_circle,
             title: '播放时同步进度',
-            description: '播放、暂停和离开时同步当前进度到 Trakt',
+            description: '播放、暂停和离开时同步当前进度到 $_name',
             value: widget.trakt.playbackSyncEnabled,
             enabled: !_busy,
             onChanged: (value) =>
@@ -314,8 +337,8 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           ),
           CoveSettingsSwitchTile(
             icon: CupertinoIcons.check_mark_circled,
-            title: '同步已看剧集',
-            description: '把此后完整播放的服务端剧集同步到 Trakt',
+            title: '同步已看电影和剧集',
+            description: '达到已观看阈值时将电影和单集同步到 $_name',
             value: widget.trakt.syncEnabled,
             enabled: !_busy,
             onChanged: (value) =>
@@ -335,7 +358,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
               icon: CupertinoIcons.refresh,
               title: '重试待同步记录',
               description:
-                  '${widget.trakt.pendingCount} 集待同步${widget.trakt.syncError == null ? '' : ' · ${widget.trakt.syncError}'}',
+                  '${widget.trakt.pendingCount} 条待同步${widget.trakt.syncError == null ? '' : ' · ${widget.trakt.syncError}'}',
               enabled: !_busy && widget.trakt.syncEnabled,
               onTap: () => _perform(widget.trakt.retryPending),
             ),
@@ -352,7 +375,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
         children: [
           CoveSettingsTile(
             icon: CupertinoIcons.square_arrow_right,
-            title: 'Trakt 授权',
+            title: '$_name 授权',
             description: '已授权，点按注销后可重新授权',
             enabled: !_busy,
             onTap: _disconnect,
@@ -377,7 +400,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   ];
 
   Widget _buildMaterial(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Trakt 同步')),
+    appBar: AppBar(title: Text('$_name 同步')),
     body: ListView(
       padding: const EdgeInsets.only(top: 16, bottom: 32),
       children: [_application, ..._materialSections()],
@@ -385,7 +408,20 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
   );
 
   List<Widget> _materialSections() {
-    if (!widget.trakt.config.hasTraktCredentials) return const [];
+    if (!widget.trakt.hasCredentials) {
+      return [
+        CoveSettingsSection(
+          title: '账户',
+          children: [
+            CoveSettingsTile(
+              icon: Icons.error_outline,
+              title: '当前构建未配置 $_name',
+              description: '请在构建配置中填写 $_name 客户端信息',
+            ),
+          ],
+        ),
+      ];
+    }
     if (!widget.trakt.connected) {
       return [
         CoveSettingsSection(
@@ -415,7 +451,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           CoveSettingsSwitchTile(
             icon: Icons.play_circle_outline,
             title: '播放时同步进度',
-            description: '播放、暂停和离开时同步当前进度到 Trakt',
+            description: '播放、暂停和离开时同步当前进度到 $_name',
             value: widget.trakt.playbackSyncEnabled,
             enabled: !_busy,
             onChanged: (value) =>
@@ -423,8 +459,8 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           ),
           CoveSettingsSwitchTile(
             icon: Icons.playlist_add_check_outlined,
-            title: '同步已看剧集',
-            description: '把此后完整播放的服务端剧集同步到 Trakt',
+            title: '同步已看电影和剧集',
+            description: '达到已观看阈值时将电影和单集同步到 $_name',
             value: widget.trakt.syncEnabled,
             enabled: !_busy,
             onChanged: (value) =>
@@ -444,7 +480,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
               icon: Icons.refresh_outlined,
               title: '重试待同步记录',
               description:
-                  '${widget.trakt.pendingCount} 集待同步${widget.trakt.syncError == null ? '' : ' · ${widget.trakt.syncError}'}',
+                  '${widget.trakt.pendingCount} 条待同步${widget.trakt.syncError == null ? '' : ' · ${widget.trakt.syncError}'}',
               enabled: !_busy && widget.trakt.syncEnabled,
               onTap: () => _perform(widget.trakt.retryPending),
             ),
@@ -461,7 +497,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
         children: [
           CoveSettingsTile(
             icon: Icons.logout_outlined,
-            title: 'Trakt 授权',
+            title: '$_name 授权',
             description: '已授权，点按注销后可重新授权',
             enabled: !_busy,
             onTap: _disconnect,

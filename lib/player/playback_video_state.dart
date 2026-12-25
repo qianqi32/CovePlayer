@@ -48,6 +48,12 @@ class PlaybackVideoSnapshot {
     this.videoWidth,
     this.videoHeight,
     this.videoFrameRate,
+    this.inputBitrate,
+    this.videoHardware,
+    this.videoBitDepth,
+    this.renderedFrames,
+    this.decoderDrops,
+    this.droppedFrames,
     this.videoDecoder,
     this.renderPath,
     this.dvProfile,
@@ -69,6 +75,12 @@ class PlaybackVideoSnapshot {
   final int? videoWidth;
   final int? videoHeight;
   final double? videoFrameRate;
+  final int? inputBitrate;
+  final bool? videoHardware;
+  final int? videoBitDepth;
+  final int? renderedFrames;
+  final int? decoderDrops;
+  final int? droppedFrames;
   final String? videoDecoder;
   final String? renderPath;
   final int? dvProfile;

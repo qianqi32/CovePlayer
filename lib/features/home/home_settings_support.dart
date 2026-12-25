@@ -1079,7 +1079,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'trakt-sync',
     destination: _SettingsDestination.sync,
     title: '同步',
-    keywords: ['sync', 'trakt', '同步', '已看', '账户'],
+    keywords: ['sync', 'trakt', 'ducklog', '同步', '已看', '账户'],
   ),
   _SettingsSearchEntry(
     id: 'diagnostics-center',

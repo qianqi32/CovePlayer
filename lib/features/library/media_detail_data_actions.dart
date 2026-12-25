@@ -401,29 +401,19 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
         item.id,
         itemCanDownload: item.canDownload,
       );
-      await OfflineDownloadManifestStore.shared.put(
-        OfflineDownloadManifestEntry(
+      final added = await OfflineDownloads.enqueueMedia(
+        server: _server,
+        entry: OfflineDownloadManifestEntry(
           downloadId: downloadId,
           serverId: _server.id,
           userId: _server.userId,
           item: item,
         ),
+        source: target.source,
+        headers: target.headers,
+        expectedBytes: target.contentLength,
       );
-      try {
-        await OfflineDownloads.enqueue(
-          id: downloadId,
-          source: target.source,
-          // DownloadManager uses the official original-file endpoint. Keep
-          // authentication in headers instead of adding a token to the URL.
-          headers: target.headers,
-          title: item.title,
-          expectedBytes: target.contentLength,
-        );
-      } on Object {
-        await OfflineDownloadManifestStore.shared.remove(downloadId);
-        rethrow;
-      }
-      if (mounted) _showError('已开始下载');
+      if (mounted) _showError(added ? '已开始下载' : '下载任务已存在');
     } on MediaServerException catch (error) {
       if (mounted) _showError(error.message);
     } on MissingPluginException {
@@ -496,28 +486,19 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
           final item = episodes
               .where((episode) => episode.id == request.candidate.mediaItemId)
               .first;
-          await OfflineDownloadManifestStore.shared.put(
-            OfflineDownloadManifestEntry(
+          final added = await OfflineDownloads.enqueueMedia(
+            server: _server,
+            entry: OfflineDownloadManifestEntry(
               downloadId: request.candidate.id,
               serverId: _server.id,
               userId: _server.userId,
               item: item,
             ),
+            source: request.source,
+            headers: request.headers,
+            expectedBytes: request.expectedBytes,
           );
-          try {
-            await OfflineDownloads.enqueue(
-              id: request.candidate.id,
-              source: request.source,
-              headers: request.headers,
-              title: request.candidate.title,
-              expectedBytes: request.expectedBytes,
-            );
-          } on Object {
-            await OfflineDownloadManifestStore.shared.remove(
-              request.candidate.id,
-            );
-            rethrow;
-          }
+          if (!added) throw StateError('下载任务已存在');
         },
       );
       if (!mounted) return;

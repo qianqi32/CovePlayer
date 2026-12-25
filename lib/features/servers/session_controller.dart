@@ -107,14 +107,7 @@ class SessionController extends ChangeNotifier {
         username: username,
         password: password,
       );
-      _abortBackgroundRequestsFor(server.id);
-      ServerSessionCache.shared.invalidateSession(server);
-      _servers = [..._servers.where((item) => item.id != server.id), server];
-      _expiredSessions.remove(server.id);
-      _serverReachability[server.id] = true;
-      _activeServer = server;
-      await _store.writeServers(_servers);
-      await _store.writeActiveServerId(server.id);
+      await _saveLogin(server);
       await _rememberPassword(server, password);
       return server;
     } on ServerAuthenticationException catch (error) {
@@ -126,6 +119,35 @@ class SessionController extends ChangeNotifier {
     } finally {
       notifyListeners();
     }
+  }
+
+  Future<Server> quickConnect({
+    required String serverUrl,
+    required void Function(String) onCode,
+    required Completer<void> cancel,
+    required VoidCallback onSaving,
+  }) async {
+    final server = await _authenticator.quickConnect(
+      serverUrl: serverUrl, onCode: onCode, cancel: cancel,
+    );
+    if (_isDisposed || cancel.isCompleted) throw http.RequestAbortedException();
+    onSaving();
+    _error = null;
+    await _saveLogin(server);
+    if (!_isDisposed) notifyListeners();
+    return server;
+  }
+
+  Future<void> _saveLogin(Server server) async {
+    final servers = [..._servers.where((item) => item.id != server.id), server];
+    await _store.writeServers(servers);
+    _abortBackgroundRequestsFor(server.id);
+    ServerSessionCache.shared.invalidateSession(server);
+    _servers = servers;
+    _expiredSessions.remove(server.id);
+    _serverReachability[server.id] = true;
+    await _store.writeActiveServerId(server.id);
+    _activeServer = server;
   }
 
   /// Verifies an endpoint and credentials without changing the saved server

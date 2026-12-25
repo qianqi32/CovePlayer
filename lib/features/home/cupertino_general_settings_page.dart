@@ -311,6 +311,7 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
                 const SizedBox(height: 20),
                 CupertinoTextField(
                   controller: address,
+                  cursorOpacityAnimates: false,
                   padding: const EdgeInsets.all(14),
                   placeholder: '自定义 TMDB API 地址（留空使用默认）',
                   keyboardType: TextInputType.url,
@@ -318,6 +319,7 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
                 const SizedBox(height: 12),
                 CupertinoTextField(
                   controller: token,
+                  cursorOpacityAnimates: false,
                   padding: const EdgeInsets.all(14),
                   placeholder: 'Token（选填）',
                   obscureText: true,
@@ -394,6 +396,7 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
                 const SizedBox(height: 20),
                 CupertinoTextField(
                   controller: address,
+                  cursorOpacityAnimates: false,
                   padding: const EdgeInsets.all(14),
                   placeholder: 'https://image.tmdb.org/t/p',
                   keyboardType: TextInputType.url,

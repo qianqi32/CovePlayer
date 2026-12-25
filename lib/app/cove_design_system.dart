@@ -287,6 +287,7 @@ class CoveTextField extends material.StatelessWidget {
         ),
       ),
       CoveInterfaceStyle.cupertino => CupertinoTextField(
+        cursorOpacityAnimates: false,
         controller: controller,
         focusNode: focusNode,
         placeholder: placeholder,

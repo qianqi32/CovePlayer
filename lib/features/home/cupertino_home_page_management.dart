@@ -253,6 +253,11 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
     onDelete: onDelete,
     dialog: isWide,
   );
+  if (context.findAncestorWidgetOfExactType<CoveSettingsSplitSurface>() != null) {
+    return Navigator.of(context).push(CupertinoPageRoute<CupertinoHomeManagerAction>(
+      builder: (_) => CupertinoPageScaffold(child: SafeArea(child: manager)),
+    ));
+  }
   if (!isWide) {
     return showCoveAdaptiveSheet<CupertinoHomeManagerAction>(
       context,

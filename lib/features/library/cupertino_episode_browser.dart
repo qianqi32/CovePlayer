@@ -26,7 +26,9 @@ class CupertinoEpisodeSkeleton extends StatelessWidget {
   final bool includeHeader;
 
   static double cardWidth(BuildContext context) =>
-      (MediaQuery.sizeOf(context).width * .48).clamp(164.0, 252.0);
+      CoveCupertinoLayout.isAndroidPad(context)
+          ? (MediaQuery.sizeOf(context).width / 5.5).clamp(210.0, 230.0)
+          : (MediaQuery.sizeOf(context).width * .48).clamp(164.0, 252.0);
 
   static double railHeight(BuildContext context) =>
       cardWidth(context) / CoveCupertinoTokens.landscapeAspectRatio +

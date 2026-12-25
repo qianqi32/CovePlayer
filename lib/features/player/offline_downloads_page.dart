@@ -15,6 +15,7 @@ import '../../core/storage/app_preferences.dart';
 import '../../player/player_engine.dart';
 import '../home/cupertino_home_components.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 import 'offline_download.dart';
 import 'offline_download_manifest.dart';
@@ -39,8 +40,11 @@ class OfflineDownloadsPage extends StatefulWidget {
 }
 
 class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
+  final _limits = <String, int>{};
+  Timer? _refreshTimer;
   late Future<_OfflineDownloadsData> _downloads;
   StreamSubscription<OfflineDownload>? _downloadChanges;
+  StreamSubscription<MediaChange>? _progressChanges;
   final Set<String> _busyDownloads = {};
 
   @override
@@ -48,14 +52,22 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
     super.initState();
     _reload();
     if (OfflineDownloads.isSupported) {
+      _progressChanges = MediaChange.events.listen((change) {
+        if (mounted && widget.sessionController.servers.any(change.matches)) setState(_reload);
+      });
       _downloadChanges = OfflineDownloads.changes.listen((_) {
-        if (mounted) setState(_reload);
+        _refreshTimer ??= Timer(const Duration(milliseconds: 700), () {
+          _refreshTimer = null;
+          if (mounted) setState(_reload);
+        });
       });
     }
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    unawaited(_progressChanges?.cancel());
     unawaited(cancelPlatformStream(_downloadChanges));
     _downloadChanges = null;
     super.dispose();
@@ -79,7 +91,29 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
     }
     final readManifest = widget.readManifest ?? OfflineDownloadManifestStore.shared.read;
     final manifest = await readManifest();
-    return _OfflineDownloadsData(downloads: downloads, manifest: manifest);
+    downloads.removeWhere((download) {
+      final entry = manifest.entries[download.id];
+      return entry != null && _serverFor(entry) == null;
+    });
+    final positions = <String, Duration>{};
+    final pending = <String>{};
+    final dates = <String, DateTime>{};
+    for (final download in downloads) {
+      final entry = manifest.entries[download.id];
+      if (entry == null) continue;
+      final server = _serverFor(entry);
+      if (server != null && download.isDownloaded) {
+        final progress = await OfflinePlaybackProgress.shared.status(server, entry.item);
+        positions[download.id] = progress.completed ? Duration.zero : progress.position;
+        if (progress.updatedAt != null) dates[download.id] = progress.updatedAt!;
+      }
+      if (server != null &&
+          await OfflinePlaybackProgress.shared.hasPending(server, entry.item.id)) {
+        pending.add(download.id);
+      }
+    }
+    downloads.sort((a, b) => (dates[b.id] ?? DateTime(0)).compareTo(dates[a.id] ?? DateTime(0)));
+    return _OfflineDownloadsData(downloads: downloads, manifest: manifest, pending: pending, positions: positions);
   }
 
   Future<void> _refresh() async {
@@ -233,6 +267,62 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
       )
       .firstOrNull;
 
+  String _integrityLabel(String? status) => context.l10n.text(switch (status) {
+    'missing' => '离线文件缺失',
+    'corrupt' => '离线文件不完整或损坏',
+    'partial' => '下载尚未完成',
+    'ready' => '离线可播放',
+    _ => '无法播放离线媒体',
+  });
+
+  Future<void> _details(OfflineDownload download, OfflineDownloadManifestEntry entry) async {
+    if (_busyDownloads.contains(download.id)) return;
+    try {
+      await _showDetails(download, entry);
+    } on Object {
+      if (mounted) showCoveFeedback(context, context.l10n.text('无法读取离线下载'));
+    }
+  }
+
+  Future<void> _showDetails(OfflineDownload download, OfflineDownloadManifestEntry entry) async {
+    final server = _serverFor(entry);
+    if (server == null) return;
+    final item = entry.item;
+    final artwork = await OfflineDownloadManifestStore.shared.artwork(download.id);
+    final status = await OfflineDownloads.integrity(download.id);
+    final progress = await OfflinePlaybackProgress.shared.status(server, item);
+    if (!mounted || _serverFor(entry) == null || ModalRoute.of(context)?.isCurrent == false) return;
+    final text = context.l10n;
+    await showCoveDialog<void>(context, builder: (dialog) => CoveDialog(
+      title: Text(item.title),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (artwork.isNotEmpty) Wrap(spacing: 6, children: [
+          for (final bytes in artwork) Image.memory(bytes, height: 110, width: 116, fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+        ]),
+        Text([
+          ?entry.originalTitle,
+          _integrityLabel(status),
+          [if (item.year != null) item.year, if (item.rating != null) '★ ${item.rating}',
+            if (item.runtimeTicks != null) Duration(microseconds: item.runtimeTicks! ~/ 10).toString().split('.').first,
+            _sizeLabel(download.bytesDownloaded)].join(' · '),
+          if (progress.completed) text.text('已观看') else progress.position.toString().split('.').first,
+          if (progress.updatedAt != null) progress.updatedAt!.toLocal().toString().split('.').first,
+          ?entry.version,
+          if (entry.version == null && item.technicalTags.isNotEmpty) item.technicalTags.join(' · '),
+          ?item.overview,
+        ].join('\n')),
+      ])),
+      actions: [
+        CoveDialogAction(label: text.text('关闭'), onPressed: () => Navigator.pop(dialog)),
+        if (status == 'ready') CoveDialogAction(label: text.text('播放'), onPressed: () {
+          Navigator.pop(dialog);
+          _play(download, entry);
+        }),
+      ],
+    ));
+  }
+
   Future<void> _play(
     OfflineDownload download,
     OfflineDownloadManifestEntry entry,
@@ -245,7 +335,9 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
     await _runRowAction(download, () async {
       final source = await OfflineDownloads.completedSource(download.id);
       if (source == null) {
-        throw const _OfflinePlaybackUnavailable();
+        final status = await OfflineDownloads.integrity(download.id);
+        if (mounted) showCoveFeedback(context, _integrityLabel(status));
+        return;
       }
       final item = entry.item;
       final resumeTicks = item.resumeTicks ?? 0;
@@ -266,7 +358,7 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
             : Duration(microseconds: item.runtimeTicks! ~/ 10),
         resumePosition: resumePosition,
       );
-      if (!mounted) return;
+      if (!mounted || _serverFor(entry) == null || ModalRoute.of(context)?.isCurrent == false) return;
       await Navigator.of(context, rootNavigator: true).pushNamed(
         AppRoutes.player,
         arguments: PlayerRouteArguments(
@@ -364,7 +456,12 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
         } else {
           final data = snapshot.data!;
           final downloads = data.downloads;
-          if (downloads.isEmpty) {
+          final ids = downloads.map((row) => row.id).toSet();
+          final orphans = data.manifest.entries.values.where((entry) => !ids.contains(entry.downloadId) && _serverFor(entry) != null);
+          for (final entry in orphans.take(20)) {
+            children.add(Text('${entry.item.title} · ${text.text('仅有离线资料')}'));
+          }
+          if (downloads.isEmpty && orphans.isEmpty) {
             children.addAll([
               const SizedBox(height: 180),
               const Icon(Icons.download_outlined, size: 48),
@@ -382,10 +479,48 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
             final activeDownloads = downloads
                 .where(_isPendingDownload)
                 .toList(growable: false);
-            final historyDownloads = downloads
-                .where((download) => !_isPendingDownload(download))
-                .toList(growable: false);
+            final groups = <String, List<OfflineDownload>>{};
+            final labels = <String, String>{};
+            final resume = <OfflineDownload>[];
+            var bytes = 0;
+            for (final download in downloads) {
+              if (download.bytesDownloaded > 0) bytes += download.bytesDownloaded;
+              if (_isPendingDownload(download)) continue;
+              final entry = data.manifest.entries[download.id];
+              final item = entry?.item;
+              final server = entry == null ? null : _serverFor(entry);
+              final season = item?.numbering.season;
+              final key = switch (item?.type) {
+                'Episode' => '${entry!.serverId}/${entry.userId}/${item!.seriesId ?? item.seriesName ?? item.id}/${item.seasonId ?? season}',
+                'Movie' => 'Movie',
+                _ => 'Other',
+              };
+              labels[key] = switch (item?.type) {
+                'Episode' => [item?.seriesName ?? text.text('剧集'), if (season != null) 'S$season', ?server?.serverName].join(' · '),
+                'Movie' => text.text('电影'),
+                _ => text.text('其他媒体'),
+              };
+              if ((data.positions[download.id] ?? Duration.zero) > Duration.zero) resume.add(download);
+              (groups[key] ??= []).add(download);
+            }
+            for (final group in groups.values) {
+              int number(OfflineDownload row) => data.manifest.entries[row.id]?.item.numbering.episode ?? 0;
+              group.sort((a, b) => number(a).compareTo(number(b)));
+            }
             children.addAll([
+              if (resume.isNotEmpty) ...[
+                _DownloadSectionTitle(label: text.text('继续观看'), count: resume.length),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  for (final row in resume.take(8)) CoveButton(
+                    onPressed: _playAction(row, data.manifest),
+                    child: Text('${row.title} · ${data.positions[row.id].toString().split('.').first}', overflow: TextOverflow.ellipsis),
+                  ),
+                ]),
+              ],
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('${_sizeLabel(bytes)} · ${text.text('等待同步')} ${data.pending.length}'),
+              ),
               if (activeDownloads.isNotEmpty) ...[
                 _DownloadSectionTitle(
                   label: text.text('进行中'),
@@ -408,15 +543,19 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
                   const SizedBox(height: 8),
                 ],
               ],
-              if (historyDownloads.isNotEmpty) ...[
-                if (activeDownloads.isNotEmpty) const SizedBox(height: 8),
-                _DownloadSectionTitle(
-                  label: text.text('历史记录'),
-                  count: historyDownloads.length,
+              for (final group in groups.entries) ...[
+                const SizedBox(height: 8),
+                CoveButton(
+                  icon: Icon((_limits[group.key] ?? 20) == 0 ? cupertino.CupertinoIcons.chevron_right : cupertino.CupertinoIcons.chevron_down, size: 14),
+                  onPressed: () => setState(() => _limits[group.key] = (_limits[group.key] ?? 20) == 0 ? 20 : 0),
+                  child: Text('${labels[group.key]} (${group.value.length})'),
                 ),
-                for (final download in historyDownloads) ...[
+                for (final download in group.value.take(_limits[group.key] ?? 20)) ...[
                   _DownloadTile(
                     download: download,
+                    onDetails: data.positions.containsKey(download.id)
+                        ? () => _details(download, data.manifest.entries[download.id]!) : null,
+                    pendingSync: data.pending.contains(download.id),
                     busy: _busyDownloads.contains(download.id),
                     onPause: null,
                     onResume: null,
@@ -432,6 +571,9 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
                   ),
                   const SizedBox(height: 8),
                 ],
+                if ((_limits[group.key] ?? 20) > 0 && group.value.length > (_limits[group.key] ?? 20))
+                  CoveButton(onPressed: () => setState(() => _limits[group.key] = (_limits[group.key] ?? 20) + 20),
+                    child: Text(text.text('加载更多'))),
               ],
             ]);
           }
@@ -522,6 +664,8 @@ class _DownloadTile extends StatelessWidget {
     required this.onRetry,
     required this.onPlay,
     this.playbackUnavailableReason,
+    this.pendingSync = false,
+    this.onDetails,
     required this.onRemove,
   });
 
@@ -532,6 +676,8 @@ class _DownloadTile extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onPlay;
   final String? playbackUnavailableReason;
+  final bool pendingSync;
+  final VoidCallback? onDetails;
   final VoidCallback onRemove;
 
   @override
@@ -569,6 +715,8 @@ class _DownloadTile extends StatelessWidget {
               // Android keeps the anchored Material MenuAnchor(...) backend;
               // Windows resolves the same commands to a Fluent flyout.
               actions: [
+                if (onDetails != null)
+                  CoveMenuAction(onPressed: onDetails, label: text.text('离线详情')),
                 if (onPlay != null)
                   CoveMenuAction(onPressed: onPlay, label: text.text('播放')),
                 if (onPause != null)
@@ -624,7 +772,7 @@ class _DownloadTile extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          _stateLabel(text, download.state),
+          pendingSync ? text.text('已完成 · 观看进度待同步') : _stateLabel(text, download.state),
           style: isCupertino
               ? CoveCupertinoTypography.settingsDescription(context)
               : null,
@@ -731,16 +879,17 @@ class _OfflineDownloadsUnavailable implements Exception {
   const _OfflineDownloadsUnavailable();
 }
 
-class _OfflinePlaybackUnavailable implements Exception {
-  const _OfflinePlaybackUnavailable();
-}
 
 class _OfflineDownloadsData {
   const _OfflineDownloadsData({
     required this.downloads,
     required this.manifest,
+    required this.pending,
+    required this.positions,
   });
 
   final List<OfflineDownload> downloads;
   final OfflineDownloadManifestSnapshot manifest;
+  final Set<String> pending;
+  final Map<String, Duration> positions;
 }

@@ -490,6 +490,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
       if (_playbackRuns.isCurrent(playbackContext) &&
           seekGeneration == _seekGeneration) {
         _localPlaybackCompleted = false;
+        if (_source.offlineOnly) unawaited(_recordLocalProgress(explicitSeek: true));
       }
     } on PlatformException {
       if (mounted &&
@@ -733,7 +734,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
   Future<void> _selectPlaybackMediaSource(PlaybackMediaSource source) async {
     if (_isLocalPlayback || source.id == _target.mediaSourceId) return;
+    final run = _playbackRuns.run;
+    final position = await _versionPosition(source.runtimeTicks);
+    if (!mounted || run != _playbackRuns.run || position == null) return;
     final succeeded = await _refreshPlaybackTarget(
+      fromBeginning: position == Duration.zero,
       mediaSourceIdOverride: source.id,
       retryReason: '切换媒体源',
       preserveCurrentOnFailure: true,
@@ -744,16 +749,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
       ..clear()
       ..add(_target.mediaSourceId);
     _preferredSourceFingerprint = _target.mediaSourceFingerprint;
-    final item = _currentItem;
-    final fingerprint = _preferredSourceFingerprint;
-    if (item != null && fingerprint != null) {
-      unawaited(
-        _rememberPlaybackSelection(
-          item,
-          PlaybackSelectionPreference(source: fingerprint),
-        ),
-      );
-    }
   }
 
   Future<void> _selectPlaybackBitrate(int? maxMbps) async {

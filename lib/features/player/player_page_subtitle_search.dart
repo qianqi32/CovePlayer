@@ -3,6 +3,10 @@ part of 'player_page.dart';
 extension _PlayerPageSubtitleSearch on _PlayerPageState {
   Future<void> _showSubtitleDialogueSearch() async {
     if (!mounted || _isLeaving) return;
+    if (_target.isLive || !_canSeek) {
+      showCoveFeedback(context, context.l10n.text('当前播放不支持跳转对白'));
+      return;
+    }
     if (_duration <= Duration.zero ||
         _switchingItem ||
         _switchingEngine ||
@@ -80,6 +84,7 @@ extension _PlayerPageSubtitleSearch on _PlayerPageState {
     }
     if (position == null || !mounted || _isLeaving) return;
     if (!_playbackRuns.isCurrent(playback) ||
+        !_canSeek ||
         _switchingItem ||
         _switchingEngine ||
         _refreshingStream ||

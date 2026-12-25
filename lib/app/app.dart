@@ -26,6 +26,9 @@ import '../features/library/windows_media_open_coordinator.dart';
 import '../features/player/offline_download.dart';
 import '../features/player/offline_playback_progress.dart';
 import '../features/servers/server_authenticator.dart';
+import '../features/player/series_downloads.dart';
+import '../features/servers/media_events_stub.dart'
+    if (dart.library.io) '../features/servers/media_events_io.dart';
 import '../features/servers/session_controller.dart';
 import 'cove_motion.dart';
 import 'cove_cupertino_design.dart';
@@ -65,6 +68,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     const CoveCupertinoArtwork(null, null),
   );
   late final SessionController _sessionController;
+  MediaEventConnections? _mediaEvents;
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final WindowsMediaOpenCoordinator _windowsMediaOpenCoordinator;
   AndroidMediaOpenCoordinator? _androidMediaOpenCoordinator;
@@ -101,15 +105,18 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       SessionStore(),
       ServerAuthenticator(),
     );
+    _mediaEvents = connectMediaEvents(_sessionController);
+    _offlineProgressConnectivity = Connectivity().onConnectivityChanged.listen(
+      (connections) {
+        if (connections.any((result) => result != ConnectivityResult.none)) {
+          _syncOfflineProgress();
+          _retryActivitySync();
+          if (OfflineDownloads.isSupported) unawaited(SeriesDownloads.shared.refresh());
+        }
+      },
+    );
     if (OfflineDownloads.isSupported) {
       _sessionController.addListener(_syncOfflineProgress);
-      _offlineProgressConnectivity = Connectivity()
-          .onConnectivityChanged
-          .listen((connections) {
-            if (connections.any((result) => result != ConnectivityResult.none)) {
-              _syncOfflineProgress();
-            }
-          });
       _offlineProgressRetry = Timer.periodic(
         const Duration(seconds: 30),
         (_) => _syncOfflineProgress(),
@@ -140,6 +147,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   @override
   void dispose() {
     _offlineProgressRetry?.cancel();
+    _mediaEvents?.dispose();
+    if (OfflineDownloads.isSupported) SeriesDownloads.shared.stop();
     unawaited(_offlineProgressConnectivity?.cancel());
     _sessionController.removeListener(_syncOfflineProgress);
     WidgetsBinding.instance.removeObserver(this);
@@ -163,13 +172,24 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        _mediaEvents?.pause(false);
+        if (OfflineDownloads.isSupported) unawaited(SeriesDownloads.shared.refresh());
         _webDavAutoSync.onAppResumed();
+        _retryActivitySync();
         _syncOfflineProgress();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
+        if (state != AppLifecycleState.inactive) _mediaEvents?.pause(true);
         _webDavAutoSync.onAppPaused();
+    }
+  }
+
+  void _retryActivitySync() {
+    if (_preferences.simkl.pendingCount > 0) unawaited(_preferences.simkl.retryPending());
+    for (final service in [_preferences.trakt, _preferences.ducklog]) {
+      if (service.pendingCount > 0) unawaited(service.retryPending());
     }
   }
 
@@ -266,10 +286,21 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       _preferences.ignoreInvalidCertificates,
     );
     CoveNetworkSecurity.setProxyRoutes(_preferences.networkProxyRoutes);
+    _mediaEvents?.update();
   }
 
   Future<void> _restorePreferencesAndCheckForUpdates() async {
     final sessionRestore = _sessionController.restore();
+    unawaited(_preferences.simkl.retryPending());
+    for (final service in [_preferences.trakt, _preferences.ducklog]) {
+      unawaited(service.load().then<void>((_) async {
+        if (mounted && service.pendingCount > 0) {
+          await service.retryPending();
+        }
+      }).catchError((Object error) {
+        if (mounted) service.reportSyncError(error);
+      }));
+    }
     try {
       await _preferencesRestoreFuture;
     } on Object catch (error) {
@@ -284,6 +315,9 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     // Server sessions use their own store and run independently from the
     // platform preference backend.
     await sessionRestore;
+    if (mounted && OfflineDownloads.isSupported && _preferences.hasRestoredFromStorage) {
+      SeriesDownloads.shared.start(_sessionController, _preferences);
+    }
 
     try {
       await _webDavAutoSync.restore();
@@ -422,14 +456,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
               ),
               themeMode: _preferences.themeMode,
               builder: (context, child) {
-                final mediaQuery = MediaQuery.of(context);
-                return MediaQuery(
-                  data: mediaQuery.copyWith(
-                    textScaler: TextScaler.linear(
-                      mediaQuery.textScaler.scale(1) *
-                          fontScaleFactor(_preferences.fontScale),
-                    ),
-                  ),
+                return _CoveScaledTextChild(
+                  factor: fontScaleFactor(_preferences.fontScale),
                   child: CoveMotionScope(
                     preference: _preferences.motionPreference,
                     pageTransition: useCupertino &&
@@ -521,6 +549,24 @@ class _CovePlayerAppState extends State<CovePlayerApp>
           );
         },
       ),
+    );
+  }
+}
+
+class _CoveScaledTextChild extends StatelessWidget {
+  const _CoveScaledTextChild({required this.factor, required this.child});
+
+  final double factor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    return MediaQuery(
+      data: mediaQuery.copyWith(
+        textScaler: TextScaler.linear(mediaQuery.textScaler.scale(1) * factor),
+      ),
+      child: child,
     );
   }
 }

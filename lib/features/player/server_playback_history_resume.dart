@@ -41,7 +41,9 @@ Future<Duration> resolveExternalMpvResumePosition(
       _recordHistoryFailure('local_playback_history_migration_failed', error);
     }
   }
-  if (localPosition <= serverPosition) return serverPosition;
+  final remoteTime = item.lastPlayedAt;
+  if (remoteTime != null && !match.record.updatedAt.isAfter(remoteTime)) return serverPosition;
+  if (remoteTime == null && (item.isPlayed || serverPosition > Duration.zero)) return serverPosition;
   if (!match.requiresConfirmation) return localPosition;
   if (!context.mounted) return serverPosition;
 

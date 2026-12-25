@@ -133,7 +133,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     // while Emya otherwise falls back to the first season (often specials).
     'seasonid': ?seasonId,
     'Fields':
-        'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path',
+        'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
     'EnableUserData': 'true',
     'EnableImages': 'true',
     'EnableImageTypes': 'Primary,Backdrop',

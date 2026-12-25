@@ -15,6 +15,7 @@ class CoveAppConfig {
     this.dandanPlayAppSecret = '',
     this.traktClientId = '',
     this.traktClientSecret = '',
+    this.ducklogClientId = const String.fromEnvironment('COVE_DUCKLOG_CLIENT_ID'),
     this.simklClientId = '',
     this.sentryDsn = '',
   });
@@ -25,6 +26,7 @@ class CoveAppConfig {
   final String dandanPlayAppSecret;
   final String traktClientId;
   final String traktClientSecret;
+  final String ducklogClientId;
   final String simklClientId;
   final String sentryDsn;
 

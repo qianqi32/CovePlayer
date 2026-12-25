@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../core/diagnostics/runtime_diagnostic_log.dart';
-import '../../core/storage/cove_secure_storage.dart';
+import '../../core/storage/playback_records.dart';
 import '../library/media_item.dart';
+import '../library/media_identity.dart';
+import '../servers/media_events.dart';
 import '../library/media_server_repository.dart';
 import '../servers/server.dart';
 
@@ -11,7 +13,7 @@ class OfflinePlaybackProgress {
   OfflinePlaybackProgress._();
 
   static final shared = OfflinePlaybackProgress._();
-  static const _storageKey = 'offline_playback_progress_v1';
+  final _store = PlaybackRecords('offline_playback_progress_v1', shards: 32);
 
   final _active = <String, int>{};
   Map<String, _OfflineProgress>? _entries;
@@ -36,13 +38,38 @@ class OfflinePlaybackProgress {
     }
   }
 
+  Future<({Duration position, bool completed, DateTime? updatedAt})> status(
+    Server server,
+    MediaItem item,
+  ) async {
+    await _writes;
+    final entry = (await _load())[_key(server, item.id)];
+    if (entry != null && incomingWins(item, entry.updatedAt)) {
+      return (
+        position: entry.position,
+        completed: entry.completed,
+        updatedAt: entry.updatedAt,
+      );
+    }
+    return (
+      position: Duration(microseconds: (item.resumeTicks ?? 0) ~/ 10),
+      completed: item.isPlayed && (item.resumeTicks ?? 0) <= 0,
+      updatedAt: item.lastPlayedAt,
+    );
+  }
+
   Future<Duration?> resumePosition(Server server, MediaItem item) async {
     await _writes;
     final entry = (await _load())[_key(server, item.id)];
-    if (entry == null || item.lastPlayedAt?.isAfter(entry.updatedAt) == true) {
+    if (entry == null || !incomingWins(item, entry.updatedAt)) {
       return null;
     }
     return entry.completed ? Duration.zero : entry.position;
+  }
+
+  Future<bool> hasPending(Server server, String itemId) async {
+    await _writes;
+    return (await _load())[_key(server, itemId)]?.pending == true;
   }
 
   Future<void> record(
@@ -57,8 +84,8 @@ class OfflinePlaybackProgress {
       updatedAt: DateTime.now().toUtc(),
       pending: true,
     );
-    return _write((entries) {
-      final key = _key(server, itemId);
+    final key = _key(server, itemId);
+    return _write(key, (entries) {
       final previous = entries[key];
       if (previous?.position == position && previous?.completed == completed) {
         return false;
@@ -109,9 +136,10 @@ class OfflinePlaybackProgress {
             continue;
           }
           final serverPlayedAt = state.item.lastPlayedAt;
-          final newerServerProgress =
-              serverPlayedAt != null &&
-              serverPlayedAt.isAfter(progress.updatedAt);
+          final newerServerProgress = !incomingWins(
+            state.item,
+            progress.updatedAt,
+          );
           if (!newerServerProgress) {
             await repository.reportOfflineProgress(
               server,
@@ -122,8 +150,17 @@ class OfflinePlaybackProgress {
               remoteServerId: state.remoteServerId,
             );
           }
-          await _write((entries) {
-            if (!identical(entries[record.key], progress)) return false;
+          await _write(record.key, (entries) {
+            if (_active.containsKey(record.key) ||
+                !servers().any(
+                  (current) =>
+                      current.id == server.id &&
+                      current.userId == server.userId &&
+                      current.token == server.token,
+                ) ||
+                !identical(entries[record.key], progress)) {
+              return false;
+            }
             final serverTicks = state.item.resumeTicks ?? 0;
             entries[record.key] = _OfflineProgress(
               position: newerServerProgress
@@ -133,12 +170,13 @@ class OfflinePlaybackProgress {
                   ? state.item.isPlayed && serverTicks <= 0
                   : progress.completed,
               updatedAt: newerServerProgress
-                  ? serverPlayedAt
+                  ? serverPlayedAt ?? progress.updatedAt
                   : progress.updatedAt,
               pending: false,
             );
             return true;
           });
+          MediaChange(server, libraryChanged: false).publish();
         } on Object catch (error) {
           logFailure('offline_progress_sync_failed', error);
         }
@@ -162,9 +200,7 @@ class OfflinePlaybackProgress {
 
   Future<Map<String, _OfflineProgress>> _load() async {
     if (_entries case final entries?) return entries;
-    final raw = await coveSecureStorage.read(key: _storageKey);
-    if (raw == null) return _entries ??= {};
-    final values = jsonDecode(raw) as Map<String, dynamic>;
+    final values = await _store.read();
     return _entries ??= values.map((key, value) {
       final json = value as Map<String, dynamic>;
       return MapEntry(
@@ -179,14 +215,14 @@ class OfflinePlaybackProgress {
     });
   }
 
-  Future<void> _write(bool Function(Map<String, _OfflineProgress>) change) {
+  Future<void> _write(
+    String key,
+    bool Function(Map<String, _OfflineProgress>) change,
+  ) {
     final write = _writes.then((_) async {
       final entries = Map<String, _OfflineProgress>.of(await _load());
       if (!change(entries)) return;
-      await coveSecureStorage.write(
-        key: _storageKey,
-        value: jsonEncode(entries),
-      );
+      await _store.save(entries, changed: key);
       _entries = entries;
     });
     _writes = write.catchError((Object _) {});

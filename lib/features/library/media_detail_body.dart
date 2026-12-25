@@ -1,7 +1,10 @@
 part of 'media_detail_page.dart';
 
 class _DetailBody extends StatelessWidget {
+  final Widget activityPanel;
+
   const _DetailBody({
+    required this.activityPanel,
     required this.server,
     required this.detail,
     required this.isStartingPlayback,
@@ -28,6 +31,7 @@ class _DetailBody extends StatelessWidget {
     required this.onDisableSubtitle,
     required this.onSelectSecondarySubtitleTrack,
     required this.onEpisode,
+    required this.onInstantMix,
     required this.onContinueEpisode,
     this.onBatchSetPlayed,
     required this.episodeQueue,
@@ -75,6 +79,7 @@ class _DetailBody extends StatelessWidget {
   final VoidCallback onDisableSubtitle;
   final ValueChanged<PlaybackMediaStream?> onSelectSecondarySubtitleTrack;
   final ValueChanged<MediaItem>? onEpisode;
+  final VoidCallback? onInstantMix;
   final _PlayEpisodeQueue? onContinueEpisode;
   final Future<({int succeeded, int failed, Set<String> failedIds})> Function(
     List<MediaItem> episodes,
@@ -196,6 +201,7 @@ class _DetailBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        activityPanel,
         if (!compactMaterialLayout && ancestors != null)
           FutureBuilder<List<MediaItem>>(
             future: ancestors,
@@ -430,7 +436,11 @@ class _DetailBody extends StatelessWidget {
     if (detail.isMusicAlbum &&
         detail.children.isNotEmpty &&
         onEpisode != null) {
-      return _MusicTrackSection(tracks: detail.children, onPlay: onEpisode!);
+      return _MusicTrackSection(
+        tracks: detail.children,
+        onPlay: onEpisode!,
+        onInstantMix: onInstantMix,
+      );
     }
     return null;
   }

@@ -32,6 +32,13 @@ class PlaybackInspectorSnapshot {
     this.videoColorTransfer,
     this.networkRoute,
     this.videoFrameRate,
+    this.inputBitrate,
+    this.videoHardware,
+    this.videoBitDepth,
+    this.renderedFrames,
+    this.decoderDrops,
+    this.videoHardwareAvailable,
+    this.stallReason,
     this.videoDecoder,
     this.audioDecoder,
     this.droppedFrames,
@@ -91,6 +98,13 @@ class PlaybackInspectorSnapshot {
   final String? videoColorTransfer;
   final String? networkRoute;
   final double? videoFrameRate;
+  final int? inputBitrate;
+  final bool? videoHardware;
+  final int? videoBitDepth;
+  final int? renderedFrames;
+  final int? decoderDrops;
+  final bool? videoHardwareAvailable;
+  final String? stallReason;
   final String? videoDecoder;
   final String? audioDecoder;
   final int? droppedFrames;
@@ -158,6 +172,13 @@ class PlaybackInspectorSnapshot {
     String? videoColorTransfer,
     String? networkRoute,
     double? videoFrameRate,
+    int? inputBitrate,
+    bool? videoHardware,
+    int? videoBitDepth,
+    int? renderedFrames,
+    int? decoderDrops,
+    bool? videoHardwareAvailable,
+    String? stallReason,
     String? videoDecoder,
     String? audioDecoder,
     int? droppedFrames,
@@ -204,6 +225,13 @@ class PlaybackInspectorSnapshot {
     videoColorTransfer: videoColorTransfer ?? this.videoColorTransfer,
     networkRoute: networkRoute ?? this.networkRoute,
     videoFrameRate: videoFrameRate ?? this.videoFrameRate,
+    inputBitrate: inputBitrate ?? this.inputBitrate,
+    videoHardware: videoHardware ?? this.videoHardware,
+    videoBitDepth: videoBitDepth ?? this.videoBitDepth,
+    renderedFrames: renderedFrames ?? this.renderedFrames,
+    decoderDrops: decoderDrops ?? this.decoderDrops,
+    videoHardwareAvailable: videoHardwareAvailable ?? this.videoHardwareAvailable,
+    stallReason: stallReason ?? this.stallReason,
     videoDecoder: videoDecoder ?? this.videoDecoder,
     audioDecoder: audioDecoder ?? this.audioDecoder,
     droppedFrames: droppedFrames ?? this.droppedFrames,
@@ -544,6 +572,11 @@ class PlaybackSupportBundle {
     'Color transfer: ${_safeTechnicalValue(snapshot.videoColorTransfer)}',
     'Frame rate: ${_formatFrameRate(snapshot.videoFrameRate)}',
     'Video decoder: ${_safeTechnicalValue(snapshot.videoDecoder)}',
+    'Hardware decoding: ${snapshot.videoHardware ?? unavailable}',
+    'Rendered frames: ${snapshot.renderedFrames ?? unavailable}',
+    'Decoder drops: ${snapshot.decoderDrops ?? unavailable}',
+    'Bit depth: ${snapshot.videoBitDepth ?? unavailable}',
+    'Stall: ${snapshot.stallReason ?? unavailable}',
     'Dropped frames: ${snapshot.droppedFrames ?? unavailable}',
     'Audio codec: ${_safeTechnicalValue(snapshot.audioCodec)}',
     'Audio output: ${_safeTechnicalValue(snapshot.audioOutput)}',

@@ -593,7 +593,10 @@ class _PlayerEpisodeStripState extends State<_PlayerEpisodeStrip> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tileWidth = (MediaQuery.sizeOf(context).width * .19)
+    final size = MediaQuery.sizeOf(context);
+    final tileWidth = CoveCupertinoLayout.isAndroidPad(context) && size.width > size.height
+        ? ((size.width - 24) / 6.5).clamp(124.0, 212.0)
+        : (size.width * .19)
         .clamp(112.0, 176.0)
         .toDouble();
     if (!_initialized) {
@@ -652,7 +655,12 @@ class _PlayerEpisodeStripState extends State<_PlayerEpisodeStrip> {
           )
         : normalSeasonBarHeight;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final stripHeight = apple
+    final padRail = CoveCupertinoLayout.isAndroidPad(context) &&
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final stripHeight = padRail
+        ? math.max(80.0, viewportHeight * .25 - MediaQuery.viewPaddingOf(context).bottom -
+            (showSeasonSelector ? seasonBarHeight : 0))
+        : apple
         ? (viewportHeight * .34 + math.max(0.0, textScale - 1) * 30)
               .clamp(100.0, 210.0)
               .toDouble()
@@ -931,7 +939,7 @@ class _PlayerEpisodeStripState extends State<_PlayerEpisodeStrip> {
                                               fontWeight: FontWeight.w700,
                                             ),
                                     ),
-                                    if (!apple || item.indexNumber != null)
+                                    if (!padRail && (!apple || item.indexNumber != null))
                                       Text(
                                         item.name,
                                         maxLines: 1,

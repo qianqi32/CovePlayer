@@ -14,6 +14,7 @@ class MediaSwrController<T> extends ChangeNotifier {
     this._encode,
     this._decode, {
     MediaSnapshotStore? store,
+    this.persist = true,
     this._abortableFetch,
   }) : assert(_resourceKey.isNotEmpty),
        _store = store ?? MediaSnapshotStore();
@@ -25,6 +26,7 @@ class MediaSwrController<T> extends ChangeNotifier {
   final Map<String, dynamic> Function(T value) _encode;
   final T Function(Map<String, dynamic> value) _decode;
   final MediaSnapshotStore _store;
+  final bool persist;
 
   T? _data;
   Object? _error;
@@ -61,7 +63,7 @@ class MediaSwrController<T> extends ChangeNotifier {
   Future<void> _load() async {
     final refreshGeneration = _refreshGeneration;
     try {
-      final cached = await _store.read(_server, _resourceKey);
+      final cached = persist ? await _store.read(_server, _resourceKey) : null;
       if (!_isDisposed && !hasData && cached != null) {
         _apply(_decode(cached), fingerprint: snapshotFingerprint(cached));
       }
@@ -107,7 +109,7 @@ class MediaSwrController<T> extends ChangeNotifier {
     final value = transform(current);
     _apply(value, fingerprint: snapshotFingerprint(_encode(value)));
     try {
-      await _store.remove(_server, _resourceKey);
+      if (persist) await _store.remove(_server, _resourceKey);
     } catch (_) {
       // A stale disk cache must not undo a confirmed server-side mutation.
     }
@@ -132,7 +134,7 @@ class MediaSwrController<T> extends ChangeNotifier {
         _apply(fresh, fingerprint: fingerprint, notify: false);
         changed = true;
         try {
-          await _store.write(_server, _resourceKey, payload);
+          if (persist) await _store.write(_server, _resourceKey, payload);
         } catch (_) {
           // Keep fresh in-memory data when persistent storage is unavailable.
         }

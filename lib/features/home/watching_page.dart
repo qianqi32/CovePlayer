@@ -15,9 +15,11 @@ import '../../core/trakt/trakt_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/typography.dart';
 import '../library/media_item.dart';
+import '../library/media_identity.dart';
 import '../library/cupertino_media_menu.dart';
 import '../library/media_server_repository.dart';
 import '../servers/server.dart';
+import '../servers/media_events.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/session_controller.dart';
 import 'media_rail.dart';
@@ -38,6 +40,7 @@ class WatchingPage extends StatefulWidget {
 }
 
 class _WatchingPageState extends State<WatchingPage> {
+  late final StreamSubscription<MediaChange> _changes;
   final _repository = MediaServerRepository();
   late Future<List<MediaItem>> _history;
   late Future<List<MediaItem>> _nextUp;
@@ -48,6 +51,9 @@ class _WatchingPageState extends State<WatchingPage> {
   void initState() {
     super.initState();
     _section = widget.initialSection;
+    _changes = MediaChange.events.listen((change) {
+      if (change.matches(widget.server)) setState(_reload);
+    });
     _reload();
   }
 
@@ -78,6 +84,7 @@ class _WatchingPageState extends State<WatchingPage> {
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     final requestAbort = _requestAbort;
     if (requestAbort != null && !requestAbort.isCompleted) {
       requestAbort.complete();
@@ -229,11 +236,13 @@ class CupertinoWatchingPage extends StatefulWidget {
     super.key,
     required this.session,
     required this.trakt,
+    required this.onResume,
     required this.preferences,
   });
 
   final SessionController session;
   final TraktService trakt;
+  final Future<void> Function(Server, MediaItem) onResume;
   final AppPreferences preferences;
 
   @override
@@ -241,20 +250,24 @@ class CupertinoWatchingPage extends StatefulWidget {
 }
 
 class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
-  final _repository = MediaServerRepository();
+  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
   final _calendarKey = GlobalKey<TraktCalendarViewState>();
   var _section = _CupertinoWatchingSection.continueWatching;
+  bool _openingResume = false;
+  bool _padGrid = false;
   bool? _groupByServer;
   bool get _grouped =>
       _groupByServer ?? !CoveCupertinoLayout.usesAndroidStyle(context);
   String? _selectedServerId;
   final Set<String> _expandedServerIds = {};
   Completer<void>? _requestAbort;
+  final _completedRows = <String, List<MediaItem>>{};
   Map<String, Future<List<MediaItem>>> _continueWatching = const {};
   Map<String, Future<List<MediaItem>>> _favorites = const {};
   Future<CalendarServerShows>? _calendarShowsRequest;
   late Future<List<_WatchingStatisticsSource>> _statistics;
   bool _statisticsDirty = false;
+  late final StreamSubscription<MediaChange> _changes;
   final Map<String, List<MediaItem>> _cachedItems = {};
   final Set<String> _refreshingSources = {};
   final Set<String> _failedSources = {};
@@ -263,6 +276,12 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   void initState() {
     super.initState();
     _selectedServerId = widget.session.activeServer?.id;
+    _changes = MediaChange.events.listen((change) {
+      if (!widget.session.servers.any(change.matches)) return;
+      _calendarShowsRequest = null;
+      _statisticsDirty = true;
+      _refreshAfterAction(change.server);
+    });
     _expandedServerIds.addAll(widget.session.servers.map((server) => server.id));
     _reload();
   }
@@ -274,6 +293,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     final abort = Completer<void>();
     _requestAbort = abort;
     final servers = List<Server>.of(widget.session.servers);
+    _completedRows.clear();
     _continueWatching = {};
     _favorites = {};
     for (final section in const [
@@ -411,7 +431,13 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
         ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
-    final match = result.entries.firstOrNull;
+    final match = result.entries.length <= 1 ? result.entries.firstOrNull :
+        await showCoveChoiceDialog<OtherPlaybackSource>(context,
+          title: context.l10n.text('选择播放来源'), value: null,
+          choices: [for (final row in result.entries) CoveChoiceOption(value: row,
+            label: row.server.label, description: row.item.title)],
+        );
+    if (!mounted || !isCurrent() || (match == null && result.entries.isNotEmpty)) return;
     if (match == null) {
       showCoveFeedback(
         context,
@@ -440,7 +466,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
         try {
           final items = switch (source) {
             CalendarServerSource.continueWatching =>
-              await _repository.resumeItems(server),
+              await _repository.resumeItems(server, serverOnly: true),
             CalendarServerSource.recentHistory =>
               await _repository.watchHistory(server, maxItems: 100),
             CalendarServerSource.favorites =>
@@ -522,6 +548,14 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       ),
     });
     _futuresFor(section)[server.id] = future;
+    if (section == _CupertinoWatchingSection.continueWatching && !server.isPrivate &&
+        server.includeInAggregation && widget.session.servers.length > 1) {
+      _repository.recentCompletions(server, abortTrigger: abortTrigger).then((items) {
+        if (mounted && _continueWatching[server.id] == future) setState(() => _completedRows[key] = items);
+      }, onError: (Object _) {
+        if (mounted && _continueWatching[server.id] == future) setState(() => _completedRows.remove(key));
+      });
+    }
     _refreshingSources.add(key);
     _failedSources.remove(key);
     if (notify && mounted) setState(() {});
@@ -555,7 +589,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   };
 
   String _sourceKey(_CupertinoWatchingSection section, Server server) =>
-      '${section.name}:${server.id}';
+      '${section.name}:${server.id}:${server.userId}';
 
   void _retrySource(Server server) {
     _startSourceLoad(_section, server);
@@ -639,13 +673,29 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     setState(() => _selectedServerId = selected.id);
   }
 
-  void _open(Server server, MediaItem item) => Navigator.of(context).pushNamed(
-    AppRoutes.detail,
-    arguments: ServerMediaItemArguments(server: server, item: item),
-  );
+  Future<void> _open(Server server, MediaItem item) async {
+    if (_section == _CupertinoWatchingSection.continueWatching && item.isPlayable) {
+      if (_openingResume) return;
+      _openingResume = true;
+      try {
+        await widget.onResume(server, item);
+        if (mounted && widget.session.servers.any(MediaChange(server, libraryChanged: false).matches)) {
+          _startSourceLoad(_CupertinoWatchingSection.continueWatching, server);
+        }
+      } finally {
+        _openingResume = false;
+      }
+      return;
+    }
+    await Navigator.of(context).pushNamed(
+      AppRoutes.detail,
+      arguments: ServerMediaItemArguments(server: server, item: item),
+    );
+  }
 
   @override
   void dispose() {
+    unawaited(_changes.cancel());
     final requestAbort = _requestAbort;
     if (requestAbort != null && !requestAbort.isCompleted) {
       requestAbort.complete();
@@ -675,7 +725,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
         else if (servers.isEmpty)
           const CoveCupertinoStatus(message: '添加媒体来源后，这里会显示观看内容')
         else if (_section == _CupertinoWatchingSection.continueWatching &&
-            !_grouped)
+            (CoveCupertinoLayout.isAndroidPad(context) || !_grouped))
           _mergedContinueWatching(servers)
         else if (_section == _CupertinoWatchingSection.continueWatching)
           for (final server in servers) _serverGroup(context, server)
@@ -686,19 +736,32 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }
 
   Widget _header(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: EdgeInsets.only(bottom: CoveCupertinoLayout.isAndroidPad(context) ? 0 : 10),
     child: Row(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: _modeBar(context),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
+                  ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: _modeBar(context),
+              ),
+            ),
           ),
         ),
         if (_section == _CupertinoWatchingSection.continueWatching) ...[
           const SizedBox(width: 8),
-          CoveCupertinoGlassIconButton(
+          if (CoveCupertinoLayout.isAndroidPad(context))
+            CoveCupertinoGlassIconButton(
+              icon: _padGrid ? cupertino.CupertinoIcons.list_bullet : cupertino.CupertinoIcons.square_grid_2x2,
+              label: context.l10n.text(_padGrid ? '列表' : '网格'),
+              onPressed: () => setState(() => _padGrid = !_padGrid),
+            )
+          else CoveCupertinoGlassIconButton(
             icon: _grouped
                 ? cupertino.CupertinoIcons.list_bullet
                 : cupertino.CupertinoIcons.square_grid_2x2,
@@ -707,7 +770,11 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
           ),
         ] else if (_section == _CupertinoWatchingSection.favorites) ...[
           const SizedBox(width: 8),
-          _serverPickerButton(context),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
+                ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
+            child: _serverPickerButton(context),
+          ),
         ],
       ],
     ),
@@ -738,6 +805,58 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     ];
     final active = options.firstWhere((item) => item.$1 == _section);
     final ink = cupertino.CupertinoColors.label.resolveFrom(context);
+    void selectSection(_CupertinoWatchingSection selected) {
+      setState(() {
+        _section = selected;
+        final abort = _requestAbort;
+        if (selected == _CupertinoWatchingSection.statistics &&
+            _statisticsDirty &&
+            abort != null) {
+          _statistics = _loadStatistics(
+            List<Server>.of(widget.session.servers),
+            abort.future,
+          );
+          _statisticsDirty = false;
+        }
+      });
+    }
+
+    if (CoveCupertinoLayout.isAndroidPad(context) && CoveCupertinoLayout.isTabletLandscape(context)) {
+      final available = CoveCupertinoLayout.headerSideWidth(context);
+      return CoveCupertinoFloatingSurface(
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final option in options)
+              Semantics(selected: option.$1 == _section, label: context.l10n.text(option.$3),
+                child: cupertino.CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(42, 42),
+                  onPressed: () => selectSection(option.$1),
+                  child: Container(
+                    height: 42,
+                    width: option.$1 == _section ? (available - 132).clamp(42.0, 120.0) : 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(21),
+                      color: option.$1 == _section ? ink.withValues(alpha: .11) : null,
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(option.$2, size: 19, color: ink),
+                      if (option.$1 == _section && available >= 212) ...[
+                        const SizedBox(width: 5),
+                        Flexible(child: FittedBox(fit: BoxFit.scaleDown,
+                          child: Text(context.l10n.text(option.$3), style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w600)))),
+                      ],
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+    }
     Future<void> showSectionMenu(BuildContext anchorContext) async {
       final selected =
           await showCoveCupertinoAnchoredMenu<_CupertinoWatchingSection>(
@@ -755,19 +874,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
             ],
           );
       if (!mounted || selected == null) return;
-      setState(() {
-        _section = selected;
-        final abort = _requestAbort;
-        if (selected == _CupertinoWatchingSection.statistics &&
-            _statisticsDirty &&
-            abort != null) {
-          _statistics = _loadStatistics(
-            List<Server>.of(widget.session.servers),
-            abort.future,
-          );
-          _statisticsDirty = false;
-        }
-      });
+      selectSection(selected);
     }
 
     return CoveCupertinoMenuAnchor(
@@ -1336,33 +1443,62 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }
 
   Widget _mergedContinueWatching(List<Server> servers) {
-    final entries = <({Server server, MediaItem item})>[];
+    final sources = <ResumeSource>[];
+    final completed = <ResumeSource>[];
     final failedServers = <Server>[];
     var loading = false;
     for (final server in servers) {
+      if (server.isPrivate || !server.includeInAggregation) continue;
       final key = _sourceKey(_CupertinoWatchingSection.continueWatching, server);
+      for (final item in _completedRows[key] ?? const <MediaItem>[]) {
+        completed.add((server: server, item: item));
+      }
       loading = loading || _refreshingSources.contains(key);
       if (_failedSources.contains(key)) failedServers.add(server);
       final items = _cachedItems[key];
       if (items != null) {
-        entries.addAll(items.map((item) => (server: server, item: item)));
+        sources.addAll(items.map((item) => (server: server, item: item)));
       }
     }
-    entries.sort(
-      (left, right) => (right.item.lastPlayedAt ?? DateTime(0)).compareTo(
-        left.item.lastPlayedAt ?? DateTime(0),
-      ),
-    );
+    final entries = groupResume(sources, completed: completed);
+    Widget row(List<ResumeSource> group, bool featured) {
+      final primary = group.first;
+      final card = _landscapeRow(primary.server, primary.item, featured: featured);
+      if (group.length == 1) return card;
+      return Column(children: [
+        card,
+        cupertino.CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () async {
+            final choice = await showCoveChoiceDialog<ResumeSource>(context,
+              title: context.l10n.text('选择播放来源'), value: primary,
+              choices: [for (final source in group) CoveChoiceOption(value: source,label: source.server.label)],
+            );
+            if (!mounted || choice == null || !widget.session.servers.any(
+                MediaChange(choice.server,libraryChanged: false).matches)) {
+              return;
+            }
+            await _open(choice.server, choice.item);
+          },
+          child: Text('${primary.server.displayName} · ${group.length} ↔', maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final server in failedServers) _mergedSourceFailureStatus(server),
-        for (var i = 0; i < entries.length; i++)
-          _landscapeRow(
-            entries[i].server,
-            entries[i].item,
-            featured: i == 0 && CoveCupertinoLayout.usesAndroidStyle(context),
-          ),
+        if (CoveCupertinoLayout.isAndroidPad(context) && _padGrid)
+          LayoutBuilder(builder: (context, constraints) {
+            final count = (constraints.maxWidth / 280).round().clamp(2, 4);
+            final width = (constraints.maxWidth - (count - 1) * 16) / count;
+            return Wrap(spacing: 16, children: [
+              for (final entry in entries)
+                SizedBox(width: width, child: row(entry,true)),
+            ]);
+          })
+        else for (var i = 0; i < entries.length; i++)
+          row(entries[i], i == 0 && CoveCupertinoLayout.usesAndroidPhoneLayout(context)),
         if (loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
@@ -1665,7 +1801,11 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   Widget _posterGridItem(Server server, MediaItem item) => CupertinoMediaMenu(
     server: server,
     item: item,
-    resume: _section == _CupertinoWatchingSection.continueWatching,
+    resume: _section == _CupertinoWatchingSection.continueWatching &&
+        widget.preferences.syncContinueSource == 'mediaServer',
+    onPlay: _section == _CupertinoWatchingSection.continueWatching
+        ? () => _open(server, item)
+        : null,
     onChanged: () => _refreshAfterAction(server),
     onOtherPlatformLongPress: () => _showItemActions(server, item),
     child: cupertino.CupertinoButton(
@@ -1735,7 +1875,11 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }) => CupertinoMediaMenu(
     server: server,
     item: item,
-    resume: _section == _CupertinoWatchingSection.continueWatching,
+    resume: _section == _CupertinoWatchingSection.continueWatching &&
+        widget.preferences.syncContinueSource == 'mediaServer',
+    onPlay: _section == _CupertinoWatchingSection.continueWatching
+        ? () => _open(server, item)
+        : null,
     onChanged: () => _refreshAfterAction(server),
     child: _WatchingLandscapeRow(
       featured: featured,
@@ -1762,6 +1906,10 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }
 
   Future<void> _showItemActions(Server server, MediaItem item) async {
+    if (_section == _CupertinoWatchingSection.continueWatching && item.externalProgress) {
+      showCoveFeedback(context, '请在所选同步服务中管理这条续播记录');
+      return;
+    }
     final action = await showCoveAdaptiveSheet<_WatchingItemAction>(
       context,
       barrierLabel: '关闭媒体操作',
@@ -1963,14 +2111,14 @@ class _WatchingLandscapeRow extends StatelessWidget {
           item.name.trim().isNotEmpty &&
           item.name.trim() != series)
         item.name.trim(),
-      if ((!showResumePosition || !CoveCupertinoLayout.usesAndroidStyle(context)) &&
+      if ((!showResumePosition || !CoveCupertinoLayout.usesAndroidPhoneLayout(context)) &&
           item.overview?.trim().isNotEmpty == true)
         item.overview!.trim(),
     ].join(' · ');
     return LayoutBuilder(
       builder: (context, constraints) {
         final imageWidth = (constraints.maxWidth * .38)
-            .clamp(0.0, CoveCupertinoTokens.landscapeCardWidth)
+            .clamp(0.0, CoveCupertinoLayout.isAndroidPad(context) ? 168.0 : CoveCupertinoTokens.landscapeCardWidth)
             .toDouble();
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -2020,7 +2168,9 @@ class _WatchingLandscapeRow extends StatelessWidget {
                         _metadata(context),
                         if (summary.isNotEmpty) ...[
                           const SizedBox(height: 5),
-                          Text(
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 680 : double.infinity),
+                            child: Text(
                             summary,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -2032,7 +2182,7 @@ class _WatchingLandscapeRow extends StatelessWidget {
                                     color: cupertino.CupertinoColors
                                         .secondaryLabel.resolveFrom(context),
                                   ),
-                          ),
+                          )),
                         ],
                       ],
                     ),

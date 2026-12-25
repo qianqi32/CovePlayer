@@ -8,6 +8,34 @@ import '../../app/router.dart';
 import '../servers/server.dart';
 import 'media_item.dart';
 import 'media_server_repository.dart';
+import 'playback_media_source.dart';
+
+Future<PlaybackMediaSource?> showPlaybackVersionMenu(
+  BuildContext anchor,
+  List<PlaybackMediaSource> sources,
+  String selectedId, {
+  bool onMedia = false,
+}) {
+  final items = <CoveCupertinoAnchoredMenuItem<PlaybackMediaSource>>[];
+  for (final source in sources) {
+    if (source.id.isEmpty) continue;
+    final label = source.versionMenuLabel;
+    items.add(CoveCupertinoAnchoredMenuItem(
+      value: source,
+      label: label.title,
+      detail: label.detail,
+      selected: source.id == selectedId,
+      useCircleCheckmark: true,
+    ));
+  }
+  return showCoveCupertinoAnchoredMenu(
+    anchor,
+    anchorContext: anchor,
+    barrierLabel: anchor.l10n.text('关闭选项'),
+    onMedia: onMedia,
+    items: items,
+  );
+}
 
 enum _MediaAction { play, detail, favorite, played, remove }
 
@@ -94,7 +122,7 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
           icon: played ? CupertinoIcons.arrow_counterclockwise : CupertinoIcons.check_mark_circled,
           label: strings.text(played ? '标记为未看' : '标记为已看'),
         ),
-        if (widget.resume)
+        if (widget.resume && !item.externalProgress)
           CoveCupertinoAnchoredMenuItem(
             value: _MediaAction.remove,
             separatorBefore: true,

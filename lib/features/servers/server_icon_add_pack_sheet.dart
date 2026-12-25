@@ -86,6 +86,7 @@ class CupertinoServerIconAddPackSheet extends StatelessWidget {
                         const SizedBox(height: 10),
                         CupertinoTextField(
                           controller: controller,
+                          cursorOpacityAnimates: false,
                           keyboardType: TextInputType.url,
                           autocorrect: false,
                           clearButtonMode: OverlayVisibilityMode.editing,

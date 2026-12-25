@@ -4,6 +4,7 @@ import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../core/simkl/simkl_service.dart';
 import '../library/media_item.dart';
+import '../library/episode_mapping.dart';
 import '../library/media_server_repository.dart';
 import '../servers/server.dart';
 
@@ -81,7 +82,13 @@ Future<SimklPlaybackSelection?> resolveSimklPlayback({
         final simklPosition = Duration(
           microseconds: ((runtimeTicks ~/ 10) * record.progress / 100).round(),
         );
-        if (knownServerPosition != null &&
+        final localTime = metadata.lastPlayedAt;
+        final remoteTime = record.pausedAt;
+        if (localTime != null && remoteTime != null) {
+          position = remoteTime.isAfter(localTime) ? simklPosition : knownServerPosition ?? fallback.position;
+        } else if (metadata.isPlayed && !metadata.hasResume) {
+          position = Duration.zero;
+        } else if (knownServerPosition != null && localTime == null &&
             knownServerPosition <= Duration.zero) {
           position = simklPosition;
         } else if (knownServerPosition != null &&
@@ -144,7 +151,7 @@ Future<Map<String, Object>> _resolveSimklMedia({
 }) async {
   var media = item;
   if (item.type == 'Episode') {
-    if (item.parentIndexNumber == null || item.indexNumber == null) {
+    if (!item.hasUnambiguousEpisodeNumber) {
       throw const SimklException('剧集缺少季号或集号，无法同步 Simkl');
     }
     if (series != null &&
@@ -185,9 +192,13 @@ Future<Map<String, Object>> _resolveSimklMedia({
       'movie': {'ids': ids},
     };
   }
+  final mapped = media.tmdbId == null
+      ? (season: item.parentIndexNumber!, episode: item.indexNumber!)
+      : await EpisodeMapping(server, media.tmdbId!).source(item);
+  if (mapped == null) throw const SimklException('分集匹配失败');
   return {
     'show': {'ids': ids},
-    'episode': {'season': item.parentIndexNumber!, 'number': item.indexNumber!},
+    'episode': {'season': mapped.season, 'number': mapped.episode},
   };
 }
 

@@ -466,7 +466,22 @@ class OfflineDownloadManager private constructor(context: Context) {
         )
     }
 
+    fun offlineIntegrity(id: String): String {
+        val download = downloadManager.downloadIndex.getDownload(id) ?: return "missing"
+        if (download.state != Download.STATE_COMPLETED) return "partial"
+        val spans = cache.getCachedSpans(id)
+        if (spans.isEmpty()) return "missing"
+        for (span in spans) {
+            val file = span.file ?: return "missing"
+            if (!file.isFile) return "missing"
+            if (file.length() != span.length) return "corrupt"
+        }
+        val length = download.contentLength.takeIf { it > 0 } ?: download.bytesDownloaded
+        return if (length > 0 && cache.isCached(id, 0L, length)) "ready" else "corrupt"
+    }
+
     fun completedSource(id: String): String? {
+        if (offlineIntegrity(id) != "ready") return null
         val download = downloadManager.downloadIndex.getDownload(id) ?: return null
         if (download.state != Download.STATE_COMPLETED) return null
         // CacheDataSource is addressed by the explicit cache key, so a

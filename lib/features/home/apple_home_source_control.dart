@@ -61,27 +61,9 @@ class AppleHomeSourceControl extends StatelessWidget {
         ),
       );
     }
-    if (CoveCupertinoLayout.usesAndroidStyle(context)) {
-      return TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          foregroundColor: scheme.onSurfaceVariant,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: CoveTextStyle.footnote.of(context, emphasized: true),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: 5),
-            const Icon(CupertinoIcons.chevron_down, size: 11),
-          ],
-        ),
-      );
-    }
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pad = CoveCupertinoLayout.isAndroidPad(context);
+    final onMedia = pad && AppleHomeSourceBackdrop.of(context);
+    final dark = onMedia || Theme.of(context).brightness == Brightness.dark;
     return AppleMaterialSurface(
       role: 'home-source',
       borderRadius: CoveRadius.full,
@@ -95,12 +77,16 @@ class AppleHomeSourceControl extends StatelessWidget {
           onTap: onPressed,
           customBorder: CoveShape.full,
           splashFactory: NoSplash.splashFactory,
-          child: Padding(
+          child: Container(
+            height: pad ? 48 : null,
             padding: const EdgeInsets.fromLTRB(6, 7, 14, 7),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                leading ?? const Icon(Icons.dns_rounded, size: 28),
+                if (pad)
+                  ClipOval(child: leading ?? const Icon(CupertinoIcons.sparkles, size: 28))
+                else
+                  leading ?? const Icon(Icons.dns_rounded, size: 28),
                 const SizedBox(width: 7),
                 Flexible(
                   child: ConstrainedBox(
@@ -112,7 +98,7 @@ class AppleHomeSourceControl extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
+                        color: onMedia ? Colors.white : scheme.onSurface,
                       ),
                     ),
                   ),
