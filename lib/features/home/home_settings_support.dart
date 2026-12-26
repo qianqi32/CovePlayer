@@ -327,20 +327,20 @@ const _wideSettingsDestinations = <_SettingsDestination>[
 String _settingsDestinationTitle(_SettingsDestination destination) =>
     switch (destination) {
       _SettingsDestination.appearance => '主题',
-      _SettingsDestination.layout => '显示与布局',
+      _SettingsDestination.layout => '展示',
       _SettingsDestination.library => '媒体库',
       _SettingsDestination.player => '播放器',
       _SettingsDestination.playback => '播放行为',
-      _SettingsDestination.picture => '画面与方向',
+      _SettingsDestination.picture => '画面方向',
       _SettingsDestination.interaction => '交互',
-      _SettingsDestination.tracks => '音频与字幕',
+      _SettingsDestination.tracks => '音频、字幕',
       _SettingsDestination.danmaku => '弹幕',
-      _SettingsDestination.streaming => '网络与缓冲',
+      _SettingsDestination.streaming => '网络',
       _SettingsDestination.mpv => 'MPV 设置',
       _SettingsDestination.exoPlayer => 'ExoPlayer 设置',
       _SettingsDestination.experiments => '实验性',
-      _SettingsDestination.data => '数据与隐私',
-      _SettingsDestination.backup => '备份与恢复',
+      _SettingsDestination.data => '数据',
+      _SettingsDestination.backup => '备份',
       _SettingsDestination.sync => '同步',
       _SettingsDestination.diagnostics => '诊断中心',
       _SettingsDestination.about => '关于',
@@ -367,7 +367,8 @@ String _settingsSearchPath(
     _SettingsDestination.data ||
     _SettingsDestination.backup ||
     _SettingsDestination.sync => '数据',
-    _SettingsDestination.diagnostics || _SettingsDestination.about => '其他',
+    _SettingsDestination.diagnostics => '其他 · 诊断',
+    _SettingsDestination.about => '其他 · 关于',
   };
   return '${l10n.text(rootGroup)} › ${l10n.text(_settingsDestinationTitle(destination))}';
 }
@@ -510,33 +511,36 @@ String _cupertinoSearchPath(
   CoveLocalizations l10n,
   _SettingsSearchEntry setting,
 ) => switch (setting.id) {
-  'retention' || 'auto-open-last-library' => l10n.text('通用与支持 · 通用'),
-  'privacy' => l10n.text('隐私与数据 · 隐私与隐藏空间'),
-  'moviepilot' ||
-  'tmdb' ||
-  'ai-subtitle' ||
-  'trakt-sync' => l10n.text('同步与第三方服务'),
-  'http2' || 'ignore-invalid-certificates' => l10n.text('播放与画质 · 网络与缓冲'),
+  'retention' || 'auto-open-last-library' => l10n.text('其他 · 通用'),
+  'privacy' => l10n.text('数据 · 隐私'),
+  'moviepilot' => l10n.text('服务 · MoviePilot'),
+  'tmdb' => l10n.text('服务 · TMDB'),
+  'ai-subtitle' => l10n.text('服务 · AI 翻译'),
+  'trakt-sync' => l10n.text('服务 · 同步'),
+  'http2' || 'ignore-invalid-certificates' => l10n.text('播放 · 网络'),
   'media-data-cache' ||
   'image-cache-limit' ||
-  'clear-image-cache' => l10n.text('隐私与数据 · 缓存管理'),
-  'audio-language' => l10n.text('播放与画质 · 音频'),
-  'anime4k' || 'impeller' => l10n.text('播放与画质 · 播放与画质'),
-  'cupertino-bottom-bar' || 'motion' => l10n.text('外观与首页 · 主题与外观'),
-  'home-widgets' || 'badges' || 'app-language' => l10n.text('外观与首页'),
+  'clear-image-cache' => l10n.text('数据 · 缓存'),
+  'audio-language' => l10n.text('播放 · 音频'),
+  'anime4k' || 'impeller' => l10n.text('播放 · 播放'),
+  'cupertino-bottom-bar' || 'motion' => l10n.text('外观 · 主题'),
+  'home-widgets' => l10n.text('外观 · 组件'),
+  'badges' => l10n.text('外观 · 徽章'),
+  'app-language' => l10n.text('外观 · 语言'),
   _ => l10n.text(switch (setting.destination) {
-    _SettingsDestination.appearance => '外观与首页 · 主题与外观',
+    _SettingsDestination.appearance => '外观 · 主题',
     _SettingsDestination.layout ||
-    _SettingsDestination.library => '外观与首页 · 界面与展示',
+    _SettingsDestination.library => '外观 · 展示',
     _SettingsDestination.interaction ||
-    _SettingsDestination.playback => '播放与画质 · 播放行为与手势',
-    _SettingsDestination.tracks => '播放与画质 · 字幕',
-    _SettingsDestination.streaming => '播放与画质 · 网络与缓冲',
-    _SettingsDestination.danmaku => '播放与画质 · 弹幕',
-    _SettingsDestination.data => '隐私与数据 · 离线下载',
-    _SettingsDestination.backup => '隐私与数据 · 备份与恢复',
-    _SettingsDestination.diagnostics || _SettingsDestination.about => '通用与支持',
-    _ => '播放与画质 · 播放与画质',
+    _SettingsDestination.playback => '播放 · 播放',
+    _SettingsDestination.tracks => '播放 · 字幕',
+    _SettingsDestination.streaming => '播放 · 网络',
+    _SettingsDestination.danmaku => '播放 · 弹幕',
+    _SettingsDestination.data => '数据 · 下载',
+    _SettingsDestination.backup => '数据 · 备份',
+    _SettingsDestination.diagnostics => '其他 · 诊断',
+    _SettingsDestination.about => '其他 · 关于',
+    _ => '播放 · 播放',
   }),
 };
 
@@ -660,29 +664,29 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'privacy',
     destination: _SettingsDestination.data,
-    title: '隐私与隐藏空间',
-    keywords: ['pin', '生物识别', '锁定', '隐藏服务器'],
+    title: '隐私',
+    keywords: ['隐藏空间', 'pin', '生物识别', '锁定', '隐藏服务器'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
     id: 'moviepilot',
     destination: _SettingsDestination.sync,
-    title: 'MoviePilot 订阅',
-    keywords: ['moviepilot'],
+    title: 'MoviePilot',
+    keywords: ['moviepilot', '订阅'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
     id: 'tmdb',
     destination: _SettingsDestination.sync,
-    title: 'TMDB 元数据',
-    keywords: ['tmdb', '密钥'],
+    title: 'TMDB',
+    keywords: ['tmdb', '元数据', '密钥'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
     id: 'ai-subtitle',
     destination: _SettingsDestination.sync,
-    title: 'AI 字幕翻译',
-    keywords: ['ai字幕', '字幕翻译'],
+    title: 'AI 翻译',
+    keywords: ['AI 字幕翻译', 'ai字幕', '字幕翻译'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -695,7 +699,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'pip',
     destination: _SettingsDestination.interaction,
-    title: '画中画与快进快退',
+    title: '画中画、快进快退',
     keywords: ['后台播放'],
     supportedOnWindows: false,
   ),
@@ -716,15 +720,15 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'badges',
     destination: _SettingsDestination.layout,
-    title: '媒体徽章包',
-    keywords: ['徽章'],
+    title: '徽章',
+    keywords: ['媒体徽章包'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
     id: 'home-widgets',
     destination: _SettingsDestination.layout,
-    title: '首页与组件',
-    keywords: ['页面管理', '片单广场', 'forward'],
+    title: '组件',
+    keywords: ['首页', '页面管理', '片单广场', 'forward'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -737,7 +741,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'player-picture',
     destination: _SettingsDestination.picture,
-    title: '画面与方向',
+    title: '画面方向',
     keywords: ['picture', 'orientation', 'resize', '画面', '方向', '缩放'],
   ),
   _SettingsSearchEntry(
@@ -749,7 +753,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'player-network',
     destination: _SettingsDestination.streaming,
-    title: '网络与缓冲',
+    title: '网络',
     keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '蜂窝', '预缓冲', '代理'],
   ),
   _SettingsSearchEntry(
@@ -916,7 +920,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'carousel-exclusion',
     destination: _SettingsDestination.library,
-    title: '轮播排除类型与分级',
+    title: '轮播排除项',
     keywords: ['carousel', '轮播', '排除'],
   ),
   _SettingsSearchEntry(
@@ -1164,19 +1168,19 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'backup',
     destination: _SettingsDestination.backup,
-    title: '备份与恢复',
+    title: '备份',
     keywords: ['backup', 'restore', 'webdav', '备份', '恢复'],
   ),
   _SettingsSearchEntry(
     id: 'trakt-sync',
     destination: _SettingsDestination.sync,
-    title: '观影与追番同步',
-    keywords: ['sync', 'trakt', 'ducklog', 'simkl', 'bangumi', 'anilist', '同步', '已看', '账户', '追剧日历'],
+    title: '同步',
+    keywords: ['观影', '追番', 'sync', 'trakt', 'ducklog', 'simkl', 'bangumi', 'anilist', '同步', '已看', '账户', '追剧日历'],
   ),
   _SettingsSearchEntry(
     id: 'diagnostics-center',
     destination: _SettingsDestination.diagnostics,
-    title: '诊断与日志',
+    title: '诊断',
     keywords: [
       'debug',
       'crash',

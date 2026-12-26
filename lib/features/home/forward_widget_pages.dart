@@ -3,19 +3,42 @@ import '../../app/cove_modal.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../app/cove_cupertino_design.dart';
+import '../../ui/cove_cupertino_switch.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/cove_feedback.dart';
-import '../../app/cove_settings.dart';
 import '../../core/domain/cupertino_home_configuration.dart';
 import '../../core/storage/app_preferences.dart' show AppPreferences;
 import '../library/tmdb_api.dart';
+import 'cupertino_home_components.dart';
 import 'cupertino_home_component_preview.dart';
 import 'cupertino_home_content_controller.dart';
 import 'forward_widgets.dart';
+
+(IconData, Color) _widgetBadgeStyle(String? id) {
+  final key = (id ?? '').toLowerCase();
+  if (key.contains('tmdb')) return (CupertinoIcons.film_fill, const Color(0xFF007AFF));
+  if (key.contains('douban')) return (CupertinoIcons.star_fill, const Color(0xFF34C759));
+  if (key.contains('bangumi')) return (CupertinoIcons.sparkles, const Color(0xFFFF2D55));
+  return (CupertinoIcons.square_grid_2x2_fill, const Color(0xFF5856D6));
+}
+
+Widget _widgetBadge(String? id, {double size = 34, double iconSize = 18, double radius = 9}) {
+  final (icon, color) = _widgetBadgeStyle(id);
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+    alignment: Alignment.center,
+    child: Icon(icon, size: iconSize, color: CupertinoColors.white),
+  );
+}
 
 String _description(WidgetJson meta) =>
     meta['description']?.toString() ??
@@ -216,78 +239,117 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
           .map((entry) => entry['subscription'])
           .whereType<String>()
           .toSet();
-      return CoveSettingsPage(
-        title: '组件中心',
-        showCupertinoLeadingIcons: true,
-        actions: [
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed:
-                busy ||
-                    snapshot.connectionState != ConnectionState.done ||
-                    snapshot.hasError
-                ? null
-                : _import,
-            child: const Icon(CupertinoIcons.plus, semanticLabel: '导入组件'),
-          ),
-        ],
+      return CoveCupertinoPage(
+        title: '组件',
+        role: CoveCupertinoPageRole.standard,
+        trailing: CoveCupertinoGlassIconButton(
+          icon: CupertinoIcons.add,
+          label: '导入组件',
+          onPressed:
+              busy ||
+                  snapshot.connectionState != ConnectionState.done ||
+                  snapshot.hasError
+              ? null
+              : _import,
+        ),
         children: [
           if (busy || snapshot.connectionState == ConnectionState.waiting)
-            const CupertinoActivityIndicator(),
-          if (snapshot.hasError || store.failedBuiltins.isNotEmpty)
-            CoveSettingsTile(
-              icon: CupertinoIcons.arrow_clockwise,
-              title: snapshot.hasError
-                  ? '读取组件库失败'
-                  : '${store.failedBuiltins.join('、')} 初始化失败',
-              subtitle: '轻点重新加载',
-              onTap: busy
-                  ? null
-                  : () => _perform(() async {
-                      await store.retry();
-                      return null;
-                    }),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Center(child: CupertinoActivityIndicator()),
             ),
+          if (snapshot.hasError || store.failedBuiltins.isNotEmpty) ...[
+            CoveCupertinoFormSection(
+              children: [
+                CupertinoListTile(
+                  leading: _widgetBadge(
+                    null,
+                    size: 32,
+                    iconSize: 17,
+                  ),
+                  title: Text(
+                    snapshot.hasError
+                        ? '读取组件库失败'
+                        : '${store.failedBuiltins.join('、')} 初始化失败',
+                  ),
+                  subtitle: const Text('轻点重新加载'),
+                  trailing: const CupertinoListTileChevron(),
+                  onTap: busy
+                      ? null
+                      : () => _perform(() async {
+                          await store.retry();
+                          return null;
+                        }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
           for (final builtin in [true, false])
             if (store.entries.any(
               (entry) => (entry['builtin'] == true) == builtin,
-            ))
-              CoveSettingsSection(
+            )) ...[
+              CoveCupertinoFormSection(
                 title: builtin ? '内置组件' : '已安装',
                 children: [
                   for (final entry in store.entries.where(
                     (entry) => (entry['builtin'] == true) == builtin,
                   ))
-                    CoveSettingsTile(
-                      icon: CupertinoIcons.square_grid_2x2,
-                      title: entry['meta']['title'],
-                      subtitle: [
-                        if (!entry['enabled']) '已停用',
-                        _description(entry['meta']),
-                      ].join(' · '),
-                      trailing: CupertinoButton.tinted(
-                        borderRadius: BorderRadius.circular(24),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        minimumSize: const Size(0, 32),
-                        onPressed: busy ? null : () => _details(entry),
-                        child: const Text('查看'),
+                    CupertinoListTile(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
                       ),
+                      leading: _widgetBadge(entry['meta']['id']?.toString()),
+                      title: Text(
+                        entry['meta']['title'],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        _description(entry['meta']),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      additionalInfo: entry['enabled'] == true
+                          ? null
+                          : Text(
+                              '已停用',
+                              style: TextStyle(
+                                color: CupertinoColors.secondaryLabel
+                                    .resolveFrom(context),
+                              ),
+                            ),
+                      trailing: const CupertinoListTileChevron(),
                       onTap: busy ? null : () => _details(entry),
                     ),
                 ],
               ),
+              const SizedBox(height: 18),
+            ],
           if (subscriptions.isNotEmpty)
-            CoveSettingsSection(
-              title: '组件订阅',
+            CoveCupertinoFormSection(
+              title: '订阅',
               children: [
                 for (final link in subscriptions)
-                  CoveSettingsTile(
-                    icon: CupertinoIcons.arrow_clockwise,
-                    title: Uri.parse(link).host,
-                    subtitle: '更新订阅中的所有组件',
+                  CupertinoListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF007AFF),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        CupertinoIcons.arrow_clockwise,
+                        size: 17,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+                    title: Text(Uri.parse(link).host),
+                    subtitle: const Text('更新订阅中的所有组件'),
+                    trailing: const CupertinoListTileChevron(),
                     onTap: busy
                         ? null
                         : () => _perform(
@@ -469,19 +531,56 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
               ),
               Expanded(
                 child: logs.isEmpty
-                    ? const Center(child: Text('暂无运行记录'))
-                    : ListView.builder(
-                        itemCount: logs.length,
-                        itemBuilder: (context, index) => Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 10,
-                          ),
-                          child: Text(
-                            logs[index],
-                            style: const TextStyle(fontSize: 14),
-                          ),
+                    ? Center(
+                        child: Text(
+                          '暂无运行记录',
+                          style: CoveCupertinoTypography.metadata(context),
                         ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                        itemCount: logs.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final lines = logs[index].split('\n');
+                          final header = lines.first;
+                          final detail = lines.length > 1
+                              ? lines.skip(1).join('\n')
+                              : null;
+                          return CoveCupertinoGroupedSurface(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    header,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      fontFamily: 'monospace',
+                                      color: CupertinoColors.label.resolveFrom(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                  if (detail != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      detail,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontFamily: 'monospace',
+                                        color: CupertinoColors.secondaryLabel
+                                            .resolveFrom(context),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
               ),
             ],
@@ -495,81 +594,90 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
     final WidgetJson meta = entry['meta'];
     final enabled = entry['enabled'] == true;
     final host = Uri.tryParse(entry['url'] ?? '')?.host;
+    final isBuiltin = entry['builtin'] == true;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(CupertinoIcons.square_grid_2x2_fill, size: 48),
-        const SizedBox(height: 8),
-        Text(
-          meta['title'],
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final label in [
-              enabled ? '已启用' : '已停用',
-              '${meta['modules'].length} 个源',
-              entry['builtin'] == true ? '内置' : '第三方',
-            ])
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: CupertinoColors.tertiarySystemFill.resolveFrom(
-                    context,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(label, style: const TextStyle(fontSize: 13)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        CoveCupertinoGroupedSurface(
-          child: Column(
-            children: [
-              CupertinoListTile(
-                title: const Text('版本'),
-                additionalInfo: Text('${meta['version'] ?? '未知'}'),
-              ),
-              CupertinoListTile(
-                title: const Text('作者'),
-                additionalInfo: Text('${meta['author'] ?? '未知'}'),
-              ),
-              if (host != null && host.isNotEmpty)
-                CupertinoListTile(
-                  title: const Text('来源'),
-                  additionalInfo: Text(host),
-                ),
-              CupertinoListTile(
-                title: const Text('描述'),
-                subtitle: Text(_description(meta)),
-              ),
-            ],
+        Center(
+          child: _widgetBadge(
+            meta['id']?.toString(),
+            size: 56,
+            iconSize: 28,
+            radius: 14,
           ),
         ),
-        const SizedBox(height: 12),
-        Row(
+        const SizedBox(height: 10),
+        Text(
+          meta['title'],
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${isBuiltin ? '内置' : '第三方'} · ${meta['modules'].length} 个数据源 · ${enabled ? '已启用' : '已停用'}',
+          textAlign: TextAlign.center,
+          style: CoveCupertinoTypography.metadata(context),
+        ),
+        const SizedBox(height: 20),
+        CoveCupertinoFormSection(
+          title: '信息',
           children: [
-            Expanded(
-              child: CupertinoButton.tinted(
-                onPressed: loading ? null : () => _change(entry, toggle: true),
-                child: Text(enabled ? '禁用' : '启用'),
-              ),
+            CupertinoListTile(
+              title: const Text('版本'),
+              additionalInfo: Text('${meta['version'] ?? '未知'}'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: CupertinoButton.tinted(
-                onPressed: () => _logs(meta['id']),
-                child: const Text('日志'),
+            CupertinoListTile(
+              title: const Text('作者'),
+              additionalInfo: Text('${meta['author'] ?? '未知'}'),
+            ),
+            if (host != null && host.isNotEmpty)
+              CupertinoListTile(
+                title: const Text('来源'),
+                additionalInfo: Text(host),
               ),
+            CupertinoListTile(
+              title: const Text('描述'),
+              subtitle: Text(_description(meta)),
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        CoveCupertinoFormSection(
+          title: '管理',
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '启用组件',
+                      style: CoveCupertinoTypography.settingsTitle(context),
+                    ),
+                  ),
+                  CoveCupertinoSwitch(
+                    value: enabled,
+                    onChanged: loading
+                        ? null
+                        : (_) => _change(entry, toggle: true),
+                  ),
+                ],
+              ),
+            ),
+            CupertinoListTile(
+              title: const Text('运行日志'),
+              trailing: const CupertinoListTileChevron(),
+              onTap: () => _logs(meta['id']),
+            ),
+            if (!isBuiltin && widget.manage != null)
+              CoveCupertinoFormAction(
+                '管理或删除组件',
+                destructive: true,
+                onPressed: loading ? null : () => _change(entry),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
       ],
     );
   }
@@ -581,50 +689,64 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
       final detail = store.entries
           .where((e) => e['meta']['id'] == widget.entry?['meta']['id'])
           .firstOrNull;
-      return CoveSettingsPage(
+      return CoveCupertinoPage(
         title: widget.entry == null ? '选择组件' : '组件详情',
-        showCupertinoLeadingIcons: true,
-        actions: [
-          if (detail != null && detail['builtin'] != true)
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: loading ? null : () => _change(detail),
-              child: const Icon(CupertinoIcons.ellipsis, semanticLabel: '管理组件'),
-            ),
-        ],
+        role: CoveCupertinoPageRole.standard,
+        trailing: detail != null && detail['builtin'] != true
+            ? CoveCupertinoGlassIconButton(
+                icon: CupertinoIcons.ellipsis,
+                label: '管理组件',
+                onPressed: loading ? null : () => _change(detail),
+              )
+            : null,
         children: [
           if (detail != null) _overview(detail),
           if (loading || snapshot.connectionState == ConnectionState.waiting)
-            const CupertinoActivityIndicator(),
-          if (snapshot.hasError) const Text('读取组件库失败'),
-          for (final entry in detail == null ? store.enabledEntries : [detail])
-            CoveSettingsSection(
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Center(child: CupertinoActivityIndicator()),
+            ),
+          if (snapshot.hasError)
+            const Center(child: Text('读取组件库失败')),
+          for (final entry in detail == null ? store.enabledEntries : [detail]) ...[
+            CoveCupertinoFormSection(
               title: detail == null
                   ? entry['meta']['title']
-                  : '数据源 (${entry['meta']['modules'].length})',
+                  : '数据源（${entry['meta']['modules'].length}）',
               children: [
                 for (final module in entry['meta']['modules'])
-                  CoveSettingsTile(
-                    icon: CupertinoIcons.rectangle_stack,
-                    title: module['title'] ?? module['functionName'],
-                    subtitle: [
-                      if (module['description'] != null) module['description'],
-                      '${(module['params'] as List? ?? []).length} 个参数',
-                      if (module['timeout'] != null) '超时 ${module['timeout']}s',
-                      '缓存 ${module['cacheDuration'] ?? 300}s',
-                    ].join(' · '),
+                  CupertinoListTile(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    title: Text(module['title'] ?? module['functionName']),
+                    subtitle: Text(
+                      [
+                        if (module['description'] != null) module['description'],
+                        '${(module['params'] as List? ?? []).length} 个参数',
+                        if (module['timeout'] != null) '超时 ${module['timeout']}s',
+                        '缓存 ${module['cacheDuration'] ?? 300}s',
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const CupertinoListTileChevron(),
                     onTap: loading || entry['enabled'] != true
                         ? null
                         : () => _select(entry['meta'], module),
                   ),
               ],
             ),
+            const SizedBox(height: 18),
+          ],
           if (widget.entry == null)
-            CoveSettingsSection(
+            CoveCupertinoFormSection(
               children: [
-                CoveSettingsTile(
-                  title: '管理与导入组件',
-                  icon: CupertinoIcons.plus_circle,
+                CupertinoListTile(
+                  title: const Text('管理与导入组件'),
+                  leading: _widgetBadge(null, size: 30, iconSize: 16, radius: 8),
+                  trailing: const CupertinoListTileChevron(),
                   onTap: () async {
                     await Navigator.of(context).push(
                       CupertinoPageRoute<void>(
@@ -689,6 +811,25 @@ class _ModuleFormState extends State<_ModuleForm> {
   };
   late String page = same ? '${widget.initial.page}' : '1';
   late String count = same ? '${widget.initial.itemCount}' : '20';
+  final _controllers = <String, TextEditingController>{};
+  late final _pageController = TextEditingController(text: page);
+  late final _countController = TextEditingController(text: count);
+
+  TextEditingController _controllerFor(String key) =>
+      _controllers.putIfAbsent(
+        key,
+        () => TextEditingController(text: '${values[key]}'),
+      );
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    _pageController.dispose();
+    _countController.dispose();
+    super.dispose();
+  }
 
   CupertinoHomeDataSourceConfiguration? _configuration() {
     final start = int.tryParse(page);
@@ -791,49 +932,65 @@ class _ModuleFormState extends State<_ModuleForm> {
         .toList();
     final title = '${field['title'] ?? key}';
     if (options.isEmpty) {
-      return CupertinoTextFormFieldRow(
-        prefix: Text(title),
-        initialValue: '${values[key]}',
-        placeholder: field['description'],
+      return CoveCupertinoInputRow(
+        label: title,
+        controller: _controllerFor(key),
+        enabled: true,
+        placeholder: field['description']?.toString(),
         onChanged: (value) => _edit(() => values[key] = value),
       );
     }
     if (options.length <= 5) {
+      final accent = CoveCupertinoColors.selectionAccent(context);
       return Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title),
-            const SizedBox(height: 8),
+            Text(
+              title,
+              style: CoveCupertinoTypography.settingsTitle(context),
+            ),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                for (final option in options)
-                  CupertinoButton(
-                    minimumSize: const Size(0, 34),
-                    borderRadius: BorderRadius.circular(24),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    color: '${values[key]}' == '${option['value']}'
-                        ? CupertinoTheme.of(context).primaryColor
-                        : CupertinoColors.tertiarySystemFill.resolveFrom(
-                            context,
+                for (final option in options) ...[
+                  Builder(
+                    builder: (context) {
+                      final selected =
+                          '${values[key]}' == '${option['value']}';
+                      return CupertinoButton(
+                        minimumSize: const Size(0, 32),
+                        borderRadius: BorderRadius.circular(16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
+                        color: selected
+                            ? accent.withValues(alpha: .14)
+                            : CupertinoColors.tertiarySystemFill.resolveFrom(
+                                context,
+                              ),
+                        onPressed: () =>
+                            _edit(() => values[key] = option['value']),
+                        child: Text(
+                          '${option['title'] ?? option['value']}',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: selected
+                                ? accent
+                                : CupertinoColors.label.resolveFrom(context),
                           ),
-                    onPressed: () => _edit(() => values[key] = option['value']),
-                    child: Text(
-                      '${option['title'] ?? option['value']}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: '${values[key]}' == '${option['value']}'
-                            ? CupertinoColors.white
-                            : CupertinoColors.label.resolveFrom(context),
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
+                ],
               ],
             ),
           ],
@@ -873,91 +1030,105 @@ class _ModuleFormState extends State<_ModuleForm> {
   }
 
   @override
-  Widget build(BuildContext context) => CupertinoPageScaffold(
-    backgroundColor: CupertinoColors.systemGroupedBackground.resolveFrom(
-      context,
+  Widget build(BuildContext context) => CoveCupertinoPage(
+    title: '${widget.module['title'] ?? widget.module['functionName']}',
+    role: CoveCupertinoPageRole.standard,
+    trailing: CoveCupertinoGlassIconButton(
+      icon: CupertinoIcons.play_fill,
+      label: '测试运行',
+      onPressed: _result?.isWaiting == true ? null : _preview,
     ),
-    navigationBar: CoveCupertinoNavigationBar(
-      middle: Text(widget.module['title'] ?? widget.module['functionName']),
-      trailing: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: _result?.isWaiting == true ? null : _preview,
-        child: const Icon(CupertinoIcons.play_fill, semanticLabel: '测试运行'),
-      ),
-    ),
-    child: SafeArea(
-      child: ListView(
-        children: [
-          if (widget.module['description'] != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Text('${widget.module['description']}'),
-            ),
-          if (fields.values.any((field) => field['type'] != 'constant'))
-            CupertinoListSection.insetGrouped(
-              children: [
-                for (final pair in fields.entries)
-                  if (pair.value['type'] != 'constant')
-                    _field(pair.key, pair.value),
-              ],
-            ),
-          CupertinoListSection.insetGrouped(
-            children: [
-              if ((widget.module['params'] as List? ?? []).any(
-                (field) => {'page', 'offset'}.contains(field['type']),
-              ))
-                CupertinoTextFormFieldRow(
-                  prefix: const Text('起始页'),
-                  initialValue: page,
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) => _edit(() => page = value),
-                ),
-              CupertinoTextFormFieldRow(
-                prefix: const Text('显示数量'),
-                initialValue: count,
-                keyboardType: TextInputType.number,
-                onChanged: (value) => _edit(() => count = value),
-              ),
-            ],
+    children: [
+      if (widget.module['description'] != null) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+          child: Text(
+            '${widget.module['description']}',
+            style: CoveCupertinoTypography.settingsDescription(context),
           ),
-          if (_result case final result?)
+        ),
+      ],
+      if (fields.values.any((field) => field['type'] != 'constant')) ...[
+        CoveCupertinoFormSection(
+          title: '参数',
+          children: [
+            for (final pair in fields.entries)
+              if (pair.value['type'] != 'constant')
+                _field(pair.key, pair.value),
+          ],
+        ),
+        const SizedBox(height: 18),
+      ],
+      CoveCupertinoFormSection(
+        title: '分页',
+        children: [
+          if ((widget.module['params'] as List? ?? []).any(
+            (field) => {'page', 'offset'}.contains(field['type']),
+          ))
+            CoveCupertinoInputRow(
+              label: '起始页',
+              controller: _pageController,
+              enabled: true,
+              keyboardType: TextInputType.number,
+              onChanged: (value) => _edit(() => page = value),
+            ),
+          CoveCupertinoInputRow(
+            label: '显示数量',
+            controller: _countController,
+            enabled: true,
+            keyboardType: TextInputType.number,
+            onChanged: (value) => _edit(() => count = value),
+          ),
+        ],
+      ),
+      if (widget.picker.entry == null) ...[
+        const SizedBox(height: 18),
+        CoveCupertinoFormSection(
+          children: [
+            CoveCupertinoFormAction(
+              '使用此数据源',
+              onPressed: () {
+                final source = _configuration();
+                if (source != null) Navigator.pop(context, source);
+              },
+            ),
+          ],
+        ),
+      ],
+      if (_result case final result?) ...[
+        const SizedBox(height: 18),
+        prism.SegmentedControl<bool>(
+          value: _showLog,
+          segments: const [(false, '结果预览'), (true, '日志')],
+          onChanged: (value) => setState(() => _showLog = value),
+        ),
+        const SizedBox(height: 12),
+        CoveCupertinoFormSection(
+          children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  prism.SegmentedControl<bool>(
-                    value: _showLog,
-                    segments: const [(false, '结果预览'), (true, '日志')],
-                    onChanged: (value) => setState(() => _showLog = value),
-                  ),
-                  const SizedBox(height: 16),
-                  if (result.isWaiting)
-                    const CupertinoActivityIndicator()
-                  else if (_showLog)
-                    Text(_log)
-                  else
-                    CupertinoHomeComponentPreview(
+              padding: const EdgeInsets.all(14),
+              child: result.isWaiting
+                  ? const Center(child: CupertinoActivityIndicator())
+                  : _showLog
+                  ? Text(
+                      _log,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontFamily: 'monospace',
+                        color: CupertinoColors.secondaryLabel.resolveFrom(
+                          context,
+                        ),
+                      ),
+                    )
+                  : CupertinoHomeComponentPreview(
                       component: _posterComponent(result.source),
                       preferences: widget.picker.preferences,
                       snapshot: result,
                     ),
-                ],
-              ),
             ),
-          if (widget.picker.entry == null)
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: CupertinoButton.filled(
-                onPressed: () {
-                  final source = _configuration();
-                  if (source != null) Navigator.pop(context, source);
-                },
-                child: const Text('使用此数据源'),
-              ),
-            ),
-        ],
-      ),
-    ),
+          ],
+        ),
+      ],
+    ],
   );
 }

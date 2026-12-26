@@ -518,8 +518,12 @@ class _CupertinoHomePageManagerSheetState
                 _managerRow(
                   context,
                   icon: CupertinoIcons.compass_fill,
+                  leading: _tintedBadge(
+                    CupertinoIcons.compass_fill,
+                    const Color(0xFFFF9500),
+                  ),
                   title: '片单广场',
-                  subtitle: '为当前页面加入或移除 TMDB 片单',
+                  subtitle: '一键加入热门影视榜单',
                   selected: false,
                   onTap: () => _finish(
                     const CupertinoHomeManagerAction(
@@ -527,7 +531,7 @@ class _CupertinoHomePageManagerSheetState
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
               ],
               _sectionLabel(
                 '自定义页面',
@@ -600,18 +604,18 @@ class _CupertinoHomePageManagerSheetState
                                         !_savingOrder &&
                                         _deletingPageId == null,
                                     child: SizedBox.square(
-                                      dimension: 36,
+                                      dimension: 32,
                                       child: Icon(
                                         CupertinoIcons.line_horizontal_3,
-                                        size: 19,
-                                        color: CupertinoColors.secondaryLabel
+                                        size: 18,
+                                        color: CupertinoColors.tertiaryLabel
                                             .resolveFrom(context),
                                         semanticLabel: '拖动排序',
                                       ),
                                     ),
                                   ),
                                 CupertinoButton(
-                                  minimumSize: const Size.square(36),
+                                  minimumSize: const Size.square(32),
                                   padding: EdgeInsets.zero,
                                   onPressed: () => _finish(
                                     CupertinoHomeManagerAction(
@@ -620,8 +624,8 @@ class _CupertinoHomePageManagerSheetState
                                     ),
                                   ),
                                   child: Icon(
-                                    CupertinoIcons.gear,
-                                    size: 19,
+                                    CupertinoIcons.ellipsis,
+                                    size: 18,
                                     color: CupertinoColors.secondaryLabel
                                         .resolveFrom(context),
                                   ),
@@ -667,7 +671,7 @@ class _CupertinoHomePageManagerSheetState
                       ),
                     ),
                     trailing: CupertinoButton(
-                      minimumSize: const Size.square(36),
+                      minimumSize: const Size.square(32),
                       padding: EdgeInsets.zero,
                       onPressed: () => _finish(
                         CupertinoHomeManagerAction(
@@ -676,19 +680,23 @@ class _CupertinoHomePageManagerSheetState
                         ),
                       ),
                       child: Icon(
-                        CupertinoIcons.gear,
-                        size: 19,
+                        CupertinoIcons.ellipsis,
+                        size: 18,
                         color: CupertinoColors.secondaryLabel.resolveFrom(
                           context,
                         ),
                       ),
                     ),
                   ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               _sectionLabel('添加页面', null),
               _managerRow(
                 context,
                 icon: CupertinoIcons.plus,
+                leading: _tintedBadge(
+                  CupertinoIcons.plus,
+                  const Color(0xFF007AFF),
+                ),
                 title: '空白页面',
                 last: false,
                 subtitle: '创建页面后自由添加内容组件',
@@ -702,6 +710,10 @@ class _CupertinoHomePageManagerSheetState
               _managerRow(
                 context,
                 icon: CupertinoIcons.sparkles,
+                leading: _tintedBadge(
+                  CupertinoIcons.sparkles,
+                  const Color(0xFFAF52DE),
+                ),
                 first: false,
                 title: '推荐页面',
                 last: true,
@@ -720,14 +732,22 @@ class _CupertinoHomePageManagerSheetState
     ],
   );
 
+  Widget _tintedBadge(IconData icon, Color color) => Container(
+    width: CoveCupertinoTokens.rowIconSize,
+    height: CoveCupertinoTokens.rowIconSize,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    alignment: Alignment.center,
+    child: Icon(icon, size: 17, color: CupertinoColors.white),
+  );
+
   Widget _sectionLabel(
     String title,
     int? count, {
     bool? expanded,
     VoidCallback? onTap,
   }) => CupertinoButton(
-    minimumSize: const Size(0, 38),
-    padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
+    minimumSize: const Size(0, 32),
+    padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
     onPressed: onTap,
     child: Row(
       children: [
@@ -735,8 +755,8 @@ class _CupertinoHomePageManagerSheetState
           child: Text(
             count == null ? title : '$title（$count）',
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
               color: CupertinoColors.secondaryLabel.resolveFrom(context),
             ),
           ),
@@ -744,8 +764,8 @@ class _CupertinoHomePageManagerSheetState
         if (expanded != null)
           Icon(
             expanded ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            size: 16,
-            color: CupertinoColors.secondaryLabel.resolveFrom(context),
+            size: 14,
+            color: CupertinoColors.tertiaryLabel.resolveFrom(context),
           ),
       ],
     ),

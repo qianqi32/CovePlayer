@@ -84,9 +84,9 @@ class BadgePack {
     final pack = BadgePack(
       url,
       root['name']?.toString() ??
-          (url == BadgeCatalog.defaultUrl
-              ? 'EplayerX'
-              : base.pathSegments.lastOrNull ?? base.host),
+          (base.pathSegments.lastOrNull?.isNotEmpty == true
+              ? base.pathSegments.last
+              : base.host),
       raw,
     );
     void add(Object? items, [String? parent]) {
@@ -135,8 +135,6 @@ class BadgePack {
 
 class BadgeCatalog extends ChangeNotifier {
   static final shared = BadgeCatalog();
-  static const defaultUrl =
-      'https://a77151f7bcfe4e698aeb62c5e525804d.sg2.agentos-app.run/eplayerx.json';
   final _store = PlaybackRecords('media_badges_v1');
   final packs = <String, BadgePack>{};
   final _cache = <(String, String, int), List<BadgeRule>>{};

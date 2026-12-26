@@ -412,13 +412,13 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     ];
     if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
       return CoveCupertinoPage(
-        title: '观影与追番同步',
+        title: '同步',
         role: CoveCupertinoPageRole.standard,
         children: sections,
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('观影与追番同步')),
+      appBar: AppBar(title: const Text('同步')),
       body: ListView(padding: const EdgeInsets.all(16), children: sections),
     );
   }

@@ -624,27 +624,73 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   Widget _editorHeader(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      CupertinoButton(
-        onPressed: () => showListPlaza(
-          context,
-          _draftPage.copyWith(components: List.of(_components)),
-          (page) async {
-            await widget.onSave(page);
-            if (!mounted) return;
-            setState(() {
-              _components
-                ..clear()
-                ..addAll(page.components);
-              _initialComponents
-                ..clear()
-                ..addAll(page.components);
-              _initialDraft = page;
-            });
-            _syncPreview();
-          },
-        ),
-        child: const Text('片单广场'),
+      CoveCupertinoFormSection(
+        title: '探索',
+        children: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            onPressed: () => showListPlaza(
+              context,
+              _draftPage.copyWith(components: List.of(_components)),
+              (page) async {
+                await widget.onSave(page);
+                if (!mounted) return;
+                setState(() {
+                  _components
+                    ..clear()
+                    ..addAll(page.components);
+                  _initialComponents
+                    ..clear()
+                    ..addAll(page.components);
+                  _initialDraft = page;
+                });
+                _syncPreview();
+              },
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF9500),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    CupertinoIcons.compass_fill,
+                    size: 17,
+                    color: CupertinoColors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '片单广场',
+                        style: CoveCupertinoTypography.settingsTitle(context),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '一键加入热门影视榜单',
+                        style: CoveCupertinoTypography.metadata(context),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  CupertinoIcons.chevron_right,
+                  size: 16,
+                  color: CupertinoColors.tertiaryLabel.resolveFrom(context),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+      const SizedBox(height: 18),
       _identityLocked ? _layoutHeader(context) : _customEditorHeader(context),
     ],
   );
@@ -689,42 +735,29 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   Widget _customEditorHeader(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _groupLabel(context, '页面外观'),
-      CoveCupertinoGroupedSurface(
-        child: Column(
-          children: [
-            _row(
-              context,
-              title: '图标',
-              onTap: _selectIcon,
-              trailing: CupertinoHomePageIconArtwork(
-                icon: _icon,
-                artwork: _iconArtwork,
-                image: _iconImage,
-                size: _iconArtwork == null && _iconImage == null ? 21 : 28,
-                color: CupertinoColors.label.resolveFrom(context),
-              ),
+      CoveCupertinoFormSection(
+        title: '页面外观',
+        children: [
+          _row(
+            context,
+            title: '图标',
+            onTap: _selectIcon,
+            trailing: CupertinoHomePageIconArtwork(
+              icon: _icon,
+              artwork: _iconArtwork,
+              image: _iconImage,
+              size: _iconArtwork == null && _iconImage == null ? 21 : 28,
+              color: CupertinoColors.label.resolveFrom(context),
             ),
-            _divider(context),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  const SizedBox(width: 72, child: Text('名称')),
-                  Expanded(
-                    child: CupertinoTextField.borderless(
-                      controller: _name,
-                      textAlign: TextAlign.end,
-                      placeholder: '页面名称',
-                      maxLength: 20,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          CoveCupertinoInputRow(
+            label: '名称',
+            controller: _name,
+            enabled: !_saving,
+            placeholder: '输入页面名称',
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
       ),
       const SizedBox(height: 18),
       _layoutHeader(context),
@@ -732,26 +765,28 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   );
 
   Widget _editorFooter(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (_identityLocked) ...[
         _statisticsCard(context),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
       ],
-      if (widget.onReset != null)
-        CupertinoButton(
-          onPressed: _saving ? null : _delete,
-          child: const Text('恢复默认布局'),
+      if (widget.onReset != null || widget.onDelete != null)
+        CoveCupertinoFormSection(
+          children: [
+            if (widget.onReset != null)
+              CoveCupertinoFormAction(
+                '恢复默认布局',
+                onPressed: _saving ? null : _delete,
+              ),
+            if (widget.onDelete != null)
+              CoveCupertinoFormAction(
+                '删除页面',
+                destructive: true,
+                onPressed: _saving ? null : _delete,
+              ),
+          ],
         ),
-      if (widget.onDelete != null) ...[
-        const SizedBox(height: 10),
-        CupertinoButton(
-          onPressed: _saving ? null : _delete,
-          child: const Text(
-            '删除页面',
-            style: TextStyle(color: CupertinoColors.systemRed),
-          ),
-        ),
-      ],
     ],
   );
 
@@ -809,29 +844,10 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${widget.sourceServer!.displayName} · 资源统计',
+                          '${widget.sourceServer!.displayName} · 资源统计卡片${visible ? '' : ' · 已隐藏'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: CoveCupertinoTypography.metadata(context),
-                        ),
-                        const SizedBox(height: 5),
-                        DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: CupertinoColors.systemGrey5.resolveFrom(
-                              context,
-                            ),
-                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            child: Text(
-                              '资源统计卡片${visible ? '' : ' · 已隐藏'}',
-                              style: CoveCupertinoTypography.metadata(context),
-                            ),
-                          ),
                         ),
                       ],
                     ),
@@ -943,36 +959,16 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 4,
-                          children: [
-                            for (final label in [
-                              _componentSourceLabel(component),
-                              cupertinoHomeComponentViewLabel(component.view),
-                              if (component.hidden) '已隐藏',
-                            ])
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: ShapeDecoration(
-                                  color: CupertinoColors.tertiarySystemFill
-                                      .resolveFrom(context),
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: CoveCupertinoTypography.metadata(
-                                    context,
-                                  ),
-                                ),
-                              ),
-                          ],
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            _componentSourceLabel(component),
+                            cupertinoHomeComponentViewLabel(component.view),
+                            if (component.hidden) '已隐藏',
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: CoveCupertinoTypography.metadata(context),
                         ),
                       ],
                     ),
@@ -3316,6 +3312,21 @@ Future<void> showListPlaza(
     ('合集', '科幻电影', '科幻类型精选', CupertinoHomeTmdbQuery.genre, '878'),
     ('合集', '悬疑电影', '悬疑类型精选', CupertinoHomeTmdbQuery.genre, '9648'),
   ];
+  const categories = ['全部', '电影', '剧集', '动画', '合集'];
+  Color groupColor(String group) => switch (group) {
+    '电影' => const Color(0xFF007AFF),
+    '剧集' => const Color(0xFF5856D6),
+    '动画' => const Color(0xFFFF2D55),
+    '合集' => const Color(0xFFFF9500),
+    _ => const Color(0xFF34C759),
+  };
+  IconData groupIcon(String group) => switch (group) {
+    '电影' => CupertinoIcons.film_fill,
+    '剧集' => CupertinoIcons.tv_fill,
+    '动画' => CupertinoIcons.sparkles,
+    '合集' => CupertinoIcons.square_stack_3d_up_fill,
+    _ => CupertinoIcons.flame_fill,
+  };
   var page = initial;
   var category = '全部';
   var saving = false;
@@ -3323,124 +3334,205 @@ Future<void> showListPlaza(
     context,
     longList: true,
     builder: (_) => StatefulBuilder(
-      builder: (sheetContext, refresh) => Column(
-        children: [
-          CoveModalHeader(title: '片单广场', subtitle: page.name),
-          prism.SegmentedControl<String>(
-            value: category,
-            segments: const [
-              ('全部', '全部'),
-              ('电影', '电影'),
-              ('剧集', '剧集'),
-              ('动画', '动画'),
-              ('合集', '合集'),
-            ],
-            onChanged: (value) => refresh(() => category = value),
-          ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final (group, title, description, query, filter) in lists)
-                  if (category == '全部' || category == group)
-                    Builder(
-                      builder: (context) {
-                        final tv = group == '剧集' || group == '动画';
-                        final topRatedSeries =
-                            group == '剧集' &&
-                            query == CupertinoHomeTmdbQuery.topRated;
-                        final id =
-                            'tmdb_${query.name}${filter ?? (topRatedSeries ? "_tv" : "")}';
-                        final wide = group == '合集' || group == '剧集';
-                        final added = page.components.any(
-                          (item) => item.id == id,
-                        );
-                        return CupertinoListTile(
-                          title: Text(title),
-                          leading: Icon(
-                            wide
-                                ? CupertinoIcons.rectangle_fill
-                                : CupertinoIcons.film_fill,
+      builder: (sheetContext, refresh) {
+        final accent = CoveCupertinoColors.selectionAccent(sheetContext);
+        final filtered = [
+          for (final entry in lists)
+            if (category == '全部' || category == entry.$1) entry,
+        ];
+        return Column(
+          children: [
+            CoveModalHeader(title: '片单广场', subtitle: page.name),
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final label = categories[index];
+                  final selected = label == category;
+                  return CupertinoButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    minimumSize: const Size(0, 32),
+                    borderRadius: BorderRadius.circular(16),
+                    color: selected
+                        ? accent.withValues(alpha: .14)
+                        : CupertinoColors.tertiarySystemFill.resolveFrom(
+                            context,
                           ),
-                          subtitle: Text(
-                            '$description · ${wide ? "横向卡片" : "竖向海报"}',
-                          ),
-                          trailing: CupertinoButton(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            minimumSize: const Size(56, 32),
-                            borderRadius: BorderRadius.circular(30),
-                            color: added
-                                ? CupertinoColors.systemGrey.resolveFrom(
-                                    context,
-                                  )
-                                : CoveCupertinoColors.controlAccent(context),
-                            onPressed: saving
-                                ? null
-                                : () async {
-                                    refresh(() => saving = true);
-                                    final updated = page.copyWith(
-                                      components: [
-                                        ...page.components.where(
-                                          (item) => item.id != id,
-                                        ),
-                                        if (!added)
-                                          CupertinoHomeComponentConfiguration(
-                                            id: id,
-                                            title: title,
-                                            source: CupertinoHomeComponentSource
-                                                .featured,
-                                            view: wide
-                                                ? CupertinoHomeComponentView
-                                                      .landscape
-                                                : CupertinoHomeComponentView
-                                                      .poster,
-                                            dataSource:
-                                                CupertinoHomeDataSourceConfiguration.tmdb(
-                                                  query,
-                                                  filterId: filter,
-                                                  tmdbMediaType: tv
-                                                      ? CupertinoHomeTmdbMediaType
-                                                            .series
-                                                      : CupertinoHomeTmdbMediaType
-                                                            .movie,
-                                                ),
-                                          ),
-                                      ],
-                                    );
-                                    try {
-                                      await save(updated);
-                                      page = updated;
-                                    } catch (_) {
-                                      if (context.mounted) {
-                                        showCoveFeedback(
-                                          context,
-                                          '榜单保存失败，请检查页面组件数量或稍后重试',
-                                        );
-                                      }
-                                    } finally {
-                                      if (sheetContext.mounted) {
-                                        refresh(() => saving = false);
-                                      }
-                                    }
-                                  },
-                            child: Text(
-                              added ? '已加入' : '加入',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: CupertinoColors.white,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    onPressed: () => refresh(() => category = label),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected
+                            ? accent
+                            : CupertinoColors.label.resolveFrom(context),
+                      ),
                     ),
-              ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                children: [
+                  CoveCupertinoFormSection(
+                    children: [
+                      for (final (group, title, description, query, filter)
+                          in filtered)
+                        Builder(
+                          builder: (context) {
+                            final tv = group == '剧集' || group == '动画';
+                            final topRatedSeries =
+                                group == '剧集' &&
+                                query == CupertinoHomeTmdbQuery.topRated;
+                            final id =
+                                'tmdb_${query.name}${filter ?? (topRatedSeries ? "_tv" : "")}';
+                            final wide = group == '合集' || group == '剧集';
+                            final added = page.components.any(
+                              (item) => item.id == id,
+                            );
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: groupColor(group),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      groupIcon(group),
+                                      size: 18,
+                                      color: CupertinoColors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: CoveCupertinoTypography
+                                              .settingsTitle(context),
+                                        ),
+                                        const SizedBox(height: 1),
+                                        Text(
+                                          '$description · ${wide ? "横向" : "竖向"}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: CoveCupertinoTypography
+                                              .metadata(context),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    minimumSize: const Size(64, 30),
+                                    borderRadius: BorderRadius.circular(15),
+                                    color: added
+                                        ? CupertinoColors.tertiarySystemFill
+                                              .resolveFrom(context)
+                                        : accent.withValues(alpha: .14),
+                                    onPressed: saving
+                                        ? null
+                                        : () async {
+                                            refresh(() => saving = true);
+                                            final updated = page.copyWith(
+                                              components: [
+                                                ...page.components.where(
+                                                  (item) => item.id != id,
+                                                ),
+                                                if (!added)
+                                                  CupertinoHomeComponentConfiguration(
+                                                    id: id,
+                                                    title: title,
+                                                    source:
+                                                        CupertinoHomeComponentSource
+                                                            .featured,
+                                                    view: wide
+                                                        ? CupertinoHomeComponentView
+                                                              .landscape
+                                                        : CupertinoHomeComponentView
+                                                              .poster,
+                                                    dataSource:
+                                                        CupertinoHomeDataSourceConfiguration.tmdb(
+                                                          query,
+                                                          filterId: filter,
+                                                          tmdbMediaType: tv
+                                                              ? CupertinoHomeTmdbMediaType
+                                                                    .series
+                                                              : CupertinoHomeTmdbMediaType
+                                                                    .movie,
+                                                        ),
+                                                  ),
+                                              ],
+                                            );
+                                            try {
+                                              await save(updated);
+                                              page = updated;
+                                            } catch (_) {
+                                              if (context.mounted) {
+                                                showCoveFeedback(
+                                                  context,
+                                                  '榜单保存失败，请检查页面组件数量或稍后重试',
+                                                );
+                                              }
+                                            } finally {
+                                              if (sheetContext.mounted) {
+                                                refresh(() => saving = false);
+                                              }
+                                            }
+                                          },
+                                    child: Text(
+                                      added ? '已加入' : '加入',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: added
+                                            ? CupertinoColors.secondaryLabel
+                                                  .resolveFrom(context)
+                                            : accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

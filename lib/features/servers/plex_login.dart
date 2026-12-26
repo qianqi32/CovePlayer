@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Dialog, Divider;
+import 'package:flutter/material.dart' show Dialog;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/cove_cupertino_design.dart';
+import '../../app/cove_modal.dart';
+import '../home/cupertino_home_components.dart' show CoveCupertinoPage;
 import 'server_kind_icon.dart';
 import '../../core/network/abortable_http_request.dart';
 import '../../core/network/cove_http_client.dart';
@@ -290,19 +292,32 @@ class _PlexLoginState extends State<PlexLogin> {
 
   late bool _manual = widget.existing != null;
   final _expanded = <_Json>{};
-  static const _divider = Divider(height: .5, thickness: .5, indent: 16);
+
+  Widget _badgeIcon(IconData icon, Color color) => Container(
+    width: 30,
+    height: 30,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    alignment: Alignment.center,
+    child: Icon(icon, size: 17, color: CupertinoColors.white),
+  );
 
   Widget _row(
     String title,
     VoidCallback action, {
+    Widget? leading,
     bool? expanded,
     bool selected = false,
+    bool loading = false,
     String? subtitle,
   }) => CupertinoButton(
     onPressed: _busy ? null : action,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
     child: Row(
       children: [
+        if (leading != null) ...[leading, const SizedBox(width: 12)],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,267 +326,269 @@ class _PlexLoginState extends State<PlexLogin> {
                 title,
                 style: CoveCupertinoTypography.settingsTitle(context),
               ),
-              if (subtitle != null)
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: CoveCupertinoTypography.settingsDescription(context),
                 ),
+              ],
             ],
           ),
         ),
         const SizedBox(width: 8),
-        AnimatedRotation(
-          turns: expanded == true ? 0.25 : 0,
-          duration: const Duration(milliseconds: 180),
-          child: Icon(
-            selected ? CupertinoIcons.check_mark : CupertinoIcons.chevron_right,
-            size: 17,
-            color: selected
-                ? CupertinoColors.activeBlue.resolveFrom(context)
-                : CupertinoColors.secondaryLabel.resolveFrom(context),
+        if (loading)
+          const CupertinoActivityIndicator(radius: 9)
+        else
+          AnimatedRotation(
+            turns: expanded == true ? 0.25 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Icon(
+              selected ? CupertinoIcons.check_mark : CupertinoIcons.chevron_right,
+              size: 16,
+              color: selected
+                  ? CupertinoColors.activeBlue.resolveFrom(context)
+                  : CupertinoColors.tertiaryLabel.resolveFrom(context),
+            ),
           ),
-        ),
       ],
     ),
   );
 
-  Widget _primary(String label, VoidCallback action, {bool loading = false}) =>
-      SizedBox(
-        height: 48,
-        child: ClipRSuperellipse(
-          borderRadius: BorderRadius.circular(14),
-          child: CupertinoButton.filled(
-            borderRadius: BorderRadius.zero,
-            padding: EdgeInsets.zero,
-            onPressed: _busy ? null : action,
-            child: loading ? const CupertinoActivityIndicator() : Text(label),
-          ),
-        ),
-      );
-
   Widget _serverCard(_Json resource) {
     final expanded = _expanded.contains(resource);
-    return CoveCupertinoGroupedSurface(
-      child: Column(
-        children: [
-          _row(
-            resource['name'] as String,
-            () => setState(() {
-              if (expanded) {
-                _expanded.remove(resource);
-              } else {
-                _expanded.add(resource);
-              }
-            }),
-            expanded: expanded,
+    return CoveCupertinoFormSection(
+      title: resource['name'] as String,
+      children: [
+        _row(
+          expanded ? '收起连接线路' : '选择连接线路',
+          () => setState(() {
+            if (expanded) {
+              _expanded.remove(resource);
+            } else {
+              _expanded.add(resource);
+            }
+          }),
+          leading: _badgeIcon(
+            CupertinoIcons.desktopcomputer,
+            const Color(0xFFE5A00D),
           ),
-          if (expanded)
-            for (final connection
-                in (resource['connections'] as List).whereType<_Json>()) ...[
-              _divider,
-              _row(
-                connection['relay'] == true
-                    ? '中继'
-                    : connection['local'] == true
-                    ? '局域网'
-                    : '远程',
-                () => _run(
-                  () => _connect(
-                    connection['uri'],
-                    resource['accessToken'],
-                    resource: resource,
-                  ),
+          expanded: expanded,
+        ),
+        if (expanded)
+          for (final connection
+              in (resource['connections'] as List).whereType<_Json>())
+            _row(
+              connection['relay'] == true
+                  ? '中继'
+                  : connection['local'] == true
+                  ? '局域网'
+                  : '远程',
+              () => _run(
+                () => _connect(
+                  connection['uri'],
+                  resource['accessToken'],
+                  resource: resource,
                 ),
-                subtitle: connection['uri'] as String,
               ),
-            ],
-        ],
-      ),
+              subtitle: connection['uri'] as String,
+            ),
+      ],
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final header = Align(
-      alignment: widget.page ? Alignment.centerLeft : Alignment.centerRight,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: () => Navigator.of(context).maybePop(),
-        child: CoveCupertinoFloatingSurface(
-          shape: BoxShape.circle,
-          child: SizedBox.square(
-            dimension: CoveCupertinoTokens.controlSize,
-            child: Icon(
-              widget.page ? CupertinoIcons.back : CupertinoIcons.xmark,
-              size: 20,
-              color: CupertinoColors.label.resolveFrom(context),
-              semanticLabel: widget.page ? '返回' : '关闭',
+  List<Widget> _sections() => [
+    const SizedBox(height: 6),
+    const Center(child: ServerKindIcon(ServerKind.plex, size: 54)),
+    const SizedBox(height: 10),
+    Text(
+      'Plex',
+      textAlign: TextAlign.center,
+      style: CoveTextStyle.pageTitle.of(context, emphasized: true),
+    ),
+    const SizedBox(height: 4),
+    Text(
+      '登录账号自动发现服务器，或填写地址手动连接',
+      textAlign: TextAlign.center,
+      style: CoveCupertinoTypography.settingsDescription(context),
+    ),
+    const SizedBox(height: 22),
+    if (_error != null) ...[
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: ShapeDecoration(
+          color: CupertinoColors.systemRed.resolveFrom(context).withValues(alpha: .10),
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              CupertinoIcons.exclamationmark_circle_fill,
+              size: 17,
+              color: CupertinoColors.systemRed.resolveFrom(context),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _error!,
+                style: CoveTextStyle.footnote.of(context).copyWith(
+                  color: CupertinoColors.systemRed.resolveFrom(context),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    );
+      const SizedBox(height: 16),
+    ],
+    CoveCupertinoFormSection(
+      title: '账号授权',
+      footer: '通过浏览器登录 Plex 账号并自动发现名下服务器',
+      children: [
+        _row(
+          '使用 Plex 账号登录',
+          () => _run(_authorize),
+          leading: _badgeIcon(
+            CupertinoIcons.person_crop_circle_fill,
+            const Color(0xFFE5A00D),
+          ),
+          subtitle: '推荐 · 自动发现全部线路',
+          loading: _busy && _authorization == null && !_manual,
+        ),
+        if (_authorization != null)
+          _row(
+            '在浏览器中继续授权',
+            () => launchUrl(_authorization!),
+            leading: _badgeIcon(
+              CupertinoIcons.globe,
+              const Color(0xFF007AFF),
+            ),
+          ),
+      ],
+    ),
+    if (_account != null) ...[
+      const SizedBox(height: 18),
+      CoveCupertinoFormSection(
+        title: 'Plex Home',
+        children: [
+          _row(
+            _name ?? '选择用户',
+            () => _run(_home),
+            leading: _badgeIcon(CupertinoIcons.group_solid, const Color(0xFF5856D6)),
+          ),
+          for (final user in _users)
+            _row(user['title'] as String, () {
+              setState(() {
+                _selected = user;
+                _pin.clear();
+              });
+              if (user['protected'] != true) _run(_switch);
+            }, selected: user == _selected),
+          if (_selected?['protected'] == true)
+            CoveCupertinoInputRow(
+              label: '家庭用户 PIN',
+              controller: _pin,
+              enabled: !_busy,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              placeholder: '输入 PIN',
+              suffix: CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: _busy ? null : () => _run(_switch),
+                child: const Icon(
+                  CupertinoIcons.check_mark,
+                  semanticLabel: '确认',
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
+    if (_users.isEmpty)
+      for (final resource in _resources) ...[
+        const SizedBox(height: 18),
+        _serverCard(resource),
+      ],
+    const SizedBox(height: 18),
+    CoveCupertinoFormSection(
+      title: '手动连接',
+      footer: '地址与 Token 仅保存在本机',
+      children: [
+        _row(
+          _manual ? '收起手动连接' : '使用地址与 Token 连接',
+          () => setState(() => _manual = !_manual),
+          leading: _badgeIcon(
+            CupertinoIcons.link,
+            const Color(0xFF8E8E93),
+          ),
+          expanded: _manual,
+        ),
+        if (_manual) ...[
+          CoveCupertinoInputRow(
+            label: '服务器地址',
+            controller: _address,
+            enabled: !_busy,
+            keyboardType: TextInputType.url,
+            placeholder: '192.168.1.10:32400',
+          ),
+          CoveCupertinoInputRow(
+            label: 'Plex Token',
+            controller: _token,
+            enabled: !_busy,
+            obscureText: true,
+            placeholder: '输入 Plex Token',
+          ),
+          CoveCupertinoFormAction(
+            '连接',
+            busy: _busy && _manual,
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () => _connect(
+                      _address.text.trim(),
+                      _token.text.trim(),
+                    ),
+                  ),
+          ),
+        ],
+      ],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = _sections();
+    if (widget.page) {
+      return CoveCupertinoPage(
+        title: '连接 Plex',
+        role: CoveCupertinoPageRole.standard,
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: sections,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: header,
-        ),
+        const CoveModalHeader(title: '连接 Plex'),
         Flexible(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(
-                      child: ServerKindIcon(ServerKind.plex, size: 52),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Plex',
-                      textAlign: TextAlign.center,
-                      style: CoveTextStyle.pageTitle.of(
-                        context,
-                        emphasized: true,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '登录 Plex 账号查找服务器，或手动连接',
-                      textAlign: TextAlign.center,
-                      style: CoveCupertinoTypography.settingsDescription(
-                        context,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _primary(
-                      '使用 Plex 账号登录',
-                      () => _run(_authorize),
-                      loading: _busy,
-                    ),
-                    if (_authorization != null) ...[
-                      const SizedBox(height: 12),
-                      Center(
-                        child: CupertinoButton(
-                          color: CupertinoColors.tertiarySystemFill.resolveFrom(
-                            context,
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          onPressed: () => launchUrl(_authorization!),
-                          child: Text(
-                            '在浏览器中继续授权',
-                            style: TextStyle(
-                              color: CupertinoColors.activeBlue.resolveFrom(
-                                context,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: Text(
-                          _error!,
-                          style: CoveTextStyle.footnote
-                              .of(context)
-                              .copyWith(
-                                color: CupertinoColors.systemRed.resolveFrom(
-                                  context,
-                                ),
-                              ),
-                        ),
-                      ),
-                    if (_account != null) ...[
-                      const SizedBox(height: 20),
-                      CoveCupertinoGroupedSurface(
-                        child: Column(
-                          children: [
-                            _row(
-                              'Plex Home · ${_name ?? '选择用户'}',
-                              () => _run(_home),
-                            ),
-                            for (final user in _users) ...[
-                              _divider,
-                              _row(user['title'] as String, () {
-                                setState(() {
-                                  _selected = user;
-                                  _pin.clear();
-                                });
-                                if (user['protected'] != true) _run(_switch);
-                              }, selected: user == _selected),
-                            ],
-                            if (_selected?['protected'] == true) ...[
-                              _divider,
-                              CoveCupertinoInputRow(
-                                label: '家庭用户 PIN',
-                                controller: _pin,
-                                enabled: !_busy,
-                                obscureText: true,
-                                keyboardType: TextInputType.number,
-                                suffix: CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  onPressed: _busy ? null : () => _run(_switch),
-                                  child: const Icon(
-                                    CupertinoIcons.check_mark,
-                                    semanticLabel: '确认',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (_users.isEmpty)
-                      for (final resource in _resources) ...[
-                        const SizedBox(height: 16),
-                        _serverCard(resource),
-                      ],
-                    const SizedBox(height: 20),
-                    CoveCupertinoFormSection(
-                      children: [
-                        _row(
-                          '手动连接',
-                          () => setState(() => _manual = !_manual),
-                          expanded: _manual,
-                        ),
-                        if (_manual) ...[
-                          CoveCupertinoInputRow(
-                            label: '服务器地址',
-                            controller: _address,
-                            enabled: !_busy,
-                            keyboardType: TextInputType.url,
-                            placeholder: '192.168.1.10:32400',
-                          ),
-                          CoveCupertinoInputRow(
-                            label: 'Plex Token',
-                            controller: _token,
-                            enabled: !_busy,
-                            obscureText: true,
-                            placeholder: '输入 Plex Token',
-                          ),
-                          CoveCupertinoFormAction(
-                            '连接',
-                            onPressed: _busy
-                                ? null
-                                : () => _run(
-                                    () => _connect(
-                                      _address.text.trim(),
-                                      _token.text.trim(),
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
+                  children: sections,
                 ),
               ),
             ),
@@ -579,18 +596,9 @@ class _PlexLoginState extends State<PlexLogin> {
         ),
       ],
     );
-    final background = CoveCupertinoColors.background(context);
-    if (widget.page) {
-      return CupertinoPageScaffold(
-        backgroundColor: background,
-        child: SafeArea(
-          child: Align(alignment: Alignment.topCenter, child: body),
-        ),
-      );
-    }
     if (widget.dialog) {
       return Dialog(
-        backgroundColor: background,
+        backgroundColor: CoveCupertinoColors.background(context),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(24),
         ),

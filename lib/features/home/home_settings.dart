@@ -31,7 +31,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   void _openMoviePilot(BuildContext context) {
     _openSettingsContent(
       context,
-      'MoviePilot 订阅',
+      'MoviePilot',
       (_) => MoviePilotSettingsPage(
         onConfigured: (configured) {
           if (mounted) {
@@ -42,7 +42,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     );
   }
 
-  String _padSection = '主题与外观';
+  String _padSection = '主题';
   WidgetBuilder? _padDetail;
   final _cupertinoSearch = TextEditingController();
   var _selectedDestination = _SettingsDestination.appearance;
@@ -302,7 +302,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       ],
     ),
     _SettingsDestination.picture => CoveSettingsSection(
-      title: context.l10n.text('画面与方向'),
+      title: context.l10n.text('画面方向'),
       children: _pictureTiles(context),
     ),
     _SettingsDestination.interaction => CoveSettingsSection(
@@ -310,14 +310,14 @@ class _SettingsTabState extends State<_SettingsTab> {
       children: _interactionTiles(context),
     ),
     _SettingsDestination.tracks => CoveSettingsSection(
-      title: context.l10n.text('音频与字幕'),
+      title: context.l10n.text('音频、字幕'),
       children: _trackTiles(context),
     ),
     _SettingsDestination.danmaku => DanmakuSettingsContent(
       preferences: preferences,
     ),
     _SettingsDestination.streaming => CoveSettingsSection(
-      title: context.l10n.text('网络与缓冲'),
+      title: context.l10n.text('网络'),
       children: _networkTiles(context),
     ),
     _SettingsDestination.mpv => CoveSettingsSection(
@@ -333,11 +333,11 @@ class _SettingsTabState extends State<_SettingsTab> {
       children: _experimentTiles(context),
     ),
     _SettingsDestination.data => CoveSettingsSection(
-      title: context.l10n.text('数据与隐私'),
+      title: context.l10n.text('数据'),
       children: _dataTiles(context),
     ),
     _SettingsDestination.backup => CoveSettingsSection(
-      title: context.l10n.text('备份与恢复'),
+      title: context.l10n.text('备份'),
       children: _backupTiles(context),
     ),
     _SettingsDestination.sync => CoveSettingsSection(
@@ -443,7 +443,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     switch (destination) {
       case _SettingsDestination.appearance:
         if (preferences.visualStyle == AppVisualStyle.cupertino) {
-          _openSettingsContent(context, '主题与外观', (_) => CupertinoVisualSettingsPage(preferences: preferences));
+          _openSettingsContent(context, '主题', (_) => CupertinoVisualSettingsPage(preferences: preferences));
           return;
         }
         Navigator.of(context).push(
@@ -479,7 +479,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       case _SettingsDestination.picture:
         _openDetail(
           context,
-          title: context.l10n.text('画面与方向'),
+          title: context.l10n.text('画面方向'),
           tiles: _pictureTiles,
         );
         break;
@@ -493,7 +493,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       case _SettingsDestination.tracks:
         _openDetail(
           context,
-          title: context.l10n.text('音频与字幕'),
+          title: context.l10n.text('音频、字幕'),
           tiles: _trackTiles,
         );
         break;
@@ -508,7 +508,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       case _SettingsDestination.streaming:
         _openDetail(
           context,
-          title: context.l10n.text('网络与缓冲'),
+          title: context.l10n.text('网络'),
           tiles: _networkTiles,
         );
         break;
@@ -528,7 +528,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       case _SettingsDestination.data:
         _openDetail(
           context,
-          title: context.l10n.text('数据与隐私'),
+          title: context.l10n.text('数据'),
           tiles: _dataTiles,
         );
         break;
@@ -595,7 +595,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         case 'badges':
           return _openSettingsContent(
             context,
-            '媒体徽章包',
+            '徽章',
             (_) => BadgeSettingsPage(preferences),
           );
         case 'home-widgets':
@@ -605,7 +605,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         case 'cupertino-bottom-bar':
           return _openSettingsContent(
             context,
-            '主题与外观',
+            '主题',
             (_) => CupertinoVisualSettingsPage(preferences: preferences),
           );
         case 'http2':
@@ -617,7 +617,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         case 'thumbnail':
         case 'intro':
         case 'pip':
-          return _openCupertinoPlaybackSettings(context, behavior: true);
+          return _openCupertinoPlaybackSettings(context);
         case 'auto-open-last-library':
           return _openCupertinoGeneralSettings(context);
         case 'media-data-cache':
@@ -643,7 +643,7 @@ class _SettingsTabState extends State<_SettingsTab> {
           return _openCupertinoPlaybackSettings(context);
         case _SettingsDestination.playback:
         case _SettingsDestination.interaction:
-          return _openCupertinoPlaybackSettings(context, behavior: true);
+          return _openCupertinoPlaybackSettings(context);
         case _SettingsDestination.tracks:
           return _openCupertinoSubtitleSettings(context);
         case _SettingsDestination.streaming:
@@ -750,7 +750,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
     CoveSettingsTile(
       icon: Icons.filter_alt_outlined,
-      title: context.l10n.text('轮播排除类型与分级'),
+      title: context.l10n.text('轮播排除项'),
       subtitle: preferences.carouselExclusionRules.isEmpty
           ? context.l10n.text('未排除服务器媒体')
           : context.l10n.text('仅作用于服务器媒体轮播'),
@@ -2529,7 +2529,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       final value = await showCoveDialog<String>(
         context,
         builder: (dialogContext) => CoveDialog(
-          title: Text(context.l10n.text('轮播排除类型与分级')),
+          title: Text(context.l10n.text('轮播排除项')),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -2962,7 +2962,7 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   List<Widget> _syncTiles(BuildContext context) => [
     CoveSettingsTile(
-      title: 'MoviePilot 订阅',
+      title: 'MoviePilot',
       icon: CupertinoIcons.bookmark_fill,
       onTap: () => Navigator.of(context).push(
         covePageRoute<void>(
@@ -2973,19 +2973,19 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
     CoveSettingsTile(
       icon: Icons.translate_outlined,
-      title: 'AI 字幕翻译',
+      title: 'AI 翻译',
       subtitle: preferences.hasAiSubtitleApiKey ? '翻译服务已配置' : '翻译服务未配置',
       onTap: () => _openAiSubtitleSettings(context),
     ),
     CoveSettingsTile(
       icon: Icons.movie_filter_outlined,
-      title: 'TMDB 元数据',
+      title: 'TMDB',
       subtitle: '资料服务密钥与连接',
       onTap: () => _openTmdbSettings(context),
     ),
     CoveSettingsTile(
       icon: Icons.sync_alt_outlined,
-      title: '观影与追番同步',
+      title: '同步',
       onTap: () => Navigator.of(context).push(
         covePageRoute<void>(
           preferences: preferences,
@@ -3153,7 +3153,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   List<Widget> _backupTiles(BuildContext context) => [
     CoveSettingsTile(
       icon: Icons.backup_outlined,
-      title: context.l10n.text('备份与恢复'),
+      title: context.l10n.text('备份'),
       subtitle: context.l10n.text('WebDAV 备份、恢复范围与会话授权'),
       onTap: () => Navigator.of(context).push(
         covePageRoute<void>(
