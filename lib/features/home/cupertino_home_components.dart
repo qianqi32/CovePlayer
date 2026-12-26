@@ -238,10 +238,12 @@ class CoveCupertinoGlassIconButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.accented = false,
     required this.onPressed,
   });
   final IconData icon;
   final String label;
+  final bool accented;
   final VoidCallback? onPressed;
 
   @override
@@ -259,8 +261,9 @@ class CoveCupertinoGlassIconButton extends StatelessWidget {
             child: Icon(
               icon,
               size: CoveCupertinoTokens.controlIconSize,
-              color: CupertinoColors.label
-                  .resolveFrom(context)
+              color: (accented
+                      ? CoveCupertinoColors.controlAccent(context)
+                      : CupertinoColors.label.resolveFrom(context))
                   .withValues(alpha: onPressed == null ? .35 : 1.0),
             ),
           ),

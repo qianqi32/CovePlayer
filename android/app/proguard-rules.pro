@@ -3,3 +3,11 @@
     *** extractorOutput;
     *** subtitleSample;
 }
+
+# 保留可选提取器栈帧名称，以便 Release 识别扩展故障并降级。
+-keepnames class com.coveplayer.app.Media3Libass**
+-keepnames class com.coveplayer.app.compat.**
+-keepnames class androidx.media3.decoder.ffmpeg.**
+-keepnames class **.AssSubtitle**
+-keepnames class **.AssMatroska**
+-keepnames class **.ZlibMatroska**

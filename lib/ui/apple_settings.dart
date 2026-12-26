@@ -12,18 +12,20 @@ class AppleSettingsSection extends StatelessWidget {
     required this.title,
     required this.children,
     this.dividerInset = 56,
+    this.topGap = prism.listSectionGap,
   });
 
   final String title;
   final List<Widget> children;
   final double dividerInset;
+  final double topGap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final level = CoveSurfaceScope.of(context).next;
     return Padding(
-      padding: const EdgeInsets.only(top: prism.listSectionGap),
+      padding: EdgeInsets.only(top: topGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

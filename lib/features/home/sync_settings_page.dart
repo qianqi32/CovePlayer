@@ -255,11 +255,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     if (source == 'mediaServer') {
       return CircleAvatar(
         radius: size / 2,
-        backgroundColor: CupertinoColors.label.resolveFrom(context),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         child: Icon(
           CupertinoIcons.tv,
           size: size * .65,
-          color: CupertinoColors.systemBackground.resolveFrom(context),
+          color: Theme.of(context).colorScheme.onPrimary,
         ),
       );
     }

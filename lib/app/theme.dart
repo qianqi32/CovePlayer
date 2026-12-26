@@ -2,12 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/storage/app_preferences.dart';
+import '../ui/color.dart';
 import 'cove_design.dart';
 import 'cove_motion.dart';
 
 abstract final class AppTheme {
-  static const _seed = Color(0xFF386C9F);
-  static const _cupertinoSeed = Color(0xFF007AFF);
   static const _lightSurface = Color(0xFFF7F8FC);
   static const _darkSurface = Color(0xFF111419);
 
@@ -69,9 +68,7 @@ abstract final class AppTheme {
   }) {
     final isDark = brightness == Brightness.dark;
     final isAmoled = isDark && amoledDarkMode;
-    final seed =
-        accentColor ??
-        (style == AppVisualStyle.cupertino ? _cupertinoSeed : _seed);
+    final seed = accentColor ?? Colors.black;
     final androidMaterial =
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
@@ -99,7 +96,14 @@ abstract final class AppTheme {
       colorSpec: colorSpec,
       isAmoled: isAmoled,
     );
-    final scheme = generatedScheme;
+    final accent = resolveCoveAccent(seed, brightness);
+    final scheme = usePlatformDynamic
+        ? generatedScheme
+        : generatedScheme.copyWith(
+            primary: accent.primary,
+            onPrimary: accent.onPrimary,
+            surfaceTint: accent.primary,
+          );
     final surface = scheme.surface;
     final onSurface = androidMaterial
         ? scheme.onSurface

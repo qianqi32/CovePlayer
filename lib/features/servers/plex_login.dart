@@ -347,7 +347,7 @@ class _PlexLoginState extends State<PlexLogin> {
               selected ? CupertinoIcons.check_mark : CupertinoIcons.chevron_right,
               size: 16,
               color: selected
-                  ? CupertinoColors.activeBlue.resolveFrom(context)
+                  ? CoveCupertinoColors.selectionAccent(context)
                   : CupertinoColors.tertiaryLabel.resolveFrom(context),
             ),
           ),

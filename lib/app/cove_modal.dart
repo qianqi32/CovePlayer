@@ -262,7 +262,11 @@ Widget _wrapAppleDarkTheme(BuildContext context, Widget child) {
   return Theme(
     data: darkBase,
     child: CupertinoTheme(
-      data: CupertinoTheme.of(context).copyWith(brightness: Brightness.dark),
+      data: CupertinoTheme.of(context).copyWith(
+        brightness: Brightness.dark,
+        primaryColor: darkBase.colorScheme.primary,
+        primaryContrastingColor: darkBase.colorScheme.onPrimary,
+      ),
       child: AppleMaterialTheme(child: child),
     ),
   );

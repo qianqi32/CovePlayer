@@ -21,7 +21,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       final config = await MoviePilotService.read();
       config?.close();
       if (mounted) {
-        setState(() => _moviePilotStatus = config == null ? '未配置' : '已连接');
+        setState(() => _moviePilotStatus = config == null ? '未配置' : '已配置');
       }
     } catch (_) {
       if (mounted) setState(() => _moviePilotStatus = '读取失败');
@@ -35,7 +35,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       (_) => MoviePilotSettingsPage(
         onConfigured: (configured) {
           if (mounted) {
-            setState(() => _moviePilotStatus = configured ? '已连接' : '未配置');
+            setState(() => _moviePilotStatus = configured ? '已配置' : '未配置');
           }
         },
       ),
@@ -349,7 +349,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       children: [..._aboutTiles(context), ..._diagnosticsTiles(context)],
     ),
     _SettingsDestination.diagnostics => CoveSettingsSection(
-      title: context.l10n.text('诊断中心'),
+      title: context.l10n.text('诊断'),
       children: _diagnosticsTiles(context),
     ),
   };
@@ -562,7 +562,7 @@ class _SettingsTabState extends State<_SettingsTab> {
           covePageRoute<void>(
             preferences: preferences,
             builder: (_) =>
-                DiagnosticsCenterPage(sessionController: sessionController),
+                const RuntimeDiagnosticsPage(),
           ),
         );
         break;
@@ -579,81 +579,49 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   void _openSearchResult(BuildContext context, _SettingsSearchEntry setting) {
-    final cupertino = preferences.visualStyle == AppVisualStyle.cupertino;
-    if (!isWindowsDesktop) {
-      switch (setting.id) {
-        case 'retention':
+    final wideMaterial = preferences.visualStyle != AppVisualStyle.cupertino &&
+        MediaQuery.sizeOf(context).width >= _wideSettingsBreakpoint;
+    if (!isWindowsDesktop && !wideMaterial) {
+      switch (setting.mobilePage) {
+        case _MobileSettingsPage.general:
           return _openCupertinoGeneralSettings(context);
-        case 'privacy':
-          return _openPrivacySettings(context);
-        case 'moviepilot':
-          return _openMoviePilot(context);
-        case 'tmdb':
-          return _openTmdbSettings(context);
-        case 'ai-subtitle':
-          return _openAiSubtitleSettings(context);
-        case 'badges':
-          return _openSettingsContent(
-            context,
-            '徽章',
-            (_) => BadgeSettingsPage(preferences),
-          );
-        case 'home-widgets':
-          return _openCupertinoComponents(context);
-        case 'glass':
-        case 'motion':
-        case 'cupertino-bottom-bar':
-          return _openSettingsContent(
-            context,
-            '主题',
-            (_) => CupertinoVisualSettingsPage(preferences: preferences),
-          );
-        case 'http2':
-        case 'ignore-invalid-certificates':
-          return _openNetworkSettings(context);
-        case 'anime4k':
-        case 'impeller':
-          return _openCupertinoPlaybackSettings(context);
-        case 'thumbnail':
-        case 'intro':
-        case 'pip':
-          return _openCupertinoPlaybackSettings(context);
-        case 'auto-open-last-library':
-          return _openCupertinoGeneralSettings(context);
-        case 'media-data-cache':
-        case 'image-cache-limit':
-        case 'clear-image-cache':
-          return _openCupertinoCacheSettings(context);
-        case 'audio-language':
-          return _openCupertinoAudioSettings(context);
-        case 'app-language':
-          if (cupertino) {
-            _selectCupertinoLanguage(context);
-            return;
-          }
-      }
-      switch (setting.destination) {
-        case _SettingsDestination.sync:
-          return _openCupertinoSyncSettings(context);
-        case _SettingsDestination.library:
-        case _SettingsDestination.layout:
+        case _MobileSettingsPage.display:
           return _openCupertinoDisplaySettings(context);
-        case _SettingsDestination.player:
-        case _SettingsDestination.picture:
-          return _openCupertinoPlaybackSettings(context);
-        case _SettingsDestination.playback:
-        case _SettingsDestination.interaction:
-          return _openCupertinoPlaybackSettings(context);
-        case _SettingsDestination.tracks:
+        case _MobileSettingsPage.components:
+          return _openCupertinoComponents(context);
+        case _MobileSettingsPage.playback:
+          return _openCupertinoPlaybackSettings(context, result: setting);
+        case _MobileSettingsPage.gestures:
+          return _openGestureSettings(context);
+        case _MobileSettingsPage.subtitles:
           return _openCupertinoSubtitleSettings(context);
-        case _SettingsDestination.streaming:
-          return _openNetworkSettings(context);
-        case _SettingsDestination.data:
-          return _openCupertinoDownloadSettings(context);
-        case _SettingsDestination.diagnostics:
-          return _openDiagnostics(context);
-        default:
+        case _MobileSettingsPage.audio:
+          return _openCupertinoAudioSettings(context);
+        case _MobileSettingsPage.sync:
+          return _openCupertinoSyncSettings(context);
+        case _MobileSettingsPage.moviePilot:
+          return _openMoviePilot(context);
+        case _MobileSettingsPage.tmdb:
+          return _openTmdbSettings(context);
+        case _MobileSettingsPage.translation:
+          return _openAiSubtitleSettings(context);
+        case _MobileSettingsPage.cache:
+          return _openCupertinoCacheSettings(context);
+        case _MobileSettingsPage.downloads:
+          if (setting.id == 'downloads') return _openDownloads(context);
+          return _openSettingsContent(
+            context,
+            '下载设置',
+            (_) => DownloadSettingsPage(preferences: preferences),
+          );
+        case _MobileSettingsPage.theme:
+        case _MobileSettingsPage.danmaku:
+        case _MobileSettingsPage.backup:
           break;
+        case _MobileSettingsPage.about:
+          if (setting.destination == _SettingsDestination.diagnostics) {
+            return _openDiagnostics(context);
+          }
       }
     }
     _openDestination(context, setting.destination, fromSearch: true);
@@ -929,6 +897,24 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   List<Widget> _playbackBehaviorTiles(BuildContext context) => [
     CoveSettingsSwitchTile(
+      icon: Icons.album_outlined,
+      title: context.l10n.text('光盘进出仓动效'),
+      subtitle: context.l10n.text('进入与退出视频播放时以蓝光光盘进出仓转场呈现（与起播并行，不增加等待时间）'),
+      value: preferences.playerUiPreferences.discLaunchTransition,
+      onChanged: (enabled) => preferences.setPlayerUiPreferences(
+        preferences.playerUiPreferences.copyWith(discLaunchTransition: enabled),
+      ),
+    ),
+    CoveSettingsSwitchTile(
+      icon: Icons.timer_outlined,
+      title: context.l10n.text('进度时间滚动数字'),
+      subtitle: context.l10n.text('播放时间变化时以翻页滚动方式过渡数字'),
+      value: preferences.playerUiPreferences.rollingDurationDigits,
+      onChanged: (enabled) => preferences.setPlayerUiPreferences(
+        preferences.playerUiPreferences.copyWith(rollingDurationDigits: enabled),
+      ),
+    ),
+    CoveSettingsSwitchTile(
       icon: Icons.video_file_outlined,
       title: context.l10n.text('记住视频源'),
       value: preferences.rememberVideoSource,
@@ -1075,7 +1061,54 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
   ];
 
-  List<Widget> _interactionTiles(BuildContext context) {
+  List<Widget> _refreshRateTiles(BuildContext context) {
+    final ui = preferences.playerUiPreferences;
+    return [
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        CoveSettingsSwitchTile(
+          icon: Icons.movie_filter_outlined,
+          title: '匹配片源刷新率',
+          subtitle: '播放时优先使用同分辨率的整数倍刷新率，退出后恢复',
+          value: ui.matchFrameRate,
+          onChanged: (value) => preferences.setPlayerUiPreferences(
+            ui.copyWith(matchFrameRate: value),
+          ),
+        ),
+      if (!isWindowsDesktop)
+        CoveSettingsSwitchTile(
+          icon: Icons.refresh_rounded,
+          title: context.l10n.text('强制最高刷新率'),
+          value: ui.forceHighestRefreshRate,
+          onChanged: (value) => preferences.setPlayerUiPreferences(
+            ui.copyWith(forceHighestRefreshRate: value),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _movieAudioTiles() {
+    final ui = preferences.playerUiPreferences;
+    return [
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+        CoveSettingsSwitchTile(
+          icon: Icons.graphic_eq,
+          title: '电影响度均衡',
+          subtitle: 'ExoPlayer · 压低突发音效，提升轻声对白',
+          value: ui.normalizeMovies,
+          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(normalizeMovies: value)),
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.record_voice_over_outlined,
+          title: '中置人声增强',
+          subtitle: 'ExoPlayer · 多声道 PCM 下混为立体声，中置提升 6 dB',
+          value: ui.boostDialogue,
+          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(boostDialogue: value)),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _interactionTiles(BuildContext context, {bool includeMediaOptions = true}) {
     final ui = preferences.playerUiPreferences;
     return [
       if (!isWindowsDesktop)
@@ -1337,40 +1370,10 @@ class _SettingsTabState extends State<_SettingsTab> {
           ui.copyWith(chapterDisplayMode: value),
         ),
       ),
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
-        CoveSettingsSwitchTile(
-          icon: Icons.movie_filter_outlined,
-          title: '匹配片源刷新率',
-          subtitle: '播放时优先使用同分辨率的整数倍刷新率，退出后恢复',
-          value: ui.matchFrameRate,
-          onChanged: (value) => preferences.setPlayerUiPreferences(
-            ui.copyWith(matchFrameRate: value),
-          ),
-        ),
-        CoveSettingsSwitchTile(
-          icon: Icons.graphic_eq,
-          title: '电影响度均衡',
-          subtitle: 'ExoPlayer · 压低突发音效，提升轻声对白',
-          value: ui.normalizeMovies,
-          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(normalizeMovies: value)),
-        ),
-        CoveSettingsSwitchTile(
-          icon: Icons.record_voice_over_outlined,
-          title: '中置人声增强',
-          subtitle: 'ExoPlayer · 多声道 PCM 下混为立体声，中置提升 6 dB',
-          value: ui.boostDialogue,
-          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(boostDialogue: value)),
-        ),
+      if (includeMediaOptions) ...[
+        ..._refreshRateTiles(context),
+        ..._movieAudioTiles(),
       ],
-      if (!isWindowsDesktop)
-        CoveSettingsSwitchTile(
-          icon: Icons.refresh_rounded,
-          title: context.l10n.text('强制最高刷新率'),
-          value: ui.forceHighestRefreshRate,
-          onChanged: (value) => preferences.setPlayerUiPreferences(
-            ui.copyWith(forceHighestRefreshRate: value),
-          ),
-        ),
       if (isWindowsDesktop) ...[
         CoveSettingsSwitchTile(
           icon: Icons.brightness_high_outlined,
@@ -1851,6 +1854,11 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   List<Widget> _networkTiles(BuildContext context) => [
+    ..._bitrateTiles(context),
+    ..._proxyTiles(context),
+  ];
+
+  List<Widget> _bitrateTiles(BuildContext context) => [
     CoveSettingsTile(
       icon: Icons.wifi_outlined,
       title: context.l10n.text('Wi-Fi 最大码率'),
@@ -1868,6 +1876,9 @@ class _SettingsTabState extends State<_SettingsTab> {
         ),
         onTap: () => _showMaxBitratePicker(context, preferences, wifi: false),
       ),
+  ];
+
+  List<Widget> _proxyTiles(BuildContext context) => [
     for (final service in CoveNetworkService.values)
       CoveSettingsTile(
         icon: _proxyServiceIcon(service),
@@ -2138,7 +2149,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                       if (mode == CoveProxyMode.socks5)
                         Text(
                           context.l10n.text(
-                            'SOCKS5 作用于应用网络请求；原生播放内核的视频流不经过此代理。',
+                            'SOCKS5 用于应用请求及 Android 上的 EXO、MDK 视频流。',
                           ),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -3065,89 +3076,7 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   List<Widget> _dataTiles(BuildContext context) => [
     ..._privacyTiles(context),
-    ..._downloadTiles(context),
-  ];
-
-  List<Widget> _downloadTiles(BuildContext context) => [
-    if (!isWindowsDesktop) ...[
-      if (OfflineDownloads.isSupported)
-        CoveSettingsSwitchTile(
-          icon: Icons.download_for_offline_outlined,
-          title: '自动下载下一集',
-          subtitle: '开始播放后下载同一剧集的下一集，跳过已看和特别篇，遵循下载网络与保留空间设置',
-          value: preferences.downloadNextEpisode,
-          onChanged: preferences.setDownloadNextEpisode,
-        ),
-      CoveSettingsChoiceTile<OfflineDownloadNetworkPolicy>(
-        icon: Icons.wifi_outlined,
-        title: context.l10n.text('下载网络'),
-        value: preferences.offlineDownloadNetworkPolicy,
-        choices: [
-          CoveSettingsChoice(
-            value: OfflineDownloadNetworkPolicy.wifiOnly,
-            label: context.l10n.text('仅 Wi-Fi'),
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadNetworkPolicy.anyNetwork,
-            label: context.l10n.text('任意网络'),
-          ),
-        ],
-        onSelected: preferences.setOfflineDownloadNetworkPolicy,
-      ),
-      CoveSettingsChoiceTile<int>(
-        icon: Icons.storage_rounded,
-        title: '离线下载容量上限',
-        subtitle: '按已用空间和排队任务预计大小限制新增下载，设置上限后仅接受已知大小的任务',
-        value: preferences.playerUiPreferences.offlineLimitGb,
-        choices: [
-          const CoveSettingsChoice(value: 0, label: '不限'),
-          for (final gb in [5, 10, 20, 50, 100]) CoveSettingsChoice(value: gb, label: '$gb GB'),
-        ],
-        onSelected: (value) => preferences.setPlayerUiPreferences(preferences.playerUiPreferences.copyWith(offlineLimitGb: value)),
-      ),
-      CoveSettingsChoiceTile<OfflineDownloadStorageReserve>(
-        icon: Icons.sd_storage_outlined,
-        title: context.l10n.text('下载保留空间'),
-        value: preferences.offlineDownloadStorageReserve,
-        choices: const [
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.mb128,
-            label: '128 MB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.mb256,
-            label: '256 MB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.mb512,
-            label: '512 MB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.gb1,
-            label: '1 GB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.gb2,
-            label: '2 GB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.gb5,
-            label: '5 GB',
-          ),
-          CoveSettingsChoice(
-            value: OfflineDownloadStorageReserve.unlimited,
-            label: 'Unlimited',
-          ),
-        ],
-        onSelected: preferences.setOfflineDownloadStorageReserve,
-      ),
-      CoveSettingsTile(
-        icon: Icons.download_outlined,
-        title: context.l10n.text('离线下载'),
-        subtitle: context.l10n.text('管理已下载和进行中的媒体'),
-        onTap: () => Navigator.of(context).pushNamed(AppRoutes.downloads),
-      ),
-    ],
+    if (!isWindowsDesktop) ...downloadSettingsTiles(context, preferences),
   ];
 
   List<Widget> _backupTiles(BuildContext context) => [
@@ -3185,17 +3114,8 @@ class _SettingsTabState extends State<_SettingsTab> {
   ];
 
   List<Widget> _diagnosticsTiles(BuildContext context) => [
-    CoveSettingsTile(
-      icon: Icons.troubleshoot_outlined,
-      title: context.l10n.text('诊断中心'),
-      subtitle: context.l10n.text('运行日志、播放问题与本地崩溃报告'),
-      onTap: () => Navigator.of(context).push(
-        covePageRoute<void>(
-          preferences: preferences,
-          builder: (_) =>
-              DiagnosticsCenterPage(sessionController: sessionController),
-        ),
-      ),
-    ),
+    CoveSettingsTile(icon: Icons.network_check, title: '连接诊断', onTap: () => Navigator.of(context).push(
+      covePageRoute<void>(preferences:preferences,builder:(_)=>NetworkDiagnosticsPage(sessionController:sessionController)))),
+    CoveSettingsTile(icon: Icons.article_outlined, title: '日志', onTap: () => _openDiagnostics(context)),
   ];
 }

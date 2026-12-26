@@ -2,9 +2,15 @@ import 'package:flutter/cupertino.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
+import 'server_icon_catalog.dart';
 
 class CupertinoServerIconAddPackSheet extends StatelessWidget {
-  const CupertinoServerIconAddPackSheet({super.key, required this.controller});
+  const CupertinoServerIconAddPackSheet({
+    super.key,
+    required this.controller,
+    required this.added,
+  });
+  final Set<String> added;
 
   final TextEditingController controller;
 
@@ -81,6 +87,72 @@ class CupertinoServerIconAddPackSheet extends StatelessWidget {
                         Navigator.pop(context, value.trim()),
                   ),
                 ),
+                const SizedBox(height: 24),
+                Text('推荐', style: CoveCupertinoTypography.body(context)),
+                for (final pack in ServerIconCatalog.recommendedPacks)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: CoveCupertinoGroupedSurface(
+                      child: CupertinoButton(
+                        padding: const EdgeInsets.all(13),
+                        onPressed: added.contains(pack.url)
+                            ? null
+                            : () => Navigator.pop(context, pack.url),
+                        child: Row(
+                          spacing: 12,
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: CupertinoColors.systemGrey5.resolveFrom(
+                                  context,
+                                ),
+                              ),
+                              child: const Padding(
+                                padding: EdgeInsets.all(9),
+                                child: Icon(
+                                  CupertinoIcons.cube_box,
+                                  color: CupertinoColors.systemGrey,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    pack.name,
+                                    style: CoveCupertinoTypography.body(
+                                      context,
+                                    ),
+                                  ),
+                                  Text(
+                                    pack.url,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: CupertinoColors.secondaryLabel
+                                          .resolveFrom(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (added.contains(pack.url))
+                              const Text('已添加', style: TextStyle(fontSize: 13))
+                            else
+                              const Icon(
+                                CupertinoIcons.chevron_right,
+                                size: 16,
+                                color: CupertinoColors.systemGrey,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

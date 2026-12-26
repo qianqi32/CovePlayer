@@ -9,17 +9,20 @@ import '../servers/server.dart';
 import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
 import 'server_library_summary_controller.dart';
+import 'cupertino_home_content_controller.dart';
 
 enum CupertinoMediaSection { resume, featured, latest, libraries }
 
 /// 首页与媒体库共同消费当前来源的请求，切换来源立即隔离旧结果。
 class CupertinoLibraryController extends ChangeNotifier {
-  CupertinoLibraryController(this.session, {this.preferences}) {
+  CupertinoLibraryController(this.session, {this.preferences, this.loadHome = true}) {
     _resumeSource = preferences?.resumeIdentity;
     preferences?.addListener(_syncResumeSource);
     session.addListener(_syncServer);
     _changes = MediaChange.events.listen((change) {
       if (!change.matches(server)) return;
+      homeCache.clear();
+      if (!_defaultHome) return;
       if (change.libraryChanged) {
         unawaited(refresh());
       } else {
@@ -29,20 +32,45 @@ class CupertinoLibraryController extends ChangeNotifier {
     _syncServer();
   }
   final SessionController session;
+  final bool loadHome;
+  final homeCache = HomeSnapshotCache();
+  bool _defaultHome = false;
+
+  bool get _needsDefaultHome => loadHome &&
+      preferences?.cupertinoHomePageSelection?.type != CupertinoHomePageSelectionType.custom &&
+      preferences?.cupertinoSourceHomePages.containsKey(server?.id) != true;
+
+  List<MediaItem>? initialItems(Server target, CupertinoHomeDataSourceConfiguration source) {
+    if (target.id != server?.id || target.url != server?.url ||
+        target.token != server?.token || target.userId != server?.userId || target.deviceId != server?.deviceId) {
+      return null;
+    }
+    if (source.filterId != null) return libraryPages[source.filterId]?.data?.items;
+    final section = switch (source.serverSource) {
+      CupertinoHomeComponentSource.featured => CupertinoMediaSection.featured,
+      CupertinoHomeComponentSource.libraries => CupertinoMediaSection.libraries,
+      CupertinoHomeComponentSource.resume => CupertinoMediaSection.resume,
+      CupertinoHomeComponentSource.latest => CupertinoMediaSection.latest,
+      _ => null,
+    };
+    return sections[section]?.data;
+  }
+
   late final StreamSubscription<MediaChange> _changes;
   final AppPreferences? preferences;
   (String, int?)? _resumeSource;
-  late final repository = MediaServerRepository(activityPreferences: preferences);
+  late final repository = MediaServerRepository(activityPreferences: preferences, homeRequests: HomeRequestQueue.forSession(session));
 
   void _syncResumeSource() {
-    final selected = preferences?.cupertinoHomePageSelection;
-    if (selected?.type == CupertinoHomePageSelectionType.server && selected?.id != server?.id) {
-      _syncServer();
-    }
-    if (_resumeSource == preferences?.resumeIdentity) return;
+    final previous = server;
+    final wasDefault = _defaultHome;
+    final resumeChanged = _resumeSource != preferences?.resumeIdentity;
     _resumeSource = preferences?.resumeIdentity;
-    sections.remove(CupertinoMediaSection.resume);
-    unawaited(refresh());
+    if (resumeChanged) sections.remove(CupertinoMediaSection.resume);
+    _syncServer();
+    if (resumeChanged && wasDefault && _defaultHome && previous?.id == server?.id) {
+      unawaited(load(CupertinoMediaSection.resume));
+    }
   }
 
   Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
@@ -91,6 +119,15 @@ class CupertinoLibraryController extends ChangeNotifier {
         previous?.deviceId != next?.deviceId ||
         previous?.token != next?.token) {
       unawaited(refresh(clear: true));
+    } else if (_defaultHome != _needsDefaultHome) {
+      _defaultHome = _needsDefaultHome;
+      if (_defaultHome) {
+        unawaited(refresh());
+      } else {
+        _abort?.complete();
+        _abort = null;
+      }
+      _notifyStructure();
     } else if (loadingChanged) {
       _notifyStructure();
     }
@@ -107,7 +144,9 @@ class CupertinoLibraryController extends ChangeNotifier {
     _abort?.complete();
     final abort = Completer<void>();
     _abort = abort;
+    _defaultHome = _needsDefaultHome;
     if (clear) {
+      homeCache.clear();
       summary?.dispose();
       summary = null;
       sections.clear();
@@ -120,7 +159,8 @@ class CupertinoLibraryController extends ChangeNotifier {
     } else {
       notifyListeners();
     }
-    if (server == null) return;
+    if (server == null || !loadHome) return;
+    if (!_defaultHome && (preferences?.showServerStatistics != true || preferences?.cupertinoHomePageSelection?.type == CupertinoHomePageSelectionType.custom)) return;
     if (summary == null) {
       final source = server!;
       summary = ServerLibrarySummaryController(
@@ -133,14 +173,18 @@ class CupertinoLibraryController extends ChangeNotifier {
     } else {
       unawaited(summary!.refresh());
     }
-    await Future.wait(
-      CupertinoMediaSection.values.map((section) => load(section)),
-    );
+    if (!_defaultHome) return;
+    await Future.wait([
+      load(CupertinoMediaSection.featured),
+      load(CupertinoMediaSection.resume),
+      load(CupertinoMediaSection.libraries),
+      load(CupertinoMediaSection.latest),
+    ]);
   }
 
   Future<void> load(CupertinoMediaSection section) async {
     final source = server;
-    if (source == null || _disposed) return;
+    if (source == null || _disposed || !_defaultHome) return;
     final abort = _abort;
     final previous = sections[section]?.data;
     refreshErrors.remove(section);
@@ -205,7 +249,7 @@ class CupertinoLibraryController extends ChangeNotifier {
 
   Future<void> _loadLibrary(MediaItem library) async {
     final source = server;
-    if (source == null || _disposed) return;
+    if (source == null || _disposed || !_defaultHome) return;
     final abort = _abort;
     final previous = libraryPages[library.id]?.data;
     libraryRefreshErrors.remove(library.id);

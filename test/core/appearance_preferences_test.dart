@@ -32,12 +32,12 @@ void main() {
     const accent = Color(0xFFC65D43);
     final preferences = AppPreferences();
 
-    expect(preferences.accentColor, isNull);
+    expect(preferences.accentColor, Colors.black);
     expect(
       preferences.accentColors.map((color) => color.toARGB32()),
       AppPreferences.defaultAccentColors,
     );
-    expect(AppPreferences.defaultAccentColors.first, 0xFFF44336);
+    expect(AppPreferences.defaultAccentColors.first, 0xFF000000);
     expect(preferences.navigationMode, AppNavigationMode.automatic);
     expect(
       preferences.bottomNavigationStyle,
@@ -505,14 +505,8 @@ void main() {
         dynamicScheme,
         accent,
       );
-      final customScheme = ColorScheme.fromSeed(
-        seedColor: accent,
-        brightness: Brightness.light,
-        surface: const Color(0xFFF7F8FC),
-      );
-
       expect(dynamicTheme.colorScheme.primary, dynamicScheme.primary);
-      expect(customTheme.colorScheme.primary, customScheme.primary);
+      expect(customTheme.colorScheme.primary, accent);
       expect(customTheme.colorScheme.primary, isNot(dynamicScheme.primary));
     },
   );
@@ -639,7 +633,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: AppearanceSettingsPage(preferences: preferences),
+        home: CoveDesignSystemScope(
+          style: CoveInterfaceStyle.material3,
+          child: AppearanceSettingsPage(preferences: preferences),
+        ),
       ),
     );
 

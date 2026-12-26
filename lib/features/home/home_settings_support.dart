@@ -342,7 +342,7 @@ String _settingsDestinationTitle(_SettingsDestination destination) =>
       _SettingsDestination.data => '数据',
       _SettingsDestination.backup => '备份',
       _SettingsDestination.sync => '同步',
-      _SettingsDestination.diagnostics => '诊断中心',
+      _SettingsDestination.diagnostics => '日志',
       _SettingsDestination.about => '关于',
     };
 
@@ -367,7 +367,7 @@ String _settingsSearchPath(
     _SettingsDestination.data ||
     _SettingsDestination.backup ||
     _SettingsDestination.sync => '数据',
-    _SettingsDestination.diagnostics => '其他 · 诊断',
+    _SettingsDestination.diagnostics => '数据 · 关于',
     _SettingsDestination.about => '其他 · 关于',
   };
   return '${l10n.text(rootGroup)} › ${l10n.text(_settingsDestinationTitle(destination))}';
@@ -507,42 +507,31 @@ List<_SettingsSearchEntry> _matchingSettings(BuildContext context, String needle
       .toList();
 }
 
-String _cupertinoSearchPath(
-  CoveLocalizations l10n,
-  _SettingsSearchEntry setting,
-) => switch (setting.id) {
-  'retention' || 'auto-open-last-library' => l10n.text('其他 · 通用'),
-  'privacy' => l10n.text('数据 · 隐私'),
-  'moviepilot' => l10n.text('服务 · MoviePilot'),
-  'tmdb' => l10n.text('服务 · TMDB'),
-  'ai-subtitle' => l10n.text('服务 · AI 翻译'),
-  'trakt-sync' => l10n.text('服务 · 同步'),
-  'http2' || 'ignore-invalid-certificates' => l10n.text('播放 · 网络'),
-  'media-data-cache' ||
-  'image-cache-limit' ||
-  'clear-image-cache' => l10n.text('数据 · 缓存'),
-  'audio-language' => l10n.text('播放 · 音频'),
-  'anime4k' || 'impeller' => l10n.text('播放 · 播放'),
-  'cupertino-bottom-bar' || 'motion' => l10n.text('外观 · 主题'),
-  'home-widgets' => l10n.text('外观 · 组件'),
-  'badges' => l10n.text('外观 · 徽章'),
-  'app-language' => l10n.text('外观 · 语言'),
-  _ => l10n.text(switch (setting.destination) {
-    _SettingsDestination.appearance => '外观 · 主题',
-    _SettingsDestination.layout ||
-    _SettingsDestination.library => '外观 · 展示',
-    _SettingsDestination.interaction ||
-    _SettingsDestination.playback => '播放 · 播放',
-    _SettingsDestination.tracks => '播放 · 字幕',
-    _SettingsDestination.streaming => '播放 · 网络',
-    _SettingsDestination.danmaku => '播放 · 弹幕',
-    _SettingsDestination.data => '数据 · 下载',
-    _SettingsDestination.backup => '数据 · 备份',
-    _SettingsDestination.diagnostics => '其他 · 诊断',
-    _SettingsDestination.about => '其他 · 关于',
-    _ => '播放 · 播放',
-  }),
-};
+enum _MobileSettingsPage {
+  theme('常规 · 主题'),
+  display('常规 · 展示'),
+  general('常规 · 通用'),
+  components('常规 · 组件'),
+  playback('播放 · 播放'),
+  gestures('播放 · 手势'),
+  subtitles('播放 · 字幕'),
+  audio('播放 · 音频'),
+  danmaku('播放 · 弹幕'),
+  sync('服务 · 同步'),
+  moviePilot('服务 · MoviePilot'),
+  tmdb('服务 · TMDB'),
+  translation('服务 · AI 翻译'),
+  downloads('数据 · 下载'),
+  cache('数据 · 缓存'),
+  backup('数据 · 备份'),
+  about('数据 · 关于');
+
+  const _MobileSettingsPage(this.path);
+  final String path;
+}
+
+String _cupertinoSearchPath(CoveLocalizations l10n, _SettingsSearchEntry setting) =>
+    l10n.text(setting.mobilePage.path);
 
 class _SettingsSearchDialog extends StatefulWidget {
   const _SettingsSearchDialog();
@@ -644,6 +633,32 @@ class _SettingsSearchEntry {
   final bool cupertinoOnly;
   final bool materialOnly;
 
+  _MobileSettingsPage get mobilePage => switch (id) {
+    'app-language' || 'privacy' || 'retention' || 'auto-open-last-library' ||
+    'proxy' || 'http2' || 'ignore-invalid-certificates' => _MobileSettingsPage.general,
+    'home-widgets' => _MobileSettingsPage.components,
+    'moviepilot' => _MobileSettingsPage.moviePilot,
+    'tmdb' => _MobileSettingsPage.tmdb,
+    'ai-subtitle' => _MobileSettingsPage.translation,
+    'audio-language' => _MobileSettingsPage.audio,
+    'media-data-cache' || 'image-cache-limit' || 'clear-image-cache' => _MobileSettingsPage.cache,
+    'cupertino-bottom-bar' || 'motion' => _MobileSettingsPage.theme,
+    _ => switch (destination) {
+      _SettingsDestination.appearance => _MobileSettingsPage.theme,
+      _SettingsDestination.layout || _SettingsDestination.library => _MobileSettingsPage.display,
+      _SettingsDestination.picture || _SettingsDestination.interaction => _MobileSettingsPage.gestures,
+      _SettingsDestination.tracks => _MobileSettingsPage.subtitles,
+      _SettingsDestination.danmaku => _MobileSettingsPage.danmaku,
+      _SettingsDestination.sync => _MobileSettingsPage.sync,
+      _SettingsDestination.data => _MobileSettingsPage.downloads,
+      _SettingsDestination.backup => _MobileSettingsPage.backup,
+      _SettingsDestination.diagnostics || _SettingsDestination.about => _MobileSettingsPage.about,
+      _SettingsDestination.player || _SettingsDestination.playback ||
+      _SettingsDestination.streaming || _SettingsDestination.mpv ||
+      _SettingsDestination.exoPlayer || _SettingsDestination.experiments => _MobileSettingsPage.playback,
+    },
+  };
+
   bool matches(CoveLocalizations l10n, String needle) {
     if (needle.isEmpty) return true;
     return [
@@ -665,7 +680,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'privacy',
     destination: _SettingsDestination.data,
     title: '隐私',
-    keywords: ['隐藏空间', 'pin', '生物识别', '锁定', '隐藏服务器'],
+    keywords: ['隐藏空间', 'pin', '生物识别', '自动锁定', '锁定', '隐藏服务器'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -704,10 +719,17 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
+    id: 'toolbar',
+    destination: _SettingsDestination.interaction,
+    title: '控制栏',
+    keywords: ['横屏播放器布局', '技术摘要'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
     id: 'thumbnail',
     destination: _SettingsDestination.interaction,
     title: '进度条缩略图',
-    keywords: ['抓帧'],
+    keywords: ['抓帧', '实时抓帧'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -747,14 +769,20 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'player-interaction',
     destination: _SettingsDestination.interaction,
-    title: '交互',
+    title: '手势',
     keywords: ['gesture', 'seek', 'double tap', '手势', '定位', '双击'],
+  ),
+  _SettingsSearchEntry(
+    id: 'proxy',
+    destination: _SettingsDestination.streaming,
+    title: '网络代理',
+    keywords: ['proxy', 'socks5', '全局代理'],
   ),
   _SettingsSearchEntry(
     id: 'player-network',
     destination: _SettingsDestination.streaming,
-    title: '网络',
-    keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '蜂窝', '预缓冲', '代理'],
+    title: '缓冲及码率',
+    keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '蜂窝', '预缓冲'],
   ),
   _SettingsSearchEntry(
     id: 'player-mpv',
@@ -870,7 +898,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'auto-open-last-library',
     destination: _SettingsDestination.library,
-    title: '启动时自动打开上次的服务器首页',
+    title: '启动页',
     keywords: ['last library', 'startup', 'open library', '上次媒体库', '启动', '媒体库'],
   ),
   _SettingsSearchEntry(
@@ -952,6 +980,18 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     destination: _SettingsDestination.library,
     title: '清除图片缓存',
     keywords: ['clear', 'cache', '清理', '缓存'],
+  ),
+  _SettingsSearchEntry(
+    id: 'disc-launch',
+    destination: _SettingsDestination.playback,
+    title: '光盘进出仓动效',
+    keywords: ['光盘', '进仓', '出仓', '开播动效', '转场'],
+  ),
+  _SettingsSearchEntry(
+    id: 'rolling-duration',
+    destination: _SettingsDestination.playback,
+    title: '进度时间滚动数字',
+    keywords: ['进度', '时间', '滚动', '数字'],
   ),
   _SettingsSearchEntry(
     id: 'auto-play-next',
@@ -1143,6 +1183,19 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     destination: _SettingsDestination.data,
     title: '离线下载',
     keywords: ['offline', 'download', '离线', '下载'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'offline-download-next',
+    androidOnly: true,
+    destination: _SettingsDestination.data,
+    title: '自动下载下一集',
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'offline-download-limit',
+    destination: _SettingsDestination.data,
+    title: '离线下载容量上限',
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(

@@ -302,7 +302,7 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([preferences, AppleMaterialDiagnostics.paths]),
     builder: (context, _) => CoveSettingsPage(
-      title: '主题与外观',
+      title: '主题',
       children: <Widget>[
         CupertinoAppearanceSheet(preferences: preferences),
         CoveSettingsSection(

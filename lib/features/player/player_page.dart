@@ -27,6 +27,8 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
+import 'cove_disc_launch_transition.dart';
+import 'rolling_duration_text.dart';
 import '../../ui/cove_cupertino_icons.dart';
 import '../../ui/cove_player_icons.dart';
 import '../../app/cove_settings.dart';
@@ -55,6 +57,7 @@ import '../../features/library/media_server_repository.dart';
 import '../../features/library/media_source.dart';
 import '../../features/library/local_subtitle_text_cache.dart';
 import '../badges/badge_svg.dart';
+import '../badges/badge_catalog.dart';
 import '../../features/library/playback_media_source.dart';
 import '../../features/library/remote_subtitle.dart';
 import '../../features/player/device_profile.dart';
@@ -409,6 +412,7 @@ class PlayerPage extends StatefulWidget {
     this.queue = const [],
     this.loadEpisodeQueue = false,
     this.orientationController,
+    this.initialDeviceStatus = const PlayerDeviceStatus(),
     this.queueIndex = 0,
     this.initialAudioStreamIndex,
     this.initialSubtitleStreamIndex,
@@ -469,6 +473,7 @@ class PlayerPage extends StatefulWidget {
   final List<MediaItem> queue;
   final bool loadEpisodeQueue;
   final PlayerOrientationController? orientationController;
+  final PlayerDeviceStatus initialDeviceStatus;
   final int queueIndex;
   final int? initialAudioStreamIndex;
   final int? initialSubtitleStreamIndex;
@@ -803,7 +808,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   var _inspectorHasStarted = false;
   var _appVersion = CoveAppVersion.fallback;
   late final SleepTimerController _sleepTimer;
-  PlayerDeviceStatus _deviceStatus = const PlayerDeviceStatus();
+  late PlayerDeviceStatus _deviceStatus = widget.initialDeviceStatus;
   late final Widget _playbackStatisticsOverlay = IgnorePointer(
     child: RepaintBoundary(
       child: ValueListenableBuilder<int>(
@@ -1568,14 +1573,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(
         _setAutoPictureInPicture(widget.preferences.autoPictureInPicture),
       );
-      if (widget.orientationController == null) unawaited(_orientationController.enter());
-      unawaited(
-        _orientationController.setDefaultOrientation(
-          _preferences.defaultOrientation,
-          videoWidth: _target.videoWidth,
-          videoHeight: _target.videoHeight,
-        ),
-      );
+      CoveDiscLaunchTransition.whenOrientationReady(context, () {
+        if (_isLeaving) return;
+        if (widget.orientationController == null) {
+          unawaited(_orientationController.enter());
+        }
+        unawaited(
+          _orientationController.setDefaultOrientation(
+            _preferences.defaultOrientation,
+            videoWidth: _target.videoWidth,
+            videoHeight: _target.videoHeight,
+          ),
+        );
+      }, onExit: widget.orientationController == null
+          ? _orientationController.dispose
+          : null);
     }
     if (_isWindows) unawaited(_setWindowsFullscreen(true));
     if (_source.offlineOnly) {
@@ -1844,7 +1856,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void _markPrimaryFirstFrameRendered() {
     if (_primaryFirstFrameRendered) return;
-    if (mounted && _isAndroid && widget.orientationController != null) {
+    if (mounted && _isAndroid) {
       setState(() => _primaryFirstFrameRendered = true);
     } else {
       _primaryFirstFrameRendered = true;
@@ -2394,13 +2406,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       );
     }
     if (_isAndroid) {
-      unawaited(
-        _orientationController.setDefaultOrientation(
-          preferences.defaultOrientation,
-          videoWidth: _target.videoWidth,
-          videoHeight: _target.videoHeight,
-        ),
-      );
+      CoveDiscLaunchTransition.whenOrientationReady(context, () {
+        unawaited(
+          _orientationController.setDefaultOrientation(
+            preferences.defaultOrientation,
+            videoWidth: _target.videoWidth,
+            videoHeight: _target.videoHeight,
+          ),
+        );
+      });
     }
     setState(() {});
   }
@@ -3259,6 +3273,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (playbackRun != _playbackRuns.run ||
         !_acceptsPlaybackEvents ||
         !mounted) {
+      return;
+    }
+    if (_usesMdk && error.startsWith('mdk_resume_failed:')) {
+      showCoveFeedback(context, 'MDK 未能恢复播放位置，请拖动进度条定位');
       return;
     }
     if (_refreshingStream || _switchingItem || _switchingEngine) return;
@@ -5019,7 +5037,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     _startDeviceStatusUpdates();
     if (_isAndroid && !_isLeaving && !_isInPictureInPicture) {
-      unawaited(_orientationController.refreshAutomaticOrientation());
+      CoveDiscLaunchTransition.whenOrientationReady(context, () {
+        unawaited(_orientationController.refreshAutomaticOrientation());
+      });
       if (!_usesNativeVideo) {
         unawaited(Media3Video.control.invokeMethod<void>('recoverAfterResume'));
       }

@@ -1,5 +1,9 @@
 part of 'player_page.dart';
 
+// 视频控件始终叠在暗色遮罩上，浅色主题下也需要反转黑色强调色。
+Color _videoAccent(BuildContext context) =>
+    resolveCoveAccent(Theme.of(context).colorScheme.primary, Brightness.dark).primary;
+
 String _playerEngineDisplayName(String engine) => switch (engine) {
   'Media3' || 'Android Media3' => 'Exo',
   _ => engine,
@@ -391,6 +395,11 @@ class _PlayerControlLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    BadgeCatalog.shared.ready;
+    return ListenableBuilder(listenable: BadgeCatalog.shared, builder: (context, _) => _controls(context));
+  }
+
+  Widget _controls(BuildContext context) {
     final text = context.l10n;
     final playerUi = preferences.playerUiPreferences;
     final systemPadding = MediaQuery.paddingOf(context);
@@ -1247,18 +1256,21 @@ class _PlayerControlLayer extends StatelessWidget {
     ];
   }
 
-  Widget _playingBadges(BuildContext context) {
-    final source = mediaSources
-        .where((entry) => entry.id == selectedMediaSourceId)
-        .firstOrNull ?? (mediaSources.length == 1 ? mediaSources.single : null);
-    return MediaBadgeStrip(
-      source: source,
+  PlaybackMediaSource? get _badgeSource => mediaSources
+      .where((entry) => entry.id == selectedMediaSourceId)
+      .firstOrNull ?? (mediaSources.length == 1 ? mediaSources.single : null);
+
+  bool get _showPlayingBadges => BadgeCatalog.shared.enabled &&
+      preferences.playerUiPreferences.playerBadges &&
+      BadgeCatalog.shared.match(_badgeSource, inspectorSnapshot).isNotEmpty;
+
+  Widget _playingBadges(BuildContext context) => MediaBadgeStrip(
+      source: _badgeSource,
       snapshot: inspectorSnapshot,
-      fallback: _technicalSummaryLabel(_technicalSummaryText(context.l10n)),
+      fallback: const SizedBox.shrink(),
       onDark: true,
       height: 17,
     );
-  }
 
   Widget _buildTouchTopBar(
     BuildContext context, {
@@ -1294,7 +1306,7 @@ class _PlayerControlLayer extends StatelessWidget {
         ? 40.0
         : 44.0;
     return SizedBox(
-      height: showSourceBelowTitle || preferences.playerUiPreferences.playerBadges
+      height: showSourceBelowTitle || _showPlayingBadges
           ? null
           : showSystemStatus
           ? statusHeight + actionHeight
@@ -1449,7 +1461,7 @@ class _PlayerControlLayer extends StatelessWidget {
               ],
             ),
           ),
-          if (preferences.playerUiPreferences.playerBadges)
+          if (_showPlayingBadges)
             Padding(
               padding: const EdgeInsets.only(left: 48, right: 48),
               child: Align(alignment: Alignment.centerLeft, child: _playingBadges(context)),
@@ -1496,7 +1508,7 @@ class _PlayerControlLayer extends StatelessWidget {
       ),
     ];
     return SizedBox(
-      height: (pad ? 94.0 : 76.0) + (playerUi.playerBadges ? 21 : 0),
+      height: (pad ? 94.0 : 76.0) + (_showPlayingBadges ? 21 : 0),
       child: Stack(
         children: [
           Positioned(
@@ -1575,7 +1587,7 @@ class _PlayerControlLayer extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 4,
               children: [
-                if (playerUi.playerBadges) _playingBadges(context),
+                if (_showPlayingBadges) _playingBadges(context),
                 if (!isLocalPlayback && server.displayName.trim().isNotEmpty)
                   pad
                       ? _PlayerSourceBadge(server: server, compact: true)
@@ -1649,7 +1661,6 @@ class _PlayerControlLayer extends StatelessWidget {
   }
 
   String _technicalSummaryText(CoveLocalizations text) {
-    if (!preferences.playerUiPreferences.playerBadges) return '';
     final snapshot = inspectorSnapshot;
     final transcoding = snapshot.playMethod == 'Transcode';
     final source = transcoding
@@ -1862,7 +1873,7 @@ class _PlayerControlLayer extends StatelessWidget {
               child: Slider(
                 value: volume.clamp(0.0, 100.0),
                 max: 100,
-                activeColor: Colors.white,
+                activeColor: _videoAccent(context),
                 inactiveColor: Colors.white38,
                 onChanged: onSetVolume,
               ),
@@ -2073,6 +2084,16 @@ class _PlayerControlLayer extends StatelessWidget {
     );
   }
 
+  Widget _timeLabel(String label, TextStyle style, {bool end = false}) =>
+      RollingDurationText(
+        label,
+        style: style,
+        enabled: visible && preferences.playerUiPreferences.rollingDurationDigits &&
+            preferences.motionPreference != AppMotionPreference.reduced,
+        isSeeking: seeking,
+        textAlign: end ? TextAlign.end : TextAlign.start,
+      );
+
   Widget _buildTimeline(BuildContext context, {bool referenceTouch = false}) {
     if (defaultTargetPlatform == TargetPlatform.android) {
       return _buildTouchTimeline(context);
@@ -2093,7 +2114,7 @@ class _PlayerControlLayer extends StatelessWidget {
       children: [
         SizedBox(
           width: referenceTouch ? 32 : 50,
-          child: Text(currentLabel, style: timeStyle),
+          child: _timeLabel(currentLabel, timeStyle),
         ),
         Expanded(
           child: maximum > 0
@@ -2121,11 +2142,11 @@ class _PlayerControlLayer extends StatelessWidget {
                       : SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: trackHeight,
-                      activeTrackColor: Colors.white,
+                      activeTrackColor: _videoAccent(context),
                       inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
                       secondaryActiveTrackColor:
                           Colors.white.withValues(alpha: 0.36),
-                      thumbColor: Colors.white,
+                      thumbColor: _videoAccent(context),
                       thumbShape: RoundSliderThumbShape(
                         enabledThumbRadius: referenceTouch ? 2 : 6,
                       ),
@@ -2191,14 +2212,7 @@ class _PlayerControlLayer extends StatelessWidget {
         ),
         SizedBox(
           width: referenceTouch ? 32 : 50,
-          child: Text(
-            totalLabel,
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            softWrap: false,
-            style: timeStyle,
-          ),
+          child: _timeLabel(totalLabel, timeStyle, end: true),
         ),
       ],
     );
@@ -2224,11 +2238,7 @@ class _PlayerControlLayer extends StatelessWidget {
         motionDuration != Duration.zero && visible && playing && !seeking;
     return Row(
       children: [
-        _PlayerTouchTimeLabel(
-          label: currentLabel,
-          style: timeStyle,
-          animate: animate,
-        ),
+        _timeLabel(currentLabel, timeStyle),
         const SizedBox(width: 4),
         Expanded(
           child: maximum > 0
@@ -2239,7 +2249,7 @@ class _PlayerControlLayer extends StatelessWidget {
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: trackHeight,
                       trackShape: const _PlayerTouchTimelineTrackShape(),
-                      activeTrackColor: Colors.white,
+                      activeTrackColor: _videoAccent(context),
                       inactiveTrackColor: Colors.white24,
                       secondaryActiveTrackColor: Colors.white38,
                       disabledActiveTrackColor: Colors.white70,
@@ -2320,14 +2330,7 @@ class _PlayerControlLayer extends StatelessWidget {
               120.0,
             ),
           ),
-          child: Text(
-            totalLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            textAlign: TextAlign.end,
-            style: timeStyle,
-          ),
+          child: _timeLabel(totalLabel, timeStyle, end: true),
         ),
       ],
     );
@@ -2343,62 +2346,6 @@ class _PlayerControlLayer extends StatelessWidget {
     } finally {
       onPanelVisibilityChanged(false);
     }
-  }
-}
-
-class _PlayerTouchTimeLabel extends StatelessWidget {
-  const _PlayerTouchTimeLabel({
-    required this.label,
-    required this.style,
-    required this.animate,
-  });
-
-  final String label;
-  final TextStyle style;
-  final bool animate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      child: ExcludeSemantics(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var index = 0; index < label.length; index++)
-              if (!animate || label[index] == ':')
-                Text(label[index], style: style)
-              else
-                ClipRect(
-                  key: ValueKey(index - label.length),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) {
-                      final incoming = child.key == ValueKey(label[index]);
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: Offset(0, incoming ? .55 : -.55),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: Text(
-                      label[index],
-                      key: ValueKey(label[index]),
-                      style: style,
-                    ),
-                  ),
-                ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

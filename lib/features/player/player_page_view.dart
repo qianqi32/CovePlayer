@@ -11,7 +11,7 @@ extension _PlayerPageView on _PlayerPageState {
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final touchGesturesEnabled =
         (_isAndroid || _isWindows) && _canUseTouchGestures;
-    final starting = _isAndroid && widget.orientationController != null &&
+    final starting = _isAndroid &&
         !_primaryFirstFrameRendered && !_isCurrentQueueItemAudio &&
         _playbackRetry == null && _terminalPlaybackRun != _playbackRuns.run;
     final skipSegment = _activeSkippableSegment;
@@ -861,7 +861,7 @@ extension _PlayerPageView on _PlayerPageState {
                       if (starting)
                         const IgnorePointer(child: ColoredBox(color: Colors.black)),
                       if (_buffering || starting)
-                        PlayerBufferingIndicator(status: _deviceStatus),
+                        PlayerBufferingIndicator(status: _deviceStatus, isStartup: starting),
                       if (starting)
                         SafeArea(
                           child: Align(
@@ -942,6 +942,16 @@ extension _PlayerPageView on _PlayerPageState {
                             onPressed: () => _skipSegment(skipSegment),
                           ),
                         ),
+                      if (!starting && !_isInPictureInPicture && (!_showControls || _controlsLocked) &&
+                          widget.preferences.playerUiPreferences.playerBadges &&
+                          !widget.preferences.playerUiPreferences.badgesFollowControls)
+                        Positioned(left: 16, top: 12, right: 64,
+                          child: SafeArea(child: IgnorePointer(child: Align(alignment: Alignment.topLeft,
+                            child: MediaBadgeStrip(
+                              source: _target.mediaSources.where((item) => item.id == _target.mediaSourceId).firstOrNull ??
+                                  (_target.mediaSources.length == 1 ? _target.mediaSources.single : null),
+                              snapshot: _inspectorSnapshot, height: 17, onDark: true,
+                            ))))),
                       if (_controlsLocked)
                         _UnlockControlsButton(
                           visible: _showControls,
@@ -1488,7 +1498,11 @@ extension _PlayerPageView on _PlayerPageState {
       return Theme(
         data: darkBase,
         child: CupertinoTheme(
-          data: CupertinoTheme.of(context).copyWith(brightness: Brightness.dark),
+          data: CupertinoTheme.of(context).copyWith(
+            brightness: Brightness.dark,
+            primaryColor: darkBase.colorScheme.primary,
+            primaryContrastingColor: darkBase.colorScheme.onPrimary,
+          ),
           child: AppleMaterialTheme(
             child: CoveDesignSystemScope(
               style: CoveInterfaceStyle.cupertino,
@@ -1499,8 +1513,18 @@ extension _PlayerPageView on _PlayerPageState {
       );
     }
     if (!_isWindows) return playerBody;
+    final dark = ThemeData.dark(useMaterial3: true);
+    final accent = resolveCoveAccent(
+      widget.preferences.accentColor,
+      Brightness.dark,
+    );
     return Theme(
-      data: ThemeData.dark(useMaterial3: true),
+      data: dark.copyWith(
+        colorScheme: dark.colorScheme.copyWith(
+          primary: accent.primary,
+          onPrimary: accent.onPrimary,
+        ),
+      ),
       child: CoveWindowsFluentTheme(child: playerBody),
     );
   }

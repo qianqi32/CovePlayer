@@ -983,26 +983,32 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final imageWidth = compact
         ? (width * .44).clamp(0.0, 420.0).toDouble()
         : width;
+    final imageInner = ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(
+        selected ? 14 : CoveCupertinoTokens.thumbnailRadius,
+      ),
+      child: _publicImage(episode.stillPath, 'w500'),
+    );
     final artwork = SizedBox(
       width: imageWidth,
       height: imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(
-          CoveCupertinoTokens.thumbnailRadius,
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _publicImage(episode.stillPath, 'w500'),
-            if (selected)
-              const Positioned(
-                right: 7,
-                bottom: 7,
-                child: CoveCupertinoSelectionBadge(),
+      child: selected
+          ? DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: CoveCupertinoColors.primaryText(context),
+                    width: 2,
+                  ),
+                ),
               ),
-          ],
-        ),
-      ),
+              child: Padding(
+                padding: const EdgeInsets.all(2.5),
+                child: imageInner,
+              ),
+            )
+          : imageInner,
     );
     final name = episode.name.trim();
     final metadata = [

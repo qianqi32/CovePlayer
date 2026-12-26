@@ -53,7 +53,7 @@ String _packUrl(Uri uri) {
   final url = _directUrl(uri);
   if (!url.startsWith('https://raw.githubusercontent.com/')) return url;
   final shortUrl = url.replaceFirst('/refs/heads/', '/');
-  for (final pack in ServerIconCatalog.builtInPacks) {
+  for (final pack in ServerIconCatalog.recommendedPacks) {
     if (pack.url.replaceFirst('/refs/heads/', '/') == shortUrl) return pack.url;
   }
   return url;
@@ -171,7 +171,7 @@ class ServerIconCatalog {
 
   static const _packsKey = 'server_icon_packs_v1';
   static const _prefetchIconLimit = 12;
-  static const builtInPacks = [
+  static const recommendedPacks = [
     (
       name: '离歌 Emby 专用',
       url: 'https://raw.githubusercontent.com/lige47/QuanX-icon-rule/refs/heads/main/lige-emby-icon.json',
@@ -213,24 +213,8 @@ class ServerIconCatalog {
   final ServerIconCatalogStore _storage;
   late final ServerIconImagePrefetcher _prefetchIcon;
 
-  Future<List<ServerIconPack>> load({bool ensureBuiltIn = true}) async {
-    final packs = await _packs();
-    if (!ensureBuiltIn) return packs;
-    final cached = {for (final pack in packs) pack.sourceUrl: pack};
-    return [
-      for (final entry in builtInPacks)
-        ServerIconPack(
-          sourceUrl: entry.url,
-          name: entry.name,
-          description: cached[entry.url]?.description ?? entry.url,
-          icons: cached[entry.url]?.icons ?? const [],
-        ),
-      ...packs.where((pack) => !isBuiltIn(pack)),
-    ];
-  }
+  Future<List<ServerIconPack>> load() => _packs();
 
-  static bool isBuiltIn(ServerIconPack pack) =>
-      builtInPacks.any((entry) => entry.url == pack.sourceUrl);
   final _requests = <String, Future<ServerIconPack>>{};
   static Future<void> _writes = Future.value();
   Future<void> _update(
@@ -270,13 +254,12 @@ class ServerIconCatalog {
         if (!items.any((item) => item.sourceUrl == source)) pack,
       ],
     );
-    if (!isBuiltIn(pack)) unawaited(_prefetchPacks([pack]));
+    if (!recommendedPacks.any((item) => item.url == source)) unawaited(_prefetchPacks([pack]));
     return pack;
   }
 
   Future<void> remove(String sourceUrl) async {
     final source = _validatedSource(sourceUrl);
-    if (builtInPacks.any((entry) => entry.url == source)) return;
     await _requests[source];
     await _update(
       (items) => items.where((item) => item.sourceUrl != source).toList(),

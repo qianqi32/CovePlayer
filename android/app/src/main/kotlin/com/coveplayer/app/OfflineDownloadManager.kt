@@ -218,6 +218,7 @@ class OfflineDownloadManager private constructor(context: Context) {
                     clearFailureReason(download.request.id)
                 }
                 notifyDownloadChanged(download)
+                scheduleProgress()
                 if (download.request.id.startsWith(MUSIC_CACHE_ID_PREFIX) &&
                     download.state == Download.STATE_COMPLETED
                 ) {
@@ -249,6 +250,31 @@ class OfflineDownloadManager private constructor(context: Context) {
 
     fun setDownloadListener(listener: ((Map<String, Any>) -> Unit)?) {
         onDownloadChanged = listener
+        scheduleProgress()
+    }
+
+    private val progressTick = object : Runnable {
+        override fun run() {
+            val listener = onDownloadChanged ?: return
+            for (task in downloadManager.currentDownloads) {
+                if (task.state == Download.STATE_DOWNLOADING &&
+                    !task.request.id.startsWith(MUSIC_CACHE_ID_PREFIX)
+                ) {
+                    listener(snapshot(task) + ("progressOnly" to true))
+                }
+            }
+            scheduleProgress()
+        }
+    }
+
+    private fun scheduleProgress() {
+        mainHandler.removeCallbacks(progressTick)
+        if (onDownloadChanged != null && downloadManager.currentDownloads.any {
+                it.state == Download.STATE_DOWNLOADING && !it.request.id.startsWith(MUSIC_CACHE_ID_PREFIX)
+            }
+        ) {
+            mainHandler.postDelayed(progressTick, 800L)
+        }
     }
 
     fun cache(): Cache = cache

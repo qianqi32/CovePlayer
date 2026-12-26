@@ -946,7 +946,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
     required VoidCallback onTap,
   }) {
     final surface = CoveCupertinoColors.groupedSurface(context);
-    final accent = CupertinoColors.systemBlue.resolveFrom(context);
+    final accent = CoveCupertinoColors.controlAccent(context);
     final labelColor = highlighted
         ? accent
         : CupertinoColors.label.resolveFrom(context);
@@ -1292,7 +1292,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
             Icon(
               CupertinoIcons.chevron_back,
               size: 16,
-              color: CupertinoColors.label.resolveFrom(context),
+              color: CoveCupertinoColors.controlAccent(context),
             ),
             const SizedBox(width: 4),
             Text(
@@ -1300,7 +1300,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: CupertinoColors.label.resolveFrom(context),
+                color: CoveCupertinoColors.controlAccent(context),
               ),
             ),
           ],
@@ -2923,7 +2923,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
             ),
             child: Icon(
               CupertinoIcons.check_mark_circled_solid,
-              color: CupertinoColors.systemBlue.resolveFrom(context),
+              color: CoveCupertinoColors.selectionAccent(context),
               size: 18,
             ),
           ),

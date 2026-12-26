@@ -473,9 +473,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
               theme: AppTheme.light(
                 visualStyle,
                 useWindowsFluent || useCupertino ? null : lightDynamic,
-                useWindowsFluent || useCupertino
-                    ? null
-                    : _preferences.accentColor,
+                useWindowsFluent ? null : _preferences.accentColor,
                 _preferences.motionPreference,
                 _preferences.pageTransition,
                 useWindowsFluent || useCupertino
@@ -493,9 +491,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                 dynamicScheme: useWindowsFluent || useCupertino
                     ? null
                     : darkDynamic,
-                accentColor: useWindowsFluent || useCupertino
-                    ? null
-                    : _preferences.accentColor,
+                accentColor: useWindowsFluent ? null : _preferences.accentColor,
                 amoledDarkMode: useWindowsFluent || useCupertino
                     ? false
                     : _preferences.amoledDarkMode,
@@ -560,14 +556,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                                       builder: (context) => CupertinoTheme(
                                         data: CupertinoThemeData(
                                           brightness: Theme.of(context).brightness,
-                                          primaryColor:
-                                              CoveCupertinoLayout.usesAndroidStyle(context)
-                                              ? Theme.of(context).colorScheme.primary
-                                              : CupertinoColors.systemBlue,
-                                          primaryContrastingColor:
-                                              CoveCupertinoLayout.usesAndroidStyle(context)
-                                              ? Theme.of(context).colorScheme.onPrimary
-                                              : null,
+                                          primaryColor: Theme.of(context).colorScheme.primary,
+                                          primaryContrastingColor: Theme.of(context).colorScheme.onPrimary,
                                           textTheme:
                                               _preferences
                                                   .cupertinoFontPath

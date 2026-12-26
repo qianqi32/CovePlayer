@@ -69,6 +69,7 @@ class _Plex implements _MediaCatalog {
     final uri = Uri.parse('${server.url}$path')
         .replace(queryParameters: query.isEmpty ? null : query);
     final response = await repo._sendRequest(
+      server: sessionServer ?? server,
       method: method,
       uri: uri,
       headers: {

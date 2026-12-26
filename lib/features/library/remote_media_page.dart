@@ -11,6 +11,7 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
@@ -722,6 +723,10 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
     }
     Navigator.of(context, rootNavigator: true).push(
       CovePlayerRoute<void>(
+        discLaunch: CoveDiscLaunchConfig.forResource(
+          widget.preferences,
+          resource,
+        ),
         settings: const RouteSettings(name: AppRoutes.player),
         preference: CoveMotionScope.preferenceOf(context),
         builder: (_) => LocalMediaPlayerPage(
@@ -1296,7 +1301,7 @@ class _CupertinoRemoteConnectionPageState
     final text = context.l10n;
     final title = '${widget.initialValue == null ? '添加' : '编辑'} $_protocolTitle';
     final tint = CupertinoDynamicColor.resolve(_protocolTint, context);
-    final accent = CupertinoColors.systemBlue.resolveFrom(context);
+    final accent = CoveCupertinoColors.controlAccent(context);
     return CupertinoPageScaffold(
       backgroundColor: CoveCupertinoColors.background(context),
       child: DefaultTextStyle(

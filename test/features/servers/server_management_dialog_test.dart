@@ -126,7 +126,7 @@ class _RoutesRepository extends EmbyDomainRoutesRepository {
 
 class _IconCatalog extends ServerIconCatalog {
   @override
-  Future<List<ServerIconPack>> load({bool ensureBuiltIn = true}) async => const [
+  Future<List<ServerIconPack>> load() async => const [
     ServerIconPack(
       sourceUrl: 'https://icons.fixture.invalid/catalog.json',
       name: 'Fixture Icons',

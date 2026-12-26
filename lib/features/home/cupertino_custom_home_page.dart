@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/material.dart' as material;
@@ -15,6 +16,8 @@ import 'apple_home_scene.dart'
 import 'home_artwork_palette.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_item.dart';
+import '../library/media_server_repository.dart';
+import 'cupertino_library_controller.dart';
 import '../library/tmdb_api.dart';
 import '../servers/server.dart';
 import '../servers/session_controller.dart';
@@ -38,6 +41,7 @@ class CupertinoCustomHomePage extends StatefulWidget {
     required this.onOpen,
     required this.onResume,
     required this.onOpenLibrary,
+    this.data,
     this.sourcePage = false,
     this.sourceFooter,
     this.defaultServerId,
@@ -49,6 +53,7 @@ class CupertinoCustomHomePage extends StatefulWidget {
   final String tmdbToken;
   final AppPreferences preferences;
   final String? defaultServerId;
+  final CupertinoLibraryController? data;
   final bool sourcePage;
   final Widget? sourceFooter;
   final ScrollController scrollController;
@@ -64,6 +69,8 @@ class CupertinoCustomHomePage extends StatefulWidget {
 
 class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
   late final _content = CupertinoHomeContentController(
+    cache: widget.data?.homeCache,
+    seed: widget.data?.initialItems,
     session: widget.session,
     tmdbToken: widget.tmdbToken,
     preferences: widget.preferences,
@@ -123,7 +130,9 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
   void didUpdateWidget(CupertinoCustomHomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     _content.update(page: widget.page, defaultServerId: widget.defaultServerId);
-    if (oldWidget.page != widget.page ||
+    if (oldWidget.page.id != widget.page.id ||
+        oldWidget.page.carouselEnabled != widget.page.carouselEnabled ||
+        jsonEncode(oldWidget.page.carouselSource.toJson()) != jsonEncode(widget.page.carouselSource.toJson()) ||
         oldWidget.defaultServerId != widget.defaultServerId) {
       _heroIndex = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -221,7 +230,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
         final refreshFailure = carouselRefreshError != null
             ? SliverToBoxAdapter(
                 child: AppleHomeStatus(
-                  message: _loadFailureMessage(
+                  message: homeLoadFailureMessage(
                     carouselRefreshError,
                     fallback: '轮播刷新失败，请重试',
                   ),
@@ -390,7 +399,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
         AppleHomeStatus(
           message: snapshot.error == null
               ? '暂无轮播内容'
-              : _loadFailureMessage(snapshot.error!, fallback: '轮播内容加载失败'),
+              : homeLoadFailureMessage(snapshot.error!, fallback: '轮播内容加载失败'),
           onRetry: snapshot.error != null
               ? () => _content.load(
                   CupertinoHomeContentController.carouselKey,
@@ -839,7 +848,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
           _componentLoadingPlaceholder(context, component)
         else if (snapshot.error != null)
           AppleHomeStatus(
-            message: _loadFailureMessage(
+            message: homeLoadFailureMessage(
               snapshot.error!,
               fallback: switch (snapshot.source.provider) {
                 CupertinoHomeDataProvider.tmdb => 'TMDB 内容暂时无法加载',
@@ -854,7 +863,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
         else ...[
           if (snapshot.refreshError != null)
             AppleHomeStatus(
-              message: _loadFailureMessage(
+              message: homeLoadFailureMessage(
                 snapshot.refreshError!,
                 fallback: '刷新失败，当前显示上次内容',
               ),
@@ -973,19 +982,6 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     );
   }
 
-  String _loadFailureMessage(Object error, {required String fallback}) =>
-      switch (error) {
-        FormatException(:final message) => message,
-        TmdbApiException(statusCode: 401 || 403) => 'TMDB 鉴权失败，请检查 API 凭据',
-        TmdbApiException(failure: TmdbFailure.configuration) =>
-          'TMDB 未配置，请在设置中填写 API 凭据',
-        TmdbApiException(failure: TmdbFailure.connection) =>
-          '无法连接 TMDB，请检查网络或代理',
-        TmdbApiException(failure: TmdbFailure.timeout) =>
-          'TMDB 请求超时，请检查网络后重试',
-        _ => fallback,
-      };
-
   Widget _componentLoadingPlaceholder(
     BuildContext context,
     CupertinoHomeComponentConfiguration component,
@@ -1074,3 +1070,25 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     }
   }
 }
+
+  String homeLoadFailureMessage(Object error, {required String fallback}) =>
+      switch (error) {
+        MediaServerException(statusCode: 429, :final retryAfter) =>
+          retryAfter != null && retryAfter > Duration.zero
+              ? '服务器限流，请在 ${(retryAfter.inMilliseconds / 1000).ceil()} 秒后重试'
+              : '服务器限流，请稍后重试',
+        MediaServerException(statusCode: 401) => '登录已过期，请重新登录服务器',
+        MediaServerException(statusCode: 403) => '当前账号无权访问此内容',
+        MediaServerException(statusCode: 408 || 504) || TimeoutException() => '服务器响应超时，请稍后重试',
+        MediaServerException(:final message) => message,
+        StateError(:final message) => message,
+        FormatException(:final message) => message,
+        TmdbApiException(statusCode: 401 || 403) => 'TMDB 鉴权失败，请检查 API 凭据',
+        TmdbApiException(failure: TmdbFailure.configuration) =>
+          'TMDB 未配置，请在设置中填写 API 凭据',
+        TmdbApiException(failure: TmdbFailure.connection) =>
+          '无法连接 TMDB，请检查网络或代理',
+        TmdbApiException(failure: TmdbFailure.timeout) =>
+          'TMDB 请求超时，请检查网络后重试',
+        _ => fallback,
+      };

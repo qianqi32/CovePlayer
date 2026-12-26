@@ -76,7 +76,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
     try {
       if (server != null) {
         if (!session.servers.any((item) => item.id == server.id)) return null;
-        await session.select(server);
+        if (session.activeServer?.id != server.id) await session.select(server);
         if (!context.mounted ||
             !session.servers.any((item) => item.id == server.id)) {
           return null;

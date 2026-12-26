@@ -202,7 +202,7 @@ class CupertinoAppearanceSheet extends StatelessWidget {
               margin: const EdgeInsets.all(5),
               alignment: Alignment.center,
               decoration: ShapeDecoration(
-                color: dark ? ink : Colors.white,
+                color: split ? null : (dark ? ink : Colors.white),
                 gradient: split
                     ? const LinearGradient(
                         colors: [Colors.white, ink],
@@ -529,6 +529,15 @@ class _AccentColorTile extends StatelessWidget {
                 backgroundColor: color ?? Theme.of(context).colorScheme.surfaceContainerHighest,
                 child: color == null ? const Icon(Icons.auto_awesome, size: 17) : null,
               ),
+              if (color == Colors.black && Theme.of(context).brightness == Brightness.dark)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: selected ? Colors.white : Colors.white54, width: selected ? 2 : 1),
+                    ),
+                  ),
+                ),
               if (selected)
                 const Positioned(
                   right: -2,
@@ -677,8 +686,12 @@ class _AccentSwatchButton extends StatelessWidget {
                       ),
                       DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: preview.primary,
-                          shape: const CircleBorder(),
+                          color: color ?? preview.primary,
+                          shape: CircleBorder(
+                            side: color == Colors.black && theme.brightness == Brightness.dark
+                                ? const BorderSide(color: Colors.white54)
+                                : BorderSide.none,
+                          ),
                         ),
                         child: SizedBox.square(
                           dimension: 30,
@@ -686,7 +699,11 @@ class _AccentSwatchButton extends StatelessWidget {
                             selected
                                 ? Icons.check_rounded
                                 : icon ?? Icons.circle,
-                            color: preview.onPrimary,
+                            color: color == null
+                                ? preview.onPrimary
+                                : ThemeData.estimateBrightnessForColor(color!) == Brightness.dark
+                                ? Colors.white
+                                : Colors.black,
                             size: selected || icon != null ? 19 : 12,
                           ),
                         ),

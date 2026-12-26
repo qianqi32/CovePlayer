@@ -1661,9 +1661,9 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
               alignment: Alignment.bottomLeft,
               child: FractionallySizedBox(
                 widthFactor: progress,
-                child: const ColoredBox(
-                  color: cupertino.CupertinoColors.activeBlue,
-                  child: SizedBox(height: 3),
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.primary,
+                  child: const SizedBox(height: 3),
                 ),
               ),
             ),
@@ -1729,16 +1729,14 @@ class _LibraryFilterSummary extends StatelessWidget {
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: cupertino.CupertinoColors.activeBlue
-                              .resolveFrom(context)
+                          color: Theme.of(context).colorScheme.primary
                               .withValues(alpha: .12),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: cupertino.CupertinoColors.activeBlue
-                                .resolveFrom(context),
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

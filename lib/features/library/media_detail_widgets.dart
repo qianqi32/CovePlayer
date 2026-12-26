@@ -2535,11 +2535,11 @@ class _DetailContentState extends State<_DetailContent> {
     required VoidCallback? onPressed,
     String? semanticLabel,
     bool selected = false,
-    Color selectedColor = cupertino.CupertinoColors.activeBlue,
+    Color? selectedColor,
   }) {
     final baseColor = CoveCupertinoColors.primaryText(context)
         .withValues(alpha: 0.80);
-    final color = selected ? selectedColor : baseColor;
+    final color = selected ? selectedColor ?? Theme.of(context).colorScheme.primary : baseColor;
     return Tooltip(
       message: context.l10n.text(semanticLabel ?? label),
       child: Semantics(
@@ -3443,6 +3443,12 @@ class _DetailContentState extends State<_DetailContent> {
         color: CoveSurfaceLevel.card.colorOf(scheme),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(18),
+          side: selected
+              ? BorderSide(
+                  color: CoveCupertinoColors.primaryText(context),
+                  width: 1.8,
+                )
+              : BorderSide.none,
         ),
       ),
       child: Padding(
@@ -3492,10 +3498,6 @@ class _DetailContentState extends State<_DetailContent> {
                       ),
                     ),
                   ),
-                ],
-                if (selected) ...[
-                  const SizedBox(width: 6),
-                  const CoveCupertinoSelectionBadge(size: 17),
                 ],
               ],
             ),
@@ -4046,77 +4048,88 @@ class _DetailContentState extends State<_DetailContent> {
     final imageHeight = landscape
         ? imageWidth / CoveCupertinoTokens.landscapeAspectRatio
         : imageWidth / CoveCupertinoTokens.posterAspectRatio;
+    final imageInner = ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(selected ? 14 : 16),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _CupertinoFallbackRemoteImage(candidates: candidates),
+          if (item.type == 'Episode' && (playedOverride ?? item.isPlayed))
+            Positioned(
+              top: 7,
+              right: 7,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Color(0xE634C759),
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(
+                  dimension: 20,
+                  child: Icon(
+                    cupertino.CupertinoIcons.check_mark,
+                    size: 12.5,
+                    color: cupertino.CupertinoColors.white,
+                  ),
+                ),
+              ),
+            ),
+          if (item.hasResume)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 32,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xB3000000)],
+                  ),
+                ),
+              ),
+            ),
+          if ((item.resumeTicks ?? 0) > 0 && (item.runtimeTicks ?? 0) > 0)
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 7,
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  minHeight: 3,
+                  value: (item.resumeTicks! / item.runtimeTicks!).clamp(
+                    0.0,
+                    1.0,
+                  ),
+                  color: cupertino.CupertinoColors.white,
+                  backgroundColor: const Color(0x59FFFFFF),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     final artwork = SizedBox(
       width: imageWidth,
       height: imageHeight,
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _CupertinoFallbackRemoteImage(candidates: candidates),
-            if (selected)
-              Positioned(
-                right: 7,
-                bottom: item.hasResume ? 16 : 7,
-                child: const CoveCupertinoSelectionBadge(),
-              ),
-            if (item.type == 'Episode' && (playedOverride ?? item.isPlayed))
-              Positioned(
-                top: 7,
-                right: 7,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: Color(0xE634C759),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox.square(
-                    dimension: 20,
-                    child: Icon(
-                      cupertino.CupertinoIcons.check_mark,
-                      size: 12.5,
-                      color: cupertino.CupertinoColors.white,
-                    ),
+      child: selected
+          ? DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: CoveCupertinoColors.primaryText(context),
+                    width: 2,
                   ),
                 ),
               ),
-            if (item.hasResume)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 32,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0xB3000000)],
-                    ),
-                  ),
-                ),
+              child: Padding(
+                padding: const EdgeInsets.all(2.5),
+                child: imageInner,
               ),
-            if ((item.resumeTicks ?? 0) > 0 && (item.runtimeTicks ?? 0) > 0)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 7,
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    minHeight: 3,
-                    value: (item.resumeTicks! / item.runtimeTicks!).clamp(
-                      0.0,
-                      1.0,
-                    ),
-                    color: cupertino.CupertinoColors.white,
-                    backgroundColor: const Color(0x59FFFFFF),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+            )
+          : imageInner,
     );
     final epNumStr = item.indexNumber?.toString().padLeft(2, '0');
     final information = Column(
@@ -5285,9 +5298,7 @@ class _CupertinoEpisodeQuickSearchSheetState
                   controller: _controller,
                   autofocus: true,
                   hintText: text.text('输入集号（如 5）或集名搜索…'),
-                  fill: shared
-                      ? CoveCupertinoColors.groupedSurface(context)
-                      : Colors.white.withValues(alpha: .09),
+                  fill: shared ? null : Colors.white.withValues(alpha: .12),
                   onChanged: (value) => setState(() => _query = value),
                 ),
               ),

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../player/player_page.dart';
@@ -133,6 +134,10 @@ class AndroidMediaOpenCoordinator extends NavigatorObserver {
     unawaited(
       navigator.push(
         CovePlayerRoute<void>(
+          discLaunch: CoveDiscLaunchConfig.forResource(
+            preferences,
+            source.initial,
+          ),
           settings: const RouteSettings(name: AppRoutes.player),
           preference: preferences.motionPreference,
           builder: (_) => LocalMediaPlayerPage(

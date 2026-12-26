@@ -64,8 +64,10 @@ class BadgeRule {
 }
 
 class BadgePack {
-  BadgePack(this.url, this.name, this.raw);
-  final String url, name, raw;
+  BadgePack(this.url, this.originalName, this.raw);
+  final String url, originalName, raw;
+  String? customName;
+  String get name => customName ?? originalName;
   final groups = <String, BadgeGroup>{};
   final disabled = <String>{};
   final invalid = <String>[];
@@ -73,6 +75,7 @@ class BadgePack {
   int get count => groups.values.fold(0, (n, g) => n + g.rules.length);
   Map<String, Object> get stored => {
     'raw': raw,
+    'customName': ?customName,
     'enabled': enabled,
     'disabled': disabled.toList(),
   };
@@ -170,6 +173,7 @@ class BadgeCatalog extends ChangeNotifier {
       for (final entry in (values['packs'] as Map? ?? {}).entries) {
         final value = entry.value;
         final pack = await _parse(entry.key, value['raw']);
+        pack.customName = value['customName'] as String?;
         pack.enabled = value['enabled'] != false;
         pack.disabled
           ..clear()
@@ -206,6 +210,7 @@ class BadgeCatalog extends ChangeNotifier {
         ..clear()
         ..addAll(previous);
       for (final p in packs.values) {
+        p.customName = settings[p]!['customName'] as String?;
         p.enabled = settings[p]!['enabled'] == true;
         p.disabled
           ..clear()
@@ -245,6 +250,7 @@ class BadgeCatalog extends ChangeNotifier {
       }
       final pack = await _parse(url, utf8.decode(response.bodyBytes));
       if (old != null) {
+        pack.customName = old.customName;
         pack.enabled = old.enabled;
         pack.disabled
           ..removeAll(old.groups.keys)

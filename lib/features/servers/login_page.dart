@@ -726,7 +726,7 @@ class _LoginPageState extends State<LoginPage> {
     final currentServer = _editingServer ?? widget.initialServer;
     final productKey = _kind.name;
     final productLabel = _kind.label;
-    final accent = CupertinoColors.systemBlue.resolveFrom(context);
+    final accent = CoveCupertinoColors.controlAccent(context);
 
     return CupertinoPageScaffold(
       backgroundColor: CoveCupertinoColors.background(context),

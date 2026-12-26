@@ -19,33 +19,65 @@ class BadgeSettingsPage extends StatelessWidget {
 
   static Future<void> add(BuildContext context) async {
     var value = '';
-    final address = await prism.showFloatingDialog<String>(
-      context: context,
-      child: Center(
-        child: Builder(
-          builder: (context) => CoveCupertinoAlert(
-            title: const Text('添加徽章包'),
-            content: Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: CupertinoTextField(
+    final address = await showCoveAdaptiveSheet<String>(
+      context,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  CoveCupertinoGlassIconButton(
+                    icon: CupertinoIcons.xmark,
+                    label: '取消',
+                    onPressed: () => Navigator.pop(sheet),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '添加徽章包',
+                      textAlign: TextAlign.center,
+                      style: CoveCupertinoTypography.navigationTitle(sheet),
+                    ),
+                  ),
+                  CoveCupertinoGlassIconButton(
+                    accented: true,
+                    icon: CupertinoIcons.plus,
+                    label: '添加',
+                    onPressed: () {
+                      if (value.isNotEmpty) Navigator.pop(sheet, value);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '粘贴徽章包 URL，获取匹配规则并预览效果。',
+                style: CoveCupertinoTypography.metadata(sheet),
+              ),
+              const SizedBox(height: 20),
+              CupertinoTextField(
                 autofocus: true,
-                placeholder: 'https://…/badges.json',
+                placeholder: 'https://.../badges.json',
                 keyboardType: TextInputType.url,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: CupertinoColors.secondarySystemGroupedBackground
+                      .resolveFrom(sheet),
+                  borderRadius: BorderRadius.circular(1000),
+                ),
                 autocorrect: false,
                 enableIMEPersonalizedLearning: false,
                 enableSuggestions: false,
                 onChanged: (v) => value = v.trim(),
-              ),
-            ),
-            actions: [
-              CoveCupertinoAlertAction(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
-              ),
-              CoveCupertinoAlertAction(
-                primary: true,
-                onPressed: () => Navigator.pop(context, value),
-                child: const Text('添加'),
+                onSubmitted: (v) {
+                  if (v.trim().isNotEmpty) Navigator.pop(sheet, v.trim());
+                },
               ),
             ],
           ),
@@ -82,45 +114,122 @@ class BadgeSettingsPage extends StatelessWidget {
     }
   }
 
-  Future<void> _showPackActions(
-    BuildContext context,
-    BadgeCatalog catalog,
-    BadgePack pack,
-  ) async {
-    final action = await showCoveActionSheet<String>(
+  Future<void> _rename(BuildContext context, BadgePack pack) async {
+    var value = pack.name;
+    final name = await prism.showFloatingDialog<String>(
       context: context,
-      builder: (sheet) => CoveActionSheet(
-        title: Text(pack.name),
-        actions: [
-          CoveSheetAction(
-            onPressed: () => Navigator.pop(sheet, 'toggle'),
-            child: Text(pack.enabled ? '停用' : '启用'),
+      child: Center(
+        child: Builder(
+          builder: (dialog) => CoveCupertinoAlert(
+            title: const Text('重命名'),
+            content: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: CupertinoTextFormFieldRow(
+                initialValue: value,
+                autofocus: true,
+                placeholder: pack.originalName,
+                onChanged: (v) => value = v.trim(),
+              ),
+            ),
+            actions: [
+              CoveCupertinoAlertAction(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('取消'),
+              ),
+              CoveCupertinoAlertAction(
+                primary: true,
+                onPressed: () => Navigator.pop(dialog, value),
+                child: const Text('保存'),
+              ),
+            ],
           ),
-          CoveSheetAction(
-            onPressed: () => Navigator.pop(sheet, 'refresh'),
-            child: const Text('刷新订阅'),
-          ),
-          CoveSheetAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(sheet, 'delete'),
-            child: const Text('删除徽章包'),
-          ),
-        ],
-        cancelButton: CoveSheetAction(
-          onPressed: () => Navigator.pop(sheet),
-          child: const Text('取消'),
         ),
       ),
     );
-    if (!context.mounted || action == null) return;
-    switch (action) {
-      case 'toggle':
-        await catalog.update(() => pack.enabled = !pack.enabled);
-      case 'refresh':
-        await catalog.refresh(pack.url);
-      case 'delete':
-        await _confirmDelete(context, catalog, pack, popAfter: false);
+    if (name != null) {
+      await BadgeCatalog.shared.update(
+        () => pack.customName = name.isEmpty ? null : name,
+      );
     }
+  }
+
+  static const _samples = [
+    (
+      'WEB-DL',
+      28,
+      25,
+      '2160p 4K WEB-DL Dolby Vision DV HDR10+ H.265 HEVC Dolby Atmos',
+    ),
+    ('WEB-DL', 1, 8, '720p WEB-DL H.264 AVC Dolby Digital Plus DDP MKV'),
+    (
+      'WEB-DL',
+      11,
+      18,
+      '2160p 4K WEB-DL HDR Dolby Atmos Dolby Digital Plus DDP 5.1',
+    ),
+    (
+      'BluRay Remux',
+      56,
+      62,
+      '2160p 4K BluRay Remux Dolby Vision DV TrueHD Atmos MKV 中字 chs',
+    ),
+  ];
+
+  Widget _sample(BuildContext context, (String, int, int, String) sample) {
+    final (title, gb, rate, tags) = sample;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
+            context,
+          ),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: CupertinoColors.separator
+                  .resolveFrom(context)
+                  .withValues(alpha: .12),
+              width: .5,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Text(
+                title,
+                style: CoveCupertinoTypography.settingsTitle(context),
+              ),
+              Text(
+                '$gb GB · $rate Mbps',
+                style: CoveCupertinoTypography.metadata(context),
+              ),
+              MediaBadgeStrip(
+                source: PlaybackMediaSource(
+                  id: 'sample-$gb',
+                  label: tags,
+                  fileName: tags.replaceAll(' ', '.'),
+                  bitrate: rate * 1000000,
+                  width: gb == 1 ? 1280 : 3840,
+                  height: gb == 1 ? 720 : 2160,
+                  videoCodec: gb == 1 ? 'AVC' : 'HEVC',
+                  container: tags.contains('MKV') ? 'mkv' : null,
+                ),
+                fadeTrailing: true,
+                fallback: Text(
+                  '当前规则未匹配示例片源',
+                  style: CoveCupertinoTypography.metadata(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -143,20 +252,33 @@ class BadgeSettingsPage extends StatelessWidget {
                       style: CoveCupertinoTypography.settingsTitle(context),
                     ),
                   ),
-                  CoveCupertinoSwitch(
-                    value: value,
-                    onChanged: catalog.busy ? null : change,
+                  ColorFiltered(
+                    colorFilter: const ColorFilter.matrix([
+                      1,0,0,0,0,
+                      1,0,0,0,0,
+                      1,0,0,0,0,
+                      0,0,0,1,0,
+                    ]),
+                    child: CoveCupertinoSwitch(
+                      value: value,
+                      onChanged:
+                          catalog.busy ||
+                              (label == '随播放控件显示或隐藏' && !ui.playerBadges)
+                          ? null
+                          : change,
+                    ),
                   ),
                 ],
               ),
             );
         return CoveCupertinoPage(
-          title: pack?.name ?? '徽章',
+          title: pack?.name ?? '媒体徽章',
           role: CoveCupertinoPageRole.standard,
           trailing: catalog.busy
               ? const CupertinoActivityIndicator()
               : url == null
               ? CoveCupertinoGlassIconButton(
+                  accented: true,
                   icon: CupertinoIcons.add,
                   label: '添加徽章包',
                   onPressed: () => BadgeSettingsPage.add(context),
@@ -170,39 +292,6 @@ class BadgeSettingsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    CoveCupertinoFormSection(
-                      title: '预览',
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: MediaBadgeStrip(
-                            source: const PlaybackMediaSource(
-                              id: 'badge-preview',
-                              label:
-                                  '4K Dolby Vision HDR10+ HEVC 10bit Dolby Atmos 7.1 WEB-DL 中字 MKV',
-                              fileName:
-                                  'Example.2160p.DV.HDR10+.HEVC.Atmos.7.1.WEB-DL.chs.mkv',
-                              width: 3840,
-                              height: 2160,
-                              videoCodec: 'HEVC',
-                              videoRange: 'Dolby Vision HDR10+',
-                              videoBitDepth: 10,
-                              container: 'mkv',
-                              videoFrameRate: 24,
-                              bitrate: 18000000,
-                            ),
-                            wrap: true,
-                            fallback: Text(
-                              catalog.enabled &&
-                                      catalog.packs.values.any((p) => p.enabled)
-                                  ? '当前规则未匹配示例片源'
-                                  : '启用并添加徽章包后即可预览效果',
-                              style: CoveCupertinoTypography.metadata(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                     if (catalog.error != null) ...[
                       const SizedBox(height: 12),
                       Container(
@@ -240,97 +329,81 @@ class BadgeSettingsPage extends StatelessWidget {
                             (v) => catalog.update(() => catalog.enabled = v),
                           ),
                           toggle(
-                            '资源页显示徽章',
-                            ui.resourceBadges,
-                            (v) => preferences.setPlayerUiPreferences(
-                              ui.copyWith(resourceBadges: v),
-                            ),
-                          ),
-                          toggle(
-                            '播放器显示徽章',
+                            '在播放器中显示',
                             ui.playerBadges,
                             (v) => preferences.setPlayerUiPreferences(
                               ui.copyWith(playerBadges: v),
                             ),
                           ),
+                          toggle(
+                            '随播放控件显示或隐藏',
+                            ui.badgesFollowControls,
+                            (v) => preferences.setPlayerUiPreferences(
+                              ui.copyWith(badgesFollowControls: v),
+                            ),
+                          ),
+                          toggle(
+                            '在资源卡片中显示',
+                            ui.resourceBadges,
+                            (v) => preferences.setPlayerUiPreferences(
+                              ui.copyWith(resourceBadges: v),
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 20),
+                      Text(
+                        '徽章包',
+                        style: CoveCupertinoTypography.metadata(context),
+                      ),
+                      const SizedBox(height: 8),
                       if (catalog.packs.isEmpty)
                         CoveCupertinoFormSection(
-                          title: '徽章包',
-                          footer: '输入兼容的徽章规则 JSON 订阅地址，所有订阅均可随时删除。',
                           children: [
                             CoveCupertinoFormAction(
                               '添加徽章包',
-                              busy: catalog.busy,
                               onPressed: catalog.busy
                                   ? null
                                   : () => add(context),
                             ),
                           ],
-                        )
-                      else
-                        CoveCupertinoFormSection(
-                          title: '徽章包（${catalog.packs.length}）',
-                          children: [
-                            for (final entry in catalog.packs.values)
-                              CupertinoListTile(
-                                title: Text(entry.name),
-                                subtitle: Text(
-                                  '${entry.enabled ? '已启用' : '已停用'} · ${entry.groups.length} 组 · ${entry.count} 条规则',
-                                ),
-                                leading: Icon(
-                                  entry.enabled
-                                      ? CupertinoIcons.check_mark_circled_solid
-                                      : CupertinoIcons.circle,
-                                  color: entry.enabled
-                                      ? CupertinoColors.systemGreen.resolveFrom(
-                                          context,
-                                        )
-                                      : CupertinoColors.tertiaryLabel
-                                            .resolveFrom(context),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    CupertinoButton(
-                                      padding: const EdgeInsets.all(6),
-                                      minimumSize: const Size.square(32),
-                                      onPressed: catalog.busy
-                                          ? null
-                                          : () => _showPackActions(
-                                              context,
-                                              catalog,
-                                              entry,
-                                            ),
-                                      child: Icon(
-                                        CupertinoIcons.ellipsis,
-                                        size: 18,
-                                        color: CupertinoColors.secondaryLabel
-                                            .resolveFrom(context),
-                                        semanticLabel: '管理徽章包',
-                                      ),
-                                    ),
-                                    const CupertinoListTileChevron(),
-                                  ],
-                                ),
-                                onTap: () => Navigator.of(context).push(
-                                  CupertinoPageRoute<void>(
-                                    builder: (_) => BadgeSettingsPage(
-                                      preferences,
-                                      url: entry.url,
-                                    ),
-                                  ),
-                                ),
+                        ),
+                      for (final entry in catalog.packs.values)
+                        _PackRow(
+                          key: ValueKey(entry.url),
+                          pack: entry,
+                          rename: () => _rename(context, entry),
+                          remove: () => _confirmDelete(
+                            context,
+                            catalog,
+                            entry,
+                            popAfter: false,
+                          ),
+                          open: () => Navigator.of(context).push(
+                            CupertinoPageRoute<void>(
+                              builder: (_) => BadgeSettingsPage(
+                                preferences,
+                                url: entry.url,
                               ),
-                            CoveCupertinoFormAction(
-                              '添加徽章包',
-                              onPressed: catalog.busy
-                                  ? null
-                                  : () => add(context),
                             ),
-                          ],
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      Text(
+                        '效果预览',
+                        style: CoveCupertinoTypography.metadata(context),
+                      ),
+                      const SizedBox(height: 8),
+                      if (catalog.enabled &&
+                          catalog.packs.values.any((p) => p.enabled))
+                        for (final sample in _samples) _sample(context, sample)
+                      else
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            '启用媒体徽章并添加徽章包后，即可预览效果。',
+                            style: CoveCupertinoTypography.metadata(context),
+                          ),
                         ),
                     ] else ...[
                       CoveCupertinoFormSection(
@@ -388,6 +461,182 @@ class BadgeSettingsPage extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _PackRow extends StatefulWidget {
+  const _PackRow({
+    super.key,
+    required this.pack,
+    required this.rename,
+    required this.remove,
+    required this.open,
+  });
+  final BadgePack pack;
+  final VoidCallback rename, remove, open;
+  @override
+  State<_PackRow> createState() => _PackRowState();
+}
+
+class _PackRowState extends State<_PackRow> {
+  double offset = 0;
+  bool dragging = false;
+  @override
+  Widget build(BuildContext context) {
+    final pack = widget.pack;
+    final catalog = BadgeCatalog.shared;
+    Widget action(
+      String label,
+      IconData icon,
+      Color color,
+      VoidCallback onTap, {
+      Color foreground = CupertinoColors.white,
+    }) => SizedBox(
+      width: 76,
+      child: CupertinoButton(
+        color: color,
+        padding: EdgeInsets.zero,
+        onPressed: catalog.busy
+            ? null
+            : () {
+                setState(() => offset = 0);
+                onTap();
+              },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: foreground),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: foreground,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(20),
+        child: GestureDetector(
+          onHorizontalDragUpdate: (d) => setState(() {
+            dragging = true;
+            offset = (offset + d.delta.dx).clamp(-160, 0);
+          }),
+          onHorizontalDragEnd: (d) => setState(() {
+            dragging = false;
+            offset = d.velocity.pixelsPerSecond.dx.abs() > 250
+                ? (d.velocity.pixelsPerSecond.dx < 0 ? -160 : 0)
+                : (offset < -80 ? -160 : 0);
+          }),
+          onHorizontalDragCancel: () => setState(() {
+            dragging = false;
+            offset = 0;
+          }),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: offset),
+            duration: dragging
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (_, x, _) => Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: -160 - x,
+                  child: Row(
+                    spacing: 4,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      action(
+                        '重命名',
+                        CupertinoIcons.pencil,
+                        CoveCupertinoColors.controlAccent(context),
+                        widget.rename,
+                        foreground: prism.ColorScheme.of(context).onPrimary,
+                      ),
+                      action(
+                        '删除',
+                        CupertinoIcons.trash,
+                        CupertinoColors.systemRed,
+                        widget.remove,
+                      ),
+                    ],
+                  ),
+                ),
+                Transform.translate(
+                  offset: Offset(x, 0),
+                  child: CoveCupertinoGroupedSurface(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => offset == 0
+                          ? widget.open()
+                          : setState(() => offset = 0),
+                      onLongPress: catalog.busy
+                          ? null
+                          : () => catalog.refresh(pack.url),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 6, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 4,
+                                children: [
+                                  Text(
+                                    pack.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        CoveCupertinoTypography.settingsTitle(
+                                          context,
+                                        ),
+                                  ),
+                                  Text(
+                                    pack.url,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: CoveCupertinoTypography.metadata(
+                                      context,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: catalog.busy
+                                  ? null
+                                  : () => catalog.update(
+                                      () => pack.enabled = !pack.enabled,
+                                    ),
+                              child: Icon(
+                                pack.enabled
+                                    ? CupertinoIcons.check_mark
+                                    : CupertinoIcons.circle,
+                                semanticLabel: pack.enabled ? '停用' : '启用',
+                                color: pack.enabled
+                                    ? CoveCupertinoColors.controlAccent(context)
+                                    : CupertinoColors.systemGrey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

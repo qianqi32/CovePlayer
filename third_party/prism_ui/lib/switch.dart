@@ -16,11 +16,13 @@ class Switch extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.semanticLabel,
+    this.activeTrackColor,
   });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
+  final Color? activeTrackColor;
 
   static const trackWidth = 52.0;
   static const trackHeight = 32.0;
@@ -194,9 +196,13 @@ class _SwitchState extends State<Switch> with TickerProviderStateMixin {
     final off = colorScheme.brightness == Brightness.dark
         ? const Color(0xFF39393D)
         : const Color(0xFFE9E9EA);
-    final trackColor = Color.lerp(off, const Color(0xFF34C759), on)!
+    final active = widget.activeTrackColor ?? colorScheme.primary;
+    final trackColor = Color.lerp(off, active, on)!
         .withValues(alpha: enabled ? 1 : .5);
-    const thumbColor = Color(0xFFFFFFFF);
+    const white = Color(0xFFFFFFFF);
+    final thumbColor = active.computeLuminance() > .7
+        ? Color.lerp(white, const Color(0xFF000000), on)!
+        : white;
     const shadow = BoxShadow(
       color: Color(0x29000000),
       offset: Offset(0, 1.5),
@@ -204,11 +210,11 @@ class _SwitchState extends State<Switch> with TickerProviderStateMixin {
     );
     final thumb = LiquidGlassScope.of(context)
         ? LensGlass(lift: lift, fill: thumbColor, shadow: shadow)
-        : const DecoratedBox(
+        : DecoratedBox(
             decoration: ShapeDecoration(
               color: thumbColor,
               shape: AppShape.full,
-              shadows: [shadow],
+              shadows: const [shadow],
             ),
           );
     return Stack(

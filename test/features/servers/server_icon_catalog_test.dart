@@ -74,7 +74,7 @@ void main() {
       );
       final packs = await restored.load();
 
-      expect(packs, hasLength(10));
+      expect(packs, hasLength(1));
       expect(packs.last.name, 'Offline pack');
       expect(packs.last.icons, hasLength(2));
       expect(prefetched, [
@@ -103,13 +103,13 @@ void main() {
 
     expect(refreshed.name, 'Updated');
     expect(
-      (await catalog.load(ensureBuiltIn: false)).single.icons.single.url,
+      (await catalog.load()).single.icons.single.url,
       'https://example.com/updated.png',
     );
   });
 
   test(
-    'built-ins are lazy, retry transient failures and retain snapshots',
+    'recommendations are opt-in, retry transient failures and retain snapshots',
     () async {
       final client = _FakeClient([
         http.Response('', 503),
@@ -123,11 +123,10 @@ void main() {
       );
       addTearDown(catalog.dispose);
       final packs = await catalog.load();
-      expect(packs.map((pack) => pack.sourceUrl).toSet(), hasLength(9));
-      expect(packs.every(ServerIconCatalog.isBuiltIn), isTrue);
-      expect(packs.every((pack) => pack.icons.isEmpty), isTrue);
+      expect(packs, isEmpty);
+      expect(ServerIconCatalog.recommendedPacks.map((p) => p.url).toSet(), hasLength(9));
       expect(client.requests, isEmpty);
-      final url = packs.first.sourceUrl;
+      final url = ServerIconCatalog.recommendedPacks.first.url;
       await catalog.add(
         'https://github.com/lige47/QuanX-icon-rule/raw/refs/heads/main/lige-emby-icon.json',
       );
@@ -140,7 +139,9 @@ void main() {
       await expectLater(catalog.refresh(url), throwsFormatException);
       final restored = await catalog.load();
       expect(restored.first.icons.single.url, 'https://example.com/lige.png');
-      expect(restored.skip(1).every((pack) => pack.icons.isEmpty), isTrue);
+      expect(restored, hasLength(1));
+      await catalog.remove(url);
+      expect(await catalog.load(), isEmpty);
     },
   );
 

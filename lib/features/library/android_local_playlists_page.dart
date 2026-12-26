@@ -6,6 +6,7 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import 'android_local_playback_source.dart';
@@ -173,6 +174,10 @@ class _AndroidLocalPlaylistsPageState extends State<AndroidLocalPlaylistsPage> {
     );
     Navigator.of(context, rootNavigator: true).push(
       CovePlayerRoute<void>(
+        discLaunch: CoveDiscLaunchConfig.forResource(
+          widget.preferences,
+          source.initial,
+        ),
         settings: const RouteSettings(name: AppRoutes.player),
         preference: widget.preferences.motionPreference,
         builder: (_) => LocalMediaPlayerPage(

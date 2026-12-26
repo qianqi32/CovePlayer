@@ -472,12 +472,8 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
   Widget _buildShell(BuildContext context) => CupertinoTheme(
     data: CupertinoThemeData(
       brightness: Theme.of(context).brightness,
-      primaryColor: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? Theme.of(context).colorScheme.primary
-          : CupertinoColors.systemBlue,
-      primaryContrastingColor: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? Theme.of(context).colorScheme.onPrimary
-          : null,
+      primaryColor: Theme.of(context).colorScheme.primary,
+      primaryContrastingColor: Theme.of(context).colorScheme.onPrimary,
     ),
     child: Builder(
       builder: (context) => AnimatedBuilder(
@@ -1078,6 +1074,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     CupertinoHomePageConfiguration page, {
     bool sourcePage = false,
   }) => CupertinoCustomHomePage(
+    data: _data,
     scrollController: _homeScrollController,
     page: page,
     session: widget.session,

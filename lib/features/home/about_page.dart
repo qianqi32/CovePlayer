@@ -14,7 +14,8 @@ import '../../app/windows_window_controls.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/update/release_update_checker.dart';
 import '../servers/session_controller.dart';
-import 'crash_diagnostics_page.dart';
+import 'network_diagnostics_page.dart';
+import 'runtime_diagnostics_page.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({
@@ -128,21 +129,29 @@ class _AboutPageState extends State<AboutPage> {
                   ),
                 ),
               ),
-              if (widget.sessionController != null)
+            ],
+          ),
+          if (widget.sessionController != null)
+            CoveSettingsSection(
+              title: '诊断',
+              children: [
                 CoveSettingsTile(
-                  icon: Icons.troubleshoot_outlined,
-                  title: context.l10n.text('诊断中心'),
-                  description: context.l10n.text('运行日志、播放问题与本地崩溃报告'),
+                  icon: Icons.network_check,
+                  title: '连接诊断',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => NetworkDiagnosticsPage(sessionController: widget.sessionController!))),
+                ),
+                CoveSettingsTile(
+                  icon: Icons.article_outlined,
+                  title: '日志',
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => DiagnosticsCenterPage(
-                        sessionController: widget.sessionController!,
-                      ),
+                      builder: (_) => const RuntimeDiagnosticsPage(),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
@@ -414,7 +423,7 @@ class OpenSourcePage extends StatelessWidget {
         children: [
           CoveSettingsTile(
             icon: Icons.article_outlined,
-            title: context.l10n.text('第三方许可证与归属'),
+            title: context.l10n.text('第三方许可清单'),
             description: context.l10n.text('随当前版本分发的直接依赖、原生组件和资源许可清单。'),
             value: context.l10n.text('查看清单'),
             onTap: () => _showThirdPartyNotices(context),
@@ -462,7 +471,7 @@ class OpenSourcePage extends StatelessWidget {
     await _showTextNotice(
       context,
       asset: 'THIRD_PARTY_NOTICES.md',
-      title: '第三方许可证与归属',
+      title: '第三方许可清单',
     );
   }
 

@@ -947,16 +947,12 @@ class _PlayerDanmakuSlider extends StatelessWidget {
           const SizedBox(height: 8),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: appleTouch
-                  ? scheme.primary
-                  : const Color(0xFF8066BC),
+              activeTrackColor: _videoAccent(context),
               inactiveTrackColor: appleTouch
                   ? scheme.surfaceContainerHighest
-                  : const Color(0xFFE6DDF7),
-              thumbColor: appleTouch ? scheme.primary : const Color(0xFFE6DDF7),
-              overlayColor: appleTouch
-                  ? scheme.primary.withValues(alpha: .12)
-                  : const Color(0x338066BC),
+                  : Colors.white24,
+              thumbColor: _videoAccent(context),
+              overlayColor: _videoAccent(context).withValues(alpha: .12),
             ),
             child: Slider(
               value: value.clamp(min, max),

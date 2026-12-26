@@ -6,6 +6,8 @@ import '../features/home/server_home_page.dart';
 import '../features/home/trakt_account_page.dart';
 import '../features/home/simkl_account_page.dart';
 import '../features/library/library_page.dart';
+import '../features/library/local_media_policy.dart';
+import '../core/domain/media_source.dart';
 import '../features/library/live_tv_page.dart';
 import '../features/library/media_detail_page.dart';
 import '../features/library/media_item.dart';
@@ -14,6 +16,7 @@ import '../features/player/danmaku/danmu_api.dart';
 import '../features/player/playback_target.dart';
 import '../features/player/offline_downloads_page.dart';
 import '../features/player/player_page.dart';
+import '../features/player/player_device_status.dart';
 import '../features/player/player_orientation_controller.dart';
 import '../features/player/simkl_playback_resume.dart';
 import '../features/servers/login_page.dart';
@@ -22,6 +25,7 @@ import '../features/servers/server_configuration_page.dart';
 import '../features/servers/session_controller.dart';
 import '../player/player_engine.dart';
 import 'cove_motion.dart';
+import '../features/player/cove_disc_launch_transition.dart';
 
 abstract final class AppRoutes {
   static const home = '/';
@@ -46,11 +50,27 @@ abstract final class AppRoutes {
     bool nestedWindows = false,
   }) {
     if (settings.name == player) {
+      final args = settings.arguments! as PlayerRouteArguments;
+      final item = args.mediaItem ??
+          (args.queueIndex >= 0 && args.queueIndex < args.queue.length
+              ? args.queue[args.queueIndex]
+              : null);
       return CovePlayerRoute<void>(
+        discLaunch: CoveDiscLaunchConfig.forVideo(
+          preferences,
+          audio: args.target.sourceMimeType?.startsWith('audio/') == true ||
+              (item == null &&
+                  LocalMediaPolicy.kindForPath(args.source.url.path) ==
+                      MediaResourceKind.audio),
+          offlineId: args.source.offlineOnly ? args.source.offlineCacheKey : null,
+          server: args.server,
+          item: item,
+          artwork: args.source.artworkUri,
+        ),
         settings: settings,
         preference: preferences.motionPreference,
         builder: (context) => playerPage(
-          settings.arguments! as PlayerRouteArguments,
+          args,
           preferences,
           sessionController,
         ),
@@ -164,8 +184,10 @@ abstract final class AppRoutes {
     AppPreferences preferences,
     SessionController? sessionController, {
     PlayerOrientationController? orientationController,
+    PlayerDeviceStatus initialDeviceStatus = const PlayerDeviceStatus(),
   }) => PlayerPage(
     orientationController: orientationController,
+    initialDeviceStatus: initialDeviceStatus,
     source: arguments.source,
     server: arguments.server,
     sessionController: sessionController,

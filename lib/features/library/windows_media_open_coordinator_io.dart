@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/cove_feedback.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/router.dart';
 import '../../app/windows_window_controls.dart';
 import '../../core/storage/app_preferences.dart';
@@ -105,6 +106,10 @@ class WindowsMediaOpenCoordinator {
     unawaited(
       navigator.push(
         CovePlayerRoute<void>(
+          discLaunch: CoveDiscLaunchConfig.forResource(
+            preferences,
+            resource,
+          ),
           settings: const RouteSettings(name: AppRoutes.player),
           preference: preferences.motionPreference,
           builder: (_) => LocalMediaPlayerPage(

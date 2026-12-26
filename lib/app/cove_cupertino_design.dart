@@ -222,14 +222,9 @@ abstract final class CoveCupertinoColors {
   }
 
   static Color controlAccent(BuildContext context) =>
-      CoveCupertinoLayout.usesAndroidStyle(context)
-      ? Theme.of(context).colorScheme.primary
-      : CupertinoColors.label.resolveFrom(context);
+      Theme.of(context).colorScheme.primary;
 
-  static Color selectionAccent(BuildContext context) =>
-      CoveCupertinoLayout.usesAndroidStyle(context)
-      ? Theme.of(context).colorScheme.primary
-      : CupertinoColors.activeBlue.resolveFrom(context);
+  static Color selectionAccent(BuildContext context) => controlAccent(context);
 
   static Color primaryText(BuildContext context) =>
       CoveCupertinoLayout.usesAndroidStyle(context)

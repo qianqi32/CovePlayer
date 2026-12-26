@@ -1404,6 +1404,9 @@ class _PlayerOverlaySlider extends StatelessWidget {
         : Theme.of(context).colorScheme.onSurfaceVariant;
     final appleTouch = _isCupertinoAndroidPlayer(context);
     final appleReference = referenceStyle && appleTouch;
+    final active = darkPanel
+        ? _videoAccent(context)
+        : Theme.of(context).colorScheme.primary;
     return Padding(
       padding: appleReference
           ? const EdgeInsets.fromLTRB(12, 12, 12, 14)
@@ -1472,34 +1475,14 @@ class _PlayerOverlaySlider extends StatelessWidget {
                   : referenceStyle
                   ? const RoundSliderThumbShape(enabledThumbRadius: 5)
                   : null,
-              activeTrackColor: appleTouch
-                  ? Theme.of(context).colorScheme.primary
-                  : referenceStyle
-                  ? const Color(0xFF7958AD)
-                  : darkPanel
-                  ? Colors.white
-                  : Theme.of(context).colorScheme.primary,
+              activeTrackColor: active,
               inactiveTrackColor: appleTouch
                   ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : referenceStyle
-                  ? const Color(0xFFE9DFFA)
                   : darkPanel
                   ? Colors.white24
                   : Theme.of(context).colorScheme.surfaceContainerHighest,
-              thumbColor: appleTouch
-                  ? Theme.of(context).colorScheme.primary
-                  : referenceStyle
-                  ? const Color(0xFF7958AD)
-                  : darkPanel
-                  ? Colors.white
-                  : Theme.of(context).colorScheme.primary,
-              overlayColor:
-                  (appleTouch
-                          ? Theme.of(context).colorScheme.primary
-                          : darkPanel
-                          ? Colors.white
-                          : Theme.of(context).colorScheme.primary)
-                      .withValues(alpha: .12),
+              thumbColor: active,
+              overlayColor: active.withValues(alpha: .12),
             ),
             child: Semantics(
               label: label,

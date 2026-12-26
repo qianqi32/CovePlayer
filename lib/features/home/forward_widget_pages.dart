@@ -51,7 +51,15 @@ bool get forwardWidgetsAvailable =>
     defaultTargetPlatform == TargetPlatform.android;
 
 class ForwardWidgetCenter extends StatefulWidget {
-  const ForwardWidgetCenter({super.key, required this.preferences});
+  const ForwardWidgetCenter({
+    super.key,
+    required this.preferences,
+    this.onManagePages,
+    this.onDiscover,
+  });
+
+  final ValueChanged<BuildContext>? onManagePages;
+  final ValueChanged<BuildContext>? onDiscover;
   final AppPreferences preferences;
 
   @override
@@ -243,6 +251,7 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
         title: '组件',
         role: CoveCupertinoPageRole.standard,
         trailing: CoveCupertinoGlassIconButton(
+          accented: true,
           icon: CupertinoIcons.add,
           label: '导入组件',
           onPressed:
@@ -253,6 +262,28 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
               : _import,
         ),
         children: [
+          if (widget.onManagePages != null || widget.onDiscover != null) ...[
+            CoveCupertinoFormSection(
+              title: '首页',
+              children: [
+                if (widget.onManagePages case final manage?)
+                  CupertinoListTile(
+                    leading: const Icon(CupertinoIcons.square_grid_2x2),
+                    title: const Text('页面管理'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => manage(context),
+                  ),
+                if (widget.onDiscover case final discover?)
+                  CupertinoListTile(
+                    leading: const Icon(CupertinoIcons.list_bullet),
+                    title: const Text('片单广场'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => discover(context),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
           if (busy || snapshot.connectionState == ConnectionState.waiting)
             const Padding(
               padding: EdgeInsets.only(bottom: 14),
@@ -744,7 +775,7 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
             CoveCupertinoFormSection(
               children: [
                 CupertinoListTile(
-                  title: const Text('管理与导入组件'),
+                  title: const Text('组件管理'),
                   leading: _widgetBadge(null, size: 30, iconSize: 16, radius: 8),
                   trailing: const CupertinoListTileChevron(),
                   onTap: () async {
@@ -1034,6 +1065,7 @@ class _ModuleFormState extends State<_ModuleForm> {
     title: '${widget.module['title'] ?? widget.module['functionName']}',
     role: CoveCupertinoPageRole.standard,
     trailing: CoveCupertinoGlassIconButton(
+      accented: true,
       icon: CupertinoIcons.play_fill,
       label: '测试运行',
       onPressed: _result?.isWaiting == true ? null : _preview,

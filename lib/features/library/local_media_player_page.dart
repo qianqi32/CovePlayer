@@ -5,6 +5,7 @@ import 'dart:async';
 import '../../app/cove_localizations.dart';
 import '../../core/storage/app_preferences.dart';
 import '../player/player_page.dart';
+import '../player/player_device_status.dart';
 import 'media_source.dart';
 
 class LocalMediaPlayerPage extends StatefulWidget {
@@ -118,7 +119,10 @@ class _LocalMediaPlayerPageState extends State<LocalMediaPlayerPage> {
                       : context.l10n.text(widget.failureMessage),
                   style: const TextStyle(color: Colors.white),
                 )
-              : const CircularProgressIndicator(),
+              : const PlayerBufferingIndicator(
+                  status: PlayerDeviceStatus(),
+                  isStartup: true,
+                ),
         ),
       );
     },

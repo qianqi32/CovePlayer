@@ -80,25 +80,31 @@ void main() {
     test(
       'management page exposes pause, resume, retry, and removal actions',
       () {
-        final page = File(
-          'lib/features/player/offline_downloads_page.dart',
-        ).readAsStringSync();
-        final detail = File(
-          'lib/features/library/media_detail_page.dart',
-        ).readAsStringSync();
+        final page = File('lib/features/player/offline_downloads_page.dart')
+            .readAsStringSync();
+        final detail = File('lib/features/library/media_detail_page.dart')
+            .readAsStringSync();
 
-        expect(page, contains('MenuAnchor('));
+        expect(page, contains('CoveMenuButton('));
         expect(page, contains('if (OfflineDownloads.isSupported)'));
         expect(detail, contains('if (OfflineDownloads.isSupported)'));
-        expect(page, contains('if (onPause != null)'));
-        expect(page, contains('onPressed: onPause,'));
-        expect(page, contains('if (onResume != null)'));
-        expect(page, contains('onPressed: onResume,'));
-        expect(page, contains('if (onRetry != null)'));
-        expect(page, contains('onPressed: onRetry,'));
-        expect(page, contains('onPressed: onRemove,'));
+        for (final action in ['pause', 'resume', 'retry', 'remove']) {
+          expect(page, contains('await OfflineDownloads.$action(row.id)'));
+        }
+        expect(
+          page,
+          contains('await OfflineDownloadManifestStore.shared.remove(row.id)'),
+        );
       },
     );
+
+    test('speed samples smooth bursts and reset on a restarted download', () {
+      final meter = DownloadSpeed();
+      expect(meter.sample(0, Duration.zero), 0);
+      expect(meter.sample(800, const Duration(milliseconds: 800)), 1000);
+      expect(meter.sample(2400, const Duration(milliseconds: 1600)), 1350);
+      expect(meter.sample(0, const Duration(milliseconds: 2400)), 0);
+    });
 
     testWidgets(
       'management page shows a safe failure reason only for failed tasks',
@@ -134,19 +140,23 @@ void main() {
         addTearDown(() => messenger.setMockMethodCallHandler(downloads, null));
         addTearDown(() => messenger.setMockMethodCallHandler(events, null));
 
+        var reads = 0;
         await tester.pumpWidget(
           MaterialApp(
             locale: const Locale('en'),
             supportedLocales: CoveLocalizations.supportedLocales,
             localizationsDelegates: const [
               CoveLocalizations.delegate,
+              PrismLocalizationsDelegate(),
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
             home: OfflineDownloadsPage(
-              readManifest: () async =>
-                  const OfflineDownloadManifestSnapshot(entries: {}),
+              readManifest: () async {
+                reads++;
+                return const OfflineDownloadManifestSnapshot(entries: {});
+              },
               preferences: AppPreferences(),
               sessionController: SessionController(
                 SessionStore(),
@@ -165,6 +175,28 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('unexpected-native-value'), findsNothing);
+        await messenger.handlePlatformMessage(
+          events.name,
+          const StandardMethodCodec().encodeSuccessEnvelope({
+            'id': 'server:active',
+            'title': 'Active episode',
+            'state': 'downloading',
+            'bytesDownloaded': 70,
+            'contentLength': 100,
+            'progressOnly': true,
+          }),
+          (_) {},
+        );
+        await tester.pump(const Duration(milliseconds: 900));
+        expect(find.text('70 B / 100 B'), findsOneWidget);
+        expect(reads, 1);
+        await tester.tap(find.byTooltip('搜索'));
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), 'failed');
+        await tester.pump();
+        expect(find.text('Active episode'), findsNothing);
+        expect(find.text('Failed episode'), findsOneWidget);
+        expect(reads, 1);
       },
     );
   });

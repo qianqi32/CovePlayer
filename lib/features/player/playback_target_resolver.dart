@@ -903,6 +903,19 @@ class PlaybackResolver {
     );
   }
 
+  Iterable<ExternalSubtitle> downloadSubtitles(Server server, String itemId, PlaybackMediaSource source) sync* {
+    for (final track in source.subtitleTracks) {
+      if (!track.isExternal) continue;
+      final subtitle = _externalSubtitle(server, itemId, source.id, {
+        'Index': track.index, 'DisplayTitle': track.label, 'Codec': track.codec, 'DeliveryUrl': track.deliveryUrl,
+      });
+      if (subtitle == null) continue;
+      final extension = _subtitleExtension(subtitle.codec);
+      if (extension == null || subtitle.url.origin != Uri.parse(server.url).origin) continue;
+      yield ExternalSubtitle(url: subtitle.url, label: subtitle.label, codec: extension, streamIndex: track.index);
+    }
+  }
+
   ExternalSubtitle? _externalSubtitle(
     Server server,
     String itemId,

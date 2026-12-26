@@ -1,29 +1,103 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'player_library_source.dart';
 
 void main() {
+  test('媒体徽章显示、订阅和预览按顺序排列', () {
+    final page=File('lib/features/badges/badge_settings.dart').readAsStringSync();
+    expect(page,contains('媒体徽章'));
+    expect(page,contains('随播放控件显示或隐藏'));
+    expect(page.indexOf("'徽章包'"),greaterThan(page.indexOf("'显示'")));
+    expect(page.indexOf("'效果预览'"),greaterThan(page.indexOf("'徽章包'")));
+    expect(page,contains('showCoveAdaptiveSheet'));
+  });
+
   final source = readDartLibrary('lib/features/home/home_page.dart');
 
-  test('Cupertino settings keep five ordered groups and one playback page', () {
-    final start = source.indexOf("title: context.l10n.text('外观'),");
+  test('Cupertino settings expose four ordered groups and 17 destinations', () {
+    final start = source.indexOf("title: context.l10n.text('常规'),");
     final root = source.substring(
       start,
       source.indexOf('if (!cupertino) return _CenteredSettingsContent', start),
     );
     final entries = RegExp(
-      r"title: context\.l10n\.text\('(外观|播放|服务|数据|其他)'\)|destination\(\s*'([^']+)'",
+      r"title: context\.l10n\.text\('([^']+)'\)|destination\(\s*'([^']+)'",
     ).allMatches(root).map((match) => match[1] ?? match[2]);
     expect(entries, [
-      '外观', '主题', '展示', '徽章', '组件', '语言',
-      '播放', '播放', '网络', '字幕', '音频', '弹幕',
-      '服务', '同步', 'MoviePilot', 'TMDB', 'AI 翻译',
-      '数据', '隐私', '下载', '缓存', '备份',
-      '其他', '通用', '诊断', '关于',
+      '常规',
+      '主题',
+      '展示',
+      '通用',
+      '组件',
+      '播放',
+      '播放',
+      '手势',
+      '字幕',
+      '音频',
+      '弹幕',
+      '服务',
+      '同步',
+      'MoviePilot',
+      'TMDB',
+      'AI 翻译',
+      '数据',
+      '下载',
+      '缓存',
+      '备份',
+      '关于',
     ]);
-    expect(source, contains("'trakt-sync' => l10n.text('服务 · 同步')"));
-    expect(source, contains("'badges' => l10n.text('外观 · 徽章')"));
-    expect(source, isNot(contains('_openCupertinoPlaybackSettings(context, behavior:')));
+    expect(root, contains('() => _openDownloads(context)'));
+    expect(root, contains('() => _openGestureSettings(context)'));
+    expect(source, contains('setting.mobilePage.path'));
+    expect(source, contains('switch (setting.mobilePage)'));
+    for (final path in [
+      '常规 · 通用',
+      '常规 · 展示',
+      '常规 · 组件',
+      '播放 · 手势',
+      '数据 · 下载',
+      '数据 · 关于',
+    ]) {
+      expect(source, contains(path));
+    }
+  });
+
+  test('playback and gestures have distinct sections', () {
+    final gestureStart = source.indexOf('void _openGestureSettings(');
+    final playback = source.substring(
+      source.indexOf('void _openCupertinoPlaybackSettings('),
+      gestureStart,
+    );
+    final gestures = source.substring(
+      gestureStart,
+      source.indexOf('void _openCupertinoCacheSettings('),
+    );
+    expect(playback, contains('_bitrateTiles(pageContext)'));
+    expect(playback, contains('_playbackBehaviorTiles(pageContext)'));
+    expect(playback, isNot(contains('_interactionTiles(')));
+    for (final section in ['手势操控', '画中画', '画面方向', '控制栏']) {
+      expect(gestures, contains(section));
+    }
+    expect(gestures, contains('_interactionTiles('));
+  });
+
+  test('download management owns the settings action for both routes', () {
+    final downloads = readDartLibrary(
+      'lib/features/player/offline_downloads_page.dart',
+    );
+    final router = readDartLibrary('lib/app/router.dart');
+    expect(router, contains('downloads => OfflineDownloadsPage('));
+    expect(
+      source.substring(source.indexOf('void _openDownloads(')),
+      contains('OfflineDownloadsPage('),
+    );
+    expect(downloads, contains('cupertino.CupertinoIcons.gear_solid'));
+    expect(downloads, contains('onPressed: _openSettings'));
+    expect(downloads, contains('builder: (_) => DownloadSettingsPage('));
+    for (final label in ['自动下载下一集', '下载网络', '离线下载容量上限', '下载保留空间']) {
+      expect(downloads, contains(label));
+    }
   });
 
   test('phone settings expose playback and network cleanly', () {
@@ -31,7 +105,7 @@ void main() {
     expect(source, contains('children: _playerDirectorySections(context)'));
     expect(source, contains("title: context.l10n.text('播放')"));
     expect(source, contains('_openCupertinoPlaybackSettings(context)'));
-    expect(source, contains('_openNetworkSettings(context)'));
+    expect(source, contains('_proxyTiles(page)'));
     expect(source, contains('List<Widget> _playerDirectorySections'));
     expect(source, contains("title: context.l10n.text('播放器内核')"));
 

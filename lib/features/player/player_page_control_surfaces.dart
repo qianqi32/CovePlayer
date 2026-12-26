@@ -1355,10 +1355,10 @@ class _WindowsPlayerInteractiveTimelineState
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: trackHeight,
-              activeTrackColor: Colors.white,
+              activeTrackColor: Theme.of(context).colorScheme.primary,
               inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
               secondaryActiveTrackColor: Colors.white.withValues(alpha: 0.36),
-              thumbColor: Colors.white,
+              thumbColor: Theme.of(context).colorScheme.primary,
               thumbShape: RoundSliderThumbShape(enabledThumbRadius: thumbRadius),
               overlayColor: Colors.white24,
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),

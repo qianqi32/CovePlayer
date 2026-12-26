@@ -286,65 +286,90 @@ internal class Media3PlatformView(
                 ),
             )
         }
-        player = media3Player.prepare(
-            context,
-            sessionId,
-            url,
-            itemId,
-            title,
-            subtitle,
-            artworkUri,
-            reportContext,
-            headers,
-            mediaHeaders,
-            ignoreInvalidCertificates,
-            mediaProxyRoute,
-            subtitles,
-            subtitlePolicy,
-            startPositionMs,
-            bufferPreset,
-            startupBufferSeconds,
-            hlsPrefetchEnabled,
-            videoDecoderPreference,
-            audioDecoderPreference,
-            mediaSessionEnabled,
-            normalizeMovies,
-            boostDialogue,
-            exoLibassEnabled,
-            streamingCacheSizeBytes,
-            clearCacheAfterPlayback,
-            bufferTimeLimitSeconds,
-            bufferByteLimit,
-            audioOutputMode,
-            musicSoundEnabled,
-            isMusic,
-            musicBandGains,
-            musicBassBoost,
-            musicSpatialAudio,
-            musicChannelMode,
-            musicBalance,
-            musicPreampDb,
-            musicSkipSilence,
-            subtitleDelayMilliseconds,
-            offlineCacheKey,
-            streamingCacheScopeKey,
-            offlineOnly,
-            initialSpeed,
-            initialResizeMode,
-            initialSeekMode,
-            initialAudioStreamIndex,
-            initialSubtitleStreamIndex,
-            initialSubtitleDisabled,
-            isLive = isLive,
-            sourceMimeType = sourceMimeType,
-        )
     }
 
     init {
-        media3Player.attachView(playerView, subtitleScale)
+        fun start(extensions: Boolean, positionMs: Long) {
+            playerView.player = media3Player.prepare(
+                context,
+                sessionId,
+                url,
+                itemId,
+                title,
+                subtitle,
+                artworkUri,
+                reportContext,
+                headers,
+                mediaHeaders,
+                ignoreInvalidCertificates,
+                mediaProxyRoute,
+                subtitles,
+                subtitlePolicy,
+                positionMs,
+                bufferPreset,
+                startupBufferSeconds,
+                hlsPrefetchEnabled,
+                videoDecoderPreference,
+                audioDecoderPreference,
+                mediaSessionEnabled,
+                normalizeMovies,
+                boostDialogue,
+                extensions && exoLibassEnabled,
+                streamingCacheSizeBytes,
+                clearCacheAfterPlayback,
+                bufferTimeLimitSeconds,
+                bufferByteLimit,
+                audioOutputMode,
+                musicSoundEnabled,
+                isMusic,
+                musicBandGains,
+                musicBassBoost,
+                musicSpatialAudio,
+                musicChannelMode,
+                musicBalance,
+                musicPreampDb,
+                musicSkipSilence,
+                subtitleDelayMilliseconds,
+                offlineCacheKey,
+                streamingCacheScopeKey,
+                offlineOnly,
+                initialSpeed,
+                initialResizeMode,
+                initialSeekMode,
+                initialAudioStreamIndex,
+                initialSubtitleStreamIndex,
+                initialSubtitleDisabled,
+                isLive = isLive,
+                sourceMimeType = sourceMimeType,
+                onExtensionFailure = if (extensions) { position ->
+                    android.util.Log.w("CoveMedia3", "extension failure; retry with standard Media3")
+                    start(false, position)
+                } else null,
+            )
+            media3Player.attachView(playerView, subtitleScale)
+        }
+        try {
+            start(true, startPositionMs)
+        } catch (error: Throwable) {
+            android.util.Log.e("CoveMedia3", "init: " + error.javaClass.name + "\n" + error.stackTrace.take(12).joinToString("\n"))
+            if (!isMediaExtensionFailure(error)) throw error
+            start(false, startPositionMs)
+        }
         if (emitEngineFallback) media3Player.emitEngineFallback(sessionId)
     }
 
     override fun getView() = playerView
     override fun dispose() = media3Player.detachView(playerView)
 }
+
+internal fun isMediaExtensionFailure(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.take(8).any { cause ->
+        cause is LinkageError || cause.stackTrace.any { frame ->
+            val name = frame.className
+            name.contains("Media3Libass") || name.contains("DoviExtractor") ||
+                name.contains("DoviBridge") || name.contains("CuelessSeek") ||
+                name.contains("ZlibMatroska") || name.contains("AssMatroska") ||
+                name.contains("AssSubtitle") || name.contains("peerless2012") ||
+                name.contains("ffmpeg.Ffmpeg")
+        }
+    }

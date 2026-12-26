@@ -7,7 +7,6 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:prism_ui/hct/hct.dart';
 import 'package:prism_ui/bar_item_presence.dart';
 import 'package:prism_ui/card_surface.dart';
 import 'package:prism_ui/common_button.dart';
@@ -1103,9 +1102,11 @@ class _RenderPressTransform extends RenderProxyBox {
 /// bar past either end.
 class FloatingNavigationBar extends StatefulWidget {
   final bool externalSurface;
+  final bool? glassSelection;
 
   const FloatingNavigationBar({
     this.externalSurface = false,
+    this.glassSelection,
     super.key,
     required this.destinations,
     required this.selectedIndex,
@@ -1627,7 +1628,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                           builder: (_, _) => _Lens(
                             rect: lensRect(),
                             lift: _lift.value,
-                            glass: glass,
+                            glass: widget.glassSelection ?? glass,
                           ),
                         ),
                       if (widget.destinations.isNotEmpty)
@@ -1741,19 +1742,15 @@ class _Lens extends StatelessWidget {
   final Rect rect;
   final double lift;
 
-  /// On glass the lens rests as a platter in the secondary hue, sunk in dark
-  /// mode as iOS's tab bar marks its selection, and clears as it lifts into
-  /// the [_GlassLens].
+  /// 磨砂与液态玻璃共用静止时的半透明底色。
   final bool glass;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     final lifted = lift.clamp(0.0, 1.0);
-    final tone = colorScheme.brightness == Brightness.dark ? 4.0 : 90.0;
-    final secondary = Hct.fromInt(colorScheme.secondary.toARGB32());
-    final hct = Hct.from(secondary.hue, secondary.chroma, tone);
-    final platter = Color(hct.toInt()).withValues(alpha: 0.85);
+    final dark = colorScheme.brightness == Brightness.dark;
+    final platter = dark ? const Color(0x29FFFFFF) : const Color(0x14000000);
     return PositionedDirectional(
       start: rect.left,
       top: rect.top,

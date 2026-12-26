@@ -511,7 +511,7 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
             CoveSettingsTile(
               icon: Icons.bug_report_outlined,
               title: l10n.text('日志与崩溃诊断'),
-              subtitle: l10n.text('前往诊断中心查看播放日志与崩溃报告'),
+              subtitle: l10n.text('查看播放日志和崩溃报告'),
               onTap: () => _scrollToWindowsSettingsGroup('about'),
             ),
           ],

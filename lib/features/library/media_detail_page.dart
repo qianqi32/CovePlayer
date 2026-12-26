@@ -20,6 +20,7 @@ import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/cove_navigation.dart';
 import '../../app/artwork_average_color.dart';
 import '../../app/cove_artwork_toolbar.dart';

@@ -138,6 +138,8 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     _initialDraft = _draftPage;
     _initialComponents = List.of(_components);
     _content = CupertinoHomeContentController(
+      cache: widget.data.homeCache,
+      seed: widget.data.initialItems,
       session: widget.data.session,
       tmdbToken: widget.tmdbToken,
       preferences: widget.preferences,
@@ -145,6 +147,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
       defaultServerId: widget.sourceServer?.id,
     );
     _content.addListener(_expandLibraryComponents);
+    _expandLibraryComponents();
   }
 
   @override
@@ -333,6 +336,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     barrierDismissible: false,
     longList: true,
     builder: (_) => _CupertinoHomeComponentEditor(
+      data: widget.data,
       initial: component,
       preferences: widget.preferences,
       servers: widget.servers,
@@ -612,6 +616,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
             ),
           ),
           CoveCupertinoGlassIconButton(
+            accented: true,
             icon: CupertinoIcons.check_mark,
             label: '保存',
             onPressed: _saving ? null : _save,
@@ -1281,6 +1286,7 @@ class _CupertinoHomePageIconPickerState
 
 class _CupertinoHomeComponentEditor extends StatefulWidget {
   const _CupertinoHomeComponentEditor({
+    required this.data,
     required this.initial,
     required this.servers,
     required this.session,
@@ -1290,6 +1296,7 @@ class _CupertinoHomeComponentEditor extends StatefulWidget {
     this.lockedServerId,
   });
 
+  final CupertinoLibraryController data;
   final CupertinoHomeComponentConfiguration initial;
   final List<Server> servers;
   final SessionController session;
@@ -1379,6 +1386,8 @@ class _CupertinoHomeComponentEditorState
   void initState() {
     super.initState();
     _previewContent = CupertinoHomeContentController(
+      cache: widget.data.homeCache,
+      seed: widget.data.initialItems,
       session: widget.session,
       tmdbToken: widget.tmdbToken,
       preferences: widget.preferences,
@@ -1560,7 +1569,7 @@ class _CupertinoHomeComponentEditorState
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   minimumSize: const Size(0, 34),
                   onPressed: () => setState(() => _choosingView = true),
-                  foregroundColor: CupertinoColors.label.resolveFrom(context),
+                  foregroundColor: CoveCupertinoColors.controlAccent(context),
                   child: const Text('更换'),
                 ),
               ],
@@ -2052,7 +2061,7 @@ class _CupertinoHomeComponentEditorState
                             ? CupertinoIcons.check_mark_circled_solid
                             : CupertinoIcons.circle,
                         color: selected
-                            ? CupertinoColors.label.resolveFrom(context)
+                            ? CoveCupertinoColors.selectionAccent(context)
                             : CupertinoColors.tertiaryLabel.resolveFrom(
                                 context,
                               ),
@@ -2329,7 +2338,7 @@ class _CupertinoHomeComponentEditorState
                                   ),
                                 ),
                                 child: angle == 0
-                                    ? Icon(icon, color: CupertinoColors.white)
+                                    ? Icon(icon, color: prism.ColorScheme.of(context).onPrimary)
                                     : null,
                               ),
                             ),
@@ -2783,9 +2792,7 @@ class _CupertinoHomeSourcePickerState
               child: Icon(
                 CupertinoIcons.check_mark,
                 size: 18,
-                color: CoveCupertinoLayout.usesAndroidStyle(context)
-                    ? CoveCupertinoColors.controlAccent(context)
-                    : null,
+                color: CoveCupertinoColors.controlAccent(context),
               ),
             ),
         ],
@@ -2843,9 +2850,7 @@ class _CupertinoHomeSourcePickerState
                         Icon(
                           CupertinoIcons.check_mark,
                           size: 18,
-                          color: CoveCupertinoLayout.usesAndroidStyle(context)
-                              ? CoveCupertinoColors.controlAccent(context)
-                              : null,
+                          color: CoveCupertinoColors.controlAccent(context),
                         ),
                     ],
                   ),

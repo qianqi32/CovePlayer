@@ -520,6 +520,8 @@ class PlaybackSupportBundle {
   static PlaybackSupportBundle? _lastPublished;
   static final _activeCaptures = <Object, PlaybackSupportBundle Function()>{};
 
+  static void clearLastPublished() => _lastPublished = null;
+
   static PlaybackSupportBundle? get lastPublished => _lastPublished;
 
   static PlaybackSupportBundle? captureForExport() =>

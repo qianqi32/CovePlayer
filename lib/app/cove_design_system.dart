@@ -152,9 +152,9 @@ class CoveButton extends material.StatelessWidget {
     final (Color? background, Color disabledBg, Color foreground, FontWeight weight, double minHeight, material.EdgeInsetsGeometry defaultPadding, double pressedOpacity) =
         switch (tone) {
           CoveButtonTone.filled => (
-            scheme.onSurface,
-            scheme.onSurface.withValues(alpha: 0.14),
-            enabled ? scheme.surface : scheme.onSurface.withValues(alpha: 0.38),
+            scheme.primary,
+            scheme.primary.withValues(alpha: 0.14),
+            enabled ? scheme.onPrimary : scheme.primary.withValues(alpha: 0.38),
             FontWeight.w600,
             42.0,
             const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -164,8 +164,8 @@ class CoveButton extends material.StatelessWidget {
             fill,
             fill.withValues(alpha: 0.5),
             enabled
-                ? scheme.onSurface
-                : scheme.onSurface.withValues(alpha: 0.38),
+                ? scheme.primary
+                : scheme.primary.withValues(alpha: 0.38),
             FontWeight.w500,
             42.0,
             const material.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -186,8 +186,8 @@ class CoveButton extends material.StatelessWidget {
             null,
             material.Colors.transparent,
             enabled
-                ? scheme.onSurface
-                : scheme.onSurface.withValues(alpha: 0.38),
+                ? scheme.primary
+                : scheme.primary.withValues(alpha: 0.38),
             FontWeight.w500,
             38.0,
             const material.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -988,7 +988,7 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
     final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
     final color = enabled
         ? selected
-              ? CupertinoColors.label.resolveFrom(context)
+              ? material.Theme.of(context).colorScheme.primary
               : CupertinoColors.secondaryLabel.resolveFrom(context)
         : CupertinoColors.tertiaryLabel.resolveFrom(context);
     return material.SizedBox(
@@ -1209,7 +1209,7 @@ class CoveSelectionChip extends material.StatelessWidget {
           color: selected
               ? CoveCupertinoLayout.usesAndroidStyle(context)
                     ? CoveCupertinoColors.selectionAccent(context).withValues(alpha: .14)
-                    : CupertinoColors.activeBlue.resolveFrom(context)
+                    : material.Theme.of(context).colorScheme.primary
               : CupertinoColors.tertiarySystemFill.resolveFrom(context),
           borderRadius: BorderRadius.circular(16),
           onPressed: onPressed,
@@ -1221,7 +1221,7 @@ class CoveSelectionChip extends material.StatelessWidget {
               color: selected
                   ? CoveCupertinoLayout.usesAndroidStyle(context)
                         ? CoveCupertinoColors.selectionAccent(context)
-                        : CupertinoColors.white
+                        : material.Theme.of(context).colorScheme.onPrimary
                   : CupertinoColors.label.resolveFrom(context),
             ),
           ),

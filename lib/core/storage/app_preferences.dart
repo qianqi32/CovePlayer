@@ -527,6 +527,7 @@ class AppPreferences extends ChangeNotifier {
   AppColorSpec _colorSpec = AppColorSpec.spec2021;
   AppLocalePreference _appLocalePreference = AppLocalePreference.system;
   static const defaultAccentColors = <int>[
+    0xFF000000,
     0xFFF44336,
     0xFFE91E63,
     0xFF9C27B0,
@@ -544,7 +545,7 @@ class AppPreferences extends ChangeNotifier {
     0xFFFF9CA8,
   ];
 
-  int? _accentColor;
+  int? _accentColor = defaultAccentColors.first;
   List<int> _accentColors = List<int>.of(defaultAccentColors);
   AppNavigationMode _navigationMode = AppNavigationMode.automatic;
   AppBottomNavigationStyle _bottomNavigationStyle =
@@ -1690,8 +1691,8 @@ class AppPreferences extends ChangeNotifier {
 
   Future<void> resetAccentColors() async {
     final defaults = List<int>.of(defaultAccentColors);
-    if (_accentColor == null && _sameColors(_accentColors, defaults)) return;
-    _accentColor = null;
+    if (_accentColor == defaults.first && _sameColors(_accentColors, defaults)) return;
+    _accentColor = defaults.first;
     _accentColors = defaults;
     notifyListeners();
     await _writeAccentPreferences();

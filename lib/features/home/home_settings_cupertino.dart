@@ -78,9 +78,12 @@ extension _CupertinoSettings on _SettingsTabState {
   Widget _settingsList(BuildContext context) {
     final split = _splitSettings(context);
     final cupertino = preferences.visualStyle == AppVisualStyle.cupertino;
-    Widget section({required String title, required List<Widget> children}) =>
-        cupertino
-        ? AppleSettingsSection(title: title, children: children)
+    Widget section({
+      required String title,
+      required List<Widget> children,
+      double topGap = prism.listSectionGap,
+    }) => cupertino
+        ? AppleSettingsSection(title: title, topGap: topGap, children: children)
         : CoveSettingsSection(title: title, children: children);
     Widget destination(
       String title,
@@ -189,7 +192,8 @@ extension _CupertinoSettings on _SettingsTabState {
     }
     final groups = <Widget>[
       section(
-        title: context.l10n.text('外观'),
+        title: context.l10n.text('常规'),
+        topGap: 16,
         children: [
           destination(
             '主题',
@@ -207,53 +211,22 @@ extension _CupertinoSettings on _SettingsTabState {
             const Color(0xFF32ADE6),
             () => _openCupertinoDisplaySettings(context),
             subtitle: displaySummary(),
+            showValueOnAndroid: true,
           ),
           destination(
-            '徽章',
-            CupertinoIcons.tag_fill,
-            const Color(0xFFFF9500),
-            () => _openSettingsContent(
-              context,
-              '徽章',
-              (_) => BadgeSettingsPage(preferences),
+            '通用',
+            CupertinoIcons.gear_solid,
+            const Color(0xFF8E8E93),
+            () => _openCupertinoGeneralSettings(context),
+            subtitle: context.l10n.text(
+              preferences.autoOpenLastLibraryOnStartup ? '启动：资源' : '启动：首页',
             ),
-            padBuilder: (_) => BadgeSettingsPage(preferences),
           ),
           destination(
             '组件',
             CupertinoIcons.square_grid_2x2_fill,
             const Color(0xFF5856D6),
             () => _openCupertinoComponents(context),
-          ),
-          destination(
-            '语言',
-            CupertinoIcons.globe,
-            const Color(0xFF007AFF),
-            () => _selectCupertinoLanguage(context),
-            padBuilder: (_) => ListenableBuilder(
-              listenable: preferences,
-              builder: (context, _) => CoveSettingsPage(
-                title: context.l10n.text('语言'),
-                children: [
-                  CoveSettingsSection(
-                    children: [
-                      for (final locale in AppLocalePreference.values)
-                        CoveSettingsTile(
-                          icon: CupertinoIcons.globe,
-                          title: context.l10n.localeLabel(locale),
-                          trailing: locale == preferences.appLocalePreference
-                              ? const Icon(CupertinoIcons.check_mark)
-                              : null,
-                          onTap: () =>
-                              preferences.setAppLocalePreference(locale),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            subtitle: context.l10n.localeLabel(preferences.appLocalePreference),
-            showValueOnAndroid: true,
           ),
         ],
       ),
@@ -269,10 +242,10 @@ extension _CupertinoSettings on _SettingsTabState {
             showValueOnAndroid: true,
           ),
           destination(
-            '网络',
-            CupertinoIcons.wifi,
-            const Color(0xFF007AFF),
-            () => _openNetworkSettings(context),
+            '手势',
+            CupertinoIcons.hand_raised_fill,
+            const Color(0xFFFF9500),
+            () => _openGestureSettings(context),
           ),
           destination(
             '字幕',
@@ -349,16 +322,10 @@ extension _CupertinoSettings on _SettingsTabState {
         title: context.l10n.text('数据'),
         children: [
           destination(
-            '隐私',
-            CupertinoIcons.lock_shield_fill,
-            const Color(0xFF007AFF),
-            () => _openPrivacySettings(context),
-          ),
-          destination(
             '下载',
             CupertinoIcons.arrow_down_circle_fill,
             const Color(0xFFFF9500),
-            () => _openCupertinoDownloadSettings(context),
+            () => _openDownloads(context),
           ),
           destination(
             '缓存',
@@ -376,27 +343,6 @@ extension _CupertinoSettings on _SettingsTabState {
               sessionController: sessionController,
             ),
           ),
-        ],
-      ),
-      section(
-        title: context.l10n.text('其他'),
-        children: [
-          destination(
-            '通用',
-            CupertinoIcons.gear_solid,
-            const Color(0xFF8E8E93),
-            () => _openCupertinoGeneralSettings(context),
-            subtitle: context.l10n.text(
-              preferences.autoOpenLastLibraryOnStartup ? '启动：资源' : '启动：首页',
-            ),
-          ),
-          destination(
-            '诊断',
-            CupertinoIcons.waveform_path_ecg,
-            const Color(0xFFFF2D55),
-            () => _openDiagnostics(context),
-            padBuilder: (_) => _diagnosticsPage(),
-          ),
           destination(
             '关于',
             CupertinoIcons.info,
@@ -413,7 +359,7 @@ extension _CupertinoSettings on _SettingsTabState {
     if (!cupertino) return _CenteredSettingsContent(children: groups);
     return CoveCupertinoPage(
       title: '设置',
-      children: [search, const SizedBox(height: 16), ...groups],
+      children: [search, ...groups],
     );
   }
 
@@ -472,19 +418,8 @@ extension _CupertinoSettings on _SettingsTabState {
     );
   }
 
-  Widget _diagnosticsPage() => DiagnosticsCenterPage(
-    sessionController: sessionController,
-    onConnectionCheck: _openConnectionDiagnostics,
-  );
-
   void _openDiagnostics(BuildContext context) =>
-      _openSettingsContent(context, '诊断', (_) => _diagnosticsPage());
-
-  void _openPrivacySettings(BuildContext context) => _openCupertinoSettingsPage(
-    context,
-    title: '隐私',
-    sections: (page) => [CoveSettingsSection(children: _privacyTiles(page))],
-  );
+      _openSettingsContent(context, '日志', (_) => const RuntimeDiagnosticsPage());
 
   void _openCupertinoGeneralSettings(BuildContext context) {
     _openCupertinoSettingsPage(
@@ -492,10 +427,17 @@ extension _CupertinoSettings on _SettingsTabState {
       title: '通用',
       sections: (page) => [
         CoveSettingsSection(
+          title: '应用',
           children: [
+            CoveSettingsTile(
+              icon: CupertinoIcons.globe,
+              title: '语言',
+              value: page.l10n.localeLabel(preferences.appLocalePreference),
+              onTap: () => _selectCupertinoLanguage(page),
+            ),
             CoveSettingsChoiceTile<bool>(
               icon: CupertinoIcons.house,
-              title: 'APP 启动时打开',
+              title: '启动页',
               value: preferences.autoOpenLastLibraryOnStartup,
               choices: const [
                 CoveSettingsChoice(value: false, label: '首页'),
@@ -505,6 +447,7 @@ extension _CupertinoSettings on _SettingsTabState {
             ),
           ],
         ),
+        CoveSettingsSection(title: '隐私', children: _privacyTiles(page)),
         CoveSettingsSection(
           title: '保号提醒',
           children: [
@@ -515,7 +458,8 @@ extension _CupertinoSettings on _SettingsTabState {
               onChanged: preferences.setRetentionReminders,
             ),
             for (final server in sessionController.servers)
-              if (!server.isPrivate || preferences.showPrivateServers)
+              if (!server.isPrivate ||
+                  (!sessionController.spaceLocked && preferences.showPrivateServers))
                 CoveSettingsTile(
                   icon: CupertinoIcons.tv,
                   title: server.displayName,
@@ -529,41 +473,9 @@ extension _CupertinoSettings on _SettingsTabState {
                 ),
           ],
         ),
-      ],
-    );
-  }
-
-  void _openNetworkSettings(BuildContext context) {
-    _openCupertinoSettingsPage(
-      context,
-      title: '网络',
-      sections: (page) => [
         CoveSettingsSection(
-          title: '预缓冲',
-          children: [
-            CoveSettingsChoiceTile<BufferByteLimit>(
-              icon: CupertinoIcons.wifi,
-              title: 'Wi-Fi 预缓冲上限 · MPV',
-              value: preferences.mpvBufferByteLimit,
-              choices: _SettingsTabState._bufferByteLimitChoices,
-              onSelected: preferences.setMpvBufferByteLimit,
-            ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              CoveSettingsChoiceTile<BufferByteLimit>(
-                icon: CupertinoIcons.wifi,
-                title: 'Wi-Fi 预缓冲上限 · ExoPlayer',
-                value: preferences.exoBufferByteLimit,
-                choices: _SettingsTabState._bufferByteLimitChoices,
-                onSelected: preferences.setExoBufferByteLimit,
-              ),
-            _cellularBufferTile(),
-          ],
-        ),
-        CoveSettingsSection(
-          title: '网络传输',
-          children: _cupertinoTrailingValues(page, _networkTiles(page), {
-            'Wi-Fi 最大码率',
-            '移动网络最大码率',
+          title: '网络代理',
+          children: _cupertinoTrailingValues(page, _proxyTiles(page), {
             for (final service in CoveNetworkService.values)
               _proxyServiceLabel(service),
           }),
@@ -645,6 +557,15 @@ extension _CupertinoSettings on _SettingsTabState {
           CoveSettingsSection(
             title: l10n.text('显示'),
             children: [
+              CoveSettingsTile(
+                icon: CupertinoIcons.tag_fill,
+                title: '徽章',
+                onTap: () => _openSettingsContent(
+                  pageContext,
+                  '徽章',
+                  (_) => BadgeSettingsPage(preferences),
+                ),
+              ),
               CoveSettingsChoiceTile<AppFontScale>(
                 icon: CupertinoIcons.textformat_size,
                 title: l10n.text('字体大小'),
@@ -769,35 +690,18 @@ extension _CupertinoSettings on _SettingsTabState {
   }
 
   void _openCupertinoComponents(BuildContext context) {
-    _openCupertinoSettingsPage(
+    if (!forwardWidgetsAvailable) {
+      _manageCupertinoPages(context);
+      return;
+    }
+    _openSettingsContent(
       context,
-      title: '组件',
-      sections: (page) => [
-        CoveSettingsSection(
-          children: [
-            CoveSettingsTile(
-              icon: CupertinoIcons.square_grid_2x2,
-              title: '页面管理',
-              onTap: () => _manageCupertinoPages(page),
-            ),
-            CoveSettingsTile(
-              icon: CupertinoIcons.list_bullet,
-              title: '片单广场',
-              onTap: () => _manageCupertinoPages(page, discover: true),
-            ),
-            if (forwardWidgetsAvailable)
-              CoveSettingsTile(
-                icon: CupertinoIcons.cube_box,
-                title: '组件中心',
-                onTap: () => _openSettingsContent(
-                  page,
-                  '组件中心',
-                  (_) => ForwardWidgetCenter(preferences: preferences),
-                ),
-              ),
-          ],
-        ),
-      ],
+      '组件',
+      (_) => ForwardWidgetCenter(
+        preferences: preferences,
+        onManagePages: (page) => _manageCupertinoPages(page),
+        onDiscover: (page) => _manageCupertinoPages(page, discover: true),
+      ),
     );
   }
 
@@ -807,6 +711,7 @@ extension _CupertinoSettings on _SettingsTabState {
   }) async {
     final data = CupertinoLibraryController(
       sessionController,
+      loadHome: false,
       preferences: preferences,
     );
     try {
@@ -896,6 +801,7 @@ extension _CupertinoSettings on _SettingsTabState {
           CoveSettingsSection(
             title: pageContext.l10n.text('视频音效'),
             children: [
+              ..._movieAudioTiles(),
               for (final row in rows)
                 if (!_cupertinoSettingIs(pageContext, row, trackTitles) &&
                     !_cupertinoSettingIs(pageContext, row, musicTitles))
@@ -991,87 +897,60 @@ extension _CupertinoSettings on _SettingsTabState {
     );
   }
 
-  void _openConnectionDiagnostics(BuildContext context) {
-    final results = <String, String>{};
-    final running = <String>{};
-    _openCupertinoSettingsPage(
-      context,
-      title: '连接诊断',
-      sections: (_) => [
-        StatefulBuilder(
-          builder: (page, update) => CoveSettingsSection(
-            title: '媒体库访问',
-            description: sessionController.servers.isEmpty
-                ? '请先添加服务器'
-                : '点按服务器，用当前账号读取媒体库列表。耗时包含线路重试，不代表播放速度。',
-            children: [
-              for (final server in sessionController.servers)
-                CoveSettingsTile(
-                  icon: CupertinoIcons.antenna_radiowaves_left_right,
-                  title: server.displayName,
-                  subtitle: running.contains(server.id)
-                      ? '正在读取…'
-                      : results[server.id] ?? '点按检测',
-                  enabled: !running.contains(server.id),
-                  onTap: () async {
-                    if (!running.add(server.id)) return;
-                    update(() {});
-                    final repository = MediaServerRepository();
-                    final watch = Stopwatch()..start();
-                    try {
-                      final items = await repository.libraries(server);
-                      results[server.id] =
-                          '${items.length} 个媒体库 · ${watch.elapsedMilliseconds} ms';
-                    } on MediaServerException catch (error) {
-                      final code = error.statusCode;
-                      final hint = switch (code) {
-                        401 => '请重新登录',
-                        403 => '请检查访问权限',
-                        404 || 405 => '请检查服务器地址及代理路径',
-                        429 => '请求过于频繁，请稍后再试',
-                        522 || 524 => '上游连接超时',
-                        525 || 526 => '上游证书异常',
-                        int status when status >= 500 => '服务器或网关异常',
-                        _ => '请检查网络、证书和线路',
-                      };
-                      results[server.id] =
-                          '${code == null ? '连接失败' : 'HTTP $code'} · $hint';
-                    } on Object {
-                      results[server.id] = '媒体库读取失败，请查看诊断日志';
-                    } finally {
-                      repository.dispose();
-                      running.remove(server.id);
-                      if (page.mounted) update(() {});
-                    }
-                  },
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _playerToggle(
+    String label,
+    bool value,
+    PlayerUiPreferences Function(bool) change,
+  ) => CoveSettingsSwitchTile(
+    icon: CupertinoIcons.slider_horizontal_3,
+    title: label,
+    value: value,
+    onChanged: (enabled) =>
+        preferences.setPlayerUiPreferences(change(enabled)),
+  );
 
-  void _openCupertinoPlaybackSettings(BuildContext context) {
+  void _openCupertinoPlaybackSettings(
+    BuildContext context, {
+    _SettingsSearchEntry? result,
+  }) {
+    final expanded = <String>{
+      if (result?.destination == _SettingsDestination.streaming) '缓冲及码率',
+      if (result?.destination == _SettingsDestination.playback) '播放行为',
+      if (result?.id != 'anime4k' &&
+          (result?.destination == _SettingsDestination.mpv ||
+              result?.destination == _SettingsDestination.exoPlayer)) '内核参数',
+    };
+    Widget options(String title, List<Widget> rows, {String? footer}) {
+      return StatefulBuilder(
+        builder: (context, update) {
+          final visible = expanded.contains(title);
+          return CoveSettingsSection(
+            description: visible ? footer : null,
+            children: [
+              CoveSettingsTile(
+                icon: CupertinoIcons.slider_horizontal_3,
+                title: context.l10n.text(title),
+                trailing: Icon(
+                  visible ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+                  size: 15,
+                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                ),
+                onTap: () => update(() {
+                  if (!expanded.remove(title)) expanded.add(title);
+                }),
+              ),
+              if (visible) ...rows,
+            ],
+          );
+        },
+      );
+    }
+
     _openCupertinoSettingsPage(
       context,
       title: '播放',
       sections: (pageContext) {
         final ui = preferences.playerUiPreferences;
-        Widget toggle(
-          String label,
-          bool value,
-          PlayerUiPreferences Function(bool) change,
-        ) => CoveSettingsSwitchTile(
-          icon: CupertinoIcons.slider_horizontal_3,
-          title: label,
-          value: value,
-          onChanged: (enabled) =>
-              preferences.setPlayerUiPreferences(change(enabled)),
-        );
-        void open(Widget child) => Navigator.of(pageContext).push(
-          covePageRoute<void>(preferences: preferences, builder: (_) => child),
-        );
         final engineTiles = switch (preferences.playerEngine) {
           PlayerEnginePreference.automatic =>
             !kIsWeb && defaultTargetPlatform == TargetPlatform.android
@@ -1089,22 +968,6 @@ extension _CupertinoSettings on _SettingsTabState {
             defaultTargetPlatform == TargetPlatform.android &&
             MediaQuery.sizeOf(pageContext).width >= 360 &&
             MediaQuery.textScalerOf(pageContext).scale(15) <= 17;
-        const backgroundTitles = {'离开应用时自动进入画中画', '返回桌面时', '画中画显示快进/快退按钮'};
-        const gestureTitles = {
-          '中心双击播放/暂停',
-          '两侧双击定位',
-          '横向进度手势',
-          '亮度手势',
-          '音量手势',
-          '双击快进/快退',
-          '拖动定位',
-          '长按临时倍速',
-          '长按倍速',
-          '左侧长按慢放',
-          '左侧长按倍率',
-          '长按滑动调整倍速',
-        };
-        final interactionRows = _interactionTiles(pageContext);
         return [
           CoveSettingsSection(
             title: pageContext.l10n.text('播放引擎'),
@@ -1180,10 +1043,13 @@ extension _CupertinoSettings on _SettingsTabState {
                 ),
             ],
           ),
+          if (engineTiles.isNotEmpty)
+            options('内核参数', engineTiles),
           CoveSettingsSection(
             title: '画质增强',
             children: [
               _enhancementTile(pageContext),
+              ..._refreshRateTiles(pageContext),
               if (!kIsWeb)
                 CoveSettingsTile(
                   icon: CupertinoIcons.sun_max,
@@ -1197,53 +1063,112 @@ extension _CupertinoSettings on _SettingsTabState {
               ),
             ],
           ),
-          if (engineTiles.isNotEmpty)
-            CoveSettingsSection(title: '内核参数', children: engineTiles),
-          CoveSettingsSection(
-            title: '自动恢复',
-            description: '仅在启动失败时尝试备用线路或其他版本，手动选定的版本保持锁定。',
-            children: [
-              toggle(
+          options(
+            '缓冲及码率',
+            [
+              CoveSettingsChoiceTile<BufferByteLimit>(
+                icon: CupertinoIcons.wifi,
+                title: 'Wi-Fi 预缓冲上限 · MPV',
+                value: preferences.mpvBufferByteLimit,
+                choices: _SettingsTabState._bufferByteLimitChoices,
+                onSelected: preferences.setMpvBufferByteLimit,
+              ),
+              if (defaultTargetPlatform == TargetPlatform.android)
+                CoveSettingsChoiceTile<BufferByteLimit>(
+                  icon: CupertinoIcons.wifi,
+                  title: 'Wi-Fi 预缓冲上限 · ExoPlayer',
+                  value: preferences.exoBufferByteLimit,
+                  choices: _SettingsTabState._bufferByteLimitChoices,
+                  onSelected: preferences.setExoBufferByteLimit,
+                ),
+              _cellularBufferTile(),
+              ..._cupertinoTrailingValues(pageContext, _bitrateTiles(pageContext), {
+                'Wi-Fi 最大码率',
+                '移动网络最大码率',
+              }),
+            ],
+          ),
+          options(
+            '自动恢复',
+            [
+              _playerToggle(
                 'ExoPlayer 失败时切换 MPV',
                 ui.autoEngine,
                 (value) => ui.copyWith(autoEngine: value),
               ),
-              toggle(
+              _playerToggle(
                 '尝试备用线路',
                 ui.autoRoute,
                 (value) => ui.copyWith(autoRoute: value),
               ),
-              toggle(
+              _playerToggle(
                 '尝试其他媒体版本',
                 ui.autoVersion,
                 (value) => ui.copyWith(autoVersion: value),
               ),
             ],
+            footer: '仅在启动失败时尝试备用线路或其他版本，手动选定的版本保持锁定。',
           ),
-          CoveSettingsSection(
-            title: pageContext.l10n.text('播放行为'),
-            children: [
-              toggle(
-                '预取下一集章节与预览信息',
+          options(
+            '播放行为',
+            [
+              _playerToggle(
+                '预取下一集章节及预览信息',
                 ui.prefetchEpisode,
                 (value) => ui.copyWith(prefetchEpisode: value),
               ),
               ..._playbackBehaviorTiles(pageContext),
             ],
           ),
+        ];
+      },
+    );
+  }
+
+  void _openGestureSettings(BuildContext context) {
+    _openCupertinoSettingsPage(
+      context,
+      title: '手势',
+      sections: (pageContext) {
+        final ui = preferences.playerUiPreferences;
+        void open(Widget child) => Navigator.of(pageContext).push(
+          covePageRoute<void>(preferences: preferences, builder: (_) => child),
+        );
+        const backgroundTitles = {'离开应用时自动进入画中画', '返回桌面时', '画中画显示快进/快退按钮'};
+        const gestureTitles = {
+          '中心双击播放/暂停',
+          '两侧双击定位',
+          '横向进度手势',
+          '亮度手势',
+          '音量手势',
+          '双击快进/快退',
+          '拖动定位',
+          '长按临时倍速',
+          '长按倍速',
+          '左侧长按慢放',
+          '左侧长按倍率',
+          '长按滑动调整倍速',
+        };
+        final interactionRows = _interactionTiles(pageContext, includeMediaOptions: false);
+        return [
           CoveSettingsSection(
-            title: pageContext.l10n.text('画中画、手势'),
+            title: '手势操控',
             children: [
-              for (final row in interactionRows)
-                if (_cupertinoSettingIs(pageContext, row, backgroundTitles))
-                  row,
-              toggle(
+              _playerToggle(
                 '屏幕中间上下滑动换集',
                 ui.swipeEpisodes,
                 (value) => ui.copyWith(swipeEpisodes: value),
               ),
               for (final row in interactionRows)
                 if (_cupertinoSettingIs(pageContext, row, gestureTitles)) row,
+            ],
+          ),
+          CoveSettingsSection(
+            title: '画中画',
+            children: [
+              for (final row in interactionRows)
+                if (_cupertinoSettingIs(pageContext, row, backgroundTitles))
+                  row,
             ],
           ),
           CoveSettingsSection(
@@ -1264,12 +1189,12 @@ extension _CupertinoSettings on _SettingsTabState {
                   onTap: () =>
                       open(PlayerToolbarEditor(preferences: preferences)),
                 ),
-              toggle(
-                '播放技术摘要',
+              _playerToggle(
+                '播放技术摘要及徽章',
                 ui.playerBadges,
                 (value) => ui.copyWith(playerBadges: value),
               ),
-              toggle(
+              _playerToggle(
                 '资源规格徽章',
                 ui.resourceBadges,
                 (value) => ui.copyWith(resourceBadges: value),
@@ -1327,13 +1252,14 @@ extension _CupertinoSettings on _SettingsTabState {
     );
   }
 
-  void _openCupertinoDownloadSettings(BuildContext context) {
-    _openCupertinoSettingsPage(
+  void _openDownloads(BuildContext context) {
+    _openSettingsContent(
       context,
-      title: '下载',
-      sections: (pageContext) => [
-        CoveSettingsSection(children: _downloadTiles(pageContext)),
-      ],
+      '下载',
+      (_) => OfflineDownloadsPage(
+        sessionController: sessionController,
+        preferences: preferences,
+      ),
     );
   }
 }

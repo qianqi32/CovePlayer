@@ -105,8 +105,10 @@ class _SearchFieldState extends State<SearchField> {
             constraints: BoxConstraints.tightFor(
               height: widget.height ?? TonalButtonSize.bar.button,
             ),
-            filled: widget.fill != null,
-            fillColor: widget.fill,
+            filled: true,
+            fillColor: widget.fill ?? colorScheme.onSurface.withValues(
+              alpha: colorScheme.brightness == Brightness.dark ? .12 : .075,
+            ),
             hintText: widget.hintText ?? localizations.search,
             border: pill.copyWith(borderSide: BorderSide.none),
             enabledBorder: pill.copyWith(borderSide: BorderSide.none),

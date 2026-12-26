@@ -2,7 +2,6 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoTheme;
 import 'package:flutter/material.dart';
 
 import '../app/cove_motion.dart';
@@ -14,6 +13,7 @@ import '../core/storage/app_preferences.dart';
 import 'apple_material.dart';
 import 'cove_cupertino_icons.dart';
 import 'shape.dart';
+import 'color.dart';
 
 /// Four neutral media destinations with an independent search orb.
 /// Pointer-down raises a tab immediately; horizontal movement tracks the finger
@@ -64,9 +64,7 @@ class AppleNavigationDock extends StatelessWidget {
         CupertinoGlassStyle.none;
     final onMedia = glass && this.onMedia;
     final brightness = onMedia ? Brightness.dark : Theme.of(context).brightness;
-    final accent = useAndroidStyle || glass
-        ? scheme.primary
-        : CupertinoTheme.of(context).primaryColor;
+    final accent = resolveCoveAccent(scheme.primary, brightness);
     final panelFill = onMedia
         ? CoveCupertinoColors.mediaFloatingSurface
         : !glass
@@ -79,7 +77,9 @@ class AppleNavigationDock extends StatelessWidget {
               : const Color(0x99FFFFFF))
         : const Color(0x8A1F2126);
     final ink = CoveDockIcon.ink(dark: brightness == Brightness.dark);
-    final selectedInk = useAndroidStyle || !glass ? accent : ink;
+    final selectedInk = accent.primary;
+    final mono = selectedInk == Colors.black || selectedInk == Colors.white;
+    final idle = glass && mono ? selectedInk.withValues(alpha: .70) : ink;
     final outline = onMedia
         ? CoveCupertinoColors.mediaFloatingBorder
         : brightness == Brightness.light
@@ -87,20 +87,31 @@ class AppleNavigationDock extends StatelessWidget {
         : const Color(0x38FFFFFF);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalInset = screenWidth > 552 ? (screenWidth - 520) / 2 : 16.0;
-    const searchSize = 56.0;
+    final height = math.max(56.0, prism.NavigationDock.heightOf(context));
+    final orbSize = height;
     const searchGap = 10.0;
     final dockMaxWidth =
-        screenWidth - horizontalInset * 2 - searchSize - searchGap;
+        screenWidth - horizontalInset * 2 - orbSize - searchGap;
     const lensInset = 16.0;
     final bottom = math.max(
       0.0,
       MediaQuery.viewPaddingOf(context).bottom + 13 - lensInset,
     );
     final reducedMotion = !CoveMotion.spatial(context);
-    final height = math.max(searchSize, prism.NavigationDock.heightOf(context));
     final liquid = prism.LiquidGlassScope.of(context);
-    final colors = prism.ColorScheme.of(context)
-        .copyWith(onSurfaceVariant: ink, primary: selectedInk);
+    final inherited = prism.ColorScheme.of(context);
+    final colors = (inherited.brightness == brightness
+            ? inherited
+            : prism.ColorScheme.fromSeed(
+                seedColor: selectedInk,
+                brightness: brightness,
+              ))
+        .copyWith(
+          brightness: brightness,
+          onSurfaceVariant: idle,
+          primary: selectedInk,
+          onPrimary: accent.onPrimary,
+        );
     Widget panel(String role, Widget child) {
       if (liquid) {
         return prism.ElasticPress(
@@ -136,8 +147,8 @@ class AppleNavigationDock extends StatelessWidget {
           curve: CoveMotion.feedbackCurve,
           left: 0,
           bottom: lensInset,
-          width: collapsed ? searchSize : dockMaxWidth,
-          height: collapsed ? searchSize : height,
+          width: collapsed ? orbSize : dockMaxWidth,
+          height: collapsed ? orbSize : height,
           child: panel(
             'navigation-dock',
             collapsed
@@ -157,6 +168,7 @@ class AppleNavigationDock extends StatelessWidget {
                         maxWidth: dockMaxWidth,
                         child: prism.FloatingNavigationBar(
                           externalSurface: true,
+                          glassSelection: glass,
                           selectedIndex: index,
                           onSelected: onChanged,
                           destinations: [
@@ -178,8 +190,8 @@ class AppleNavigationDock extends StatelessWidget {
         Positioned(
           right: 0,
           bottom: lensInset,
-          width: searchSize,
-          height: searchSize,
+          width: orbSize,
+          height: orbSize,
           child: panel(
             'search-orb',
             Semantics(

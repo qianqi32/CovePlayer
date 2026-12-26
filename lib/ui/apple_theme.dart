@@ -35,24 +35,19 @@ class AppleMaterialTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = Theme.of(context);
     final dark = current.brightness == Brightness.dark;
-    final baseScheme = coveColorScheme(
-      seedColor: current.colorScheme.primary,
-      brightness: current.brightness,
-    );
-    final accent =
-        context
+    final accent = context
             .getInheritedWidgetOfExactType<CoveCupertinoGeneralScope>()
-            ?.preferences
-            .accentColor ??
-        (dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF));
-    final scheme = baseScheme.copyWith(
-      primary: accent,
-      onPrimary: Colors.white,
+            ?.preferences.accentColor ??
+        current.colorScheme.primary;
+    final scheme = coveColorScheme(
+      seedColor: accent,
+      brightness: current.brightness,
+    ).copyWith(
       error: dark ? const Color(0xffff453a) : const Color(0xffff3b30),
     );
     final prismScheme =
         prism.ColorScheme.fromSeed(
-          seedColor: accent,
+          seedColor: scheme.primary,
           brightness: current.brightness,
         ).copyWith(
           primary: scheme.primary,

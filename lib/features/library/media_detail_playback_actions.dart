@@ -731,10 +731,13 @@ class _ServerPlayerPageState extends State<_ServerPlayerPage> {
     // 先提交黑底帧，避免系统旋转动画抓取上一页的画面。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.abort.isCompleted) return;
-      unawaited(_orientation.setDefaultOrientation(
-        widget.preferences.playbackPreferences().defaultOrientation,
-      ));
-      unawaited(_orientation.enter());
+      CoveDiscLaunchTransition.whenOrientationReady(context, () {
+        if (widget.abort.isCompleted) return;
+        unawaited(_orientation.setDefaultOrientation(
+          widget.preferences.playbackPreferences().defaultOrientation,
+        ));
+        unawaited(_orientation.enter());
+      }, onExit: _orientation.dispose);
     });
     unawaited(_start());
   }
@@ -790,6 +793,7 @@ class _ServerPlayerPageState extends State<_ServerPlayerPage> {
         widget.preferences,
         widget.session,
         orientationController: _orientation,
+        initialDeviceStatus: _status,
       );
     }
     return Scaffold(
@@ -798,7 +802,7 @@ class _ServerPlayerPageState extends State<_ServerPlayerPage> {
         fit: StackFit.expand,
         children: [
           if (_error == null)
-            PlayerBufferingIndicator(status: _status)
+            PlayerBufferingIndicator(status: _status, isStartup: true)
           else
             SafeArea(
               child: Center(
@@ -894,11 +898,20 @@ Future<void> startServerMediaPlayback(
       );
   var online = false;
   try {
-    if (resumeFromList || defaultTargetPlatform == TargetPlatform.android) {
+    final discLaunch = CoveMotion.spatial(context)
+        ? CoveDiscLaunchConfig.forVideo(
+            preferences,
+            audio: item.isAudio,
+            server: targetServer,
+            item: item,
+          )
+        : null;
+    if (discLaunch != null || resumeFromList || defaultTargetPlatform == TargetPlatform.android) {
       await Navigator.of(context, rootNavigator: true).push(
         CovePlayerRoute<void>(
           settings: const RouteSettings(name: AppRoutes.player),
-          immediate: defaultTargetPlatform == TargetPlatform.android,
+          discLaunch: discLaunch,
+          immediate: discLaunch == null && defaultTargetPlatform == TargetPlatform.android,
           preference: preferences.motionPreference,
           builder: (_) => _ServerPlayerPage(
             preferences: preferences,
@@ -1100,7 +1113,7 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       playMethod: 'DirectPlay',
       source: source,
       headers: const {},
-      externalSubtitles: const [],
+      externalSubtitles: await OfflineDownloadManifestStore.shared.subtitles(offlineCacheId),
       resumePosition:
           await OfflinePlaybackProgress.shared.resumePosition(
             targetServer,

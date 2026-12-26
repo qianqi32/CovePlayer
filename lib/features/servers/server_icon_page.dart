@@ -108,6 +108,8 @@ class _ServerIconPageState extends State<ServerIconPage> {
     if (initial) _selectPack(_selectedTab);
   }
 
+  Set<String> get _added => _packs.map((p) => p.sourceUrl).toSet();
+
   Future<void> _addPack() async {
     final controller = TextEditingController();
     final source =
@@ -117,12 +119,39 @@ class _ServerIconPageState extends State<ServerIconPage> {
             context,
             builder: (context) => CoveDialog(
               title: Text(context.l10n.text('添加图标包')),
-              content: CoveTextField(
-                controller: controller,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                label: context.l10n.text('图标包地址'),
-                placeholder: 'https://example.com/icons.json',
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CoveTextField(
+                        controller: controller,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        label: context.l10n.text('图标包地址'),
+                        placeholder: '输入图标包 JSON 地址',
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('推荐'),
+                      for (final item in ServerIconCatalog.recommendedPacks)
+                        ListTile(
+                          leading: const Icon(Icons.inventory_2_outlined),
+                          title: Text(item.name),
+                          subtitle: Text(
+                            item.url,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: _added.contains(item.url)
+                              ? const Text('已添加')
+                              : const Icon(Icons.chevron_right),
+                          enabled: !_added.contains(item.url),
+                          onTap: () => Navigator.pop(context, item.url),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               actions: [
                 CoveDialogAction(
@@ -184,8 +213,10 @@ class _ServerIconPageState extends State<ServerIconPage> {
   Future<String?> _showCupertinoAddPack(TextEditingController controller) =>
       showCoveAdaptiveSheet<String>(
         context,
-        builder: (sheetContext) =>
-            CupertinoServerIconAddPackSheet(controller: controller),
+        builder: (sheetContext) => CupertinoServerIconAddPackSheet(
+          controller: controller,
+          added: _added,
+        ),
       );
 
   Future<void> _removePack(ServerIconPack pack) async {
@@ -209,17 +240,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
       setState(() {
         _packs = [
           for (final current in _packs)
-            if (current.sourceUrl == result.sourceUrl)
-              ServerIconPack(
-                sourceUrl: result.sourceUrl,
-                name: ServerIconCatalog.isBuiltIn(current)
-                    ? current.name
-                    : result.name,
-                description: result.description,
-                icons: result.icons,
-              )
-            else
-              current,
+            if (current.sourceUrl == result.sourceUrl) result else current,
         ];
       });
       if (pack.icons.isEmpty) return;
@@ -281,13 +302,12 @@ class _ServerIconPageState extends State<ServerIconPage> {
           icon: CupertinoIcons.refresh,
           label: context.l10n.text('刷新'),
         ),
-        if (!ServerIconCatalog.isBuiltIn(pack))
-          CoveCupertinoAnchoredMenuItem(
-            value: _CupertinoPackAction.remove,
-            icon: CupertinoIcons.trash,
-            label: context.l10n.text('删除'),
-            destructive: true,
-          ),
+        CoveCupertinoAnchoredMenuItem(
+          value: _CupertinoPackAction.remove,
+          icon: CupertinoIcons.trash,
+          label: context.l10n.text('删除'),
+          destructive: true,
+        ),
       ],
     );
     if (!mounted) return;
@@ -583,10 +603,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                             const SizedBox(width: 4),
                             _IconPackMenu(
                               onRefresh: () => _refreshPack(selectedPack),
-                              onRemove:
-                                  ServerIconCatalog.isBuiltIn(selectedPack)
-                                  ? null
-                                  : () => _removePack(selectedPack),
+                              onRemove: () => _removePack(selectedPack),
                             ),
                           ],
                           const SizedBox(width: 4),
@@ -648,9 +665,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                       ),
                       _IconPackMenu(
                         onRefresh: () => _refreshPack(pack),
-                        onRemove: ServerIconCatalog.isBuiltIn(pack)
-                            ? null
-                            : () => _removePack(pack),
+                        onRemove: () => _removePack(pack),
                       ),
                     ],
                   ),

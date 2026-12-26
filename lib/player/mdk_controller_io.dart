@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/domain/media_source.dart';
 import 'mdk_video.dart';
+import 'mpv_network_policy.dart';
+import 'mpv_tls_relay.dart';
 import 'playback_video_state.dart';
 import 'player_engine.dart';
 import '../core/storage/app_preferences.dart';
@@ -22,6 +24,7 @@ class _MdkController extends MdkVideoController {
   _MdkController() : super.base();
 
   mdk.Player? _player;
+  MpvTlsRelay? _relay;
   Timer? _poll;
   int _generation = 0;
   Object? _owner;
@@ -87,6 +90,15 @@ class _MdkController extends MdkVideoController {
                     )
                     .toFilePath()),
     );
+    if (Platform.isAndroid) {
+      mdk.setLogHandler((level, line) {
+        final code = RegExp(
+          r'HTTP(?:/\d\.\d)?\s+(?:error )?\d{3}|handshake failed|certificate verify failed|Connection refused|timed out|Invalid data|Protocol not found|End of file|Network is unreachable|Failed to open|TLS error|decoder not found',
+          caseSensitive: false,
+        ).firstMatch(line);
+        if (code != null) debugPrint('CoveMDK: ${code.group(0)}');
+      });
+    }
     final player = mdk.Player();
     try {
       _player = player;
@@ -145,22 +157,37 @@ class _MdkController extends MdkVideoController {
       player.setProperty('avio.reconnect', '1');
       player.setProperty('avio.reconnect_delay_max', '7');
       if (ignoreInvalidCertificates) player.setProperty('avio.tls_verify', '0');
-      final userAgent = source.requestHeaders.entries
-          .where((entry) => entry.key.toLowerCase() == 'user-agent')
-          .map((entry) => entry.value)
-          .firstOrNull;
-      if (userAgent != null) {
-        player.setProperty('avformat.user_agent', userAgent);
-        player.setProperty('avio.user_agent', userAgent);
-      }
-      final headers = source.requestHeaders.entries
+      final requestHeaders = MpvNetworkPolicy.requestHeadersFor(
+        source.requestHeaders,
+      );
+      final userAgent = MpvNetworkPolicy.userAgentFor(requestHeaders);
+      player.setProperty('avformat.user_agent', userAgent);
+      player.setProperty('avio.user_agent', userAgent);
+      final route = CoveNetworkSecurity.routeFor(
+        CoveNetworkService.mediaServer,
+      );
+      final url = source.url;
+      final remote =
+          Platform.isAndroid &&
+          (url.scheme == 'https' || url.scheme == 'http') &&
+          !const {'localhost', '127.0.0.1', '::1'}.contains(url.host);
+      final proxy =
+          remote &&
+          route.mode != CoveProxyMode.direct &&
+          !route.shouldBypass(url);
+      final headers = requestHeaders.entries
+          .where((entry) => entry.key.toLowerCase() != 'user-agent')
           .map((entry) => '${entry.key}: ${entry.value}')
           .join('\r\n');
-      if (headers.isNotEmpty) {
-        player.setProperty('avio.headers', '$headers\r\n');
-      }
       player.onEvent((event) {
         if (!_owns(player, generation)) return;
+        if (event.error < 0 ||
+            event.category.startsWith('decoder.') ||
+            event.detail == '1st_frame') {
+          debugPrint(
+            'CoveMDK: ${event.category} ${event.error} ${const {"FFmpeg", "AMediaCodec", "1st_frame", "open"}.contains(event.detail) ? event.detail : ""}',
+          );
+        }
         if (event.error == 0 &&
             event.detail != 'open' &&
             event.detail != 'size') {
@@ -179,7 +206,7 @@ class _MdkController extends MdkVideoController {
       });
       player.onMediaStatus((previous, current) {
         if (!_owns(player, generation)) return true;
-        if (current.test(mdk.MediaStatus.invalid)) {
+        if (_ready && current.test(mdk.MediaStatus.invalid)) {
           errors.add('MDK could not load the media');
         }
         return true;
@@ -203,8 +230,33 @@ class _MdkController extends MdkVideoController {
               : null,
         );
       });
-      player.media = source.url.toString();
-      final preparation = defaultTargetPlatform == TargetPlatform.windows
+      var uri = url;
+      final path = url.path.toLowerCase();
+      final segmented = path.endsWith('.m3u8') || path.endsWith('.mpd');
+      if (remote && !segmented) {
+        // STRM 重定向地址可能只允许一次读取，每次定位从服务器重新协商 Range。
+        final local = _relay = MpvTlsRelay(url, requestHeaders);
+        try {
+          uri = await local.open();
+          player.setProperty('avio.seekable', '1');
+        } on Object catch (error) {
+          await local.dispose();
+          if (!_owns(player, generation)) return;
+          _relay = null;
+          if (proxy) rethrow;
+          debugPrint(
+            'CoveMDK: range unavailable (${error.runtimeType}), opening original stream',
+          );
+        }
+      } else if (proxy && route.mode != CoveProxyMode.system) {
+        final address = MpvNetworkPolicy.proxyFor(url);
+        if (address == null) throw StateError('MDK 当前代理不支持分段清单，请切换播放方式');
+        player.setProperty('avio.http_proxy', address.toString());
+      }
+      if (!_owns(player, generation)) return;
+      player.setProperty('avio.headers', _relay == null ? '$headers\r\n' : 'Accept-Encoding: identity\r\n');
+      player.media = uri.toString();
+      final preparation = Platform.isWindows
           ? player.prepare(
               position: position.inMilliseconds,
               flags: mdk.SeekFlag(
@@ -278,25 +330,39 @@ class _MdkController extends MdkVideoController {
       renderSize.value = await player.textureSize;
       if (!_owns(player, generation)) return;
       textureId.value = texture;
-      if (defaultTargetPlatform == TargetPlatform.android &&
-          position > Duration.zero) {
-        await seek(position);
-        if (!_owns(player, generation)) return;
-      }
       _publish(player);
       await beforePlay();
       if (!_owns(player, generation)) return;
       player.state = mdk.PlaybackState.playing;
+      // 纹理创建完成时解码器可能仍在切换音轨，等到首帧真正呈现后再定位。
+      var resumePending = Platform.isAndroid && position > Duration.zero;
       _poll = Timer.periodic(const Duration(milliseconds: 250), (_) {
-        if (_owns(player, generation)) {
-          _publish(player);
+        if (!_owns(player, generation)) return;
+        if (resumePending && (firstFrame.value || player.position > 0)) {
+          resumePending = false;
+          unawaited(_resumeAfterStart(player, generation, position));
         }
+        _publish(player);
       });
       _tryStartPreferredExternalSubtitle(player, generation);
-    } on Object {
+    } on Object catch (error, stack) {
+      debugPrint('CoveMDK: ${error.runtimeType} $stack');
       if (_owns(player, generation)) await release();
       rethrow;
     }
+  }
+
+  Future<void> _resumeAfterStart(
+    mdk.Player player,
+    int generation,
+    Duration position,
+  ) async {
+    final result = await player.seek(position: position.inMilliseconds);
+    if (!_owns(player, generation)) return;
+    debugPrint(
+      'CoveMDK: resume target=${position.inMilliseconds} result=$result',
+    );
+    if (result < 0 && result != -2) errors.add('mdk_resume_failed:$result');
   }
 
   bool _owns(mdk.Player player, int generation) =>
@@ -803,6 +869,7 @@ class _MdkController extends MdkVideoController {
     );
     if (!_owns(player, generation)) return;
     if (result < 0) throw StateError('MDK seek failed ($result)');
+    debugPrint('CoveMDK: seeked to $result ms');
     if (_endReported) {
       _endReported = false;
       player.state = mdk.PlaybackState.playing;
@@ -905,6 +972,9 @@ class _MdkController extends MdkVideoController {
   Future<void> _releasePlayer() async {
     _poll?.cancel();
     _poll = null;
+    final relay = _relay;
+    _relay = null;
+    if (relay != null) unawaited(relay.dispose());
     final player = _player;
     _player = null;
     _pendingDefaultSubtitleId = null;

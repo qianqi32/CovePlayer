@@ -14,6 +14,7 @@ import '../../app/cove_feedback.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
+import '../player/cove_disc_launch_transition.dart';
 import '../../app/cove_modal.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/router.dart';
@@ -641,6 +642,10 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
   }) async {
     await Navigator.of(context, rootNavigator: true).push(
       CovePlayerRoute<void>(
+        discLaunch: CoveDiscLaunchConfig.forResource(
+          widget.preferences,
+          resource,
+        ),
         settings: const RouteSettings(name: AppRoutes.player),
         preference: CoveMotionScope.preferenceOf(context),
         builder: (_) => LocalMediaPlayerPage(

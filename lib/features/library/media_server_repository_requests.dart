@@ -1,6 +1,100 @@
 part of 'media_server_repository.dart';
 
+// 在 HTTP 层排队，统计和聚合组件内部并行发出的请求也计入同一个额度。
+class HomeRequestQueue {
+  static final _sessions = Expando<HomeRequestQueue>();
+  static HomeRequestQueue forSession(Object session) =>
+      _sessions[session] ??= HomeRequestQueue();
+
+  final _slots = <String, List<Completer<void>>>{};
+  final _limits = <Object, DateTime>{};
+
+  Future<http.Response> send(Server server, Future<void> abort,
+      Future<http.Response> Function() request, DateTime Function() now) async {
+    final slots = _slots.putIfAbsent(server.id, () => []);
+    final slot = Completer<void>();
+    slots.add(slot);
+    if (slots.length <= 3) slot.complete();
+    var cancelled = false;
+    abort.then((_) {
+      cancelled = true;
+      if (!slot.isCompleted) slot.complete();
+    });
+    try {
+      await slot.future;
+      if (cancelled) throw http.RequestAbortedException();
+      final key = (server.id, server.originUrl, server.userId, server.token, server.deviceId);
+      final time = now();
+      _limits.removeWhere((_, until) => !until.isAfter(time));
+      final until = _limits[key];
+      if (until != null) {
+        throw MediaServerException('请求过于频繁', statusCode: 429, retryAfter: until.difference(time));
+      }
+      final response = await request();
+      if (response.statusCode == 429) {
+        final delay = _retryAfter(response.headers['retry-after'], now());
+        if (delay != null && delay > Duration.zero) {
+          final next = now().add(delay);
+          if (_limits[key]?.isAfter(next) != true) _limits[key] = next;
+        }
+      }
+      return response;
+    } finally {
+      slots.remove(slot);
+      if (slots.isEmpty) _slots.remove(server.id);
+      for (final waiting in slots.take(3)) {
+        if (!waiting.isCompleted) waiting.complete();
+      }
+    }
+  }
+}
+
+Duration? _retryAfter(String? value, DateTime now) {
+  final normalized = value?.trim();
+  if (normalized == null || normalized.isEmpty) return null;
+  final seconds = int.tryParse(normalized);
+  if (seconds != null) {
+    return seconds <= 0 ? Duration.zero : Duration(seconds: seconds);
+  }
+  final match = RegExp(
+    r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
+    r'(\d{2}):(\d{2}):(\d{2})\s+GMT$',
+  ).firstMatch(normalized);
+  if (match == null) return null;
+  const months = {
+    'jan': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'aug': 8,
+    'sep': 9,
+    'oct': 10,
+    'nov': 11,
+    'dec': 12,
+  };
+  final month = months[match.group(2)!.toLowerCase()];
+  if (month == null) return null;
+  final date = DateTime.utc(
+    int.parse(match.group(3)!),
+    month,
+    int.parse(match.group(1)!),
+    int.parse(match.group(4)!),
+    int.parse(match.group(5)!),
+    int.parse(match.group(6)!),
+  );
+  final duration = date.difference(now.toUtc());
+  return duration.isNegative ? Duration.zero : duration;
+}
+
 extension MediaServerRepositoryRequests on MediaServerRepository {
+  void retryHomeRoutes(Server server) {
+    final prefix = '${_sessionCache.serverKey(server)}\u0000';
+    _routeCooldowns.removeWhere((key, _) => key.startsWith(prefix));
+  }
+
   Future<Map<String, dynamic>> embyDanmaku(
     Server server,
     String itemId, {
@@ -128,7 +222,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         if (error.statusCode == 429) {
           final retryAfter = error.retryAfter;
           if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = now.add(retryAfter);
+            _serverRateLimits[sessionKey] = _now().add(retryAfter);
           }
           rethrow;
         }
@@ -197,7 +291,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         if (error.statusCode == 429) {
           final retryAfter = error.retryAfter;
           if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = now.add(retryAfter);
+            _serverRateLimits[sessionKey] = _now().add(retryAfter);
           }
           rethrow;
         }
@@ -347,53 +441,13 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
 
   MediaServerException _responseException(http.Response response) {
     final retryAfter = response.statusCode == 429
-        ? _retryAfter(response.headers['retry-after'])
+        ? _retryAfter(response.headers['retry-after'], _now())
         : null;
     return MediaServerException(
       '请求失败：${serverHttpErrorMessage(response.statusCode)}',
       statusCode: response.statusCode,
       retryAfter: retryAfter,
     );
-  }
-
-  Duration? _retryAfter(String? value) {
-    final normalized = value?.trim();
-    if (normalized == null || normalized.isEmpty) return null;
-    final seconds = int.tryParse(normalized);
-    if (seconds != null) {
-      return seconds <= 0 ? Duration.zero : Duration(seconds: seconds);
-    }
-    final match = RegExp(
-      r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
-      r'(\d{2}):(\d{2}):(\d{2})\s+GMT$',
-    ).firstMatch(normalized);
-    if (match == null) return null;
-    const months = {
-      'jan': 1,
-      'feb': 2,
-      'mar': 3,
-      'apr': 4,
-      'may': 5,
-      'jun': 6,
-      'jul': 7,
-      'aug': 8,
-      'sep': 9,
-      'oct': 10,
-      'nov': 11,
-      'dec': 12,
-    };
-    final month = months[match.group(2)!.toLowerCase()];
-    if (month == null) return null;
-    final date = DateTime.utc(
-      int.parse(match.group(3)!),
-      month,
-      int.parse(match.group(1)!),
-      int.parse(match.group(4)!),
-      int.parse(match.group(5)!),
-      int.parse(match.group(6)!),
-    );
-    final duration = date.difference(_now().toUtc());
-    return duration.isNegative ? Duration.zero : duration;
   }
 
   Future<http.Response> _postWithEmbyBase(
@@ -463,9 +517,9 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
           cacheServer: server,
         );
         if (response.statusCode == 429) {
-          final retryAfter = _retryAfter(response.headers['retry-after']);
+          final retryAfter = _retryAfter(response.headers['retry-after'], _now());
           if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = now.add(retryAfter);
+            _serverRateLimits[sessionKey] = _now().add(retryAfter);
           }
           return response;
         }
@@ -488,7 +542,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         if (error.statusCode == 429) {
           final retryAfter = error.retryAfter;
           if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = now.add(retryAfter);
+            _serverRateLimits[sessionKey] = _now().add(retryAfter);
           }
           rethrow;
         }
@@ -609,6 +663,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
       method: 'GET',
       operation: _diagnosticOperation(path),
       request: () => _sendRequest(
+        server: server,
         method: 'GET',
         uri: uri,
         headers: _headers(server),
@@ -634,6 +689,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
       method: remove ? 'DELETE' : 'POST',
       operation: _diagnosticOperation(path),
       request: () => _sendRequest(
+        server: server,
         method: remove ? 'DELETE' : 'POST',
         uri: uri,
         headers: requestHeaders ?? _headers(server, contentType: contentType),
@@ -747,6 +803,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
   }
 
   Future<http.Response> _sendRequest({
+    required Server server,
     required String method,
     required Uri uri,
     required Map<String, String> headers,
@@ -758,7 +815,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         ? _disposeAbort.future
         : Future.any([_disposeAbort.future, abortTrigger]);
     try {
-      return await sendAbortableHttpRequest(
+      Future<http.Response> send() => sendAbortableHttpRequest(
         client: _client,
         method: method,
         uri: uri,
@@ -768,6 +825,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         body: body,
         abortTrigger: combinedAbort,
       );
+      return await (homeRequests?.send(server, combinedAbort, send, _now) ?? send());
     } on AbortableHttpTimeoutException {
       throw const MediaServerException(
         '服务器响应超时，请检查网络后重试。',

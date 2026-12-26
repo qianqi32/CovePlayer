@@ -69,6 +69,10 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -656,6 +660,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         initialSubtitleDisabled: Boolean,
         isLive: Boolean = false,
         sourceMimeType: String? = null,
+        onExtensionFailure: ((Long) -> Unit)? = null,
     ): ExoPlayer {
         val previousPreload = completedPreload
         completedPreload = null
@@ -799,11 +804,14 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val extractors = playbackExtractors(context, subtitleParserFactory, ass)
+        val extractors = if (onExtensionFailure != null) playbackExtractors(context, subtitleParserFactory, ass)
+            else androidx.media3.extractor.DefaultExtractorsFactory()
         val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
             .setSubtitleParserFactory(subtitleParserFactory)
         val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
-        val defaultRenderers = renderersFactory(
+        val defaultRenderers = if (onExtensionFailure == null)
+            androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        else renderersFactory(
             context,
             videoDecoderPreference,
             audioDecoderPreference,
@@ -980,6 +988,13 @@ internal class Media3Player : EventChannel.StreamHandler {
                         "category=${playbackError.category} stage=${playbackError.stage} " +
                         "httpStatus=${findHttpResponseCode(error)} causes=${causeTypes(error)}",
                 )
+                if (onExtensionFailure != null && isMediaExtensionFailure(error)) {
+                    val position = player.currentPosition.coerceAtLeast(0)
+                    retryHandler.post {
+                        if (isCurrentSession(player, session) && playerView != null) onExtensionFailure(position)
+                    }
+                    return
+                }
                 if (playbackError.category == "subtitle" &&
                     recoverFromSubtitleFailure(player, session, error)
                 ) return
@@ -1220,6 +1235,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                 subtitleDataSourceFactory,
                 subtitleParserFactory,
                 session.generation,
+                localSubtitleFactory = SubtitleSizeLimitDataSourceFactory(
+                    FileDataSource.Factory(), subtitlePolicy.maximumSubtitleBytes,
+                ),
                 manifestFactory = if (offlineOnly) subtitleDataSourceFactory else upstreamFactory,
             )
         }
@@ -1254,6 +1272,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         generation: Long,
         preparedSource: MediaSource? = null,
         manifestFactory: DataSource.Factory = dataSourceFactory,
+        localSubtitleFactory: DataSource.Factory = dataSourceFactory,
     ): MediaSource {
         val contentItem = mediaItem.buildUpon()
             .setSubtitleConfigurations(emptyList())
@@ -1303,16 +1322,20 @@ internal class Media3Player : EventChannel.StreamHandler {
                     .setRoleFlags(configuration.roleFlags)
                     .build()
                 // 可解析的外挂字幕必须在提取阶段转换为 cues；新版 TextRenderer 不再默认解码原始文本。
+                // 离线视频缓存使用固定键，文件字幕必须独立读取。
+                val sidecarFactory = if (offlineOnly && configuration.uri.scheme == "file") {
+                    localSubtitleFactory
+                } else dataSourceFactory
                 val source = if (subtitleParserFactory.supportsFormat(format)) {
                     ProgressiveMediaSource.Factory(
-                        dataSourceFactory,
+                        sidecarFactory,
                         ExtractorsFactory {
                             arrayOf(SubtitleExtractor(subtitleParserFactory.create(format), format))
                         },
                     ).createMediaSource(MediaItem.fromUri(configuration.uri))
                 } else {
                     // 保留不支持格式的轨道信息，由播放器报告其支持状态。
-                    SingleSampleMediaSource.Factory(dataSourceFactory)
+                    SingleSampleMediaSource.Factory(sidecarFactory)
                         .setTreatLoadErrorsAsEndOfStream(false)
                         .createMediaSource(configuration, C.TIME_UNSET)
                 }
@@ -1445,7 +1468,20 @@ internal class Media3Player : EventChannel.StreamHandler {
             .setPrioritizeTimeOverSizeThresholdsForStreaming(hlsPrefetch)
             .setBackBuffer(minOf(explicitMaximumMs, MAX_BACK_BUFFER_MS), true)
             .build()
-        return object : LoadControl by control {
+        // Kotlin 的 by 不转发 Java 默认方法。Media3 默认实现会调用已废弃的无参方法并抛异常。
+        return object : LoadControl {
+            override fun onPrepared(playerId: PlayerId) = control.onPrepared(playerId)
+            override fun onStopped(playerId: PlayerId) = control.onStopped(playerId)
+            override fun onReleased(playerId: PlayerId) = control.onReleased(playerId)
+            override fun getAllocator(playerId: PlayerId) = control.getAllocator(playerId)
+            override fun getBackBufferDurationUs(playerId: PlayerId) = control.getBackBufferDurationUs(playerId)
+            override fun retainBackBufferFromKeyframe(playerId: PlayerId) = control.retainBackBufferFromKeyframe(playerId)
+            override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray,
+                trackSelections: Array<out ExoTrackSelection?>) = control.onTracksSelected(parameters, trackGroups, trackSelections)
+            override fun shouldContinuePreloading(playerId: PlayerId, timeline: Timeline,
+                mediaPeriodId: MediaSource.MediaPeriodId, bufferedDurationUs: Long) =
+                control.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
+
             private fun reachedLimit(params: LoadControl.Parameters): Boolean {
                 val limit = mobileLimitBytes
                 if (limit <= 0) return false

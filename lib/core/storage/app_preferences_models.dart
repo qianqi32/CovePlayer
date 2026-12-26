@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../domain/danmaku_models.dart';
 import '../domain/player_setting_models.dart';
 import '../domain/anime4k_policy.dart';
@@ -170,6 +172,9 @@ class PlayerUiPreferences {
     this.autoVersion = true,
     this.autoRoute = false,
     this.playerBadges = true,
+    this.badgesFollowControls = false,
+    this.rollingDurationDigits = true,
+    this.discLaunchTransition = true,
     this.resourceBadges = true,
     this.swipeEpisodes = false,
     this.prefetchEpisode = false,
@@ -210,6 +215,9 @@ class PlayerUiPreferences {
   final bool autoVersion;
   final bool autoRoute;
   final bool playerBadges;
+  final bool badgesFollowControls;
+  final bool rollingDurationDigits;
+  final bool discLaunchTransition;
   final bool resourceBadges;
   final bool swipeEpisodes;
   final bool prefetchEpisode;
@@ -250,6 +258,9 @@ class PlayerUiPreferences {
     bool? autoVersion,
     bool? autoRoute,
     bool? playerBadges,
+    bool? badgesFollowControls,
+    bool? rollingDurationDigits,
+    bool? discLaunchTransition,
     bool? resourceBadges,
     bool? swipeEpisodes,
     bool? prefetchEpisode,
@@ -289,6 +300,9 @@ class PlayerUiPreferences {
     autoVersion: autoVersion ?? this.autoVersion,
     autoRoute: autoRoute ?? this.autoRoute,
     playerBadges: playerBadges ?? this.playerBadges,
+    badgesFollowControls: badgesFollowControls ?? this.badgesFollowControls,
+    rollingDurationDigits: rollingDurationDigits ?? this.rollingDurationDigits,
+    discLaunchTransition: discLaunchTransition ?? this.discLaunchTransition,
     resourceBadges: resourceBadges ?? this.resourceBadges,
     swipeEpisodes: swipeEpisodes ?? this.swipeEpisodes,
     prefetchEpisode: prefetchEpisode ?? this.prefetchEpisode,
@@ -337,6 +351,9 @@ class PlayerUiPreferences {
     'autoVersion': autoVersion,
     'autoRoute': autoRoute,
     'playerBadges': playerBadges,
+    'badgesFollowControls': badgesFollowControls,
+    'rollingDurationDigits': rollingDurationDigits,
+    'discLaunchTransition': discLaunchTransition,
     'resourceBadges': resourceBadges,
     'swipeEpisodes': swipeEpisodes,
     'prefetchEpisode': prefetchEpisode,
@@ -419,6 +436,9 @@ class PlayerUiPreferences {
       autoVersion: readBool('autoVersion', true),
       autoRoute: readBool('autoRoute', false),
       playerBadges: readBool('playerBadges', true),
+      badgesFollowControls: readBool('badgesFollowControls', false),
+      rollingDurationDigits: readBool('rollingDurationDigits', true),
+      discLaunchTransition: readBool('discLaunchTransition', true),
       resourceBadges: readBool('resourceBadges', true),
       swipeEpisodes: readBool('swipeEpisodes', false),
       prefetchEpisode: readBool('prefetchEpisode', false),
@@ -495,6 +515,97 @@ class PlayerUiPreferences {
       },
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlayerUiPreferences &&
+      listEquals(topTools, other.topTools) &&
+      listEquals(bottomTools, other.bottomTools) &&
+      toolLabels == other.toolLabels &&
+      autoEngine == other.autoEngine &&
+      autoVersion == other.autoVersion &&
+      autoRoute == other.autoRoute &&
+      playerBadges == other.playerBadges &&
+      badgesFollowControls == other.badgesFollowControls &&
+      rollingDurationDigits == other.rollingDurationDigits &&
+      discLaunchTransition == other.discLaunchTransition &&
+      resourceBadges == other.resourceBadges &&
+      swipeEpisodes == other.swipeEpisodes &&
+      prefetchEpisode == other.prefetchEpisode &&
+      showCenterPlayButton == other.showCenterPlayButton &&
+      showSeekButtons == other.showSeekButtons &&
+      rewindSeconds == other.rewindSeconds &&
+      forwardSeconds == other.forwardSeconds &&
+      longPressSwipeSpeedEnabled == other.longPressSwipeSpeedEnabled &&
+      leftLongPressSlowEnabled == other.leftLongPressSlowEnabled &&
+      leftLongPressSlowSpeed == other.leftLongPressSlowSpeed &&
+      showClock == other.showClock &&
+      showNetworkSpeed == other.showNetworkSpeed &&
+      showBattery == other.showBattery &&
+      ignoreSafeArea == other.ignoreSafeArea &&
+      showSeekThumbnail == other.showSeekThumbnail &&
+      chapterDisplayMode == other.chapterDisplayMode &&
+      matchFrameRate == other.matchFrameRate &&
+      normalizeMovies == other.normalizeMovies &&
+      boostDialogue == other.boostDialogue &&
+      offlineLimitGb == other.offlineLimitGb &&
+      forceHighestRefreshRate == other.forceHighestRefreshRate &&
+      hdrSubtitleBrightnessEnabled == other.hdrSubtitleBrightnessEnabled &&
+      hdrSubtitlePeakNits == other.hdrSubtitlePeakNits &&
+      mpvHdrToneMapping == other.mpvHdrToneMapping &&
+      mpvHdrTargetPeakNits == other.mpvHdrTargetPeakNits &&
+      videoAudioMode == other.videoAudioMode &&
+      danmakuHeatmapStyle == other.danmakuHeatmapStyle &&
+      danmakuRenderer == other.danmakuRenderer &&
+      rememberDanmakuSources == other.rememberDanmakuSources &&
+      speedCarryMode == other.speedCarryMode &&
+      lastManualSpeed == other.lastManualSpeed;
+
+  @override
+  int get hashCode => Object.hashAll([
+    Object.hashAll(topTools),
+    Object.hashAll(bottomTools),
+    toolLabels,
+    autoEngine,
+    autoVersion,
+    autoRoute,
+    playerBadges,
+    badgesFollowControls,
+    rollingDurationDigits,
+    discLaunchTransition,
+    resourceBadges,
+    swipeEpisodes,
+    prefetchEpisode,
+    showCenterPlayButton,
+    showSeekButtons,
+    rewindSeconds,
+    forwardSeconds,
+    longPressSwipeSpeedEnabled,
+    leftLongPressSlowEnabled,
+    leftLongPressSlowSpeed,
+    showClock,
+    showNetworkSpeed,
+    showBattery,
+    ignoreSafeArea,
+    showSeekThumbnail,
+    chapterDisplayMode,
+    matchFrameRate,
+    normalizeMovies,
+    boostDialogue,
+    offlineLimitGb,
+    forceHighestRefreshRate,
+    hdrSubtitleBrightnessEnabled,
+    hdrSubtitlePeakNits,
+    mpvHdrToneMapping,
+    mpvHdrTargetPeakNits,
+    videoAudioMode,
+    danmakuHeatmapStyle,
+    danmakuRenderer,
+    rememberDanmakuSources,
+    speedCarryMode,
+    lastManualSpeed,
+  ]);
 }
 
 /// Maximum size of the cache used for ordinary ExoPlayer streaming.

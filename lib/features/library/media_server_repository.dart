@@ -38,6 +38,7 @@ part 'media_server_repository_subtitles.dart';
 class MediaServerRepository {
   MediaServerRepository({
     this.activityPreferences,
+    this.homeRequests,
     http.Client? client,
     Future<bool> Function()? isWifiConnection,
     ServerSessionCache? sessionCache,
@@ -52,6 +53,7 @@ class MediaServerRepository {
        _isWifiConnection = isWifiConnection ?? _defaultIsWifiConnection,
        _now = now ?? DateTime.now;
 
+  final HomeRequestQueue? homeRequests;
   final bool _ownsClient;
   final AppPreferences? activityPreferences;
   final http.Client _client;
@@ -116,6 +118,7 @@ class MediaServerRepository {
         abortTrigger: abortTrigger,
       );
     } on MediaServerException catch (error) {
+      if (homeRequests != null && (error.isTransportFailure || const {401, 403, 429}.contains(error.statusCode))) rethrow;
       if (error.isTransportFailure) {
         return const ServerLibrarySummary(isReachable: false);
       }
@@ -151,7 +154,7 @@ class MediaServerRepository {
         ),
       );
     } on MediaServerException catch (error) {
-      if (error.isTransportFailure) rethrow;
+      if (error.isTransportFailure || (homeRequests != null && const {401, 403, 429}.contains(error.statusCode))) rethrow;
     }
     if (server.kind != ServerKind.emby ||
         _usesEmbyBasePath(server) ||
@@ -227,7 +230,8 @@ class MediaServerRepository {
         series: _catalogPage(server, results[1]).total,
         episodes: _catalogPage(server, results[2]).total,
       );
-    } on Object {
+    } on Object catch (error) {
+      if (homeRequests != null && error is MediaServerException) rethrow;
       return ServerLibrarySummary(isReachable: reachableOnFailure);
     }
   }

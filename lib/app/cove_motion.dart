@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 
 import '../core/storage/app_preferences.dart';
+import '../features/player/cove_disc_launch_transition.dart';
 
 /// Makes the persisted motion choices available to routes, navigation, and
 /// modal components without coupling those widgets to [AppPreferences].
@@ -584,21 +585,45 @@ class CovePlayerRoute<T> extends PageRouteBuilder<T> {
     required WidgetBuilder builder,
     required AppMotionPreference preference,
     bool immediate = false,
+    CoveDiscLaunchConfig? discLaunch,
     super.settings,
   }) : super(
          transitionDuration: immediate
              ? Duration.zero
+             : discLaunch != null && preference != AppMotionPreference.reduced
+             ? const Duration(milliseconds: 840)
              : _fadeDuration(preference),
-         reverseTransitionDuration: _fadeDuration(preference),
-         pageBuilder: (context, animation, secondaryAnimation) =>
-             builder(context),
-         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-             CoveRouteTransitions.quietPlayer(
-               context: context,
+         reverseTransitionDuration: discLaunch != null && !immediate &&
+                 preference != AppMotionPreference.reduced
+             ? const Duration(milliseconds: 520)
+             : const Duration(milliseconds: 220),
+         pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           if (discLaunch != null && !immediate &&
+               preference != AppMotionPreference.reduced &&
+               CoveMotion.spatial(context)) {
+             return CoveDiscLaunchTransition(
                animation: animation,
+               config: discLaunch,
                child: child,
-             ),
+             );
+           }
+           return CoveRouteTransitions.quietPlayer(
+             context: context,
+             animation: animation,
+             child: child,
+           );
+         },
        );
+
+  @override
+  bool didPop(T? result) {
+    final progress = controller;
+    if (progress != null && progress.value < CoveDiscLaunchTransition.blackout) {
+      progress.reverseDuration = const Duration(milliseconds: 220);
+    }
+    return super.didPop(result);
+  }
 }
 
 PageRoute<T> covePageRoute<T>({

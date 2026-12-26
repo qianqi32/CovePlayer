@@ -411,6 +411,7 @@ class PlaybackMediaStream {
     this.isForced = false,
     this.isHearingImpaired = false,
     required this.isExternal,
+    this.deliveryUrl,
   });
 
   factory PlaybackMediaStream.fromJson(Map<String, dynamic> json) {
@@ -446,6 +447,7 @@ class PlaybackMediaStream {
       isDefault: json['IsDefault'] as bool? ?? false,
       isForced: json['IsForced'] as bool? ?? false,
       isHearingImpaired: json['IsHearingImpaired'] as bool? ?? false,
+      deliveryUrl: _firstText([json['DeliveryUrl']]),
       isExternal: json['IsExternal'] as bool? ?? false,
     );
   }
@@ -469,6 +471,7 @@ class PlaybackMediaStream {
   final bool isForced;
   final bool isHearingImpaired;
   final bool isExternal;
+  final String? deliveryUrl;
 
   PlaybackTrackFingerprint get selectionFingerprint => PlaybackTrackFingerprint(
     type: type == PlaybackMediaStreamType.audio ? 'audio' : 'subtitle',

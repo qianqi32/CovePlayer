@@ -5,8 +5,31 @@ import 'package:flutter/services.dart';
 
 import '../../core/storage/app_preferences.dart';
 import '../../player/platform_channel_contract.dart';
+import '../library/media_item.dart';
+import '../library/playback_media_source.dart';
 import '../servers/server.dart';
 import 'offline_download_manifest.dart';
+
+class DownloadSpeed {
+  int? _bytes;
+  Duration _time = Duration.zero;
+  double _rate = 0;
+
+  int sample(int bytes, Duration now) {
+    final previous = _bytes;
+    final elapsed = (now - _time).inMilliseconds;
+    if (previous == null || bytes < previous) {
+      _rate = 0;
+    } else {
+      if (elapsed < 500) return _rate.round();
+      final instant = (bytes - previous) * 1000 / elapsed;
+      _rate = _rate == 0 ? instant : .65 * _rate + .35 * instant;
+    }
+    _bytes = bytes;
+    _time = now;
+    return _rate.round();
+  }
+}
 
 class OfflineDownload {
   const OfflineDownload({
@@ -16,8 +39,10 @@ class OfflineDownload {
     required this.bytesDownloaded,
     required this.contentLength,
     this.failureReason,
+    this.progressOnly = false,
   });
 
+  final bool progressOnly;
   final String id;
   final String title;
   final OfflineDownloadState state;
@@ -37,6 +62,7 @@ class OfflineDownload {
       id: map['id'] as String? ?? '',
       title: map['title'] as String? ?? map['id'] as String? ?? '',
       state: state,
+      progressOnly: map['progressOnly'] == true,
       bytesDownloaded: (map['bytesDownloaded'] as num?)?.toInt() ?? 0,
       contentLength: (map['contentLength'] as num?)?.toInt() ?? 0,
       // Native failure data is intentionally allow-listed before it can reach
@@ -161,7 +187,8 @@ class OfflineDownloads {
 
   static bool isMusicCacheId(String id) => id.startsWith('music:');
 
-  static Stream<OfflineDownload> get changes => _changes;
+  static Stream<OfflineDownload> get changes => _changes.where((event) => !event.progressOnly);
+  static Stream<OfflineDownload> get taskUpdates => _changes;
 
   static final _admitting = <String>{};
 
@@ -185,6 +212,7 @@ class OfflineDownloads {
   static Future<bool> enqueueMedia({
     required Server server,
     required OfflineDownloadManifestEntry entry,
+    PlaybackMediaSource? mediaSource,
     required Uri source,
     required Map<String, String> headers,
     required int? expectedBytes,
@@ -201,6 +229,11 @@ class OfflineDownloads {
       await store.put(entry);
       try {
         await store.pinArtwork(entry, server);
+        final item = entry.item;
+        final version = mediaSource ?? (item is MediaDetail && item.mediaVersions.length == 1 ? item.mediaVersions.single : null);
+        if (version != null) {
+          await store.pinSubtitles(entry, server, version, headers);
+        }
         if (stillWanted?.call() == false) {
           await store.remove(id);
           return false;

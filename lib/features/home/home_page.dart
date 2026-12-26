@@ -57,7 +57,8 @@ import 'cupertino_library_controller.dart';
 import '../library/aggregate_search_page.dart';
 import '../library/search_page.dart';
 import 'appearance_settings_page.dart';
-import 'crash_diagnostics_page.dart';
+import 'network_diagnostics_page.dart';
+import 'runtime_diagnostics_page.dart';
 import 'display_preferences_page.dart';
 import 'music_sound_settings_page.dart';
 import 'music_cache_settings_page.dart';
@@ -72,6 +73,7 @@ import '../library/remote_media_connection.dart';
 import '../library/remote_media_page.dart';
 import '../player/danmaku/danmaku_settings_page.dart';
 import '../player/offline_download.dart';
+import '../player/offline_downloads_page.dart';
 import '../../player/media3_video.dart';
 import '../../player/mpv_online_cache.dart';
 import '../../player/subtitle_font_store.dart';
@@ -276,7 +278,7 @@ class _HomePageState extends State<HomePage> {
     _contentNavigator(context).push(
       covePageRoute<void>(
         preferences: widget.preferences,
-        builder: (_) => const CrashDiagnosticsPage(),
+        builder: (_) => const RuntimeDiagnosticsPage(detailed: true),
       ),
     );
   }

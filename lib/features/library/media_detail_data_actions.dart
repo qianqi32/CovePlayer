@@ -467,6 +467,7 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
         itemCanDownload: selected.canDownload,
       );
       final added = await OfflineDownloads.enqueueMedia(
+        mediaSource: choice.mediaSource,
         server: server,
         entry: OfflineDownloadManifestEntry(
           downloadId: id,
@@ -570,6 +571,7 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
         enqueue: (request) async {
           final entry = choices[request.candidate]!.entry;
           final added = await OfflineDownloads.enqueueMedia(
+            mediaSource: choices[request.candidate]!.mediaSource,
             server: entry.server,
             entry: OfflineDownloadManifestEntry(
               downloadId: request.candidate.id,

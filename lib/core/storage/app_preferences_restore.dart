@@ -514,9 +514,10 @@ extension AppPreferencesRestore on AppPreferences {
           values[AppPreferences._accentColorsKey],
         ) ??
         List<int>.of(AppPreferences.defaultAccentColors);
-    final restoredAccentColor = AppPreferences._accentColorFor(
-      values[AppPreferences._accentColorKey],
-    );
+    final savedAccent = values[AppPreferences._accentColorKey];
+    final restoredAccentColor = savedAccent == null
+        ? AppPreferences.defaultAccentColors.first
+        : AppPreferences._accentColorFor(savedAccent);
     if (restoredAccentColor != null &&
         !restoredAccentColors.contains(restoredAccentColor)) {
       restoredAccentColors.add(restoredAccentColor);

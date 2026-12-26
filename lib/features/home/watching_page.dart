@@ -848,7 +848,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       ),
     ];
     final active = options.firstWhere((item) => item.$1 == _section);
-    final ink = cupertino.CupertinoColors.label.resolveFrom(context);
+    final ink = Theme.of(context).colorScheme.primary;
     void selectSection(_CupertinoWatchingSection selected) {
       setState(() {
         _section = selected;
@@ -887,7 +887,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
                       color: option.$1 == _section ? ink.withValues(alpha: .11) : null,
                     ),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(option.$2, size: 19, color: ink),
+                      Icon(option.$2, size: 19, color: option.$1 == _section ? ink : Theme.of(context).colorScheme.onSurfaceVariant),
                       if (option.$1 == _section && available >= 212) ...[
                         const SizedBox(width: 5),
                         Flexible(child: FittedBox(fit: BoxFit.scaleDown,
@@ -1878,7 +1878,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
                     child: LinearProgressIndicator(
                       minHeight: 3,
                       value: _watchingProgress(item),
-                      color: cupertino.CupertinoColors.systemBlue,
+                      color: Theme.of(context).colorScheme.primary,
                       backgroundColor: const Color(0x55000000),
                     ),
                   ),
@@ -2030,7 +2030,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   }) {
     final color = destructive
         ? cupertino.CupertinoColors.systemRed.resolveFrom(context)
-        : cupertino.CupertinoColors.label.resolveFrom(context);
+        : Theme.of(context).colorScheme.primary;
     return CoveCupertinoGroupedRow(
       first: first,
       last: last,
@@ -2358,8 +2358,8 @@ class _WatchingLandscapeRow extends StatelessWidget {
                   child: LinearProgressIndicator(
                     minHeight: 3,
                     value: _watchingProgress(item),
-                    color: cupertino.CupertinoColors.white,
-                    backgroundColor: const Color(0x66000000),
+                    color: Theme.of(context).colorScheme.primary,
+                    backgroundColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .45),
                   ),
                 ),
               ),

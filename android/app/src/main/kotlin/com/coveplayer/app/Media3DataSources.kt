@@ -64,7 +64,7 @@ internal class CoveMediaProxyRoute private constructor(
             require(mode in setOf("direct", "system", "http", "socks5"))
             val host = raw?.get("host") as? String ?: ""
             val port = (raw?.get("port") as? Number)?.toInt() ?: 0
-            if (mode == "http") require(host.isNotBlank() && port in 1..65535)
+            if (mode == "http" || mode == "socks5") require(host.isNotBlank() && port in 1..65535)
             val domains = (raw?.get("proxyDomains") as? List<*>)
                 ?.map { it as? String ?: throw IllegalArgumentException("Invalid proxy domain") }
                 ?: emptyList()
@@ -87,9 +87,9 @@ internal class CoveMediaProxyRoute private constructor(
 
     fun configure(builder: OkHttpClient.Builder): OkHttpClient.Builder {
         if (mode == "system") return builder
-        if (mode != "http") return builder.proxy(Proxy.NO_PROXY)
+        if (mode == "direct") return builder.proxy(Proxy.NO_PROXY)
         val address = InetSocketAddress.createUnresolved(host, port)
-        val proxy = Proxy(Proxy.Type.HTTP, address)
+        val proxy = Proxy(if (mode == "socks5") Proxy.Type.SOCKS else Proxy.Type.HTTP, address)
         builder.proxySelector(object : ProxySelector() {
             override fun select(uri: URI): List<Proxy> {
                 val destination = uri.host?.lowercase() ?: return listOf(Proxy.NO_PROXY)
@@ -104,7 +104,7 @@ internal class CoveMediaProxyRoute private constructor(
 
             override fun connectFailed(uri: URI, sa: SocketAddress, ioe: IOException) = Unit
         })
-        if (username.isNotEmpty()) {
+        if (mode == "http" && username.isNotEmpty()) {
             builder.proxyAuthenticator { _, response ->
                 if (response.request.header("Proxy-Authorization") != null) null
                 else response.request.newBuilder()
@@ -145,6 +145,19 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     ) {
         val base = if (ignoreInvalidCertificates) insecureHttpClient() else OkHttpClient()
         val builder = mediaProxyRoute.configure(base.newBuilder())
+        builder.addNetworkInterceptor { chain ->
+            val request = chain.request()
+            val target = request.url
+            val origin = Uri.parse(primaryUrl)
+            val sameOrigin = target.host.equals(origin.host, true) && target.scheme == origin.scheme &&
+                target.port == (if (origin.port != -1) origin.port else if (origin.scheme == "https") 443 else 80)
+            if (sameOrigin) chain.proceed(request) else {
+                val safe = request.newBuilder()
+                headers.keys.filterNot { it.equals("User-Agent", true) || it.equals("Accept-Encoding", true) }
+                    .forEach { safe.removeHeader(it) }
+                chain.proceed(safe.build())
+            }
+        }
         if (!http2Enabled) builder.protocols(listOf(Protocol.HTTP_1_1))
         OkHttpDataSource.Factory(builder.followSslRedirects(true).build())
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)

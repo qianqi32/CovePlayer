@@ -439,7 +439,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
 
   Future<void> _showSourcePicker() async {
     Widget sourcePicker(ScrollController? scrollController) =>
-        _CupertinoSourcePicker(
+        CupertinoSearchSourcePicker(
           servers: _scope == CoveCupertinoSearchScope.myMedia
               ? _servers
               : const <Server>[],
@@ -1495,8 +1495,9 @@ String _publicMediaMetadata(TmdbDiscoveryItem item) => [
 
 enum _PublicSearchMode { titles, people }
 
-class _CupertinoSourcePicker extends StatefulWidget {
-  const _CupertinoSourcePicker({
+class CupertinoSearchSourcePicker extends StatefulWidget {
+  const CupertinoSearchSourcePicker({
+    super.key,
     required this.servers,
     required this.includeTmdb,
     required this.selectedSourceIds,
@@ -1513,10 +1514,10 @@ class _CupertinoSourcePicker extends StatefulWidget {
   final ScrollController? scrollController;
 
   @override
-  State<_CupertinoSourcePicker> createState() => _CupertinoSourcePickerState();
+  State<CupertinoSearchSourcePicker> createState() => _CupertinoSearchSourcePickerState();
 }
 
-class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
+class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicker> {
   late Set<String> _selected = Set<String>.of(widget.selectedSourceIds);
 
   Set<String> get _allSourceIds => {
@@ -1531,104 +1532,110 @@ class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
   }
 
   @override
-  Widget build(BuildContext context) => CoveModalSheetContent(
-    title: context.l10n.text('来源'),
-    showDragHandle: MediaQuery.sizeOf(context).width < 720,
-    scrollController: widget.scrollController,
-    contentPadding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-    content: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${context.l10n.text('搜索来源')}  ${_selected.intersection(_allSourceIds).length}/${_allSourceIds.length}',
-                style: CoveCupertinoTypography.status(context),
-              ),
-            ),
-            CupertinoButton(
-              minimumSize: const Size(0, 34),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              onPressed: () => setState(() => _selected = _allSourceIds),
-              child: Text(context.l10n.text('全选')),
-            ),
-            CupertinoButton(
-              minimumSize: const Size(0, 34),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              onPressed: () => setState(
-                () => _selected = _allSourceIds.difference(_selected),
-              ),
-              child: Text(context.l10n.text('反选')),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        CoveCupertinoGroupedSurface(
-          child: Column(
+  Widget build(BuildContext context) {
+    final scheme = material.Theme.of(context).colorScheme;
+    return CoveModalSheetContent(
+      title: context.l10n.text('来源'),
+      showDragHandle: MediaQuery.sizeOf(context).width < 720,
+      scrollController: widget.scrollController,
+      contentPadding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              if (widget.includeTmdb) ...[
-                _sourceRow(
-                  context,
-                  sourceId: widget.tmdbSourceId,
-                  label: 'TMDB',
-                  leading: _tmdbIcon(context),
+              Expanded(
+                child: Text(
+                  '${context.l10n.text('搜索来源')}  ${_selected.intersection(_allSourceIds).length}/${_allSourceIds.length}',
+                  style: CoveCupertinoTypography.status(context),
                 ),
-                if (widget.servers.isNotEmpty) _sourceDivider(context),
-              ],
-              for (var index = 0; index < widget.servers.length; index++) ...[
-                _sourceRow(
-                  context,
-                  sourceId: widget.servers[index].id,
-                  label: widget.servers[index].displayName,
-                  leading: CoveCupertinoServerIcon(server: widget.servers[index]),
+              ),
+              CupertinoButton(
+                foregroundColor: scheme.primary,
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () => setState(() => _selected = _allSourceIds),
+                child: Text(context.l10n.text('全选')),
+              ),
+              CupertinoButton(
+                foregroundColor: scheme.primary,
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () => setState(
+                  () => _selected = _allSourceIds.difference(_selected),
                 ),
-                if (index < widget.servers.length - 1) _sourceDivider(context),
-              ],
+                child: Text(context.l10n.text('反选')),
+              ),
             ],
           ),
-        ),
-      ],
-    ),
-    footerPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-    footer: Row(
-      children: [
-        Expanded(
-          child: CupertinoButton(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            borderRadius: BorderRadius.circular(999),
-            color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-            onPressed: () => setState(
-              () => _selected = Set<String>.of(widget.defaultSourceIds),
-            ),
-            child: Text(
-              context.l10n.text('重置为默认'),
-              style: CoveCupertinoTypography.body(context),
+          const SizedBox(height: 8),
+          CoveCupertinoGroupedSurface(
+            child: Column(
+              children: [
+                if (widget.includeTmdb) ...[
+                  _sourceRow(
+                    context,
+                    sourceId: widget.tmdbSourceId,
+                    label: 'TMDB',
+                    leading: _tmdbIcon(context),
+                  ),
+                  if (widget.servers.isNotEmpty) _sourceDivider(context),
+                ],
+                for (var index = 0; index < widget.servers.length; index++) ...[
+                  _sourceRow(
+                    context,
+                    sourceId: widget.servers[index].id,
+                    label: widget.servers[index].displayName,
+                    leading: CoveCupertinoServerIcon(server: widget.servers[index]),
+                  ),
+                  if (index < widget.servers.length - 1) _sourceDivider(context),
+                ],
+              ],
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: CupertinoButton(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            borderRadius: BorderRadius.circular(999),
-            color: CupertinoColors.label.resolveFrom(context),
-            onPressed: _selected.intersection(_allSourceIds).isEmpty
-                ? null
-                : () => Navigator.of(context).pop(_selected.intersection(_allSourceIds)),
-            child: Text(
-              context.l10n.text('完成'),
-              style: CoveCupertinoTypography.body(context).copyWith(
-                color: CupertinoColors.systemBackground.resolveFrom(context),
+        ],
+      ),
+      footerPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      footer: Row(
+        children: [
+          Expanded(
+            child: CupertinoButton(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              borderRadius: BorderRadius.circular(999),
+              color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+              onPressed: () => setState(
+                () => _selected = Set<String>.of(widget.defaultSourceIds),
+              ),
+              child: Text(
+                context.l10n.text('重置为默认'),
+                style: CoveCupertinoTypography.body(context),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 12),
+          Expanded(
+            child: CupertinoButton(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              borderRadius: BorderRadius.circular(999),
+              color: scheme.primary,
+              disabledColor: scheme.primary.withValues(alpha: .35),
+              onPressed: _selected.intersection(_allSourceIds).isEmpty
+                  ? null
+                  : () => Navigator.of(context).pop(_selected.intersection(_allSourceIds)),
+              child: Text(
+                context.l10n.text('完成'),
+                style: CoveCupertinoTypography.body(context).copyWith(
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _sourceRow(
     BuildContext context, {
@@ -1637,6 +1644,7 @@ class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
     required Widget leading,
   }) {
     final selected = _selected.contains(sourceId);
+    final scheme = material.Theme.of(context).colorScheme;
     return Semantics(
       checked: selected,
       button: true,
@@ -1662,6 +1670,8 @@ class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
             const SizedBox(width: 10),
             ExcludeSemantics(
               child: CupertinoCheckbox(
+                activeColor: scheme.primary,
+                checkColor: scheme.onPrimary,
                 value: selected,
                 onChanged: (_) => _toggle(sourceId),
               ),

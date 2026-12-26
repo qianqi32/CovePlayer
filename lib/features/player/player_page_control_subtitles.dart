@@ -819,7 +819,7 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                       )
                     : Switch.adaptive(
                         value: media.subtitleBold ?? false,
-                        activeTrackColor: const Color(0xFF32D05C),
+                        activeTrackColor: Theme.of(context).colorScheme.primary,
                         onChanged: onSetSubtitleBold,
                       ),
                 onTap: () => onSetSubtitleBold(!(media.subtitleBold ?? false)),
