@@ -141,6 +141,10 @@ class PlaybackService : MediaSessionService() {
 
         private fun report(endpoint: String, isPaused: Boolean? = null) {
             if (!started || stopped && endpoint != "/Stopped") return
+            if (context.isPlex) {
+                reportPlex(endpoint, isPaused == true)
+                return
+            }
             val positionTicks = player.currentPosition.coerceAtLeast(0) * 10_000
             val body = JSONObject().apply {
                 put("ItemId", context.itemId)
@@ -184,6 +188,52 @@ class PlaybackService : MediaSessionService() {
                         return@execute
                     }
                     Thread.sleep(REPORT_RETRY_DELAY_MS * (attempt + 1))
+                }
+            }
+        }
+
+        private fun reportPlex(endpoint: String, paused: Boolean) {
+            val live = context.liveStreamId.isNotEmpty()
+            val state = when {
+                endpoint == "/Stopped" -> "stopped"
+                paused -> "paused"
+                player.playbackState == Player.STATE_BUFFERING -> "buffering"
+                else -> "playing"
+            }
+            val time = player.currentPosition.coerceAtLeast(0).toString()
+            val path = if (live) context.liveStreamId else "/library/metadata/${context.itemId}"
+            val uri = android.net.Uri.parse(context.serverUrl.trimEnd('/') + "/:/timeline").buildUpon()
+                .appendQueryParameter("ratingKey", path.substringAfterLast('/'))
+                .appendQueryParameter("key", path)
+                .appendQueryParameter("state", state)
+                .appendQueryParameter("time", time)
+                .appendQueryParameter("X-Plex-Session-Identifier", context.playSessionId)
+            if (player.duration > 0) uri.appendQueryParameter("duration", player.duration.toString())
+            if (live) uri.appendQueryParameter("playbackTime", time).appendQueryParameter("hasMDE", "1")
+            val address = uri.build().toString()
+            executor.execute {
+                repeat(MAX_REPORT_ATTEMPTS) { attempt ->
+                    val code = runCatching {
+                        val connection = URL(address).openConnection() as HttpURLConnection
+                        try {
+                            connection.requestMethod = if (live) "GET" else "POST"
+                            connection.instanceFollowRedirects = false
+                            connection.connectTimeout = REQUEST_TIMEOUT_MS
+                            connection.readTimeout = REQUEST_TIMEOUT_MS
+                            connection.setRequestProperty("X-Plex-Token", context.token)
+                            connection.setRequestProperty("X-Plex-Product", "CovePlayer")
+                            connection.setRequestProperty("X-Plex-Client-Identifier", context.deviceId)
+                            connection.setRequestProperty("X-Plex-Session-Identifier", context.playSessionId)
+                            connection.responseCode
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }.getOrNull()
+                    if (code != null && code in 200..299) return@execute
+                    if ((code != null && code < 500) || attempt == MAX_REPORT_ATTEMPTS - 1) {
+                        Log.w(TAG, "Plex timeline failed: $code")
+                        return@execute
+                    }
                 }
             }
         }
@@ -280,6 +330,7 @@ data class ReportableMediaStream(
 data class PlaybackReportContext(
     val serverUrl: String,
     val isEmby: Boolean,
+    val isPlex: Boolean,
     val token: String,
     val deviceId: String,
     val itemId: String,

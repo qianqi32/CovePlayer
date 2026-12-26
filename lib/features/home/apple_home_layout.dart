@@ -1,14 +1,16 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator, CupertinoSliverRefreshControl;
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
+import '../../app/cove_motion.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../ui/cove_shimmer.dart';
 import '../../ui/typography.dart';
@@ -102,6 +104,13 @@ class AppleHomeCarouselController extends PageController {
   final VoidCallback onAdvance;
   static const _pageInterval = Duration(seconds: 10);
   Timer? _timer;
+  bool _active = true;
+
+  set active(bool value) {
+    if (_active == value) return;
+    _active = value;
+    _restartTimer();
+  }
 
   @override
   void attach(ScrollPosition position) {
@@ -119,7 +128,7 @@ class AppleHomeCarouselController extends PageController {
 
   void _restartTimer() {
     _timer?.cancel();
-    if (positions.length == 1 && !position.isScrollingNotifier.value) {
+    if (_active && positions.length == 1 && !position.isScrollingNotifier.value) {
       _timer = Timer.periodic(_pageInterval, (_) => onAdvance());
     }
   }
@@ -264,15 +273,12 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
     final background = widget.background;
     if (_heroKey.currentContext == null) _measureHero();
     final useArtwork = CoveCupertinoGeneralScope.maybeOf(context)?.cupertinoBackgroundStyle == CupertinoBackgroundStyle.artwork;
-    final scroll = CustomScrollView(
+    final scroll = prism.RefreshScrollView(
       controller: widget.controller,
-      primary: false,
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      slivers: [
-        if (widget.onRefresh != null)
-          CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
+      bounces: true,
+      padding: EdgeInsets.zero,
+      onRefresh: widget.onRefresh,
+      sliver: SliverMainAxisGroup(slivers: [
         SliverToBoxAdapter(
           child: NotificationListener<SizeChangedLayoutNotification>(
             onNotification: (_) {
@@ -301,7 +307,7 @@ class _AppleHomeCanvasState extends State<AppleHomeCanvas> {
               sliver: SliverMainAxisGroup(slivers: widget.slivers),
             ),
           ),
-      ],
+      ]),
     );
 
     final artwork = !useArtwork
@@ -727,8 +733,8 @@ Widget appleHeroNetworkArtwork({
   required Widget placeholder,
   required void Function(BuildContext, ImageProvider) onImage,
   void Function(HomeArtworkPhase, String, String)? onPhase,
-  Duration fadeInDuration = const Duration(milliseconds: 500),
-  Duration fadeOutDuration = const Duration(milliseconds: 1000),
+  Duration fadeInDuration = CoveMotion.image,
+  Duration fadeOutDuration = Duration.zero,
   bool immersivePhone = false,
 }) {
   final differentImages =
@@ -741,7 +747,7 @@ Widget appleHeroNetworkArtwork({
     required bool allowFallback,
   }) {
     final identity = imageCacheKey ?? imageUrl;
-    return CachedNetworkImage(
+    return CovePosterImage(
       key: ValueKey(identity),
       imageUrl: imageUrl,
       httpHeaders: headers,
@@ -868,7 +874,7 @@ class _TmdbHeroTitleState extends State<TmdbHeroTitle> {
     builder: (context, snapshot) {
       final url = tmdbImageUrl(snapshot.data?.logoPath, size: 'w500', preferences: widget.preferences);
       if (url == null) return widget.fallback;
-      return CachedNetworkImage(
+      return CovePosterImage(
         imageUrl: url,
         height: 68,
         fit: BoxFit.contain,
@@ -957,8 +963,7 @@ class AppleHomeRailSkeleton extends StatelessWidget {
     final width = AppleHomeCanvas.railWidth(context, landscape: landscape, library: library);
     final imageHeight = library && !CoveCupertinoLayout.isAndroidPad(context)
         ? 108.0 : width * (landscape || library ? 9 / 16 : 1.5);
-    final textHeight = MediaQuery.textScalerOf(context).scale(16);
-    final height = imageHeight + 8 + textHeight * 2 + 12;
+    final height = imageHeight + 8 + AppleHomeTypography.cardLabelHeight(context) + 12;
     final tint = Theme.of(context).colorScheme.onSurface.withValues(alpha: .06);
     return CoveShimmer(child: Semantics(
       label: '内容加载中',
@@ -1043,9 +1048,11 @@ class AppleHeroMetadata extends StatelessWidget {
         Container(
           constraints: const BoxConstraints(minHeight: 16),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          decoration: BoxDecoration(
-            border: Border.all(color: ink.withValues(alpha: .62)),
-            borderRadius: BorderRadius.circular(4),
+          decoration: ShapeDecoration(
+            color: ink.withValues(alpha: .12),
+            shape: const RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.all(Radius.circular(1000)),
+            ),
           ),
           child: Text(
             classification!.trim(),
@@ -1164,9 +1171,8 @@ class AppleHomePageIndicators extends StatelessWidget {
           for (var index = 0; index < count; index++) ...[
             if (index > 0) const SizedBox(width: 5),
             AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
+              duration: CoveMotion.spatial(context) ? CoveMotion.release : Duration.zero,
+              curve: CoveMotion.feedbackCurve,
               width: index == activeIndex ? 20 : 6,
               height: 6,
               decoration: BoxDecoration(

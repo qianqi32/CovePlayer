@@ -1,3 +1,4 @@
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,10 @@ Future<File> materializeAnime4kShader(Anime4kShaderAsset asset) async {
     bundleData.offsetInBytes,
     bundleData.lengthInBytes,
   );
+  if (asset == Anime4kShaderAsset.fsr1 &&
+      sha256.convert(content).toString().toUpperCase() != asset.sha256) {
+    throw const FormatException('FSR1 着色器资源校验失败');
+  }
   if (!await file.exists() || !listEquals(await file.readAsBytes(), content)) {
     final temporary = File(
       '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',

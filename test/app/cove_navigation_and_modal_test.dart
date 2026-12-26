@@ -1,5 +1,6 @@
+import 'package:cove_player/app/cove_localizations.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:cove_player/app/cove_cupertino_design.dart';
@@ -285,6 +286,7 @@ void main() {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
+          PrismLocalizationsDelegate(),
         ],
         home: Scaffold(
           body: Builder(
@@ -307,8 +309,8 @@ void main() {
     await tester.tap(find.text('open iOS confirmation'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
-    expect(find.byType(CupertinoDialogAction), findsNWidgets(2));
+    expect(find.byType(prism.AlertDialog), findsOneWidget);
+    expect(find.byType(prism.TextButton), findsNWidgets(2));
 
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
@@ -389,6 +391,7 @@ void main() {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
+          PrismLocalizationsDelegate(),
         ],
         home: Scaffold(
           body: Builder(
@@ -424,7 +427,7 @@ void main() {
     await tester.tap(find.text('open iOS shared dialog'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(prism.AlertDialog), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
 
     await tester.tap(find.text('Accept'));
@@ -448,6 +451,7 @@ void main() {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
+          PrismLocalizationsDelegate(),
         ],
         home: Scaffold(
           body: Builder(
@@ -472,7 +476,7 @@ void main() {
 
     await tester.tap(find.text('open iOS choices'));
     await tester.pumpAndSettle();
-    expect(find.byType(CoveCupertinoModalSurface), findsOneWidget);
+    expect(ModalRoute.of(tester.element(find.text('Dark'))), isA<prism.SnapSheetRoute>());
 
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
@@ -493,6 +497,7 @@ void main() {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
+          PrismLocalizationsDelegate(),
         ],
         home: Scaffold(
           body: Builder(
@@ -515,7 +520,7 @@ void main() {
     await tester.tap(find.text('open iOS panel'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CoveCupertinoModalSurface), findsOneWidget);
+    expect(ModalRoute.of(tester.element(find.text('iOS panel'))), isA<prism.SnapSheetRoute>());
     expect(find.text('iOS panel'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 

@@ -22,6 +22,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     bool enableDirectPlay = true,
     bool forceTranscode = false,
     bool preloadOnly = false,
+    bool probeStreamPrefix = false,
     Future<void>? abortTrigger,
     Set<String> excludedVideoCodecs = const {},
     Set<String> excludedAudioCodecs = const {},
@@ -29,7 +30,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     final sessionServer = server;
     String? explicitBase;
     if (routeUrl != null) {
-      if (server.kind != ServerKind.emby ||
+      if (!server.kind.hasRoutes ||
           !playbackRouteUrls(server).contains(routeUrl)) {
         throw const MediaServerException('所选播放线路已不可用');
       }
@@ -78,6 +79,23 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         selectedMediaSourceId == null || selectedMediaSourceId.isEmpty
         ? null
         : selectedMediaSourceId;
+    if (server.kind == ServerKind.plex) {
+      return _Plex(this, server, abortTrigger, sessionServer).target(
+        itemId,
+        bitrate: maxBitrate,
+        force: transcodeRequested,
+        direct: enableDirectPlay,
+        burn: subtitleMode == PlaybackSubtitleMode.burn,
+        preference: preferences?.playbackVersionPreference ??
+            PlaybackVersionPreference.automatic,
+        capabilities: capabilities,
+        sourceId: requestedMediaSourceId,
+        fingerprint: mediaSourceFingerprint,
+        audio: audioStreamIndex,
+        subtitle: subtitleStreamIndex,
+        start: startPosition,
+      );
+    }
     Map<String, dynamic> playbackPayloadFor(
       DeviceProfileCapabilities? profileCapabilities,
     ) {
@@ -260,11 +278,21 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       );
       rethrow;
     }
-    final rangePrefix = await _probePlaybackRangePrefix(
-      playbackServer,
-      target,
-      abortTrigger: abortTrigger,
-    );
+    // 外部播放器无法把开流失败回传给本机，仍在交接前确认兼容路径。
+    String? rangePrefix;
+    if (playbackServer.streamUrlPrefix.trim().isEmpty &&
+        playbackServer.kind == ServerKind.emby &&
+        _isTrustedPlaybackUrl(playbackServer, target.source)) {
+      rangePrefix = _sessionCache.streamPrefixFor(playbackServer);
+      if (rangePrefix == null &&
+          (probeStreamPrefix || runtime == PlaybackRuntime.androidCast)) {
+        rangePrefix = await probePlaybackRangePrefix(
+          playbackServer,
+          target,
+          abortTrigger: abortTrigger,
+        );
+      }
+    }
     if (rangePrefix != null && rangePrefix.isNotEmpty) {
       playbackServer = playbackServer.copyWith(streamUrlPrefix: rangePrefix);
       target = resolveTarget(playbackServer, playbackJson, capabilities);
@@ -288,6 +316,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String playSessionId, {
     bool pinToServerUrl = false,
   }) async {
+    if(server.kind==ServerKind.plex)return _Plex(this,server).stop(playSessionId);
     final response = await _postWithEmbyBase(
       server,
       '/Videos/ActiveEncodings',
@@ -328,6 +357,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String? mediaSourceId,
     Duration duration = Duration.zero,
   }) async {
+    if(server.kind==ServerKind.plex)return _Plex(this,server).markers(itemId);
     final segmentsFuture = mediaSegments(server, itemId);
     final itemFuture = _nextChapters.remove((server.id, server.userId, itemId)) ?? _chaptersAndTrickplay(
       server,
@@ -365,7 +395,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
   ) async {
     try {
       final detail = _decode(
-        await _getUserItems(server, {
+        await _browserItems(server, {
           'Fields': 'Chapters',
           if (mediaSourceId != null && mediaSourceId.isNotEmpty)
             'MediaSourceId': mediaSourceId,
@@ -400,7 +430,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     }
   }
 
-  Future<String?> _probePlaybackRangePrefix(
+  Future<String?> probePlaybackRangePrefix(
     Server server,
     PlaybackTarget target, {
     Future<void>? abortTrigger,
@@ -413,50 +443,29 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     if (!_isTrustedPlaybackUrl(server, source)) return null;
     final base = Uri.tryParse(server.url);
     if (base == null) return null;
-    final cacheKey = [
-      server.id,
-      server.url,
-      base.path,
-      source.scheme,
-      source.host,
-      source.port,
-    ].join('|');
-    if (_streamRangePrefixes.containsKey(cacheKey)) {
-      return _streamRangePrefixes[cacheKey];
-    }
+    final revision = _sessionCache.revisionFor(server);
     final relativePath = _relativePlaybackPath(base, source);
-    if (relativePath == null || relativePath.isEmpty) {
-      _streamRangePrefixes[cacheKey] = null;
-      return null;
-    }
-    final serverPath = base.path.toLowerCase();
-    final alternate =
-        serverPath.endsWith('/emby') ||
-            relativePath.toLowerCase().startsWith('/emby/')
-        ? null
-        : base.replace(
-            path:
-                '${base.path.replaceFirst(RegExp(r'/+$'), '')}/emby$relativePath',
-            query: source.query,
-          );
+    if (relativePath == null || relativePath.isEmpty) return null;
+    final basePath = base.path.replaceFirst(RegExp(r'/+$'), '');
+    if (basePath.toLowerCase().endsWith('/emby')) return null;
+    final prefixed = relativePath.toLowerCase().startsWith('/emby/');
+    final alternatePath = prefixed
+        ? relativePath.substring('/emby'.length)
+        : '/emby$relativePath';
+    final alternate = source.replace(path: '$basePath$alternatePath');
     var canceled = false;
     abortTrigger?.then<void>((_) => canceled = true);
     final rangeResults = await Future.wait([
       _supportsPlaybackRange(server, source, abortTrigger: abortTrigger),
-      if (alternate != null)
-        _supportsPlaybackRange(server, alternate, abortTrigger: abortTrigger),
+      _supportsPlaybackRange(server, alternate, abortTrigger: abortTrigger),
     ]);
     if (canceled) throw http.RequestAbortedException(source);
-    if (rangeResults.first) {
-      _streamRangePrefixes[cacheKey] = null;
-      return null;
-    }
-    if (rangeResults.length > 1 && rangeResults[1]) {
-      _streamRangePrefixes[cacheKey] = '/emby';
-      return '/emby';
-    }
-    _streamRangePrefixes[cacheKey] = null;
-    return null;
+    if (_disposeAbort.isCompleted || revision != _sessionCache.revisionFor(server)) return null;
+    if (!rangeResults.first && !rangeResults.last) return null;
+    final usePrefix = rangeResults.first ? prefixed : !prefixed;
+    final prefix = usePrefix ? '/emby' : '';
+    _sessionCache.rememberStreamPrefix(server, prefix);
+    return rangeResults.first ? null : prefix;
   }
 
   String? _relativePlaybackPath(Uri base, Uri source) {
@@ -669,6 +678,12 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     required bool completed,
     required String? remoteServerId,
   }) async {
+    if(server.kind==ServerKind.plex){
+      final plex=_Plex(this,server);
+      await plex.timeline(itemId,position,'stopped',offline:playedAt);
+      if(completed)await plex.played(itemId,true);
+      return;
+    }
     final date = playedAt.toUtc().toIso8601String();
     final ticks = position.inMicroseconds * 10;
     late final http.Response response;
@@ -720,6 +735,12 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     int? subtitleStreamIndex,
     bool pinToServerUrl = false,
   }) async {
+    if (server.kind == ServerKind.plex) {
+      final route = target.reportServerUrl;
+      final plex = _Plex(this, route.isEmpty ? server : server.copyWith(url: route), null, server);
+      final state = endpoint == '/Stopped' ? 'stopped' : isPaused == true ? 'paused' : 'playing';
+      return plex.timeline(target.itemId, position, state, target: target);
+    }
     final body = <String, Object>{
       'ItemId': target.itemId,
       if (target.mediaSourceId.isNotEmpty)

@@ -36,10 +36,26 @@ extension AppPreferencesBackupValidation on AppPreferences {
     _validateBool(value, 'autoOpenLastLibraryOnStartup');
     _validateBool(value, 'cupertinoLandscapeMenuBottom');
     _validateEnum(value, 'cupertinoGlassStyle', CupertinoGlassStyle.values);
-    _validateEnum(value, 'cupertinoGlassIntensity', CupertinoGlassIntensity.values);
-    _validateEnum(value, 'cupertinoDetailTransition', CupertinoDetailTransition.values);
-    _validateEnum(value, 'cupertinoBottomBarBehavior', CupertinoBottomBarBehavior.values);
-    _validateEnum(value, 'cupertinoBackgroundStyle', CupertinoBackgroundStyle.values);
+    _validateEnum(
+      value,
+      'cupertinoGlassIntensity',
+      CupertinoGlassIntensity.values,
+    );
+    _validateEnum(
+      value,
+      'cupertinoDetailTransition',
+      CupertinoDetailTransition.values,
+    );
+    _validateEnum(
+      value,
+      'cupertinoBottomBarBehavior',
+      CupertinoBottomBarBehavior.values,
+    );
+    _validateEnum(
+      value,
+      'cupertinoBackgroundStyle',
+      CupertinoBackgroundStyle.values,
+    );
     final homePages = value['cupertinoHomePages'];
     if (homePages != null &&
         CupertinoHomePageConfiguration.listFromJson(homePages) == null) {
@@ -202,8 +218,11 @@ extension AppPreferencesBackupValidation on AppPreferences {
     _validateBool(value, 'mpvStretchImageSubtitlesEnabled');
     _validateEnum(value, 'audioLanguage', TrackLanguagePreference.values);
     _validateEnum(value, 'subtitleLanguage', TrackLanguagePreference.values);
-    _validateEnum(value, 'subtitleChineseConversion',
-        SubtitleChineseConversionPreference.values);
+    _validateEnum(
+      value,
+      'subtitleChineseConversion',
+      SubtitleChineseConversionPreference.values,
+    );
     _validateEnum(
       value,
       'secondarySubtitleLanguage',
@@ -382,11 +401,13 @@ extension AppPreferencesBackupValidation on AppPreferences {
       _invalidBackupValue('mediaDisplayPreferences');
     }
     if (value.containsKey('danmakuMatchMemories') &&
-        _danmakuMatchMemoriesFromBackup(value['danmakuMatchMemories']) == null) {
+        _danmakuMatchMemoriesFromBackup(value['danmakuMatchMemories']) ==
+            null) {
       _invalidBackupValue('danmakuMatchMemories');
     }
     if (value.containsKey('danmakuSeasonOffsets') &&
-        _danmakuSeasonOffsetsFromBackup(value['danmakuSeasonOffsets']) == null) {
+        _danmakuSeasonOffsetsFromBackup(value['danmakuSeasonOffsets']) ==
+            null) {
       _invalidBackupValue('danmakuSeasonOffsets');
     }
     if (value.containsKey('playbackSelectionPreferences') &&

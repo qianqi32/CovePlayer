@@ -657,15 +657,25 @@ class _ResourceServerCardState extends State<_ResourceServerCard> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(_latencyLabel(context), style: speedStyle),
-        if (widget.showLastOpened) ...[
+        if (widget.showLastOpened ||
+            (widget.server.keepAliveDays ?? 0) > 0) ...[
           const SizedBox(width: 8),
           Text('·', style: detailStyle),
           const SizedBox(width: 8),
           Text(
-            _lastOpenedLabel(context, widget.server.lastOpenedAt),
+            (widget.server.keepAliveDays ?? 0) > 0
+                ? widget.server.retentionLabel
+                : _lastOpenedLabel(context, widget.server.lastOpenedAt),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: detailStyle,
+            style: detailStyle?.copyWith(
+              color: switch (widget.server.remainingDays(DateTime.now()) ??
+                  99) {
+                <= 0 => Colors.red,
+                <= 3 => Colors.orange,
+                _ => null,
+              },
+            ),
           ),
         ],
       ],
@@ -942,7 +952,7 @@ List<CoveMenuAction> _windowsServerMenuActions(
       value: _WindowsServerMenuAction.routes,
       icon: Icons.route_outlined,
       label: context.l10n.text('管理服务器线路'),
-      enabled: server.kind == ServerKind.emby,
+      enabled: server.kind.hasRoutes,
     ),
     action(
       value: _WindowsServerMenuAction.reauthenticate,
@@ -1030,7 +1040,7 @@ List<CoveMenuAction> _serverMenuActions(
       value: _ServerMenuAction.routes,
       icon: Icons.router_rounded,
       label: context.l10n.text('服务器线路'),
-      enabled: server.kind == ServerKind.emby,
+      enabled: server.kind.hasRoutes,
     ),
     action(
       value: _ServerMenuAction.icon,
@@ -1116,7 +1126,7 @@ class _ServerAvatar extends StatelessWidget {
               ),
             )
           : ClipOval(
-              child: CachedNetworkImage(
+              child: CovePosterImage(
                 imageUrl: icon,
                 httpHeaders: ServerIconCache.headersFor(server, icon),
                 cacheKey: ServerIconCache.keyFor(icon),
@@ -1130,14 +1140,7 @@ class _ServerAvatar extends StatelessWidget {
     );
   }
 
-  Widget _defaultServerIcon(Server server) => Image.asset(
-    server.kind == ServerKind.emby
-        ? 'assets/images/servers/emby.png'
-        : 'assets/images/servers/jellyfin.png',
-    fit: BoxFit.cover,
-    width: size,
-    height: size,
-  );
+  Widget _defaultServerIcon(Server server) => ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
 }
 
 String _lastOpenedLabel(BuildContext context, DateTime? value) {

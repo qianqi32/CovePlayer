@@ -27,6 +27,7 @@ Future<T?> showCoveChoiceDialog<T>(
   if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
     return showCoveAdaptiveSheet<T>(
       context,
+      longList: choices.length >= 10,
       builder: (sheetContext) => Semantics(
         scopesRoute: true,
         namesRoute: true,
@@ -252,11 +253,6 @@ class _CoveChoiceContent<T> extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: option.swatch,
                                     shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: scheme.outline.withValues(
-                                        alpha: .4,
-                                      ),
-                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -332,19 +328,16 @@ class _CoveCupertinoChoiceContent<T> extends StatefulWidget {
 class _CoveCupertinoChoiceContentState<T>
     extends State<_CoveCupertinoChoiceContent<T>> {
   final _searchController = TextEditingController();
-  final _scrollController = ScrollController(keepScrollOffset: false);
   var _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final accent = CoveCupertinoColors.selectionAccent(context);
     final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
     final searchable = useAndroidStyle && widget.choices.length >= 10;
     final query = _query.trim().toLowerCase();
@@ -368,31 +361,12 @@ class _CoveCupertinoChoiceContentState<T>
           minimumSize: const Size.fromHeight(58),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           alignment: Alignment.centerLeft,
-          onPressed: () => Navigator.of(context).pop(option.value),
+          onPressed: () {
+            if (!selected) CoveHaptics.selection();
+            Navigator.of(context).pop(option.value);
+          },
           child: Row(
             children: [
-              if (!useAndroidStyle) ...[
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: accent, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: selected
-                      ? Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            shape: BoxShape.circle,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 18),
-              ],
               if (option.swatch != null) ...[
                 Container(
                   width: 20,
@@ -400,9 +374,6 @@ class _CoveCupertinoChoiceContentState<T>
                   decoration: BoxDecoration(
                     color: option.swatch,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: CupertinoColors.separator.resolveFrom(context),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -438,10 +409,8 @@ class _CoveCupertinoChoiceContentState<T>
                   ],
                 ),
               ),
-              if (useAndroidStyle && selected) ...[
-                const SizedBox(width: 12),
-                Icon(CupertinoIcons.check_mark, size: 20, color: accent),
-              ],
+              const SizedBox(width: 12),
+              prism.SelectionCheck(visible: selected),
             ],
           ),
         ),
@@ -479,11 +448,14 @@ class _CoveCupertinoChoiceContentState<T>
         if (searchable)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: CupertinoSearchTextField(
+            child: prism.SearchField(
               controller: _searchController,
-              placeholder: context.l10n.text('搜索'),
+              hintText: context.l10n.text('搜索'),
               onChanged: (value) {
-                if (_scrollController.hasClients) _scrollController.jumpTo(0);
+                final controller = PrimaryScrollController.maybeOf(context);
+                if (controller != null && controller.hasClients) {
+                  controller.jumpTo(0);
+                }
                 setState(() => _query = value);
               },
             ),
@@ -503,7 +475,7 @@ class _CoveCupertinoChoiceContentState<T>
                 )
               : searchable
               ? CustomScrollView(
-                  controller: _scrollController,
+                  primary: true,
                   center: const ValueKey('choice-center'),
                   anchor: selectedIndex <= 0
                       ? 0

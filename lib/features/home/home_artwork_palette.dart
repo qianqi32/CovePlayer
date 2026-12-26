@@ -238,7 +238,7 @@ abstract final class AppleHomeArtworkDiagnostics {
 Future<({Color lower, Color? upper})> homeArtworkColors(
   ImageProvider provider,
 ) async {
-  final sample = ResizeImage.resizeIfNeeded(32, 32, provider);
+  final sample = ResizeImage.resizeIfNeeded(32, 32, provider is ResizeImage ? provider.imageProvider : provider);
   final stream = sample.resolve(ImageConfiguration.empty);
   final result = Completer<({Color lower, Color? upper})>();
   late final ImageStreamListener listener;

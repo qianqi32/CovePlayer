@@ -11,9 +11,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.PreloadException
 import androidx.media3.exoplayer.source.preload.PreloadManagerListener
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.text.SubtitleParser
 
 // 文件头由有字节上限的缓存任务写入。只准备时间线，正式协商后才绑定数据源与字幕解析器。
 @UnstableApi
@@ -71,11 +69,10 @@ internal class NextMediaSource(
 
     fun take(
         factory: DataSource.Factory,
-        parser: SubtitleParser.Factory,
-        ass: Media3Libass?,
+        playbackExtractors: ExtractorsFactory,
     ): MediaSource? {
         data = factory
-        extractors = ass?.extractorsFactory() ?: DefaultExtractorsFactory().setSubtitleParserFactory(parser)
+        extractors = playbackExtractors
         return manager.getMediaSource(item)
     }
 

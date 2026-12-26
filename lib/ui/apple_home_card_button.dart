@@ -1,8 +1,6 @@
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 
-import 'package:flutter/services.dart';
-
 import '../app/cove_motion.dart';
 import 'apple_theme.dart';
 
@@ -38,81 +36,27 @@ class AppleScopedCardButton extends StatelessWidget {
         child: child,
       );
     }
-    return _MaterialCardButton(
-      onPressed: onPressed,
-      minimumSize: minimumSize ?? const Size(0, 44),
-      padding: padding,
-      alignment: alignment,
-      pressedOpacity: pressedOpacity,
-      child: child,
-    );
-  }
-}
-
-class _MaterialCardButton extends StatefulWidget {
-  const _MaterialCardButton({
-    required this.onPressed,
-    required this.minimumSize,
-    required this.padding,
-    required this.alignment,
-    required this.pressedOpacity,
-    required this.child,
-  });
-
-  final VoidCallback? onPressed;
-  final Size minimumSize;
-  final EdgeInsetsGeometry padding;
-  final AlignmentGeometry alignment;
-  final double pressedOpacity;
-  final Widget child;
-
-  @override
-  State<_MaterialCardButton> createState() => _MaterialCardButtonState();
-}
-
-class _MaterialCardButtonState extends State<_MaterialCardButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = CoveMotion.duration(
-      context,
-      standard: Duration(milliseconds: _pressed ? 110 : 300),
-      reduced: Duration.zero,
-    );
-    return AnimatedScale(
-      scale: _pressed && duration != Duration.zero ? .965 : 1,
-      duration: duration,
-      curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+    return CovePressable(
+      enabled: onPressed != null,
       child: Material(
-    color: Colors.transparent,
-    child: InkWell(
-      enableFeedback: false,
-      onTap: widget.onPressed == null ? null : () {
-        if (duration != Duration.zero) HapticFeedback.lightImpact();
-        widget.onPressed!();
-      },
-      onHighlightChanged: (value) => setState(() => _pressed = value),
-      splashFactory: NoSplash.splashFactory,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedOpacity(
-        opacity: _pressed ? widget.pressedOpacity : 1,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 70),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: widget.minimumSize.width,
-            minHeight: widget.minimumSize.height,
-          ),
-          child: Padding(
-            padding: widget.padding,
-            child: Align(alignment: widget.alignment, child: widget.child),
+        color: Colors.transparent,
+        child: InkWell(
+          enableFeedback: false,
+          onTap: onPressed,
+          splashFactory: NoSplash.splashFactory,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: minimumSize?.width ?? 0,
+              minHeight: minimumSize?.height ?? 44,
+            ),
+            child: Padding(
+              padding: padding,
+              child: Align(alignment: alignment, child: child),
+            ),
           ),
         ),
       ),
-    ),
-  ),
-  );
+    );
   }
 }

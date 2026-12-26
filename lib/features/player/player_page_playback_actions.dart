@@ -41,7 +41,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   bool get _canSelectPlaybackRoute =>
       _isServerPlayback &&
       !_target.isLive &&
-      _activeServer.kind == ServerKind.emby &&
+      _activeServer.kind.hasRoutes &&
       _repository.playbackRouteUrls(_activeServer).length > 1;
 
   Future<void> _showPlaybackRoutes() async {

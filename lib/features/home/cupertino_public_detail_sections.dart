@@ -36,7 +36,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
     );
     final url = tmdbImageUrl(path, size: size, preferences: widget.preferences);
     if (url == null) return placeholder;
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: url,
       fit: BoxFit.cover,
       placeholder: (_, _) => placeholder,
@@ -78,7 +78,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
                 child: CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: () => Navigator.of(context).push(
-                    CupertinoPageRoute<void>(
+                    coveCupertinoPageRoute<void>(context,
                       builder: (_) => CupertinoPublicPersonDetail(
                         person: TmdbPersonSearchItem(
                           id: person.id,
@@ -175,7 +175,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
             preferences: widget.preferences,
           ),
           onOpen: (index) => Navigator.of(context).push(
-            CupertinoPageRoute<void>(
+            coveCupertinoPageRoute<void>(context,
               builder: (_) => CupertinoPublicDetail(
                 item: detail.recommendations[index],
                 session: widget.session,
@@ -369,10 +369,10 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
     final controller = PageController(initialPage: initialIndex);
     Navigator.of(context)
         .push(
-          CupertinoPageRoute<void>(
+          coveCupertinoPageRoute<void>(context,
             builder: (_) => StatefulBuilder(
               builder: (context, update) => CupertinoPageScaffold(
-                navigationBar: CupertinoNavigationBar(
+                navigationBar: CoveCupertinoNavigationBar(
                   middle: Text('${index + 1} / ${images.length}'),
                 ),
                 child: SafeArea(
@@ -384,7 +384,7 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
                       minScale: 1,
                       maxScale: 4,
                       child: Center(
-                        child: CachedNetworkImage(
+                        child: CovePosterImage(
                           imageUrl: tmdbImageUrl(
                             images[index],
                             size: 'original',

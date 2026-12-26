@@ -1,12 +1,14 @@
+import '../../app/cove_cupertino_design.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
+import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/tmdb_api.dart';
-import 'service_application_settings.dart';
 import 'cupertino_general_settings_page.dart'
     show cupertinoSettingsSectionDensity;
 
@@ -18,15 +20,34 @@ Future<void> editTmdbAddress(
   final current = image
       ? preferences.tmdbImageBaseUrl
       : preferences.tmdbApiBaseUrl;
-  final result = await showServiceInputDialog(
+  final input = TextEditingController(text: current);
+  final value = await showCoveDialog<String>(
     context,
-    title: image ? 'TMDB 图片地址' : 'TMDB API 地址',
-    label: 'HTTPS 地址',
-    hint: image ? null : '该服务将收到自定义密钥。',
-    initialValue: current,
-    allowEmpty: true,
+    builder: (dialogContext) => CoveDialog(
+      title: Text(image ? 'TMDB 图片地址' : 'TMDB API 地址'),
+      content: SizedBox(
+        width: 480,
+        child: CoveTextField(
+          controller: input,
+          label: 'HTTPS 地址',
+          autocorrect: false,
+          enableSuggestions: false,
+        ),
+      ),
+      actions: [
+        CoveDialogAction(
+          label: '取消',
+          onPressed: () => Navigator.pop(dialogContext),
+        ),
+        CoveDialogAction(
+          label: '保存',
+          tone: CoveButtonTone.filled,
+          onPressed: () => Navigator.pop(dialogContext, input.text),
+        ),
+      ],
+    ),
   );
-  final value = result?.$1;
+  input.dispose();
   if (value == null) return;
   try {
     if (image) {
@@ -36,11 +57,19 @@ Future<void> editTmdbAddress(
     }
   } on FormatException catch (error) {
     if (context.mounted) {
-      showCoveFeedback(context, error.message, severity: CoveFeedbackSeverity.error);
+      showCoveFeedback(
+        context,
+        error.message,
+        severity: CoveFeedbackSeverity.error,
+      );
     }
   } on Object {
     if (context.mounted) {
-      showCoveFeedback(context, '无法保存 TMDB 地址', severity: CoveFeedbackSeverity.error);
+      showCoveFeedback(
+        context,
+        '无法保存 TMDB 地址',
+        severity: CoveFeedbackSeverity.error,
+      );
     }
   }
 }
@@ -58,23 +87,53 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
   bool _checking = false;
 
   Future<void> _editCredential() async {
-    final result = await showServiceInputDialog(
+    final input = TextEditingController();
+    final value = await showCoveDialog<String>(
       context,
-      title: 'TMDB 密钥',
-      label: 'API Key 或读取访问令牌',
-      obscure: true,
-      maxLength: 1024,
+      builder: (dialogContext) => CoveDialog(
+        title: const Text('TMDB 密钥'),
+        content: SizedBox(
+          width: 480,
+          child: CoveTextField(
+            controller: input,
+            label: 'API Key 或读取访问令牌',
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            maxLength: 1024,
+          ),
+        ),
+        actions: [
+          CoveDialogAction(
+            label: '取消',
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
+          CoveDialogAction(
+            label: '保存',
+            tone: CoveButtonTone.filled,
+            onPressed: () => Navigator.pop(dialogContext, input.text),
+          ),
+        ],
+      ),
     );
-    final value = result?.$1;
+    input.dispose();
     if (value == null || value.trim().isEmpty) return;
     try {
       await widget.preferences.setTmdbUserToken(value);
       if (mounted) {
-        showCoveFeedback(context, 'TMDB 密钥已保存', severity: CoveFeedbackSeverity.success);
+        showCoveFeedback(
+          context,
+          'TMDB 密钥已保存',
+          severity: CoveFeedbackSeverity.success,
+        );
       }
     } on Object {
       if (mounted) {
-        showCoveFeedback(context, '无法保存 TMDB 密钥', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          '无法保存 TMDB 密钥',
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     }
   }
@@ -89,11 +148,19 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
     try {
       await client.filterOptions(kind: 'genre', isMovie: true);
       if (mounted) {
-        showCoveFeedback(context, 'TMDB 连接成功', severity: CoveFeedbackSeverity.success);
+        showCoveFeedback(
+          context,
+          'TMDB 连接成功',
+          severity: CoveFeedbackSeverity.success,
+        );
       }
     } on Object {
       if (mounted) {
-        showCoveFeedback(context, 'TMDB 连接失败，请检查密钥和网络', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          'TMDB 连接失败，请检查密钥和网络',
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       client.dispose();
@@ -105,6 +172,8 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.preferences,
     builder: (context, _) {
+      final cupertino =
+          CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
       final sections = <Widget>[
         CoveSettingsSection(
           title: '访问凭据',
@@ -119,23 +188,36 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
                   : '未设置',
               onTap: _editCredential,
             ),
-            CoveSettingsTile(
-              icon: Icons.open_in_new,
-              title: '申请 TMDB 密钥',
-              onTap: () => openServiceRegistration(context, 'https://www.themoviedb.org/settings/api'),
-            ),
-            if (widget.preferences.hasTmdbUserToken)
-              CoveSettingsTile(
-                icon: Icons.restart_alt_outlined,
-                title: widget.preferences.hasBuiltInTmdb ? '恢复内置配置' : '清除自定义密钥',
-                onTap: () => widget.preferences.setTmdbUserToken(''),
+            if (cupertino) ...[
+              CoveCupertinoFormAction(
+                '测试连接',
+                busy: _checking,
+                onPressed: widget.preferences.tmdbReadAccessToken.isEmpty
+                    ? null
+                    : _checkConnection,
               ),
-            CoveSettingsTile(
-              icon: Icons.network_check_outlined,
-              title: '测试连接',
-              enabled: !_checking && widget.preferences.tmdbReadAccessToken.isNotEmpty,
-              onTap: _checkConnection,
-            ),
+              if (widget.preferences.hasTmdbUserToken)
+                CoveCupertinoFormAction(
+                  '恢复构建配置',
+                  destructive: true,
+                  onPressed: () => widget.preferences.setTmdbUserToken(''),
+                ),
+            ] else ...[
+              if (widget.preferences.hasTmdbUserToken)
+                CoveSettingsTile(
+                  icon: Icons.restart_alt_outlined,
+                  title: '恢复构建配置',
+                  onTap: () => widget.preferences.setTmdbUserToken(''),
+                ),
+              CoveSettingsTile(
+                icon: Icons.network_check_outlined,
+                title: '测试连接',
+                enabled:
+                    !_checking &&
+                    widget.preferences.tmdbReadAccessToken.isNotEmpty,
+                onTap: _checkConnection,
+              ),
+            ],
           ],
         ),
         CoveSettingsSection(
@@ -145,13 +227,15 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
               icon: Icons.public_outlined,
               title: 'TMDB API 地址',
               description: widget.preferences.tmdbApiBaseUrl,
-              onTap: () => editTmdbAddress(context, widget.preferences, image: false),
+              onTap: () =>
+                  editTmdbAddress(context, widget.preferences, image: false),
             ),
             CoveSettingsTile(
               icon: Icons.image_outlined,
               title: 'TMDB 图片地址',
               description: widget.preferences.tmdbImageBaseUrl,
-              onTap: () => editTmdbAddress(context, widget.preferences, image: true),
+              onTap: () =>
+                  editTmdbAddress(context, widget.preferences, image: true),
             ),
             CoveSettingsChoiceTile<String>(
               icon: Icons.language_outlined,
@@ -172,7 +256,7 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino &&
           !isWindowsDesktop;
       return CoveSettingsPage(
-        title: 'TMDB',
+        title: 'TMDB 元数据',
         children: useCupertinoDensity
             ? sections.map(cupertinoSettingsSectionDensity).toList()
             : sections,

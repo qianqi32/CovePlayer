@@ -49,6 +49,11 @@ class SessionStore {
     );
   }
 
+  Future<String?> readSpaceLock() =>
+      _storage.read(key: 'private_space_device_lock');
+  Future<void> storeSpaceLock(String? value) =>
+      _storage.write(key: 'private_space_device_lock', value: value);
+
   Future<List<Server>> readServers() async => (await readSession()).servers;
 
   Future<void> writeServers(List<Server> servers) {

@@ -54,12 +54,12 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
       query,
       abortTrigger: abortTrigger,
     );
-    return _page(server, response);
+    return _catalogPage(server, response);
   }
 
   /// Uses Jellyfin's current-user OpenAPI route while retaining Emby's
   /// user-scoped route shape.
-  Future<http.Response> _getUserItems(
+  Future<http.Response> _browserItems(
     Server server,
     Map<String, String>? query, {
     String suffix = '',
@@ -153,6 +153,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     Map<String, String>? query, {
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) throw const MediaServerException('Plex 不支持此操作',statusCode:501);
     final effectiveAbort = _combinedAbort(
       abortTrigger,
       _sessionAbortFor(server),
@@ -407,6 +408,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     Future<void>? abortTrigger,
     bool pinToServerUrl = false,
   }) async {
+    if (server.kind == ServerKind.plex) throw const MediaServerException('Plex 不支持此操作',statusCode:501);
     final requestAbort = abortTrigger == null
         ? _sessionAbortFor(server)
         : Future.any<void>([_sessionAbortFor(server), abortTrigger]);
@@ -761,6 +763,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         method: method,
         uri: uri,
         timeout: timeout ?? requestTimeout,
+        followRedirects: !headers.containsKey('X-Plex-Token'),
         headers: headers,
         body: body,
         abortTrigger: combinedAbort,

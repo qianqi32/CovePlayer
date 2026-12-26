@@ -73,8 +73,14 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
     }
     _opening = true;
     try {
-      await resumeServerMedia(context, preferences:preferences,session:widget.sessionController,
-        server:source.server,item:source.item);
+      await resumeServerMedia(
+        context,
+        repository: _repository,
+        preferences: preferences,
+        session: widget.sessionController,
+        server: source.server,
+        item: source.item,
+      );
     } finally {
       _opening = false;
     }
@@ -399,7 +405,9 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
           MediaRail(
             key:ValueKey(server.id),title:'',server:server,
             items:[for(final group in groups) if(group.first.server.id == server.id) group.first.item],
-            onOpen:(item) => _resume((server:server,item:item)),
+            onOpen: (item) => isWindowsDesktop
+                ? _resume((server: server, item: item))
+                : _open(server, item),
             onQuickPlay:(item) => _resume((server:server,item:item)),
             onDetails:(item) => _open(server,item),
             onSources:(item) => byItem[item]!.length > 1 ? () => _chooseSource(byItem[item]!) : null,

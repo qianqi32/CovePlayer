@@ -1,10 +1,13 @@
+import '../ui/surface.dart';
+
+import 'package:prism_ui/prism_ui.dart' as prism;
+
 import 'dart:ui';
 
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import 'cove_design.dart';
 import 'cove_cupertino_design.dart';
@@ -49,6 +52,7 @@ Future<T?> showCoveAdaptiveSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool cupertinoDarkSheet = false,
+  bool longList = false,
   CoveInterfaceStyle? interfaceStyle,
   Widget Function(BuildContext context, ScrollController controller)?
   snapBuilder,
@@ -61,6 +65,8 @@ Future<T?> showCoveAdaptiveSheet<T>(
     return _showCupertinoAdaptiveSheet<T>(
       context,
       darkSheet: cupertinoDarkSheet,
+      barrierLabel: barrierLabel,
+      longList: longList,
       builder: interfaceStyle == null
           ? builder
           : (_) => CoveDesignSystemScope(
@@ -92,192 +98,158 @@ Future<T?> showCoveAdaptiveSheet<T>(
   );
 }
 
+Future<T?> showCoveActionSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) => showCoveAdaptiveSheet<T>(
+  context,
+  interfaceStyle: CoveInterfaceStyle.cupertino,
+  builder: builder,
+);
+
+class CoveActionSheet extends StatelessWidget {
+  const CoveActionSheet({
+    super.key,
+    this.title,
+    this.message,
+    required this.actions,
+    this.cancelButton,
+  });
+
+  final Widget? title;
+  final Widget? message;
+  final List<Widget> actions;
+  final Widget? cancelButton;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+      children: [
+        if (title != null)
+          Center(
+            child: DefaultTextStyle(
+              style: CoveTextStyle.headline.of(context),
+              child: title!,
+            ),
+          ),
+        if (message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: DefaultTextStyle(
+              style: CoveCupertinoTypography.settingsDescription(context),
+              textAlign: TextAlign.center,
+              child: message!,
+            ),
+          ),
+        if (title != null || message != null) const SizedBox(height: 16),
+        CoveCupertinoGroupedSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, action) in actions.indexed)
+                CoveCupertinoGroupedRow(
+                  first: index == 0,
+                  last: index == actions.length - 1,
+                  inset: 16,
+                  child: action,
+                ),
+            ],
+          ),
+        ),
+        if (cancelButton != null) ...[
+          const SizedBox(height: 10),
+          CoveCupertinoGroupedSurface(child: cancelButton!),
+        ],
+      ],
+    ),
+  );
+}
+
+class CoveSheetAction extends StatelessWidget {
+  const CoveSheetAction({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.isDestructiveAction = false,
+    this.isDefaultAction = false,
+  });
+  final VoidCallback onPressed;
+  final Widget child;
+  final bool isDestructiveAction;
+  final bool isDefaultAction;
+
+  @override
+  Widget build(BuildContext context) => CupertinoButton(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+    onPressed: onPressed,
+    child: DefaultTextStyle(
+      style: CoveTextStyle.body
+          .of(context, emphasized: isDefaultAction)
+          .copyWith(
+            color: isDestructiveAction
+                ? CupertinoColors.systemRed.resolveFrom(context)
+                : CupertinoTheme.of(context).primaryColor,
+          ),
+      textAlign: TextAlign.center,
+      child: child,
+    ),
+  );
+}
+
 Future<T?> _showCupertinoAdaptiveSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   required bool darkSheet,
+  required bool longList,
+  required String? barrierLabel,
   Widget Function(BuildContext context, ScrollController controller)?
   snapBuilder,
   required bool barrierDismissible,
-}) {
-  final effectiveDark =
-      darkSheet || Theme.of(context).brightness == Brightness.dark;
-  return showCupertinoModalPopup<T>(
-  context: context,
-  barrierDismissible: barrierDismissible,
-  semanticsDismissible: barrierDismissible,
-  builder: (sheetContext) {
-    final size = MediaQuery.sizeOf(sheetContext);
-    final tablet = CoveCupertinoLayout.isTablet(sheetContext);
-    final insets = MediaQuery.viewInsetsOf(sheetContext);
-    final padding = MediaQuery.paddingOf(sheetContext);
-    final sheetWidth = tablet
-        ? (size.width - 48).clamp(0.0, 640.0)
-        : size.width;
-    final useSnapSheet =
-        snapBuilder != null &&
-        !tablet &&
-        CoveCupertinoLayout.usesAndroidStyle(sheetContext);
-    final snapAvailableHeight = (size.height - insets.bottom - padding.top)
-        .clamp(0.0, size.height)
-        .toDouble();
-    var snapClosing = false;
-    var snapPointerDown = false;
-    var snapExtent = 9 / 16;
-
-    void closeSnappedSheet() {
-      if (!barrierDismissible || snapExtent != 0 || snapClosing) return;
-      snapClosing = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (sheetContext.mounted &&
-            ModalRoute.of(sheetContext)?.isCurrent == true) {
-          Navigator.of(sheetContext).pop();
-        }
-      });
-    }
-    final sheet = ScaffoldMessenger(
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          top: tablet,
-          bottom: tablet,
-          child: Stack(
-            children: [
-              if (barrierDismissible)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.of(sheetContext).pop(),
-                  ),
-                ),
-              Align(
-                alignment: tablet ? Alignment.center : Alignment.bottomCenter,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: insets.bottom),
-                  child: SizedBox(
-                    width: sheetWidth,
-                    child: useSnapSheet
-                        ? SizedBox(
-                            height: snapAvailableHeight,
-                            child: NotificationListener<
-                              DraggableScrollableNotification
-                            >(
-                              onNotification: (notification) {
-                                if (notification.depth == 0) {
-                                  snapExtent = notification.extent;
-                                  if (!snapPointerDown) closeSnappedSheet();
-                                }
-                                return false;
-                              },
-                              child: Listener(
-                                onPointerDown: (_) => snapPointerDown = true,
-                                onPointerUp: (_) {
-                                  snapPointerDown = false;
-                                  closeSnappedSheet();
-                                },
-                                onPointerCancel: (_) {
-                                  snapPointerDown = false;
-                                  closeSnappedSheet();
-                                },
-                                child: DraggableScrollableSheet(
-                                expand: false,
-                                initialChildSize: 9 / 16,
-                                minChildSize: barrierDismissible ? 0 : 9 / 16,
-                                maxChildSize: .9,
-                                snap: true,
-                                snapAnimationDuration: CoveMotion.shouldAnimate(context)
-                                    ? CoveMotion.duration(
-                                        context,
-                                        standard: const Duration(milliseconds: 240),
-                                        reduced: const Duration(milliseconds: 100),
-                                      )
-                                    : const Duration(milliseconds: 1),
-                                snapSizes: barrierDismissible
-                                    ? const [9 / 16]
-                                    : null,
-                                shouldCloseOnMinExtent: false,
-                                builder: (context, controller) => LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final minHeight = snapAvailableHeight * 9 / 16;
-                                    final surfaceHeight =
-                                        constraints.maxHeight < minHeight
-                                        ? minHeight
-                                        : constraints.maxHeight;
-                                    return ClipRect(
-                                      child: OverflowBox(
-                                        alignment: Alignment.topCenter,
-                                        minHeight: surfaceHeight,
-                                        maxHeight: surfaceHeight,
-                                        child: CoveCupertinoModalSurface(
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(
-                                                  CoveCupertinoTokens.modalRadius,
-                                                ),
-                                              ),
-                                          child: SafeArea(
-                                            top: false,
-                                            child: Material(
-                                              type: MaterialType.transparency,
-                                              child: snapBuilder(
-                                                context,
-                                                controller,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                                ),
-                              ),
-                            ),
-                          )
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight:
-                                  (size.height -
-                                          insets.bottom -
-                                          padding.top -
-                                          padding.bottom -
-                                          (tablet ? 48 : 0))
-                                      .clamp(0.0, size.height * .84),
-                            ),
-                            child: CoveCupertinoModalSurface(
-                              borderRadius: tablet
-                                  ? BorderRadius.circular(
-                                      CoveCupertinoTokens.modalRadius,
-                                    )
-                                  : const BorderRadius.vertical(
-                                      top: Radius.circular(
-                                        CoveCupertinoTokens.modalRadius,
-                                      ),
-                                    ),
-                              child: SafeArea(
-                                top: false,
-                                child: Material(
-                                  type: MaterialType.transparency,
-                                  child: Builder(builder: builder),
-                                ),
-                              ),
-                            ),
-                          ),
+}) async {
+  final dark = darkSheet || Theme.of(context).brightness == Brightness.dark;
+  final route = prism.SnapSheetRoute<T>(
+    barrierLabel: barrierLabel ?? context.l10n.text('关闭'),
+    barrierDismissible: barrierDismissible,
+    sheetBarrierColor: prism.ColorScheme.of(context).modalScrim,
+    fitsContent: !longList && snapBuilder == null,
+    builder: (sheetContext, controller) {
+      final body = CoveElevatedSurfaceTheme(
+        child: CoveSurfaceScope(
+          level: CoveSurfaceLevel.page,
+          child: CupertinoUserInterfaceLevel(
+            data: CupertinoUserInterfaceLevelData.elevated,
+            child: PrimaryScrollController(
+              controller: controller!,
+              automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+              child: Builder(
+                builder: (context) => Material(
+                  color: CoveCupertinoColors.baseBackground(context),
+                  child: Builder(
+                    builder: (context) => snapBuilder == null
+                        ? builder(context)
+                        : snapBuilder(context, controller),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-    if (!effectiveDark || Theme.of(sheetContext).brightness == Brightness.dark) {
-      return sheet;
-    }
-    return _wrapAppleDarkTheme(sheetContext, sheet);
-  },
-);
+      );
+      if (dark && Theme.of(sheetContext).brightness != Brightness.dark) {
+        return _wrapAppleDarkTheme(
+          sheetContext,
+          prism.ElevatedSurfaceTheme(child: body),
+        );
+      }
+      return body;
+    },
+  );
+  final result = await prism.sheetNavigatorOf(context).push<T>(route);
+  await route.completed;
+  return result;
 }
 
 Widget _wrapAppleDarkTheme(BuildContext context, Widget child) {
@@ -305,17 +277,29 @@ Future<T?> _showCoveModal<T>(
   String? barrierLabel,
   required bool useBackdropBlur,
 }) async {
-  final callerDark = Theme.of(context).brightness == Brightness.dark;
-  final androidCupertinoDialog =
-      CoveCupertinoLayout.usesAndroidStyle(context) &&
-      (interfaceStyle ?? CoveDesignSystemScope.of(context)) ==
-          CoveInterfaceStyle.cupertino &&
-      presentation == CoveModalPresentation.dialog;
+  final style = interfaceStyle ?? CoveDesignSystemScope.of(context);
+  if (style == CoveInterfaceStyle.cupertino &&
+      presentation == CoveModalPresentation.dialog) {
+    return prism.showFloatingDialog<T>(
+      context: context,
+      dismissible: barrierDismissible,
+      child: Center(
+        child: CoveDesignSystemScope(
+          style: style,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Builder(
+              builder: (context) =>
+                  CoveAdaptiveDialogContent(child: builder(context)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   final duration = CoveMotion.duration(
     context,
-    standard: androidCupertinoDialog
-        ? const Duration(milliseconds: 404)
-        : const Duration(milliseconds: 260),
+    standard: const Duration(milliseconds: 260),
     reduced: const Duration(milliseconds: 150),
   );
   final result = await showGeneralDialog<T>(
@@ -329,41 +313,44 @@ Future<T?> _showCoveModal<T>(
       final content = ScaffoldMessenger(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: _CoveModalLayer(
-            presentation: presentation,
-            useBackdropBlur: useBackdropBlur,
-            barrierDismissible: barrierDismissible,
-            child: Builder(
-              builder: (context) {
-                final modalChild = builder(context);
-                final style = CoveDesignSystemScope.of(context);
-                return style == CoveInterfaceStyle.fluent ||
-                        style == CoveInterfaceStyle.cupertino
-                    ? CoveAdaptiveDialogContent(child: modalChild)
-                    : modalChild;
-              },
-            ),
+          body: Stack(
+            children: [
+              if (useBackdropBlur && !DeviceCapabilities.prefersReducedEffects)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                        child: const ColoredBox(color: Colors.transparent),
+                      ),
+                    ),
+                  ),
+                ),
+              _CoveModalLayer(
+                presentation: presentation,
+                barrierDismissible: barrierDismissible,
+                child: Builder(
+                  builder: (context) {
+                    final modalChild = builder(context);
+                    final style = CoveDesignSystemScope.of(context);
+                    return style == CoveInterfaceStyle.fluent ||
+                            style == CoveInterfaceStyle.cupertino
+                        ? CoveAdaptiveDialogContent(child: modalChild)
+                        : modalChild;
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       );
-      final effectiveStyle =
-          interfaceStyle ?? CoveDesignSystemScope.of(context);
       final scoped = interfaceStyle == null
           ? content
           : CoveDesignSystemScope(style: interfaceStyle, child: content);
-      if (callerDark &&
-          effectiveStyle == CoveInterfaceStyle.cupertino &&
-          Theme.of(dialogContext).brightness != Brightness.dark) {
-        return _wrapAppleDarkTheme(dialogContext, scoped);
-      }
       return scoped;
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       if (!CoveMotion.shouldAnimate(context)) return child;
-      if (androidCupertinoDialog &&
-          duration == const Duration(milliseconds: 404)) {
-        return _CoveAlertTransition(animation: animation, child: child);
-      }
       final curve = CurvedAnimation(
         parent: animation,
         curve: Curves.easeOutCubic,
@@ -371,12 +358,7 @@ Future<T?> _showCoveModal<T>(
       );
       final transformed = switch (presentation) {
         CoveModalPresentation.dialog => ScaleTransition(
-          scale: Tween<double>(
-            begin: androidCupertinoDialog
-                ? 1.1
-                : .96,
-            end: 1,
-          ).animate(curve),
+          scale: Tween<double>(begin: .96, end: 1).animate(curve),
           child: child,
         ),
         CoveModalPresentation.bottomSheet => SlideTransition(
@@ -403,90 +385,4 @@ Future<T?> _showCoveModal<T>(
   // until the modal is actually gone.
   if (duration > Duration.zero) await Future<void>.delayed(duration);
   return result;
-}
-
-final _coveAlertSpring = _CoveAlertSpring();
-
-class _CoveAlertSpring extends Curve {
-  final _simulation = SpringSimulation(
-    SpringDescription.withDurationAndBounce(
-      duration: const Duration(milliseconds: 275),
-    ),
-    0,
-    1,
-    0,
-  );
-
-  @override
-  double transformInternal(double t) =>
-      (_simulation.x(t * .404) / _simulation.x(.404)).clamp(0.0, 1.0);
-}
-
-class _CoveAlertTransition extends StatefulWidget {
-  const _CoveAlertTransition({required this.animation, required this.child});
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  State<_CoveAlertTransition> createState() => _CoveAlertTransitionState();
-}
-
-class _CoveAlertTransitionState extends State<_CoveAlertTransition> {
-  late CurvedAnimation _progress;
-  double? _exitScale;
-
-  void _listen() {
-    _progress = CurvedAnimation(
-      parent: widget.animation,
-      curve: _coveAlertSpring,
-      reverseCurve: _coveAlertSpring.flipped,
-    );
-    widget.animation.addStatusListener(_onStatus);
-  }
-
-  void _onStatus(AnimationStatus status) {
-    if (status == AnimationStatus.reverse) {
-      _exitScale = lerpDouble(1.2, 1, _progress.value);
-    } else if (status == AnimationStatus.forward) {
-      _exitScale = null;
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _listen();
-  }
-
-  @override
-  void didUpdateWidget(_CoveAlertTransition oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animation != widget.animation) {
-      oldWidget.animation.removeStatusListener(_onStatus);
-      _progress.dispose();
-      _exitScale = null;
-      _listen();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.animation.removeStatusListener(_onStatus);
-    _progress.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _progress,
-    child: widget.child,
-    builder: (context, child) => Opacity(
-      opacity: _progress.value.clamp(0.0, 1.0),
-      child: Transform.scale(
-        scale: _exitScale ?? lerpDouble(1.2, 1, _progress.value)!,
-        child: child,
-      ),
-    ),
-  );
 }

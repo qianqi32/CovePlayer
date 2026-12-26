@@ -479,6 +479,9 @@ class _AudioVideoDrawerTab extends StatelessWidget {
               for (final mode in const [
                 Anime4kMode.off,
                 Anime4kMode.adaptiveSharpen,
+                Anime4kMode.artCnn,
+                Anime4kMode.fsr1,
+                Anime4kMode.nvScaler,
                 Anime4kMode.fast,
                 Anime4kMode.balanced,
                 Anime4kMode.highQuality,
@@ -489,6 +492,9 @@ class _AudioVideoDrawerTab extends StatelessWidget {
                   label: switch (mode) {
                     Anime4kMode.off => l10n.text('关闭'),
                     Anime4kMode.adaptiveSharpen => l10n.text('锐化'),
+                    Anime4kMode.artCnn => 'ArtCNN',
+                    Anime4kMode.fsr1 => 'FSR1',
+                    Anime4kMode.nvScaler => 'NVScaler',
                     Anime4kMode.fast => l10n.text('快速'),
                     Anime4kMode.balanced => l10n.text('均衡'),
                     Anime4kMode.highQuality => l10n.text('高画质'),

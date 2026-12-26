@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/display_layout.dart';
@@ -291,7 +291,7 @@ class _WindowsMediaHoverPreviewCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CachedNetworkImage(
+                      CovePosterImage(
                         imageUrl: image.uri.toString(),
                         httpHeaders: image.headers,
                         cacheKey: image.cacheKey,

@@ -1,11 +1,12 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
@@ -556,18 +557,13 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           borderRadius: BorderRadius.circular(22),
           child: Padding(
             padding: const EdgeInsets.all(4),
-            child: CupertinoSlidingSegmentedControl<_PublicSearchMode>(
-              backgroundColor: CupertinoColors.transparent,
-              groupValue: _mode,
-              onValueChanged: (mode) { if (mode != null) _switchMode(mode); },
-              children: {
+            child: prism.SegmentedControl<_PublicSearchMode>(
+              value: _mode,
+              onChanged: _switchMode,
+              segments: [
                 for (final mode in _PublicSearchMode.values)
-                  mode: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    child: Text(context.l10n.text(mode == _PublicSearchMode.titles ? '影视' : '演员'),
-                        style: TextStyle(color: CupertinoColors.label.resolveFrom(context), fontSize: 14)),
-                  ),
-              },
+                  (mode, context.l10n.text(mode == _PublicSearchMode.titles ? '影视' : '演员')),
+              ],
             ),
           ),
         ),
@@ -856,7 +852,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           leading: _publicSourceIcon(context, CupertinoIcons.person_2),
           title: 'TMDB',
           onViewAll: () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(
+            coveCupertinoPageRoute<void>(context,
               builder: (_) => CupertinoPublicPeopleResultsPage(
                 query: term,
                 people: items,
@@ -895,7 +891,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
                 person: items[index],
                 preferences: widget.preferences,
                 onTap: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
+                  coveCupertinoPageRoute<void>(context,
                     builder: (_) => CupertinoPublicPersonDetail(
                       person: items[index],
                       tmdbToken: widget.preferences.tmdbReadAccessToken,
@@ -914,7 +910,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           onViewAll: result.people.isEmpty
               ? null
               : () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
+                  coveCupertinoPageRoute<void>(context,
                     builder: (_) => CupertinoServerPeopleResultsPage(
                       server: result.server,
                       query: term,
@@ -986,10 +982,9 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
   ) {
     if (!person.hasId) return;
     Navigator.of(context).push(
-      CoveRoute<void>(
+      covePageRoute<void>(
         settings: const RouteSettings(name: '/person'),
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+        preferences: widget.preferences,
         builder: (_) => PersonPage(
           server: server,
           person: person,
@@ -1068,7 +1063,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
         leading: _publicSourceIcon(context, CupertinoIcons.globe),
         title: 'TMDB',
         onViewAll: () => Navigator.of(context).push(
-          CupertinoPageRoute<void>(
+          coveCupertinoPageRoute<void>(context,
             builder: (_) => CupertinoPublicSearchResultsPage(
               query: term,
               items: items,
@@ -1100,7 +1095,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
               metadata: _publicMediaMetadata(item),
               rating: item.rating,
               onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
+                coveCupertinoPageRoute<void>(context,
                   builder: (_) => CupertinoPublicDetail(
                     item: item,
                     session: widget.session,
@@ -1135,7 +1130,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
         onViewAll: result.items.isEmpty
             ? null
             : () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
+                coveCupertinoPageRoute<void>(context,
                   builder: (_) => CupertinoServerSearchResultsPage(
                     server: result.server,
                     query: term,
@@ -1208,7 +1203,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
                       .toDouble() +
                   CoveCupertinoSearchMediaRow.contentGap,
             ),
-            color: CupertinoColors.separator.resolveFrom(context),
+            color: CoveCupertinoColors.hairline(context),
           ),
         ),
       rows[index],
@@ -1272,7 +1267,7 @@ Widget _publicSearchPoster(
     width: width,
     image: url == null
         ? placeholder
-        : CachedNetworkImage(
+        : CovePosterImage(
             imageUrl: url,
             fit: BoxFit.cover,
             placeholder: (_, _) => placeholder,
@@ -1282,7 +1277,7 @@ Widget _publicSearchPoster(
     metadata: _publicMediaMetadata(item),
     rating: item.rating,
     onTap: () => Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      coveCupertinoPageRoute<void>(context,
         builder: (_) => CupertinoPublicDetail(
           item: item,
           session: session,
@@ -1484,7 +1479,7 @@ Widget _publicLandscapeImage(
     borderRadius: BorderRadius.circular(CoveCupertinoTokens.thumbnailRadius),
     child: url == null
         ? placeholder
-        : CachedNetworkImage(
+        : CovePosterImage(
             imageUrl: url,
             fit: BoxFit.cover,
             placeholder: (_, _) => placeholder,
@@ -1680,7 +1675,7 @@ class _CupertinoSourcePickerState extends State<_CupertinoSourcePicker> {
   Widget _sourceDivider(BuildContext context) => Container(
     height: .5,
     margin: const EdgeInsetsDirectional.only(start: 58),
-    color: CupertinoColors.separator.resolveFrom(context),
+    color: CoveCupertinoColors.hairline(context),
   );
 
   Widget _tmdbIcon(BuildContext context) => DecoratedBox(
@@ -1775,7 +1770,7 @@ class CupertinoServerSearchResultsPage extends StatelessWidget {
           if (index > 0)
             Container(
               height: .5,
-              color: CupertinoColors.separator.resolveFrom(context),
+              color: CoveCupertinoColors.hairline(context),
             ),
           CoveCupertinoSearchMediaRow(
             image: CoveCupertinoMediaImage(
@@ -1967,10 +1962,9 @@ class _CupertinoServerPeopleGrid extends StatelessWidget {
   void _openPerson(BuildContext context, MediaPerson person) {
     if (!person.hasId) return;
     Navigator.of(context).push(
-      CoveRoute<void>(
+      covePageRoute<void>(
         settings: const RouteSettings(name: '/person'),
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+        preferences: preferences,
         builder: (_) => PersonPage(
           server: server,
           person: person,
@@ -2066,7 +2060,7 @@ class _CupertinoServerPersonImage extends StatelessWidget {
               role: MediaImageRole.poster,
               quality: ImageQuality.standard,
             );
-            return CachedNetworkImage(
+            return CovePosterImage(
               imageUrl: request.uri.toString(),
               httpHeaders: request.headers,
               cacheKey: request.cacheKey,
@@ -2114,7 +2108,7 @@ class _CupertinoPublicMediaResults extends StatelessWidget {
               if (index > 0)
                 Container(
                   height: .5,
-                  color: CupertinoColors.separator.resolveFrom(context),
+                  color: CoveCupertinoColors.hairline(context),
                 ),
               CoveCupertinoSearchMediaRow(
                 image: _publicLandscapeImage(
@@ -2126,7 +2120,7 @@ class _CupertinoPublicMediaResults extends StatelessWidget {
                 metadata: _publicMediaMetadata(items[index]),
                 rating: items[index].rating,
                 onTap: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
+                  coveCupertinoPageRoute<void>(context,
                     builder: (_) => CupertinoPublicDetail(
                       item: items[index],
                       session: session,
@@ -2226,7 +2220,7 @@ class _CupertinoPersonImage extends StatelessWidget {
         dimension: size,
         child: url == null
             ? placeholder
-            : CachedNetworkImage(
+            : CovePosterImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
                 placeholder: (_, _) => placeholder,
@@ -2292,7 +2286,7 @@ class _CupertinoPublicPeopleGrid extends StatelessWidget {
             preferences: preferences,
             width: width,
             onTap: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
+              coveCupertinoPageRoute<void>(context,
                 builder: (_) => CupertinoPublicPersonDetail(
                   person: person,
                   tmdbToken: tmdbToken,
@@ -2598,7 +2592,7 @@ class _CupertinoPublicPersonDetailState
     return ClipOval(
       child: url == null
           ? placeholder
-          : CachedNetworkImage(
+          : CovePosterImage(
               imageUrl: url,
               fit: BoxFit.cover,
               placeholder: (_, _) => placeholder,
@@ -2701,7 +2695,7 @@ class _CupertinoCreditCard extends StatelessWidget {
               ),
               child: url == null
                   ? placeholder
-                  : CachedNetworkImage(
+                  : CovePosterImage(
                       imageUrl: url,
                       fit: BoxFit.cover,
                       placeholder: (_, _) => placeholder,

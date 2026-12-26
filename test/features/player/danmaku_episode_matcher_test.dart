@@ -1,3 +1,4 @@
+import 'package:cove_player/core/domain/danmaku_work_identity.dart';
 import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/player/danmaku/danmu_api.dart';
 import 'package:cove_player/features/player/danmaku_episode_matcher.dart';
@@ -5,17 +6,27 @@ import 'package:cove_player/features/player/player_setting_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _endpoint = 'https://danmu.example';
-const _anchor = DanmakuMatchMemory(
+DanmakuMatchMemory _anchor({
+  int season = 1,
+  int episode = 2,
+  DanmakuMatchSource source = DanmakuMatchSource.userConfirmed,
+}) => DanmakuMatchMemory(
   endpointUrl: _endpoint,
-  episodeId: 1002,
+  episodeId: 1000 + episode,
+  userId: 'user-a',
+  seasonId: 'season-$season',
+  seasonVersionTag: 'web',
+  mediaSourceId: 'source-$episode',
+  candidateEpisodeUrl: 'https://v.qq.com/x/cover/demo/ep$episode.html',
   seriesId: 'series-a',
-  seasonNumber: 1,
-  episodeNumber: 2,
-  candidateLabel: '第 2 集',
+  seasonNumber: season,
+  episodeNumber: episode,
+  candidateLabel: '第 $episode 集',
   candidateAnimeTitle: 'Demo Series',
-  candidateEpisodeNumber: 2,
-  source: DanmakuMatchSource.userConfirmed,
+  candidateEpisodeNumber: episode,
+  source: source,
 );
+
 const _item = MediaItem(
   id: 'episode-3',
   name: '第 3 集',
@@ -31,8 +42,11 @@ void main() {
   const matcher = DanmakuEpisodeMatcher();
 
   test('infers one adjacent candidate from an explicit same-series anchor', () {
-    const expected = DanmuApiMatchCandidate(
+    final expected = DanmuApiMatchCandidate(
       episodeId: 1003,
+      workEpisode: DanmakuWorkEpisode.parse(
+        'https://v.qq.com/x/cover/demo/ep1003.html',
+      ),
       label: '第 3 集',
       animeTitle: 'Demo Series',
       episodeTitle: '第 3 集',
@@ -41,10 +55,15 @@ void main() {
     final selected = matcher.inferAdjacent(
       item: _item,
       endpointUrl: _endpoint,
-      memories: const [_anchor],
-      candidates: const [
+      userId: 'user-a',
+      versionTag: 'web',
+      memories: [_anchor()],
+      candidates: [
         DanmuApiMatchCandidate(
           episodeId: 9003,
+          workEpisode: DanmakuWorkEpisode.parse(
+            'https://v.qq.com/x/cover/other/ep9003.html',
+          ),
           label: '第 3 集',
           animeTitle: 'Other Series',
           episodeTitle: '第 3 集',
@@ -62,16 +81,24 @@ void main() {
       final ambiguous = matcher.inferAdjacent(
         item: _item,
         endpointUrl: _endpoint,
-        memories: const [_anchor],
-        candidates: const [
+        userId: 'user-a',
+        versionTag: 'web',
+        memories: [_anchor()],
+        candidates: [
           DanmuApiMatchCandidate(
             episodeId: 1003,
+            workEpisode: DanmakuWorkEpisode.parse(
+              'https://v.qq.com/x/cover/demo/ep1003.html',
+            ),
             label: 'EP03',
             animeTitle: 'Demo Series',
             episodeTitle: 'EP03',
           ),
           DanmuApiMatchCandidate(
             episodeId: 2003,
+            workEpisode: DanmakuWorkEpisode.parse(
+              'https://v.qq.com/x/cover/demo/ep2003.html',
+            ),
             label: '第 3 集',
             animeTitle: 'Demo Series',
             episodeTitle: '第 3 集',
@@ -80,56 +107,25 @@ void main() {
       );
       expect(ambiguous, isNull);
 
-      for (final memory in const [
-        DanmakuMatchMemory(
-          endpointUrl: _endpoint,
-          episodeId: 1002,
-          seriesId: 'series-a',
-          seasonNumber: 1,
-          episodeNumber: 2,
-          candidateAnimeTitle: 'Demo Series',
-          candidateEpisodeNumber: 2,
-          source: DanmakuMatchSource.automatic,
-        ),
-        DanmakuMatchMemory(
-          endpointUrl: _endpoint,
-          episodeId: 1002,
-          seriesId: 'series-a',
-          seasonNumber: 1,
-          episodeNumber: 2,
-          candidateAnimeTitle: 'Demo Series',
-          candidateEpisodeNumber: 2,
-          source: DanmakuMatchSource.adjacentInference,
-        ),
-        DanmakuMatchMemory(
-          endpointUrl: _endpoint,
-          episodeId: 1002,
-          seriesId: 'series-a',
-          seasonNumber: 2,
-          episodeNumber: 2,
-          candidateAnimeTitle: 'Demo Series',
-          candidateEpisodeNumber: 2,
-          source: DanmakuMatchSource.userConfirmed,
-        ),
-        DanmakuMatchMemory(
-          endpointUrl: _endpoint,
-          episodeId: 1001,
-          seriesId: 'series-a',
-          seasonNumber: 1,
-          episodeNumber: 1,
-          candidateAnimeTitle: 'Demo Series',
-          candidateEpisodeNumber: 1,
-          source: DanmakuMatchSource.userConfirmed,
-        ),
+      for (final memory in [
+        _anchor(source: DanmakuMatchSource.automatic),
+        _anchor(source: DanmakuMatchSource.adjacentInference),
+        _anchor(season: 2),
+        _anchor(episode: 1),
       ]) {
         expect(
           matcher.inferAdjacent(
             item: _item,
             endpointUrl: _endpoint,
+            userId: 'user-a',
+            versionTag: 'web',
             memories: [memory],
-            candidates: const [
+            candidates: [
               DanmuApiMatchCandidate(
                 episodeId: 1003,
+                workEpisode: DanmakuWorkEpisode.parse(
+                  'https://v.qq.com/x/cover/demo/ep1003.html',
+                ),
                 label: '第 3 集',
                 animeTitle: 'Demo Series',
                 episodeTitle: '第 3 集',

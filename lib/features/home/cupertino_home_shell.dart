@@ -28,7 +28,7 @@ import 'cupertino_home_components.dart';
 import 'carousel_exclusion.dart';
 import 'cupertino_home_page_coordinator.dart';
 import 'cupertino_home_page_management.dart'
-    show CupertinoServerPageIcon, CupertinoHomePageIconArtwork;
+    show CupertinoHomeManagerAction, CupertinoHomeManagerActionType, CupertinoServerPageIcon, CupertinoHomePageIconArtwork;
 import 'cupertino_custom_home_page.dart';
 import 'cupertino_library_controller.dart';
 import 'cupertino_public_home.dart';
@@ -87,8 +87,7 @@ class CupertinoHomeShell extends StatefulWidget {
   State<CupertinoHomeShell> createState() => _CupertinoHomeShellState();
 }
 
-class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTickerProviderStateMixin {
-  late final _tabFade = AnimationController(vsync: this, value: 1);
+class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
   late final _data = CupertinoLibraryController(widget.session, preferences: widget.preferences);
   late final _heroController = AppleHomeCarouselController(
     onAdvance: _advanceHero,
@@ -116,16 +115,22 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
   CupertinoHomePageSelection? get _pageSelection =>
       widget.preferences.cupertinoHomePageSelection;
 
+  List<CupertinoHomePageConfiguration> get _availablePages =>
+      widget.preferences.availableHomePages(
+        widget.session.servers.map((server) => server.id).toSet(),
+      );
+
   CupertinoHomePageConfiguration? get _activeCustomPage =>
       _pageSelection?.type == CupertinoHomePageSelectionType.custom
-      ? widget.preferences.cupertinoHomePages
+      ? _availablePages
             .where((page) => page.id == _pageSelection?.id)
             .firstOrNull
       : null;
 
   CupertinoHomePageConfiguration? get _activeSourcePage {
     final server = _data.server;
-    return server == null
+    return server == null ||
+            !widget.session.servers.any((s) => s.id == server.id)
         ? null
         : widget.preferences.cupertinoSourceHomePages[server.id];
   }
@@ -223,14 +228,21 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     unawaited(_restoreSelectedSource());
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncCarousel();
+  }
+
+  void _syncCarousel() {
+    _heroController.active = _selectedIndex == 0 && TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false && CoveMotion.spatial(context);
+  }
+
   void _advanceHero() {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     final items = _appleFeaturedItems();
-    if (_selectedIndex != 0 ||
-        !CoveMotion.shouldAnimate(context) ||
-        CoveMotionScope.preferenceOf(context) ==
-            AppMotionPreference.reduced ||
-        items.length < 2 ||
-        !_heroController.hasClients) {
+    if (_selectedIndex != 0 || items.length < 2 || _heroController.positions.length != 1) {
       return;
     }
     final next = (_heroIndex + 1) % items.length;
@@ -241,21 +253,29 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     );
   }
 
+  void _activateServer(Server server) {
+    _heroIndex = 0;
+    if (_heroController.positions.length == 1) _heroController.jumpToPage(0);
+    _data.select(server);
+  }
+
   Future<void> _restoreSelectedSource() async {
     final selection = _pageSelection;
     if (selection?.type != CupertinoHomePageSelectionType.server) return;
     final server = widget.session.servers
         .where((entry) => entry.id == selection?.id)
         .firstOrNull;
-    if (server == null || server.id == _data.server?.id) return;
+    if (server == null || server.id == widget.session.activeServer?.id) return;
     await widget.session.select(server);
-    if (!mounted) return;
-    _data.select(server);
+    if (!mounted ||
+        !widget.session.servers.any((entry) => entry.id == server.id)) {
+      return;
+    }
+    _activateServer(server);
   }
 
   @override
   void dispose() {
-    _tabFade.dispose();
     widget.preferences.removeListener(_onCarouselRulesChanged);
     _heroController.dispose();
     _dockCollapsed.dispose();
@@ -274,7 +294,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     if (_lastCarouselExclusionRules == rules) return;
     _lastCarouselExclusionRules = rules;
     _heroIndex = 0;
-    if (_heroController.hasClients) _heroController.jumpToPage(0);
+    if (_heroController.positions.length == 1) _heroController.jumpToPage(0);
   }
 
   bool _resuming = false;
@@ -285,14 +305,12 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     try {
       await resumeServerMedia(
         context,
+        repository: _data.repository,
         preferences: widget.preferences,
         session: widget.session,
         server: server,
         item: item,
       );
-      if (mounted && _data.server?.id == server.id) {
-        unawaited(_data.load(CupertinoMediaSection.resume));
-      }
     } finally {
       _resuming = false;
     }
@@ -321,9 +339,13 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
   }
 
   Future<void> _openResource(Server server) async {
+    if (!widget.session.servers.any((entry) => entry.id == server.id)) return;
     await widget.session.select(server);
-    if (!mounted) return;
-    _data.select(server);
+    if (!mounted ||
+        !widget.session.servers.any((entry) => entry.id == server.id)) {
+      return;
+    }
+    _activateServer(server);
     await widget.preferences.setCupertinoHomePageSelection(
       CupertinoHomePageSelection(
         type: CupertinoHomePageSelectionType.server,
@@ -340,18 +362,41 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
       _selectedIndex = index;
       _visitedTabs.add(index);
     });
-    _tabFade.duration = CoveMotion.duration(
-      context,
-      standard: const Duration(milliseconds: 165),
-      reduced: Duration.zero,
-    );
-    _tabFade.forward(from: _tabFade.duration == Duration.zero ? 1 : .35);
+    _syncCarousel();
+    CoveHaptics.selection();
     widget.onTabChanged(index);
   }
 
-  Future<void> _showPageManager() async {
+  Widget _editPageButton() => Center(
+    child: CupertinoButton(
+      onPressed: () {
+        final custom = _activeCustomPage;
+        final id = custom?.id ?? _data.server?.id;
+        if (id == null) return;
+        _showPageManager(
+          CupertinoHomeManagerAction(
+            custom == null
+                ? CupertinoHomeManagerActionType.editServer
+                : CupertinoHomeManagerActionType.editCustom,
+            id,
+          ),
+        );
+      },
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CupertinoIcons.pencil, size: 18),
+          SizedBox(width: 6),
+          Text('编辑页面'),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _showPageManager([CupertinoHomeManagerAction? action]) async {
     final activation = await coordinateCupertinoHomePages(
       context,
+      directAction: action,
       preferences: widget.preferences,
       session: widget.session,
       data: _data,
@@ -456,8 +501,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                         ? 56
                         : 0,
                   ),
-                  child: FadeTransition(
-                    opacity: _tabFade,
+                  child: RepaintBoundary(
                     child: IndexedStack(
                     index: _selectedIndex,
                     children: [
@@ -471,49 +515,35 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                             builder: (context, _) {
                               final artworkIdentity = _homeArtworkIdentity;
                               _scheduleHomeArtworkReset(artworkIdentity);
-                              return AnimatedSwitcher(
-                                duration: CoveMotion.duration(
-                                  context,
-                                  standard: CoveCupertinoTokens.stateDuration,
-                                  reduced: const Duration(milliseconds: 80),
-                                ),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeOutCubic,
-                                transitionBuilder: (child, animation) =>
-                                    FadeTransition(
-                                      opacity: animation,
-                                      child: child,
-                                    ),
-                                child: KeyedSubtree(
-                                  key: ValueKey(_activeHomePageKey),
-                                  child: CoveCupertinoArtworkOwner(
-                                    isCurrent: () =>
-                                        mounted &&
-                                        _homeArtworkIdentity ==
-                                            artworkIdentity &&
-                                        (ModalRoute.of(this.context)
-                                                ?.isCurrent ??
-                                            true),
-                                    child:
-                                        NotificationListener<
-                                          ScrollNotification
-                                        >(
-                                          onNotification: _onHomeScroll,
-                                          child:
-                                              NotificationListener<
-                                                AppleHomeDockBackdropNotification
-                                              >(
-                                                onNotification: (notification) {
-                                                  _dockBackdrop.value = (
-                                                    _activeHomePageKey,
-                                                    notification.onMedia,
-                                                  );
-                                                  return true;
-                                                },
-                                                child: _home(context),
-                                              ),
-                                        ),
-                                  ),
+                              return KeyedSubtree(
+                                key: ValueKey(_activeHomePageKey),
+                                child: CoveCupertinoArtworkOwner(
+                                  isCurrent: () =>
+                                      mounted &&
+                                      _homeArtworkIdentity ==
+                                          artworkIdentity &&
+                                      (ModalRoute.of(this.context)
+                                              ?.isCurrent ??
+                                          true),
+                                  child:
+                                      NotificationListener<
+                                        ScrollNotification
+                                      >(
+                                        onNotification: _onHomeScroll,
+                                        child:
+                                            NotificationListener<
+                                              AppleHomeDockBackdropNotification
+                                            >(
+                                              onNotification: (notification) {
+                                                _dockBackdrop.value = (
+                                                  _activeHomePageKey,
+                                                  notification.onMedia,
+                                                );
+                                                return true;
+                                              },
+                                              child: _home(context),
+                                            ),
+                                      ),
                                 ),
                               );
                             },
@@ -525,13 +555,11 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
                           enabled: _selectedIndex == 1,
                           child: CupertinoWatchingPage(
                             key: ValueKey(
-                              (widget.preferences.resumeIdentity,
-                              widget.preferences.favoritesIdentity,
                               widget.session.servers
                                   .map(
                                     (server) => '${server.id}/${server.userId}',
                                   )
-                                  .join('|')),
+                                  .join('|'),
                             ),
                             session: widget.session,
                             trakt: widget.preferences.trakt,
@@ -685,7 +713,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
         : CupertinoServerPageIcon(server: server, size: 28);
     if (!CoveCupertinoLayout.usesAndroidStyle(context) ||
         (_data.sources.isEmpty &&
-            widget.preferences.cupertinoHomePages.isEmpty)) {
+            _availablePages.isEmpty)) {
       return AppleHomeSourceControl(
         label: label,
         onPressed: _showPageManager,
@@ -703,9 +731,10 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
             barrierLabel: anchorContext.l10n.text('关闭选项'),
             onMedia: AppleHomeSourceBackdrop.of(anchorContext),
             items: [
-              for (final page in widget.preferences.cupertinoHomePages)
+              for (final page in _availablePages)
                 CoveCupertinoAnchoredMenuItem(
                   value: () async {
+                    if (!_availablePages.any((p) => p.id == page.id)) return;
                     await widget.preferences.setCupertinoHomePageSelection(
                       CupertinoHomePageSelection(
                         type: CupertinoHomePageSelectionType.custom,
@@ -873,18 +902,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
 
   Future<void> _selectAppleHomeSource(Server server) async {
     if (_activeCustomPage == null && server.id == _data.server?.id) return;
-    await widget.session.select(server);
-    if (!mounted) return;
-    _data.select(server);
-    await widget.preferences.setCupertinoHomePageSelection(
-      CupertinoHomePageSelection(
-        type: CupertinoHomePageSelectionType.server,
-        id: server.id,
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _heroIndex = 0);
-    if (_heroController.hasClients) _heroController.jumpToPage(0);
+    await _openResource(server);
   }
 
   void _onAppleHeroPageChanged(int index) {
@@ -912,8 +930,6 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
   Widget _appleDefaultServerHome(BuildContext context) {
     final sectionSignals = [
       _data.sectionListenable(CupertinoMediaSection.featured),
-      _data.sectionListenable(CupertinoMediaSection.resume),
-      _data.sectionListenable(CupertinoMediaSection.latest),
       _data.sectionListenable(CupertinoMediaSection.libraries),
       _data.summaryListenable,
       _homeSceneRevision,
@@ -932,118 +948,94 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
             rawLibraries,
             (library) => library.id,
           );
-          return AnimatedBuilder(
-            animation: Listenable.merge(
-              libraries.map((library) => _data.libraryListenable(library.id)),
+          final summaryController = _data.summary;
+          final summary = summaryController?.data;
+          final featured = _appleFeaturedItems();
+          final background = _appleHomeBackground(context);
+          final activeHero = featured.isEmpty
+              ? null
+              : featured[_heroIndex.clamp(0, featured.length - 1)];
+          final heroKey =
+              activeHero == null || !widget.preferences.showFeaturedCarousel
+              ? null
+              : _appleHeroPaletteKey(context, activeHero);
+          final heroColors = heroKey == null
+              ? null
+              : _appleHeroColors[heroKey];
+          final immersiveHeroBackground =
+              heroKey != null &&
+                  AppleHomeCanvas.usesPortraitPhoneLayout(context)
+              ? widget.preferences.cupertinoBackgroundStyle ==
+                        CupertinoBackgroundStyle.dynamicColor
+                    ? background
+                    : homeImmersiveHeroColor(heroColors?.lower)
+              : null;
+          _scheduleDefaultArtworkSync(heroKey, heroColors, background);
+          return AppleHomeScene(
+            footer: _editPageButton(),
+            server: server,
+            sources: widget.session.servers,
+            featured: featured,
+            heroMetadata: activeHero != null && widget.preferences.showFeaturedCarousel
+                ? _data.heroMetadata(server, activeHero)
+                : null,
+            showFeaturedCarousel: widget.preferences.showFeaturedCarousel,
+            data: _data,
+            libraries: libraries,
+            showStatistics: widget.preferences.showServerStatistics,
+            statistics: summary == null
+                ? const []
+                : [
+                    ('电影', summary.movies),
+                    ('剧集', summary.series),
+                    ('集数', summary.episodes),
+                  ],
+            statisticsLoading:
+                summary == null &&
+                (summaryController == null || summaryController.isLoading),
+            statisticsFailed:
+                summaryController?.error != null && summary == null,
+            featuredState:
+                _data.sections[CupertinoMediaSection.featured] ??
+                const AsyncSnapshot<List<MediaItem>>.waiting(),
+            librariesState:
+                _data.sections[CupertinoMediaSection.libraries] ??
+                const AsyncSnapshot<List<MediaItem>>.waiting(),
+            scrollController: _homeScrollController,
+            heroController: _heroController,
+            activeHeroIndex: _heroIndex,
+            backgroundColor: background,
+            immersiveHeroBackground: immersiveHeroBackground,
+            artworkBackground:
+                widget.preferences.showFeaturedCarousel &&
+                    widget.preferences.cupertinoBackgroundStyle ==
+                        CupertinoBackgroundStyle.artwork
+                ? heroColors?.provider
+                : null,
+            statusBarBackground: widget.preferences.showFeaturedCarousel
+                ? immersiveHeroBackground ?? heroColors?.upper ?? background
+                : background,
+            onOpen: _open,
+            onResume: (item) => _resume(server, item),
+            onOpenLibrary: (library) =>
+                _openLibraryPage(context, server, library),
+            onHeroImageProvider: (item, request, provider) => unawaited(
+              _extractAppleHeroEdgeColor(context, item, request, provider),
             ),
-            builder: (context, _) {
-              final libraryPages = <String, AsyncSnapshot<MediaItemPage>>{
-                for (final library in libraries)
-                  library.id: ?_data.libraryPages[library.id],
-              };
-              final summaryController = _data.summary;
-              final summary = summaryController?.data;
-              final featured = _appleFeaturedItems();
-              final background = _appleHomeBackground(context);
-              final activeHero = featured.isEmpty
-                  ? null
-                  : featured[_heroIndex.clamp(0, featured.length - 1)];
-              final heroKey =
-                  activeHero == null || !widget.preferences.showFeaturedCarousel
-                  ? null
-                  : _appleHeroPaletteKey(context, activeHero);
-              final heroColors = heroKey == null
-                  ? null
-                  : _appleHeroColors[heroKey];
-              final immersiveHeroBackground =
-                  heroKey != null &&
-                      AppleHomeCanvas.usesPortraitPhoneLayout(context)
-                  ? widget.preferences.cupertinoBackgroundStyle ==
-                            CupertinoBackgroundStyle.dynamicColor
-                        ? background
-                        : homeImmersiveHeroColor(heroColors?.lower)
-                  : null;
-              _scheduleDefaultArtworkSync(heroKey, heroColors, background);
-              return AppleHomeScene(
-                server: server,
-                sources: widget.session.servers,
-                featured: featured,
-                heroMetadata: activeHero != null && widget.preferences.showFeaturedCarousel
-                    ? _data.heroMetadata(server, activeHero)
-                    : null,
-                showFeaturedCarousel: widget.preferences.showFeaturedCarousel,
-                resume:
-                    _data.sections[CupertinoMediaSection.resume]?.data ??
-                    const <MediaItem>[],
-                latest:
-                    _data.sections[CupertinoMediaSection.latest]?.data ??
-                    const <MediaItem>[],
-                libraries: libraries,
-                libraryPages: libraryPages,
-                refreshFailures: _data.refreshErrors.keys.toSet(),
-                libraryRefreshFailures: _data.libraryRefreshErrors.keys.toSet(),
-                showStatistics: widget.preferences.showServerStatistics,
-                statistics: summary == null
-                    ? const []
-                    : [
-                        ('电影', summary.movies),
-                        ('剧集', summary.series),
-                        ('集数', summary.episodes),
-                      ],
-                statisticsLoading:
-                    summary == null &&
-                    (summaryController == null || summaryController.isLoading),
-                statisticsFailed:
-                    summaryController?.error != null && summary == null,
-                featuredState:
-                    _data.sections[CupertinoMediaSection.featured] ??
-                    const AsyncSnapshot<List<MediaItem>>.waiting(),
-                resumeState:
-                    _data.sections[CupertinoMediaSection.resume] ??
-                    const AsyncSnapshot<List<MediaItem>>.waiting(),
-                latestState:
-                    _data.sections[CupertinoMediaSection.latest] ??
-                    const AsyncSnapshot<List<MediaItem>>.waiting(),
-                librariesState:
-                    _data.sections[CupertinoMediaSection.libraries] ??
-                    const AsyncSnapshot<List<MediaItem>>.waiting(),
-                scrollController: _homeScrollController,
-                heroController: _heroController,
-                activeHeroIndex: _heroIndex,
-                backgroundColor: background,
-                immersiveHeroBackground: immersiveHeroBackground,
-                artworkBackground:
-                    widget.preferences.showFeaturedCarousel &&
-                        widget.preferences.cupertinoBackgroundStyle ==
-                            CupertinoBackgroundStyle.artwork
-                    ? heroColors?.provider
-                    : null,
-                statusBarBackground: widget.preferences.showFeaturedCarousel
-                    ? immersiveHeroBackground ?? heroColors?.upper ?? background
-                    : background,
-                onOpen: _open,
-                onResume: (item) => _resume(server, item),
-                onOpenLibrary: (library) =>
-                    _openLibraryPage(context, server, library),
-                onHeroImageProvider: (item, request, provider) => unawaited(
-                  _extractAppleHeroEdgeColor(context, item, request, provider),
-                ),
-                onHeroPageChanged: _onAppleHeroPageChanged,
-                onSelectSource: (source) =>
-                    unawaited(_selectAppleHomeSource(source)),
-                onManageHome: () => unawaited(_showPageManager()),
-                phoneSourceControl: CoveCupertinoLayout.usesAndroidStyle(context)
-                    ? _sourcePill(context)
-                    : null,
-                onRefresh: _data.refresh,
-                onRetrySection: (section) => unawaited(_data.load(section)),
-                onRetryLibrary: (library) =>
-                    unawaited(_data.reloadLibrary(library)),
-                onRetryStatistics: () {
-                  final summary = _data.summary;
-                  if (summary != null) unawaited(summary.refresh());
-                },
-              );
+            onHeroPageChanged: _onAppleHeroPageChanged,
+            onSelectSource: (source) =>
+                unawaited(_selectAppleHomeSource(source)),
+            onManageHome: () => unawaited(_showPageManager()),
+            phoneSourceControl: CoveCupertinoLayout.usesAndroidStyle(context)
+                ? _sourcePill(context)
+                : null,
+            onRefresh: _data.refresh,
+            onRetrySection: (section) => unawaited(_data.load(section)),
+            onRetryLibrary: (library) =>
+                unawaited(_data.reloadLibrary(library)),
+            onRetryStatistics: () {
+              final summary = _data.summary;
+              if (summary != null) unawaited(summary.refresh());
             },
           );
         },
@@ -1052,7 +1044,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
   }
 
   Widget _home(BuildContext context) {
-    if (widget.session.isLoading) {
+    if (widget.session.isLoading && _data.server == null) {
       return const AppleMaterialTheme(child: AppleHomeLoadingScene());
     }
     final customPage = _activeCustomPage;
@@ -1093,9 +1085,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> with SingleTick
     preferences: widget.preferences,
     defaultServerId: _data.server?.id,
     sourcePage: sourcePage,
-    sourceFooter: sourcePage ? _homeFooter(context) : null,
+    sourceFooter: Column(children: [if (sourcePage) _homeFooter(context), _editPageButton()]),
     sourceControl: _sourcePill(context),
-    onOpen: (server, item) => _openFor(server, item),
+    onOpen: _openFor,
     onResume: _resume,
     onOpenLibrary: (server, library) =>
         _libraryOpener(context, server)(library),

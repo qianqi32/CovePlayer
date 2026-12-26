@@ -256,6 +256,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     final selection =
         await showCoveAdaptiveSheet<_OtherPlaybackSourceSelection>(
           context,
+          longList: true,
           barrierLabel: context.l10n.text('关闭其他播放源'),
           builder: (context) => _OtherPlaybackSourceSheet(
             showBadges: widget.preferences.playerUiPreferences.resourceBadges,
@@ -467,6 +468,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         context,
         repository: _repository,
         preferences: widget.preferences,
+        session: widget.sessionController,
         targetServer: targetServer,
         item: item,
         series: targetServer.id == _server.id
@@ -479,7 +481,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         secondarySubtitleStreamIndex: secondarySubtitleStreamIndex,
         subtitleSelectionDisabled: subtitleSelectionDisabled,
         savedMaxBitrateMbps: savedMaxBitrateMbps,
-        resolveQueue: () async => targetServer.id == _server.id
+        queue: targetServer.id == _server.id
             ? explicitQueue != null &&
                       explicitQueue.any((entry) => entry.id == item.id)
                   ? explicitQueue
@@ -674,79 +676,180 @@ PlaybackMediaStream? _trackForFingerprint(
 
 Future<void> resumeServerMedia(
   BuildContext context, {
+  required MediaServerRepository repository,
   required AppPreferences preferences,
   required SessionController session,
   required Server server,
   required MediaItem item,
 }) async {
-  final repository = MediaServerRepository();
-  void report(String message) {
-    if (!context.mounted) return;
-    showCoveFeedback(context, context.l10n.text(message), severity: CoveFeedbackSeverity.error);
+  await startServerMediaPlayback(
+    context,
+    repository: repository,
+    preferences: preferences,
+    session: session,
+    targetServer: server,
+    item: item,
+    resumeFromList: true,
+    onNegotiated: (_) => unawaited(session.markOpened(server)),
+    onError: (message) => showCoveFeedback(
+      context,
+      message,
+      severity: CoveFeedbackSeverity.error,
+    ),
+  );
+}
+
+class _ServerPlayerPage extends StatefulWidget {
+  const _ServerPlayerPage({
+    required this.preferences,
+    required this.session,
+    required this.prepare,
+    required this.abort,
+    required this.onReady,
+  });
+
+  final AppPreferences preferences;
+  final SessionController? session;
+  final Future<PlayerRouteArguments?> Function(BuildContext) prepare;
+  final Completer<void> abort;
+  final ValueChanged<PlayerRouteArguments> onReady;
+
+  @override
+  State<_ServerPlayerPage> createState() => _ServerPlayerPageState();
+}
+
+class _ServerPlayerPageState extends State<_ServerPlayerPage> {
+  final _orientation = PlayerOrientationController();
+  Timer? _statusTimer;
+  PlayerDeviceStatus _status = const PlayerDeviceStatus();
+  PlayerRouteArguments? _arguments;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // 先提交黑底帧，避免系统旋转动画抓取上一页的画面。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.abort.isCompleted) return;
+      unawaited(_orientation.setDefaultOrientation(
+        widget.preferences.playbackPreferences().defaultOrientation,
+      ));
+      unawaited(_orientation.enter());
+    });
+    unawaited(_start());
   }
 
-  try {
-    // 部分 Emby 服务器的续播列表缺少进度和版本信息。
-    final detail = await repository.detail(
-      server,
-      item.id,
-      versionPreference: preferences.playbackVersionPreference,
-    );
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
-    final saved = preferences.playbackSelection(
-      server.id,
-      server.userId,
-      item.id,
-      seriesId: detail.seriesId ?? item.seriesId,
-    );
-    final version = saved.sourceDefault == true
-        ? null
-        : _sourceForFingerprint(detail.mediaVersions, saved.source);
-    final source = version ?? detail.mediaVersions.firstOrNull;
-    final subtitles = source?.subtitleTracks ?? const <PlaybackMediaStream>[];
-    await startServerMediaPlayback(
-      context,
-      repository: repository,
-      preferences: preferences,
-      targetServer: server,
-      item: (item.externalProgress || detail.resumeTicks == null) &&
-              incomingWins(detail, item.lastPlayedAt) &&
-              (detail.runtimeTicks == null || item.runtimeTicks == null || compatibleRuntime(detail.runtimeTicks, item.runtimeTicks))
-          ? item : detail,
-      mediaSourceId: null,
-      audioStreamIndex: saved.audioDefault == true
-          ? null
-          : _trackForFingerprint(source?.audioTracks ?? const [], saved.audio)?.index,
-      subtitleStreamIndex: saved.primarySubtitleDefault == true || saved.subtitlesDisabled == true
-          ? null
-          : _trackForFingerprint(subtitles, saved.primarySubtitle)?.index,
-      secondarySubtitleStreamIndex: saved.secondarySubtitleDisabled == true
-          ? null
-          : _trackForFingerprint(subtitles, saved.secondarySubtitle)?.index,
-      subtitleSelectionDisabled: saved.subtitlesDisabled == true,
-      savedMaxBitrateMbps: saved.maxStreamingBitrateMbps,
-      resolveQueue: () async {
-        try {
-          final queue = await repository.episodeQueue(server, detail);
-          if (queue.any((entry) => entry.id == item.id)) return queue;
-        } on MediaServerException {
-          // 分集列表不可用时仍可播放已协商成功的本集。
-          report('无法加载分集列表，仅播放当前集');
-        }
-        return [detail];
-      },
-      onNegotiated: (_) => unawaited(session.markOpened(server)),
-      onError: report,
-    );
-  } on MediaServerException catch (error) {
-    report(error.message);
-  } on http.ClientException {
-    report('无法连接到服务器');
-  } on TimeoutException {
-    report('连接服务器超时，请重试。');
-  } finally {
-    repository.dispose();
+  @override
+  void dispose() {
+    if (!widget.abort.isCompleted) widget.abort.complete();
+    _statusTimer?.cancel();
+    unawaited(_orientation.dispose());
+    super.dispose();
   }
+
+  Future<void> _sampleSpeed() async {
+    final status = await PlayerDeviceStatusReader.read();
+    if (mounted && _arguments == null && _error == null) {
+      setState(() => _status = status);
+    }
+  }
+
+  Future<void> _start() async {
+    if (_error != null) setState(() => _error = null);
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(_sampleSpeed());
+      _statusTimer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => unawaited(_sampleSpeed()),
+      );
+    }
+    try {
+      final arguments = await widget.prepare(context);
+      if (!mounted || widget.abort.isCompleted) return;
+      if (arguments == null) {
+        if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+        return;
+      }
+      setState(() => _arguments = arguments);
+      widget.onReady(arguments);
+    } on Object catch (error, stack) {
+      if (!mounted || widget.abort.isCompleted) return;
+      final message = _playbackLaunchError(error, stack);
+      setState(() => _error = message);
+    } finally {
+      _statusTimer?.cancel();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final arguments = _arguments;
+    if (arguments != null) {
+      return AppRoutes.playerPage(
+        arguments,
+        widget.preferences,
+        widget.session,
+        orientationController: _orientation,
+      );
+    }
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_error == null)
+            PlayerBufferingIndicator(status: _status)
+          else
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 56,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.l10n.text(_error!),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      TextButton(
+                        onPressed: _start,
+                        child: Text(context.l10n.text('重试')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SafeArea(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: BackButton(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _playbackLaunchError(Object error, StackTrace stack) => switch (error) {
+  MediaServerException() => error.message,
+  PlaybackException() => error.message,
+  http.RequestAbortedException() => '播放请求已取消，请重试。',
+  http.ClientException() => '无法连接到服务器',
+  TimeoutException() => '连接服务器超时，请重试。',
+  _ => _reportLaunchFailure(error, stack),
+};
+
+String _reportLaunchFailure(Object error, StackTrace stack) {
+  FlutterError.reportError(
+    FlutterErrorDetails(exception: error.runtimeType, stack: stack),
+  );
+  return '播放失败，请重试。';
 }
 
 Future<void> startServerMediaPlayback(
@@ -755,8 +858,10 @@ Future<void> startServerMediaPlayback(
   required AppPreferences preferences,
   required Server targetServer,
   required MediaItem item,
-  required Future<List<MediaItem>> Function() resolveQueue,
+  List<MediaItem>? queue,
   required ValueChanged<String> onError,
+  required SessionController? session,
+  bool resumeFromList = false,
   ValueChanged<PlaybackTarget>? onNegotiated,
   MediaDetail? series,
   bool fromBeginning = false,
@@ -767,249 +872,351 @@ Future<void> startServerMediaPlayback(
   bool subtitleSelectionDisabled = false,
   int? savedMaxBitrateMbps,
 }) async {
-  try {
-    final remembered = preferences.playbackSelection(targetServer.id,targetServer.userId,
-        item.id,seriesId:item.seriesId);
-    savedMaxBitrateMbps ??= remembered.maxStreamingBitrateMbps;
-    if (subtitleStreamIndex == null && remembered.subtitlesDisabled == true) {
-      subtitleSelectionDisabled = true;
-    }
-    final preferredVersion = mediaSourceId == null && remembered.sourceDefault != true
-        ? remembered.source : null;
-    final simklPlayback = await resolveSimklPlayback(
-      context: context,
-      simkl: preferences.simkl,
-      repository: repository,
-      server: targetServer,
-      item: item,
-      series: series,
-      serverPosition: fromBeginning ? Duration.zero : _resumePositionFor(item),
-      fromBeginning: fromBeginning,
-    );
-    if (!context.mounted || simklPlayback == null) return;
-    final offlineDownloadId = OfflineDownloads.idFor(targetServer.id, item.id);
-    var offlineCacheId = offlineDownloadId;
-    late final PlaybackTarget target;
-    int? sessionMaxBitrateMbps = savedMaxBitrateMbps == 0
-        ? null
-        : savedMaxBitrateMbps;
-    var isOfflineFallback = false;
-    final requestedEngine = preferences.playerEngine;
-    String? initialEngineReason;
-    var playbackEngine = requestedEngine;
-    Future<PlaybackTarget> negotiate(
-      PlayerEnginePreference engine, {
-      int? maxBitrateMbps,
-    }) => repository.playbackTarget(
-      targetServer,
-      item.id,
-      preferences: preferences.playbackPreferences(),
-      runtime: resolveCurrentPlaybackRuntime(engine).runtime,
-      mediaSourceFingerprint: preferredVersion,
-      maxStreamingBitrateMbps: maxBitrateMbps,
-      mediaSourceId: mediaSourceId,
-      audioStreamIndex: audioStreamIndex,
-      subtitleStreamIndex: subtitleStreamIndex,
-      startPosition: simklPlayback.position,
-    );
-    try {
-      try {
-        target = await negotiate(
-          playbackEngine,
-          maxBitrateMbps: sessionMaxBitrateMbps,
-        );
-      } on PlaybackBitrateLimitException catch (error) {
-        if (!context.mounted) return;
-        final sourceMbps = (error.sourceBitrate / 1000000).toStringAsFixed(1);
-        final limitMbps = (error.limit / 1000000).toStringAsFixed(0);
-        final confirmed = await showCoveConfirmationDialog(
-          context,
-          title: context.l10n.text('以原码率播放？'),
-          message: context.l10n
-              .text(
-                '媒体码率约 {source} Mbps，超过当前 {limit} Mbps 上限。服务器没有提供转码流；继续播放可能增加移动流量消耗。',
-              )
-              .replaceAll('{source}', sourceMbps)
-              .replaceAll('{limit}', limitMbps),
-          confirmLabel: context.l10n.text('仅本次直流播放'),
-        );
-        if (!confirmed || !context.mounted) return;
-        sessionMaxBitrateMbps = (error.sourceBitrate / 1000000).ceil() + 1;
-        target = await negotiate(
-          playbackEngine,
-          maxBitrateMbps: sessionMaxBitrateMbps,
-        );
-      } on PlaybackException catch (error) {
-        if (playbackEngine == PlayerEnginePreference.mpv ||
-            (defaultTargetPlatform != TargetPlatform.android &&
-                defaultTargetPlatform != TargetPlatform.windows) ||
-            kIsWeb ||
-            error.message != '当前媒体格式不受支持，服务器也没有提供转码流') {
-          rethrow;
-        }
-        playbackEngine = PlayerEnginePreference.mpv;
-        initialEngineReason = 'negotiation_fallback';
-        target = await negotiate(
-          playbackEngine,
-          maxBitrateMbps: sessionMaxBitrateMbps,
-        );
-      }
-    } on http.RequestAbortedException {
-      if (context.mounted) onError('播放请求已取消，请重试。');
-      return;
-    } on Object catch (error) {
-      final isTransportFailure =
-          error is http.ClientException ||
-          error is TimeoutException ||
-          (error is MediaServerException && error.isTransportFailure);
-      if (!isTransportFailure) rethrow;
-      if (item.isChannel || !OfflinePlaybackFallback.canUse(
-        platform: defaultTargetPlatform,
-        mediaSourceId: mediaSourceId,
-      )) {
-        rethrow;
-      }
-      var source = await OfflineDownloads.completedSource(offlineCacheId);
-      if (source == null && item.isAudio) {
-        offlineCacheId = OfflineDownloads.musicCacheIdFor(
-          targetServer.id,
-          item.id,
-        );
-        source = await OfflineDownloads.completedSource(offlineCacheId);
-      }
-      if (source == null) rethrow;
-      isOfflineFallback = true;
-      target = PlaybackTarget(
-        itemId: item.id,
-        mediaSourceId: '',
-        playSessionId: 'offline-$offlineCacheId',
-        playMethod: 'DirectPlay',
-        source: source,
-        headers: const {},
-        externalSubtitles: const [],
-        resumePosition:
-            await OfflinePlaybackProgress.shared.resumePosition(targetServer, item) ??
-            simklPlayback.position ??
-            _resumePositionFor(item),
-      );
-    }
-    if (!context.mounted) return;
-    if (!isOfflineFallback) {
-      final selected = target.mediaSources.where((source) => source.id == target.mediaSourceId).firstOrNull;
-      if (selected != null) {
-        audioStreamIndex ??= _trackForFingerprint(selected.audioTracks,remembered.audio)?.index;
-        subtitleStreamIndex ??= _trackForFingerprint(selected.subtitleTracks,remembered.primarySubtitle)?.index;
-        secondarySubtitleStreamIndex ??= _trackForFingerprint(selected.subtitleTracks,remembered.secondarySubtitle)?.index;
-      }
-    }
-    final resolvedTarget = item.isChannel
-        ? target.copyWith(isLive: true, resumePosition: Duration.zero)
-        : fromBeginning
-        ? target.copyWith(resumePosition: Duration.zero)
-        : target;
-    final effectiveSubtitleStreamIndex = subtitleSelectionDisabled
-        ? null
-        : subtitleStreamIndex ??
-              resolvedTarget.subtitleStreams
-                  .where((stream) => stream.isDefault)
-                  .map((stream) => stream.index)
-                  .firstOrNull;
-    final burnedSubtitleStreamIndex = resolvedTarget.burnedSubtitleStreamIndex(
-      effectiveSubtitleStreamIndex,
-      PlaybackSubtitleMode.automatic,
-      subtitlesDisabled: subtitleSelectionDisabled,
-    );
-    final artworkServer = resolvedTarget.reportServerUrl.trim().isEmpty
-        ? targetServer
-        : targetServer.copyWith(url: resolvedTarget.reportServerUrl);
-    final queue = isOfflineFallback ? [item] : await resolveQueue();
-    if (!context.mounted) return;
-    onNegotiated?.call(resolvedTarget);
-    await Navigator.of(context, rootNavigator: true).pushNamed(
-      AppRoutes.player,
-      arguments: PlayerRouteArguments(
-        source: PlayerSource(
-          url: resolvedTarget.source,
-          title: item.title,
-          subtitle: _episodeSubtitle(context, item, queue),
-          artworkUri: MediaImageRequest.primary(
-            artworkServer,
-            item,
-            role: MediaImageRole.detailHero,
-            quality: ImageQuality.standard,
-          ).uri,
-          headers: resolvedTarget.headers,
-          mediaHeaders: resolvedTarget.mediaHeaders,
-          offlineCacheKey: isOfflineFallback ? offlineCacheId : null,
-          offlineOnly: isOfflineFallback,
-          externalSubtitles: resolvedTarget.externalSubtitles
-              .followedBy([
-                if (effectiveSubtitleStreamIndex != null &&
-                    resolvedTarget.subtitleStreams.any(
-                      (stream) =>
-                          stream.index == effectiveSubtitleStreamIndex &&
-                          isTextSubtitleCodec(
-                            resolvedTarget
-                                .subtitleDeliveryUrls[effectiveSubtitleStreamIndex]
-                                ?.codec,
-                          ),
-                    ))
-                  ?resolvedTarget
-                      .subtitleDeliveryUrls[effectiveSubtitleStreamIndex],
-                if (secondarySubtitleStreamIndex != null)
-                  ?resolvedTarget
-                      .subtitleDeliveryUrls[secondarySubtitleStreamIndex],
-              ])
-              .whereType<ExternalSubtitle>()
-              .where(
-                (subtitle) => subtitle.streamIndex != burnedSubtitleStreamIndex,
-              )
-              .fold(<String, PlayerSubtitle>{}, (subtitles, subtitle) {
-                subtitles[subtitle.url.toString()] = PlayerSubtitle(
-                  url: subtitle.url,
-                  label: subtitle.label,
-                  codec: subtitle.codec,
-                  selectedByDefault:
-                      !subtitleSelectionDisabled &&
-                      subtitle.streamIndex == effectiveSubtitleStreamIndex,
-                );
-                return subtitles;
-              })
-              .values
-              .toList(growable: false),
-        ),
-        server: targetServer,
-        target: resolvedTarget,
-        engine: isOfflineFallback
-            ? OfflinePlaybackFallback.engine
-            : playbackEngine,
-        requestedEngine: requestedEngine,
-        initialEngineReason: isOfflineFallback
-            ? 'offline_playback'
-            : initialEngineReason,
-        playbackPreferences: preferences.playbackPreferences(),
-        initialMaxStreamingBitrateMbps: sessionMaxBitrateMbps,
+  final abort = Completer<void>();
+  Future<PlayerRouteArguments?> prepare(BuildContext playerContext) =>
+      _prepareServerPlayback(
+        playerContext,
+        resumeFromList: resumeFromList,
+        abort: abort,
+        repository: repository,
+        preferences: preferences,
+        targetServer: targetServer,
+        item: item,
         queue: queue,
-        queueIndex: queue.indexWhere((child) => child.id == item.id),
-        initialAudioStreamIndex: audioStreamIndex,
-        initialSubtitleStreamIndex: subtitleStreamIndex,
-        subtitleInitiallyDisabled: subtitleSelectionDisabled,
-        mediaSourceLocked: mediaSourceId != null,
-        mediaItem: item,
-        simklPlayback: isOfflineFallback ? null : simklPlayback,
-        danmuApiEndpoints: preferences.danmuApiEndpoints,
-      ),
-    );
-    if (!isOfflineFallback && !item.isChannel) {
+        series: series,
+        fromBeginning: fromBeginning,
+        mediaSourceId: mediaSourceId,
+        audioStreamIndex: audioStreamIndex,
+        subtitleStreamIndex: subtitleStreamIndex,
+        secondarySubtitleStreamIndex: secondarySubtitleStreamIndex,
+        subtitleSelectionDisabled: subtitleSelectionDisabled,
+        savedMaxBitrateMbps: savedMaxBitrateMbps,
+      );
+  var online = false;
+  try {
+    if (resumeFromList || defaultTargetPlatform == TargetPlatform.android) {
+      await Navigator.of(context, rootNavigator: true).push(
+        CovePlayerRoute<void>(
+          settings: const RouteSettings(name: AppRoutes.player),
+          immediate: defaultTargetPlatform == TargetPlatform.android,
+          preference: preferences.motionPreference,
+          builder: (_) => _ServerPlayerPage(
+            preferences: preferences,
+            session: session,
+            prepare: prepare,
+            abort: abort,
+            onReady: (arguments) {
+              online = !arguments.source.offlineOnly;
+              onNegotiated?.call(arguments.target);
+            },
+          ),
+        ),
+      );
+    } else {
+      final arguments = await prepare(context);
+      if (!context.mounted || arguments == null) return;
+      online = !arguments.source.offlineOnly;
+      onNegotiated?.call(arguments.target);
+      await Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamed(AppRoutes.player, arguments: arguments);
+    }
+    if (online && !item.isChannel) {
       MediaChange(targetServer, libraryChanged: false).publish();
     }
-  } on MediaServerException catch (error) {
-    if (context.mounted) onError(error.message);
-  } on PlaybackException catch (error) {
-    if (context.mounted) onError(error.message);
-  } on http.ClientException {
-    if (context.mounted) onError('无法连接到服务器');
-  } on TimeoutException {
-    if (context.mounted) onError('连接服务器超时，请重试。');
+  } on Object catch (error, stack) {
+    if (context.mounted) onError(_playbackLaunchError(error, stack));
+  } finally {
+    if (!abort.isCompleted) abort.complete();
   }
+}
+
+Future<PlayerRouteArguments?> _prepareServerPlayback(
+  BuildContext context, {
+  required MediaServerRepository repository,
+  required AppPreferences preferences,
+  required Server targetServer,
+  required MediaItem item,
+  List<MediaItem>? queue,
+  bool resumeFromList = false,
+  Completer<void>? abort,
+  MediaDetail? series,
+  bool fromBeginning = false,
+  String? mediaSourceId,
+  int? audioStreamIndex,
+  int? subtitleStreamIndex,
+  int? secondarySubtitleStreamIndex,
+  bool subtitleSelectionDisabled = false,
+  int? savedMaxBitrateMbps,
+}) async {
+  if (resumeFromList && item.resumeTicks == null && !item.externalProgress) {
+    try {
+      final metadata = await repository.playbackItem(
+        targetServer,
+        item.id,
+        abortTrigger: abort?.future,
+      );
+      item = item.withServerProgress(metadata);
+    } on http.RequestAbortedException {
+      rethrow;
+    } on Object catch (error) {
+      // 进度查询断网时仍走既有播放协商及离线回退。
+      if (error is! http.ClientException &&
+          error is! TimeoutException &&
+          !(error is MediaServerException &&
+              (error.isTransportFailure || error.isUnsupportedRoute))) {
+        rethrow;
+      }
+    }
+    if (!context.mounted || abort?.isCompleted == true) return null;
+  }
+  final remembered = preferences.playbackSelection(
+    targetServer.id,
+    targetServer.userId,
+    item.id,
+    seriesId: item.seriesId,
+  );
+  savedMaxBitrateMbps ??= remembered.maxStreamingBitrateMbps;
+  if (subtitleStreamIndex == null && remembered.subtitlesDisabled == true) {
+    subtitleSelectionDisabled = true;
+  }
+  final preferredVersion =
+      mediaSourceId == null && remembered.sourceDefault != true
+      ? remembered.source
+      : null;
+  final simklPlayback = await resolveSimklPlayback(
+    context: context,
+    simkl: preferences.simkl,
+    repository: repository,
+    server: targetServer,
+    item: item,
+    series: series,
+    serverPosition: fromBeginning ? Duration.zero : _resumePositionFor(item),
+    fromBeginning: fromBeginning,
+  );
+  if (!context.mounted || abort?.isCompleted == true || simklPlayback == null) {
+    return null;
+  }
+  final offlineDownloadId = OfflineDownloads.idFor(targetServer.id, item.id);
+  var offlineCacheId = offlineDownloadId;
+  late final PlaybackTarget target;
+  int? sessionMaxBitrateMbps = savedMaxBitrateMbps == 0
+      ? null
+      : savedMaxBitrateMbps;
+  var isOfflineFallback = false;
+  final requestedEngine = preferences.playerEngine;
+  String? initialEngineReason;
+  var playbackEngine = requestedEngine;
+  Future<PlaybackTarget> negotiate(
+    PlayerEnginePreference engine, {
+    int? maxBitrateMbps,
+  }) => repository.playbackTarget(
+    targetServer,
+    item.id,
+    preferences: preferences.playbackPreferences(),
+    runtime: resolveCurrentPlaybackRuntime(engine).runtime,
+    mediaSourceFingerprint: preferredVersion,
+    maxStreamingBitrateMbps: maxBitrateMbps,
+    mediaSourceId: mediaSourceId,
+    audioStreamIndex: audioStreamIndex,
+    subtitleStreamIndex: subtitleStreamIndex,
+    startPosition: simklPlayback.position,
+    abortTrigger: abort?.future,
+  );
+  try {
+    try {
+      target = await negotiate(
+        playbackEngine,
+        maxBitrateMbps: sessionMaxBitrateMbps,
+      );
+    } on PlaybackBitrateLimitException catch (error) {
+      if (!context.mounted || abort?.isCompleted == true) return null;
+      final sourceMbps = (error.sourceBitrate / 1000000).toStringAsFixed(1);
+      final limitMbps = (error.limit / 1000000).toStringAsFixed(0);
+      final confirmed = await showCoveConfirmationDialog(
+        context,
+        title: context.l10n.text('以原码率播放？'),
+        message: context.l10n
+            .text(
+              '媒体码率约 {source} Mbps，超过当前 {limit} Mbps 上限。服务器没有提供转码流；继续播放可能增加移动流量消耗。',
+            )
+            .replaceAll('{source}', sourceMbps)
+            .replaceAll('{limit}', limitMbps),
+        confirmLabel: context.l10n.text('仅本次直流播放'),
+      );
+      if (!confirmed || !context.mounted || abort?.isCompleted == true) {
+        return null;
+      }
+      sessionMaxBitrateMbps = (error.sourceBitrate / 1000000).ceil() + 1;
+      target = await negotiate(
+        playbackEngine,
+        maxBitrateMbps: sessionMaxBitrateMbps,
+      );
+    } on PlaybackException catch (error) {
+      if (playbackEngine == PlayerEnginePreference.mpv ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.windows) ||
+          kIsWeb ||
+          error.message != '当前媒体格式不受支持，服务器也没有提供转码流') {
+        rethrow;
+      }
+      playbackEngine = PlayerEnginePreference.mpv;
+      initialEngineReason = 'negotiation_fallback';
+      target = await negotiate(
+        playbackEngine,
+        maxBitrateMbps: sessionMaxBitrateMbps,
+      );
+    }
+  } on http.RequestAbortedException {
+    rethrow;
+  } on Object catch (error) {
+    final isTransportFailure =
+        error is http.ClientException ||
+        error is TimeoutException ||
+        (error is MediaServerException && error.isTransportFailure);
+    if (!isTransportFailure) rethrow;
+    if (item.isChannel ||
+        !OfflinePlaybackFallback.canUse(
+          platform: defaultTargetPlatform,
+          mediaSourceId: mediaSourceId,
+        )) {
+      rethrow;
+    }
+    var source = await OfflineDownloads.completedSource(offlineCacheId);
+    if (source == null && item.isAudio) {
+      offlineCacheId = OfflineDownloads.musicCacheIdFor(
+        targetServer.id,
+        item.id,
+      );
+      source = await OfflineDownloads.completedSource(offlineCacheId);
+    }
+    if (source == null) rethrow;
+    isOfflineFallback = true;
+    target = PlaybackTarget(
+      itemId: item.id,
+      mediaSourceId: '',
+      playSessionId: 'offline-$offlineCacheId',
+      playMethod: 'DirectPlay',
+      source: source,
+      headers: const {},
+      externalSubtitles: const [],
+      resumePosition:
+          await OfflinePlaybackProgress.shared.resumePosition(
+            targetServer,
+            item,
+          ) ??
+          simklPlayback.position ??
+          _resumePositionFor(item),
+    );
+  }
+  if (!context.mounted || abort?.isCompleted == true) return null;
+  if (!isOfflineFallback) {
+    final selected = target.mediaSources
+        .where((source) => source.id == target.mediaSourceId)
+        .firstOrNull;
+    if (selected != null) {
+      if (remembered.audioDefault != true) {
+        audioStreamIndex ??= _trackForFingerprint(
+          selected.audioTracks,
+          remembered.audio,
+        )?.index;
+      }
+      if (!subtitleSelectionDisabled &&
+          remembered.primarySubtitleDefault != true) {
+        subtitleStreamIndex ??= _trackForFingerprint(
+          selected.subtitleTracks,
+          remembered.primarySubtitle,
+        )?.index;
+      }
+      if (remembered.secondarySubtitleDisabled != true) {
+        secondarySubtitleStreamIndex ??= _trackForFingerprint(
+          selected.subtitleTracks,
+          remembered.secondarySubtitle,
+        )?.index;
+      }
+    }
+  }
+  final resolvedTarget = item.isChannel
+      ? target.copyWith(isLive: true, resumePosition: Duration.zero)
+      : fromBeginning
+      ? target.copyWith(resumePosition: Duration.zero)
+      : target;
+  final effectiveSubtitleStreamIndex = subtitleSelectionDisabled
+      ? null
+      : subtitleStreamIndex ??
+            resolvedTarget.subtitleStreams
+                .where((stream) => stream.isDefault)
+                .map((stream) => stream.index)
+                .firstOrNull;
+  final burnedSubtitleStreamIndex = resolvedTarget.burnedSubtitleStreamIndex(
+    effectiveSubtitleStreamIndex,
+    PlaybackSubtitleMode.automatic,
+    subtitlesDisabled: subtitleSelectionDisabled,
+  );
+  final primarySidecar = resolvedTarget.playbackSidecar(effectiveSubtitleStreamIndex);
+  final artworkServer = resolvedTarget.reportServerUrl.trim().isEmpty
+      ? targetServer
+      : targetServer.copyWith(url: resolvedTarget.reportServerUrl);
+  final initialQueue = isOfflineFallback ? [item] : queue ?? [item];
+  return PlayerRouteArguments(
+    source: PlayerSource(
+      url: resolvedTarget.source,
+      title: item.title,
+      subtitle: _episodeSubtitle(context, item, initialQueue),
+      artworkUri: MediaImageRequest.primary(
+        artworkServer,
+        item,
+        role: MediaImageRole.detailHero,
+        quality: ImageQuality.standard,
+      ).uri,
+      headers: resolvedTarget.headers,
+      mediaHeaders: resolvedTarget.mediaHeaders,
+      offlineCacheKey: isOfflineFallback ? offlineCacheId : null,
+      offlineOnly: isOfflineFallback,
+      externalSubtitles: resolvedTarget.externalSubtitles
+          .followedBy([
+            if (primarySidecar != null && isTextSubtitleCodec(primarySidecar.codec))
+              primarySidecar,
+            ?resolvedTarget.playbackSidecar(secondarySubtitleStreamIndex),
+          ])
+          .whereType<ExternalSubtitle>()
+          .where(
+            (subtitle) => subtitle.streamIndex != burnedSubtitleStreamIndex,
+          )
+          .fold(<String, PlayerSubtitle>{}, (subtitles, subtitle) {
+            subtitles[subtitle.url.toString()] = PlayerSubtitle(
+              url: subtitle.url,
+              label: subtitle.label,
+              codec: subtitle.codec,
+              selectedByDefault:
+                  !subtitleSelectionDisabled &&
+                  subtitle.streamIndex == effectiveSubtitleStreamIndex,
+            );
+            return subtitles;
+          })
+          .values
+          .toList(growable: false),
+    ),
+    server: targetServer,
+    target: resolvedTarget,
+    engine: isOfflineFallback ? OfflinePlaybackFallback.engine : playbackEngine,
+    requestedEngine: requestedEngine,
+    initialEngineReason: isOfflineFallback
+        ? 'offline_playback'
+        : initialEngineReason,
+    playbackPreferences: preferences.playbackPreferences(),
+    initialMaxStreamingBitrateMbps: sessionMaxBitrateMbps,
+    queue: initialQueue,
+    loadEpisodeQueue:
+        !isOfflineFallback && queue == null && item.type == 'Episode',
+    queueIndex: initialQueue.indexWhere((child) => child.id == item.id),
+    initialAudioStreamIndex: audioStreamIndex,
+    initialSubtitleStreamIndex: subtitleStreamIndex,
+    subtitleInitiallyDisabled: subtitleSelectionDisabled,
+    mediaSourceLocked: mediaSourceId != null,
+    mediaItem: item,
+    simklPlayback: isOfflineFallback ? null : simklPlayback,
+    danmuApiEndpoints: preferences.danmuApiEndpoints,
+  );
 }

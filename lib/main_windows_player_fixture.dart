@@ -16,7 +16,7 @@ import 'core/domain/danmaku_models.dart';
 import 'features/player/player_page.dart';
 import 'core/storage/app_preferences.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final probePath = Platform.environment['COVE_PLAYER_FIXTURE_PROBE_PATH'];
@@ -25,6 +25,7 @@ void main() {
     // production executable before it records player evidence.
     File(probePath).writeAsStringSync('CovePlayer Windows Player Fixture');
   }
+  await loadCoveFontWeights();
   runApp(const WindowsPlayerFixtureApp());
 }
 

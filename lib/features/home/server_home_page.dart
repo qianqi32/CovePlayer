@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_artwork_toolbar.dart';
 import '../../app/cove_design_system.dart';
@@ -25,11 +25,13 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_image_request.dart';
+import '../library/media_detail_page.dart' show resumeServerMedia;
 import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../library/media_swr_controller.dart';
 import '../library/search_page.dart';
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/media_events.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/server_configuration_page.dart';
@@ -261,6 +263,7 @@ class _ServerHomePageState extends State<ServerHomePage> {
             preferences: widget.preferences,
             server: _server,
             onOpen: _open,
+            session: widget.sessionController,
             onQuickPlay: (item) => _open(item, autoplay: true),
             onOpenWatching: _openWatching,
             onHeroArtworkColorChanged: _setHeroArtworkColor,
@@ -384,13 +387,7 @@ class _ServerHomePageState extends State<ServerHomePage> {
                               ),
                             ),
                           ),
-                          icon: Image.asset(
-                            _server.kind == ServerKind.emby
-                                ? 'assets/images/servers/emby.png'
-                                : 'assets/images/servers/jellyfin.png',
-                            width: 22,
-                            height: 22,
-                          ),
+                          icon: ServerKindIcon(_server.kind, size: 22),
                           tooltip: context.l10n.text('服务器配置'),
                         ),
                       ],
@@ -439,13 +436,7 @@ class _ServerHomePageState extends State<ServerHomePage> {
                     ),
                   ),
                 ),
-                icon: Image.asset(
-                  _server.kind == ServerKind.emby
-                      ? 'assets/images/servers/emby.png'
-                      : 'assets/images/servers/jellyfin.png',
-                  width: 22,
-                  height: 22,
-                ),
+                icon: ServerKindIcon(_server.kind, size: 22),
                 tooltip: context.l10n.text('服务器配置'),
               ),
             ],
@@ -570,13 +561,7 @@ class _ServerHomePageState extends State<ServerHomePage> {
                           ),
                         ),
                       ),
-                      icon: Image.asset(
-                        _server.kind == ServerKind.emby
-                            ? 'assets/images/servers/emby.png'
-                            : 'assets/images/servers/jellyfin.png',
-                        width: 22,
-                        height: 22,
-                      ),
+                      icon: ServerKindIcon(_server.kind, size: 22),
                       tooltip: context.l10n.text('服务器配置'),
                     ),
                     const SizedBox(width: 8),
@@ -650,7 +635,7 @@ class _ServerPicker extends StatelessWidget {
   final ScrollController? scrollController;
 
   String _subtitle(BuildContext context, Server server) {
-    final kind = server.kind == ServerKind.emby ? 'Emby' : 'Jellyfin';
+    final kind = server.kind.label;
     final status = switch (reachability(server)) {
       true => context.l10n.text('在线'),
       false => context.l10n.text('离线'),
@@ -722,14 +707,7 @@ class _ServerPickerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = server.icon;
-    final fallback = Image.asset(
-      server.kind == ServerKind.emby
-          ? 'assets/images/servers/emby.png'
-          : 'assets/images/servers/jellyfin.png',
-      width: 36,
-      height: 36,
-      fit: BoxFit.cover,
-    );
+    final fallback = ServerKindIcon(server.kind, size: 36, fit: BoxFit.cover);
     if (icon == null || icon.isEmpty) return fallback;
     if (icon.startsWith('asset:')) {
       return ClipRSuperellipse(
@@ -745,7 +723,7 @@ class _ServerPickerAvatar extends StatelessWidget {
     }
     return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(10),
-      child: CachedNetworkImage(
+      child: CovePosterImage(
         imageUrl: icon,
         httpHeaders: ServerIconCache.headersFor(server, icon),
         cacheKey: ServerIconCache.keyFor(icon),
@@ -762,6 +740,7 @@ class _ServerPickerAvatar extends StatelessWidget {
 class _ServerHomeContent extends StatefulWidget {
   const _ServerHomeContent({
     super.key,
+    required this.session,
     required this.preferences,
     required this.server,
     required this.onOpen,
@@ -773,6 +752,7 @@ class _ServerHomeContent extends StatefulWidget {
   });
 
   final Server server;
+  final SessionController session;
   final AppPreferences preferences;
   final ValueChanged<MediaItem> onOpen;
   final ValueChanged<MediaItem>? onQuickPlay;
@@ -936,6 +916,14 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
             server: widget.server,
             controller: _resume,
             onOpen: widget.onOpen,
+            onQuickPlay: isWindowsDesktop ? null : (item) => resumeServerMedia(
+              context,
+              repository: _repository,
+              preferences: widget.preferences,
+              session: widget.session,
+              server: widget.server,
+              item: item,
+            ),
             onLongPress: _hideFromResume,
             onViewAll: () => widget.onOpenWatching(WatchingSection.history),
             showProgress: true,

@@ -135,7 +135,7 @@ class _MediaListTileState extends State<MediaListTile> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          CachedNetworkImage(
+                          CovePosterImage(
                             imageUrl: image.uri.toString(),
                             httpHeaders: image.headers,
                             cacheKey: image.cacheKey,

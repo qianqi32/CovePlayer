@@ -32,9 +32,13 @@ class CupertinoLibraryController extends ChangeNotifier {
   late final StreamSubscription<MediaChange> _changes;
   final AppPreferences? preferences;
   (String, int?)? _resumeSource;
-  late final _repository = MediaServerRepository(activityPreferences: preferences);
+  late final repository = MediaServerRepository(activityPreferences: preferences);
 
   void _syncResumeSource() {
+    final selected = preferences?.cupertinoHomePageSelection;
+    if (selected?.type == CupertinoHomePageSelectionType.server && selected?.id != server?.id) {
+      _syncServer();
+    }
     if (_resumeSource == preferences?.resumeIdentity) return;
     _resumeSource = preferences?.resumeIdentity;
     sections.remove(CupertinoMediaSection.resume);
@@ -42,7 +46,7 @@ class CupertinoLibraryController extends ChangeNotifier {
   }
 
   Future<MediaItem>? heroMetadata(Server server, MediaItem item) =>
-      _repository.heroMetadata(server, item);
+      repository.heroMetadata(server, item);
 
   final sections = <CupertinoMediaSection, AsyncSnapshot<List<MediaItem>>>{};
   final refreshErrors = <CupertinoMediaSection, Object>{};
@@ -72,7 +76,10 @@ class CupertinoLibraryController extends ChangeNotifier {
     final available = sources;
     final loadingChanged = _sessionLoading != session.isLoading;
     _sessionLoading = session.isLoading;
+    final selected = preferences?.cupertinoHomePageSelection;
+    final selectedId = selected?.type == CupertinoHomePageSelectionType.server ? selected?.id : null;
     final next =
+        available.where((s) => s.id == selectedId).firstOrNull ??
         available.where((s) => s.id == server?.id).firstOrNull ??
         available.where((s) => s.id == session.activeServer?.id).firstOrNull ??
         available.firstOrNull;
@@ -90,8 +97,9 @@ class CupertinoLibraryController extends ChangeNotifier {
   }
 
   void select(Server value) {
-    if (value.id == server?.id) return;
-    server = value;
+    final current = sources.where((entry) => entry.id == value.id).firstOrNull;
+    if (current == null || current.id == server?.id) return;
+    server = current;
     unawaited(refresh(clear: true));
   }
 
@@ -117,9 +125,9 @@ class CupertinoLibraryController extends ChangeNotifier {
       final source = server!;
       summary = ServerLibrarySummaryController(
         source,
-        () => _repository.librarySummary(source),
+        () => repository.librarySummary(source),
         abortableFetch: (abortTrigger) =>
-            _repository.librarySummary(source, abortTrigger: abortTrigger),
+            repository.librarySummary(source, abortTrigger: abortTrigger),
       )..addListener(_onSummaryChanged);
       unawaited(summary!.load());
     } else {
@@ -136,30 +144,33 @@ class CupertinoLibraryController extends ChangeNotifier {
     final abort = _abort;
     final previous = sections[section]?.data;
     refreshErrors.remove(section);
-    sections[section] = previous == null
-        ? const AsyncSnapshot.waiting()
+    final pending = previous == null
+        ? AsyncSnapshot<List<MediaItem>>.waiting()
         : AsyncSnapshot.withData(ConnectionState.waiting, previous);
-    _notifySection(section);
+    sections[section] = pending;
+    if (previous == null) _notifySection(section);
     try {
       final items = await switch (section) {
-        CupertinoMediaSection.resume => _repository.resumeItems(
+        CupertinoMediaSection.resume => repository.resumeItems(
           source,
           abortTrigger: abort?.future,
         ),
-        CupertinoMediaSection.featured => _repository.recommendedItems(
+        CupertinoMediaSection.featured => repository.recommendedItems(
           source,
           abortTrigger: abort?.future,
         ),
-        CupertinoMediaSection.latest => _repository.latestItems(
+        CupertinoMediaSection.latest => repository.latestItems(
           source,
           abortTrigger: abort?.future,
         ),
-        CupertinoMediaSection.libraries => _repository.libraries(
+        CupertinoMediaSection.libraries => repository.libraries(
           source,
           abortTrigger: abort?.future,
         ),
       };
-      if (_disposed || abort != _abort) return;
+      if (_disposed || abort != _abort || !identical(sections[section], pending)) {
+        return;
+      }
       sections[section] = AsyncSnapshot.withData(ConnectionState.done, items);
       _notifySection(section);
       if (section == CupertinoMediaSection.libraries) {
@@ -168,7 +179,9 @@ class CupertinoLibraryController extends ChangeNotifier {
       }
       return;
     } catch (error, stack) {
-      if (_disposed || abort != _abort) return;
+      if (_disposed || abort != _abort || !identical(sections[section], pending)) {
+        return;
+      }
       if (section == CupertinoMediaSection.libraries &&
           error is MediaServerException && error.statusCode == 401) {
         session.reportLibraryAccess(source, authorized: false);
@@ -196,14 +209,15 @@ class CupertinoLibraryController extends ChangeNotifier {
     final abort = _abort;
     final previous = libraryPages[library.id]?.data;
     libraryRefreshErrors.remove(library.id);
-    libraryPages[library.id] = previous == null
-        ? const AsyncSnapshot.waiting()
+    final pending = previous == null
+        ? AsyncSnapshot<MediaItemPage>.waiting()
         : AsyncSnapshot.withData(ConnectionState.waiting, previous);
-    _notifyLibrary(library.id);
+    libraryPages[library.id] = pending;
+    if (previous == null) _notifyLibrary(library.id);
     try {
       final page = library.isLiveTvLibrary
-          ? await _repository.liveChannels(source, limit: 12, abortTrigger: abort?.future)
-          : await _repository.items(
+          ? await repository.liveChannels(source, limit: 12, abortTrigger: abort?.future)
+          : await repository.items(
         source,
         library.id,
         includeItemTypes: switch (library.collectionType) {
@@ -217,13 +231,17 @@ class CupertinoLibraryController extends ChangeNotifier {
         limit: 12,
         abortTrigger: abort?.future,
       );
-      if (_disposed || abort != _abort) return;
+      if (_disposed || abort != _abort || !identical(libraryPages[library.id], pending)) {
+        return;
+      }
       libraryPages[library.id] = AsyncSnapshot.withData(
         ConnectionState.done,
         page,
       );
     } catch (error, stack) {
-      if (_disposed || abort != _abort) return;
+      if (_disposed || abort != _abort || !identical(libraryPages[library.id], pending)) {
+        return;
+      }
       libraryPages[library.id] = previous == null
           ? AsyncSnapshot.withError(ConnectionState.done, error, stack)
           : AsyncSnapshot.withData(ConnectionState.done, previous);
@@ -266,7 +284,7 @@ class CupertinoLibraryController extends ChangeNotifier {
     unawaited(_changes.cancel());
     _abort?.complete();
     summary?.dispose();
-    _repository.dispose();
+    repository.dispose();
     _structureSignal.dispose();
     _summarySignal.dispose();
     for (final signal in _sectionSignals.values) {

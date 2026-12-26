@@ -1,17 +1,17 @@
+import '../home/home_page.dart' show SyncSettingsPage;
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassBackdropGroup;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_interactive.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
@@ -33,11 +33,14 @@ import '../../ui/cove_shimmer.dart';
 import '../../core/cache/media_snapshot_store.dart';
 import '../../core/platform/safe_stream_cancel.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../ui/surface.dart';
 import '../../ui/typography.dart';
 import '../home/media_rail.dart';
 import 'cupertino_media_menu.dart';
 import '../home/cupertino_home_components.dart';
 import '../player/offline_download.dart';
+import '../player/player_device_status.dart';
+import '../player/player_orientation_controller.dart';
 import '../player/series_downloads.dart';
 import '../player/offline_playback_progress.dart';
 import '../player/offline_download_manifest.dart';
@@ -54,17 +57,19 @@ import '../player/windows_external_mpv_session.dart';
 import '../../player/player_engine.dart';
 import '../../player/platform_channel_contract.dart';
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/media_events.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/server_routes_page.dart';
 import '../servers/session_controller.dart';
 import 'media_image_request.dart';
+import '../badges/badge_svg.dart';
+import 'anime_tracking.dart';
 import 'cupertino_detail_components.dart';
 import 'cupertino_episode_browser.dart';
 import 'media_brand_icons.dart';
 import 'media_detail_info_builder.dart';
 import 'media_item.dart';
-import 'media_identity.dart';
 import 'playback_media_source.dart';
 import 'person_page.dart';
 import 'media_server_repository.dart';
@@ -214,7 +219,9 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? MediaServerRepository(activityPreferences: widget.preferences);
+    _repository =
+        widget.repository ??
+        MediaServerRepository(activityPreferences: widget.preferences);
     _ownsRepository = widget.repository == null;
     _snapshotStore = MediaSnapshotStore();
     _server = widget.server;
@@ -277,7 +284,9 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
             CoveCupertinoLayout.usesAndroidPhoneLayout(context);
         final baseDetail = phoneCupertino ? _baseDetail : snapshot.data;
         final original = _hierarchyDetail ?? baseDetail;
-        final detail = original != null && _activeItem.externalProgress &&
+        final detail =
+            original != null &&
+                _activeItem.externalProgress &&
                 original.id == _activeItem.id
             ? original.withHierarchy(
                 children: original.children,
@@ -301,14 +310,25 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           });
         }
         return _DetailContent(
+          preferences: widget.preferences,
+          resourceBadges: widget.preferences.playerUiPreferences.resourceBadges,
           activityPanel: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (original != null && const {'Movie', 'Series', 'Episode'}.contains(original.type))
-                _DetailWatchHistory(item: original, preferences: widget.preferences),
-              if (original != null && original.isSeries && original.canDownload != false &&
-                  OfflineDownloads.isSupported && widget.sessionController != null)
-                _SeriesDownloadButton(id: SeriesDownloads.shared.key(_server, original.id)),
+              if (original != null &&
+                  const {'Movie', 'Series', 'Episode'}.contains(original.type))
+                _DetailWatchHistory(
+                  item: original,
+                  preferences: widget.preferences,
+                ),
+              if (original != null &&
+                  original.isSeries &&
+                  original.canDownload != false &&
+                  OfflineDownloads.isSupported &&
+                  widget.sessionController != null)
+                _SeriesDownloadButton(
+                  id: SeriesDownloads.shared.key(_server, original.id),
+                ),
             ],
           ),
           server: _server,
@@ -374,8 +394,9 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           onBatchSetCupertinoPlayed: _batchSetCupertinoPlayed,
           playerEngine: widget.preferences.playerEngine,
           onSelectPlayerEngine: _selectPlayerEngine,
-          onSwitchRoute:
-              widget.sessionController == null ? null : _switchServerRoute,
+          onSwitchRoute: widget.sessionController == null
+              ? null
+              : _switchServerRoute,
           onCupertinoPlaybackDetailChanged: (playbackDetail) {
             _updateState(() {
               _selectedMediaSourceId = null;
@@ -426,7 +447,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               seriesId: current.seriesId,
             );
             if (saved.sourceDefault == true) return null;
-            return _sourceForFingerprint(current.mediaVersions, saved.source)?.id;
+            return _sourceForFingerprint(
+              current.mediaVersions,
+              saved.source,
+            )?.id;
           },
           selectedAudioStreamIndex: _selectedAudioStreamIndex,
           selectedSubtitleStreamIndex: _selectedSubtitleStreamIndex,
@@ -442,8 +466,11 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           onEpisode: detail == null || detail.isSeries || detail.isSeason
               ? null
               : (episode) => _playEpisode(detail, episode),
-          onInstantMix: detail != null && detail.isMusicAlbum &&
-                  !_isStartingPlayback && !_isResolvingPlayback
+          onInstantMix:
+              detail != null &&
+                  detail.isMusicAlbum &&
+                  !_isStartingPlayback &&
+                  !_isResolvingPlayback
               ? () => _playInstantMix(detail)
               : null,
           onContinueEpisode: detail == null

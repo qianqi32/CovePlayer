@@ -168,6 +168,7 @@ class OfflineDownloadManager private constructor(context: Context) {
     private var networkPolicy = OfflineDownloadNetworkPolicy.fromWireValue(
         downloadSettings.getString(DOWNLOAD_NETWORK_POLICY_KEY, null),
     )
+    private var storageLimitBytes = downloadSettings.getLong("storage_limit_bytes", 0L)
     private var storageReserveBytes = normalizeStorageReserve(
         downloadSettings.getLong(
             DOWNLOAD_STORAGE_RESERVE_BYTES_KEY,
@@ -189,6 +190,20 @@ class OfflineDownloadManager private constructor(context: Context) {
         downloadManager.setRequirements(requirementsFor(networkPolicy))
         notMetRequirements = downloadManager.notMetRequirements
         downloadManager.addListener(object : DownloadManager.Listener {
+            override fun onInitialized(downloadManager: DownloadManager) {
+                // 进程重建后唤起持久队列，保留用户暂停任务的 stopReason。
+                if (downloadManager.currentDownloads.any {
+                        it.stopReason == STOP_REASON_NONE && when (it.state) {
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING,
+                            Download.STATE_RESTARTING, Download.STATE_STOPPED -> true
+                            else -> false
+                        }
+                    }) {
+                    runCatching { DownloadService.start(appContext, CoveDownloadService::class.java) }
+                        .onFailure { android.util.Log.w("CoveDownloads", "恢复下载服务失败", it) }
+                }
+            }
+
             override fun onDownloadChanged(
                 downloadManager: DownloadManager,
                 download: Download,
@@ -240,16 +255,18 @@ class OfflineDownloadManager private constructor(context: Context) {
 
     fun downloadManager(): DownloadManager = downloadManager
 
-    fun configure(networkPolicyValue: String?, storageReserve: Long?) {
+    fun configure(networkPolicyValue: String?, storageReserve: Long?, storageLimit: Long? = null) {
         val configuredNetworkPolicy = OfflineDownloadNetworkPolicy.fromWireValue(networkPolicyValue)
         val configuredStorageReserve = normalizeStorageReserve(
             storageReserve ?: DEFAULT_STORAGE_RESERVE_BYTES,
         )
         synchronized(storageBudgetLock) {
             networkPolicy = configuredNetworkPolicy
+            storageLimitBytes = storageLimit?.coerceAtLeast(0L) ?: storageLimitBytes
             storageReserveBytes = configuredStorageReserve
             downloadSettings.edit()
                 .putString(DOWNLOAD_NETWORK_POLICY_KEY, networkPolicy.wireValue)
+                .putLong("storage_limit_bytes", storageLimitBytes)
                 .putLong(DOWNLOAD_STORAGE_RESERVE_BYTES_KEY, storageReserveBytes)
                 .apply()
         }
@@ -577,6 +594,9 @@ class OfflineDownloadManager private constructor(context: Context) {
 
     private fun requireStorageBudget(expectedBytes: Long?) {
         val availableBytes = availableStorageBytes()
+        if (storageLimitBytes > 0 && (expectedBytes == null || expectedBytes <= 0L)) {
+            throw OfflineDownloadStorageException(availableBytes, Long.MAX_VALUE)
+        }
         val requiredBytes = requiredBytesFor(expectedBytes)
         if (availableBytes < requiredBytes) {
             throw OfflineDownloadStorageException(availableBytes, requiredBytes)
@@ -584,7 +604,10 @@ class OfflineDownloadManager private constructor(context: Context) {
     }
 
     private fun availableStorageBytes(): Long =
-        StatFs(appContext.filesDir.absolutePath).availableBytes
+        StatFs(appContext.filesDir.absolutePath).availableBytes.let { free ->
+            if (storageLimitBytes == 0L) free else minOf(free,
+                storageReserveBytes + (storageLimitBytes - cache.cacheSpace).coerceAtLeast(0L))
+        }
 
     private fun requiredBytesFor(expectedBytes: Long?): Long {
         val incomingExpectedBytes = expectedBytes?.coerceAtLeast(0L) ?: 0L

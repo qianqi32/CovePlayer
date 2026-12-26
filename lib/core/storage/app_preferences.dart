@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show setEquals, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show listEquals, setEquals, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../config/cove_app_config.dart';
@@ -56,7 +57,6 @@ class AppPreferences extends ChangeNotifier {
       (syncFavoritesSource, syncServiceFor(syncFavoritesSource)?.accountRevision);
 
   final CoveAppConfig _config;
-  bool get hasBuiltInDandan => _config.hasDandanPlayCredentials && _config.dandanPlayBaseUrl == 'https://api.dandanplay.net';
   String _tmdbUserToken = '';
   String _tmdbApiBaseUrl = 'https://api.themoviedb.org';
   String _tmdbImageBaseUrl = 'https://image.tmdb.org/t/p';
@@ -275,13 +275,20 @@ class AppPreferences extends ChangeNotifier {
   static const _serverListLayoutKey = 'server_list_layout';
   static const _showServerUserNamesKey = 'show_server_user_names';
   static const _showServerLastOpenedKey = 'show_server_last_opened';
+  static const _retentionRemindersKey = 'retention_reminders';
+  static const _dismissedRetentionDayKey = 'dismissed_retention_day';
+  static const _crowdSegmentsKey = 'crowd_segments';
+  static const _pipSeekKey = 'pip_seek';
+  static const _matchDanmakuWithYearKey = 'match_danmaku_with_year';
+  static const _remoteThumbnailsKey = 'remote_thumbnails';
+  static const _cellularMbKey = 'cellular_mb';
   static const _showPrivateServersKey = 'show_private_servers';
   static const _showServerStatisticsKey = 'show_server_statistics';
   static const _showResourceSearchKey = 'show_resource_search';
   static const _hideResourceFolderFilterKey = 'hide_resource_folder_filter';
   static const _serverFoldersKey = 'server_folders';
-  static const _updateChannelKey = 'update_channel';
   static const _checkForUpdatesOnStartupKey = 'check_for_updates_on_startup';
+  static const _includePrereleasesKey = 'include_prereleases';
   static const _showFeaturedCarouselKey = 'show_featured_carousel';
   static const _carouselExclusionRulesKey = 'carousel_exclusion_rules';
   static const _showPosterRatingsKey = 'show_poster_ratings';
@@ -716,13 +723,20 @@ class AppPreferences extends ChangeNotifier {
   ServerListLayout _serverListLayout = ServerListLayout.grid;
   bool _showServerUserNames = false;
   bool _showServerLastOpened = true;
+  bool _retentionReminders = true;
+  String? _dismissedRetentionDay;
+  bool _crowdSegments = true;
+  bool _pipSeek = true;
+  bool _matchDanmakuWithYear = true;
+  bool _remoteThumbnails = false;
+  int _cellularMb = 16;
   bool _showPrivateServers = true;
   bool _showServerStatistics = true;
   bool _showResourceSearch = true;
   bool _hideResourceFolderFilter = true;
   var _serverFolders = <String, String>{};
-  UpdateChannel _updateChannel = UpdateChannel.stable;
   bool _checkForUpdatesOnStartup = false;
+  bool _includePrereleases = false;
   bool _ignoreInvalidCertificates = false;
   Map<CoveNetworkService, CoveProxyRoute> _networkProxyRoutes = const {};
   bool _autoOpenLastLibraryOnStartup = false;
@@ -910,8 +924,7 @@ class AppPreferences extends ChangeNotifier {
   bool get danmakuHeatmapEnabled => _danmakuHeatmapEnabled;
   bool get danmakuConvertToSimplified => _danmakuConvertToSimplified;
   DanmakuMatchPolicy get danmakuMatchPolicy => _danmakuMatchPolicy;
-  List<DanmuApiEndpoint> get danmuApiEndpoints => _withConfiguredDanmuApi(customDanmuApiEndpoints);
-  List<DanmuApiEndpoint> get customDanmuApiEndpoints =>
+  List<DanmuApiEndpoint> get danmuApiEndpoints =>
       List<DanmuApiEndpoint>.unmodifiable(_danmuApiEndpoints);
   DecoderPreference get decoderPreference => _decoderPreference;
   DecoderPreference get mpvDecoderPreference => _mpvDecoderPreference;
@@ -944,6 +957,13 @@ class AppPreferences extends ChangeNotifier {
   ServerListLayout get serverListLayout => _serverListLayout;
   bool get showServerUserNames => _showServerUserNames;
   bool get showServerLastOpened => _showServerLastOpened;
+  bool get retentionReminders => _retentionReminders;
+  String? get dismissedRetentionDay => _dismissedRetentionDay;
+  bool get crowdSegments => _crowdSegments;
+  bool get pipSeek => _pipSeek;
+  bool get matchDanmakuWithYear => _matchDanmakuWithYear;
+  bool get remoteThumbnails => _remoteThumbnails;
+  int get cellularMb => _cellularMb;
   bool get showPrivateServers => _showPrivateServers;
   bool get showServerStatistics => _showServerStatistics;
   bool get showResourceSearch => _showResourceSearch;
@@ -956,8 +976,8 @@ class AppPreferences extends ChangeNotifier {
           .toSet()
           .toList()
         ..sort();
-  UpdateChannel get updateChannel => _updateChannel;
   bool get checkForUpdatesOnStartup => _checkForUpdatesOnStartup;
+  bool get includePrereleases => _includePrereleases;
   bool get autoOpenLastLibraryOnStartup => _autoOpenLastLibraryOnStartup;
   List<CupertinoHomePageConfiguration> get cupertinoHomePages =>
       List.unmodifiable(_cupertinoHomePages);
@@ -966,8 +986,7 @@ class AppPreferences extends ChangeNotifier {
   CupertinoHomePageSelection? get cupertinoHomePageSelection =>
       _cupertinoHomePageSelection;
   String get tmdbReadAccessToken =>
-      _tmdbUserToken.isNotEmpty ? _tmdbUserToken : hasBuiltInTmdb ? _config.tmdbReadAccessToken : '';
-  bool get hasBuiltInTmdb => _tmdbApiBaseUrl == 'https://api.themoviedb.org' && _config.tmdbReadAccessToken.isNotEmpty;
+      _tmdbUserToken.isNotEmpty ? _tmdbUserToken : _config.tmdbReadAccessToken;
   bool get hasTmdbUserToken => _tmdbUserToken.isNotEmpty;
   String get tmdbApiBaseUrl => _tmdbApiBaseUrl;
   String get tmdbImageBaseUrl => _tmdbImageBaseUrl;
@@ -982,6 +1001,7 @@ class AppPreferences extends ChangeNotifier {
         (_aiSubtitleApiKey.trim().isNotEmpty ||
             !AiSubtitleEndpointPolicy.requiresApiKey(uri!));
   }
+
   bool get skipAiSubtitleCostWarning => _skipAiSubtitleCostWarning;
   String get aiSubtitleModel => _aiSubtitleModel;
   String get aiSubtitleTargetLanguage => _aiSubtitleTargetLanguage;
@@ -1161,10 +1181,7 @@ class AppPreferences extends ChangeNotifier {
   }
 
   Future<void> setSkipAiSubtitleCostWarning(bool value) async {
-    await _storage.write(
-      key: _skipAiSubtitleCostWarningKey,
-      value: '$value',
-    );
+    await _storage.write(key: _skipAiSubtitleCostWarningKey, value: '$value');
     _skipAiSubtitleCostWarning = value;
     notifyListeners();
   }
@@ -1447,12 +1464,14 @@ class AppPreferences extends ChangeNotifier {
     required String seasonId,
     String? endpointUrl,
   }) => _danmakuSeasonOffsets
-      .where((rule) =>
-          rule.serverId == serverId &&
-          rule.userId == userId &&
-          rule.seriesId == seriesId &&
-          rule.seasonId == seasonId &&
-          (endpointUrl == null || rule.endpointUrl == endpointUrl))
+      .where(
+        (rule) =>
+            rule.serverId == serverId &&
+            rule.userId == userId &&
+            rule.seriesId == seriesId &&
+            rule.seasonId == seasonId &&
+            (endpointUrl == null || rule.endpointUrl == endpointUrl),
+      )
       .toList(growable: false);
 
   /// Resolves account defaults first, then series and item overrides.
@@ -1739,6 +1758,124 @@ class AppPreferences extends ChangeNotifier {
     );
   }
 
+  Future<void> saveCupertinoHomeLayout(
+    CupertinoHomePageConfiguration page, {
+    String? sourceServerId,
+  }) {
+    if (sourceServerId != null) {
+      return setCupertinoSourceHomePage(sourceServerId, page);
+    }
+    final pages = [...cupertinoHomePages];
+    final index = pages.indexWhere((entry) => entry.id == page.id);
+    if (index < 0) {
+      pages.add(page);
+    } else {
+      pages[index] = page;
+    }
+    return setCupertinoHomePages(pages);
+  }
+
+  Future<void> cleanupRemovedServerHomeReferences(
+    String serverId, {
+    required Iterable<String> remainingServerIds,
+  }) =>
+      reconcileHomeReferences(remainingServerIds.where((id) => id != serverId));
+
+  List<CupertinoHomePageConfiguration> availableHomePages(Set<String> valid) =>
+      [
+        for (final page in cupertinoHomePages)
+          ?_cleanHomePage(page, valid, custom: true),
+      ];
+
+  CupertinoHomePageConfiguration? _cleanHomePage(
+    CupertinoHomePageConfiguration page,
+    Set<String> valid, {
+    required bool custom,
+  }) {
+    bool missing(CupertinoHomeDataSourceConfiguration source) =>
+        source.provider == CupertinoHomeDataProvider.server &&
+        source.serverId?.isNotEmpty == true &&
+        !valid.contains(source.serverId);
+    final lostCarousel = missing(page.carouselSource);
+    final components = <CupertinoHomeComponentConfiguration>[];
+    for (final component in page.components) {
+      if (missing(component.dataSource)) continue;
+      if (component.view.isCategory &&
+          component.categories.any((c) => missing(c.source))) {
+        final remaining = component.categories
+            .where((c) => !missing(c.source))
+            .toList();
+        if (remaining.isNotEmpty) {
+          components.add(component.copyWith(categories: remaining));
+        }
+      } else if (component.aggregateServerIds.any(
+        (id) => !valid.contains(id),
+      )) {
+        final remaining = component.aggregateServerIds
+            .where(valid.contains)
+            .toList();
+        // 指定的来源全部删除时，不能把空列表解释为自动订阅所有服务器。
+        if (remaining.isNotEmpty) {
+          components.add(component.copyWith(aggregateServerIds: remaining));
+        }
+      } else {
+        components.add(component);
+      }
+    }
+    if (!lostCarousel && listEquals(components, page.components)) return page;
+    final keepCarousel = page.carouselEnabled && !lostCarousel;
+    // 已有空白页与仍有独立轮播的页面都要保留。
+    if (custom &&
+        components.isEmpty &&
+        !keepCarousel &&
+        (page.components.isNotEmpty || page.carouselEnabled)) {
+      return null;
+    }
+    return page.copyWith(
+      components: components,
+      carouselEnabled: keepCarousel,
+      carouselSource: lostCarousel
+          ? page.carouselSource.copyWith(clearServerId: true)
+          : page.carouselSource,
+    );
+  }
+
+  Future<void> reconcileHomeReferences(Iterable<String> serverIds) async {
+    final valid = serverIds.toSet();
+    final pages = availableHomePages(valid);
+    if (!listEquals(pages, cupertinoHomePages)) {
+      await setCupertinoHomePages(pages);
+    }
+    for (final entry in cupertinoSourceHomePages.entries) {
+      final page = valid.contains(entry.key)
+          ? _cleanHomePage(entry.value, valid, custom: false)
+          : null;
+      if (page != entry.value) {
+        await setCupertinoSourceHomePage(entry.key, page);
+      }
+    }
+    final selected = cupertinoHomePageSelection;
+    if (selected == null) return;
+    if (selected.type == CupertinoHomePageSelectionType.server
+        ? valid.contains(selected.id)
+        : pages.any((page) => page.id == selected.id)) {
+      return;
+    }
+    await setCupertinoHomePageSelection(
+      pages.isNotEmpty
+          ? CupertinoHomePageSelection(
+              type: CupertinoHomePageSelectionType.custom,
+              id: pages.first.id,
+            )
+          : valid.isEmpty
+          ? null
+          : CupertinoHomePageSelection(
+              type: CupertinoHomePageSelectionType.server,
+              id: valid.first,
+            ),
+    );
+  }
+
   Future<void> setCupertinoHomePages(
     List<CupertinoHomePageConfiguration> value,
   ) async {
@@ -1870,14 +2007,20 @@ class AppPreferences extends ChangeNotifier {
     if (_rememberLibraryPosition == value) return;
     _rememberLibraryPosition = value;
     notifyListeners();
-    await _storage.write(key: _rememberLibraryPositionKey, value: value.toString());
+    await _storage.write(
+      key: _rememberLibraryPositionKey,
+      value: value.toString(),
+    );
   }
 
   Future<void> setEpisodeStillBackground(bool value) async {
     if (_episodeStillBackground == value) return;
     _episodeStillBackground = value;
     notifyListeners();
-    await _storage.write(key: _episodeStillBackgroundKey, value: value.toString());
+    await _storage.write(
+      key: _episodeStillBackgroundKey,
+      value: value.toString(),
+    );
   }
 
   Future<void> setDoubleBackToExit(bool value) async {
@@ -2192,6 +2335,54 @@ class AppPreferences extends ChangeNotifier {
     );
   }
 
+  Future<void> setRetentionReminders(bool enabled) async {
+    await _storage.write(key: _retentionRemindersKey, value: '$enabled');
+    _retentionReminders = enabled;
+    notifyListeners();
+  }
+
+  Future<void> setDismissedRetentionDay(String value) async {
+    if (_dismissedRetentionDay == value) return;
+    _dismissedRetentionDay = value;
+    notifyListeners();
+    await _storage.write(key: _dismissedRetentionDayKey, value: value);
+  }
+
+  Future<void> setCrowdSegments(bool value) async {
+    if (_crowdSegments == value) return;
+    _crowdSegments = value;
+    notifyListeners();
+    await _storage.write(key: _crowdSegmentsKey, value: '$value');
+  }
+
+  Future<void> setPipSeek(bool value) async {
+    if (_pipSeek == value) return;
+    _pipSeek = value;
+    notifyListeners();
+    await _storage.write(key: _pipSeekKey, value: '$value');
+  }
+
+  Future<void> setMatchDanmakuWithYear(bool value) async {
+    if (_matchDanmakuWithYear == value) return;
+    _matchDanmakuWithYear = value;
+    notifyListeners();
+    await _storage.write(key: _matchDanmakuWithYearKey, value: '$value');
+  }
+
+  Future<void> setRemoteThumbnails(bool value) async {
+    if (_remoteThumbnails == value) return;
+    _remoteThumbnails = value;
+    notifyListeners();
+    await _storage.write(key: _remoteThumbnailsKey, value: '$value');
+  }
+
+  Future<void> setCellularMb(int value) async {
+    if (_cellularMb == value) return;
+    _cellularMb = value;
+    notifyListeners();
+    await _storage.write(key: _cellularMbKey, value: '$value');
+  }
+
   Future<void> setAutoPictureInPicture(bool value) async {
     if (_autoPictureInPicture == value) return;
     _autoPictureInPicture = value;
@@ -2249,10 +2440,7 @@ class AppPreferences extends ChangeNotifier {
   }
 
   Future<({int? introStartMs, int? introEndMs, int? outroStartMs})>
-  manualSkipMarkers(
-    String serverId,
-    String itemId,
-  ) async {
+  manualSkipMarkers(String serverId, String itemId) async {
     final raw = await _storage.read(
       key: 'manual_skip_markers_v1_${serverId}_$itemId',
     );
@@ -2467,9 +2655,7 @@ class AppPreferences extends ChangeNotifier {
       if (line.isEmpty || line.startsWith('#')) continue;
       final separator = line.indexOf('=');
       if (separator <= 0) {
-        throw FormatException(
-          'mpv.conf 第 ${entry.$1 + 1} 行需要 name=value',
-        );
+        throw FormatException('mpv.conf 第 ${entry.$1 + 1} 行需要 name=value');
       }
     }
     MpvCustomConfiguration.parse(normalized);
@@ -2551,10 +2737,13 @@ class AppPreferences extends ChangeNotifier {
     _subtitleChineseConversion = value;
     notifyListeners();
     final ready = _subtitleChineseConversionWriteQueue.then<void>(
-      (_) {}, onError: (Object _, StackTrace _) {},
+      (_) {},
+      onError: (Object _, StackTrace _) {},
     );
-    final operation = ready.then((_) =>
-        _storage.write(key: _subtitleChineseConversionKey, value: value.name));
+    final operation = ready.then(
+      (_) =>
+          _storage.write(key: _subtitleChineseConversionKey, value: value.name),
+    );
     _subtitleChineseConversionWriteQueue = operation;
     try {
       await operation;
@@ -3226,8 +3415,9 @@ class AppPreferences extends ChangeNotifier {
       if (!preference.isEmpty) next[entry.key] = preference;
     }
     if (next.length == _mediaDisplayPreferences.length &&
-        next.entries.every((entry) =>
-            _mediaDisplayPreferences[entry.key] == entry.value)) {
+        next.entries.every(
+          (entry) => _mediaDisplayPreferences[entry.key] == entry.value,
+        )) {
       return;
     }
     _savedMediaDisplayPreferences ??= _mediaDisplayPreferences;
@@ -3310,10 +3500,16 @@ class AppPreferences extends ChangeNotifier {
     if (_danmakuSeasonOffsetsFromBackup([value.toJson()]) == null) {
       throw ArgumentError('Invalid confirmed danmaku season offset.');
     }
-    final next = _danmakuSeasonOffsets.where((rule) =>
-        rule.serverId != value.serverId || rule.userId != value.userId ||
-        rule.seriesId != value.seriesId || rule.seasonId != value.seasonId ||
-        rule.endpointUrl != value.endpointUrl).toList();
+    final next = _danmakuSeasonOffsets
+        .where(
+          (rule) =>
+              rule.serverId != value.serverId ||
+              rule.userId != value.userId ||
+              rule.seriesId != value.seriesId ||
+              rule.seasonId != value.seasonId ||
+              rule.endpointUrl != value.endpointUrl,
+        )
+        .toList();
     if (next.length >= maxDanmakuSeasonOffsets) {
       throw StateError('弹幕季级记忆已满，请先清除不需要的规则');
     }
@@ -3343,10 +3539,16 @@ class AppPreferences extends ChangeNotifier {
     required String seasonId,
     String? endpointUrl,
   }) async {
-    final next = _danmakuSeasonOffsets.where((rule) =>
-        rule.serverId != serverId || rule.userId != userId ||
-        rule.seriesId != seriesId || rule.seasonId != seasonId ||
-        (endpointUrl != null && rule.endpointUrl != endpointUrl)).toList();
+    final next = _danmakuSeasonOffsets
+        .where(
+          (rule) =>
+              rule.serverId != serverId ||
+              rule.userId != userId ||
+              rule.seriesId != seriesId ||
+              rule.seasonId != seasonId ||
+              (endpointUrl != null && rule.endpointUrl != endpointUrl),
+        )
+        .toList();
     final removed = _danmakuSeasonOffsets.length - next.length;
     if (removed == 0) return 0;
     final previous = _danmakuSeasonOffsets;
@@ -3552,12 +3754,13 @@ class AppPreferences extends ChangeNotifier {
     await _writeDebounced(_serverFoldersKey, jsonEncode(_serverFolders));
   }
 
-  Future<void> setUpdateChannel(UpdateChannel value) async {
-    if (_updateChannel == value) return;
-    await _storage.write(key: _updateChannelKey, value: value.name);
-    _updateChannel = value;
-    notifyListeners();
-  }
+  Future<void> setIncludePrereleases(bool value) =>
+      _serializeRestoreOperation(() async {
+        if (_includePrereleases == value) return;
+        await _storage.write(key: _includePrereleasesKey, value: '$value');
+        _includePrereleases = value;
+        notifyListeners();
+      });
 
   Future<void> setCheckForUpdatesOnStartup(bool value) async {
     if (_checkForUpdatesOnStartup == value) return;

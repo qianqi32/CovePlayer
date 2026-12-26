@@ -23,6 +23,8 @@ component notices named below.
 | connectivity_plus | 7.3.1 | BSD-3-Clause | https://github.com/fluttercommunity/plus_plugins |
 | crypto | 3.0.7 | BSD-3-Clause | https://github.com/dart-lang/core |
 | cryptography | 2.9.0 | Apache-2.0 | https://github.com/dint-dev/cryptography |
+| drift | 2.36.0 | MIT | https://pub.dev/packages/drift |
+| sqlite3 (Dart bindings) | 3.5.2 | MIT | https://pub.dev/packages/sqlite3 |
 | cupertino_icons | 1.0.9 | MIT | https://github.com/flutter/packages |
 | device_info_plus | 13.2.0 | BSD-3-Clause | https://github.com/fluttercommunity/plus_plugins |
 | dynamic_color | 1.9.0 | Apache-2.0 | https://github.com/material-foundation/flutter-packages |
@@ -34,7 +36,7 @@ component notices named below.
 | flutter_cache_manager | 3.4.2 | MIT | https://github.com/Baseflow/flutter_cache_manager |
 | flutter_secure_storage | 11.0.0 | BSD-3-Clause | https://github.com/juliansteenbakker/flutter_secure_storage |
 | http | 1.6.0 | BSD-3-Clause | https://github.com/dart-lang/http |
-| liquid_glass_widgets | 1.16.1 | MIT | https://pub.dev/packages/liquid_glass_widgets |
+| prism_ui | 0.2.0 (9e72834) | GPL-3.0 | https://github.com/chen08209/prism_ui |
 | material_color_utilities | 0.13.0 | Apache-2.0 | https://pub.dev/packages/material_color_utilities |
 | media_kit | 1.2.6 | MIT | https://github.com/media-kit/media-kit |
 | media_kit_video | 2.0.1 | MIT | https://github.com/media-kit/media-kit |
@@ -103,6 +105,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### Android playback adaptations
+
+- Plezy v2.22.0 (GPL-3.0), https://github.com/edde746/plezy. The Kotlin extractor, Dolby Vision, audio and MediaCodec callback code, JNI bridge and parser declarations were adapted for CovePlayer's package, playback lifecycle and Media3 integration.
+- Android libmpv and FFmpeg binaries from https://github.com/edde746/mpv-build/releases/tag/binaries-android, revision 046978adf55a. Retain the upstream build configuration, component licenses and corresponding source when distributing.
+- libdovi 2.3.1 from https://github.com/edde746/libdovi-builds/releases/tag/v2.3.1, upstream https://github.com/quietvoid/dovi_tool.
+
+MIT License
+
+Copyright (c) 2026 quietvoid
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## MDK native components
 
 CovePlayer uses the vendored fvp 0.33.1 Dart/Flutter wrapper, with local fixes
@@ -143,6 +173,7 @@ native notices when packaging Windows releases.
 
 | Asset or component | License or terms | Attribution and retained material |
 | --- | --- | --- |
+| ArtCNN and NVScaler | MIT | Source and attribution in `assets/shaders/NOTICE.md`. Both shaders include their license text. |
 | Anime4K GLSL shaders | MIT | Anime4K by bloc97. The exact shader origins and SHA-256 values are in `assets/shaders/NOTICE.md`; the full MIT text is in `assets/shaders/LICENSE`. |
 | HarmonyOS Sans SC | HarmonyOS Sans Fonts License Agreement | Copyright 2021 Huawei Device Co., Ltd. The unmodified font license text is bundled as `assets/fonts/HarmonyOS_Sans_SC_LICENSE.txt`. |
 

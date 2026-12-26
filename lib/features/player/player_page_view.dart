@@ -11,6 +11,9 @@ extension _PlayerPageView on _PlayerPageState {
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final touchGesturesEnabled =
         (_isAndroid || _isWindows) && _canUseTouchGestures;
+    final starting = _isAndroid && widget.orientationController != null &&
+        !_primaryFirstFrameRendered && !_isCurrentQueueItemAudio &&
+        _playbackRetry == null && _terminalPlaybackRun != _playbackRuns.run;
     final skipSegment = _activeSkippableSegment;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final playbackRun = _playbackRuns.run;
@@ -116,8 +119,8 @@ extension _PlayerPageView on _PlayerPageState {
                               bufferPreset: _preferences.mpvBufferPreset,
                               decoderPreference:
                                   _currentDecoder,
-                              bufferTimeLimit: _preferences.mpvBufferTimeLimit,
-                              bufferByteLimit: _preferences.mpvBufferByteLimit,
+                              bufferTimeLimit: _cellular?BufferTimeLimit.seconds10:_preferences.mpvBufferTimeLimit,
+                              bufferByteLimit: MpvBufferPolicy.networkLimit(_preferences.mpvBufferByteLimit,_mobileMb),
                               audioOutputMode: _preferences.audioOutputMode,
                               musicReplayGainMode: _isCurrentQueueItemAudio
                                   ? widget.preferences.musicReplayGainMode
@@ -343,6 +346,8 @@ extension _PlayerPageView on _PlayerPageState {
                                   _preferences.exoAudioDecoderPreference,
                               mediaSessionEnabled:
                                   _preferences.mediaSessionEnabled,
+                              normalizeMovies: widget.preferences.playerUiPreferences.normalizeMovies,
+                              boostDialogue: widget.preferences.playerUiPreferences.boostDialogue,
                               exoLibassEnabled: _preferences.exoLibassEnabled,
                               streamingCacheSizeBytes:
                                   _preferences.exoStreamingCacheSize.bytes,
@@ -392,6 +397,7 @@ extension _PlayerPageView on _PlayerPageState {
                                           _target.reportServerUrl.isEmpty
                                           ? _activeServer.url
                                           : _target.reportServerUrl,
+                                      'isPlex': _activeServer.kind == ServerKind.plex,
                                       'isEmby':
                                           _activeServer.kind == ServerKind.emby,
                                       'token': _activeServer.token,
@@ -690,15 +696,12 @@ extension _PlayerPageView on _PlayerPageState {
                       Positioned.fill(
                         child: GestureDetector(
                           behavior: HitTestBehavior.translucent,
-                          onTap: _controlsLocked
-                              ? _showUnlockButton
-                              : () => _showControls
-                                    ? _updatePlayerState(
-                                        () => _showControls = false,
-                                      )
-                                    : _revealControls(),
+                          onTap: _isAndroid && touchGesturesEnabled
+                              ? null
+                              : _toggleVideoControls,
+                          onTapUp: _isAndroid && touchGesturesEnabled ? _onVideoTapUp : null,
                           onDoubleTapDown:
-                              !touchGesturesEnabled ||
+                              _isAndroid || !touchGesturesEnabled ||
                                   (!_preferences.centerDoubleTapEnabled &&
                                       !_preferences.sideDoubleTapSeekEnabled)
                               ? null
@@ -819,11 +822,15 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                           ),
                         ),
+                      if (_seekBurstSeconds != 0)
+                        IgnorePointer(child: _SeekBurstFeedback(seconds: _seekBurstSeconds)),
                       if (_seekPreview != null &&
                           _seekGestureLabel != null &&
                           !(_seekSliderStart != null &&
                               _seekThumbnail != null &&
-                              _canLoadLocalSeekThumbnail(_target)))
+                              (_canLoadLocalSeekThumbnail(_target) ||
+                                  _canLoadServerSeekThumbnail(_target) ||
+                                  _allowRemotePreview(_target))))
                         IgnorePointer(
                           child: Center(
                             child: DecoratedBox(
@@ -837,26 +844,29 @@ extension _PlayerPageView on _PlayerPageState {
                                   vertical: 12,
                                 ),
                                 child: Text(
-                                  _seekGestureLabel!,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  _cancelHorizontalSeek
+                                      ? context.l10n.text('松手取消跳转')
+                                      : _seekGestureLabel!,
+                                  style: TextStyle(
+                                    color: _cancelHorizontalSeek ? Colors.amber : Colors.white,
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      if (_buffering)
-                        const Center(
-                          child: SizedBox.square(
-                            dimension: 36,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 3,
-                            ),
+                      if (starting)
+                        const IgnorePointer(child: ColoredBox(color: Colors.black)),
+                      if (_buffering || starting)
+                        PlayerBufferingIndicator(status: _deviceStatus),
+                      if (starting)
+                        SafeArea(
+                          child: Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: BackButton(color: Colors.white, onPressed: _leavePlayer),
                           ),
                         ),
                       if (_loadingDanmakuFromApi)
@@ -942,6 +952,7 @@ extension _PlayerPageView on _PlayerPageState {
                         child: SafeArea(
                           child: _PlayerControlLayer(
                             visible:
+                                !starting &&
                                 _showControls &&
                                 !_controlsLocked &&
                                 (!_isAndroid ||
@@ -970,7 +981,7 @@ extension _PlayerPageView on _PlayerPageState {
                             canSeek: _canSeek && maximum > 0,
                             clock: _clock,
                             seekThumbnail: _seekThumbnail,
-                            seekThumbnailPositionMs: _seekThumbnailPositionMs,
+                            seekThumbnailPositionMs: _seekPreview?.round() ?? _seekThumbnailPositionMs,
                             onBack: _leavePlayer,
                             onShowQueue: _showQueue,
                             supportsFrameExport:
@@ -1132,6 +1143,7 @@ extension _PlayerPageView on _PlayerPageState {
                             onRemoveDanmakuTrack: _removeDanmakuTrack,
                             onShowShortcuts: _showShortcuts,
                             onShowSleepTimer: _showSleepTimer,
+                            onWatchTogether: kIsWeb || (_target.isLive && _room?.connected != true) ? null : _showRoom,
                             hasQueue: _queue.isNotEmpty,
                             onPlayPause: _togglePlayback,
                             onSeekStart: _onSliderSeekStart,
@@ -1211,12 +1223,12 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                             onLoadHoverThumbnail:
                                 (_canLoadServerSeekThumbnail(_target) ||
+                                        _allowRemotePreview(_target) ||
                                         _canLoadLocalSeekThumbnail(_target)) &&
                                         widget
                                             .preferences
                                             .playerUiPreferences
-                                            .showSeekThumbnail &&
-                                        !_source.offlineOnly
+                                            .showSeekThumbnail
                                     ? (position, isHoverCurrent) {
                                         final run = _playbackRuns.snapshot();
                                         return _loadSeekThumbnailForTarget(
@@ -1555,6 +1567,73 @@ extension _PlayerPageView on _PlayerPageState {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeekBurstFeedback extends StatefulWidget {
+  const _SeekBurstFeedback({required this.seconds});
+  final int seconds;
+
+  @override
+  State<_SeekBurstFeedback> createState() => _SeekBurstFeedbackState();
+}
+
+class _SeekBurstFeedbackState extends State<_SeekBurstFeedback>
+    with SingleTickerProviderStateMixin {
+  late final _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final forward = widget.seconds > 0;
+    const style = TextStyle(
+      color: Colors.white,
+      fontSize: 22,
+      fontWeight: FontWeight.w800,
+      fontFeatures: [FontFeature.tabularFigures()],
+      shadows: CovePlayerIcon.shadows,
+    );
+    final arrow = AnimatedBuilder(
+      animation: _drift,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(
+          (forward ? 6 : -6) * Curves.easeInOut.transform(_drift.value),
+          0,
+        ),
+        child: child,
+      ),
+      child: Text(forward ? '»' : '«', style: style.copyWith(fontSize: 30)),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: MediaQuery.sizeOf(context).width * .08,
+      ),
+      child: Align(
+        alignment: Alignment(forward ? 1 : -1, -.22),
+        child: Row(
+          textDirection: TextDirection.ltr,
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            if (!forward) arrow,
+            Text(
+              '${forward ? '+' : ''}${widget.seconds}s',
+              style: style,
+              textDirection: TextDirection.ltr,
+            ),
+            if (forward) arrow,
+          ],
         ),
       ),
     );

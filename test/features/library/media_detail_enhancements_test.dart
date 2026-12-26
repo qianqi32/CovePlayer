@@ -1,3 +1,6 @@
+import 'package:cove_player/app/cove_localizations.dart';
+import 'package:prism_ui/icons/glyphs.dart';
+import 'package:prism_ui/icons/glyph_icon.dart';
 import 'package:cove_player/app/cove_cupertino_design.dart';
 import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/features/library/cupertino_detail_components.dart';
@@ -169,6 +172,7 @@ void main() {
         CoveDesignSystemScope(
           style: CoveInterfaceStyle.cupertino,
           child: MaterialApp(
+            localizationsDelegates: const [PrismLocalizationsDelegate()],
             home: Scaffold(
               body: Align(
                 alignment: Alignment.topRight,
@@ -197,18 +201,22 @@ void main() {
 
       expect(find.text('切换线路'), findsOneWidget);
       expect(find.text('播放引擎'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.chevron_forward), findsOneWidget);
+      final arrow = find.byWidgetPredicate(
+        (widget) => widget is GlyphIcon && widget.glyph == Glyphs.chevronForward,
+      );
+      expect(arrow, findsOneWidget);
 
       await tester.tap(find.text('播放引擎'));
       await tester.pumpAndSettle();
 
       expect(result, isNull);
-      expect(find.byIcon(CupertinoIcons.chevron_back), findsOneWidget);
+      final back = find.ancestor(of: arrow, matching: find.byType(RotationTransition));
+      expect(back, findsOneWidget);
       expect(find.text('MPV'), findsOneWidget);
       expect(find.text('MDK'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.check_mark_circled_solid), findsOneWidget);
 
-      await tester.tap(find.byIcon(CupertinoIcons.chevron_back));
+      await tester.tap(back);
       await tester.pumpAndSettle();
 
       expect(find.text('切换线路'), findsOneWidget);

@@ -3,7 +3,7 @@
 /// Native backends receive [platformParameters] through the existing Media3
 /// PlatformView contract so the product limits are defined in one place.
 abstract final class SubtitlePlaybackPolicy {
-  static const maximumSubtitleBytes = 8 * 1024 * 1024;
+  static const maximumSubtitleBytes = 20 * 1024 * 1024;
   static const maximumVobSubBytes = 32 * 1024 * 1024;
   static const maximumTimelineCues = 20000;
   static const fallbackFontFamily = 'HarmonyOS Sans SC';

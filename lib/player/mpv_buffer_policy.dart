@@ -26,6 +26,19 @@ class MpvBufferPolicy {
   static const maximumBackBytes = 16 * 1024 * 1024;
   static const maximumReadAheadSeconds = 90;
 
+  static BufferByteLimit networkLimit(
+    BufferByteLimit maximum,
+    int? cellularMb,
+  ) {
+    if (cellularMb == null) return maximum;
+    final bytes = cellularMb * 1024 * 1024;
+    if (bytes >= maximum.bytes) return maximum;
+    return BufferByteLimit.values.lastWhere(
+      (e) => e.bytes <= bytes,
+      orElse: () => BufferByteLimit.mib16,
+    );
+  }
+
   static MpvBufferPlan resolve(
     BufferPreset preset, {
     BufferTimeLimit timeLimit = BufferTimeLimit.seconds60,

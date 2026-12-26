@@ -1,13 +1,15 @@
+import '../subscriptions/moviepilot_settings_page.dart';
+import '../../app/cove_motion.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/artwork_average_color.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
@@ -508,6 +510,14 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                 const CoveCupertinoStatus(message: '暂无分集'),
               ],
               const SizedBox(height: 26),
+              if (item.id > 0 &&
+                  item.hasKnownMediaType &&
+                  (item.isMovie || _seasonNumber != null))
+                MoviePilotButton(
+                  key: ValueKey((item.id, item.isMovie, _seasonNumber)),
+                  item: item,
+                  season: item.isMovie ? null : _seasonNumber,
+                ),
               CoveCupertinoSectionTitle(
                 '资源',
                 trailing: _sources.isEmpty
@@ -708,7 +718,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                     title: title,
                     titleWidget: logo == null || titleStyle == DetailTitleStyle.textOnly ? null : Column(
                       children: [
-                        CachedNetworkImage(
+                        CovePosterImage(
                           imageUrl: logo,
                           height: 72,
                           fit: BoxFit.contain,
@@ -771,7 +781,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       return const SizedBox.expand();
     }
     final path = paths[index];
-    return CachedNetworkImage(
+    return CovePosterImage(
       key: ValueKey('$identity:$path'),
       imageUrl: tmdbImageUrl(
         path,
@@ -835,20 +845,12 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       }
       await startServerMediaPlayback(
         context,
+        session: widget.session,
         repository: _repository,
         preferences: preferences,
         targetServer: entry.server,
         item: entry.item,
         mediaSourceId: selection.mediaSource?.id,
-        resolveQueue: () async {
-          final queue = await _repository.episodeQueue(
-            entry.server,
-            entry.item,
-          );
-          return queue.any((episode) => episode.id == entry.item.id)
-              ? queue
-              : [entry.item];
-        },
         onNegotiated: (_) => unawaited(
           widget.session.markOpened(entry.server).catchError((_) {}),
         ),
@@ -981,28 +983,25 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final imageWidth = compact
         ? (width * .44).clamp(0.0, 420.0).toDouble()
         : width;
-    final artwork = Container(
+    final artwork = SizedBox(
       width: imageWidth,
       height: imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
-      padding: selected && !compact ? const EdgeInsets.all(2) : EdgeInsets.zero,
-      decoration: ShapeDecoration(
-        shape:
-            CoveShape.all(
-              coveNestedCorner(CoveCupertinoTokens.thumbnailRadius, 2),
-            ).copyWith(
-              side: selected && !compact
-                  ? BorderSide(
-                      color: CupertinoColors.label.resolveFrom(context),
-                      width: 2,
-                    )
-                  : BorderSide.none,
-            ),
-      ),
       child: ClipRSuperellipse(
         borderRadius: BorderRadius.circular(
           CoveCupertinoTokens.thumbnailRadius,
         ),
-        child: _publicImage(episode.stillPath, 'w500'),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _publicImage(episode.stillPath, 'w500'),
+            if (selected)
+              const Positioned(
+                right: 7,
+                bottom: 7,
+                child: CoveCupertinoSelectionBadge(),
+              ),
+          ],
+        ),
       ),
     );
     final name = episode.name.trim();
@@ -1043,30 +1042,18 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       ],
     );
     final content = compact
-        ? DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: CoveShape.all(CoveCupertinoTokens.thumbnailRadius)
-                  .copyWith(
-                    side: selected
-                        ? BorderSide(
-                            color: CupertinoColors.label.resolveFrom(context),
-                          )
-                        : BorderSide.none,
-                  ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                artwork,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: information,
-                  ),
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              artwork,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: information,
                 ),
-              ],
-            ),
+              ),
+            ],
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1098,7 +1085,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         ? _detail!.overview!.trim()
         : widget.item.overview.trim();
     final selected = await Navigator.of(context).push<TmdbEpisode>(
-      CupertinoPageRoute<TmdbEpisode>(
+      coveCupertinoPageRoute<TmdbEpisode>(context,
         builder: (routeContext) => _scopeSeasonPage(
           preferences,
           artwork,

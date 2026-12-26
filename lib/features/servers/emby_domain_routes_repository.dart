@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/network/abortable_http_request.dart';
 import '../../core/network/cove_user_agent.dart';
 import '../../core/network/cove_http_client.dart';
 import 'server.dart';
@@ -74,6 +75,27 @@ class EmbyDomainRoutesRepository {
   /// Checks that a candidate route identifies as the same Emby instance as
   /// the authenticated origin. The origin itself is always a safe fallback.
   Future<bool> canActivate(Server server, EmbyDomainRoute route) async {
+    if (server.kind == ServerKind.plex) {
+      final base = normalizeRouteUrl(route.url);
+      if (base == null) return false;
+      try {
+        final response = await sendAbortableHttpRequest(
+          client: _client,
+          method: 'GET',
+          uri: Uri.parse('$base/identity'),
+          headers: const {'Accept': 'application/json'},
+          timeout: requestTimeout,
+          followRedirects: false,
+        );
+        if (response.statusCode != 200) return false;
+        final data = jsonDecode(response.body);
+        final container = data is Map ? data['MediaContainer'] : null;
+        final machine = container is Map ? container['machineIdentifier'] : null;
+        return machine is String && server.id == 'plex:$machine:${server.userId}';
+      } on Exception {
+        return false;
+      }
+    }
     if (server.kind != ServerKind.emby) return false;
     if (_sameUrl(route.url, server.originUrl)) return true;
     final expected = await _serverId(server.originUrl, server.token);
@@ -88,18 +110,12 @@ class EmbyDomainRoutesRepository {
   /// the authenticated server identity.
   Future<EmbyRouteProbe> probe(Server server, EmbyDomainRoute route) async {
     final stopwatch = Stopwatch()..start();
-    if (server.kind != ServerKind.emby ||
-        normalizeRouteUrl(route.url) == null) {
-      return EmbyRouteProbe._(duration: stopwatch.elapsed, isVerified: false);
-    }
-    final expected = await _serverId(server.originUrl, server.token);
-    final candidate = expected == null
-        ? null
-        : await _serverId(route.url, server.token);
+    final verified = normalizeRouteUrl(route.url) != null &&
+        await canActivate(server, route);
     stopwatch.stop();
     return EmbyRouteProbe._(
       duration: stopwatch.elapsed,
-      isVerified: candidate != null && candidate == expected,
+      isVerified: verified,
     );
   }
 

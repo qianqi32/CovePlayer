@@ -12,6 +12,9 @@ void nativeEnsureInitialized({String? libmpv}) {}
 class NativePlayer extends PlatformPlayer {
   NativePlayer({required super.configuration});
 
+  bool useAndroidGpuNext = false;
+  Future<void> Function()? onPreloaded;
+
   Future<String> getProperty(
     String property, {
     bool waitForInitialization = true,
@@ -21,6 +24,7 @@ class NativePlayer extends PlatformPlayer {
   Future<void> setProperty(
     String property,
     String value, {
+    bool throwOnError = false,
     bool waitForInitialization = true,
   }) async => throw UnsupportedError('Native player properties are unavailable');
 

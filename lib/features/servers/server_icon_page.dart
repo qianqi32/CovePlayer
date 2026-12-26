@@ -1,8 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
@@ -13,6 +14,7 @@ import '../../app/cove_modal.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import 'server.dart';
+import 'server_kind_icon.dart';
 import 'server_icon_add_pack_sheet.dart';
 import 'server_icon_catalog.dart';
 import 'server_icon_cache.dart';
@@ -43,24 +45,29 @@ class _ServerIconPageState extends State<ServerIconPage> {
   var _didSelectInitialPack = false;
   String? _selectedIcon;
 
-  static const _recommendedPacks = <({String name, String url})>[
-    (
-      name: '离歌 Emby 专用',
-      url: 'https://raw.githubusercontent.com/lige47/QuanX-icon-rule/refs/heads/main/lige-emby-icon.json',
-    ),
-    (
-      name: 'Emby 图标库 (圆)',
-      url: 'https://raw.githubusercontent.com/baiitang/Sakura/main/Fileball/Yuan/tubiao.json',
-    ),
-    (
-      name: 'Emby Icons',
-      url: 'https://raw.githubusercontent.com/black2c7/Emby-icons/refs/heads/main/TheRaw.json',
-    ),
-    (
-      name: 'HD-Icons',
-      url: 'https://raw.githubusercontent.com/xushier/HD-Icons/refs/heads/main/icons.json',
-    ),
-  ];
+  final _fetching = <String>{};
+
+  void _selectPack(int index) {
+    setState(() {
+      _selectedTab = index;
+      _searchController.clear();
+    });
+    if (index == 0) return;
+    final pack = _packs[index - 1];
+    if (pack.icons.isEmpty) _refreshPack(pack);
+  }
+
+  Widget _grid(ServerIconPack? pack, Widget grid) {
+    if (pack == null || pack.icons.isNotEmpty) return grid;
+    return Center(
+      child: _fetching.contains(pack.sourceUrl)
+          ? const CupertinoActivityIndicator()
+          : CupertinoButton(
+              onPressed: () => _refreshPack(pack),
+              child: const Text('重新加载图标包'),
+            ),
+    );
+  }
 
   @override
   void initState() {
@@ -84,10 +91,8 @@ class _ServerIconPageState extends State<ServerIconPage> {
 
   Future<void> _load({bool showLoading = true}) async {
     if (showLoading) setState(() => _loading = true);
-    final packs = await _catalog.load(
-      ensureBuiltIn:
-          CoveDesignSystemScope.of(context) != CoveInterfaceStyle.cupertino,
-    );
+    final initial = !_didSelectInitialPack;
+    final packs = await _catalog.load();
     if (!mounted) return;
     setState(() {
       _packs = packs;
@@ -100,6 +105,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
       }
       _didSelectInitialPack = true;
     });
+    if (initial) _selectPack(_selectedTab);
   }
 
   Future<void> _addPack() async {
@@ -176,24 +182,47 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Future<String?> _showCupertinoAddPack(TextEditingController controller) =>
-      showCupertinoModalPopup<String>(
-        context: context,
-        builder: (sheetContext) => CupertinoServerIconAddPackSheet(
-          controller: controller,
-          recommendations: _recommendedPacks,
-        ),
+      showCoveAdaptiveSheet<String>(
+        context,
+        builder: (sheetContext) =>
+            CupertinoServerIconAddPackSheet(controller: controller),
       );
 
   Future<void> _removePack(ServerIconPack pack) async {
     await _catalog.remove(pack.sourceUrl);
+    if (!mounted) return;
+    final index = _packs.indexWhere((item) => item.sourceUrl == pack.sourceUrl);
+    if (_selectedTab == index + 1) {
+      _selectPack(0);
+    } else if (index >= 0 && _selectedTab > index + 1) {
+      _selectedTab--;
+    }
     await _load(showLoading: false);
   }
 
   Future<void> _refreshPack(ServerIconPack pack) async {
+    if (!_fetching.add(pack.sourceUrl)) return;
+    setState(() {});
     try {
-      await _catalog.refresh(pack.sourceUrl);
-      await _load(showLoading: false);
+      final result = await _catalog.refresh(pack.sourceUrl);
       if (!mounted) return;
+      setState(() {
+        _packs = [
+          for (final current in _packs)
+            if (current.sourceUrl == result.sourceUrl)
+              ServerIconPack(
+                sourceUrl: result.sourceUrl,
+                name: ServerIconCatalog.isBuiltIn(current)
+                    ? current.name
+                    : result.name,
+                description: result.description,
+                icons: result.icons,
+              )
+            else
+              current,
+        ];
+      });
+      if (pack.icons.isEmpty) return;
       showCoveFeedback(
         context,
         context.l10n.text('图标包已刷新'),
@@ -214,6 +243,8 @@ class _ServerIconPageState extends State<ServerIconPage> {
         context.l10n.text('无法加载图标包'),
         severity: CoveFeedbackSeverity.error,
       );
+    } finally {
+      if (mounted) setState(() => _fetching.remove(pack.sourceUrl));
     }
   }
 
@@ -226,16 +257,14 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Future<void> _showCupertinoPackPicker() async {
-    final selected = await showCupertinoModalPopup<int>(
-      context: context,
+    final selected = await showCoveAdaptiveSheet<int>(
+      context,
+      longList: true,
       builder: (sheetContext) =>
           _CupertinoPackPicker(packs: _packs, selected: _selectedTab),
     );
     if (selected == null || !mounted) return;
-    setState(() {
-      _selectedTab = selected;
-      _searchController.clear();
-    });
+    _selectPack(selected);
   }
 
   Future<void> _showCupertinoPackActions(
@@ -252,12 +281,13 @@ class _ServerIconPageState extends State<ServerIconPage> {
           icon: CupertinoIcons.refresh,
           label: context.l10n.text('刷新'),
         ),
-        CoveCupertinoAnchoredMenuItem(
-          value: _CupertinoPackAction.remove,
-          icon: CupertinoIcons.trash,
-          label: context.l10n.text('删除'),
-          destructive: true,
-        ),
+        if (!ServerIconCatalog.isBuiltIn(pack))
+          CoveCupertinoAnchoredMenuItem(
+            value: _CupertinoPackAction.remove,
+            icon: CupertinoIcons.trash,
+            label: context.l10n.text('删除'),
+            destructive: true,
+          ),
       ],
     );
     if (!mounted) return;
@@ -341,9 +371,9 @@ class _ServerIconPageState extends State<ServerIconPage> {
               else ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: CupertinoSearchTextField(
+                  child: prism.SearchField(
                     controller: _searchController,
-                    placeholder: context.l10n.text('搜索图标'),
+                    hintText: context.l10n.text('搜索图标'),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
@@ -365,10 +395,13 @@ class _ServerIconPageState extends State<ServerIconPage> {
                         _showCupertinoPackActions(selectedPack, anchor),
                   ),
                 Expanded(
-                  child: _CupertinoIconGrid(
-                    icons: selectedPack?.icons ?? localIcons,
-                    selectedIcon: widget.server.icon,
-                    query: _searchController.text,
+                  child: _grid(
+                    selectedPack,
+                    _CupertinoIconGrid(
+                      icons: selectedPack?.icons ?? localIcons,
+                      selectedIcon: widget.server.icon,
+                      query: _searchController.text,
+                    ),
                   ),
                 ),
               ],
@@ -381,59 +414,56 @@ class _ServerIconPageState extends State<ServerIconPage> {
 
   Widget _buildCupertinoSheet(List<ServerIconEntry> localIcons) {
     final selectedPack = _selectedTab == 0 ? null : _packs[_selectedTab - 1];
-    final height = (MediaQuery.sizeOf(context).height * .78)
-        .clamp(500.0, 760.0)
-        .toDouble();
     return DefaultTextStyle(
       style: CupertinoTheme.of(context).textTheme.textStyle
           .copyWith(decoration: TextDecoration.none),
-      child: SizedBox(
-        height: height,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CupertinoIconSheetHeader(
-              server: widget.server,
-              canSwitch: _packs.isNotEmpty,
-              onSwitch: _showCupertinoPackPicker,
-              onAdd: _addPack,
-              onClose: () => Navigator.pop(context),
-            ),
-            if (_loading)
-              const Expanded(child: Center(child: CupertinoActivityIndicator()))
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: _CupertinoIconSearchField(
-                  controller: _searchController,
-                  placeholder: context.l10n.text('搜索图标'),
-                  onChanged: (_) => setState(() {}),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CupertinoIconSheetHeader(
+            server: widget.server,
+            canSwitch: _packs.isNotEmpty,
+            onSwitch: _showCupertinoPackPicker,
+            onAdd: _addPack,
+            onClose: () => Navigator.pop(context),
+          ),
+          if (_loading)
+            const Expanded(child: Center(child: CupertinoActivityIndicator()))
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: prism.SearchField(
+                controller: _searchController,
+                hintText: context.l10n.text('搜索图标'),
+                onChanged: (_) => setState(() {}),
               ),
-              if (selectedPack == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                  child: Text(
-                    context.l10n.text('默认图标'),
-                    style: CoveCupertinoTypography.sectionTitle(context),
-                  ),
-                )
-              else
-                _CupertinoPackHeader(
-                  pack: selectedPack,
-                  onMenuPressed: (anchor) =>
-                      _showCupertinoPackActions(selectedPack, anchor),
+            ),
+            if (selectedPack == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                child: Text(
+                  context.l10n.text('默认图标'),
+                  style: CoveCupertinoTypography.sectionTitle(context),
                 ),
-              Expanded(
-                child: _CupertinoIconGrid(
+              )
+            else
+              _CupertinoPackHeader(
+                pack: selectedPack,
+                onMenuPressed: (anchor) =>
+                    _showCupertinoPackActions(selectedPack, anchor),
+              ),
+            Expanded(
+              child: _grid(
+                selectedPack,
+                _CupertinoIconGrid(
                   icons: selectedPack?.icons ?? localIcons,
                   selectedIcon: widget.server.icon,
                   query: _searchController.text,
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -441,14 +471,11 @@ class _ServerIconPageState extends State<ServerIconPage> {
   @override
   Widget build(BuildContext context) {
     final localIcons = <ServerIconEntry>[
-      const ServerIconEntry(
-        name: 'Emby',
-        url: 'asset:assets/images/servers/emby.png',
-      ),
-      const ServerIconEntry(
-        name: 'Jellyfin',
-        url: 'asset:assets/images/servers/jellyfin.png',
-      ),
+      for (final kind in ServerKind.values)
+        ServerIconEntry(
+          name: kind.label,
+          url: 'asset:assets/images/servers/${kind.name}.png',
+        ),
     ];
     final optionsButton = CoveMenuButton(
       actions: [
@@ -459,11 +486,8 @@ class _ServerIconPageState extends State<ServerIconPage> {
             label: context.l10n.text('添加图标包'),
           ),
         CoveMenuAction(
-          onPressed: () => _selectIcon(
-            widget.server.kind == ServerKind.emby
-                ? localIcons.first.url
-                : localIcons.last.url,
-          ),
+          onPressed: () =>
+              _selectIcon(localIcons[widget.server.kind.index].url),
           icon: Icons.restart_alt_rounded,
           label: context.l10n.text('恢复默认图标'),
         ),
@@ -543,7 +567,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                               ],
                               onChanged: (index) {
                                 if (index != null) {
-                                  setState(() => _selectedTab = index);
+                                  _selectPack(index);
                                 }
                               },
                             ),
@@ -577,7 +601,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                         onChanged: (_) => setState(() {}),
                       ),
                       const SizedBox(height: 8),
-                      Expanded(child: selectedBody),
+                      Expanded(child: _grid(selectedPack, selectedBody)),
                     ],
                   ),
           ),
@@ -602,12 +626,15 @@ class _ServerIconPageState extends State<ServerIconPage> {
       return _buildCupertinoPage(localIcons);
     }
     return DefaultTabController(
+      key: ValueKey((_packs.length, _selectedTab)),
+      initialIndex: _selectedTab,
       length: 1 + _packs.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.l10n.text('修改图标')),
           actions: [optionsButton],
           bottom: TabBar(
+            onTap: _selectPack,
             isScrollable: true,
             tabs: [
               Tab(text: context.l10n.text('默认图标')),
@@ -634,20 +661,19 @@ class _ServerIconPageState extends State<ServerIconPage> {
         body: content(
           _loading
               ? const Center(child: CircularProgressIndicator())
-              : TabBarView(
-                  children: [
-                    _IconGrid(
-                      icons: localIcons,
-                      selectedIcon: widget.server.icon,
-                      query: _searchController.text,
-                    ),
-                    for (final pack in _packs)
-                      _IconPackView(
-                        pack: pack,
-                        selectedIcon: widget.server.icon,
-                        query: _searchController.text,
-                      ),
-                  ],
+              : _grid(
+                  selectedPack,
+                  selectedPack == null
+                      ? _IconGrid(
+                          icons: localIcons,
+                          selectedIcon: widget.server.icon,
+                          query: _searchController.text,
+                        )
+                      : _IconPackView(
+                          pack: selectedPack,
+                          selectedIcon: widget.server.icon,
+                          query: _searchController.text,
+                        ),
                 ),
         ),
       ),
@@ -675,16 +701,22 @@ class _CupertinoIconSheetHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = server.icon?.trim();
-    final fallback = server.kind == ServerKind.emby
-        ? 'asset:assets/images/servers/emby.png'
-        : 'asset:assets/images/servers/jellyfin.png';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
       child: Row(
         children: [
           SizedBox.square(
             dimension: 42,
-            child: ClipOval(child: _IconImage(url: icon ?? fallback)),
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(8),
+              child: ColoredBox(
+                color: serverIconBackground.resolveFrom(context),
+                child: icon == null || icon.isEmpty
+                    ? ServerKindIcon(server.kind)
+                    : _IconImage(url: icon, fit: BoxFit.cover),
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -732,27 +764,6 @@ class _CupertinoIconSheetHeader extends StatelessWidget {
   }
 }
 
-class _CupertinoIconSearchField extends StatelessWidget {
-  const _CupertinoIconSearchField({
-    required this.controller,
-    required this.placeholder,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final String placeholder;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => CupertinoSearchTextField(
-    controller: controller,
-    placeholder: placeholder,
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-    onChanged: onChanged,
-    backgroundColor: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-  );
-}
-
 class _CupertinoCircleButton extends StatelessWidget {
   const _CupertinoCircleButton({
     required this.icon,
@@ -788,50 +799,43 @@ class _CupertinoPackPicker extends StatelessWidget {
   final int selected;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-    child: CoveCupertinoModalSurface(
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .55,
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: ListView.builder(
+      primary: true,
+      padding: const EdgeInsets.all(10),
+      itemCount: packs.length + 1,
+      itemBuilder: (context, index) => CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        onPressed: () => Navigator.pop(context, index),
+        child: Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: ShapeDecoration(
+            color: index == selected
+                ? CupertinoColors.tertiarySystemGroupedBackground.resolveFrom(
+                    context,
+                  )
+                : null,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
-          child: ListView.builder(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(10),
-            itemCount: packs.length + 1,
-            itemBuilder: (context, index) => CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              onPressed: () => Navigator.pop(context, index),
-              child: Container(
-                height: 54,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: index == selected
-                      ? CupertinoColors.tertiarySystemGroupedBackground
-                            .resolveFrom(context)
-                      : null,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        index == 0
-                            ? context.l10n.text('默认图标')
-                            : packs[index - 1].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.body(context),
-                      ),
-                    ),
-                    if (index == selected)
-                      const Icon(CupertinoIcons.check_mark, size: 21),
-                  ],
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  index == 0
+                      ? context.l10n.text('默认图标')
+                      : packs[index - 1].name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveCupertinoTypography.body(context),
                 ),
               ),
-            ),
+              if (index == selected)
+                const Icon(CupertinoIcons.check_mark, size: 21),
+            ],
           ),
         ),
       ),
@@ -902,9 +906,13 @@ class _CupertinoIconGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalizedQuery = query.trim().toLowerCase();
-    final visible = icons
-        .where((icon) => icon.name.toLowerCase().contains(normalizedQuery))
-        .toList(growable: false);
+    final visible = normalizedQuery.isEmpty
+        ? icons
+        : icons
+              .where(
+                (icon) => icon.name.toLowerCase().contains(normalizedQuery),
+              )
+              .toList(growable: false);
     if (visible.isEmpty) {
       return Center(
         child: Text(
@@ -917,7 +925,7 @@ class _CupertinoIconGrid extends StatelessWidget {
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 82).floor().clamp(3, 8);
         return GridView.builder(
-          physics: const BouncingScrollPhysics(),
+          primary: true,
           padding: EdgeInsets.fromLTRB(
             14,
             6,
@@ -946,24 +954,15 @@ class _CupertinoIconGrid extends StatelessWidget {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: CupertinoColors.systemBackground
-                                    .resolveFrom(context),
-                                border: Border.all(
-                                  color: selected
-                                      ? CoveCupertinoColors.selectionAccent(context)
-                                      : CupertinoColors.separator.resolveFrom(
-                                          context,
-                                        ),
-                                  width: selected ? 2 : .5,
+                            child: ClipRSuperellipse(
+                              borderRadius: BorderRadius.circular(16),
+                              child: ColoredBox(
+                                color: serverIconBackground.resolveFrom(
+                                  context,
                                 ),
-                              ),
-                              child: ClipOval(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(2),
-                                  child: _IconImage(url: icon.url),
+                                child: _IconImage(
+                                  url: icon.url,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                             ),
@@ -974,7 +973,9 @@ class _CupertinoIconGrid extends StatelessWidget {
                               bottom: 0,
                               child: Icon(
                                 CupertinoIcons.check_mark_circled_solid,
-                                color: CoveCupertinoColors.selectionAccent(context),
+                                color: CoveCupertinoColors.selectionAccent(
+                                  context,
+                                ),
                                 size: 22,
                               ),
                             ),
@@ -1079,9 +1080,13 @@ class _IconGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalizedQuery = query.trim().toLowerCase();
-    final visible = icons
-        .where((icon) => icon.name.toLowerCase().contains(normalizedQuery))
-        .toList(growable: false);
+    final visible = normalizedQuery.isEmpty
+        ? icons
+        : icons
+              .where(
+                (icon) => icon.name.toLowerCase().contains(normalizedQuery),
+              )
+              .toList(growable: false);
     if (visible.isEmpty) {
       return Center(child: Text(context.l10n.text('没有匹配的图标')));
     }
@@ -1190,19 +1195,20 @@ class _IconGridTile extends StatelessWidget {
 }
 
 class _IconImage extends StatelessWidget {
-  const _IconImage({required this.url});
+  const _IconImage({required this.url, this.fit = BoxFit.contain});
+  final BoxFit fit;
   final String url;
 
   @override
   Widget build(BuildContext context) {
     if (url.startsWith('asset:')) {
-      return Image.asset(url.substring('asset:'.length), fit: BoxFit.contain);
+      return Image.asset(url.substring('asset:'.length), fit: fit);
     }
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: url,
       cacheKey: ServerIconCache.keyFor(url),
       cacheManager: CoveImageCacheManager.instance,
-      fit: BoxFit.contain,
+      fit: fit,
       errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined),
     );
   }

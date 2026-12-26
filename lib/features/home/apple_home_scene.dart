@@ -3,12 +3,15 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/artwork_average_color.dart';
 import '../../app/cove_cupertino_design.dart' show CoveCupertinoLayout;
 import '../../app/cove_localizations.dart';
 import '../../app/display_layout.dart';
+import '../../app/device_capabilities.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_home_card_button.dart';
@@ -23,6 +26,7 @@ import 'apple_home_layout.dart';
 import 'apple_home_source_control.dart';
 import 'cupertino_home_page_management.dart' show CupertinoServerPageIcon;
 import 'cupertino_library_controller.dart';
+import 'cupertino_home_components.dart' show CoveResumeTime;
 import 'home_artwork_palette.dart';
 
 ({MediaImageRequest backdrop, MediaImageRequest? poster}) appleServerHeroImages(
@@ -74,19 +78,14 @@ class AppleHomeScene extends StatelessWidget {
     required this.featured,
     this.heroMetadata,
     required this.showFeaturedCarousel,
-    required this.resume,
-    required this.latest,
+    required this.data,
     required this.libraries,
-    required this.libraryPages,
-    required this.refreshFailures,
-    required this.libraryRefreshFailures,
     required this.showStatistics,
+    this.footer,
     required this.statistics,
     required this.statisticsLoading,
     required this.statisticsFailed,
     required this.featuredState,
-    required this.resumeState,
-    required this.latestState,
     required this.librariesState,
     required this.scrollController,
     required this.heroController,
@@ -114,19 +113,16 @@ class AppleHomeScene extends StatelessWidget {
   final List<MediaItem> featured;
   final Future<MediaItem>? heroMetadata;
   final bool showFeaturedCarousel;
-  final List<MediaItem> resume;
-  final List<MediaItem> latest;
+  final CupertinoLibraryController data;
+  AsyncSnapshot<List<MediaItem>> _state(CupertinoMediaSection section) =>
+      data.sections[section] ?? const AsyncSnapshot<List<MediaItem>>.waiting();
   final List<MediaItem> libraries;
-  final Map<String, AsyncSnapshot<MediaItemPage>> libraryPages;
-  final Set<CupertinoMediaSection> refreshFailures;
-  final Set<String> libraryRefreshFailures;
   final bool showStatistics;
+  final Widget? footer;
   final List<(String, int)> statistics;
   final bool statisticsLoading;
   final bool statisticsFailed;
   final AsyncSnapshot<List<MediaItem>> featuredState;
-  final AsyncSnapshot<List<MediaItem>> resumeState;
-  final AsyncSnapshot<List<MediaItem>> latestState;
   final AsyncSnapshot<List<MediaItem>> librariesState;
   final ScrollController scrollController;
   final PageController heroController;
@@ -184,18 +180,21 @@ class AppleHomeScene extends StatelessWidget {
         if (tablet) ..._leadingSlivers(),
         for (final library in libraries)
           SliverToBoxAdapter(
-            child: Builder(
-              builder: (context) => _libraryRail(context, library),
+            key: ValueKey((server.id, library.id)),
+            child: ListenableBuilder(
+              listenable: data.libraryListenable(library.id),
+              builder: (context, _) => _libraryRail(context, library),
             ),
           ),
         SliverToBoxAdapter(
-          child: Builder(
-            builder: (context) => _section(
+          child: ListenableBuilder(
+            listenable: data.sectionListenable(CupertinoMediaSection.latest),
+            builder: (context, _) => _section(
               context,
               title: '最近添加',
               section: CupertinoMediaSection.latest,
-              state: latestState,
-              items: latest,
+              state: _state(CupertinoMediaSection.latest),
+              items: _state(CupertinoMediaSection.latest).data ?? const [],
               emptyMessage: '暂无最近添加的影片',
               landscape: false,
               action: onOpen,
@@ -204,6 +203,7 @@ class AppleHomeScene extends StatelessWidget {
         ),
         if (showStatistics)
           SliverToBoxAdapter(child: Builder(builder: _statistics)),
+        if (footer != null) SliverToBoxAdapter(child: footer),
         SliverToBoxAdapter(child: SizedBox(height: CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : 128)),
       ],
     );
@@ -232,17 +232,7 @@ class AppleHomeScene extends StatelessWidget {
   List<Widget> _leadingSlivers() {
     final heroRefreshFailure =
         showFeaturedCarousel &&
-        refreshFailures.contains(CupertinoMediaSection.featured);
-    Widget resumeSection(BuildContext context, double topPadding) => _section(
-      context,
-      title: '继续观看',
-      section: CupertinoMediaSection.resume,
-      state: resumeState,
-      items: resume,
-      landscape: true,
-      action: (item, {origin}) => onResume(item),
-      topPadding: topPadding,
-    );
+        data.refreshErrors.containsKey(CupertinoMediaSection.featured);
     return [
       if (heroRefreshFailure)
         SliverToBoxAdapter(
@@ -253,19 +243,28 @@ class AppleHomeScene extends StatelessWidget {
             ),
           ),
         ),
-      if (resume.isNotEmpty ||
-          resumeState.hasError ||
-          refreshFailures.contains(CupertinoMediaSection.resume))
-        SliverToBoxAdapter(
-          child: Builder(
-            builder: (context) => resumeSection(
-              context,
-              immersiveHeroBackground == null
-                  ? 4
-                  : AppleHomeCanvas.sectionTopPadding,
-            ),
-          ),
+      SliverToBoxAdapter(
+        child: ListenableBuilder(
+          listenable: data.sectionListenable(CupertinoMediaSection.resume),
+          builder: (context, _) {
+            const section = CupertinoMediaSection.resume;
+            final state = _state(section);
+            final items = state.data ?? const <MediaItem>[];
+            if (items.isEmpty &&
+                state.connectionState == ConnectionState.done &&
+                !state.hasError &&
+                !data.refreshErrors.containsKey(section)) {
+              return const SizedBox.shrink();
+            }
+            return _section(
+              context, title: '继续观看', section: section,
+              state: state, items: items, landscape: true,
+              action: onOpen,
+              topPadding: immersiveHeroBackground == null ? 4 : AppleHomeCanvas.sectionTopPadding,
+            );
+          },
         ),
+      ),
     ];
   }
 
@@ -297,7 +296,7 @@ class AppleHomeScene extends StatelessWidget {
             : Colors.transparent,
         child: Center(
           child: Icon(
-            Icons.movie_creation_outlined,
+            CupertinoIcons.film,
             size: 32,
             color: AppleHomeTypography.ink(background).withValues(alpha: .42),
           ),
@@ -353,7 +352,7 @@ class AppleHomeScene extends StatelessWidget {
               : null,
           artwork: PageView.builder(
             controller: heroController,
-            allowImplicitScrolling: immersivePhone,
+            allowImplicitScrolling: !DeviceCapabilities.prefersReducedEffects,
             itemCount: featured.length,
             onPageChanged: onHeroPageChanged,
             itemBuilder: (context, index) {
@@ -378,7 +377,6 @@ class AppleHomeScene extends StatelessWidget {
                     posterCacheKey: poster?.cacheKey,
                     background: background,
                     placeholder: _heroArtworkFallback(context, background),
-                    fadeInDuration: const Duration(milliseconds: 180),
                     fadeOutDuration: Duration.zero,
                     immersivePhone: immersivePhone,
                     onImage: (_, provider) =>
@@ -490,7 +488,7 @@ class AppleHomeScene extends StatelessWidget {
           if (featuredState.hasError)
             TextButton.icon(
               onPressed: () => onRetrySection(CupertinoMediaSection.featured),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const Icon(CupertinoIcons.arrow_clockwise, size: 18),
               label: Text(context.l10n.text('重试')),
             ),
         ],
@@ -530,7 +528,7 @@ class AppleHomeScene extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          if (refreshFailures.contains(section))
+          if (data.refreshErrors.containsKey(section))
             _refreshFailure(context, () => onRetrySection(section)),
           items.isNotEmpty
               ? _HomeRail(
@@ -538,7 +536,7 @@ class AppleHomeScene extends StatelessWidget {
                   server: server,
                   landscape: landscape,
                   onOpen: action,
-                  resume: section == CupertinoMediaSection.resume,
+                  onResume: section == CupertinoMediaSection.resume ? onResume : null,
                   onChanged: () => onRetrySection(section),
                   emptyOrLoading: content,
                 )
@@ -599,7 +597,7 @@ class AppleHomeScene extends StatelessWidget {
           ),
           TextButton.icon(
             onPressed: onRetryStatistics,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
+            icon: const Icon(CupertinoIcons.arrow_clockwise, size: 18),
             label: Text(context.l10n.text('重试')),
           ),
         ],
@@ -634,7 +632,7 @@ class AppleHomeScene extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          if (refreshFailures.contains(CupertinoMediaSection.libraries))
+          if (data.refreshErrors.containsKey(CupertinoMediaSection.libraries))
             _refreshFailure(
               context,
               () => onRetrySection(CupertinoMediaSection.libraries),
@@ -652,11 +650,14 @@ class AppleHomeScene extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
                   final library = libraries[index];
-                  return _LibraryCard(
-                    server: server,
-                    library: library,
-                    total: libraryPages[library.id]?.data?.total,
-                    onTap: () => onOpenLibrary(library),
+                  return ListenableBuilder(
+                    listenable: data.libraryListenable(library.id),
+                    builder: (context, _) => _LibraryCard(
+                      server: server,
+                      library: library,
+                      total: data.libraryPages[library.id]?.data?.total,
+                      onTap: () => onOpenLibrary(library),
+                    ),
                   );
                 },
               ),
@@ -667,7 +668,7 @@ class AppleHomeScene extends StatelessWidget {
   }
 
   Widget _libraryRail(BuildContext context, MediaItem library) {
-    final state = libraryPages[library.id];
+    final state = data.libraryPages[library.id];
     final page = state?.data;
     final items = page?.items ?? const <MediaItem>[];
     final Widget content;
@@ -694,7 +695,7 @@ class AppleHomeScene extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () => onRetryLibrary(library),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const Icon(CupertinoIcons.arrow_clockwise, size: 18),
               label: Text(context.l10n.text('重试')),
             ),
           ],
@@ -749,12 +750,12 @@ class AppleHomeScene extends StatelessWidget {
                 IconButton(
                   tooltip: context.l10n.text('打开媒体库'),
                   onPressed: () => onOpenLibrary(library),
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const Icon(CupertinoIcons.chevron_forward),
                 ),
               ],
             ),
           ),
-          if (libraryRefreshFailures.contains(library.id))
+          if (data.libraryRefreshErrors.containsKey(library.id))
             _refreshFailure(context, () => onRetryLibrary(library)),
           content,
         ],
@@ -778,7 +779,7 @@ class AppleHomeScene extends StatelessWidget {
         ),
         TextButton.icon(
           onPressed: onRetry,
-          icon: const Icon(Icons.refresh_rounded, size: 18),
+          icon: const Icon(CupertinoIcons.arrow_clockwise, size: 18),
           label: Text(context.l10n.text('重试')),
         ),
       ],
@@ -812,7 +813,7 @@ class AppleHomeScene extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () => onRetrySection(section),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const Icon(CupertinoIcons.arrow_clockwise, size: 18),
               label: Text(context.l10n.text('重试')),
             ),
           ],
@@ -941,7 +942,7 @@ class AppleHomeTitleArtworkState extends State<AppleHomeTitleArtwork> {
     );
     return Image(
       key: ValueKey(widget.request.cacheKey),
-      image: provider,
+      image: ResizeImage.resizeIfNeeded(null, (height * MediaQuery.devicePixelRatioOf(context)).ceil(), provider),
       height: height,
       fit: BoxFit.contain,
       // 透明片名图不能和占位文字交叉淡入淡出。
@@ -1090,7 +1091,7 @@ class AppleHomeUnselectedSourceScene extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.dns_outlined,
+                CupertinoIcons.archivebox,
                 size: 38,
                 color: scheme.onSurfaceVariant,
               ),
@@ -1103,7 +1104,7 @@ class AppleHomeUnselectedSourceScene extends StatelessWidget {
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: onOpenSources,
-                icon: const Icon(Icons.dns_rounded),
+                icon: const Icon(CupertinoIcons.archivebox),
                 label: Text(context.l10n.text('媒体来源')),
               ),
             ],
@@ -1117,7 +1118,7 @@ class AppleHomeUnselectedSourceScene extends StatelessWidget {
 class _HomeRail extends StatelessWidget {
   const _HomeRail({
     required this.onChanged,
-    this.resume = false,
+    this.onResume,
     required this.items,
     required this.server,
     required this.landscape,
@@ -1131,7 +1132,7 @@ class _HomeRail extends StatelessWidget {
   final void Function(MediaItem, {Rect? origin}) onOpen;
   final Widget emptyOrLoading;
   final VoidCallback onChanged;
-  final bool resume;
+  final ValueChanged<MediaItem>? onResume;
 
   @override
   Widget build(BuildContext context) {
@@ -1142,6 +1143,7 @@ class _HomeRail extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ListView.separated(
+        scrollCacheExtent: CovePosterImage.railCacheExtent,
         padding: EdgeInsets.symmetric(horizontal: CoveCupertinoLayout.pageHorizontalInset(context)),
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
@@ -1149,20 +1151,17 @@ class _HomeRail extends StatelessWidget {
         itemBuilder: (context, index) => CupertinoMediaMenu(
           server: server,
           item: items[index],
-          resume: resume,
+          resume: onResume != null,
           onChanged: onChanged,
-          onOpen: resume ? null : () => onOpen(items[index]),
-          onPlay: resume ? () => onOpen(items[index]) : null,
+          onOpen: () => onOpen(items[index]),
+          onPlay: onResume == null ? null : () => onResume!(items[index]),
           child: Builder(
             builder: (cardContext) => _MediaCard(
               server: server,
               item: items[index],
               landscape: landscape,
+              onResume: onResume == null ? null : () => onResume!(items[index]),
               onTap: () {
-                if (resume) {
-                  onOpen(items[index]);
-                  return;
-                }
                 final render = cardContext.findRenderObject();
                 final origin = render is RenderBox && render.hasSize
                     ? render.localToGlobal(Offset.zero) & render.size
@@ -1182,6 +1181,7 @@ class _MediaCard extends StatelessWidget {
     required this.server,
     required this.item,
     required this.landscape,
+    this.onResume,
     required this.onTap,
   });
 
@@ -1189,6 +1189,7 @@ class _MediaCard extends StatelessWidget {
   final MediaItem item;
   final bool landscape;
   final VoidCallback onTap;
+  final VoidCallback? onResume;
 
   bool get _isEpisode => item.type == 'Episode';
   bool get _hasSeries => item.seriesName?.trim().isNotEmpty == true;
@@ -1255,23 +1256,24 @@ class _MediaCard extends StatelessWidget {
                     children: [
                       ColoredBox(
                         color: scheme.surfaceContainerHigh,
-                        child: CachedNetworkImage(
+                        child: CovePosterImage(
                           imageUrl: request.uri.toString(),
                           httpHeaders: request.headers,
                           cacheKey: request.cacheKey,
                           cacheManager: CoveImageCacheManager.instance,
                           fit: BoxFit.cover,
-                          fadeInDuration: const Duration(milliseconds: 150),
                           placeholder: (_, _) =>
                               ColoredBox(color: scheme.surfaceContainerHigh),
                           errorWidget: (_, _, _) => Center(
                             child: Icon(
-                              Icons.movie_outlined,
+                              CupertinoIcons.film,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ),
+                      if (onResume != null)
+                        CoveResumeTime(item: item, onResume: onResume),
                       if (progress != null)
                         Positioned(
                           left: 8,
@@ -1361,7 +1363,7 @@ class _LibraryCard extends StatelessWidget {
                 width: width,
                 child: ClipRSuperellipse(
                   borderRadius: CoveRadius.lg,
-                  child: CachedNetworkImage(
+                  child: CovePosterImage(
                     imageUrl: request.uri.toString(),
                     httpHeaders: request.headers,
                     cacheKey: request.cacheKey,
@@ -1433,14 +1435,14 @@ class _SourceMenu extends StatelessWidget {
           MenuItemButton(
             leadingIcon: CupertinoServerPageIcon(server: source, size: 24),
             trailingIcon: source.id == activeServer.id
-                ? const Icon(Icons.check_rounded, size: 18)
+                ? const Icon(CupertinoIcons.check_mark, size: 18)
                 : null,
             onPressed: () => onSelect(source),
             child: Text(source.displayName),
           ),
         const Divider(height: 8),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.tune_rounded, size: 20),
+          leadingIcon: const Icon(CupertinoIcons.slider_horizontal_3, size: 20),
           onPressed: onManageHome,
           child: Text(context.l10n.text('管理首页')),
         ),

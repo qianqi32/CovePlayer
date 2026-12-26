@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
+import 'package:prism_ui/prism_ui.dart' as prism;
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
@@ -798,25 +798,13 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (context) {
           final page = _page;
           final items = page?.items ?? const <MediaItem>[];
-          final scrollView = CustomScrollView(
-            controller: _scrollController,
-            physics: fluentWindows
-                ? const ClampingScrollPhysics()
-                : isCupertino
-                ? const cupertino.BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  )
-                : const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              if (isCupertino)
-                cupertino.CupertinoSliverRefreshControl(onRefresh: _reload),
+          final contentSlivers = <Widget>[
               if (!usesPlatformPage)
                 SliverAppBar.medium(
                   title: Text(widget.library.name),
                   actions: [...actions, const SizedBox(width: 8)],
                 ),
               if (isCupertino) ...[
-                _refinedCupertinoHeaderSliver(context),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -1060,7 +1048,21 @@ class _LibraryPageState extends State<LibraryPage> {
                     },
                   ),
                 ),
-            ],
+          ];
+          if (isCupertino) {
+            return prism.RefreshScrollView(
+              controller: _scrollController,
+              padding: EdgeInsets.zero,
+              scrollCacheExtent: CovePosterImage.railCacheExtent,
+              onRefresh: _reload,
+              headerSlivers: [_refinedCupertinoHeaderSliver(context)],
+              sliver: SliverMainAxisGroup(slivers: contentSlivers),
+            );
+          }
+          final scrollView = CustomScrollView(
+            controller: _scrollController,
+            physics: fluentWindows ? const ClampingScrollPhysics() : const AlwaysScrollableScrollPhysics(),
+            slivers: contentSlivers,
           );
           if (fluentWindows) {
             return ColoredBox(
@@ -1077,7 +1079,6 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
             );
           }
-          if (isCupertino) return scrollView;
           return RefreshIndicator.adaptive(
             onRefresh: _reload,
             triggerMode: RefreshIndicatorTriggerMode.anywhere,
@@ -1135,7 +1136,7 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GlassBackdropGroup(
+              prism.LiquidGlassGroup(
                 child: Row(
                   children: [
                     CoveCupertinoGlassIconButton(

@@ -45,6 +45,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           final canSeek = !_target.isLive && (event['canSeek'] as bool? ?? false);
           final isPlaying = event['isPlaying'] as bool? ?? false;
           final isBuffering = event['isBuffering'] as bool? ?? false;
+          if (isPlaying && event['videoFrameRate'] != null) _matchRefreshRate(_eventDouble(event['videoFrameRate']));
           final rendered = _eventInt(event['renderedFrames']);
           if (!_primaryFirstFrameRendered && ((rendered ?? 0) > 0 ||
               (isPlaying && _isCurrentQueueItemAudio))) {
@@ -56,6 +57,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             _bufferedPosition = bufferedPosition;
             _canSeek = canSeek;
             _playing = isPlaying;
+            _syncPipActions();
             _buffering = isBuffering;
             _inspectorSnapshot = PlaybackInspectorSnapshot(
               engine: _engineLabel,
@@ -87,6 +89,8 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoFrameRate: _eventDouble(event['videoFrameRate']),
               videoDecoder: _technicalEventValue(event['videoDecoder']),
               audioDecoder: _technicalEventValue(event['audioDecoder']),
+              normalization: _technicalEventValue(event['normalization']),
+              assCorrectionUs: _eventInt(event['assCorrectionUs']),
               inputBitrate: _eventInt(event['inputBitrate']),
               videoHardware: event['videoHardware'] as bool?,
               videoHardwareAvailable: event['videoHardwareAvailable'] as bool?,
@@ -165,6 +169,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           if (isPlaying && _isCurrentQueueItemAudio) _markPrimaryFirstFrameRendered();
           _updatePlayerState(() {
             _playing = isPlaying;
+            _syncPipActions();
             _inspectorSnapshot = _inspectorSnapshot.copyWith(
               isPlaying: isPlaying,
             );
@@ -477,35 +482,38 @@ extension _PlayerPageEvents on _PlayerPageState {
           unawaited(_switchToMpv(reason: 'decoder'));
           return;
         }
-        if (category == 'stream_expired' && !_refreshedCurrentStream) {
-          _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
-          _refreshPlaybackTarget();
-          return;
+        void recover() {
+          if (category == 'stream_expired' && !_refreshedCurrentStream) {
+            _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
+            _refreshPlaybackTarget();
+            return;
+          }
+          if (_tryNextMediaSourceFallback(
+            event['message'] as String? ?? 'Media3 未能打开当前媒体源',
+            allowRoute: category == 'network' || category == 'stream_expired',
+          )) {
+            return;
+          }
+          if (mounted) {
+            _cancelNextPreload();
+            _updatePlayerState(() {
+              _terminalPlaybackRun = _playbackRuns.run;
+              _networkFailurePlaybackRun = category == 'network'
+                  ? _playbackRuns.run
+                  : null;
+              _playing = false;
+              _buffering = false;
+              _inspectorSnapshot = _inspectorSnapshot.copyWith(
+                isPlaying: false,
+                isBuffering: false,
+                engineStage: 'failed',
+              );
+            });
+            _showPlaybackError(diagnostic.message, category: category);
+            _revealControls();
+          }
         }
-        if (_tryNextMediaSourceFallback(
-          event['message'] as String? ?? 'Media3 未能打开当前媒体源',
-          allowRoute: category == 'network' || category == 'stream_expired',
-        )) {
-          return;
-        }
-        if (mounted) {
-          _cancelNextPreload();
-          _updatePlayerState(() {
-            _terminalPlaybackRun = _playbackRuns.run;
-            _networkFailurePlaybackRun = category == 'network'
-                ? _playbackRuns.run
-                : null;
-            _playing = false;
-            _buffering = false;
-            _inspectorSnapshot = _inspectorSnapshot.copyWith(
-              isPlaying: false,
-              isBuffering: false,
-              engineStage: 'failed',
-            );
-          });
-          _showPlaybackError(diagnostic.message, category: category);
-          _revealControls();
-        }
+        if (!_tryStreamPrefix(category, recover)) recover();
     }
   }
 }

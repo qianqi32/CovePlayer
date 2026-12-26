@@ -15,6 +15,12 @@ class MediaImageRequest {
   final Map<String, String> headers;
   final String cacheKey;
 
+  static MediaImageRequest _plex(Server server, String id, String? tag, String type) {
+    final path = tag!=null && tag.startsWith('/') && !tag.startsWith('//') ? tag : '/library/metadata/${Uri.encodeComponent(id)}/$type';
+    return MediaImageRequest(uri:Uri.parse('${server.url}$path'),headers:mediaServerAuthorizationHeaders(server),
+      cacheKey:'plex|${server.id}|$id|$type|$path');
+  }
+
   static String _baseUrl(Server server, MediaItem item) {
     final base = item.imageBaseUrl?.trim();
     return base == null || base.isEmpty ? server.url : base;
@@ -42,6 +48,7 @@ class MediaImageRequest {
     required MediaImageRole role,
     required ImageQuality quality,
   }) {
+    if(server.kind==ServerKind.plex)return _plex(server,itemId,backdropImageTag,'art');
     final height = imageHeightFor(role, quality);
     final base = imageBaseUrl?.trim().isNotEmpty == true
         ? imageBaseUrl!.trim()
@@ -235,6 +242,7 @@ class MediaImageRequest {
     required ImageQuality quality,
     int? maxHeight,
   }) {
+    if(server.kind==ServerKind.plex)return _plex(server,itemId,primaryImageTag,'thumb');
     final height = maxHeight ?? imageHeightFor(role, quality);
     if (height <= 0) {
       throw ArgumentError.value(maxHeight, 'maxHeight', 'must be positive');

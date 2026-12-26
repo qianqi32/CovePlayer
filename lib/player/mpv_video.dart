@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../app/device_capabilities.dart';
 import '../core/diagnostics/crash_report.dart';
 import '../core/diagnostics/runtime_diagnostic_log.dart';
 import '../core/storage/app_preferences.dart';
@@ -1440,6 +1441,10 @@ class _MpvVideoState extends State<MpvVideo> {
         _reportPrimaryMediaOpenFailure(MpvNetworkPolicy.tlsVerificationFailure);
         return;
       }
+      final native = _player.platform;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && native is NativePlayer && !widget.isMusic) {
+        native.onPreloaded = () => _routeDolbyVision(native);
+      }
       final opening = _player.open(
         Media(
           discUrl ?? mediaUrl.toString(),
@@ -1624,6 +1629,53 @@ class _MpvVideoState extends State<MpvVideo> {
     );
   }
 
+  // 在解封装完成、视频解码器创建前读取码流，避免依赖服务器的 DV 标签。
+  Future<void> _routeDolbyVision(NativePlayer native) async {
+    native.useAndroidGpuNext = false;
+    try {
+      final count = int.tryParse(await native.getProperty('track-list/count')) ?? 0;
+      for (var index = 0; index < count; index++) {
+        final track = 'track-list/$index';
+        if (await native.getProperty('$track/type') != 'video' ||
+            await native.getProperty('$track/albumart') == 'yes') {
+          continue;
+        }
+        final profile = int.tryParse(await native.getProperty('$track/dolby-vision-profile'));
+        if (_disposed || !const {5, 7, 8}.contains(profile)) return;
+        final codecs = DeviceCapabilities.dvProfiles;
+        final supported = codecs.contains('dv$profile');
+        final convert = profile == 7 && !supported && codecs.contains('dv8');
+        final reshape = widget.decoderPreference == DecoderPreference.preferSoftware ||
+            (profile == 5 && !supported);
+        final mode = convert ? 'convert' : supported ? 'native' : 'strip';
+        final options = (await native.getProperty('vd-lavc-o')).split(',')
+            .where((v) => v.isNotEmpty && !v.startsWith('dolby_vision=') && !v.startsWith('dv_p7_mode='));
+        await native.setProperty('vd-lavc-o', [...options,
+          'dolby_vision=${supported || convert ? 1 : 0}', 'dv_p7_mode=$mode',
+        ].join(','), throwOnError: true);
+        if (reshape) {
+          await native.setProperty('hwdec', 'no', throwOnError: true);
+          native.useAndroidGpuNext = true;
+          final wid = int.tryParse(await native.getProperty('wid'));
+          if (wid != null && wid != 0 && wid != -1) {
+            await native.setProperty('vo', 'gpu-next', waitForInitialization: false, throwOnError: true);
+          }
+        } else if (supported || convert) {
+          await native.setProperty('hwdec', 'mediacodec-copy', throwOnError: true);
+        }
+        _dvProfile = profile;
+        _enhancementStatus = reshape ? '请求 gpu-next 软件重映射' : convert ? '请求 P7 → P8.1' : supported ? '请求原生 P$profile' : '使用兼容基础层';
+        return;
+      }
+    } on Object catch (error) {
+      if (_disposed) return;
+      _enhancementStatus = '杜比视界路由设置失败';
+      RuntimeDiagnosticLog.instance.record(level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback, event: 'mpv_dv_route_failed',
+        fields: {'error_type': error.runtimeType.toString()});
+    }
+  }
+
   Future<void> _observeFirstFrame() async {
     try {
       final elapsed = Stopwatch()..start();
@@ -1767,7 +1819,10 @@ class _MpvVideoState extends State<MpvVideo> {
       await property('current-tracks/video/dolby-vision-profile') ?? '',
     );
     if (_disposed) return;
-    _dvProfile = profile != null && profile > 0 && profile <= 15 ? profile : null;
+    if (profile != null && profile > 0 && profile <= 15) _dvProfile = profile;
+    if (defaultTargetPlatform == TargetPlatform.android && _dvProfile == 5 && values[1] == 'no' && values[0] != 'gpu-next') {
+      _enhancementStatus = 'P5 重映射未生效';
+    }
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // P7 也可能是 MEL。只报告实际渲染阶段或内核明确返回的失败。
       if (values[0] == 'gpu-next' &&

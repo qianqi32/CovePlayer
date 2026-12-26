@@ -168,6 +168,20 @@ class OfflineDownloads {
   static Future<String?> integrity(String id) =>
       _channel.invokeMethod<String>('offlineIntegrity', {'id': id});
 
+  static Future<void> removeSubscription(String id, String subscription, bool Function() stillWanted) async {
+    if (!_admitting.add(id)) return;
+    try {
+      final store = OfflineDownloadManifestStore.shared;
+      final manifest = await store.read();
+      if (manifest.isCorrupted) throw const FormatException('下载清单不可用');
+      if (manifest.entries[id]?.subscription != subscription || !stillWanted()) return;
+      await remove(id);
+      await store.remove(id);
+    } finally {
+      _admitting.remove(id);
+    }
+  }
+
   static Future<bool> enqueueMedia({
     required Server server,
     required OfflineDownloadManifestEntry entry,
@@ -266,10 +280,12 @@ class OfflineDownloads {
   /// queued work after the Flutter process is no longer running.
   static Future<void> configure({
     required OfflineDownloadNetworkPolicy networkPolicy,
+    int? storageLimitGb,
     required OfflineDownloadStorageReserve storageReserve,
   }) => _channel.invokeMethod<void>('configure', {
     'networkPolicy': networkPolicy.name,
     'storageReserveBytes': storageReserve.bytes,
+    if (storageLimitGb != null) 'storageLimitBytes': storageLimitGb * 1024 * 1024 * 1024,
   });
 
   static Future<void> configureMusicCache({

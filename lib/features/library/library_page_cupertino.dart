@@ -184,87 +184,89 @@ extension _LibraryPageCupertino on _LibraryPageState {
     final landscape = _cardOrientation == _LibraryCardOrientation.landscape;
     final rating = item.rating;
     final overview = item.overview?.trim();
-    return cupertino.CupertinoButton(
-      minimumSize: Size.zero,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      pressedOpacity: .72,
-      onPressed: () => _open(item),
-      child: Row(
-        children: [
-          SizedBox(
-            width: landscape ? 142 : 78,
-            height: landscape ? 80 : 117,
-            child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(
-                landscape
-                    ? CoveCupertinoTokens.thumbnailRadius
-                    : CoveCupertinoTokens.posterRadius,
-              ),
-              child: _cupertinoMediaImage(context, item, landscape: landscape),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: CoveTextStyle.callout.of(context, emphasized: true)
-                      .copyWith(color: CoveCupertinoColors.primaryText(context)),
+    return CovePressable(scale: .985,
+      child: cupertino.CupertinoButton(
+        minimumSize: Size.zero,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        pressedOpacity: .88,
+        onPressed: () => _open(item),
+        child: Row(
+          children: [
+            SizedBox(
+              width: landscape ? 142 : 78,
+              height: landscape ? 80 : 117,
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(
+                  landscape
+                      ? CoveCupertinoTokens.thumbnailRadius
+                      : CoveCupertinoTokens.posterRadius,
                 ),
-                if (item.year != null || rating != null) ...[
-                  const SizedBox(height: 5),
-                  DefaultTextStyle(
-                    style: CoveTextStyle.footnote.of(context).copyWith(
-                      color: CoveCupertinoColors.secondaryText(context),
-                    ),
-                    child: Row(
-                      children: [
-                        if (item.year != null) Text('${item.year}'),
-                        if (item.year != null && rating != null)
-                          const Text('  ·  '),
-                        if (rating != null) ...[
-                          const Icon(
-                            cupertino.CupertinoIcons.star,
-                            size: 14,
-                            color: cupertino.CupertinoColors.systemYellow,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(rating.toStringAsFixed(1)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-                if (item.genres.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    item.genres.take(2).join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.footnote.of(context).copyWith(
-                      color: CoveCupertinoColors.secondaryText(context),
-                    ),
-                  ),
-                ],
-                if (overview?.isNotEmpty == true) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    overview!,
-                    maxLines: landscape ? 2 : 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.footnote.of(context).copyWith(
-                      color: CoveCupertinoColors.secondaryText(context),
-                    ),
-                  ),
-                ],
-              ],
+                child: _cupertinoMediaImage(context, item, landscape: landscape),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CoveTextStyle.callout.of(context, emphasized: true)
+                        .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                  ),
+                  if (item.year != null || rating != null) ...[
+                    const SizedBox(height: 5),
+                    DefaultTextStyle(
+                      style: CoveTextStyle.footnote.of(context).copyWith(
+                        color: CoveCupertinoColors.secondaryText(context),
+                      ),
+                      child: Row(
+                        children: [
+                          if (item.year != null) Text('${item.year}'),
+                          if (item.year != null && rating != null)
+                            const Text('  ·  '),
+                          if (rating != null) ...[
+                            const Icon(
+                              cupertino.CupertinoIcons.star,
+                              size: 14,
+                              color: cupertino.CupertinoColors.systemYellow,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(rating.toStringAsFixed(1)),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (item.genres.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      item.genres.take(2).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveTextStyle.footnote.of(context).copyWith(
+                        color: CoveCupertinoColors.secondaryText(context),
+                      ),
+                    ),
+                  ],
+                  if (overview?.isNotEmpty == true) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      overview!,
+                      maxLines: landscape ? 2 : 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveTextStyle.footnote.of(context).copyWith(
+                        color: CoveCupertinoColors.secondaryText(context),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -290,95 +292,97 @@ extension _LibraryPageCupertino on _LibraryPageState {
     final rating = !landscape && AppDisplayLayoutScope.showPosterRatingsOf(context)
         ? item.rating
         : null;
-    return cupertino.CupertinoButton(
-      minimumSize: Size.zero,
-      pressedOpacity: .72,
-      padding: EdgeInsets.zero,
-      alignment: Alignment.topLeft,
-      onPressed: () => _open(item),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: landscape
-                ? CoveCupertinoTokens.landscapeAspectRatio
-                : CoveCupertinoTokens.posterAspectRatio,
-            child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(
-                landscape
-                    ? CoveCupertinoTokens.thumbnailRadius
-                    : CoveCupertinoTokens.posterRadius,
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _cupertinoMediaImage(context, item, landscape: landscape),
-                  if (item.hasResume && progress > 0)
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: FractionallySizedBox(
-                        widthFactor: progress,
-                        alignment: Alignment.centerLeft,
-                        child: ColoredBox(
-                          color: CoveCupertinoColors.selectionAccent(context),
-                          child: const SizedBox(height: 3),
+    return CovePressable(
+      child: cupertino.CupertinoButton(
+        minimumSize: Size.zero,
+        pressedOpacity: .88,
+        padding: EdgeInsets.zero,
+        alignment: Alignment.topLeft,
+        onPressed: () => _open(item),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: landscape
+                  ? CoveCupertinoTokens.landscapeAspectRatio
+                  : CoveCupertinoTokens.posterAspectRatio,
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(
+                  landscape
+                      ? CoveCupertinoTokens.thumbnailRadius
+                      : CoveCupertinoTokens.posterRadius,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _cupertinoMediaImage(context, item, landscape: landscape),
+                    if (item.hasResume && progress > 0)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          widthFactor: progress,
+                          alignment: Alignment.centerLeft,
+                          child: ColoredBox(
+                            color: CoveCupertinoColors.selectionAccent(context),
+                            child: const SizedBox(height: 3),
+                          ),
                         ),
                       ),
-                    ),
-                  if (!landscape && unplayedCount != null && unplayedCount > 0)
-                    PositionedDirectional(
-                      top: 6,
-                      end: 6,
-                      child: _cupertinoGridBadge(
-                        context,
-                        label: '未看 $unplayedCount 集',
-                        value: '$unplayedCount',
+                    if (!landscape && unplayedCount != null && unplayedCount > 0)
+                      PositionedDirectional(
+                        top: 6,
+                        end: 6,
+                        child: _cupertinoGridBadge(
+                          context,
+                          label: '未看 $unplayedCount 集',
+                          value: '$unplayedCount',
+                        ),
+                      )
+                    else if (!landscape && playedSeries)
+                      PositionedDirectional(
+                        top: 6,
+                        end: 6,
+                        child: _cupertinoGridBadge(
+                          context,
+                          label: '已看',
+                          value: '✓',
+                        ),
                       ),
-                    )
-                  else if (!landscape && playedSeries)
-                    PositionedDirectional(
-                      top: 6,
-                      end: 6,
-                      child: _cupertinoGridBadge(
-                        context,
-                        label: '已看',
-                        value: '✓',
+                    if (rating != null)
+                      PositionedDirectional(
+                        bottom: 7,
+                        end: 6,
+                        child: _cupertinoGridBadge(
+                          context,
+                          label: '评分 ${rating.toStringAsFixed(1)}',
+                          value: rating.toStringAsFixed(1),
+                        ),
                       ),
-                    ),
-                  if (rating != null)
-                    PositionedDirectional(
-                      bottom: 7,
-                      end: 6,
-                      child: _cupertinoGridBadge(
-                        context,
-                        label: '评分 ${rating.toStringAsFixed(1)}',
-                        value: rating.toStringAsFixed(1),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            item.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveTextStyle.footnote.of(context, emphasized: true).copyWith(
-              color: CoveCupertinoColors.primaryText(context),
-            ),
-          ),
-          if (item.year != null) ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 7),
             Text(
-              '${item.year}',
+              item.title,
               maxLines: 1,
-              style: CoveTextStyle.caption1.of(context).copyWith(
-                color: CoveCupertinoColors.secondaryText(context),
+              overflow: TextOverflow.ellipsis,
+              style: CoveTextStyle.footnote.of(context, emphasized: true).copyWith(
+                color: CoveCupertinoColors.primaryText(context),
               ),
             ),
+            if (item.year != null) ...[
+              const SizedBox(height: 3),
+              Text(
+                '${item.year}',
+                maxLines: 1,
+                style: CoveTextStyle.caption1.of(context).copyWith(
+                  color: CoveCupertinoColors.secondaryText(context),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -422,7 +426,7 @@ extension _LibraryPageCupertino on _LibraryPageState {
       role: landscape ? MediaImageRole.episode : MediaImageRole.poster,
       quality: AppDisplayLayoutScope.imageQualityOf(context),
     );
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: image.uri.toString(),
       httpHeaders: image.headers,
       cacheKey: image.cacheKey,
@@ -522,33 +526,35 @@ extension _LibraryPageCupertino on _LibraryPageState {
                 .where((item) => item.genres.contains(genre))
                 .take(4)
                 .toList(growable: false);
-            return cupertino.CupertinoButton(
-              minimumSize: Size.zero,
-              pressedOpacity: .72,
-              padding: EdgeInsets.zero,
-              onPressed: () => _openGenre(genre),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: ClipRSuperellipse(
-                      borderRadius: BorderRadius.circular(9),
-                      child: _cupertinoGenreMosaic(
-                        context,
-                        samples,
-                        landscape: landscape,
+            return CovePressable(
+              child: cupertino.CupertinoButton(
+                minimumSize: Size.zero,
+                pressedOpacity: .88,
+                padding: EdgeInsets.zero,
+                onPressed: () => _openGenre(genre),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ClipRSuperellipse(
+                        borderRadius: BorderRadius.circular(9),
+                        child: _cupertinoGenreMosaic(
+                          context,
+                          samples,
+                          landscape: landscape,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    genre,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.callout.of(context, emphasized: true)
-                        .copyWith(color: CoveCupertinoColors.primaryText(context)),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      genre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveTextStyle.callout.of(context, emphasized: true)
+                          .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -744,7 +750,7 @@ extension _LibraryPageCupertino on _LibraryPageState {
     final maxHeight = media.size.height - top - media.padding.bottom - 8;
     final duration = CoveMotion.duration(
       context,
-      standard: CoveCupertinoTokens.stateDuration,
+      standard: CoveMotion.release,
       reduced: const Duration(milliseconds: 80),
     );
 
@@ -774,16 +780,17 @@ extension _LibraryPageCupertino on _LibraryPageState {
       ),
       transitionBuilder: (context, animation, _, child) {
         if (duration == Duration.zero) return child;
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
+        final curved = animation.drive(CurveTween(curve: CoveMotion.feedbackCurve));
         return FadeTransition(
           opacity: curved,
           child: ScaleTransition(
-            alignment: Alignment.topRight,
-            scale: Tween<double>(begin: .96, end: 1).animate(curved),
+            alignment: Alignment(
+              anchor.center.dx * 2 / media.size.width - 1,
+              anchor.center.dy * 2 / media.size.height - 1,
+            ),
+            scale: CoveMotion.spatial(context)
+                ? Tween<double>(begin: .92, end: 1).animate(curved)
+                : kAlwaysCompleteAnimation,
             child: child,
           ),
         );

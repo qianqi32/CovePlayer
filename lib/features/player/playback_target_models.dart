@@ -137,6 +137,16 @@ class PlaybackTarget {
   final bool isRemoteDirectSource;
   final Duration resumePosition;
 
+  // 直放内封轨交给容器解析，抽取地址仅供独立字幕处理使用。
+  ExternalSubtitle? playbackSidecar(int? index) {
+    if (index == null) return null;
+    final stream = subtitleStreams.where((entry) => entry.index == index).firstOrNull;
+    if (stream == null || (!stream.isExternal && playMethod != 'Transcode')) {
+      return null;
+    }
+    return subtitleDeliveryUrls[index];
+  }
+
   bool subtitleNeedsServerRendering(
     MediaStream stream,
     PlaybackSubtitleMode mode,
@@ -356,10 +366,13 @@ String? _chapterMarkerType(Object? value) {
 
 class MediaSegment {
   const MediaSegment({
+    this.inferred = false,
     required this.type,
     required this.start,
     required this.end,
   });
+
+  final bool inferred;
 
   factory MediaSegment.fromJson(Map<String, dynamic> json) {
     Duration timestamp(Object? value) =>
@@ -519,7 +532,12 @@ List<MediaSegment> inferMediaSegmentsFromChapters(
     final end = markedEnd?.start ?? following?.start;
     if (end != null && end - introStart.start >= minimumSegmentLength) {
       segments.add(
-        MediaSegment(type: 'Intro', start: introStart.start, end: end),
+        MediaSegment(
+          inferred: true,
+          type: 'Intro',
+          start: introStart.start,
+          end: end,
+        ),
       );
     }
   }
@@ -531,7 +549,12 @@ List<MediaSegment> inferMediaSegmentsFromChapters(
   if (creditsStart != null &&
       duration - creditsStart.start >= minimumSegmentLength) {
     segments.add(
-      MediaSegment(type: 'Outro', start: creditsStart.start, end: duration),
+      MediaSegment(
+        inferred: true,
+        type: 'Outro',
+        start: creditsStart.start,
+        end: duration,
+      ),
     );
   }
 
@@ -547,13 +570,27 @@ List<MediaSegment> inferMediaSegmentsFromChapters(
         current.start < introLimit &&
         length <= maximumIntroLength &&
         _isIntroChapterName(current.name)) {
-      segments.add(MediaSegment(type: 'Intro', start: current.start, end: end));
+      segments.add(
+        MediaSegment(
+          inferred: true,
+          type: 'Intro',
+          start: current.start,
+          end: end,
+        ),
+      );
     }
 
     if (segments.every((segment) => segment.type != 'Outro') &&
         current.start >= outroFloor &&
         _isOutroChapterName(current.name)) {
-      segments.add(MediaSegment(type: 'Outro', start: current.start, end: end));
+      segments.add(
+        MediaSegment(
+          inferred: true,
+          type: 'Outro',
+          start: current.start,
+          end: end,
+        ),
+      );
     }
   }
   segments.sort((left, right) => left.start.compareTo(right.start));

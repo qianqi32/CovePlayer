@@ -1,7 +1,3 @@
-import 'dart:convert';
-
-import 'package:cryptography/cryptography.dart';
-
 /// Build-time application service configuration.
 ///
 /// The local JSON file is consumed by the release tooling and is never added
@@ -15,7 +11,7 @@ class CoveAppConfig {
     this.dandanPlayAppSecret = '',
     this.traktClientId = '',
     this.traktClientSecret = '',
-    this.ducklogClientId = const String.fromEnvironment('COVE_DUCKLOG_CLIENT_ID'),
+    this.ducklogClientId = '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
     this.simklClientId = '',
     this.sentryDsn = '',
   });
@@ -34,24 +30,28 @@ class CoveAppConfig {
       dandanPlayAppId.isNotEmpty && dandanPlayAppSecret.isNotEmpty;
   bool get hasTraktCredentials =>
       traktClientId.isNotEmpty && traktClientSecret.isNotEmpty;
+  bool get hasDucklogCredentials => ducklogClientId.isNotEmpty;
   bool get hasSimklClientId => simklClientId.isNotEmpty;
 
-  static Future<CoveAppConfig> load() async {
-    const payload = String.fromEnvironment('COVE_SERVICE_BUNDLE');
-    const key = String.fromEnvironment('COVE_SERVICE_KEY');
-    if (payload.isEmpty && key.isEmpty) return const CoveAppConfig();
-    final cipher = AesGcm.with256bits();
-    final box = SecretBox.fromConcatenation(
-      base64Decode(payload),
-      nonceLength: cipher.nonceLength,
-      macLength: cipher.macAlgorithm.macLength,
-    );
-    final bytes = await cipher.decrypt(
-      box,
-      secretKey: SecretKey(base64Decode(key)),
-    );
-    return fromJson(jsonDecode(utf8.decode(bytes)));
-  }
+  static const _compiled = CoveAppConfig(
+    tmdbReadAccessToken: String.fromEnvironment('COVE_TMDB_READ_ACCESS_TOKEN'),
+    dandanPlayBaseUrl: String.fromEnvironment(
+      'COVE_DANDAN_PLAY_BASE_URL',
+      defaultValue: 'https://api.dandanplay.net',
+    ),
+    dandanPlayAppId: String.fromEnvironment('COVE_DANDAN_PLAY_APP_ID'),
+    dandanPlayAppSecret: String.fromEnvironment('COVE_DANDAN_PLAY_APP_SECRET'),
+    traktClientId: String.fromEnvironment('COVE_TRAKT_CLIENT_ID'),
+    traktClientSecret: String.fromEnvironment('COVE_TRAKT_CLIENT_SECRET'),
+    ducklogClientId: String.fromEnvironment(
+      'COVE_DUCKLOG_CLIENT_ID',
+      defaultValue: '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
+    ),
+    simklClientId: String.fromEnvironment('COVE_SIMKL_CLIENT_ID'),
+    sentryDsn: String.fromEnvironment('COVE_SENTRY_DSN'),
+  );
+
+  static Future<CoveAppConfig> load() async => _compiled;
 
   static CoveAppConfig fromJson(Object? value) {
     if (value is! Map) return const CoveAppConfig();
@@ -59,6 +59,7 @@ class CoveAppConfig {
     final dandan = value['dandanPlay'];
     final sentry = value['sentry'];
     final trakt = value['trakt'];
+    final ducklog = value['ducklog'];
     final simkl = value['simkl'];
     String read(Object? source, String key) =>
         source is Map && source[key] is String
@@ -74,6 +75,9 @@ class CoveAppConfig {
       dandanPlayAppSecret: read(dandan, 'appSecret'),
       traktClientId: read(trakt, 'clientId'),
       traktClientSecret: read(trakt, 'clientSecret'),
+      ducklogClientId: read(ducklog, 'clientId').isEmpty
+          ? '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be'
+          : read(ducklog, 'clientId'),
       simklClientId: read(simkl, 'clientId'),
       sentryDsn: read(sentry, 'dsn'),
     );

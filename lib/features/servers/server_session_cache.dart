@@ -11,6 +11,15 @@ class ServerSessionCache {
 
   final Map<String, _ServerSessionState> _states = {};
 
+  // 播放前缀按账号和实际协商线路隔离，随会话一起失效。
+  String? streamPrefixFor(Server server) =>
+      _states[_key(server)]?.streamPrefixes[server.url];
+
+  void rememberStreamPrefix(Server server, String prefix) {
+    final state = _states.putIfAbsent(_key(server), _ServerSessionState.new);
+    state.streamPrefixes[server.url] = prefix;
+  }
+
   String? apiBaseFor(Server server) {
     if (server.kind != ServerKind.emby || !_isRootUrl(server.url)) return null;
     return _states[_key(server)]?.apiBaseUrl;
@@ -33,6 +42,7 @@ class ServerSessionCache {
     final state = _states[_key(server)];
     if (state == null) return;
     state.apiBaseUrl = null;
+    state.streamPrefixes.clear();
     state.revision++;
   }
 
@@ -44,6 +54,7 @@ class ServerSessionCache {
       _ServerSessionState.new,
     );
     state.apiBaseUrl = null;
+    state.streamPrefixes.clear();
     state.revision++;
   }
 
@@ -72,6 +83,7 @@ class ServerSessionCache {
 }
 
 class _ServerSessionState {
+  final streamPrefixes = <String, String>{};
   String? apiBaseUrl;
   int revision = 0;
 }

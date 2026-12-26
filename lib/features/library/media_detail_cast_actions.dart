@@ -27,6 +27,7 @@ extension _MediaDetailCastActions on _MediaDetailPageState {
         audioStreamIndex: _selectedAudioStreamIndex,
         subtitleStreamIndex: _selectedSubtitleStreamIndex,
         startPosition: resumePosition,
+        probeStreamPrefix: true,
       );
       if (!isSafeExternalPlaybackUrl(_server, target.source)) {
         throw const PlaybackException('外部播放器只支持安全的服务器媒体链接');

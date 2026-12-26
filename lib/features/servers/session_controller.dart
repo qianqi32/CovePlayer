@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,12 @@ import 'batch_server_import.dart';
 import 'server_authenticator.dart';
 
 class SessionController extends ChangeNotifier {
-  SessionController(this._store, this._authenticator);
+  SessionController(
+    this._store,
+    this._authenticator, {
+    this.deviceLockSupported = false,
+  });
+  final bool deviceLockSupported;
 
   final SessionStore _store;
   final ServerAuthenticator _authenticator;
@@ -28,8 +34,80 @@ class SessionController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get hasRestoreFailure => _hasRestoreFailure;
   String? get error => _error;
-  List<Server> get servers => _servers;
-  Server? get activeServer => _activeServer;
+  String? _spaceLock;
+  bool _unlocked = false;
+  bool get lockEnabled => _spaceLock != null;
+  bool get spaceLocked => lockEnabled && !_unlocked;
+  bool get immediateLock => _spaceLock?.startsWith('0:') == true;
+  bool get hasPrivateServers => _servers.any((s) => s.isPrivate);
+  Iterable<String> get storedServerIds => _servers.map((s) => s.id);
+  List<Server> get servers =>
+      spaceLocked ? _servers.where((s) => !s.isPrivate).toList() : _servers;
+  Server? get activeServer => spaceLocked && _activeServer?.isPrivate == true
+      ? servers.firstOrNull
+      : _activeServer;
+  static const _auth = MethodChannel('cove/private_space');
+  bool _checking = false;
+  Future<bool> authenticateSpace(
+    Future<String?> Function(bool setup) prompt, {
+    bool setup = false,
+    bool immediate = false,
+  }) async {
+    if (_checking || setup == lockEnabled) return false;
+    _checking = true;
+    try {
+      final savedMethod = _spaceLock?.split(':').last;
+      var method = savedMethod ?? 'device';
+      if (method == 'device') {
+        final response = deviceLockSupported
+            ? await _auth.invokeMethod<String>('authenticate')
+            : 'unavailable';
+        if (response == 'unavailable') {
+          final pin = await prompt(true);
+          if (pin == null || !RegExp(r'^\d{4,6}$').hasMatch(pin)) return false;
+          method = pin;
+        } else if (response != 'success') {
+          return false;
+        }
+      } else if (await prompt(false) != method) {
+        return false;
+      }
+      if (method != savedMethod) {
+        final lockImmediately = setup ? immediate : immediateLock;
+        final value = '${lockImmediately ? 0 : 60}:$method';
+        await _store.storeSpaceLock(value);
+        _spaceLock = value;
+      }
+      _unlocked = true;
+      notifyListeners();
+      return true;
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> setSpaceGrace(int seconds) async {
+    if (!_unlocked || _spaceLock == null) return;
+    final value = '$seconds:${_spaceLock!.split(':').last}';
+    await _store.storeSpaceLock(value);
+    _spaceLock = value;
+    notifyListeners();
+  }
+
+  Future<void> disableSpaceLock() async {
+    if (!_unlocked) return;
+    await _store.storeSpaceLock(null);
+    _spaceLock = null;
+    _unlocked = false;
+    notifyListeners();
+  }
+
+  bool lockSpace() {
+    if (!_unlocked) return false;
+    _unlocked = false;
+    notifyListeners();
+    return true;
+  }
 
   /// A value is available only after the current app session has checked the
   /// saved credentials. Before then, callers may keep displaying their cache.
@@ -62,6 +140,8 @@ class SessionController extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
+      _unlocked = false;
+      _spaceLock = await _store.readSpaceLock();
       final restored = await _store.readSession();
       _expiredSessions.clear();
       _serverReachability.clear();
@@ -136,6 +216,30 @@ class SessionController extends ChangeNotifier {
     await _saveLogin(server);
     if (!_isDisposed) notifyListeners();
     return server;
+  }
+
+  Future<void> savePlex(Server server) async {
+    if (server.kind != ServerKind.plex) throw ArgumentError('无效的 Plex 会话');
+    final previous = _servers.where((s) => s.id == server.id).firstOrNull;
+    if (previous != null) {
+      final routes = {for (final r in [...server.manualRoutes, ...previous.manualRoutes]) r.url: r};
+      server = server.copyWith(
+        note: previous.note,
+        icon: previous.icon,
+        libraryOrder: previous.libraryOrder,
+        hiddenLibraryIds: previous.hiddenLibraryIds,
+        isPrivate: previous.isPrivate,
+        includeInAggregation: previous.includeInAggregation,
+        keepAliveDays: previous.keepAliveDays,
+        lastWatchedAt: previous.lastWatchedAt,
+        lastOpenedAt: previous.lastOpenedAt,
+        manualRoutes: routes.values.toList(),
+        routeOrder: previous.routeOrder,
+        hiddenRouteUrls: previous.hiddenRouteUrls.where((url) => url != server.url).toList(),
+      );
+    }
+    await _saveLogin(server);
+    if (!_isDisposed) notifyListeners();
   }
 
   Future<void> _saveLogin(Server server) async {
@@ -268,6 +372,7 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> select(Server server) async {
+    if (spaceLocked && _currentServer(server).isPrivate) return;
     _activeServer = server;
     _error = null;
     await _store.writeActiveServerId(server.id);
@@ -529,6 +634,8 @@ class SessionController extends ChangeNotifier {
       includeInAggregation: server.includeInAggregation,
       libraryOrder: server.libraryOrder,
       hiddenLibraryIds: server.hiddenLibraryIds,
+      keepAliveDays: server.keepAliveDays,
+      lastWatchedAt: server.lastWatchedAt,
       lastOpenedAt: server.lastOpenedAt,
     );
     ServerSessionCache.shared.invalidateSession(updated);
@@ -623,6 +730,13 @@ class SessionController extends ChangeNotifier {
     await _forgetPassword(server);
     notifyListeners();
   }
+
+  Future<void> setKeepAliveDays(Server server, int days) =>
+      _replaceServer(_currentServer(server).copyWith(keepAliveDays: days));
+
+  Future<void> markWatched(Server server) => _replaceServer(
+    _currentServer(server).copyWith(lastWatchedAt: DateTime.now()),
+  );
 
   Future<void> markOpened(Server server) async {
     await _replaceServer(

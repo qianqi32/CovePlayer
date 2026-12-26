@@ -45,6 +45,12 @@ class DanmakuSettingsContent extends StatelessWidget {
               value: preferences.danmakuEnabled,
               onChanged: preferences.setDanmakuEnabled,
             ),
+            CoveSettingsSwitchTile(
+              icon: Icons.calendar_today_outlined,
+              title: '按年份匹配弹幕',
+              value: preferences.matchDanmakuWithYear,
+              onChanged: preferences.setMatchDanmakuWithYear,
+            ),
             if (defaultTargetPlatform == TargetPlatform.android)
               CoveSettingsChoiceTile<DanmakuRenderer>(
                 icon: Icons.layers_outlined,
@@ -394,13 +400,13 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
     final endpoint = await _showEditor();
     if (!mounted || endpoint == null) return;
     await preferences.setDanmuApiEndpoints([
-      ...preferences.customDanmuApiEndpoints,
+      ...preferences.danmuApiEndpoints,
       endpoint,
     ]);
   }
 
   Future<void> _editEndpoint(int index) async {
-    final endpoints = preferences.customDanmuApiEndpoints;
+    final endpoints = preferences.danmuApiEndpoints;
     final endpoint = await _showEditor(initial: endpoints[index]);
     if (!mounted || endpoint == null) return;
     final updated = [...endpoints]..[index] = endpoint;
@@ -422,7 +428,7 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
   }
 
   Future<void> _removeEndpoint(int index) async {
-    final endpoint = preferences.customDanmuApiEndpoints[index];
+    final endpoint = preferences.danmuApiEndpoints[index];
     final confirmed = await showCoveConfirmationDialog(
       context,
       title: context.l10n.text('移除弹幕 API'),
@@ -433,12 +439,12 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
       icon: Icons.delete_outline,
     );
     if (!mounted || !confirmed) return;
-    final endpoints = [...preferences.customDanmuApiEndpoints]..removeAt(index);
+    final endpoints = [...preferences.danmuApiEndpoints]..removeAt(index);
     await preferences.setDanmuApiEndpoints(endpoints);
   }
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
-    final endpoints = [...preferences.customDanmuApiEndpoints];
+    final endpoints = [...preferences.danmuApiEndpoints];
     final moved = endpoints.removeAt(oldIndex);
     endpoints.insert(newIndex, moved);
     await preferences.setDanmuApiEndpoints(endpoints);
@@ -448,14 +454,14 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: preferences,
     builder: (context, _) {
-      final endpoints = preferences.customDanmuApiEndpoints;
+      final endpoints = preferences.danmuApiEndpoints;
       final isCupertino =
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
       final addAction = endpoints.length >= AppPreferences.maxDanmuApiEndpoints
           ? null
           : _addEndpoint;
       return CoveSettingsPage(
-        title: context.l10n.text('弹幕服务'),
+        title: context.l10n.text('弹幕 API URL'),
         actions: [
           if (isCupertino)
             Semantics(
@@ -475,7 +481,7 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
         ],
         children: [
           CoveSettingsSection(
-            title: context.l10n.text('第三方弹幕地址'),
+            title: context.l10n.text('已配置地址'),
             children: [
               if (endpoints.isEmpty)
                 CoveSettingsTile(
@@ -558,6 +564,8 @@ class _DanmuApiEndpointEditor extends StatefulWidget {
 class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
   late final TextEditingController _name;
   late final TextEditingController _url;
+  late final TextEditingController _appId;
+  late final TextEditingController _appSecret;
   late bool _enabled;
   var _testing = false;
   String? _testResult;
@@ -568,6 +576,8 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
     final initial = widget.initial;
     _name = TextEditingController(text: initial?.name ?? '');
     _url = TextEditingController(text: initial?.baseUrl ?? '');
+    _appId = TextEditingController(text: initial?.appId ?? '');
+    _appSecret = TextEditingController(text: initial?.appSecret ?? '');
     _enabled = initial?.enabled ?? true;
   }
 
@@ -575,6 +585,8 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
   void dispose() {
     _name.dispose();
     _url.dispose();
+    _appId.dispose();
+    _appSecret.dispose();
     super.dispose();
   }
 
@@ -582,6 +594,8 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
     name: _name.text,
     baseUrl: _url.text,
     enabled: _enabled,
+    appId: _appId.text,
+    appSecret: _appSecret.text,
   );
 
   void _showTestResult(String message, {bool success = false}) {
@@ -626,7 +640,7 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
   Widget build(BuildContext context) {
     final isCupertino =
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-    final help = context.l10n.text('可直接粘贴弹幕服务生成的弹弹Play 兼容地址。');
+    final help = context.l10n.text('兼容弹弹Play、LogVar 和 Misaka。基础地址可包含令牌路径，例如 https://host/api/v1/{token}。');
     final content = CoveModalSheetContent(
         title: context.l10n.text(
           widget.initial == null ? '添加弹幕 API' : '编辑弹幕 API',
@@ -652,6 +666,25 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
               placeholder: 'https://danmu.example/87654321',
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enableSuggestions: false,
+            ),
+            const SizedBox(height: 12),
+            CoveTextField(
+              controller: _appId,
+              label: context.l10n.text('AppId（弹弹Play 可选）'),
+              placeholder: context.l10n.text('普通 danmu_api 可留空'),
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enableSuggestions: false,
+            ),
+            const SizedBox(height: 12),
+            CoveTextField(
+              controller: _appSecret,
+              label: context.l10n.text('AppSecret（弹弹Play 可选）'),
+              placeholder: context.l10n.text('普通 danmu_api 可留空'),
+              textInputAction: TextInputAction.done,
+              obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
             ),

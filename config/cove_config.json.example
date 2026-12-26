@@ -14,6 +14,9 @@
     "clientId": "",
     "clientSecret": ""
   },
+  "ducklog": {
+    "clientId": "32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be"
+  },
   "simkl": {
     "clientId": ""
   }

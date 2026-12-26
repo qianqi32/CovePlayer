@@ -40,6 +40,8 @@ class PlaybackInspectorSnapshot {
     this.videoHardwareAvailable,
     this.stallReason,
     this.videoDecoder,
+    this.assCorrectionUs,
+    this.normalization,
     this.audioDecoder,
     this.droppedFrames,
     this.audioSampleRate,
@@ -106,6 +108,8 @@ class PlaybackInspectorSnapshot {
   final bool? videoHardwareAvailable;
   final String? stallReason;
   final String? videoDecoder;
+  final int? assCorrectionUs;
+  final String? normalization;
   final String? audioDecoder;
   final int? droppedFrames;
   final int? audioSampleRate;
@@ -180,6 +184,8 @@ class PlaybackInspectorSnapshot {
     bool? videoHardwareAvailable,
     String? stallReason,
     String? videoDecoder,
+    int? assCorrectionUs,
+    String? normalization,
     String? audioDecoder,
     int? droppedFrames,
     int? audioSampleRate,
@@ -233,6 +239,8 @@ class PlaybackInspectorSnapshot {
     videoHardwareAvailable: videoHardwareAvailable ?? this.videoHardwareAvailable,
     stallReason: stallReason ?? this.stallReason,
     videoDecoder: videoDecoder ?? this.videoDecoder,
+    assCorrectionUs: assCorrectionUs ?? this.assCorrectionUs,
+    normalization: normalization ?? this.normalization,
     audioDecoder: audioDecoder ?? this.audioDecoder,
     droppedFrames: droppedFrames ?? this.droppedFrames,
     audioSampleRate: audioSampleRate ?? this.audioSampleRate,

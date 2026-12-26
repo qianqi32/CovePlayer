@@ -369,6 +369,57 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
     }
   }
 
+  Future<_OtherPlaybackSourceSelection?> _downloadVersion(
+    MediaDetail detail, {
+    bool alwaysShow = false,
+  }) async {
+    final item = detail.playableItem;
+    if (item == null) return null;
+    final entry = OtherPlaybackSource(
+      server: _server,
+      item: item,
+      mediaSources: detail.mediaVersions,
+    );
+    final servers = _otherSourceServers()
+        .where(
+          (s) =>
+              s.id != _server.id &&
+              !s.isPrivate &&
+              s.includeInAggregation &&
+              s.allowDownloads != false,
+        )
+        .toList();
+    final terms = _otherSourceTerms(detail, item);
+    final search = servers.isNotEmpty && terms.isNotEmpty;
+    if (!alwaysShow && !search && detail.mediaVersions.length <= 1) {
+      return _OtherPlaybackSourceSelection(
+        entry: entry,
+        mediaSource: detail.mediaVersions.firstOrNull,
+      );
+    }
+    return showCoveAdaptiveSheet<_OtherPlaybackSourceSelection>(
+      context,
+      longList: true,
+      builder: (_) => _OtherPlaybackSourceSheet(
+        forDownload: true,
+        showBadges: false,
+        useCupertinoStyle: true,
+        selectedServerId: _server.id,
+        selectedMediaSourceId:
+            _selectedMediaSourceId ?? detail.mediaVersions.firstOrNull?.id,
+        pinnedSources: [entry],
+        refreshOnOpen: search,
+        onRefresh: search
+            ? () => _repository.searchOtherPlaybackSources(
+                servers,
+                reference: item,
+                titleTerms: terms,
+              )
+            : null,
+      ),
+    );
+  }
+
   Future<void> _toggleOfflineDownload(MediaDetail detail) async {
     if (_isUpdatingOfflineDownload) return;
     _updateState(() => _isUpdatingOfflineDownload = true);
@@ -396,18 +447,32 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
         if (mounted) _showError('正在重试离线下载');
         return;
       }
+      if (!mounted) return;
+      final choice = await _downloadVersion(detail);
+      if (!mounted || choice == null) return;
+      final server = choice.entry.server;
+      final selected = choice.entry.item;
+      final id = OfflineDownloads.idFor(server.id, selected.id);
+      if (id != downloadId &&
+          (await OfflineDownloads.status(id)).state !=
+              OfflineDownloadState.none) {
+        if (mounted) _showError('此来源已有下载任务');
+        return;
+      }
       final target = await _repository.downloadTarget(
-        _server,
-        item.id,
-        itemCanDownload: item.canDownload,
+        server,
+        selected.id,
+        mediaSourceId: choice.mediaSource?.id,
+        expectedBytes: choice.mediaSource?.sizeBytes,
+        itemCanDownload: selected.canDownload,
       );
       final added = await OfflineDownloads.enqueueMedia(
-        server: _server,
+        server: server,
         entry: OfflineDownloadManifestEntry(
-          downloadId: downloadId,
-          serverId: _server.id,
-          userId: _server.userId,
-          item: item,
+          downloadId: id,
+          serverId: server.id,
+          userId: server.userId,
+          item: selected,
         ),
         source: target.source,
         headers: target.headers,
@@ -430,38 +495,57 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
 
   Future<void> _prepareOfflineDownloadPlan(List<MediaItem> episodes) async {
     if (_isPreparingOfflineDownloadPlan) return;
-    final candidates = episodes
-        .where((episode) => episode.isPlayable)
-        .map(
-          (episode) => OfflineDownloadPlanCandidate(
-            id: OfflineDownloads.idFor(_server.id, episode.id),
-            mediaItemId: episode.id,
-            title: episode.title,
-            canDownload: episode.canDownload,
-          ),
-        )
-        .toList(growable: false);
-    if (candidates.isEmpty) {
+    final playable = episodes.where((e) => e.isPlayable).toList();
+    if (playable.isEmpty) {
       _showError('此季没有可下载的单集');
       return;
     }
-
     _updateState(() => _isPreparingOfflineDownloadPlan = true);
     try {
+      final selections =
+          await showCoveAdaptiveSheet<List<_OtherPlaybackSourceSelection>>(
+            context,
+            longList: true,
+            builder: (_) => _DownloadEpisodes(
+              episodes: playable,
+              server: _server,
+              pick: (episode) async {
+                final detail = await _repository.detail(_server, episode.id);
+                if (!mounted) return null;
+                return _downloadVersion(detail, alwaysShow: true);
+              },
+            ),
+          );
+      if (!mounted || selections == null || selections.isEmpty) return;
+      final choices =
+          <OfflineDownloadPlanCandidate, _OtherPlaybackSourceSelection>{
+            for (final choice in selections)
+              OfflineDownloadPlanCandidate(
+                id: OfflineDownloads.idFor(
+                  choice.entry.server.id,
+                  choice.entry.item.id,
+                ),
+                mediaItemId: choice.entry.item.id,
+                title: choice.entry.item.title,
+                canDownload: choice.entry.item.canDownload,
+              ): choice,
+          };
       // Synchronize explicitly before the native storage snapshot. The app
       // normally keeps this in sync, but an explicit batch should always use
       // the policy visible in its confirmation dialog.
       await OfflineDownloads.configure(
         networkPolicy: widget.preferences.offlineDownloadNetworkPolicy,
         storageReserve: widget.preferences.offlineDownloadStorageReserve,
+        storageLimitGb: widget.preferences.playerUiPreferences.offlineLimitGb,
       );
       final downloads = await OfflineDownloads.list();
       final storage = await OfflineDownloads.storageStatus();
       const planner = OfflineDownloadPlanner();
       final plan = await planner.plan(
-        candidates: candidates,
+        candidates: choices.keys,
         existingDownloads: downloads,
-        probe: _probeOfflineDownloadCandidate,
+        probe: (candidate) =>
+            _probeOfflineDownloadCandidate(candidate, choices[candidate]!),
       );
       if (!mounted) return;
 
@@ -481,18 +565,17 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
           final current = await OfflineDownloads.status(candidate.id);
           return current.state != OfflineDownloadState.none;
         },
-        resolveRequest: _resolveOfflineDownloadRequest,
+        resolveRequest: (candidate) =>
+            _resolveOfflineDownloadRequest(candidate, choices[candidate]!),
         enqueue: (request) async {
-          final item = episodes
-              .where((episode) => episode.id == request.candidate.mediaItemId)
-              .first;
+          final entry = choices[request.candidate]!.entry;
           final added = await OfflineDownloads.enqueueMedia(
-            server: _server,
+            server: entry.server,
             entry: OfflineDownloadManifestEntry(
               downloadId: request.candidate.id,
-              serverId: _server.id,
-              userId: _server.userId,
-              item: item,
+              serverId: entry.server.id,
+              userId: entry.server.userId,
+              item: entry.item,
             ),
             source: request.source,
             headers: request.headers,
@@ -532,6 +615,7 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
 
   Future<OfflineDownloadPlanProbe> _probeOfflineDownloadCandidate(
     OfflineDownloadPlanCandidate candidate,
+    _OtherPlaybackSourceSelection choice,
   ) async {
     if (candidate.canDownload == false) {
       return const OfflineDownloadPlanProbe.skipped(
@@ -540,8 +624,10 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
     }
     try {
       final target = await _repository.downloadTarget(
-        _server,
+        choice.entry.server,
         candidate.mediaItemId,
+        mediaSourceId: choice.mediaSource?.id,
+        expectedBytes: choice.mediaSource?.sizeBytes,
         itemCanDownload: candidate.canDownload,
       );
       return OfflineDownloadPlanProbe.downloadable(
@@ -559,13 +645,16 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
 
   Future<OfflineDownloadBatchRequest?> _resolveOfflineDownloadRequest(
     OfflineDownloadPlanCandidate candidate,
+    _OtherPlaybackSourceSelection choice,
   ) async {
     if (candidate.canDownload == false) return null;
     late final MediaDownloadTarget target;
     try {
       target = await _repository.downloadTarget(
-        _server,
+        choice.entry.server,
         candidate.mediaItemId,
+        mediaSourceId: choice.mediaSource?.id,
+        expectedBytes: choice.mediaSource?.sizeBytes,
         itemCanDownload: candidate.canDownload,
       );
     } on MediaServerException catch (error) {

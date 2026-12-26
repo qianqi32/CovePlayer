@@ -436,7 +436,7 @@ class _PersonTile extends StatelessWidget {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           )
-                        : CachedNetworkImage(
+                        : CovePosterImage(
                             imageUrl: image.uri.toString(),
                             httpHeaders: image.headers,
                             cacheKey: image.cacheKey,

@@ -120,6 +120,13 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._serverListLayoutKey,
       AppPreferences._showServerUserNamesKey,
       AppPreferences._showServerLastOpenedKey,
+      AppPreferences._retentionRemindersKey,
+      AppPreferences._dismissedRetentionDayKey,
+      AppPreferences._crowdSegmentsKey,
+      AppPreferences._pipSeekKey,
+      AppPreferences._matchDanmakuWithYearKey,
+      AppPreferences._remoteThumbnailsKey,
+      AppPreferences._cellularMbKey,
       AppPreferences._showPrivateServersKey,
       AppPreferences._showServerStatisticsKey,
       AppPreferences._showResourceSearchKey,
@@ -178,8 +185,8 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._playbackVersionPreferenceKey,
       AppPreferences._livePlaybackPreferenceKey,
       AppPreferences._subtitleDelayKey,
-      AppPreferences._updateChannelKey,
       AppPreferences._checkForUpdatesOnStartupKey,
+      AppPreferences._includePrereleasesKey,
       _ignoreInvalidCertificatesKey,
       AppPreferences._autoHideBottomNavigationKey,
       AppPreferences._showFeaturedCarouselKey,
@@ -573,6 +580,17 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._showServerUserNamesKey] == 'true';
     _showServerLastOpened =
         values[AppPreferences._showServerLastOpenedKey] != 'false';
+    _retentionReminders = values[AppPreferences._retentionRemindersKey] != 'false';
+    _dismissedRetentionDay = values[AppPreferences._dismissedRetentionDayKey];
+    _crowdSegments = values[AppPreferences._crowdSegmentsKey] != 'false';
+    _pipSeek = values[AppPreferences._pipSeekKey] != 'false';
+    _matchDanmakuWithYear = values[AppPreferences._matchDanmakuWithYearKey] != 'false';
+    _remoteThumbnails = values[AppPreferences._remoteThumbnailsKey] == 'true';
+    _cellularMb = switch (values[AppPreferences._cellularMbKey]) {
+      '32' => 32,
+      '64' => 64,
+      _ => 16,
+    };
     _showPrivateServers =
         values[AppPreferences._showPrivateServersKey] != 'false';
     _showServerStatistics =
@@ -632,7 +650,9 @@ extension AppPreferencesRestore on AppPreferences {
     _danmakuMatchPolicy = AppPreferences._danmakuMatchPolicyFor(
       values[AppPreferences._danmakuMatchPolicyKey],
     );
-    _danmuApiEndpoints = _danmuApiEndpointsFor(values[AppPreferences._danmuApiEndpointsKey]);
+    _danmuApiEndpoints = _withConfiguredDanmuApi(
+      _danmuApiEndpointsFor(values[AppPreferences._danmuApiEndpointsKey]),
+    );
     _defaultOrientation =
         _playerDefaultOrientationFor(
           values[AppPreferences._defaultOrientationKey],
@@ -758,10 +778,7 @@ extension AppPreferencesRestore on AppPreferences {
     _subtitleDelayMilliseconds = _subtitleDelayFor(
       values[AppPreferences._subtitleDelayKey],
     );
-    _updateChannel = UpdateChannel.values.firstWhere(
-      (channel) => channel.name == values[AppPreferences._updateChannelKey],
-      orElse: () => UpdateChannel.stable,
-    );
+    _includePrereleases = values[AppPreferences._includePrereleasesKey] == 'true';
     _checkForUpdatesOnStartup =
         values[AppPreferences._checkForUpdatesOnStartupKey] == 'true';
     _ignoreInvalidCertificates =
@@ -907,7 +924,6 @@ extension AppPreferencesRestore on AppPreferences {
     _cupertinoHomePageSelection = _cupertinoHomePageSelectionFor(
       values[AppPreferences._cupertinoHomePageSelectionKey],
     );
-    await Future.wait([trakt.load(), ducklog.load(), simkl.load()]);
     _reportRestoreFailures(failedKeys);
     notifyListeners();
   }

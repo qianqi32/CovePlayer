@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'app/app.dart';
-import 'app/cove_cupertino_design.dart';
+import 'app/cove_fluent.dart' show loadCoveFontWeights;
 import 'app/device_capabilities.dart';
 import 'core/config/cove_app_config.dart';
 import 'core/diagnostics/crash_report.dart';
@@ -14,15 +13,6 @@ import 'core/storage/cove_storage_backend.dart';
 import 'core/storage/app_preferences.dart';
 import 'features/player/windows_external_mpv_session.dart';
 
-Future<void> _initializeGlass() async {
-  try {
-    await LiquidGlassWidgets.initialize();
-    coveCupertinoGlassShadersReady = true;
-  } on Object {
-    coveCupertinoGlassShadersReady = false;
-  }
-}
-
 void main() {
   runZonedGuarded(
     () async {
@@ -31,7 +21,7 @@ void main() {
       final (appConfig, _, _, _) = await (
         CoveAppConfig.load(),
         DeviceCapabilities.initialize(),
-        _initializeGlass(),
+        loadCoveFontWeights(),
         WindowsExternalMpvSessionManager.shared.initialize(),
       ).wait;
       CrashReporter.instance.configureSentryDsn(appConfig.sentryDsn);

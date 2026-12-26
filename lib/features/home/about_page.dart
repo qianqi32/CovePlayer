@@ -16,12 +16,6 @@ import '../../core/update/release_update_checker.dart';
 import '../servers/session_controller.dart';
 import 'crash_diagnostics_page.dart';
 
-const _channelLabels = {
-  UpdateChannel.stable: '正式版',
-  UpdateChannel.daily: '每日版',
-  UpdateChannel.preview: '尝鲜版',
-};
-
 class AboutPage extends StatefulWidget {
   const AboutPage({
     super.key,
@@ -42,6 +36,9 @@ class _AboutPageState extends State<AboutPage> {
   var _version = CoveAppVersion.fallback;
   var _checkForUpdatesOnStartup = false;
   var _checkingForUpdates = false;
+  var _localIncludePrereleases = false;
+  bool get _includePrereleases =>
+      widget.preferences?.includePrereleases ?? _localIncludePrereleases;
   WindowsOpenMediaAssociationStatus? _associationStatus;
   var _associationBusy = false;
 
@@ -56,13 +53,7 @@ class _AboutPageState extends State<AboutPage> {
 
   Future<void> _loadVersion() async {
     final version = await CoveAppVersion.load();
-    if (mounted) {
-      setState(
-        () => _version = version.contains('-dev.')
-            ? version.split('+').first
-            : version,
-      );
-    }
+    if (mounted) setState(() => _version = version);
   }
 
   @override
@@ -83,29 +74,23 @@ class _AboutPageState extends State<AboutPage> {
                 value: context.l10n.text(_checkingForUpdates ? '正在检查' : '检查更新'),
                 onTap: _checkingForUpdates ? null : _checkForUpdates,
               ),
-              if (preferences != null)
-                CoveSettingsChoiceTile<UpdateChannel>(
-                  icon: Icons.alt_route_rounded,
-                  title: context.l10n.text('更新渠道'),
-                  value: preferences.updateChannel,
-                  description: context.l10n.text(switch (preferences.updateChannel) {
-                    UpdateChannel.stable => '只接收正式发布的版本。',
-                    UpdateChannel.daily => '每天选取通过检查的尝鲜版。',
-                    UpdateChannel.preview => '第一时间体验新功能，可能不稳定。',
-                  }),
-                  choices: [
-                    for (final channel in UpdateChannel.values)
-                      CoveSettingsChoice(
-                        value: channel,
-                        label: context.l10n.text(_channelLabels[channel]!),
-                      ),
-                  ],
-                  onSelected: (channel) => _selectChannel(preferences, channel),
+              CoveSettingsChoiceTile<bool>(
+                icon: Icons.tune_rounded,
+                title: context.l10n.text('更新渠道'),
+                value: _includePrereleases,
+                description: context.l10n.text(
+                  _includePrereleases ? '接收正式版和 Alpha、Beta 预发布提醒。' : '仅接收正式版更新提醒。',
                 ),
+                choices: [
+                  CoveSettingsChoice(value: false, label: context.l10n.text('正式版')),
+                  CoveSettingsChoice(value: true, label: context.l10n.text('尝鲜版')),
+                ],
+                onSelected: _setIncludePrereleases,
+              ),
               CoveSettingsSwitchTile(
                 icon: Icons.update_rounded,
                 title: context.l10n.text('每次启动时检查更新'),
-                description: context.l10n.text('按所选渠道检查，不自动下载或安装。'),
+                description: context.l10n.text('按所选渠道检查更新，下载和安装由你决定。'),
                 value:
                     preferences?.checkForUpdatesOnStartup ??
                     _checkForUpdatesOnStartup,
@@ -163,14 +148,18 @@ class _AboutPageState extends State<AboutPage> {
     );
   }
 
-  Future<void> _selectChannel(
-    AppPreferences preferences,
-    UpdateChannel selected,
-  ) async {
+  Future<void> _setIncludePrereleases(bool value) async {
+    final preferences = widget.preferences;
+    if (preferences == null) {
+      setState(() => _localIncludePrereleases = value);
+      return;
+    }
     try {
-      await preferences.setUpdateChannel(selected);
+      await preferences.setIncludePrereleases(value);
     } on Object {
-      if (mounted) showCoveFeedback(context, context.l10n.text('更新渠道保存失败'));
+      if (mounted) {
+        showCoveFeedback(context, context.l10n.text('更新渠道保存失败'));
+      }
     }
   }
 
@@ -225,18 +214,19 @@ class _AboutPageState extends State<AboutPage> {
   Future<void> _checkForUpdates() async {
     if (_checkingForUpdates) return;
     setState(() => _checkingForUpdates = true);
-    final channel = widget.preferences?.updateChannel ?? UpdateChannel.stable;
+    final includePrereleases = _includePrereleases;
     ReleaseUpdateCheck result;
     try {
       final currentVersion = await CoveAppVersion.loadReleaseVersion();
-      final checker = widget.updateChecker ?? GitHubReleaseUpdateChecker(channel: channel);
+      final checker = widget.updateChecker ??
+          GitHubReleaseUpdateChecker(includePrereleases: includePrereleases);
       result = await checker.check(currentVersion: currentVersion);
     } on Object {
       result = const ReleaseUpdateCheck.unavailable();
     }
     if (!mounted) return;
     setState(() => _checkingForUpdates = false);
-    if ((widget.preferences?.updateChannel ?? UpdateChannel.stable) != channel) return;
+    if (includePrereleases != _includePrereleases) return;
     switch (result.status) {
       case ReleaseUpdateStatus.updateAvailable:
         final releasePage = result.releasePage;
@@ -247,7 +237,7 @@ class _AboutPageState extends State<AboutPage> {
         showCoveFeedback(
           context,
           context.l10n.format(
-            result.latestVersion?.dev == null ? '发现新版本 {version}' : '发现尝鲜版 {version}',
+            result.isPrerelease ? '发现尝鲜版 {version}' : '发现新版本 {version}',
             {'version': result.latestVersion},
           ),
           action: CoveFeedbackAction(
@@ -256,9 +246,7 @@ class _AboutPageState extends State<AboutPage> {
           ),
         );
       case ReleaseUpdateStatus.upToDate:
-        showCoveFeedback(context, context.l10n.text('当前渠道暂无更新'));
-      case ReleaseUpdateStatus.noStableRelease:
-        showCoveFeedback(context, context.l10n.text('暂无正式版本'));
+        showCoveFeedback(context, context.l10n.text('当前渠道暂无新版本'));
       case ReleaseUpdateStatus.invalidCurrentVersion:
       case ReleaseUpdateStatus.unavailable:
         showCoveFeedback(context, context.l10n.text('暂时无法检查更新'));
@@ -340,9 +328,9 @@ class OpenSourcePage extends StatelessWidget {
       repository: 'https://github.com/Kyant0/AndroidLiquidGlass',
     ),
     _OpenSourceProject(
-      name: 'liquid_glass_widgets',
-      license: 'MIT',
-      repository: 'https://pub.dev/packages/liquid_glass_widgets',
+      name: 'prism_ui',
+      license: 'GPL-3.0',
+      repository: 'https://github.com/chen08209/prism_ui',
     ),
     _OpenSourceProject(
       name: 'Google Cast SDK',
@@ -473,7 +461,7 @@ class OpenSourcePage extends StatelessWidget {
   Future<void> _showThirdPartyNotices(BuildContext context) async {
     await _showTextNotice(
       context,
-      asset: 'docs/THIRD_PARTY_NOTICES.md',
+      asset: 'THIRD_PARTY_NOTICES.md',
       title: '第三方许可证与归属',
     );
   }

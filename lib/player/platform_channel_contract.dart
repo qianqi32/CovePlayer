@@ -39,6 +39,7 @@ abstract final class CovePlatformChannels {
     'memoryInfo',
     'mediaCodecs',
     'displayHdrTypes',
+    'setPlaybackFrameRate',
     'setHighestRefreshRate',
   };
   static const externalPlayerMethods = <String>{'openVideo'};
@@ -110,6 +111,8 @@ abstract final class CovePlatformChannels {
     'videoDecoderPreference',
     'audioDecoderPreference',
     'mediaSessionEnabled',
+    'normalizeMovies',
+    'boostDialogue',
     'exoLibassEnabled',
     'streamingCacheSizeBytes',
     'clearCacheAfterPlayback',
@@ -166,6 +169,8 @@ abstract final class CovePlatformChannels {
     'videoColorSpace',
     'videoColorRange',
     'videoColorTransfer',
+    'assCorrectionUs',
+    'normalization',
     'videoFrameRate',
     'videoDecoder',
     'audioDecoder',

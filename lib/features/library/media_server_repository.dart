@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +24,9 @@ import 'media_image_request.dart';
 import 'playback_media_source.dart';
 import 'remote_subtitle.dart';
 
+part 'media_catalog.dart';
+part 'plex_catalog.dart';
+part 'plex_playback.dart';
 part 'media_server_repository_requests.dart';
 part 'media_server_repository_activity.dart';
 part 'media_server_repository_details.dart';
@@ -66,7 +70,6 @@ class MediaServerRepository {
   final Map<String, _DownloadCapabilityCache> _downloadCapabilityRequests = {};
   final Map<String, DateTime> _routeCooldowns = {};
   final Map<String, DateTime> _serverRateLimits = {};
-  final Map<String, String?> _streamRangePrefixes = {};
   final Map<String, String> _preferredRequestRoutes = {};
   final Map<String, _RepositorySessionAbort> _sessionAborts = {};
 
@@ -136,6 +139,7 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) return null;
     _LibraryCounts? counts;
     try {
       counts = _libraryCounts(
@@ -219,9 +223,9 @@ class MediaServerRepository {
       ]);
       return ServerLibrarySummary(
         isReachable: true,
-        movies: _page(server, results[0]).total,
-        series: _page(server, results[1]).total,
-        episodes: _page(server, results[2]).total,
+        movies: _catalogPage(server, results[0]).total,
+        series: _catalogPage(server, results[1]).total,
+        episodes: _catalogPage(server, results[2]).total,
       );
     } on Object {
       return ServerLibrarySummary(isReachable: reachableOnFailure);
@@ -232,15 +236,8 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
-    final response = await _getWithEmbyBase(
-      server,
-      server.kind == ServerKind.jellyfin
-          ? '/UserViews'
-          : '/Users/${server.userId}/Views',
-      server.kind == ServerKind.jellyfin ? {'UserId': server.userId} : null,
-      abortTrigger: abortTrigger,
-    );
-    return _page(server, response).items;
+    final response = await _catalog(server, abortTrigger).libraries();
+    return _catalogPage(server, response).items;
   }
 
   Future<MediaLibraryFacets> libraryFacets(
@@ -249,6 +246,7 @@ class MediaServerRepository {
     String includeItemTypes = 'Movie,Series',
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).facets(parentId);
     final response = await _getWithEmbyBase(server, '/Items/Filters', {
       'UserId': server.userId,
       'ParentId': parentId,
@@ -270,6 +268,7 @@ class MediaServerRepository {
     bool favoritesOnly = false,
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).channels(startIndex,limit);
     final response = await _getWithEmbyBase(server, '/LiveTv/Channels', {
       if (favoritesOnly) 'IsFavorite': 'true',
       'UserId': server.userId,
@@ -285,6 +284,7 @@ class MediaServerRepository {
     Server server,
     String channelId,
   ) async {
+    if (server.kind == ServerKind.plex) return _Plex(this,server).guide(channelId);
     final now = _now().toUtc();
     final response = await _getWithEmbyBase(server, '/LiveTv/Programs', {
       'UserId': server.userId,
@@ -343,7 +343,9 @@ class MediaServerRepository {
     if (service != null) {
       return _activityItems(server, service, 'playback', abortTrigger: abortTrigger);
     }
-    final items = server.kind == ServerKind.jellyfin
+    final items = server.kind == ServerKind.plex
+        ? await _Plex(this,server,abortTrigger).continueWatching(resume:true)
+        : server.kind == ServerKind.jellyfin
         ? await _jellyfinResumeItems(server, abortTrigger: abortTrigger)
         : await _embyResumeItems(server, abortTrigger: abortTrigger);
     // Resume endpoints already filter for resumable items. The client only
@@ -361,7 +363,7 @@ class MediaServerRepository {
       final response = await _getUserItems(server, {
         'Ids': ids.join(','), 'Fields': 'ProviderIds', 'IncludeItemTypes': 'Series', 'Recursive': 'true', 'Limit': '${ids.length}',
       }, abortTrigger: abortTrigger);
-      final shows = {for (final show in _page(server, response).items) if (show.isSeries) show.id: show.providerIds};
+      final shows = {for (final show in _catalogPage(server, response).items) if (show.isSeries) show.id: show.providerIds};
       return [for (final item in rows)
         if (item.seriesProviderIds.isEmpty && shows.containsKey(item.seriesId))
           item.withSeriesIds(shows[item.seriesId]!)
@@ -449,6 +451,7 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).continueWatching(resume:false);
     final response = await _getWithEmbyBase(server, '/Shows/NextUp', {
       'UserId': server.userId,
       'Fields': _resumeFields,
@@ -492,6 +495,9 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
+    if (server.kind == ServerKind.plex) {
+      return _Plex(this, server, abortTrigger).collections();
+    }
     final pages = await Future.wait([
       _collectionItems(server, 'Playlist', abortTrigger: abortTrigger),
       _collectionItems(server, 'BoxSet', abortTrigger: abortTrigger),
@@ -515,10 +521,11 @@ class MediaServerRepository {
       'SortOrder': 'Ascending',
       'Limit': '50',
     }, abortTrigger: abortTrigger);
-    return _page(server, response).items;
+    return _catalogPage(server, response).items;
   }
 
   Future<void> setFavorite(Server server, String itemId, bool favorite) async {
+    if (!server.kind.hasFavorites) throw const MediaServerException('该来源未开放收藏');
     var response = await _postWithEmbyBase(
       server,
       server.kind == ServerKind.jellyfin
@@ -543,6 +550,7 @@ class MediaServerRepository {
   /// selected server. Emby expects a POST suffix for the unplayed transition,
   /// while Jellyfin accepts DELETE on the normal played-items route.
   Future<void> setPlayed(Server server, String itemId, bool played) async {
+    if (server.kind == ServerKind.plex) return _Plex(this,server).played(itemId,played);
     var response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(
             server,
@@ -580,6 +588,7 @@ class MediaServerRepository {
   /// Removes only the resumable presentation state. This does not delete the
   /// media, its play history, or its downloaded cache.
   Future<void> hideFromResume(Server server, String itemId) async {
+    if(server.kind==ServerKind.plex) return _Plex(this,server).hide(itemId);
     final response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(
             server,
@@ -613,6 +622,7 @@ class MediaServerRepository {
       if (sortBy == 'SortName') items.sort((a, b) => a.name.compareTo(b.name));
       return items;
     }
+    if (!server.kind.hasFavorites) return const [];
     final response = await _getUserItems(server, {
       'Recursive': 'true',
       'IncludeItemTypes': includeItemTypes,
@@ -622,10 +632,11 @@ class MediaServerRepository {
       'SortOrder': descending ? 'Descending' : 'Ascending',
       'Limit': '100',
     }, abortTrigger: abortTrigger);
-    return _page(server, response).items;
+    return _catalogPage(server, response).items;
   }
 
   Future<List<MediaItem>> calendarFavoriteSeries(Server server) async {
+    if (!server.kind.hasFavorites) return const [];
     const pageSize = 100;
     final items = <MediaItem>[];
     final seen = <String>{};
@@ -641,7 +652,7 @@ class MediaServerRepository {
         'StartIndex': '$startIndex',
         'Limit': '$pageSize',
       });
-      final page = _page(server, response);
+      final page = _catalogPage(server, response);
       final added = page.items.where((item) => seen.add(item.id)).toList();
       items.addAll(added);
       startIndex += page.items.length;
@@ -683,7 +694,7 @@ class MediaServerRepository {
       'StartIndex': '$startIndex',
       'Limit': '$limit',
     }, abortTrigger: abortTrigger);
-    return _page(server, response);
+    return _catalogPage(server, response);
   }
 
   Future<List<MediaItem>> _jellyfinResumeItems(
@@ -736,7 +747,7 @@ class MediaServerRepository {
       'Fields': _resumeFields,
       'Limit': '50',
     }, abortTrigger: abortTrigger);
-    final page = _page(server, response);
+    final page = _catalogPage(server, response);
     if (page.total > page.items.length) return const [];
     return page.items.where((item) => item.providerIds.entries.any((pair) =>
         pair.key.toLowerCase() == provider.key && pair.value == provider.value)).toList();
@@ -756,7 +767,7 @@ class MediaServerRepository {
       'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,MediaSources,MediaStreams,ProviderIds',
       'Limit': '50',
     }, abortTrigger: abortTrigger);
-    return _page(server, response).items;
+    return _catalogPage(server, response).items;
   }
 
   /// Finds the same playable item on every authenticated server. Results are
@@ -939,23 +950,11 @@ class MediaServerRepository {
       final series = candidates.single;
       if (compareIds(reference.seriesProviderIds, series.item.providerIds) == IdentityAgreement.conflict) continue;
 
-      final episodeResponse = await _getWithEmbyBase(
-        server,
-        '/Shows/${series.item.id}/Episodes',
-        {
-          'UserId': server.userId,
-          'Fields': 'PrimaryImageAspectRatio,ProductionYear,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,MediaSources,ProviderIds,DateCreated',
-          'EnableUserData': 'true',
-          if (requireSeriesTmdbMatch)
-            'Season': '$season',
-          'IsMissing': 'false',
-          'Limit': '500',
-        },
-        abortTrigger: abortTrigger,
-      );
+      final episodeResponse = await _catalog(server,abortTrigger).episodes(series.item.id,
+        season:requireSeriesTmdbMatch ? '$season':null);
       final episodeCount =
           series.item.recursiveItemCount ??
-          (_decode(episodeResponse)['TotalRecordCount'] as num?)?.toInt();
+          (episodeResponse['TotalRecordCount'] as num?)?.toInt();
       final matches = <OtherPlaybackSource>[];
       for (final json in _itemJsonValues(episodeResponse)) {
         final item = _mediaItem(server, json);
@@ -983,8 +982,8 @@ class MediaServerRepository {
     return const [];
   }
 
-  List<Map<String, dynamic>> _itemJsonValues(http.Response response) {
-    final values = _decode(response)['Items'];
+  List<Map<String, dynamic>> _itemJsonValues(_Row response) {
+    final values = response['Items'];
     if (values is! List) return const [];
     return values
         .whereType<Map>()

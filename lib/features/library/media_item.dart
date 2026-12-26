@@ -137,20 +137,23 @@ class MediaItem {
       (numbering.end == null || numbering.end == indexNumber) && !(numbering.special && parentIndexNumber != 0);
 
   bool get isMusicLibrary => collectionType == 'music';
+  MediaItem withServerProgress(MediaItem metadata) =>
+      _copyProgress(metadata.resumeTicks, metadata.lastPlayedAt ?? lastPlayedAt, false, seriesProviderIds, metadata: metadata);
+
   MediaItem withActivityProgress(int ticks, DateTime? pausedAt) =>
       _copyProgress(ticks, pausedAt, true, seriesProviderIds);
 
   MediaItem withSeriesIds(Map<String,String> ids) =>
       _copyProgress(resumeTicks, lastPlayedAt, externalProgress, ids);
 
-  MediaItem _copyProgress(int? ticks, DateTime? pausedAt, bool external, Map<String, String> ids) => MediaItem(
+  MediaItem _copyProgress(int? ticks, DateTime? pausedAt, bool external, Map<String, String> ids, {MediaItem? metadata}) => MediaItem(
     id: id, name: name, type: type, isFolder: isFolder, year: year,
-    premiereDate: premiereDate, overview: overview, runtimeTicks: runtimeTicks,
+    premiereDate: premiereDate, overview: overview, runtimeTicks: runtimeTicks ?? metadata?.runtimeTicks,
     resumeTicks: ticks, externalProgress: external, lastPlayedAt: pausedAt,
     isPlayed: external ? false : isPlayed, isVirtual: isVirtual, isMissing: isMissing,
-    seriesName: seriesName, seriesId: seriesId, seasonId: seasonId,
-    indexNumber: indexNumber, indexNumberEnd: indexNumberEnd,
-    parentIndexNumber: parentIndexNumber, isFavorite: isFavorite,
+    seriesName: seriesName ?? metadata?.seriesName, seriesId: seriesId ?? metadata?.seriesId, seasonId: seasonId ?? metadata?.seasonId,
+    indexNumber: indexNumber ?? metadata?.indexNumber, indexNumberEnd: indexNumberEnd,
+    parentIndexNumber: parentIndexNumber ?? metadata?.parentIndexNumber, isFavorite: isFavorite,
     canDownload: canDownload, primaryImageTag: primaryImageTag,
     seriesPrimaryImageTag: seriesPrimaryImageTag, backdropImageTag: backdropImageTag,
     parentBackdropItemId: parentBackdropItemId, parentBackdropImageTag: parentBackdropImageTag,

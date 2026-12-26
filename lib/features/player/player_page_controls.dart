@@ -126,6 +126,7 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onRemoveDanmakuTrack,
     required this.onShowShortcuts,
     required this.onShowSleepTimer,
+    required this.onWatchTogether,
     required this.hasQueue,
     required this.onPlayPause,
     required this.onSeekStart,
@@ -316,6 +317,7 @@ class _PlayerControlLayer extends StatelessWidget {
   final Future<void> Function(String) onRemoveDanmakuTrack;
   final Future<void> Function() onShowShortcuts;
   final Future<void> Function() onShowSleepTimer;
+  final Future<void> Function()? onWatchTogether;
   final bool hasQueue;
   final VoidCallback onPlayPause;
   final VoidCallback onSeekStart;
@@ -404,7 +406,8 @@ class _PlayerControlLayer extends StatelessWidget {
         ignoring: !visible,
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
+          duration: CoveMotion.duration(context, standard: CoveMotion.release, reduced: Duration.zero),
+          curve: CoveMotion.feedbackCurve,
           // Keep Tab traversal inside visible player actions in a stable order;
           // hidden controls are already excluded by the outer Focus boundary.
           child: Focus(
@@ -426,8 +429,7 @@ class _PlayerControlLayer extends StatelessWidget {
                       tabletTouch || (touchLayout && constraints.maxWidth >= 520 &&
                       constraints.maxWidth > constraints.maxHeight);
                   final cupertinoTouch = _isCupertinoAndroidPlayer(context);
-                  final cupertinoReferenceTouch =
-                      referenceTouch && cupertinoTouch;
+                  final cupertinoReferenceTouch = touchLayout && cupertinoTouch;
                   final item = currentItem;
                   final technicalSummary = _technicalSummaryText(text);
                   final roomy = constraints.maxWidth >= 1240;
@@ -699,7 +701,7 @@ class _PlayerControlLayer extends StatelessWidget {
                           child: Center(
                             child: _PlayerOverlayIconButton(
                               tooltip: text.text('锁定触控'),
-                              icon: Icons.lock_open_rounded,
+                              glyph: const CovePlayerIcon(CovePlayerGlyph.unlocked),
                               onPressed: onToggleControlsLock,
                             ),
                           ),
@@ -738,8 +740,7 @@ class _PlayerControlLayer extends StatelessWidget {
                           child: Center(
                             child: _PlayerOverlayIconButton(
                               tooltip: text.text('画面比例'),
-                              icon: Icons.aspect_ratio_outlined,
-                              surface: true,
+                              glyph: const CovePlayerIcon(CovePlayerGlyph.aspect),
                               onPressed: () => _showTouchAspectOverlay(context),
                             ),
                           ),
@@ -809,8 +810,7 @@ class _PlayerControlLayer extends StatelessWidget {
                                               ),
                                             ),
                                     ),
-                                    if ((isWindowsDesktop || isLocalPlayback) &&
-                                        seekThumbnailPositionMs != null)
+                                    if (seekThumbnailPositionMs != null)
                                       Container(
                                         margin: const EdgeInsets.only(bottom: 6),
                                         padding: const EdgeInsets.symmetric(
@@ -920,14 +920,19 @@ class _PlayerControlLayer extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    _buildTransportControls(
-                                      context,
-                                      includeEpisodeNavigation:
-                                          showTouchSideRails || referenceTouch,
-                                      referenceTouch: referenceTouch,
-                                      cupertinoReferenceTouch:
-                                          cupertinoReferenceTouch,
-                                    ),
+                                    if (cupertinoTouch)
+                                      Flexible(
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: _buildTransportControls(context),
+                                        ),
+                                      )
+                                    else
+                                      _buildTransportControls(
+                                        context,
+                                        includeEpisodeNavigation: showTouchSideRails || referenceTouch,
+                                        referenceTouch: referenceTouch,
+                                      ),
                                     if (!cupertinoTouch) const Spacer(),
                                     if (cupertinoTouch)
                                       Expanded(
@@ -1145,28 +1150,19 @@ class _PlayerControlLayer extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(
+              flex: 3,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasPrevious)
-                      _PlayerOverlayIconButton(
-                        tooltip: context.l10n.text('上一集'),
-                        icon: Icons.skip_previous_rounded,
-                        onPressed: () => unawaited(onPrevious()),
-                      ),
-                    _buildTransportControls(
-                      context,
-                      includeEpisodeNavigation: false,
-                      referenceTouch: true,
-                      cupertinoReferenceTouch: true,
-                    ),
-                  ],
+                child: _buildTransportControls(
+                  context,
+                  includeEpisodeNavigation: true,
+                  referenceTouch: true,
+                  cupertinoReferenceTouch: true,
                 ),
               ),
             ),
             Flexible(
+              flex: 4,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: _cupertinoTools(preferences.playerUiPreferences.bottomTools)),
@@ -1186,52 +1182,82 @@ class _PlayerControlLayer extends StatelessWidget {
           PlayerTool.pip => supportsPip,
           PlayerTool.rotate => supportsOrientationLock,
           PlayerTool.next => hasNext,
+          PlayerTool.audio => audioTracks.isNotEmpty,
           PlayerTool.queue => hasQueue,
           PlayerTool.engine => supportsEngineSwitch,
           PlayerTool.sources => mediaSources.length > 1,
           _ => true,
-        }) Builder(builder: (anchor) {
-          final label = anchor.l10n.text(tool.label);
-          final VoidCallback action = switch (tool) {
-            PlayerTool.pip => onPip,
-            PlayerTool.rotate => () => onOrientationAction(
-              CoveCupertinoLayout.isAndroidPad(anchor) && MediaQuery.orientationOf(anchor) == Orientation.portrait
-                  ? PlayerScreenOrientation.landscape : PlayerScreenOrientation.portrait),
-            PlayerTool.next => onNext,
-            PlayerTool.queue => onShowQueue,
-            PlayerTool.speed => () => _showTouchSpeedMenu(anchor),
-            PlayerTool.danmaku => () => _showTouchDanmakuMenu(anchor),
-            PlayerTool.engine => () => onTogglePlaybackEngine(anchor),
-            PlayerTool.sources => () => _showTouchMediaSources(anchor),
-            PlayerTool.info => () => onShowPlaybackInformation(anchor),
-            PlayerTool.timer => onShowSleepTimer,
-            PlayerTool.skip => () => _showTouchSkipMenu(anchor),
-            PlayerTool.tracks => () => _showTrackPicker(
-              anchor,
-              icon: CupertinoIcons.captions_bubble,
-              title: label,
-              currentTracks: currentSubtitleTracks,
-              allowNone: true,
-              onSelect: onSelectSubtitle,
-              includeSubtitleActions: true,
-              includeAudio: true,
-            ),
-          };
-          final speedTool = tool == PlayerTool.speed;
-          return _PlayerOverlayIconButton(
-            tooltip: label,
-            icon: labels || speedTool ? null : playerToolIcon(tool),
-            label: speedTool ? _speedLabel(speed) : null,
-            glyph: labels && !speedTool ? FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
-            ) : null,
-            selected: tool == PlayerTool.danmaku && danmakuVisible ||
-                tool == PlayerTool.tracks && subtitleTracks.any((track) => track.selected),
-            onPressed: action,
-          );
-        }),
+        })
+          Builder(
+            builder: (anchor) {
+              final label = anchor.l10n.text(tool.label);
+              final VoidCallback action = switch (tool) {
+                PlayerTool.pip => onPip,
+                PlayerTool.rotate => () => onOrientationAction(
+                  MediaQuery.orientationOf(anchor) == Orientation.portrait
+                      ? PlayerScreenOrientation.landscape
+                      : PlayerScreenOrientation.portrait,
+                ),
+                PlayerTool.next => onNext,
+                PlayerTool.queue => onShowQueue,
+                PlayerTool.speed => () => _showTouchSpeedMenu(anchor),
+                PlayerTool.danmaku => () => _showTouchDanmakuMenu(anchor),
+                PlayerTool.engine => () => onTogglePlaybackEngine(anchor),
+                PlayerTool.sources => () => _showTouchMediaSources(anchor),
+                PlayerTool.info => () => onShowPlaybackInformation(anchor),
+                PlayerTool.timer => onShowSleepTimer,
+                PlayerTool.skip => () => _showTouchSkipMenu(anchor),
+                PlayerTool.audio => () => _showTrackPicker(
+                  anchor,
+                  icon: CupertinoIcons.speaker_2,
+                  title: label,
+                  currentTracks: currentAudioTracks,
+                  allowNone: false,
+                  onSelect: onSelectAudio,
+                ),
+                PlayerTool.tracks => () => _showTrackPicker(
+                  anchor,
+                  icon: CupertinoIcons.captions_bubble,
+                  title: label,
+                  currentTracks: currentSubtitleTracks,
+                  allowNone: true,
+                  onSelect: onSelectSubtitle,
+                  includeSubtitleActions: true,
+                  includeAudio: false,
+                ),
+              };
+              final speedTool = tool == PlayerTool.speed;
+              final selected =
+                  tool == PlayerTool.tracks &&
+                  subtitleTracks.any((track) => track.selected);
+              return _PlayerOverlayIconButton(
+                tooltip: label,
+                label: labels && !speedTool ? label : null,
+                labelFontSize: 13,
+                glyph: playerToolIcon(
+                  tool,
+                  speed: speed,
+                  danmakuVisible: danmakuVisible,
+                ),
+                selected: selected,
+                onPressed: action,
+              );
+            },
+          ),
     ];
+  }
+
+  Widget _playingBadges(BuildContext context) {
+    final source = mediaSources
+        .where((entry) => entry.id == selectedMediaSourceId)
+        .firstOrNull ?? (mediaSources.length == 1 ? mediaSources.single : null);
+    return MediaBadgeStrip(
+      source: source,
+      snapshot: inspectorSnapshot,
+      fallback: _technicalSummaryLabel(_technicalSummaryText(context.l10n)),
+      onDark: true,
+      height: 17,
+    );
   }
 
   Widget _buildTouchTopBar(
@@ -1268,7 +1294,7 @@ class _PlayerControlLayer extends StatelessWidget {
         ? 40.0
         : 44.0;
     return SizedBox(
-      height: showSourceBelowTitle
+      height: showSourceBelowTitle || preferences.playerUiPreferences.playerBadges
           ? null
           : showSystemStatus
           ? statusHeight + actionHeight
@@ -1423,6 +1449,11 @@ class _PlayerControlLayer extends StatelessWidget {
               ],
             ),
           ),
+          if (preferences.playerUiPreferences.playerBadges)
+            Padding(
+              padding: const EdgeInsets.only(left: 48, right: 48),
+              child: Align(alignment: Alignment.centerLeft, child: _playingBadges(context)),
+            ),
           if (showSourceBelowTitle)
             Padding(
               padding: const EdgeInsets.only(left: 48, top: 3),
@@ -1446,7 +1477,7 @@ class _PlayerControlLayer extends StatelessWidget {
     final now = DateTime.now();
     final tools = _cupertinoTools(playerUi.topTools);
     final pad = CoveCupertinoLayout.isAndroidPad(context);
-    final toolsWidth = (tools.length * (pad ? 44.0 : 40.0)).clamp(0.0, MediaQuery.sizeOf(context).width * .42).toDouble();
+    final toolsWidth = math.min(tools.length * 44.0, MediaQuery.sizeOf(context).width * .42);
     final actions = <Widget>[
       SizedBox(width: toolsWidth, child: SingleChildScrollView(
         scrollDirection: Axis.horizontal, child: Row(children: tools),
@@ -1454,7 +1485,7 @@ class _PlayerControlLayer extends StatelessWidget {
       Builder(
         builder: (anchorContext) => _PlayerOverlayIconButton(
           tooltip: text.text('播放设置'),
-          icon: CupertinoIcons.ellipsis,
+          glyph: const CovePlayerIcon(CovePlayerGlyph.more),
           onPressed: () => unawaited(
             _showTouchPlaybackMenu(anchorContext, includeMediaActions: true),
           ),
@@ -1465,7 +1496,7 @@ class _PlayerControlLayer extends StatelessWidget {
       ),
     ];
     return SizedBox(
-      height: pad ? 94 : 76,
+      height: (pad ? 94.0 : 76.0) + (playerUi.playerBadges ? 21 : 0),
       child: Stack(
         children: [
           Positioned(
@@ -1476,7 +1507,7 @@ class _PlayerControlLayer extends StatelessWidget {
               children: [
                 _PlayerOverlayIconButton(
                   tooltip: text.text('后台播放'),
-                  icon: CupertinoIcons.chevron_down,
+                  glyph: const CovePlayerIcon(CovePlayerGlyph.back),
                   onPressed: onBack,
                 ),
                 const SizedBox(width: 4),
@@ -1535,20 +1566,30 @@ class _PlayerControlLayer extends StatelessWidget {
             right: 0,
             child: Row(mainAxisSize: MainAxisSize.min, children: actions),
           ),
-          if (!isLocalPlayback && server.displayName.trim().isNotEmpty)
-            Positioned(
-              left: 48,
-              right: toolsWidth + 44,
-              top: pad ? 68 : 52,
-              child: pad ? _PlayerSourceBadge(server: server, compact: true) : Text(
-                server.displayName.trim(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.caption1.of(context).copyWith(
-                  color: Colors.white70,
-                ),
-              ),
+          Positioned(
+            left: 48,
+            right: toolsWidth + 44,
+            top: pad ? 68 : 52,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                if (playerUi.playerBadges) _playingBadges(context),
+                if (!isLocalPlayback && server.displayName.trim().isNotEmpty)
+                  pad
+                      ? _PlayerSourceBadge(server: server, compact: true)
+                      : Text(
+                          server.displayName.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: CoveTextStyle.caption1.of(context).copyWith(
+                            color: Colors.white70,
+                          ),
+                        ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -1664,6 +1705,9 @@ class _PlayerControlLayer extends StatelessWidget {
     final playPause = _PlayerOverlayIconButton(
       tooltip: playing ? text.text('暂停') : text.text('播放'),
       icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+      glyph: cupertinoReferenceTouch
+          ? CovePlayerIcon(playing ? CovePlayerGlyph.pause : CovePlayerGlyph.play)
+          : null,
       prominent: true,
       onPressed: onPlayPause,
     );
@@ -1676,6 +1720,7 @@ class _PlayerControlLayer extends StatelessWidget {
           _PlayerOverlayIconButton(
             tooltip: text.text('上一集'),
             icon: Icons.skip_previous_rounded,
+            glyph: cupertinoReferenceTouch ? const CovePlayerIcon(CovePlayerGlyph.previous) : null,
             onPressed: () => unawaited(onPrevious()),
           ),
         if (playFirst && playerUi.showCenterPlayButton) playPause,
@@ -1690,7 +1735,7 @@ class _PlayerControlLayer extends StatelessWidget {
             }),
             icon: cupertinoReferenceTouch ? null : isWindowsDesktop ? Icons.fast_rewind_rounded : Icons.replay_rounded,
             glyph: cupertinoReferenceTouch
-                ? const _PlayerSeekGlyph(backward: true)
+                ? const CovePlayerIcon(CovePlayerGlyph.rewind)
                 : null,
             onPressed: onRewind,
           ),
@@ -1712,7 +1757,7 @@ class _PlayerControlLayer extends StatelessWidget {
             }),
             icon: cupertinoReferenceTouch ? null : isWindowsDesktop ? Icons.fast_forward_rounded : Icons.forward_rounded,
             glyph: cupertinoReferenceTouch
-                ? const _PlayerSeekGlyph(backward: false)
+                ? const CovePlayerIcon(CovePlayerGlyph.forward)
                 : null,
             onPressed: onForward,
           ),
@@ -1720,6 +1765,7 @@ class _PlayerControlLayer extends StatelessWidget {
           _PlayerOverlayIconButton(
             tooltip: text.text('下一集'),
             icon: Icons.skip_next_rounded,
+            glyph: cupertinoReferenceTouch ? const CovePlayerIcon(CovePlayerGlyph.next) : null,
             onPressed: () => unawaited(onNext()),
           ),
         if (isWindowsDesktop && includeEpisodeNavigation && hasPrevious && !hasNext)

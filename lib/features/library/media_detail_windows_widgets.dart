@@ -740,14 +740,12 @@ class _WindowsDetailPosterCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(11),
-        child: CachedNetworkImage(
+        child: CovePosterImage(
                 imageUrl: image.uri.toString(),
                 httpHeaders: image.headers,
                 cacheKey: image.cacheKey,
                 cacheManager: CoveImageCacheManager.instance,
                 fit: BoxFit.cover,
-                fadeInDuration: const Duration(milliseconds: 220),
-                fadeInCurve: Curves.easeOut,
                 placeholder: (_, _) => ColoredBox(
                   color: fluentTheme.resources.cardBackgroundFillColorSecondary,
                 ),
@@ -831,7 +829,7 @@ class _WindowsDetailLogoOrTitleState extends State<_WindowsDetailLogoOrTitle> {
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 74, maxWidth: 380),
-          child: CachedNetworkImage(
+          child: CovePosterImage(
             key: const ValueKey('windows-detail-logo'),
             imageUrl: logo.uri.toString(),
             httpHeaders: logo.headers,
@@ -839,8 +837,6 @@ class _WindowsDetailLogoOrTitleState extends State<_WindowsDetailLogoOrTitle> {
             cacheManager: CoveImageCacheManager.instance,
             fit: BoxFit.contain,
             alignment: Alignment.centerLeft,
-            fadeInDuration: const Duration(milliseconds: 220),
-            fadeInCurve: Curves.easeOut,
             errorWidget: (_, _, _) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && !_logoFailed) {
@@ -1807,7 +1803,7 @@ class _WindowsImmersiveEpisodeCardState
                       AnimatedScale(
                         scale: _hovered ? 1.04 : 1.0,
                         duration: const Duration(milliseconds: 220),
-                        child: CachedNetworkImage(
+                        child: CovePosterImage(
                           imageUrl: image.uri.toString(),
                           httpHeaders: image.headers,
                           cacheKey: image.cacheKey,

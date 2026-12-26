@@ -1,3 +1,4 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 
 import 'color.dart';
@@ -58,7 +59,10 @@ class CoveSurfaceScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _CoveSurfaceLevelScope(level: level, child: child);
+      prism.SurfaceScope(
+        level: prism.SurfaceLevel.values[level.index],
+        child: _CoveSurfaceLevelScope(level: level, child: child),
+      );
 }
 
 class _CoveSurfaceLevelScope extends InheritedWidget {

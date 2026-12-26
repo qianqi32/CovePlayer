@@ -54,46 +54,48 @@ class _PlayerGlassPillButton extends StatelessWidget {
         ? Colors.white
         : Colors.white.withValues(alpha: 0.14);
     final foreground = primary ? const Color(0xFF111113) : Colors.white;
-    return CupertinoButton(
-      minimumSize: const Size(0, 38),
-      padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(999),
-      pressedOpacity: 0.72,
-      onPressed: onPressed,
-      child: Container(
-        constraints: expanded ? const BoxConstraints(minHeight: 42) : null,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(999),
-          border: primary
-              ? null
-              : Border.all(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  width: 0.8,
-                ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: icon == null ? 18 : 14,
-            vertical: 8,
+    return CovePressable(enabled: onPressed != null,
+      child: CupertinoButton(
+        minimumSize: const Size(0, 38),
+        padding: EdgeInsets.zero,
+        borderRadius: BorderRadius.circular(999),
+        pressedOpacity: 0.72,
+        onPressed: onPressed,
+        child: Container(
+          constraints: expanded ? const BoxConstraints(minHeight: 42) : null,
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(999),
+            border: primary
+                ? null
+                : Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    width: 0.8,
+                  ),
           ),
-          child: Row(
-            mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 17, color: foreground),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 13.5,
-                  fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: icon == null ? 18 : 14,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 17, color: foreground),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 13.5,
+                    fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -113,39 +115,29 @@ class _UnlockControlsButton extends StatelessWidget {
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
       duration: const Duration(milliseconds: 180),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final padding = MediaQuery.paddingOf(context);
-          final safeWidth = constraints.maxWidth - padding.horizontal;
-          final safeHeight = constraints.maxHeight - padding.vertical;
-          final appleLandscape =
-              _isCupertinoAndroidPlayer(context) &&
-              safeWidth >= 520 &&
-              safeWidth > safeHeight;
-          if (appleLandscape) {
-            return SafeArea(
+      child: _isCupertinoAndroidPlayer(context)
+          ? SafeArea(
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
+                  padding: EdgeInsets.only(
+                    left: CoveCupertinoLayout.isAndroidPad(context) ? 28 : 12,
+                  ),
                   child: _PlayerOverlayIconButton(
                     tooltip: context.l10n.text('解锁控制'),
-                    icon: Icons.lock_outline_rounded,
+                    glyph: const CovePlayerIcon(CovePlayerGlyph.locked),
                     onPressed: onUnlock,
                   ),
                 ),
               ),
-            );
-          }
-          return Center(
-            child: _PlayerGlassPillButton(
-              icon: Icons.lock_open_rounded,
-              label: context.l10n.text('解锁控制'),
-              onPressed: onUnlock,
+            )
+          : Center(
+              child: _PlayerGlassPillButton(
+                icon: Icons.lock_open_rounded,
+                label: context.l10n.text('解锁控制'),
+                onPressed: onUnlock,
+              ),
             ),
-          );
-        },
-      ),
     ),
   );
 }
@@ -896,7 +888,7 @@ class _PlayerEpisodeStripState extends State<_PlayerEpisodeStrip> {
                                                       item,
                                                       index,
                                                     )
-                                                  : CachedNetworkImage(
+                                                  : CovePosterImage(
                                                       imageUrl: image.uri
                                                           .toString(),
                                                       httpHeaders:

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../core/storage/app_data_directory.dart';
+import '../../core/storage/media_database.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_image_request.dart';
@@ -39,15 +40,13 @@ class OfflineDownloadManifestStore {
   }
 
   Future<void> put(OfflineDownloadManifestEntry entry) => _serialize(() async {
-    final entries = await _readEntries();
-    entries[entry.downloadId] = entry;
-    await _writeEntries(entries);
+    final db = await _database();
+    await db.put(_fileName, entry.downloadId, entry.toJson());
   });
 
   Future<void> remove(String downloadId) => _serialize(() async {
-    final entries = await _readEntries();
-    if (entries.remove(downloadId) == null) return;
-    await _writeEntries(entries);
+    final db = await _database();
+    await db.remove(_fileName, downloadId);
     for (final role in MediaImageRole.values) {
       final file = await _artFile(downloadId, role);
       if (await file.exists()) await file.delete();
@@ -102,6 +101,20 @@ class OfflineDownloadManifestStore {
   }
 
   Future<Map<String, OfflineDownloadManifestEntry>> _readEntries() async {
+    final rows = await (await _database()).records(_fileName);
+    return rows!.map((id, value) => MapEntry(id, OfflineDownloadManifestEntry.fromJson(value as Map<String, dynamic>)));
+  }
+
+  Future<MediaDatabase> _database() async {
+    final db = await MediaDatabase.open(await _directory);
+    if (!await db.initialized(_fileName)) {
+      final legacy = await _legacyEntries();
+      await db.save(_fileName, legacy.map((id, entry) => MapEntry(id, entry.toJson())), migrate: true);
+    }
+    return db;
+  }
+
+  Future<Map<String, OfflineDownloadManifestEntry>> _legacyEntries() async {
     final file = await _file();
     if (!await file.exists()) return {};
     if (await file.length() > _maximumBytes) {
@@ -131,23 +144,6 @@ class OfflineDownloadManifestStore {
       entries[entry.downloadId] = entry;
     }
     return entries;
-  }
-
-  Future<void> _writeEntries(
-    Map<String, OfflineDownloadManifestEntry> entries,
-  ) async {
-    final file = await _file();
-    await file.parent.create(recursive: true);
-    final payload = jsonEncode({
-      'schemaVersion': _schemaVersion,
-      'entries': entries.values.map((entry) => entry.toJson()).toList(),
-    });
-    if (utf8.encode(payload).length > _maximumBytes) {
-      throw const FormatException('Offline download manifest is too large.');
-    }
-    final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(payload, flush: true);
-    await temporary.rename(file.path);
   }
 
   Future<File> _file() async {

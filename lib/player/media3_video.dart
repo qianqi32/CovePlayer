@@ -60,6 +60,8 @@ class Media3Video extends StatefulWidget {
     required this.videoDecoderPreference,
     required this.audioDecoderPreference,
     required this.mediaSessionEnabled,
+    this.normalizeMovies = false,
+    this.boostDialogue = false,
     required this.exoLibassEnabled,
     required this.streamingCacheSizeBytes,
     required this.clearCacheAfterPlayback,
@@ -151,6 +153,8 @@ class Media3Video extends StatefulWidget {
   final DecoderPreference videoDecoderPreference;
   final DecoderPreference audioDecoderPreference;
   final bool mediaSessionEnabled;
+  final bool normalizeMovies;
+  final bool boostDialogue;
   final bool exoLibassEnabled;
   final int streamingCacheSizeBytes;
   final bool clearCacheAfterPlayback;
@@ -225,6 +229,8 @@ class _Media3VideoState extends State<Media3Video> {
         'videoDecoderPreference': widget.videoDecoderPreference.name,
         'audioDecoderPreference': widget.audioDecoderPreference.name,
         'mediaSessionEnabled': widget.mediaSessionEnabled,
+        'normalizeMovies': widget.normalizeMovies,
+        'boostDialogue': widget.boostDialogue,
         'exoLibassEnabled': widget.exoLibassEnabled,
         'streamingCacheSizeBytes': widget.streamingCacheSizeBytes,
         'clearCacheAfterPlayback': widget.clearCacheAfterPlayback,

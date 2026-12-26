@@ -8,7 +8,7 @@ import '../config/cove_app_config.dart';
 import '../network/cove_http_client.dart';
 import '../storage/cove_secure_storage.dart';
 import '../storage/pending_playback.dart';
-import '../storage/service_credentials.dart';
+import '../storage/playback_records.dart';
 
 class TraktRequestException implements Exception {
   const TraktRequestException(
@@ -324,10 +324,10 @@ class TraktServiceOptions {
 
 class TraktService extends ChangeNotifier {
   TraktService(
-    CoveAppConfig config, {
+    this.config, {
     http.Client? client,
     TraktServiceOptions? serviceOptions,
-  }) : defaults = config, options = serviceOptions ?? TraktServiceOptions.trakt(config),
+  }) : options = serviceOptions ?? TraktServiceOptions.trakt(config),
        _client =
            client ??
            CoveNetworkSecurity.createClient(service: CoveNetworkService.trakt);
@@ -336,9 +336,8 @@ class TraktService extends ChangeNotifier {
   static const traktCallbackScheme = 'coveplayer';
   String get _apiBase => options.apiBase;
   String get _authBase => options.authBase;
-  String get clientId => credentials.active ? credentials.id : options.clientId;
-  String get _clientId => clientId;
-  String get _clientSecret => credentials.active ? credentials.secret : options.clientSecret;
+  String get _clientId => options.clientId;
+  String get _clientSecret => options.clientSecret;
   String get _accountKey => '${options.storagePrefix}_account';
   String get _followsKey => '${options.storagePrefix}_follows';
   String get _syncKey => '${options.storagePrefix}_sync_enabled';
@@ -346,6 +345,7 @@ class TraktService extends ChangeNotifier {
       '${options.storagePrefix}_playback_sync_enabled';
   String get _watchedThresholdKey =>
       '${options.storagePrefix}_watched_threshold_percent';
+  late final _historyQueue = PlaybackRecords(_pendingKey);
   String get _pendingKey => '${options.storagePrefix}_pending_history';
   bool get hasCredentials =>
       _clientId.isNotEmpty &&
@@ -353,24 +353,7 @@ class TraktService extends ChangeNotifier {
   String get displayName => options.displayName;
   bool get isDuckLog => options.storagePrefix == 'ducklog';
 
-  final CoveAppConfig defaults;
-  late final credentials = ServiceCredentials(options.storagePrefix);
-  CoveAppConfig get config => credentials.active
-      ? CoveAppConfig(traktClientId: credentials.id, traktClientSecret: credentials.secret)
-      : defaults;
-
-  Future<void> changeApplication(String id, String secret, bool active) async {
-    await load();
-    if (active && (id.isEmpty || (!isDuckLog && secret.isEmpty))) {
-      throw const FormatException('请完整填写应用凭据');
-    }
-    if (credentials.active != active ||
-        active && (credentials.id != id || credentials.secret != secret)) {
-      await disconnect();
-    }
-    await credentials.save(id, secret, active);
-    notifyListeners();
-  }
+  final CoveAppConfig config;
   final http.Client _client;
   static const _dataCacheDuration = Duration(minutes: 15);
   Future<void>? _loading;
@@ -515,10 +498,7 @@ class TraktService extends ChangeNotifier {
       key: _followsKey,
       value: jsonEncode(value['follows']),
     );
-    await coveSecureStorage.write(
-      key: _pendingKey,
-      value: jsonEncode(value['pending']),
-    );
+    await _historyQueue.saveQueue(value['pending'] as List);
     await coveSecureStorage.write(
       key: _syncKey,
       value: '${value['syncEnabled']}',
@@ -564,12 +544,10 @@ class TraktService extends ChangeNotifier {
   });
 
   Future<void> _restore() async {
-    await credentials.load();
     final values = await Future.wait([
       coveSecureStorage.read(key: _accountKey),
       coveSecureStorage.read(key: _followsKey),
       coveSecureStorage.read(key: _syncKey),
-      coveSecureStorage.read(key: _pendingKey),
       coveSecureStorage.read(key: _watchedThresholdKey),
       coveSecureStorage.read(key: _playbackSyncKey),
     ]);
@@ -583,12 +561,9 @@ class TraktService extends ChangeNotifier {
             (key, value) => MapEntry(int.parse(key), value as String),
           );
     _syncEnabled = values[2] == 'true' && _account != null;
-    _playbackSyncEnabled = values[5] == 'true' && _account != null;
-    _pending = values[3] == null
-        ? []
-        : (jsonDecode(values[3]!) as List<dynamic>)
-              .cast<Map<String, dynamic>>();
-    final watchedThreshold = int.tryParse(values[4] ?? '');
+    _playbackSyncEnabled = values[4] == 'true' && _account != null;
+    _pending = (await _historyQueue.readQueue()).cast<Map<String, dynamic>>();
+    final watchedThreshold = int.tryParse(values[3] ?? '');
     _watchedThresholdPercent =
         watchedThreshold != null &&
             watchedThreshold >= 50 &&
@@ -770,7 +745,7 @@ class TraktService extends ChangeNotifier {
       coveSecureStorage.delete(key: _accountKey),
       coveSecureStorage.delete(key: _syncKey),
       coveSecureStorage.delete(key: _playbackSyncKey),
-      coveSecureStorage.delete(key: _pendingKey),
+      _historyQueue.clear(),
       _paused.clear(),
     ]);
     _accountRevision++;
@@ -937,6 +912,15 @@ class TraktService extends ChangeNotifier {
     });
     _check(response);
     await _saveAccount(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<String?> accountName() async {
+    await load();
+    if (!connected) return null;
+    final response = await _authorizedRequest(Uri.parse('$_apiBase/users/settings'));
+    _check(response);
+    final user = jsonDecode(utf8.decode(response.bodyBytes))['user'];
+    return user?['username'] ?? user?['name'];
   }
 
   Future<List<TraktEpisode>> calendar(
@@ -1588,10 +1572,7 @@ class TraktService extends ChangeNotifier {
   }
 
   Future<void> _persistPending() async {
-    await coveSecureStorage.write(
-      key: _pendingKey,
-      value: jsonEncode(_pending),
-    );
+    await _historyQueue.saveQueue(_pending);
     notifyListeners();
   }
 

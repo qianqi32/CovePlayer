@@ -247,7 +247,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   ).commands) {
     await _applyOptionalCommand(nativePlayer, command);
   }
-  final requestedHwdec = dolbyVisionFixEnabled &&
+  final requestedHwdec = !Platform.isAndroid && dolbyVisionFixEnabled &&
           decoderPreference != DecoderPreference.hardwareCopy
       ? 'no'
       : switch (decoderPreference) {
@@ -772,7 +772,7 @@ Future<File> _materializeShader(Anime4kShaderAsset asset) async {
   await directory.create(recursive: true);
   final file = File(
     '${directory.path}${Platform.pathSeparator}'
-    '${asset.sha256.substring(0, 12)}-${asset.fileName}',
+    '${asset.sha256?.substring(0, 12) ?? 'cinema-v1'}-${asset.fileName}',
   );
   final bytes = await rootBundle.load(asset.assetPath);
   if (!await file.exists() || await file.length() != bytes.lengthInBytes) {

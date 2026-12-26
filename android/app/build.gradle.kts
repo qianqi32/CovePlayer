@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -7,10 +8,55 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// 保留 MediaKit 的 Flutter/JNI 适配层，使用带 DV 路由和 gpu-next 的 Android 构建。
+val mpvRevision = "046978adf55a"
+val mpvSizes = mapOf("arm64-v8a" to 34462053L, "armeabi-v7a" to 38122227L,
+    "x86" to 31596070L, "x86_64" to 35257785L)
+val mpvArchives = layout.buildDirectory.dir("cove-mpv/$mpvRevision")
+val mpvJni = layout.buildDirectory.dir("generated/mpv/$mpvRevision")
+val offlineBuild = gradle.startParameter.isOffline
+val prepareCoveMpv by tasks.registering {
+    inputs.property("revision", mpvRevision)
+    inputs.property("sizes", mpvSizes)
+    outputs.dir(mpvJni)
+    doLast {
+        for ((abi, size) in mpvSizes) {
+            val name = "libmpv-android-$mpvRevision-$abi.tar.gz"
+            val archive = mpvArchives.get().file(name).asFile
+            if (archive.length() != size) {
+                check(!offlineBuild) { "离线构建缺少 $name" }
+                archive.parentFile.mkdirs()
+                val temp = File(archive.parentFile, "$name.part")
+                val url = URI("https://github.com/edde746/mpv-build/releases/download/binaries-android/$name")
+                url.toURL().openStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+                check(temp.length() == size) { "下载不完整 $name" }
+                temp.copyTo(archive, overwrite = true)
+                temp.delete()
+            }
+            val target = mpvJni.get().dir(abi).asFile.apply { mkdirs() }
+            providers.exec {
+                commandLine("tar", "-xzf", archive.absolutePath, "-C", target.absolutePath, "--strip-components=1", "lib")
+            }.result.get().assertNormalExitValue()
+            check(File(target, "libmpv.so").isFile) { "缺少 $abi/libmpv.so" }
+        }
+    }
+}
+
 android {
+    sourceSets.getByName("main").jniLibs.srcDir(mpvJni.get().asFile)
+    // 直发 APK 压缩原生库，安装时由 Android 解压。
+    packaging.jniLibs.useLegacyPackaging = true
+    packaging.jniLibs.pickFirsts.addAll(listOf("lib/*/libmpv.so", "lib/*/libc++_shared.so"))
     namespace = "com.coveplayer.app"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -49,6 +95,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles("proguard-rules.pro")
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("coveRelease")
             } else {
@@ -63,6 +110,8 @@ kotlin {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
+
+tasks.named("preBuild").configure { dependsOn(prepareCoveMpv) }
 
 val libassAndroidArchive by configurations.creating {
     isCanBeConsumed = false

@@ -1170,6 +1170,7 @@ class NativePlayer extends PlatformPlayer {
     String property,
     String value, {
     bool waitForInitialization = true,
+    bool throwOnError = false,
   }) async {
     if (disposed) {
       throw AssertionError('[Player] has been disposed');
@@ -1180,11 +1181,16 @@ class NativePlayer extends PlatformPlayer {
       await waitForVideoControllerInitializationIfAttached;
     }
 
+    // Surface 重建时沿用当前视频的输出模式，销毁时仍允许 vo=null。
+    if (property == 'vo' && value == 'gpu' && useAndroidGpuNext) {
+      value = 'gpu-next';
+    }
     final name = property.toNativeUtf8();
     final data = value.toNativeUtf8();
-    mpv.mpv_set_property_string(ctx, name.cast(), data.cast());
+    final result = mpv.mpv_set_property_string(ctx, name.cast(), data.cast());
     calloc.free(name);
     calloc.free(data);
+    if (throwOnError && result < 0) throw StateError('mpv option $property: $result');
   }
 
   /// Retrieves the value of a property from the internal libmpv instance of this [Player].
@@ -2056,6 +2062,15 @@ class NativePlayer extends PlatformPlayer {
     }
     if (event.ref.event_id == generated.mpv_event_id.MPV_EVENT_HOOK) {
       final prop = event.ref.data.cast<generated.mpv_event_hook>();
+      if (prop.ref.name.cast<Utf8>().toDartString() == 'on_preloaded') {
+        final hookId = prop.ref.id;
+        try {
+          await onPreloaded?.call();
+        } finally {
+          mpv.mpv_hook_continue(ctx, hookId);
+        }
+        return;
+      }
       if (prop.ref.name.cast<Utf8>().toDartString() == 'on_load') {
         // --------------------------------------------------
         for (final hook in onLoadHooks) {
@@ -2403,6 +2418,11 @@ class NativePlayer extends PlatformPlayer {
       final unload = 'on_unload'.toNativeUtf8();
       mpv.mpv_hook_add(ctx, 0, load.cast(), 0);
       mpv.mpv_hook_add(ctx, 0, unload.cast(), 0);
+      if (Platform.isAndroid) {
+        final preloaded = 'on_preloaded'.toNativeUtf8();
+        mpv.mpv_hook_add(ctx, 0, preloaded.cast(), 0);
+        calloc.free(preloaded);
+      }
       calloc.free(load);
       calloc.free(unload);
 
@@ -2579,6 +2599,8 @@ class NativePlayer extends PlatformPlayer {
 
   /// The methods which must execute synchronously before playback of a source can begin.
   final List<Future<void> Function()> onLoadHooks = [];
+  bool useAndroidGpuNext = false;
+  Future<void> Function()? onPreloaded;
 
   /// The methods which must execute synchronously before playback of a source can end.
   final List<Future<void> Function()> onUnloadHooks = [];

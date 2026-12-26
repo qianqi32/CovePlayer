@@ -139,13 +139,16 @@ class DanmuApiEndpoint {
       '/api/v2/search/anime',
       '/api/v2/search/episodes',
       '/api/v2/match',
+      '/api/v2/version',
+      '/api/v2/taskcomment',
+      '/api/v2/extcomment',
       '/api/v2/comment',
       '/api/v2/bangumi',
       '/api/v2',
     ];
     for (final suffix in knownApiSuffixes) {
       final suffixIndex = lowerCasePath.lastIndexOf(suffix);
-      if (suffixIndex >= 0) {
+      if (suffixIndex >= 0 && (lowerCasePath.endsWith(suffix) || lowerCasePath.startsWith('$suffix/',suffixIndex))) {
         return path.substring(0, suffixIndex);
       }
     }

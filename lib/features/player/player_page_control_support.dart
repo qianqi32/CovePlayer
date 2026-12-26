@@ -133,7 +133,7 @@ class _PlayerTouchProgramIdentity extends StatelessWidget {
                     : 44,
                 child: logo == null
                     ? Align(alignment: Alignment.centerLeft, child: fallback())
-                    : CachedNetworkImage(
+                    : CovePosterImage(
                         imageUrl: logo.request.uri.toString(),
                         httpHeaders: logo.request.headers,
                         cacheKey: logo.request.cacheKey,
@@ -353,7 +353,7 @@ class _PlayerProgramDetailsButtonState
                                     ),
                                   ),
                                 )
-                              : CachedNetworkImage(
+                              : CovePosterImage(
                                   imageUrl: image.request.uri.toString(),
                                   httpHeaders: image.request.headers,
                                   cacheKey: image.request.cacheKey,
@@ -466,7 +466,7 @@ class _PlayerDeviceStatusStrip extends StatelessWidget {
             const SizedBox(width: 3),
           ],
           Text(
-            _networkSpeedLabel(speed),
+            PlayerDeviceStatus.speedLabel(speed),
             style: _PlayerStatusTextStyle(
               fontSize: appleReference
                   ? 11
@@ -517,14 +517,6 @@ class _PlayerDeviceStatusStrip extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  String _networkSpeedLabel(int value) {
-    if (value >= 1024 * 1024) {
-      return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB/s';
-    }
-    if (value >= 1024) return '${(value / 1024).toStringAsFixed(0)} KB/s';
-    return '$value B/s';
   }
 
   IconData get _networkIcon => switch (status.networkType) {
@@ -611,6 +603,8 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
     final foreground = androidTouch
         ? widget.muted || (appleTouch && widget.onPressed == null)
               ? Colors.white38
+              : appleTouch && widget.selected
+              ? const Color(0xFF9FC5FF)
               : Colors.white
         : widget.prominent
         ? const Color(0xFF181818)
@@ -626,10 +620,8 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
         : Colors.transparent;
     final iconSize = CoveCupertinoLayout.isAndroidPad(context)
         ? (widget.prominent ? 32.0 : 23.0)
-        : appleTouch && referenceStyle
-        ? widget.prominent
-              ? 26.0
-              : 19.0
+        : appleTouch
+        ? (widget.prominent ? 30.0 : 24.0)
         : (windows && widget.prominent)
         ? 28.0
         : referenceStyle
@@ -685,7 +677,9 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
                 child: widget.label == null
                     ? widget.glyph == null
                           ? Icon(
-                              widget.icon,
+                              appleTouch && widget.icon != null
+                                  ? CoveCupertinoIcons.resolve(widget.icon!)
+                                  : widget.icon,
                               color: foreground,
                               size: iconSize,
                             )
@@ -700,12 +694,15 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
                         alignment: Alignment.center,
                         child: Text(
                           widget.label!,
+                          maxLines: appleTouch ? 1 : null,
+                          overflow: appleTouch ? TextOverflow.ellipsis : null,
                           style: TextStyle(
                             color: foreground,
                             fontSize:
                                 widget.labelFontSize ??
                                 (referenceStyle ? 10 : 12),
                             fontWeight: FontWeight.w700,
+                            shadows: appleTouch ? CovePlayerIcon.shadows : null,
                           ),
                         ),
                       ),
@@ -717,7 +714,9 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
     );
     final tooltip = isWindowsDesktop
         ? fluent.Tooltip(message: widget.tooltip, child: button)
-        : Tooltip(message: widget.tooltip, child: button);
+        : Tooltip(message: widget.tooltip, child: appleTouch
+            ? CovePressable(enabled: widget.onPressed != null, child: button)
+            : button);
     return Focus(
       canRequestFocus: widget.onPressed != null,
       onFocusChange: (focused) {
@@ -849,53 +848,6 @@ class _PlayerDanmakuGlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PlayerDanmakuGlyphPainter oldDelegate) =>
       enabled != oldDelegate.enabled || color != oldDelegate.color;
-}
-
-class _PlayerSeekGlyph extends StatelessWidget {
-  const _PlayerSeekGlyph({required this.backward});
-
-  final bool backward;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: const Size.square(20),
-      painter: _PlayerSeekGlyphPainter(backward),
-    ),
-  );
-}
-
-class _PlayerSeekGlyphPainter extends CustomPainter {
-  const _PlayerSeekGlyphPainter(this.backward);
-
-  final bool backward;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 24, size.height / 24);
-    if (backward) {
-      canvas.translate(24, 0);
-      canvas.scale(-1, 1);
-    }
-    final stroke = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final chevrons = Path()
-      ..moveTo(4.5, 5.5)
-      ..lineTo(11, 12)
-      ..lineTo(4.5, 18.5)
-      ..moveTo(12.5, 5.5)
-      ..lineTo(19, 12)
-      ..lineTo(12.5, 18.5);
-    canvas.drawPath(chevrons, stroke);
-  }
-
-  @override
-  bool shouldRepaint(_PlayerSeekGlyphPainter oldDelegate) =>
-      backward != oldDelegate.backward;
 }
 
 class _PlayerOverlayPanel extends StatelessWidget {
@@ -1059,7 +1011,7 @@ Future<T?> _showPlayerPanel<T>(
   required WidgetBuilder builder,
 }) async {
   final appleTouch = _isCupertinoAndroidPlayer(context);
-  final reduceMotion = appleTouch && MediaQuery.disableAnimationsOf(context);
+  final reduceMotion = !CoveMotion.spatial(context);
   final panelScope = _PlayerPanelNavigatorScope.maybeOf(context);
   if (panelScope != null) {
     return await panelScope.navigatorKey.currentState!.push<T>(
@@ -1071,7 +1023,7 @@ Future<T?> _showPlayerPanel<T>(
                 position: Tween<Offset>(
                   begin: const Offset(.12, 0),
                   end: Offset.zero,
-                ).animate(animation),
+                ).chain(CurveTween(curve: CoveMotion.sheetCurve)).animate(animation),
                 child: child,
               ),
         transitionDuration: reduceMotion
@@ -1170,7 +1122,7 @@ Future<T?> _showPlayerPanel<T>(
                   ).animate(
                     CurvedAnimation(
                       parent: animation,
-                      curve: Curves.easeOutCubic,
+                      curve: CoveMotion.sheetCurve,
                     ),
                   ),
               child: child,

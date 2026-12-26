@@ -129,6 +129,17 @@ List<List<ResumeSource>> groupResume(
           ticks != null &&
           ticks > 0 &&
           latest.lastPlayedAt != null &&
+          !group
+              .skip(1)
+              .any(
+                (source) =>
+                    source.item.lastPlayedAt == latest.lastPlayedAt &&
+                    (source.item.resumeTicks != ticks ||
+                        !compatibleRuntime(
+                          source.item.runtimeTicks,
+                          latest.runtimeTicks,
+                        )),
+              ) &&
           incomingWins(target, latest.lastPlayedAt) &&
           compatibleRuntime(latest.runtimeTicks, target.runtimeTicks);
       group.add((
@@ -148,11 +159,23 @@ List<List<ResumeSource>> groupResume(
       (done) =>
           done.item.lastPlayedAt != null &&
           latest.item.lastPlayedAt != null &&
-          !done.item.lastPlayedAt!.isBefore(latest.item.lastPlayedAt!) &&
-          !(done.server.originUrl == latest.server.originUrl &&
-              done.server.userId != latest.server.userId) &&
+          done.item.lastPlayedAt!.isAfter(latest.item.lastPlayedAt!) &&
+          done.item.isPlayed &&
+          (done.item.resumeTicks ?? 0) <= 0 &&
           !ambiguous.contains(latest.item) &&
-          sameMedia(latest.item, done.item),
+          group.every((row) {
+            if (done.server.id == row.server.id) {
+              return done.server.userId == row.server.userId &&
+                  done.item.id == row.item.id;
+            }
+            return !(done.server.originUrl == row.server.originUrl &&
+                    done.server.userId != row.server.userId) &&
+                sameMedia(row.item, done.item) &&
+                compatibleRuntime(
+                  done.item.runtimeTicks,
+                  row.item.runtimeTicks,
+                );
+          }),
     );
   });
   return groups;

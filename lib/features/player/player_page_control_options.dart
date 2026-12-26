@@ -979,11 +979,14 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                   child: Row(
                     children: [
                       if (action.icon != null) ...[
-                        Icon(
-                          action.icon,
-                          color: appleTouch ? Colors.white : Colors.white70,
-                          size: appleTouch ? 20 : 18,
-                        ),
+                        if (appleTouch && action.icon == Icons.photo_camera_outlined)
+                          const CovePlayerIcon(CovePlayerGlyph.camera, color: Colors.white, size: 20)
+                        else
+                          Icon(
+                            action.icon,
+                            color: appleTouch ? Colors.white : Colors.white70,
+                            size: appleTouch ? 20 : 18,
+                          ),
                         const SizedBox(width: 12),
                       ],
                       Expanded(
@@ -1471,13 +1474,19 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
             final localizations = panelContext.l10n;
             final modeName = anime4kPlan?.effectiveMode.name ?? '未知';
             return _PlayerOverlayPanel(
-              title: localizations.text('Anime4K 会话预设'),
+              title: localizations.text('画质增强'),
               subtitle: localizations.format(
                 '当前有效：{mode}；仅修改当前 MPV 会话，不切换视频渲染后端',
                 {'mode': modeName},
               ),
               children: [
-                for (final mode in Anime4kMode.values)
+                for (final mode in {
+                  Anime4kMode.off,
+                  Anime4kMode.adaptiveSharpen,
+                  Anime4kMode.fsr1,
+                  Anime4kMode.balanced,
+                  ...Anime4kMode.values,
+                })
                   _PlayerOverlayPanelAction(
                     label: _anime4kModeLabel(panelContext, mode),
                     selected: anime4kPlan?.effectiveMode == mode,
@@ -1508,9 +1517,12 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
   String _anime4kModeLabel(BuildContext context, Anime4kMode mode) =>
       switch (mode) {
         Anime4kMode.off => context.l10n.text('关闭'),
-        Anime4kMode.adaptiveSharpen => context.l10n.text('自适应锐化'),
+        Anime4kMode.adaptiveSharpen => context.l10n.text('轻度锐化'),
+        Anime4kMode.fsr1 => '通用超分（FSR1）',
+        Anime4kMode.artCnn => 'ArtCNN · 真人影视超分',
+        Anime4kMode.nvScaler => 'NVScaler · 轻量缩放锐化',
         Anime4kMode.fast => context.l10n.text('快速（高光钳制）'),
-        Anime4kMode.balanced => context.l10n.text('均衡'),
+        Anime4kMode.balanced => context.l10n.text('动漫增强（Anime4K 均衡）'),
         Anime4kMode.highQuality => context.l10n.text('高质量'),
         Anime4kMode.modeA => context.l10n.text('Anime4K 模式 A（标准）'),
         Anime4kMode.modeAHq => context.l10n.text('Anime4K 模式 A+A（高画质）'),
@@ -1554,10 +1566,16 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
       _ => text.text('适应'),
     };
     return [
+      if (!supportsAnime4k)
+        const CoveMenuAction(
+          label: '画质增强 · 仅 MPV 支持',
+          icon: Icons.auto_fix_high_outlined,
+          onPressed: null,
+        ),
       if (supportsAnime4k)
         CoveMenuAction(
           label:
-              '${text.text('Anime4K 会话预设')}: ${_anime4kModeLabel(context, anime4kPlan?.effectiveMode ?? Anime4kMode.off)}',
+              '${text.text('画质增强')}: ${_anime4kModeLabel(context, anime4kPlan?.effectiveMode ?? Anime4kMode.off)}',
           icon: Icons.auto_fix_high_outlined,
           selected: anime4kPlan?.isEnabled == true,
           separatorBefore: true,
@@ -1769,6 +1787,9 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           icon: Icons.open_in_new_rounded,
           onPressed: () => unawaited(onContinueInExternalMpv()),
         ),
+      if (onWatchTogether case final open?)
+        CoveMenuAction(label: '一起看', icon: Icons.groups_outlined,
+          onPressed: () => unawaited(open())),
       CoveMenuAction(
         label: text.text('睡眠定时'),
         icon: Icons.timer_outlined,

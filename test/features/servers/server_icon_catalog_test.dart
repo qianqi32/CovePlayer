@@ -74,18 +74,14 @@ void main() {
       );
       final packs = await restored.load();
 
-      expect(packs, hasLength(1));
-      expect(packs.single.name, 'Offline pack');
-      expect(packs.single.icons, hasLength(2));
+      expect(packs, hasLength(10));
+      expect(packs.last.name, 'Offline pack');
+      expect(packs.last.icons, hasLength(2));
       expect(prefetched, [
         'https://example.com/one.png',
         'https://example.com/two.png',
       ]);
-      expect(offline.requests, hasLength(1));
-      expect(
-        offline.requests.single.url.toString(),
-        ServerIconCatalog.builtInSourceUrl,
-      );
+      expect(offline.requests, isEmpty);
       restored.dispose();
     },
   );
@@ -107,26 +103,46 @@ void main() {
 
     expect(refreshed.name, 'Updated');
     expect(
-      (await catalog.load()).single.icons.single.url,
+      (await catalog.load(ensureBuiltIn: false)).single.icons.single.url,
       'https://example.com/updated.png',
     );
   });
 
-  test('loads the authorized Lige Emby pack as a built-in catalog', () async {
-    final catalog = ServerIconCatalog(
-      client: _FakeClient([
-        _packResponse('离歌Emby专用', 'https://example.com/lige.png'),
-      ]),
-      storage: _MemoryCatalogStore(),
-      prefetchIcon: (_) async {},
-    );
-    addTearDown(catalog.dispose);
-
-    final packs = await catalog.load();
-
-    expect(packs.single.sourceUrl, ServerIconCatalog.builtInSourceUrl);
-    expect(ServerIconCatalog.isBuiltIn(packs.single), isTrue);
-  });
+  test(
+    'built-ins are lazy, retry transient failures and retain snapshots',
+    () async {
+      final client = _FakeClient([
+        http.Response('', 503),
+        http.Response('', 429),
+        _packResponse('Lige', 'https://example.com/lige.png'),
+        http.Response('', 404),
+      ]);
+      final catalog = ServerIconCatalog(
+        client: client,
+        storage: _MemoryCatalogStore(),
+      );
+      addTearDown(catalog.dispose);
+      final packs = await catalog.load();
+      expect(packs.map((pack) => pack.sourceUrl).toSet(), hasLength(9));
+      expect(packs.every(ServerIconCatalog.isBuiltIn), isTrue);
+      expect(packs.every((pack) => pack.icons.isEmpty), isTrue);
+      expect(client.requests, isEmpty);
+      final url = packs.first.sourceUrl;
+      await catalog.add(
+        'https://github.com/lige47/QuanX-icon-rule/raw/refs/heads/main/lige-emby-icon.json',
+      );
+      await catalog.add(url);
+      expect(client.requests, hasLength(3));
+      expect(
+        client.requests.every((request) => request.url.toString() == url),
+        isTrue,
+      );
+      await expectLater(catalog.refresh(url), throwsFormatException);
+      final restored = await catalog.load();
+      expect(restored.first.icons.single.url, 'https://example.com/lige.png');
+      expect(restored.skip(1).every((pack) => pack.icons.isEmpty), isTrue);
+    },
+  );
 
   test(
     'icon packs keep entries beyond the image prefetch limit searchable',

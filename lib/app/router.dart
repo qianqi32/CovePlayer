@@ -14,6 +14,7 @@ import '../features/player/danmaku/danmu_api.dart';
 import '../features/player/playback_target.dart';
 import '../features/player/offline_downloads_page.dart';
 import '../features/player/player_page.dart';
+import '../features/player/player_orientation_controller.dart';
 import '../features/player/simkl_playback_resume.dart';
 import '../features/servers/login_page.dart';
 import '../features/servers/server.dart';
@@ -48,7 +49,7 @@ abstract final class AppRoutes {
       return CovePlayerRoute<void>(
         settings: settings,
         preference: preferences.motionPreference,
-        builder: (context) => _playerRoute(
+        builder: (context) => playerPage(
           settings.arguments! as PlayerRouteArguments,
           preferences,
           sessionController,
@@ -71,10 +72,9 @@ abstract final class AppRoutes {
         ),
       );
     }
-    return CoveRoute<void>(
+    return covePageRoute<void>(
       settings: settings,
-      preference: preferences.motionPreference,
-      pageTransition: preferences.pageTransition,
+      preferences: preferences,
       builder: (context) => switch (settings.name) {
         login => LoginPage(sessionController: sessionController),
         serverHome => ServerHomePage(
@@ -159,11 +159,13 @@ abstract final class AppRoutes {
     autoplay: arguments.autoplay,
   );
 
-  static Widget _playerRoute(
+  static PlayerPage playerPage(
     PlayerRouteArguments arguments,
     AppPreferences preferences,
-    SessionController sessionController,
-  ) => PlayerPage(
+    SessionController? sessionController, {
+    PlayerOrientationController? orientationController,
+  }) => PlayerPage(
+    orientationController: orientationController,
     source: arguments.source,
     server: arguments.server,
     sessionController: sessionController,
@@ -175,6 +177,7 @@ abstract final class AppRoutes {
     playbackPreferences: arguments.playbackPreferences,
     initialMaxStreamingBitrateMbps: arguments.initialMaxStreamingBitrateMbps,
     queue: arguments.queue,
+    loadEpisodeQueue: arguments.loadEpisodeQueue,
     queueIndex: arguments.queueIndex,
     initialAudioStreamIndex: arguments.initialAudioStreamIndex,
     initialSubtitleStreamIndex: arguments.initialSubtitleStreamIndex,
@@ -222,6 +225,7 @@ class PlayerRouteArguments {
     this.initialEngineReason,
     this.initialMaxStreamingBitrateMbps,
     this.queue = const [],
+    this.loadEpisodeQueue = false,
     this.queueIndex = 0,
     this.initialAudioStreamIndex,
     this.initialSubtitleStreamIndex,
@@ -241,6 +245,7 @@ class PlayerRouteArguments {
   final String? initialEngineReason;
   final int? initialMaxStreamingBitrateMbps;
   final List<MediaItem> queue;
+  final bool loadEpisodeQueue;
   final int queueIndex;
   final int? initialAudioStreamIndex;
   final int? initialSubtitleStreamIndex;

@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_theme.dart';
 import '../../app/cove_cupertino_scope.dart';
@@ -316,7 +316,7 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
                   if (featured.isEmpty) quickActions,
                   if (!_client.isConfigured)
                     const CoveCupertinoStatus(
-                      message: '在设置中配置 TMDB，即可浏览公开推荐。',
+                      message: '此安装包未配置 TMDB，公开推荐暂不可用。\n连接服务器或打开本地文件即可开始浏览。',
                     ),
                   if (_client.isConfigured) ...[
                     for (final category in TmdbDiscoveryCategory.values) ...[
@@ -579,7 +579,7 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
                 'TMDB · ${items[index].rating?.toStringAsFixed(1) ?? context.l10n.text('暂无评分')}',
             imageAt: (index) => CupertinoPublicImage(item: items[index]),
             onOpen: (index) => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
+              coveCupertinoPageRoute<void>(context,
                 builder: (_) => CupertinoPublicDetail(
                   item: items[index],
                   session: widget.session,
@@ -620,7 +620,7 @@ class CupertinoPublicImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: item.posterPath == null
           ? placeholder
-          : CachedNetworkImage(
+          : CovePosterImage(
               imageUrl: tmdbImageUrl(
                 item.posterPath,
                 size: 'w342',

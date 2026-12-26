@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
@@ -213,7 +213,7 @@ class _TmdbPersonDetails extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               height: 260,
-              child: CachedNetworkImage(
+              child: CovePosterImage(
                 imageUrl: client?.imageUrl(profilePath) ?? tmdbImageUrl(profilePath)!,
                 httpHeaders: withCovePlayerUserAgent(),
                 cacheManager: CoveImageCacheManager.instance,
@@ -418,7 +418,7 @@ class _TmdbCreditRail extends StatelessWidget {
                                     child: Icon(Icons.movie_outlined),
                                   ),
                                 )
-                              : CachedNetworkImage(
+                              : CovePosterImage(
                                   imageUrl: client?.imageUrl(credit.posterPath) ??
                                       tmdbImageUrl(credit.posterPath)!,
                                   httpHeaders: withCovePlayerUserAgent(),

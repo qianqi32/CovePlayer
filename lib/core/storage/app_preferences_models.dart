@@ -11,8 +11,6 @@ enum AppVisualStyle { material3, cupertino }
 
 enum CupertinoGlassStyle { none, frosted, liquid }
 
-enum UpdateChannel { stable, daily, preview }
-
 enum CupertinoGlassIntensity { standard, extreme }
 
 enum CupertinoDetailTransition { standard, cardExpand }
@@ -152,7 +150,7 @@ enum MpvHdrToneMapping { automatic, bt2390, spline, hable }
 
 enum PlayerTool {
   pip('画中画'), danmaku('弹幕'), rotate('转屏'),
-  speed('倍速'), next('下一集'), tracks('音轨与字幕'),
+  speed('倍速'), next('下一集'), audio('音轨'), tracks('字幕'),
   sources('画质'), engine('内核'), info('播放信息'), timer('定时关闭'),
   skip('片头片尾'), queue('选集');
 
@@ -162,7 +160,7 @@ enum PlayerTool {
 
 class PlayerUiPreferences {
   static const defaultTop = [PlayerTool.pip, PlayerTool.danmaku, PlayerTool.rotate];
-  static const defaultBottom = [PlayerTool.speed, PlayerTool.next, PlayerTool.tracks, PlayerTool.queue];
+  static const defaultBottom = [PlayerTool.speed, PlayerTool.audio, PlayerTool.tracks, PlayerTool.queue];
 
   const PlayerUiPreferences({
     this.topTools = defaultTop,
@@ -176,7 +174,7 @@ class PlayerUiPreferences {
     this.swipeEpisodes = false,
     this.prefetchEpisode = false,
     this.showCenterPlayButton = true,
-    this.showSeekButtons = true,
+    this.showSeekButtons = false,
     this.rewindSeconds = 10,
     this.forwardSeconds = 10,
     this.longPressSwipeSpeedEnabled = true,
@@ -188,6 +186,10 @@ class PlayerUiPreferences {
     this.ignoreSafeArea = false,
     this.showSeekThumbnail = true,
     this.chapterDisplayMode = PlayerChapterDisplayMode.full,
+    this.matchFrameRate = false,
+    this.normalizeMovies = false,
+    this.boostDialogue = false,
+    this.offlineLimitGb = 0,
     this.forceHighestRefreshRate = false,
     this.hdrSubtitleBrightnessEnabled = false,
     this.hdrSubtitlePeakNits = 400,
@@ -224,6 +226,10 @@ class PlayerUiPreferences {
   final bool ignoreSafeArea;
   final bool showSeekThumbnail;
   final PlayerChapterDisplayMode chapterDisplayMode;
+  final bool matchFrameRate;
+  final bool normalizeMovies;
+  final bool boostDialogue;
+  final int offlineLimitGb;
   final bool forceHighestRefreshRate;
   final bool hdrSubtitleBrightnessEnabled;
   final int hdrSubtitlePeakNits;
@@ -260,6 +266,10 @@ class PlayerUiPreferences {
     bool? ignoreSafeArea,
     bool? showSeekThumbnail,
     PlayerChapterDisplayMode? chapterDisplayMode,
+    bool? matchFrameRate,
+    bool? normalizeMovies,
+    bool? boostDialogue,
+    int? offlineLimitGb,
     bool? forceHighestRefreshRate,
     bool? hdrSubtitleBrightnessEnabled,
     int? hdrSubtitlePeakNits,
@@ -298,6 +308,10 @@ class PlayerUiPreferences {
     ignoreSafeArea: ignoreSafeArea ?? this.ignoreSafeArea,
     showSeekThumbnail: showSeekThumbnail ?? this.showSeekThumbnail,
     chapterDisplayMode: chapterDisplayMode ?? this.chapterDisplayMode,
+    matchFrameRate: matchFrameRate ?? this.matchFrameRate,
+    normalizeMovies: normalizeMovies ?? this.normalizeMovies,
+    boostDialogue: boostDialogue ?? this.boostDialogue,
+    offlineLimitGb: offlineLimitGb ?? this.offlineLimitGb,
     forceHighestRefreshRate:
         forceHighestRefreshRate ?? this.forceHighestRefreshRate,
     hdrSubtitleBrightnessEnabled:
@@ -315,6 +329,7 @@ class PlayerUiPreferences {
   );
 
   Map<String, Object?> toJson() => {
+    'toolbarVersion': 4,
     'topTools': topTools.map((tool) => tool.name).toList(),
     'bottomTools': bottomTools.map((tool) => tool.name).toList(),
     'toolLabels': toolLabels,
@@ -338,6 +353,10 @@ class PlayerUiPreferences {
     'ignoreSafeArea': ignoreSafeArea,
     'showSeekThumbnail': showSeekThumbnail,
     'chapterDisplayMode': chapterDisplayMode.name,
+    'matchFrameRate': matchFrameRate,
+    'normalizeMovies': normalizeMovies,
+    'boostDialogue': boostDialogue,
+    'offlineLimitGb': offlineLimitGb,
     'forceHighestRefreshRate': forceHighestRefreshRate,
     'hdrSubtitleBrightnessEnabled': hdrSubtitleBrightnessEnabled,
     'hdrSubtitlePeakNits': hdrSubtitlePeakNits,
@@ -375,9 +394,26 @@ class PlayerUiPreferences {
             if (tool.name == name && used.add(tool)) tool,
       ];
     }
+    final top = tools('topTools', defaultTop);
+    final bottom = tools('bottomTools', defaultBottom);
+    // 旧版也保存默认排列，只迁移整套旧默认布局，保留新版手动添加的下一集。
+    if ((value['toolbarVersion'], top, bottom) case (
+          null,
+          [PlayerTool.pip, PlayerTool.danmaku, PlayerTool.rotate],
+          [PlayerTool.speed, PlayerTool.next, PlayerTool.tracks, PlayerTool.queue],
+        )) {
+      bottom.remove(PlayerTool.next);
+    }
+    // 从第 3 版起，布局中缺少音轨表示用户主动隐藏。
+    if (value['toolbarVersion'] case null || 1 || 2) {
+      if (used.contains(PlayerTool.tracks) && !used.contains(PlayerTool.audio)) {
+        final row = top.contains(PlayerTool.tracks) ? top : bottom;
+        row.insert(row.indexOf(PlayerTool.tracks), PlayerTool.audio);
+      }
+    }
     return PlayerUiPreferences(
-      topTools: tools('topTools', defaultTop),
-      bottomTools: tools('bottomTools', defaultBottom),
+      topTools: top,
+      bottomTools: bottom,
       toolLabels: readBool('toolLabels', false),
       autoEngine: readBool('autoEngine', true),
       autoVersion: readBool('autoVersion', true),
@@ -387,7 +423,10 @@ class PlayerUiPreferences {
       swipeEpisodes: readBool('swipeEpisodes', false),
       prefetchEpisode: readBool('prefetchEpisode', false),
       showCenterPlayButton: readBool('showCenterPlayButton', true),
-      showSeekButtons: readBool('showSeekButtons', true),
+      showSeekButtons: switch (value['toolbarVersion']) {
+        null || 1 || 2 || 3 => false,
+        _ => readBool('showSeekButtons', false),
+      },
       rewindSeconds: rewind,
       forwardSeconds: forward,
       longPressSwipeSpeedEnabled: readBool('longPressSwipeSpeedEnabled', true),
@@ -406,6 +445,10 @@ class PlayerUiPreferences {
               .where((mode) => mode.name == value['chapterDisplayMode'])
               .firstOrNull ??
           PlayerChapterDisplayMode.full,
+      matchFrameRate: readBool('matchFrameRate', false),
+      normalizeMovies: readBool('normalizeMovies', false),
+      boostDialogue: readBool('boostDialogue', false),
+      offlineLimitGb: const [5, 10, 20, 50, 100].where((n) => n == value['offlineLimitGb']).firstOrNull ?? 0,
       forceHighestRefreshRate: readBool('forceHighestRefreshRate', false),
       hdrSubtitleBrightnessEnabled: readBool(
         'hdrSubtitleBrightnessEnabled',
@@ -481,6 +524,7 @@ enum DecoderPreference {
 }
 
 enum BufferTimeLimit {
+  seconds10(10),
   seconds15(15),
   seconds30(30),
   seconds60(60),

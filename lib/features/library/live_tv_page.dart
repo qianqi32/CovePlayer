@@ -108,12 +108,13 @@ class _LiveTvPageState extends State<LiveTvPage> {
     try {
       await startServerMediaPlayback(
         context,
+        session: widget.session,
         repository: _repository,
         preferences: widget.preferences,
         targetServer: _server,
         item: channel,
         fromBeginning: true,
-        resolveQueue: () async => [channel],
+        queue: [channel],
         onNegotiated: (_) => unawaited(widget.session.markOpened(_server)),
         onError: (message) => showCoveFeedback(
           context,
@@ -190,11 +191,12 @@ class _LiveTvPageState extends State<LiveTvPage> {
             onSelected: (server) {
               if (_server.id == server.id) return;
               _server = server;
+              _favoritesOnly=false;
               _channels.clear();
               unawaited(_load());
             },
           ),
-        IconButton(
+        if (_server.kind.hasFavorites) IconButton(
           tooltip: _favoritesOnly ? '显示全部频道' : '仅显示收藏频道',
           icon: Icon(_favoritesOnly ? Icons.favorite : Icons.favorite_border),
           onPressed: () {
@@ -239,7 +241,7 @@ class _LiveTvPageState extends State<LiveTvPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
+              if (_server.kind.hasFavorites) IconButton(
                 tooltip: channel.isFavorite ? '取消收藏' : '收藏频道',
                 onPressed: _saving.contains(channel.id)
                     ? null

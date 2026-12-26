@@ -493,44 +493,52 @@ class _SettingsMasterItem extends StatelessWidget {
 List<_SettingsSearchEntry> _matchingSettings(BuildContext context, String needle) {
   final isCupertino =
       CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-  final cupertinoSettings = !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      isCupertino;
   return _settingsSearchEntries
       .where(
         (setting) =>
             (!isWindowsDesktop || setting.supportedOnWindows) &&
             (!setting.androidOnly ||
                 (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) &&
-            (!setting.cupertinoOnly || cupertinoSettings) &&
+            (!setting.cupertinoOnly || isCupertino) &&
             (!setting.materialOnly || !isCupertino) &&
             setting.matches(context.l10n, needle),
       )
       .toList();
 }
 
-String _cupertinoSearchPath(CoveLocalizations l10n, _SettingsSearchEntry setting) =>
-    switch (setting.id) {
-      'http2' || 'impeller' || 'cupertino-bottom-bar' ||
-      'auto-open-last-library' || 'ignore-invalid-certificates' =>
-        l10n.text('常规设置 · 通用'),
-      'carousel-exclusion' || 'search-history' ||
-      'search-technical-tags' || 'image-quality' => l10n.text('常规设置 · 展示'),
-      'media-data-cache' || 'image-cache-limit' ||
-      'clear-image-cache' => l10n.text('数据 · 缓存'),
-      'audio-language' => l10n.text('播放设置 · 音频'),
-      _ => switch (setting.destination) {
-          _SettingsDestination.layout => l10n.text('常规设置 · 展示'),
-          _SettingsDestination.player ||
-          _SettingsDestination.playback ||
-          _SettingsDestination.picture ||
-          _SettingsDestination.interaction => l10n.text('播放设置 · 播放'),
-          _SettingsDestination.tracks => l10n.text('播放设置 · 字幕'),
-          _SettingsDestination.streaming => l10n.text('常规设置 · 通用'),
-          _SettingsDestination.data => l10n.text('数据 · 下载'),
-          _ => _settingsSearchPath(l10n, setting.destination),
-        },
-    };
+String _cupertinoSearchPath(
+  CoveLocalizations l10n,
+  _SettingsSearchEntry setting,
+) => switch (setting.id) {
+  'retention' || 'auto-open-last-library' => l10n.text('通用与支持 · 通用'),
+  'privacy' => l10n.text('隐私与数据 · 隐私与隐藏空间'),
+  'moviepilot' ||
+  'tmdb' ||
+  'ai-subtitle' ||
+  'trakt-sync' => l10n.text('同步与第三方服务'),
+  'http2' || 'ignore-invalid-certificates' => l10n.text('播放与画质 · 网络与缓冲'),
+  'media-data-cache' ||
+  'image-cache-limit' ||
+  'clear-image-cache' => l10n.text('隐私与数据 · 缓存管理'),
+  'audio-language' => l10n.text('播放与画质 · 音频'),
+  'anime4k' || 'impeller' => l10n.text('播放与画质 · 播放与画质'),
+  'cupertino-bottom-bar' || 'motion' => l10n.text('外观与首页 · 主题与外观'),
+  'home-widgets' || 'badges' || 'app-language' => l10n.text('外观与首页'),
+  _ => l10n.text(switch (setting.destination) {
+    _SettingsDestination.appearance => '外观与首页 · 主题与外观',
+    _SettingsDestination.layout ||
+    _SettingsDestination.library => '外观与首页 · 界面与展示',
+    _SettingsDestination.interaction ||
+    _SettingsDestination.playback => '播放与画质 · 播放行为与手势',
+    _SettingsDestination.tracks => '播放与画质 · 字幕',
+    _SettingsDestination.streaming => '播放与画质 · 网络与缓冲',
+    _SettingsDestination.danmaku => '播放与画质 · 弹幕',
+    _SettingsDestination.data => '隐私与数据 · 离线下载',
+    _SettingsDestination.backup => '隐私与数据 · 备份与恢复',
+    _SettingsDestination.diagnostics || _SettingsDestination.about => '通用与支持',
+    _ => '播放与画质 · 播放与画质',
+  }),
+};
 
 class _SettingsSearchDialog extends StatefulWidget {
   const _SettingsSearchDialog();
@@ -552,9 +560,9 @@ class _SettingsSearchDialogState extends State<_SettingsSearchDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final needle = _query.text.trim().toLowerCase();
-    final cupertinoSettings = !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
+    final grouped = !isWindowsDesktop &&
+        (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino ||
+          MediaQuery.sizeOf(context).width < _SettingsTabState._wideSettingsBreakpoint);
     final settings = _matchingSettings(context, needle);
     return CoveDialog(
       title: Text(l10n.text('搜索设置')),
@@ -590,7 +598,7 @@ class _SettingsSearchDialogState extends State<_SettingsSearchDialog> {
                           key: ValueKey('settings-search-${setting.id}'),
                           icon: _settingsDestinationIcon(setting.destination),
                           title: l10n.text(setting.title),
-                          subtitle: cupertinoSettings
+                          subtitle: grouped
                               ? _cupertinoSearchPath(l10n, setting)
                               : isWindowsDesktop
                               ? _windowsSettingsSearchPath(l10n, setting.destination)
@@ -643,6 +651,90 @@ class _SettingsSearchEntry {
 
 const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
+    id: 'retention',
+    destination: _SettingsDestination.library,
+    title: '保号提醒',
+    keywords: ['保号', '周期'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'privacy',
+    destination: _SettingsDestination.data,
+    title: '隐私与隐藏空间',
+    keywords: ['pin', '生物识别', '锁定', '隐藏服务器'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'moviepilot',
+    destination: _SettingsDestination.sync,
+    title: 'MoviePilot 订阅',
+    keywords: ['moviepilot'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'tmdb',
+    destination: _SettingsDestination.sync,
+    title: 'TMDB 元数据',
+    keywords: ['tmdb', '密钥'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'ai-subtitle',
+    destination: _SettingsDestination.sync,
+    title: 'AI 字幕翻译',
+    keywords: ['ai字幕', '字幕翻译'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'intro',
+    destination: _SettingsDestination.playback,
+    title: '片头片尾跳过',
+    keywords: ['theintrodb', 'introdb'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'pip',
+    destination: _SettingsDestination.interaction,
+    title: '画中画与快进快退',
+    keywords: ['后台播放'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'thumbnail',
+    destination: _SettingsDestination.interaction,
+    title: '进度条缩略图',
+    keywords: ['抓帧'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'year-match',
+    destination: _SettingsDestination.danmaku,
+    title: '弹幕年份匹配',
+    keywords: ['按年份匹配'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'badges',
+    destination: _SettingsDestination.layout,
+    title: '媒体徽章包',
+    keywords: ['徽章'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'home-widgets',
+    destination: _SettingsDestination.layout,
+    title: '首页与组件',
+    keywords: ['页面管理', '片单广场', 'forward'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
+    id: 'glass',
+    destination: _SettingsDestination.appearance,
+    title: '液态玻璃',
+    keywords: ['背景', '视觉效果'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
     id: 'player-picture',
     destination: _SettingsDestination.picture,
     title: '画面与方向',
@@ -658,7 +750,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'player-network',
     destination: _SettingsDestination.streaming,
     title: '网络与缓冲',
-    keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '缓冲'],
+    keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '蜂窝', '预缓冲', '代理'],
   ),
   _SettingsSearchEntry(
     id: 'player-mpv',
@@ -1039,8 +1131,8 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'anime4k',
     destination: _SettingsDestination.mpv,
-    title: 'Anime4K 画质',
-    keywords: ['anime4k', 'shader', '画质'],
+    title: '画质增强',
+    keywords: ['anime4k', 'shader', '画质', 'fsr1', '锐化', '动漫增强'],
   ),
   _SettingsSearchEntry(
     id: 'downloads',
@@ -1078,13 +1170,13 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'trakt-sync',
     destination: _SettingsDestination.sync,
-    title: '同步',
-    keywords: ['sync', 'trakt', 'ducklog', '同步', '已看', '账户'],
+    title: '观影与追番同步',
+    keywords: ['sync', 'trakt', 'ducklog', 'simkl', 'bangumi', 'anilist', '同步', '已看', '账户', '追剧日历'],
   ),
   _SettingsSearchEntry(
     id: 'diagnostics-center',
     destination: _SettingsDestination.diagnostics,
-    title: '诊断中心',
+    title: '诊断与日志',
     keywords: [
       'debug',
       'crash',

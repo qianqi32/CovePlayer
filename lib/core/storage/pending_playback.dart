@@ -24,7 +24,7 @@ class PendingPlayback {
     if (row == null && !_rows.containsKey(key)) return;
     final next = {..._rows}..remove(key);
     if (row != null) next[key] = row;
-    await _store.save(next);
+    await _store.save(next, changed: key);
     _rows = next;
   }
 

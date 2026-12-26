@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_design.dart';
 import '../../app/cove_design_system.dart';
@@ -16,6 +16,8 @@ import '../library/media_image_request.dart';
 import '../library/media_item.dart';
 import '../library/media_swr_controller.dart';
 import '../servers/server.dart';
+
+import 'cupertino_home_components.dart' show CoveResumeTime;
 
 part 'media_rail_cards.dart';
 part 'media_rail_list_tile.dart';

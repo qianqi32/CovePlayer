@@ -1,3 +1,6 @@
+import '../servers/private_space_controls.dart';
+import '../servers/server_configuration_page.dart' show chooseRetentionDays;
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -7,16 +10,15 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
-import '../../app/device_capabilities.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
-import '../../ui/apple_material.dart';
 import '../../ui/cove_cupertino_switch.dart';
 import '../../ui/shape.dart';
 import '../../ui/typography.dart';
@@ -26,6 +28,7 @@ import '../library/remote_media_connection.dart';
 import '../library/remote_media_page.dart'
     show openRemoteMediaConnection, showRemoteConnectionEditor;
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/server_icon_cache.dart';
 import '../servers/session_controller.dart';
 import 'cupertino_home_components.dart';
@@ -49,24 +52,6 @@ double _resourceFileListHeight(BuildContext context) =>
 
 const _resourceServerGridMainSpacing = 12.0;
 const _resourceServerGridCrossSpacing = 12.0;
-const _resourceMenuWidth = 220.0;
-const _resourceMenuRowHeight = 44.0;
-
-double _resourceMenuWidthFor(BuildContext context) {
-  final available = math.max(0.0, MediaQuery.sizeOf(context).width - 24);
-  final desired =
-      _resourceMenuWidth * math.min(_resourceTextScale(context), 1.4);
-  return math.min(available, desired);
-}
-
-double _resourceMenuEstimatedHeight(BuildContext context, int rows) {
-  final rowHeight = math.max(
-    _resourceMenuRowHeight,
-    MediaQuery.textScalerOf(context).scale(15) * 1.25 + 16,
-  );
-  return rows * rowHeight + 28;
-}
-
 enum _ResourceMenuAction {
   grid,
   list,
@@ -76,6 +61,7 @@ enum _ResourceMenuAction {
   statistics,
   lastOpened,
   hiddenSpace,
+  lockSettings,
   batchImport,
 }
 
@@ -98,9 +84,12 @@ enum _ResourceSettingsAction {
   note,
   folder,
   aggregation,
+  retention,
 }
 
-enum _ResourceAddAction { webDav, smb, emby, jellyfin, local }
+Widget _resourceDefaultIcon(Server server) => ServerKindIcon(server.kind);
+
+enum _ResourceAddAction { webDav, smb, emby, jellyfin, plex, fnos, local }
 
 class CupertinoResourcesPage extends StatefulWidget {
   const CupertinoResourcesPage({
@@ -148,7 +137,13 @@ class CupertinoResourcesPage extends StatefulWidget {
   State<CupertinoResourcesPage> createState() => _CupertinoResourcesPageState();
 }
 
-class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
+class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
+    with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted && state == AppLifecycleState.resumed) setState(() {});
+  }
+
   static const _unclassifiedFolder = '__unclassified__';
   static const _filesFolder = '__files__';
 
@@ -174,6 +169,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _layout = widget.preferences.serverListLayout == ServerListLayout.list
         ? _ResourceLayout.list
         : _ResourceLayout.grid;
@@ -192,6 +188,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     for (final summary in _serverSummaries.values) {
       summary.dispose();
     }
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }
@@ -377,13 +374,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   }
 
   Future<void> _showMenu(BuildContext anchorContext) async {
-    final box = anchorContext.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final reducedMotion =
-        CoveMotionScope.preferenceOf(context) == AppMotionPreference.reduced;
-    final selected = CoveCupertinoLayout.usesAndroidStyle(context)
-        ? await showCoveCupertinoAnchoredMenu<_ResourceMenuAction>(
+    final selected = await showCoveCupertinoAnchoredMenu<_ResourceMenuAction>(
             context,
             anchorContext: anchorContext,
             barrierLabel: context.l10n.text('关闭资源选项'),
@@ -435,8 +426,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                 value: _ResourceMenuAction.hiddenSpace,
                 icon: CupertinoIcons.lock,
                 label: context.l10n.text('隐藏空间'),
-                selected: widget.preferences.showPrivateServers,
+                selected: !widget.session.spaceLocked && widget.preferences.showPrivateServers,
                 separatorBefore: true,
+              ),
+              CoveCupertinoAnchoredMenuItem(
+                value: _ResourceMenuAction.lockSettings,
+                icon: CupertinoIcons.lock_shield,
+                label: '隐藏空间锁定',
+                selected: widget.session.lockEnabled,
               ),
               CoveCupertinoAnchoredMenuItem(
                 value: _ResourceMenuAction.batchImport,
@@ -444,45 +441,6 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                 label: context.l10n.text('批量添加服务器'),
               ),
             ],
-          )
-        : await showCoveCupertinoMenuRoute<_ResourceMenuAction>(
-            context: context,
-            anchorContext: anchorContext,
-            barrierLabel: context.l10n.text('关闭资源选项'),
-            barrierColor: const Color(0x1C000000),
-            pageBuilder: (dialogContext, animation, sourceImage) {
-              final size = MediaQuery.sizeOf(dialogContext);
-              final padding = MediaQuery.paddingOf(dialogContext);
-              final width = _resourceMenuWidthFor(dialogContext);
-              final left = size.width - padding.right - 12 - width;
-              final top = padding.top + 8;
-              final maxHeight = math.max(
-                0.0,
-                size.height - padding.top - padding.bottom - 16,
-              );
-              return SafeArea(
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 8,
-                      right: 12,
-                      width: width,
-                      child: CoveCupertinoMenuTransition(
-                        animation: animation,
-                        origin: anchor.center - Offset(left, top),
-                        anchorSize: anchor.size,
-                        reducedMotion: reducedMotion,
-                        sourceImage: sourceImage,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: maxHeight),
-                          child: _resourceMenu(dialogContext),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
           );
     if (!mounted || selected == null) return;
     switch (selected) {
@@ -519,9 +477,19 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           !widget.preferences.showServerLastOpened,
         );
       case _ResourceMenuAction.hiddenSpace:
-        await widget.preferences.setShowPrivateServers(
-          !widget.preferences.showPrivateServers,
-        );
+        if (widget.session.spaceLocked) {
+          if (await PrivateSpaceControls(context, widget.session).verify()) {
+            await widget.preferences.setShowPrivateServers(true);
+          }
+        } else if (widget.session.lockEnabled) {
+          widget.session.lockSpace();
+        } else {
+          await widget.preferences.setShowPrivateServers(
+            !widget.preferences.showPrivateServers,
+          );
+        }
+      case _ResourceMenuAction.lockSettings:
+        await PrivateSpaceControls(context, widget.session).configure();
       case _ResourceMenuAction.batchImport:
         await widget.onBatchImport();
     }
@@ -540,194 +508,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     if (!CoveCupertinoLayout.isAndroidPad(context)) await widget.preferences.setShowResourceSearch(visible);
   }
 
-  Widget _resourceMenuSurface(
-    BuildContext context,
-    Widget child, {
-    bool sourcePicker = false,
-  }) {
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final glassMenu = sourcePicker || CoveCupertinoLayout.usesAndroidStyle(context);
-    final color = glassMenu
-        ? (dark ? const Color(0xB82C2D30) : const Color(0xBDF8F9F6))
-        : (dark ? const Color(0xE82C2D30) : const Color(0xEAF8F9F6));
-    return CoveCupertinoMenuSurface(
-      radius: 22,
-      builder: (context, radius, droplet, content) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: DeviceCapabilities.prefersReducedEffects
-              ? const []
-              : const [
-                  BoxShadow(
-                    color: Color(0x14000000),
-                    blurRadius: 16,
-                    offset: Offset(0, 5),
-                  ),
-                ],
-        ),
-        child: AppleMaterialSurface(
-          role: 'resource-menu',
-          borderRadius: radius,
-          allowLiquid: glassMenu,
-          allowLargeCorners: true,
-          fillColor: color,
-          borderColor: dark ? const Color(0x24FFFFFF) : const Color(0x99FFFFFF),
-          blur: 16,
-          droplet: droplet,
-          child: content,
-        ),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        child: DefaultTextStyle(
-          style: CupertinoTheme.of(context).textTheme.textStyle,
-          child: child,
-        ),
-      ),
-    );
-  }
-
-  Widget _menuSeparator(BuildContext context) => Container(
-    height: .5,
-    margin: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    color: CupertinoColors.separator.resolveFrom(context).withValues(alpha: .3),
-  );
-
-  Widget _resourceMenu(BuildContext context) => _resourceMenuSurface(
-    context,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.grid,
-          icon: CupertinoIcons.square_grid_2x2,
-          label: '网格视图',
-          selected: _layout == _ResourceLayout.grid,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.list,
-          icon: CupertinoIcons.list_bullet,
-          label: '列表视图',
-          selected: _layout == _ResourceLayout.list,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.folder,
-          icon: CupertinoIcons.folder,
-          label: '标签夹视图',
-          selected: _layout == _ResourceLayout.folder,
-        ),
-        _menuSeparator(context),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.search,
-          icon: CupertinoIcons.search,
-          label: '显示资源搜索',
-          selected: _searchVisible,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.hideFolderFilter,
-          icon: CupertinoIcons.eye_slash,
-          label: '隐藏标签夹筛选',
-          selected: widget.preferences.hideResourceFolderFilter,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.statistics,
-          icon: CupertinoIcons.chart_bar,
-          label: '显示媒体统计',
-          selected: widget.preferences.showServerStatistics,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.lastOpened,
-          icon: CupertinoIcons.clock,
-          label: '显示访问时间',
-          selected: widget.preferences.showServerLastOpened,
-        ),
-        _menuSeparator(context),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.hiddenSpace,
-          icon: CupertinoIcons.lock,
-          label: '隐藏空间',
-          selected: widget.preferences.showPrivateServers,
-        ),
-        _menuRow(
-          context,
-          action: _ResourceMenuAction.batchImport,
-          icon: CupertinoIcons.qrcode_viewfinder,
-          label: '批量添加服务器',
-          selected: false,
-        ),
-      ],
-    ),
-  );
-
-  Widget _menuRow(
-    BuildContext context, {
-    required _ResourceMenuAction action,
-    required IconData icon,
-    required String label,
-    required bool selected,
-  }) => Semantics(
-    selected: selected,
-    child: CupertinoButton(
-      minimumSize: const Size(0, _resourceMenuRowHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      alignment: Alignment.centerLeft,
-      onPressed: () => Navigator.of(context).pop(action),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 18,
-            color: CupertinoColors.label.resolveFrom(context),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              context.l10n.text(label),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: CoveCupertinoLayout.usesAndroidStyle(context)
-                  ? CoveCupertinoTypography.settingsTitle(context)
-                  : TextStyle(
-                      fontSize: 15,
-                      height: 1.2,
-                      fontWeight: FontWeight.w500,
-                      color: CupertinoColors.label.resolveFrom(context),
-                    ),
-            ),
-          ),
-          if (selected) ...[
-            const SizedBox(width: 8),
-            Icon(
-              CupertinoIcons.check_mark_circled_solid,
-              size: 18,
-              color: CoveCupertinoLayout.usesAndroidStyle(context)
-                  ? material.Theme.of(context).colorScheme.primary
-                  : CupertinoColors.systemGreen.resolveFrom(context),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _showRemoteConnectionMenu(
-    RemoteMediaConnection connection,
-    Rect anchor,
-  ) async {
-    final selected = await showCoveCupertinoAnchoredMenu<_RemoteCardAction>(
-      context,
-      anchorRect: anchor,
-      barrierLabel: context.l10n.text('关闭远程连接选项'),
-      items: [
+  List<CoveCupertinoAnchoredMenuItem<_RemoteCardAction>> _remoteMenuItems() => [
         CoveCupertinoAnchoredMenuItem(
           value: _RemoteCardAction.open,
           icon: CupertinoIcons.folder_open,
@@ -745,9 +526,23 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           destructive: true,
           separatorBefore: true,
         ),
-      ],
+  ];
+
+  Future<void> _showRemoteConnectionMenu(
+    RemoteMediaConnection connection,
+    Rect anchor,
+  ) async {
+    final selected = await showCoveCupertinoAnchoredMenu<_RemoteCardAction>(
+      context,
+      anchorRect: anchor,
+      barrierLabel: context.l10n.text('关闭远程连接选项'),
+      items: _remoteMenuItems(),
     );
     if (!mounted || selected == null) return;
+    await _handleRemoteAction(connection, selected);
+  }
+
+  Future<void> _handleRemoteAction(RemoteMediaConnection connection, _RemoteCardAction selected) async {
     switch (selected) {
       case _RemoteCardAction.open:
         await _openRemoteConnection(connection);
@@ -759,34 +554,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   }
 
   Future<void> _showServerMenu(Server server, Rect anchor) async {
-    final reducedMotion =
-        CoveMotionScope.preferenceOf(context) == AppMotionPreference.reduced;
-    final menuWidth = _resourceMenuWidthFor(context);
-    final size = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final rowCount = server.kind == ServerKind.emby ? 7 : 6;
-    final availableHeight = math.max(
-      0.0,
-      size.height - padding.top - padding.bottom - 16,
-    );
-    final menuHeight = math.min(
-      availableHeight,
-      _resourceMenuEstimatedHeight(context, rowCount),
-    );
-    final left = anchor.left
-        .clamp(12.0, math.max(12.0, size.width - menuWidth - 12))
-        .toDouble();
-    final top = (anchor.top - 8)
-        .clamp(
-          padding.top + 8,
-          math.max(
-            padding.top + 8,
-            size.height - padding.bottom - menuHeight - 8,
-          ),
-        )
-        .toDouble();
-    final selected = CoveCupertinoLayout.usesAndroidStyle(context)
-        ? await showCoveCupertinoAnchoredMenu<_ServerMenuAction>(
+    final selected = await showCoveCupertinoAnchoredMenu<_ServerMenuAction>(
             context,
             anchorRect: anchor,
             barrierLabel: context.l10n.text('关闭服务器选项'),
@@ -802,7 +570,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                 icon: CupertinoIcons.pencil,
                 label: context.l10n.text('编辑'),
               ),
-              if (server.kind == ServerKind.emby)
+              if (server.kind.hasRoutes)
                 CoveCupertinoAnchoredMenuItem(
                   value: _ServerMenuAction.routes,
                   icon: CupertinoIcons.arrow_2_squarepath,
@@ -839,35 +607,6 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                 separatorBefore: true,
               ),
             ],
-          )
-        : await showCoveCupertinoMenuRoute<_ServerMenuAction>(
-            context: context,
-            barrierLabel: context.l10n.text('关闭服务器选项'),
-            barrierColor: const Color(0x1C000000),
-            pageBuilder: (dialogContext, animation, _) => Stack(
-              children: [
-                Positioned(
-                  left: left,
-                  top: top,
-                  width: menuWidth,
-                  child: CoveCupertinoMenuTransition(
-                    animation: animation,
-                    origin: anchor.center - Offset(left, top),
-                    anchorSize: anchor.size,
-                    reducedMotion: reducedMotion,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: math.max(
-                          0.0,
-                          size.height - padding.bottom - top - 8,
-                        ),
-                      ),
-                      child: _serverMenu(dialogContext, server),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           );
     if (!mounted || selected == null) return;
     switch (selected) {
@@ -888,112 +627,6 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
       case _ServerMenuAction.delete:
         await widget.onDeleteServer(server);
     }
-  }
-
-  Widget _serverMenu(BuildContext context, Server server) =>
-      _resourceMenuSurface(
-        context,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.session.loginExpired(server))
-              _serverMenuRow(
-                context,
-                action: _ServerMenuAction.reauthenticate,
-                icon: CupertinoIcons.arrow_clockwise,
-                label: '重新登录',
-              ),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.edit,
-              icon: CupertinoIcons.pencil,
-              label: '编辑',
-            ),
-            if (server.kind == ServerKind.emby)
-              _serverMenuRow(
-                context,
-                action: _ServerMenuAction.routes,
-                icon: CupertinoIcons.arrow_2_squarepath,
-                label: '切换线路',
-              ),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.icon,
-              icon: CupertinoIcons.photo,
-              label: '更换图标',
-            ),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.statistics,
-              icon: CupertinoIcons.chart_bar_alt_fill,
-              label: '资源统计',
-            ),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.configuration,
-              icon: CupertinoIcons.gear,
-              label: '资源设置',
-            ),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.private,
-              icon: server.isPrivate
-                  ? CupertinoIcons.eye
-                  : CupertinoIcons.eye_slash,
-              label: server.isPrivate ? '取消隐藏' : '隐藏资源',
-            ),
-            _menuSeparator(context),
-            _serverMenuRow(
-              context,
-              action: _ServerMenuAction.delete,
-              icon: CupertinoIcons.trash,
-              label: '删除',
-              destructive: true,
-            ),
-          ],
-        ),
-      );
-
-  Widget _serverMenuRow(
-    BuildContext context, {
-    required _ServerMenuAction action,
-    required IconData icon,
-    required String label,
-    bool destructive = false,
-  }) {
-    final color = destructive
-        ? CupertinoColors.systemRed.resolveFrom(context)
-        : CupertinoColors.label.resolveFrom(context);
-    return CupertinoButton(
-      minimumSize: const Size(0, _resourceMenuRowHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      alignment: Alignment.centerLeft,
-      onPressed: () => Navigator.of(context).pop(action),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              context.l10n.text(label),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: CoveCupertinoLayout.usesAndroidStyle(context)
-                  ? CoveCupertinoTypography.settingsTitle(
-                      context,
-                    ).copyWith(color: color)
-                  : TextStyle(
-                      fontSize: 15,
-                      height: 1.2,
-                      fontWeight: FontWeight.w500,
-                      color: color,
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _showResourceSettings(Server server) async {
@@ -1034,14 +667,18 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                             CupertinoButton(
                               padding: EdgeInsets.zero,
                               onPressed: back,
-                              child: Icon(CupertinoIcons.chevron_back,
-                                  semanticLabel: context.l10n.text('返回')),
+                              child: Icon(
+                                CupertinoIcons.chevron_back,
+                                semanticLabel: context.l10n.text('返回'),
+                              ),
                             ),
                             Expanded(
                               child: Text(
                                 context.l10n.text(note ? '修改备注' : '设置服务器文件夹'),
                                 textAlign: TextAlign.center,
-                                style: CoveCupertinoTypography.navigationTitle(context),
+                                style: CoveCupertinoTypography.navigationTitle(
+                                  context,
+                                ),
                               ),
                             ),
                             CupertinoButton(
@@ -1054,10 +691,17 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                         Text(
                           server.displayName,
                           textAlign: TextAlign.center,
-                          style: CoveCupertinoTypography.settingsDescription(context),
+                          style: CoveCupertinoTypography.settingsDescription(
+                            context,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        CupertinoTextFormFieldRow(
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: CoveShape.md,
+                            color: CoveCupertinoColors.groupedSurface(context),
+                          ),
+                          child: CupertinoTextFormFieldRow(
                           style: CoveCupertinoTypography.settingsTitle(context),
                           initialValue: draft,
                           onChanged: (value) => draft = value,
@@ -1065,15 +709,17 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
                           autofocus: true,
                           padding: EdgeInsets.zero,
                           placeholder: context.l10n.text(note ? '备注' : '文件夹名称'),
-                          decoration: BoxDecoration(
-                            color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context),
-                            borderRadius: BorderRadius.circular(12),
+                          decoration: null,
                           ),
                         ),
                         if (!note) ...[
                           const SizedBox(height: 8),
-                          Text(context.l10n.text('留空即可移出文件夹'),
-                              style: CoveCupertinoTypography.settingsDescription(context)),
+                          Text(
+                            context.l10n.text('留空即可移出文件夹'),
+                            style: CoveCupertinoTypography.settingsDescription(
+                              context,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -1092,13 +738,22 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
         if (editing == null) {
           await widget.onNote(server);
         } else {
-          await widget.session.updateMetadata(server, note: draft, routeName: server.routeName);
+          await widget.session.updateMetadata(
+            server,
+            note: draft,
+            routeName: server.routeName,
+          );
         }
       case _ResourceSettingsAction.folder:
         if (editing == null) {
           await widget.onFolder(server);
         } else {
           await widget.preferences.setServerFolder(server.id, draft);
+        }
+      case _ResourceSettingsAction.retention:
+        final days = await chooseRetentionDays(context, server);
+        if (days != null && mounted) {
+          await widget.session.setKeepAliveDays(server, days);
         }
       case _ResourceSettingsAction.aggregation:
         await widget.session.setIncludeInAggregation(
@@ -1116,166 +771,170 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     final folder = widget.preferences.serverFolder(server.id) ?? '未分组';
     final isEmby = server.kind == ServerKind.emby;
     return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      _resourceAvatar(context, server),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              server.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: CupertinoColors.label.resolveFrom(
-                                  context,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${server.routeName} · ${isEmby ? 'Emby' : 'Jellyfin'}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CoveCupertinoTypography.metadata(context),
-                            ),
-                          ],
-                        ),
-                      ),
-                      CupertinoButton(
-                        minimumSize: const Size.square(36),
-                        padding: EdgeInsets.zero,
-                        color: CupertinoColors.secondarySystemGroupedBackground
-                            .resolveFrom(context),
-                        borderRadius: BorderRadius.circular(18),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Icon(
-                          CupertinoIcons.xmark,
-                          size: 16,
-                          color: CupertinoColors.secondaryLabel.resolveFrom(
-                            context,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _bentoTile(
-                          context,
-                          icon: CupertinoIcons.arrow_clockwise,
-                          label: '重新登录',
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(_ResourceSettingsAction.reauthenticate),
-                        ),
-                      ),
-                      if (isEmby) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _bentoTile(
-                            context,
-                            icon: CupertinoIcons.lock,
-                            label: '修改密码',
-                            onTap: () => Navigator.of(
-                              context,
-                            ).pop(_ResourceSettingsAction.password),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _bentoTile(
-                          context,
-                          icon: CupertinoIcons.pencil,
-                          label: '修改备注',
-                          onTap: () => edit(_ResourceSettingsAction.note),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _bentoTile(
-                          context,
-                          icon: CupertinoIcons.folder,
-                          label: '分组 · $folder',
-                          onTap: () => edit(_ResourceSettingsAction.folder),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _bentoTile(
-                          context,
-                          icon: server.includeInAggregation
-                              ? CupertinoIcons.nosign
-                              : CupertinoIcons.sparkles,
-                          label: server.includeInAggregation ? '禁用聚合' : '启用聚合',
-                          highlighted: !server.includeInAggregation,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(_ResourceSettingsAction.aggregation),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  CoveCupertinoGroupedSurface(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.l10n.text('STRM 直链播放'),
-                                  style: CoveCupertinoTypography.body(context),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  context.l10n.text('根据媒体来源自动检测直链地址'),
-                                  style: CoveCupertinoTypography.metadata(
-                                    context,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          if (CoveCupertinoLayout.usesAndroidStyle(context))
-                            CoveCupertinoSwitch(
-                              value: true,
-                              onChanged: null,
-                              label: context.l10n.text('STRM 直链播放'),
-                            )
-                          else
-                            CupertinoSwitch(
-                              value: true,
-                              activeTrackColor:
-                                  CoveCupertinoColors.controlAccent(context),
-                              onChanged: null,
-                            ),
-                        ],
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _resourceAvatar(context, server),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      server.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: CupertinoColors.label.resolveFrom(context),
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${server.routeName} · ${server.kind.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveCupertinoTypography.metadata(context),
+                    ),
+                  ],
+                ),
+              ),
+              CupertinoButton(
+                minimumSize: const Size.square(36),
+                padding: EdgeInsets.zero,
+                color: CupertinoColors.secondarySystemGroupedBackground
+                    .resolveFrom(context),
+                borderRadius: BorderRadius.circular(18),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Icon(
+                  CupertinoIcons.xmark,
+                  size: 16,
+                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _bentoTile(
+                  context,
+                  icon: CupertinoIcons.arrow_clockwise,
+                  label: '重新登录',
+                  onTap: () =>
+                      Navigator.of(context)
+                          .pop(_ResourceSettingsAction.reauthenticate),
+                ),
+              ),
+              if (isEmby) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _bentoTile(
+                    context,
+                    icon: CupertinoIcons.lock,
+                    label: '修改密码',
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pop(_ResourceSettingsAction.password),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: _bentoTile(
+                  context,
+                  icon: CupertinoIcons.pencil,
+                  label: '修改备注',
+                  onTap: () => edit(_ResourceSettingsAction.note),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _bentoTile(
+                  context,
+                  icon: CupertinoIcons.folder,
+                  label: '分组 · $folder',
+                  onTap: () => edit(_ResourceSettingsAction.folder),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _bentoTile(
+                  context,
+                  icon: server.includeInAggregation
+                      ? CupertinoIcons.nosign
+                      : CupertinoIcons.sparkles,
+                  label: server.includeInAggregation ? '禁用聚合' : '启用聚合',
+                  highlighted: !server.includeInAggregation,
+                  onTap: () =>
+                      Navigator.of(context)
+                          .pop(_ResourceSettingsAction.aggregation),
+                ),
+              ),
+            ],
+          ),
+          if (server.kind == ServerKind.emby ||
+              server.kind == ServerKind.jellyfin) ...[
+            const SizedBox(height: 14),
+            CoveCupertinoGroupedSurface(
+              child: CupertinoListTile(
+                leading: const Icon(CupertinoIcons.calendar),
+                title: const Text('保号周期'),
+                additionalInfo: Text(
+                  (server.keepAliveDays ?? 0) > 0
+                      ? '${server.keepAliveDays} 天'
+                      : '无需保号',
+                ),
+                trailing: const CupertinoListTileChevron(),
+                onTap: () =>
+                    Navigator.pop(context, _ResourceSettingsAction.retention),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          CoveCupertinoGroupedSurface(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.l10n.text('STRM 直链播放'),
+                          style: CoveCupertinoTypography.body(context),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          context.l10n.text('根据媒体来源自动检测直链地址'),
+                          style: CoveCupertinoTypography.metadata(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  CoveCupertinoSwitch(
+                    value: true,
+                    onChanged: null,
+                    label: context.l10n.text('STRM 直链播放'),
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1286,9 +945,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     bool highlighted = false,
     required VoidCallback onTap,
   }) {
-    final surface = CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-      context,
-    );
+    final surface = CoveCupertinoColors.groupedSurface(context);
     final accent = CupertinoColors.systemBlue.resolveFrom(context);
     final labelColor = highlighted
         ? accent
@@ -1322,10 +979,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     );
   }
 
-  Widget _resourceAvatar(BuildContext context, Server server) => ClipOval(
+  Widget _resourceAvatar(BuildContext context, Server server) => ClipRSuperellipse(
+    borderRadius: CoveRadius.md,
     child: SizedBox.square(
       dimension: 46,
-      child: _resourceIcon(context, server),
+      child: ColoredBox(
+        color: serverIconBackground.resolveFrom(context),
+        child: _resourceIcon(context, server),
+      ),
     ),
   );
 
@@ -1336,19 +997,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
         color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
         child: Padding(
           padding: const EdgeInsets.all(9),
-          child: Image.asset(
-            server.kind == ServerKind.emby
-                ? 'assets/images/servers/emby.png'
-                : 'assets/images/servers/jellyfin.png',
-            fit: BoxFit.contain,
-          ),
+          child: _resourceDefaultIcon(server),
         ),
       );
     }
     if (icon.startsWith('asset:')) {
       return Image.asset(icon.substring('asset:'.length), fit: BoxFit.cover);
     }
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: icon,
       httpHeaders: ServerIconCache.headersFor(server, icon),
       cacheKey: ServerIconCache.keyFor(icon),
@@ -1358,59 +1014,25 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
   }
 
   Future<void> _showAddPopover(BuildContext anchorContext) async {
-    final box = anchorContext.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final reducedMotion =
-        CoveMotionScope.preferenceOf(context) == AppMotionPreference.reduced;
-    final selected = await showCoveCupertinoMenuRoute<_ResourceAddAction>(
-      context: context,
+    final selected = await showCoveCupertinoAnchoredMenu<_ResourceAddAction>(
+      context,
       anchorContext: anchorContext,
       barrierLabel: context.l10n.text('关闭添加资源'),
-      barrierColor: const Color(0x1C000000),
-      hideAnchor: false,
-      pageBuilder: (dialogContext, animation, sourceImage) {
-        final size = MediaQuery.sizeOf(dialogContext);
-        final padding = MediaQuery.paddingOf(dialogContext);
-        final width = math.min(214.0, size.width - 32);
-        final top = (anchor.bottom + 8)
-            .clamp(padding.top + 8, math.max(padding.top + 8, size.height - 320))
-            .toDouble();
-        final minLeft = padding.left + 16.0;
-        final maxLeft = math.max(
-          minLeft,
-          size.width - padding.right - 16.0 - width,
-        );
-        final preferredLeft = anchor.center.dx < size.width * .5
-            ? anchor.left
-            : math.max(anchor.right - width, math.min(anchor.left, maxLeft));
-        final left = preferredLeft.clamp(minLeft, maxLeft).toDouble();
-        return Stack(
-          children: [
-            Positioned(
-              top: top,
-              left: left,
-              width: width,
-              child: CoveCupertinoMenuTransition(
-                animation: animation,
-                origin: anchor.center - Offset(left, top),
-                anchorSize: anchor.size,
-                reducedMotion: reducedMotion,
-                sourceImage: sourceImage,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: math.max(
-                      0,
-                      size.height - top - padding.bottom - 24,
-                    ),
-                  ),
-                  child: _addPopover(dialogContext),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+      items: [
+        CoveCupertinoAnchoredMenuItem(value: _ResourceAddAction.webDav, label: 'WebDAV', leading: _sourceFolderIcon(CupertinoColors.systemGreen)),
+        if (!kIsWeb) ...[
+          CoveCupertinoAnchoredMenuItem(value: _ResourceAddAction.smb, label: 'SMB', leading: _sourceFolderIcon(CupertinoColors.systemPink)),
+          CoveCupertinoAnchoredMenuItem(value: _ResourceAddAction.local, label: context.l10n.text('本地文件'), leading: _sourceFolderIcon(CupertinoColors.systemBlue.resolveFrom(context))),
+        ],
+        for (final (kind, action, label) in const [
+          (ServerKind.emby, _ResourceAddAction.emby, 'Emby'),
+          (ServerKind.jellyfin, _ResourceAddAction.jellyfin, 'Jellyfin'),
+          (ServerKind.plex, _ResourceAddAction.plex, 'Plex'),
+          (ServerKind.fnos, _ResourceAddAction.fnos, '飞牛影视'),
+        ])
+          CoveCupertinoAnchoredMenuItem(value: action, label: context.l10n.text(label),
+            leading: ServerKindIcon(kind), separatorBefore: kind == ServerKind.emby),
+      ],
     );
     if (!mounted || selected == null) return;
     switch (selected) {
@@ -1418,6 +1040,10 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
         await widget.onAddServer(ServerKind.emby);
       case _ResourceAddAction.jellyfin:
         await widget.onAddServer(ServerKind.jellyfin);
+      case _ResourceAddAction.plex:
+        await widget.onAddServer(ServerKind.plex);
+      case _ResourceAddAction.fnos:
+        await widget.onAddServer(ServerKind.fnos);
       case _ResourceAddAction.local:
         await widget.onAddLocal();
       case _ResourceAddAction.webDav:
@@ -1428,110 +1054,106 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     await _loadSupplementarySources(showLoading: false);
   }
 
-  Widget _addPopover(BuildContext context) => _resourceMenuSurface(
-    context,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _addPopoverRow(
-          context,
-          _ResourceAddAction.webDav,
-          'WebDAV',
-          _sourceFolderIcon(CupertinoColors.systemGreen),
-        ),
-        if (!kIsWeb)
-          _addPopoverRow(
-            context,
-            _ResourceAddAction.smb,
-            'SMB',
-            _sourceFolderIcon(CupertinoColors.systemPink),
-          ),
-        if (!kIsWeb)
-          _addPopoverRow(
-            context,
-            _ResourceAddAction.local,
-            '本地文件',
-            _sourceFolderIcon(CupertinoColors.systemBlue.resolveFrom(context)),
-          ),
-        _menuSeparator(context),
-        _addPopoverRow(
-          context,
-          _ResourceAddAction.emby,
-          'Emby',
-          Image.asset('assets/images/servers/emby.png'),
-        ),
-        _addPopoverRow(
-          context,
-          _ResourceAddAction.jellyfin,
-          'Jellyfin',
-          Image.asset('assets/images/servers/jellyfin.png'),
-        ),
-      ],
-    ),
-    sourcePicker: true,
-  );
-
-  Widget _addPopoverRow(
-    BuildContext context,
-    _ResourceAddAction action,
-    String title,
-    Widget icon,
-  ) => CupertinoButton(
-    minimumSize: const Size(0, 46),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-    alignment: Alignment.centerLeft,
-    onPressed: () => Navigator.of(context).pop(action),
+  Widget _resourceToolbar(BuildContext context) => CoveCupertinoGlassGroup(
     child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
       children: [
-        SizedBox(width: 26, height: 26, child: icon),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            context.l10n.text(title),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.settingsTitle(context)
-                : TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w500,
-                    color: CupertinoColors.label.resolveFrom(context),
-                  ),
+        CoveCupertinoMenuAnchor(
+          onPointerOpen: _showAddPopover,
+          builder: (anchor) => CoveCupertinoGlassIconButton(
+            icon: CupertinoIcons.add,
+            label: context.l10n.text('添加资源'),
+            onPressed: () => _showAddPopover(anchor),
+          ),
+        ),
+        if (_refreshing)
+          const SizedBox.square(
+            dimension: 40,
+            child: CupertinoActivityIndicator(),
+          )
+        else
+          CoveCupertinoGlassIconButton(
+            icon: CupertinoIcons.refresh,
+            label: context.l10n.text('刷新'),
+            onPressed: _refresh,
+          ),
+        CoveCupertinoMenuAnchor(
+          onPointerOpen: _showMenu,
+          builder: (anchor) => CoveCupertinoGlassIconButton(
+            icon: CupertinoIcons.ellipsis,
+            label: context.l10n.text('资源选项'),
+            onPressed: () => _showMenu(anchor),
           ),
         ),
       ],
     ),
   );
 
-  Widget _resourceToolbar(BuildContext context) {
-    Widget button(IconData icon, String label, VoidCallback action) => SizedBox.square(
-      dimension: 44,
-      child: Semantics(
-        label: context.l10n.text(label),
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: action,
-          child: Icon(icon, size: 21, color: CupertinoColors.label.resolveFrom(context)),
-        ),
-      ),
-    );
-    return CoveCupertinoFloatingSurface(
-      borderRadius: BorderRadius.circular(24),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Builder(builder: (anchor) => button(CupertinoIcons.add, '添加资源', () => _showAddPopover(anchor))),
-          if (_refreshing)
-            const SizedBox.square(dimension: 44, child: CupertinoActivityIndicator())
-          else
-            button(CupertinoIcons.refresh, '刷新', _refresh),
-          CoveCupertinoMenuAnchor(
-            onPointerOpen: _showMenu,
-            builder: (anchor) => button(CupertinoIcons.ellipsis, '资源选项', () => _showMenu(anchor)),
+  Widget _reminder() {
+    final now = DateTime.now();
+    final day = now.toIso8601String().split('T').first;
+    final due =
+        widget.session.servers
+            .where(
+              (s) =>
+                  (!s.isPrivate || widget.preferences.showPrivateServers) &&
+                  (s.remainingDays(now) ?? 99) <= 2,
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.remainingDays(now)!.compareTo(b.remainingDays(now)!),
+          );
+    if (!widget.preferences.retentionReminders ||
+        due.isEmpty || widget.preferences.dismissedRetentionDay == day) {
+      return const SizedBox.shrink();
+    }
+    final first = due.first;
+    Future<void> open() async {
+      final selected = due.length == 1
+          ? first
+          : await showCoveChoiceDialog<Server>(
+              context,
+              title: '保号提醒',
+              value: null,
+              choices: [
+                for (final server in due)
+                  CoveChoiceOption(
+                    value: server,
+                    label: server.displayName,
+                    description: server.retentionLabel,
+                  ),
+              ],
+            );
+      if (mounted &&
+          selected != null &&
+          widget.session.servers.any((s) => s.id == selected.id)) {
+        await widget.onOpen(selected);
+      }
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: open,
+            child: Text(
+              '${first.displayName}${due.length > 1 ? " 等${due.length}个来源" : ""} · ${first.retentionLabel}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: CupertinoColors.systemOrange.resolveFrom(context),
+                fontSize: 14,
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+        CupertinoButton(
+          onPressed: () => widget.preferences.setDismissedRetentionDay(day),
+          child: const Icon(CupertinoIcons.xmark, size: 15),
+        ),
+      ],
     );
   }
 
@@ -1541,127 +1163,114 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        CoveCupertinoBackdrop(
-          color: _layout == _ResourceLayout.grid
-              ? CupertinoColors.systemBackground.resolveFrom(context)
-              : null,
-        ),
+        const CoveCupertinoBackdrop(),
         DefaultTextStyle(
           style: CupertinoTheme.of(context).textTheme.textStyle
               .copyWith(decoration: TextDecoration.none),
-          child: material.RefreshIndicator(
-            onRefresh: _refresh,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: CoveCupertinoLayout.pageHorizontalInset(context),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(height: CoveCupertinoLayout.isAndroidPad(context) ? 10 : 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
-                                  constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
-                                      ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
-                                  child: _layout == _ResourceLayout.folder &&
-                                        _selectedFolderKey != null
-                                    ? _folderBreadcrumbHeader(context)
-                                    : Text(
-                                        context.l10n.text('资源库'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: CoveCupertinoTypography.rootTitle(
-                                          context,
-                                        ),
-                                      ),
-                              ))),
-                              const SizedBox(width: 10),
-                              if (CoveCupertinoLayout.usesAndroidStyle(context))
-                                _resourceToolbar(context)
-                              else ...[
-                              CoveCupertinoMenuAnchor(
-                                builder: (anchorContext) =>
-                                    CoveCupertinoGlassIconButton(
-                                      icon: CupertinoIcons.add,
-                                      label: context.l10n.text('添加资源'),
-                                      onPressed: () =>
-                                          _showAddPopover(anchorContext),
-                                    ),
-                              ),
-                              const SizedBox(width: 8),
-                              CoveCupertinoMenuAnchor(
-                                onPointerOpen:
-                                    CoveCupertinoLayout.usesAndroidStyle(context)
-                                    ? _showMenu
-                                    : null,
-                                builder: (anchorContext) =>
-                                    CoveCupertinoGlassIconButton(
-                                      icon: CupertinoIcons.ellipsis,
-                                      label: context.l10n.text('资源选项'),
-                                      onPressed: () => _showMenu(anchorContext),
-                                    ),
-                              ),
-                              ],
-                            ],
-                          ),
-                          if (_searchVisible) ...[
-                            const SizedBox(height: 12),
-                            Align(child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 520 : double.infinity),
-                              child: CupertinoSearchTextField(
-                              controller: _searchController,
-                              placeholder: '搜索资源',
-                              onChanged: (_) => setState(() {}),
-                              onSuffixTap: () {
-                                _searchController.clear();
-                                setState(() {});
-                              },
-                            ))),
-                          ],
-                          if (!widget.preferences.hideResourceFolderFilter &&
-                              _layout != _ResourceLayout.folder &&
-                              _folderEntries(applySearch: false).isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            _resourceFilters(context),
-                          ],
-                          const SizedBox(height: 14),
-                        ],
-                      ),
+          child: CovePinnedHeader(
+            header: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: CoveCupertinoLayout.pageHorizontalInset(context),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _reminder(),
+                    SizedBox(
+                      height: CoveCupertinoLayout.isAndroidPad(context)
+                          ? 10
+                          : 6,
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    CoveCupertinoLayout.pageHorizontalInset(context),
-                    0,
-                    CoveCupertinoLayout.pageHorizontalInset(context),
-                    CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : CoveCupertinoTokens.rootNavigationClearance +
-                        MediaQuery.paddingOf(context).bottom,
-                  ),
-                  sliver: _hasSources
-                      ? _resourcesSliver()
-                      : SliverToBoxAdapter(
-                          child: _supplementaryLoading
-                              ? _loading(context)
-                              : _supplementaryError != null
-                              ? CoveCupertinoStatus(
-                                  message: '暂时无法读取媒体来源',
-                                  onRetry: _loadSupplementarySources,
-                                )
-                              : _empty(context),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    CoveCupertinoLayout.isAndroidPad(context)
+                                    ? CoveCupertinoLayout.headerSideWidth(
+                                        context,
+                                      )
+                                    : double.infinity,
+                              ),
+                              child:
+                                  _layout == _ResourceLayout.folder &&
+                                      _selectedFolderKey != null
+                                  ? _folderBreadcrumbHeader(context)
+                                  : Text(
+                                      context.l10n.text('资源库'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CoveCupertinoTypography.rootTitle(
+                                        context,
+                                      ),
+                                    ),
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 10),
+                        _resourceToolbar(context),
+                      ],
+                    ),
+                    if (_searchVisible) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: CoveCupertinoLayout.isAndroidPad(context)
+                                ? 520
+                                : double.infinity,
+                          ),
+                          child: prism.SearchField(
+                            controller: _searchController,
+                            hintText: '搜索资源',
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (!widget.preferences.hideResourceFolderFilter &&
+                        _layout != _ResourceLayout.folder &&
+                        _folderEntries(applySearch: false).isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _resourceFilters(context),
+                    ],
+                    const SizedBox(height: 14),
+                  ],
                 ),
-              ],
+              ),
+            ),
+            child: prism.RefreshScrollView(
+              onRefresh: _refresh,
+              refreshing: _refreshing,
+              padding: EdgeInsets.zero,
+              sliver: SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  CoveCupertinoLayout.pageHorizontalInset(context),
+                  10,
+                  CoveCupertinoLayout.pageHorizontalInset(context),
+                  CoveCupertinoLayout.isAndroidPad(context)
+                      ? CoveCupertinoLayout.bottomClearance(context)
+                      : CoveCupertinoTokens.rootNavigationClearance +
+                            MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: _hasSources
+                    ? _resourcesSliver()
+                    : SliverToBoxAdapter(
+                        child: _supplementaryLoading
+                            ? _loading(context)
+                            : _supplementaryError != null
+                            ? CoveCupertinoStatus(
+                                message: '暂时无法读取媒体来源',
+                                onRetry: _loadSupplementarySources,
+                              )
+                            : _empty(context),
+                      ),
+              ),
             ),
           ),
         ),
@@ -1703,10 +1312,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           _folderDisplayName(_selectedFolderKey!),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: CoveCupertinoTypography.navigationTitle(context).copyWith(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CoveTextStyle.pageTitle.of(context, emphasized: true),
         ),
       ),
     ],
@@ -1926,15 +1532,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
             context.l10n.text(title),
             style: CoveCupertinoLayout.usesAndroidStyle(context)
                 ? CoveCupertinoTypography.navigationTitle(context)
-                : const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                : CoveTextStyle.title3.of(context, emphasized: true),
           ),
           const SizedBox(height: 8),
           Text(
             context.l10n.text(message),
             style: CoveCupertinoLayout.usesAndroidStyle(context)
                 ? CoveCupertinoTypography.settingsValue(context)
-                : TextStyle(
-                    fontSize: 15,
+                : CoveTextStyle.subheadline.of(context).copyWith(
                     color: CupertinoColors.secondaryLabel.resolveFrom(context),
                   ),
           ),
@@ -2042,7 +1647,10 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           .floor(),
     );
     final columns = pad
-        ? math.min(maxReadableColumns, ((width + crossSpacing) / 284).round().clamp(2, 4))
+        ? math.min(
+            maxReadableColumns,
+            ((width + crossSpacing) / 284).round().clamp(2, 4),
+          )
         : math.min(preferredColumns, maxReadableColumns).clamp(1, 8);
 
     if (_layout == _ResourceLayout.folder && _selectedFolderKey == null) {
@@ -2113,7 +1721,9 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
     Widget fileItem(BuildContext context, int fileIndex) {
       if (fileIndex < remoteConnections.length) {
         final connection = remoteConnections[fileIndex];
-        return _CupertinoFileSourceCard(
+        return prism.ContextMenuRegion(
+          menuBuilder: (context) => covePopupItems(context, _remoteMenuItems(), (action) => _handleRemoteAction(connection, action)),
+          child: _CupertinoFileSourceCard(
           grid: !listMode,
           icon: _protocolIcon(connection.protocol),
           tint: _protocolTint(connection.protocol),
@@ -2121,7 +1731,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
           detail: '${_protocolName(connection.protocol)} · ${_remoteSubtitle(connection)}',
           onOpen: () => _openRemoteConnection(connection),
           onMore: (anchor) => _showRemoteConnectionMenu(connection, anchor),
-        );
+        ));
       }
       return _CupertinoFileSourceCard(
         grid: !listMode,
@@ -2166,10 +1776,8 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage> {
               padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
               child: Text(
                 context.l10n.text(remoteConnections.isEmpty ? '文件' : '文件与网盘'),
-                style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: CupertinoTheme.of(context).textTheme.textStyle
+                    .copyWith(fontSize: 18, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -2266,9 +1874,7 @@ class _FolderGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-      context,
-    );
+    final surface = CoveCupertinoColors.groupedSurface(context);
     var onlineCount = 0;
     var offlineCount = 0;
     for (final server in entry.servers) {
@@ -2294,11 +1900,11 @@ class _FolderGroupCard extends StatelessWidget {
             child: Container(
               width: 68,
               height: 18,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(10),
-                ),
+                shape: RoundedSuperellipseBorder(borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8),
+                )),
               ),
             ),
           ),
@@ -2334,11 +1940,11 @@ class _FolderGroupCard extends StatelessWidget {
                         horizontal: 7,
                         vertical: 2,
                       ),
-                      decoration: BoxDecoration(
+                      decoration: ShapeDecoration(
                         color: CupertinoColors.tertiarySystemFill.resolveFrom(
                           context,
                         ),
-                        borderRadius: BorderRadius.circular(999),
+                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(1000)),
                       ),
                       child: Text(
                         '${entry.totalCount}',
@@ -2389,11 +1995,7 @@ class _FolderGroupCard extends StatelessWidget {
                         for (var i = 0; i < previewServers.length; i++)
                           Positioned(
                             left: i * 21.0,
-                            child: _miniAvatar(
-                              context,
-                              previewServers[i],
-                              surface,
-                            ),
+                            child: _miniAvatar(context, previewServers[i]),
                           ),
                         if (extraCount > 0)
                           Positioned(
@@ -2406,7 +2008,6 @@ class _FolderGroupCard extends StatelessWidget {
                                 color: CupertinoColors.tertiarySystemFill
                                     .resolveFrom(context),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: surface, width: 1.5),
                               ),
                               child: Text(
                                 '+$extraCount',
@@ -2445,9 +2046,9 @@ class _FolderGroupCard extends StatelessWidget {
     final resolved = CupertinoDynamicColor.resolve(color, context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: resolved.withValues(alpha: .14),
-        borderRadius: BorderRadius.circular(999),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(1000)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2467,23 +2068,18 @@ class _FolderGroupCard extends StatelessWidget {
     );
   }
 
-  Widget _miniAvatar(BuildContext context, Server server, Color borderColor) {
+  Widget _miniAvatar(BuildContext context, Server server) {
     final icon = server.icon;
     Widget image;
     if (icon == null || icon.isEmpty) {
       image = Padding(
         padding: const EdgeInsets.all(5),
-        child: Image.asset(
-          server.kind == ServerKind.emby
-              ? 'assets/images/servers/emby.png'
-              : 'assets/images/servers/jellyfin.png',
-          fit: BoxFit.contain,
-        ),
+        child: _resourceDefaultIcon(server),
       );
     } else if (icon.startsWith('asset:')) {
       image = Image.asset(icon.substring('asset:'.length), fit: BoxFit.cover);
     } else {
-      image = CachedNetworkImage(
+      image = CovePosterImage(
         imageUrl: icon,
         httpHeaders: ServerIconCache.headersFor(server, icon),
         cacheKey: ServerIconCache.keyFor(icon),
@@ -2495,10 +2091,9 @@ class _FolderGroupCard extends StatelessWidget {
       width: 28,
       height: 28,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: CupertinoColors.systemBackground.resolveFrom(context),
-        shape: BoxShape.circle,
-        border: Border.all(color: borderColor, width: 1.5),
+      decoration: ShapeDecoration(
+        color: serverIconBackground.resolveFrom(context),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
       ),
       child: image,
     );
@@ -2517,8 +2112,8 @@ Widget _sourceFolderIcon(Color color, {double size = 26}) => SizedBox.square(
         bottom: size * .12,
         height: size * .46,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(size * .14),
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * .14)),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -2530,6 +2125,26 @@ Widget _sourceFolderIcon(Color color, {double size = 26}) => SizedBox.square(
     ],
   ),
 );
+
+LinearGradient _resourceCardGradient(
+  BuildContext context, {
+  required Color accent,
+  required bool grid,
+}) {
+  final surface = CoveCupertinoColors.groupedSurface(context);
+  final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+  final strength = grid ? (dark ? .24 : .20) : (dark ? .18 : .14);
+  return LinearGradient(
+    begin: grid ? Alignment.bottomLeft : Alignment.centerLeft,
+    end: grid ? Alignment.topRight : Alignment.centerRight,
+    stops: const [0, .42, 1],
+    colors: [
+      surface,
+      Color.lerp(surface, accent, dark ? .08 : .06)!,
+      Color.lerp(surface, accent, strength)!,
+    ],
+  );
+}
 
 class _CupertinoFileSourceCard extends StatelessWidget {
   const _CupertinoFileSourceCard({
@@ -2552,26 +2167,19 @@ class _CupertinoFileSourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = CupertinoColors.secondarySystemGroupedBackground
-        .resolveFrom(context);
     final resolvedTint = CupertinoDynamicColor.resolve(tint, context);
     final radius = BorderRadius.circular(grid ? 16 : 20);
-    final neutral = !grid && CoveCupertinoLayout.usesAndroidStyle(context);
-    final base = grid ? CupertinoColors.systemGrey6.resolveFrom(context) : surface;
     return Semantics(
       button: true,
       label: '$title，$detail',
       child: Container(
         height: grid ? null : _resourceFileListHeight(context),
         decoration: ShapeDecoration(
-          color: neutral ? surface : null,
-          gradient: neutral
-              ? null
-              : LinearGradient(
-                  begin: Alignment.bottomLeft,
-                  end: Alignment.topRight,
-                  colors: [base, Color.lerp(base, resolvedTint, .15)!],
-                ),
+          gradient: _resourceCardGradient(
+            context,
+            accent: resolvedTint,
+            grid: grid,
+          ),
           shape: RoundedSuperellipseBorder(borderRadius: radius),
         ),
         child: ClipRSuperellipse(
@@ -2952,22 +2560,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.summary,
     builder: (context, _) {
-      final surface = CupertinoColors.secondarySystemGroupedBackground
-          .resolveFrom(context);
-      final brightness = CupertinoTheme.brightnessOf(context);
-      final accent = _cardAccent(brightness);
-      final neutral = !widget.grid && CoveCupertinoLayout.usesAndroidStyle(context);
-      final base = widget.grid ? CupertinoColors.systemGrey6.resolveFrom(context) : surface;
-      final baseSurface = neutral ? surface : Color.lerp(
-        base,
-        accent,
-        brightness == Brightness.dark ? .08 : .015,
-      )!;
-      final tintedSurface = Color.lerp(
-        base,
-        accent,
-        brightness == Brightness.dark ? .20 : .18,
-      )!;
+      final accent = _cardAccent(CupertinoTheme.brightnessOf(context));
       final cardRadius = BorderRadius.circular(widget.grid ? 16 : 20);
       return AnimatedContainer(
         duration: CoveMotion.duration(
@@ -2979,14 +2572,11 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
             ? null
             : _resourceServerListHeight(context, widget.server),
         decoration: ShapeDecoration(
-          color: neutral ? surface : null,
-          gradient: neutral
-              ? null
-              : LinearGradient(
-                  begin: Alignment.bottomLeft,
-                  end: Alignment.topRight,
-                  colors: [baseSurface, tintedSurface],
-                ),
+          gradient: _resourceCardGradient(
+            context,
+            accent: accent,
+            grid: widget.grid,
+          ),
           shape: CoveShape.of(cardRadius),
         ),
         child: Semantics(
@@ -3014,7 +2604,9 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
 
   Widget _moreButton(BuildContext context) => Builder(
     builder: (anchorContext) => CupertinoButton(
-      minimumSize: Size.square(CoveCupertinoLayout.usesAndroidStyle(context) ? 36 : 28),
+      minimumSize: Size.square(
+        CoveCupertinoLayout.usesAndroidStyle(context) ? 36 : 28,
+      ),
       padding: EdgeInsets.zero,
       onPressed: () {
         final box = anchorContext.findRenderObject();
@@ -3060,7 +2652,9 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
                   onPressed: () {
                     final box = anchor.findRenderObject();
                     if (box is! RenderBox || !box.hasSize) return;
-                    unawaited(widget.onMore(box.localToGlobal(Offset.zero) & box.size));
+                    unawaited(
+                      widget.onMore(box.localToGlobal(Offset.zero) & box.size),
+                    );
                   },
                   child: _serverAvatar(context, 34),
                 ),
@@ -3111,7 +2705,15 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
 
   Widget _metadataRow(BuildContext context) {
     final latency = _latencyBadge();
-    final opened = widget.showLastOpened
+    final days = widget.server.remainingDays(DateTime.now());
+    final warning = days == null || days > 3
+        ? null
+        : days <= 0
+        ? CupertinoColors.systemRed.resolveFrom(context)
+        : CupertinoColors.systemOrange.resolveFrom(context);
+    final opened = (widget.server.keepAliveDays ?? 0) > 0
+        ? widget.server.retentionLabel
+        : widget.showLastOpened
         ? _lastOpenedLabel(context, widget.server.lastOpenedAt)
         : null;
     final route = widget.server.routeName.trim();
@@ -3141,7 +2743,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
                 opened,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: style,
+                style: style.copyWith(color: warning),
               ),
             ),
           ],
@@ -3151,12 +2753,17 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
     final parts = <String>[if (customRoute) route, ?opened];
     if (latency == null && parts.isEmpty) return const SizedBox.shrink();
     return Text.rich(
-      TextSpan(children: [
-        if (latency != null)
-          TextSpan(text: latency.$1, style: TextStyle(color: latency.$2)),
-        if (latency != null && parts.isNotEmpty) const TextSpan(text: ' · '),
-        TextSpan(text: parts.join(' · ')),
-      ]),
+      TextSpan(
+        children: [
+          if (latency != null)
+            TextSpan(
+              text: latency.$1,
+              style: TextStyle(color: latency.$2),
+            ),
+          if (latency != null && parts.isNotEmpty) const TextSpan(text: ' · '),
+          TextSpan(text: parts.join(' · '),style:TextStyle(color:warning)),
+        ],
+      ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
@@ -3299,9 +2906,9 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         width: size,
         height: size,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: _iconColor.withValues(alpha: .10),
-          shape: BoxShape.circle,
+        decoration: ShapeDecoration(
+          color: serverIconBackground.resolveFrom(context),
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * .24)),
         ),
         child: _serverIcon(size),
       ),
@@ -3334,7 +2941,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         errorBuilder: (_, _, _) => _defaultServerIcon(size),
       );
     }
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: icon,
       httpHeaders: ServerIconCache.headersFor(widget.server, icon),
       cacheKey: ServerIconCache.keyFor(icon),
@@ -3347,12 +2954,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
 
   Widget _defaultServerIcon(double size) => Padding(
     padding: EdgeInsets.all(size * .18),
-    child: Image.asset(
-      widget.server.kind == ServerKind.emby
-          ? 'assets/images/servers/emby.png'
-          : 'assets/images/servers/jellyfin.png',
-      fit: BoxFit.contain,
-    ),
+    child: _resourceDefaultIcon(widget.server),
   );
 
   Future<void> _loadIconColor() async {
@@ -3374,7 +2976,11 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
     listener = ImageStreamListener(
       (info, _) {
         stream.removeListener(listener);
-        if (!completer.isCompleted) completer.complete(info.image);
+        if (completer.isCompleted) {
+          info.dispose();
+        } else {
+          completer.complete(info.image);
+        }
       },
       onError: (Object _, StackTrace? _) {
         stream.removeListener(listener);
@@ -3395,7 +3001,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
       }
       return;
     }
-    final color = await _dominantIconColor(image);
+    final color = await _dominantIconColor(image).whenComplete(image.dispose);
     if (color == null) return;
     _iconColorCache[key] = color;
     if (mounted && key == _iconColorKey()) setState(() => _iconColor = color);
@@ -3431,22 +3037,17 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
       ? widget.server.icon!.trim()
       : _defaultIconAsset();
 
-  String _defaultIconAsset() => widget.server.kind == ServerKind.emby
-      ? 'assets/images/servers/emby.png'
-      : 'assets/images/servers/jellyfin.png';
+  String _defaultIconAsset() =>
+      'assets/images/servers/${widget.server.kind.name}.png';
 
   Future<Color?> _dominantIconColor(ui.Image image) async {
-    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
     if (data == null) return null;
     const binCount = 24;
     final weights = List<double>.filled(binCount, 0);
     final red = List<double>.filled(binCount, 0);
     final green = List<double>.filled(binCount, 0);
     final blue = List<double>.filled(binCount, 0);
-    var fallbackWeight = 0.0;
-    var fallbackRed = 0.0;
-    var fallbackGreen = 0.0;
-    var fallbackBlue = 0.0;
     final bytes = data.buffer.asUint8List();
     final pixelStride = math
         .sqrt((image.width * image.height) / 4096)
@@ -3465,13 +3066,8 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         final minimum = math.min(r, math.min(g, b));
         final delta = maximum - minimum;
         final saturation = maximum == 0 ? 0.0 : delta / maximum;
-        if (maximum > .12 && maximum < .98) {
-          fallbackWeight += alpha;
-          fallbackRed += r * alpha;
-          fallbackGreen += g * alpha;
-          fallbackBlue += b * alpha;
-        }
-        if (saturation < .18 || maximum < .18 || maximum > .97) continue;
+        // 高亮的粉色、杏色常有一个通道满值，用饱和度排除白底。
+        if (saturation < .10 || maximum < .18) continue;
         final pixelWeight = alpha * saturation * (.45 + maximum);
         final hue = switch (maximum) {
           _ when delta == 0 => 0.0,
@@ -3499,35 +3095,25 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         (blue[strongest] / weights[strongest] * 255).round(),
       );
     }
-    if (fallbackWeight == 0) return null;
-    return Color.fromARGB(
-      255,
-      (fallbackRed / fallbackWeight * 255).round(),
-      (fallbackGreen / fallbackWeight * 255).round(),
-      (fallbackBlue / fallbackWeight * 255).round(),
-    );
+    return null;
   }
 
-  static Color _fallbackIconColor(ServerKind kind) => kind == ServerKind.emby
-      ? const Color(0xFF52B54B)
-      : const Color(0xFF7563C8);
+  static Color _fallbackIconColor(ServerKind kind) => switch (kind) {
+    ServerKind.emby => const Color(0xFF52B54B),
+    ServerKind.jellyfin => const Color(0xFF7563C8),
+    ServerKind.plex => const Color(0xFFE5A00D),
+    ServerKind.fnos => const Color(0xFF32ADE6),
+  };
 
   static Color _initialIconColor(Server server) {
-    final icon = server.icon?.trim();
-    final defaultIcon = server.kind == ServerKind.emby
-        ? 'asset:assets/images/servers/emby.png'
-        : 'asset:assets/images/servers/jellyfin.png';
-    if (icon == null || icon.isEmpty || icon == defaultIcon) {
-      return _fallbackIconColor(server.kind);
-    }
-    return const Color(0xFF8E8E93);
+    final key = server.icon?.trim();
+    return _iconColorCache[key] ?? _fallbackIconColor(server.kind);
   }
 
   Color _cardAccent(Brightness brightness) {
     final hsl = HSLColor.fromColor(_iconColor);
-    if (hsl.saturation < .12) return _iconColor;
     return hsl
-        .withSaturation(hsl.saturation.clamp(.32, .70))
+        .withSaturation(hsl.saturation.clamp(.52, .76))
         .withLightness(brightness == Brightness.dark ? .52 : .64)
         .toColor();
   }

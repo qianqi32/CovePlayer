@@ -28,3 +28,12 @@ This directory contains third-party shader assets:
   - Origin: mpv GLSL hook shader by bacondither (`igv/8a77e4eb8276753b54bb94c1c50c317e`).
   - License: BSD-2-Clause (embedded in header).
   - Packaged SHA-256: `827FB3D662AC9A91B4075E9117FE6E1DBC1C06D85959BA719CDB954DFB7FB8E4`.
+
+- `ArtCNN_C4F16.glsl` by Joao Chrisostomo and Kacper Michajłow and `NVScaler.glsl` by NVIDIA Corporation & Affiliates.
+  - Source: https://github.com/edde746/plezy/tree/v2.22.0/assets
+  - MIT licenses and attribution are embedded in each shader.
+
+- `FSR1.glsl` — AMD FidelityFX Super Resolution 1.0.2 (EASU and RCAS), ported to mpv by agyild.
+  - Source: https://github.com/ahaoboy/mpv-fsr/blob/ce58095e85e580454ac62449a83e9ad258b89e1e/shaders/fsr.glsl
+  - MIT license and AMD copyright are included in the shader header.
+  - Packaged SHA-256: `84E21F650919CFA5CB8F2300B877423313ECA5540F1E78309795F777EFF09414`.

@@ -1,6 +1,15 @@
 import 'dart:convert';
 
-enum ServerKind { emby, jellyfin }
+enum ServerKind {
+  emby('Emby'), jellyfin('Jellyfin'), plex('Plex'), fnos('飞牛影视');
+
+  const ServerKind(this.label);
+  final String label;
+  bool get hasRoutes => this == emby || this == plex;
+  bool get hasEvents => this == emby || this == jellyfin;
+  bool get hasFavorites => this == emby || this == jellyfin;
+  bool get hasLiveTv => this != fnos;
+}
 
 class ServerRoutePreference {
   const ServerRoutePreference({required this.name, required this.url});
@@ -22,6 +31,7 @@ class Server {
     required this.deviceId,
     this._originUrl = '',
     this.serverName,
+    this.allowDownloads,
     this.icon,
     this.streamUrlPrefix = '',
     this.note = '',
@@ -32,6 +42,8 @@ class Server {
     this.hiddenRouteUrls = const [],
     this.libraryOrder = const [],
     this.hiddenLibraryIds = const [],
+    this.keepAliveDays,
+    this.lastWatchedAt,
     this.lastOpenedAt,
     this.isPrivate = false,
     this.includeInAggregation = true,
@@ -46,6 +58,7 @@ class Server {
   final String deviceId;
   final String _originUrl;
   final String? serverName;
+  final bool? allowDownloads;
   final String? icon;
   final String streamUrlPrefix;
   final String note;
@@ -56,7 +69,26 @@ class Server {
   final List<String> hiddenRouteUrls;
   final List<String> libraryOrder;
   final List<String> hiddenLibraryIds;
+  final int? keepAliveDays;
+  final DateTime? lastWatchedAt;
   final DateTime? lastOpenedAt;
+
+  int? remainingDays(DateTime now) {
+    final last = lastWatchedAt ?? lastOpenedAt;
+    final days = keepAliveDays ?? 0;
+    if (days <= 0 || last == null) return null;
+    return days - now.difference(last).inDays.clamp(0, 999999);
+  }
+
+  String get retentionLabel {
+    final remaining = remainingDays(DateTime.now());
+    if ((keepAliveDays ?? 0) <= 0) return '无需保号';
+    if (remaining == null) return '未观看 · $keepAliveDays天保号';
+    if (remaining <= 0) return '已超保号期';
+    if (remaining <= 3) return '即将到期 · 剩$remaining天';
+    return '${keepAliveDays! - remaining}天前 · 剩$remaining天';
+  }
+
   final bool isPrivate;
   final bool includeInAggregation;
 
@@ -75,7 +107,7 @@ class Server {
   }
 
   String get label =>
-      '${kind.name == 'emby' ? 'Emby' : 'Jellyfin'} · $displayName';
+      '${kind.label} · $displayName';
 
   Server copyWith({
     String? url,
@@ -92,12 +124,15 @@ class Server {
     List<String>? hiddenRouteUrls,
     List<String>? libraryOrder,
     List<String>? hiddenLibraryIds,
+    int? keepAliveDays,
+    DateTime? lastWatchedAt,
     DateTime? lastOpenedAt,
     bool? isPrivate,
     bool? includeInAggregation,
   }) => Server(
     id: id,
     kind: kind,
+    allowDownloads: allowDownloads,
     url: url ?? this.url,
     token: token,
     userId: userId,
@@ -123,6 +158,8 @@ class Server {
     hiddenLibraryIds: List<String>.unmodifiable(
       hiddenLibraryIds ?? this.hiddenLibraryIds,
     ),
+    keepAliveDays: keepAliveDays ?? this.keepAliveDays,
+    lastWatchedAt: lastWatchedAt ?? this.lastWatchedAt,
     lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
     isPrivate: isPrivate ?? this.isPrivate,
     includeInAggregation: includeInAggregation ?? this.includeInAggregation,
@@ -131,6 +168,7 @@ class Server {
   Map<String, Object?> toJson() => {
     'id': id,
     'kind': kind.name,
+    'allowDownloads': ?allowDownloads,
     'url': url,
     'originUrl': originUrl,
     'token': token,
@@ -148,6 +186,8 @@ class Server {
     'hiddenRouteUrls': List<String>.of(hiddenRouteUrls),
     'libraryOrder': List<String>.of(libraryOrder),
     'hiddenLibraryIds': List<String>.of(hiddenLibraryIds),
+    'keepAliveDays': ?keepAliveDays,
+    'lastWatchedAt': ?lastWatchedAt?.toIso8601String(),
     'lastOpenedAt': ?lastOpenedAt?.toIso8601String(),
     'isPrivate': isPrivate,
     'includeInAggregation': includeInAggregation,
@@ -175,6 +215,7 @@ class Server {
       final server = Server(
         id: _requiredBackupString(fields, 'id'),
         kind: _serverKind(fields),
+        allowDownloads: _optionalBackupBool(fields, 'allowDownloads'),
         url: url,
         token: _requiredBackupString(fields, 'token'),
         userId: _requiredBackupString(fields, 'userId'),
@@ -195,6 +236,12 @@ class Server {
             _optionalBackupStringList(fields, 'libraryOrder') ?? const [],
         hiddenLibraryIds:
             _optionalBackupStringList(fields, 'hiddenLibraryIds') ?? const [],
+        keepAliveDays: switch (fields['keepAliveDays']) {
+          null => null,
+          int days when days >= 0 => days,
+          _ => _invalidBackupPayload(),
+        },
+        lastWatchedAt: _optionalBackupDate(fields, 'lastWatchedAt'),
         lastOpenedAt: _optionalBackupDate(fields, 'lastOpenedAt'),
         isPrivate: _optionalBackupBool(fields, 'isPrivate') ?? false,
         includeInAggregation:
@@ -236,6 +283,8 @@ class Server {
     return switch (_requiredBackupString(fields, 'kind')) {
       'emby' => ServerKind.emby,
       'jellyfin' => ServerKind.jellyfin,
+      'plex' => ServerKind.plex,
+      'fnos' => ServerKind.fnos,
       _ => _invalidBackupPayload(),
     };
   }

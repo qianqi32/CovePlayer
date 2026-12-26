@@ -1,3 +1,4 @@
+import '../../app/cove_cupertino_design.dart';
 import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
@@ -56,6 +57,7 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
   var _mode = _BackupMode.local;
   var _busy = false;
   var _testingConnection = false;
+  bool? _connectionResult;
   var _latestOnly = false;
   Set<WebDavBackupSection> _sections = {
     WebDavBackupSection.appPreferences,
@@ -142,7 +144,10 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
       return true;
     });
     if (!mounted) return;
-    setState(() => _testingConnection = false);
+    setState(() {
+      _testingConnection = false;
+      _connectionResult = connected == true;
+    });
     if (connected == true) {
       _showMessage(l10n.text('连接成功'), severity: CoveFeedbackSeverity.success);
     }
@@ -153,6 +158,12 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
     final includeSessions = sections.contains(
       WebDavBackupSection.serverSessions,
     );
+    if (includeSessions &&
+        widget.sessionController.spaceLocked &&
+        widget.sessionController.hasPrivateServers) {
+      showCoveFeedback(context, '请先解锁隐藏空间再备份全部服务器');
+      return;
+    }
     final l10n = context.l10n;
     final uploaded = await _run((configuration) async {
       final backup = await _service.encryptBackup(
@@ -610,6 +621,13 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
     final previousProxyRoutes = widget.preferences
         .exportProxyRoutesBackupJson();
     final previousAiSubtitle = widget.preferences.exportAiSubtitleBackupJson();
+    if (hasSessions &&
+        widget.sessionController.spaceLocked &&
+        widget.sessionController.hasPrivateServers) {
+      setState(() => _busy = false);
+      showCoveFeedback(context, '请先解锁隐藏空间再恢复服务器');
+      return;
+    }
     final previousServers = List<Server>.of(widget.sessionController.servers);
     final previousActiveServerId = widget.sessionController.activeServer?.id;
     Map<String, Object?>? previousHistory;
@@ -1000,7 +1018,7 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
       ],
     ),
     CoveSettingsSection(
-      title: context.l10n.text('剪贴板'),
+      title: context.l10n.text('本地偏好'),
       children: [
         CoveSettingsTile(
           icon: Icons.copy_outlined,
@@ -1022,65 +1040,112 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
 
   List<Widget> _webDavBackupSections(BuildContext context) => [
     CoveSettingsSection(
-      title: context.l10n.text('WebDAV 配置'),
+      title: context.l10n.text('WebDAV 连接'),
       children: [
-        Padding(
-          padding: const EdgeInsets.all(CoveDesign.space16),
-          child: Column(
-            children: [
-              CoveTextFormField(
-                controller: _url,
-                label: context.l10n.text('服务器地址'),
-                placeholder: 'https://dav.example.com/files',
-                keyboardType: TextInputType.url,
-                validator: (value) =>
-                    WebDavConfiguration.isSecureUrl(value ?? '')
-                    ? null
-                    : context.l10n.text('请输入有效的 HTTPS 地址'),
-              ),
-              const SizedBox(height: CoveDesign.space12),
-              CoveTextFormField(
-                controller: _userName,
-                label: context.l10n.text('用户名'),
-                validator: _required,
-              ),
-              const SizedBox(height: CoveDesign.space12),
-              CoveTextFormField(
-                controller: _password,
-                obscureText: true,
-                label: context.l10n.text('密码（可选）'),
-              ),
-              const SizedBox(height: CoveDesign.space12),
-              CoveTextFormField(
-                controller: _remotePath,
-                label: context.l10n.text('远端目录'),
-                validator: _required,
-              ),
-              const SizedBox(height: CoveDesign.space16),
-              SizedBox(
-                width: double.infinity,
-                child: CoveButton(
-                  tone: CoveButtonTone.outlined,
-                  onPressed: _busy ? null : _testConnection,
-                  icon: _testingConnection
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child:
-                              CoveDesignSystemScope.of(context) ==
-                                  CoveInterfaceStyle.cupertino
-                              ? const cupertino.CupertinoActivityIndicator(
-                                  radius: 9,
-                                )
-                              : const CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.link_outlined),
-                  child: Text(context.l10n.text('测试连接')),
+        if (CoveDesignSystemScope.of(context) ==
+            CoveInterfaceStyle.cupertino) ...[
+          for (final (label, controller, hint) in [
+            ('服务器地址', _url, 'https://dav.example.com/files'),
+            ('用户名', _userName, '输入用户名'),
+            ('密码（可选）', _password, '输入密码'),
+            ('远端目录', _remotePath, '/CovePlayer'),
+          ])
+            CoveCupertinoInsetFieldRow(
+              label: context.l10n.text(label),
+              labelWidth: 96,
+              child: cupertino.CupertinoTextFormFieldRow(
+                padding: EdgeInsets.zero,
+                controller: controller,
+                enabled: !_busy,
+                onChanged: (_) {
+                  if (_connectionResult != null) {
+                    setState(() => _connectionResult = null);
+                  }
+                },
+                placeholder: hint,
+                placeholderStyle: CoveCupertinoInsetFieldRow.placeholderStyle(
+                  context,
                 ),
+                keyboardType: controller == _url
+                    ? TextInputType.url
+                    : TextInputType.text,
+                obscureText: controller == _password,
+                autocorrect: false,
+                enableSuggestions: false,
+                validator: controller == _password
+                    ? null
+                    : controller == _url
+                    ? (value) => WebDavConfiguration.isSecureUrl(value ?? '')
+                          ? null
+                          : context.l10n.text('请输入有效的 HTTPS 地址')
+                    : _required,
               ),
-            ],
+            ),
+          _WebDavConnectionStatusTile(
+            result: _connectionResult,
+            testing: _testingConnection,
+            onTest: _busy ? null : _testConnection,
           ),
-        ),
+        ] else
+          Padding(
+            padding: const EdgeInsets.all(CoveDesign.space16),
+            child: Column(
+              children: [
+                CoveTextFormField(
+                  controller: _url,
+                  label: context.l10n.text('服务器地址'),
+                  placeholder: 'https://dav.example.com/files',
+                  keyboardType: TextInputType.url,
+                  validator: (value) =>
+                      WebDavConfiguration.isSecureUrl(value ?? '')
+                      ? null
+                      : context.l10n.text('请输入有效的 HTTPS 地址'),
+                ),
+                const SizedBox(height: CoveDesign.space12),
+                CoveTextFormField(
+                  controller: _userName,
+                  label: context.l10n.text('用户名'),
+                  validator: _required,
+                ),
+                const SizedBox(height: CoveDesign.space12),
+                CoveTextFormField(
+                  controller: _password,
+                  obscureText: true,
+                  label: context.l10n.text('密码（可选）'),
+                ),
+                const SizedBox(height: CoveDesign.space12),
+                CoveTextFormField(
+                  controller: _remotePath,
+                  label: context.l10n.text('远端目录'),
+                  validator: _required,
+                ),
+                const SizedBox(height: CoveDesign.space16),
+                SizedBox(
+                  width: double.infinity,
+                  child: CoveButton(
+                    tone: CoveButtonTone.outlined,
+                    onPressed: _busy ? null : _testConnection,
+                    icon: _testingConnection
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child:
+                                CoveDesignSystemScope.of(context) ==
+                                    CoveInterfaceStyle.cupertino
+                                ? const cupertino.CupertinoActivityIndicator(
+                                    radius: 9,
+                                  )
+                                : const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                          )
+                        : const Icon(Icons.link_outlined),
+                    child: Text(context.l10n.text('测试连接')),
+                  ),
+                ),
+              ],
+            ),
+          ),
         CoveSettingsSwitchTile(
           icon: Icons.sync_rounded,
           title: context.l10n.text('自动同步'),
@@ -1114,7 +1179,7 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
       ],
     ),
     CoveSettingsSection(
-      title: 'WebDAV',
+      title: context.l10n.text('云端操作'),
       children: [
         CoveSettingsTile(
           icon: Icons.inventory_2_outlined,
@@ -1270,4 +1335,22 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
     }
     return l10n.text(source);
   }
+}
+
+class _WebDavConnectionStatusTile extends StatelessWidget {
+  const _WebDavConnectionStatusTile({required this.result, required this.testing, required this.onTest});
+  final bool? result;
+  final bool testing;
+  final VoidCallback? onTest;
+
+  @override
+  Widget build(BuildContext context) => CoveCupertinoFormAction(
+    context.l10n.text(switch (result) {
+      null => '测试连接',
+      true => '连接成功 · 再次测试',
+      false => '连接失败 · 重试',
+    }),
+    busy: testing,
+    onPressed: onTest,
+  );
 }

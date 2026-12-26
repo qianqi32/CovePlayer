@@ -9,6 +9,8 @@ abstract final class DeviceCapabilities {
 
   static DevicePerformanceTier _performanceTier =
       DevicePerformanceTier.standard;
+  static Set<String> _dvProfiles = const {};
+  static Set<String> get dvProfiles => _dvProfiles;
   static Set<String> _videoCodecs = const {};
   static Set<String> _audioCodecs = const {};
 
@@ -36,6 +38,7 @@ abstract final class DeviceCapabilities {
       final codecs = await _channel.invokeMapMethod<String, dynamic>(
         'mediaCodecs',
       );
+      _dvProfiles = _codecSet(codecs?['dv']);
       _videoCodecs = _codecSet(codecs?['video']);
       _audioCodecs = _codecSet(codecs?['audio']);
     } on PlatformException {

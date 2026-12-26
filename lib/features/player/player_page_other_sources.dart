@@ -358,19 +358,27 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: Text(
-                      source.label.startsWith('版本 ')
-                          ? choice.entry.item.title
-                          : source.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          source.label.startsWith('版本 ')
+                              ? choice.entry.item.title
+                              : source.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
+                        ),
+                        if (showBadges)
+                          MediaBadgeStrip(source: source, onDark: true),
+                      ],
                     ),
                   ),
                   if (range != null) ...[
@@ -481,16 +489,28 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
                       ),
                       if (selected) ...[
                         const SizedBox(width: 8),
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: Colors.white,
-                          size: 19,
-                        ),
+                        const CoveCupertinoSelectionBadge(size: 19),
                       ],
                     ],
                   ),
-                  if (labels.isNotEmpty ||
-                      source.audioTracks.isNotEmpty ||
+                  if (showBadges) ...[
+                    const SizedBox(height: 7),
+                    MediaBadgeStrip(
+                      source: source,
+                      height: 19,
+                      onDark: true,
+                      wrap: true,
+                      fallback: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final label in labels)
+                            _PlayerDynamicRangeBadge(label: label),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (source.audioTracks.isNotEmpty ||
                       source.subtitleTracks.isNotEmpty ||
                       size != null ||
                       bitrate != null) ...[
@@ -500,8 +520,6 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        for (final label in labels)
-                          _PlayerDynamicRangeBadge(label: label),
                         if (source.audioTracks.isNotEmpty)
                           Semantics(
                             label:
@@ -667,14 +685,7 @@ class _PlayerSourceServerIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = server.icon?.trim();
-    final fallback = Image.asset(
-      server.kind == ServerKind.emby
-          ? 'assets/images/servers/emby.png'
-          : 'assets/images/servers/jellyfin.png',
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-    );
+    final fallback = ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
     if (icon == null || icon.isEmpty) return fallback;
     final image = icon.startsWith('asset:')
         ? Image.asset(
@@ -684,7 +695,7 @@ class _PlayerSourceServerIcon extends StatelessWidget {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => fallback,
           )
-        : CachedNetworkImage(
+        : CovePosterImage(
             imageUrl: icon,
             httpHeaders: ServerIconCache.headersFor(server, icon),
             cacheKey: ServerIconCache.keyFor(icon),

@@ -19,10 +19,12 @@ class DiagnosticsCenterPage extends StatefulWidget {
     super.key,
     this.reporter,
     required this.sessionController,
+    this.onConnectionCheck,
   });
 
   final CrashReporter? reporter;
   final SessionController sessionController;
+  final ValueChanged<BuildContext>? onConnectionCheck;
 
   @override
   State<DiagnosticsCenterPage> createState() => _DiagnosticsCenterPageState();
@@ -43,10 +45,17 @@ class _DiagnosticsCenterPageState extends State<DiagnosticsCenterPage> {
     builder: (context, _) {
       final reports = _reporter.reports;
       return CoveSettingsPage(
-        title: context.l10n.text('诊断中心'),
+        title: context.l10n.text('诊断与日志'),
         children: [
           CoveSettingsSection(
             children: [
+              if (widget.onConnectionCheck case final check?)
+                CoveSettingsTile(
+                  icon: Icons.wifi,
+                  title: '连接诊断',
+                  description: '检查各服务器的媒体库访问与响应耗时',
+                  onTap: () => check(context),
+                ),
               CoveSettingsTile(
                 icon: Icons.network_check_rounded,
                 title: context.l10n.text('网络诊断'),

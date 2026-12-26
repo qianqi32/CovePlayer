@@ -1,3 +1,5 @@
+import 'package:prism_ui/segmented_control.dart' as prism;
+import 'cove_modal.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
@@ -192,19 +194,24 @@ class CoveButton extends material.StatelessWidget {
             0.6,
           ),
         };
-    return CupertinoButton(
-      minimumSize: Size(0, minHeight),
-      padding: padding ?? defaultPadding,
-      borderRadius: BorderRadius.circular(999),
-      color: background,
-      disabledColor: disabledBg,
-      pressedOpacity: pressedOpacity,
-      onPressed: onPressed,
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: foreground, fontSize: 15, fontWeight: weight),
-        child: IconTheme.merge(
-          data: IconThemeData(color: foreground, size: 18),
-          child: content,
+    return CovePressable(enabled: enabled,
+      child: CupertinoButton(
+        minimumSize: Size(0, minHeight),
+        padding: padding ?? defaultPadding,
+        borderRadius: BorderRadius.circular(999),
+        color: background,
+        disabledColor: disabledBg,
+        pressedOpacity: pressedOpacity.clamp(.85, 1.0),
+        onPressed: onPressed == null ? null : () {
+          if (tone == CoveButtonTone.filled) CoveHaptics.light();
+          onPressed!();
+        },
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: foreground, fontSize: 15, fontWeight: weight),
+          child: IconTheme.merge(
+            data: IconThemeData(color: foreground, size: 18),
+            child: content,
+          ),
         ),
       ),
     );
@@ -288,14 +295,16 @@ class CoveTextField extends material.StatelessWidget {
       ),
       CoveInterfaceStyle.cupertino => CupertinoTextField(
         cursorOpacityAnimates: false,
+        placeholderStyle: CoveCupertinoInsetFieldRow.placeholderStyle(context),
         controller: controller,
         focusNode: focusNode,
         placeholder: placeholder,
         prefix: prefix,
         suffix: suffix,
         obscureText: obscureText,
-        autocorrect: autocorrect,
-        enableSuggestions: enableSuggestions,
+        autocorrect: autocorrect && !obscureText && keyboardType != TextInputType.url,
+        enableSuggestions: enableSuggestions && !obscureText && keyboardType != TextInputType.url,
+        enableIMEPersonalizedLearning: !obscureText && keyboardType != TextInputType.url && enableSuggestions,
         enabled: enabled,
         autofocus: autofocus,
         minLines: minLines,
@@ -620,10 +629,13 @@ class CoveIconButton extends material.StatelessWidget {
                 ),
               ),
       ),
-      CoveInterfaceStyle.cupertino => CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        child: icon,
+      CoveInterfaceStyle.cupertino => CovePressable(enabled: onPressed != null,
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          pressedOpacity: .85,
+          onPressed: onPressed,
+          child: icon,
+        ),
       ),
       CoveInterfaceStyle.material3 => material.IconButton(
         tooltip: tooltip,
@@ -882,12 +894,12 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
       unawaited(() async {
         widget.onOpenChanged?.call(true);
         try {
-          await showCupertinoModalPopup<void>(
+          await showCoveActionSheet<void>(
             context: context,
-            builder: (context) => CupertinoActionSheet(
+            builder: (context) => CoveActionSheet(
               actions: [
                 for (final action in widget.actions)
-                  CupertinoActionSheetAction(
+                  CoveSheetAction(
                     key: action.key,
                     isDestructiveAction: action.destructive,
                     onPressed: () {
@@ -1028,39 +1040,7 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
           ],
         ),
       ),
-      CoveInterfaceStyle.cupertino when CoveCupertinoLayout.usesAndroidStyle(context) =>
-        _androidCupertinoSegments(context),
-      CoveInterfaceStyle.cupertino => material.Container(
-        height: CoveCupertinoTokens.floatingPillRadius * 2,
-        padding: const material.EdgeInsets.all(4),
-        decoration: CoveCupertinoLayout.usesAndroidStyle(context)
-            ? material.ShapeDecoration(
-                color: material.Theme.of(context).colorScheme.surfaceContainerHighest,
-                shape: material.RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(
-                    CoveCupertinoTokens.floatingPillRadius,
-                  ),
-                ),
-              )
-            : material.BoxDecoration(
-                color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-                borderRadius: BorderRadius.circular(
-                  CoveCupertinoTokens.floatingPillRadius,
-                ),
-              ),
-        child: material.Row(
-          mainAxisSize: expanded
-              ? material.MainAxisSize.max
-              : material.MainAxisSize.min,
-          children: [
-            for (final item in items)
-              if (expanded)
-                material.Expanded(child: _cupertinoSegment(context, item))
-              else
-                _cupertinoSegment(context, item),
-          ],
-        ),
-      ),
+      CoveInterfaceStyle.cupertino => _cupertinoSegments(context),
       CoveInterfaceStyle.material3 => material.SegmentedButton<T>(
         segments: [
           for (final item in items)
@@ -1085,7 +1065,34 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
     };
   }
 
-  material.Widget _androidCupertinoSegments(material.BuildContext context) {
+  material.Widget _cupertinoSegments(material.BuildContext context) {
+    if (items.every((item) => item.icon == null)) {
+      final segments = material.IgnorePointer(
+        ignoring: onChanged == null,
+        child: prism.SegmentedControl<T>(
+          value: value,
+          segments: [for (final item in items) (item.value, item.label)],
+          onChanged: (next) => onChanged?.call(next),
+        ),
+      );
+      if (expanded) return segments;
+      final painter = material.TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      var width = 0.0;
+      for (final item in items) {
+        painter.text = TextSpan(
+          text: item.label,
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        );
+        painter.layout();
+        if (painter.width > width) width = painter.width;
+      }
+      painter.dispose();
+      return SizedBox(width: (width + 28) * items.length + 6, child: segments);
+    }
+
     final index = items.indexWhere((item) => item.value == value);
     final brightness = material.Theme.of(context).brightness;
     final dark = brightness == material.Brightness.dark;
@@ -1095,20 +1102,14 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
       reduced: Duration.zero,
     );
     final control = material.Container(
-      height: 38,
+      height: 36,
       padding: const material.EdgeInsets.all(3),
       decoration: material.ShapeDecoration(
         color:
             backgroundColor ??
-            CupertinoColors.tertiarySystemFill.resolveFrom(context),
+            const Color(0xFF767680).withValues(alpha: dark ? .24 : .12),
         shape: material.RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(19),
-          side: material.BorderSide(
-            color: CupertinoColors.separator
-                .resolveFrom(context)
-                .withValues(alpha: dark ? .28 : .18),
-            width: 0.5,
-          ),
         ),
       ),
       child: material.Stack(
@@ -1116,9 +1117,9 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
           if (index >= 0)
             material.AnimatedAlign(
               duration: duration,
-              curve: material.Curves.easeOutCubic,
+              curve: CoveMotion.feedbackCurve,
               alignment: material.AlignmentDirectional(
-                index * 2 / (items.length - 1) - 1,
+                items.length == 1 ? 0 : index * 2 / (items.length - 1) - 1,
                 0,
               ),
               child: material.FractionallySizedBox(
@@ -1126,10 +1127,11 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
                 heightFactor: 1,
                 child: material.DecoratedBox(
                   decoration: material.ShapeDecoration(
-                    color: (dark
-                            ? const material.Color(0xFF3A3A3E)
-                            : CupertinoColors.white)
-                        .withValues(alpha: onChanged == null ? .6 : 1),
+                    color:
+                        (dark
+                                ? const material.Color(0xFF636366)
+                                : CupertinoColors.white)
+                            .withValues(alpha: onChanged == null ? .6 : 1),
                     shadows: const [
                       material.BoxShadow(
                         color: material.Color(0x1A000000),
@@ -1139,12 +1141,6 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
                     ],
                     shape: material.RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: material.BorderSide(
-                        color: dark
-                            ? const material.Color(0x26FFFFFF)
-                            : const material.Color(0x12000000),
-                        width: 0.5,
-                      ),
                     ),
                   ),
                 ),
@@ -1163,7 +1159,10 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
                           ? null
                           : item.value == value
                           ? () {}
-                          : () => onChanged!(item.value),
+                          : () {
+                              CoveHaptics.selection();
+                              onChanged!(item.value);
+                            },
                       child: _cupertinoLabel(context, item),
                     ),
                   ),
@@ -1175,44 +1174,6 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
     );
     return expanded ? control : material.IntrinsicWidth(child: control);
   }
-
-  material.Widget _cupertinoSegment(
-    material.BuildContext context,
-    CoveSegmentedItem<T> item,
-  ) => material.Semantics(
-    selected: item.value == value,
-    child: material.AnimatedContainer(
-      duration: CoveCupertinoTokens.stateDuration,
-      curve: material.Curves.easeOutCubic,
-      decoration: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? material.ShapeDecoration(
-              color: item.value == value
-                  ? material.Theme.of(context).colorScheme.primary.withValues(
-                      alpha: onChanged == null ? .45 : 1,
-                    )
-                  : material.Colors.transparent,
-              shape: material.RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(
-                  CoveCupertinoTokens.floatingPillRadius - 4,
-                ),
-              ),
-            )
-          : material.BoxDecoration(
-              color: item.value == value
-                  ? CupertinoColors.systemBackground.resolveFrom(context)
-                  : material.Colors.transparent,
-              borderRadius: BorderRadius.circular(
-                CoveCupertinoTokens.floatingPillRadius - 4,
-              ),
-            ),
-      child: CupertinoButton(
-        minimumSize: material.Size.zero,
-        padding: material.EdgeInsets.zero,
-        onPressed: onChanged == null ? null : () => onChanged!(item.value),
-        child: _cupertinoLabel(context, item),
-      ),
-    ),
-  );
 }
 
 /// A compact selectable token used for filters and other multi-select facets.
@@ -1481,15 +1442,15 @@ class CoveChoiceFormField<T> extends material.StatelessWidget {
                                 ),
                             ],
                           )
-                        : await showCupertinoModalPopup<T>(
+                        : await showCoveActionSheet<T>(
                             context: context,
-                            builder: (sheetContext) => CupertinoActionSheet(
+                            builder: (sheetContext) => CoveActionSheet(
                               title: label == null
                                   ? null
                                   : material.Text(label!),
                               actions: [
                                 for (final item in items)
-                                  CupertinoActionSheetAction(
+                                  CoveSheetAction(
                                     isDefaultAction:
                                         item.value == selected.value,
                                     onPressed: () =>
@@ -1498,7 +1459,7 @@ class CoveChoiceFormField<T> extends material.StatelessWidget {
                                     child: material.Text(item.label),
                                   ),
                               ],
-                              cancelButton: CupertinoActionSheetAction(
+                              cancelButton: CoveSheetAction(
                                 onPressed: () =>
                                     Navigator.of(sheetContext).pop(),
                                 child: const material.Text('取消'),
@@ -1540,13 +1501,7 @@ class CoveSwitch extends material.StatelessWidget {
           ),
         ),
         CoveInterfaceStyle.cupertino =>
-          CoveCupertinoLayout.usesAndroidStyle(context)
-              ? CoveCupertinoSwitch(value: value, onChanged: onChanged, label: label)
-              : CupertinoSwitch(
-                  value: value,
-                  activeTrackColor: CoveCupertinoColors.controlAccent(context),
-                  onChanged: onChanged,
-                ),
+          CoveCupertinoSwitch(value: value, onChanged: onChanged, label: label),
         CoveInterfaceStyle.material3 => material.Switch(
           value: value,
           onChanged: onChanged,
@@ -1713,22 +1668,9 @@ class CovePageScaffold extends material.StatelessWidget {
               child: material.Icon(primaryActionIcon),
             );
       final pageBg = CoveCupertinoColors.background(context);
-      final canPop = material.Navigator.canPop(context);
       return CupertinoPageScaffold(
         backgroundColor: pageBg,
-        navigationBar: CupertinoNavigationBar(
-          backgroundColor: useAndroidStyle ? pageBg : null,
-          border: useAndroidStyle ? null : const Border(),
-          automaticallyImplyLeading: !useAndroidStyle,
-          leading: useAndroidStyle && canPop
-              ? circleButton(
-                  icon: CupertinoIcons.back,
-                  label: material.MaterialLocalizations.of(
-                    context,
-                  ).backButtonTooltip,
-                  onPressed: () => material.Navigator.maybePop(context),
-                )
-              : null,
+        navigationBar: CoveCupertinoNavigationBar(
           middle: material.Text(
             title,
             maxLines: 1,
@@ -1812,8 +1754,7 @@ class CoveDialog extends material.StatelessWidget {
             ),
           ),
         ),
-        CoveInterfaceStyle.cupertino when CoveCupertinoLayout.usesAndroidStyle(context) =>
-          CoveCupertinoAlert(
+        CoveInterfaceStyle.cupertino => CoveCupertinoAlert(
             title: title,
             content: content,
             constraints: constraints,
@@ -1827,19 +1768,6 @@ class CoveDialog extends material.StatelessWidget {
                 ),
             ],
           ),
-        CoveInterfaceStyle.cupertino => CupertinoAlertDialog(
-          title: title,
-          content: content,
-          actions: [
-            for (final action in actions)
-              CupertinoDialogAction(
-                isDestructiveAction: action.tone == CoveButtonTone.destructive,
-                isDefaultAction: action.tone == CoveButtonTone.filled,
-                onPressed: action.onPressed,
-                child: material.Text(action.label),
-              ),
-          ],
-        ),
         CoveInterfaceStyle.material3 => material.AlertDialog(
           title: title,
           content: content,

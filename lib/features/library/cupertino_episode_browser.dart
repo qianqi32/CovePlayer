@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
+import '../../app/cove_motion.dart';
 import '../../ui/typography.dart';
 import '../home/cupertino_home_components.dart';
 
@@ -354,22 +355,10 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: index == activeGroup
-                              ? (dark
-                                    ? Colors.white.withValues(alpha: 0.18)
-                                    : Colors.black.withValues(alpha: 0.11))
-                              : (dark
-                                    ? Colors.white.withValues(alpha: 0.07)
-                                    : Colors.black.withValues(alpha: 0.045)),
-                          shape: RoundedSuperellipseBorder(
-                            borderRadius: BorderRadius.circular(17),
-                            side: BorderSide(
-                              color: index == activeGroup
-                                  ? (dark
-                                        ? Colors.white.withValues(alpha: 0.22)
-                                        : Colors.black.withValues(alpha: 0.12))
-                                  : Colors.transparent,
-                              width: 0.6,
-                            ),
+                              ? Theme.of(context).colorScheme.primary
+                              : primaryText.withValues(alpha: dark ? .09 : .055),
+                          shape: const RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(1000)),
                           ),
                         ),
                         child: Padding(
@@ -385,7 +374,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: index == activeGroup
-                                  ? primaryText
+                                  ? Theme.of(context).colorScheme.onPrimary
                                   : secondaryText,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -484,29 +473,38 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
           groupSelector,
           const SizedBox(height: 12),
         ],
-        if (widget.loading)
-          const CupertinoEpisodeSkeleton()
-        else if (widget.failed)
-          CoveCupertinoStatus(
-            message: context.l10n.text('暂时无法加载分集'),
-            onRetry: widget.onRetry,
-          )
-        else if (widget.episodeCount == 0)
-          const CoveCupertinoStatus(message: '暂无分集')
-        else
-          SizedBox(
-            height: CupertinoEpisodeSkeleton.railHeight(context),
-            child: ListView.separated(
-              key: ValueKey('season-episodes:${widget.selectedSeasonId}'),
-              controller: _listController,
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: widget.episodeCount,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) =>
-                  widget.itemBuilder(context, index, episodeWidth),
-            ),
-          ),
+        SizedBox(
+          height: CupertinoEpisodeSkeleton.railHeight(context),
+          child: widget.loading
+              ? const CupertinoEpisodeSkeleton()
+              : TweenAnimationBuilder<double>(
+                  key: ValueKey(widget.selectedSeasonId),
+                  duration: CoveMotion.duration(
+                    context,
+                    standard: CoveMotion.content,
+                    reduced: Duration.zero,
+                  ),
+                  tween: Tween(begin: 0, end: 1),
+                  curve: CoveMotion.feedbackCurve,
+                  builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+                  child: widget.failed
+                      ? CoveCupertinoStatus(
+                          message: context.l10n.text('暂时无法加载分集'),
+                          onRetry: widget.onRetry,
+                        )
+                      : widget.episodeCount == 0
+                      ? const CoveCupertinoStatus(message: '暂无分集')
+                      : ListView.separated(
+                        controller: _listController,
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: widget.episodeCount,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) =>
+                            widget.itemBuilder(context, index, episodeWidth),
+                      ),
+                ),
+        ),
       ],
     );
   }
@@ -530,7 +528,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
     final textStyle = CoveTextStyle.subheadline
         .of(anchorContext, emphasized: true)
         .copyWith(color: CoveCupertinoColors.primaryText(anchorContext));
-    final selectionColor = CoveCupertinoColors.selectionAccent(anchorContext);
+    final selectionColor = Theme.of(anchorContext).colorScheme.primary;
     final selection = await showCoveCupertinoGlassMenu<String>(
       context: anchorContext,
       anchorContext: anchorContext,
@@ -621,11 +619,13 @@ class _SeasonHeaderIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
-    child: cupertino.CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size(36, 36),
-      onPressed: onPressed,
-      child: Icon(icon, size: 17, color: color),
+    child: CovePressable(
+      child: cupertino.CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(36, 36),
+        onPressed: onPressed,
+        child: Icon(icon, size: 17, color: color),
+      ),
     ),
   );
 }
@@ -800,7 +800,7 @@ class _CupertinoSeasonEpisodesPageState
   Future<void> _handleToggleAllWatched() async {
     final callback = widget.onToggleAllWatched;
     if (callback == null || _isUpdatingWatched) return;
-    HapticFeedback.lightImpact();
+    CoveHaptics.medium();
     _bannerTimer?.cancel();
     setState(() => _isUpdatingWatched = true);
 
@@ -895,9 +895,6 @@ class _CupertinoSeasonEpisodesPageState
     final fillColor = _bannerError
         ? (dark ? const Color(0xE62E1416) : const Color(0xE8FDECEC))
         : (dark ? const Color(0xE6142820) : const Color(0xE8EAF7F1));
-    final borderColor = _bannerError
-        ? (dark ? const Color(0x40F87171) : const Color(0x33B42318))
-        : (dark ? const Color(0x3834D399) : const Color(0x22000000));
     final accentColor = _bannerError
         ? (dark ? const Color(0xFFFCA5A5) : const Color(0xFFB42318))
         : (dark ? const Color(0xFF34D399) : const Color(0xFF108A54));
@@ -917,16 +914,17 @@ class _CupertinoSeasonEpisodesPageState
           child: AnimatedOpacity(
             opacity: _bannerVisible && _bannerText != null ? 1 : 0,
             duration: const Duration(milliseconds: 180),
-            child: ClipRRect(
+            child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(24),
               child: BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: fillColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: borderColor, width: 0.6),
-                    boxShadow: [
+                    shape: const RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(24)),
+                    ),
+                    shadows: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: dark ? 0.28 : 0.1),
                         blurRadius: 16,

@@ -23,26 +23,86 @@ class _DetailHeroPlaceholder extends StatelessWidget {
   );
 }
 
+class _PlaybackPlaceholder extends StatelessWidget {
+  const _PlaybackPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      margin: const EdgeInsets.only(top: 6),
+      height: 44,
+      width: CoveCupertinoLayout.isTablet(context) ? 400 : MediaQuery.sizeOf(context).width * .76,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(26),
+      ),
+    ),
+  );
+}
+
+class _CupertinoDetailSkeleton extends StatelessWidget {
+  const _CupertinoDetailSkeleton({required this.item});
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final series = item.isSeries || item.isSeason;
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return CoveShimmer(
+      child: Column(
+        children: [
+          if (series || item.isPlayable) const _PlaybackPlaceholder(),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 52,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    child: CircleAvatar(radius: 16, backgroundColor: color),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (series)
+            const CupertinoEpisodeSkeleton(includeHeader: true)
+          else
+            SizedBox(
+              height: 72,
+              width: double.infinity,
+              child: ColoredBox(color: color),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DetailLoadingBody extends StatelessWidget {
   const _DetailLoadingBody();
 
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return CoveShimmer(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(width: 220, height: 28, color: color),
-        const SizedBox(height: 14),
-        Container(width: 150, height: 16, color: color),
-        const SizedBox(height: 24),
-        Container(width: double.infinity, height: 48, color: color),
-        const SizedBox(height: 28),
-        Container(width: 96, height: 22, color: color),
-        const SizedBox(height: 12),
-        Container(width: double.infinity, height: 72, color: color),
-      ],
-    ));
+    return CoveShimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: 220, height: 28, color: color),
+          const SizedBox(height: 14),
+          Container(width: 150, height: 16, color: color),
+          const SizedBox(height: 24),
+          Container(width: double.infinity, height: 48, color: color),
+          const SizedBox(height: 28),
+          Container(width: 96, height: 22, color: color),
+          const SizedBox(height: 12),
+          Container(width: double.infinity, height: 72, color: color),
+        ],
+      ),
+    );
   }
 }
 
@@ -174,7 +234,7 @@ class _DetailHeroState extends State<_DetailHero> {
           opacity: _imageLoaded ? 1 : 0,
           duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutCubic,
-          child: CachedNetworkImage(
+          child: CovePosterImage(
             imageUrl: image.uri.toString(),
             httpHeaders: image.headers,
             cacheKey: image.cacheKey,
@@ -231,7 +291,7 @@ class _DetailHeroState extends State<_DetailHero> {
                         .toDouble() *
                     .72,
                 height: 86,
-                child: CachedNetworkImage(
+                child: CovePosterImage(
                   key: ValueKey(logo.cacheKey),
                   imageUrl: logo.uri.toString(),
                   httpHeaders: logo.headers,
@@ -244,7 +304,8 @@ class _DetailHeroState extends State<_DetailHero> {
                       preferences?.detailTitleStyle == DetailTitleStyle.logoOnly
                       ? Text(logoDetail.name, maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall)
+                          style: theme.textTheme.headlineSmall,
+                        )
                       : const SizedBox.shrink(),
                 ),
               ),
@@ -462,7 +523,7 @@ class _CupertinoDetailHeroState extends State<_CupertinoDetailHero> {
             Colors.transparent,
           ],
         ).createShader(bounds),
-        child: CachedNetworkImage(
+        child: CovePosterImage(
           key: ValueKey(request.cacheKey),
           imageUrl: request.uri.toString(),
           httpHeaders: request.headers,
@@ -497,6 +558,7 @@ class _CupertinoDetailHeroState extends State<_CupertinoDetailHero> {
 
 class _DetailHeroActions extends StatelessWidget {
   const _DetailHeroActions({
+    required this.supportsFavorite,
     required this.isFavorite,
     required this.isUpdatingFavorite,
     required this.onToggleFavorite,
@@ -512,9 +574,12 @@ class _DetailHeroActions extends StatelessWidget {
     required this.isResumeHidden,
     required this.isUpdatingResume,
     required this.onPlayFromBeginning,
+    required this.trackingLabel,
+    required this.onTrack,
     required this.onHideFromResume,
   });
 
+  final bool supportsFavorite;
   final bool isFavorite;
   final bool isUpdatingFavorite;
   final Future<void> Function() onToggleFavorite;
@@ -530,13 +595,16 @@ class _DetailHeroActions extends StatelessWidget {
   final bool isResumeHidden;
   final bool isUpdatingResume;
   final VoidCallback? onPlayFromBeginning;
+  final String trackingLabel;
+  final VoidCallback? onTrack;
   final Future<void> Function()? onHideFromResume;
 
   @override
   Widget build(BuildContext context) {
     final canHideFromResume =
         hasResume && !isResumeHidden && onHideFromResume != null;
-    final hasMoreActions = onOfflineDownload != null || canHideFromResume;
+    final hasMoreActions =
+        onTrack != null || onOfflineDownload != null || canHideFromResume;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -561,7 +629,7 @@ class _DetailHeroActions extends StatelessWidget {
                         : Icons.check_circle_outline_rounded,
                   ),
           ),
-        _HeroActionButton(
+        if (supportsFavorite) _HeroActionButton(
           key: const ValueKey('hero-favorite-action'),
           tooltip: context.l10n.text(isFavorite ? '取消收藏' : '收藏'),
           label: context.l10n.text(isFavorite ? '已收藏' : '收藏'),
@@ -578,6 +646,8 @@ class _DetailHeroActions extends StatelessWidget {
         ),
         if (hasMoreActions)
           _HeroMoreActionsButton(
+            trackingLabel: trackingLabel,
+            onTrack: onTrack,
             offlineDownload: offlineDownload,
             isUpdatingOfflineDownload: isUpdatingOfflineDownload,
             onOfflineDownload: onOfflineDownload,
@@ -601,6 +671,8 @@ class _HeroMoreActionsButton extends StatelessWidget {
     required this.isPreparingDownloadPlan,
     required this.hasResume,
     required this.isUpdatingResume,
+    required this.trackingLabel,
+    required this.onTrack,
     required this.onHideFromResume,
   });
 
@@ -611,6 +683,8 @@ class _HeroMoreActionsButton extends StatelessWidget {
   final bool isPreparingDownloadPlan;
   final bool hasResume;
   final bool isUpdatingResume;
+  final String trackingLabel;
+  final VoidCallback? onTrack;
   final Future<void> Function()? onHideFromResume;
 
   @override
@@ -618,6 +692,12 @@ class _HeroMoreActionsButton extends StatelessWidget {
     final text = context.l10n;
     return CoveMenuButton(
       actions: [
+        if (onTrack != null)
+          CoveMenuAction(
+            label: trackingLabel,
+            icon: cupertino.CupertinoIcons.arrow_2_circlepath,
+            onPressed: onTrack,
+          ),
         if (onOfflineDownload != null)
           CoveMenuAction(
             key: const ValueKey('hero-download-action'),

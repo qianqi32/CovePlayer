@@ -24,6 +24,7 @@ dependencies:
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.2
   file: ^7.0.1
+  drift: ^2.31.0
   connectivity_plus: ^7.3.1
   dynamic_color: ^1.9.0
   material_color_utilities: ^0.13.0
@@ -50,7 +51,8 @@ dependencies:
   fluent_ui: ^4.16.1
   flutter_svg: ^2.3.0
   qr_flutter: ^4.1.0
-  liquid_glass_widgets: 1.16.1
+  prism_ui:
+    path: third_party/prism_ui
 
 dev_dependencies:
   flutter_test:
@@ -79,7 +81,7 @@ flutter:
   uses-material-design: true
   assets:
     - LICENSE
-    - docs/THIRD_PARTY_NOTICES.md
+    - THIRD_PARTY_NOTICES.md
     - assets/licenses/MDK-SDK-NOTICE.txt
     - assets/licenses/FFmpeg-LGPL-2.1.txt
     - assets/licenses/libass-ISC.txt
@@ -92,10 +94,15 @@ flutter:
     - assets/images/cove_icon_amber.png
     - assets/images/tmdb_logo.svg
     - assets/images/ducklog.svg
+    - assets/images/bangumi.png
+    - assets/images/anilist.png
+    - assets/images/simkl.png
     - assets/widgets/
     - assets/images/ratings/
     - assets/images/servers/emby.png
     - assets/images/servers/jellyfin.png
+    - assets/images/servers/plex.png
+    - assets/images/servers/fnos.png
     - assets/images/page_avatars/
     - assets/shaders/Anime4K_Clamp_Highlights.glsl
     - assets/shaders/Anime4K_Upscale_Deblur_Original_x2.glsl
@@ -110,14 +117,17 @@ flutter:
     - assets/shaders/Anime4K_Upscale_Denoise_CNN_x2_M.glsl
     - assets/shaders/Anime4K_Upscale_Denoise_CNN_x2_VL.glsl
     - assets/shaders/adaptive-sharpen.glsl
+    - assets/shaders/ArtCNN_C4F16.glsl
+    - assets/shaders/NVScaler.glsl
+    - assets/shaders/FSR1.glsl
     - assets/shaders/LICENSE
     - assets/shaders/NOTICE.md
     - assets/certs/cacert.pem
     - assets/fonts/HarmonyOS_Sans_SC_LICENSE.txt
+    - path: assets/fonts/HarmonyOS_Sans_SC_Bold.ttf
+      platforms: [windows, macos, linux, ios, web]
   fonts:
     - family: HarmonyOS Sans SC
       fonts:
         - asset: assets/fonts/HarmonyOS_Sans_SC_Regular.ttf
           weight: 400
-        - asset: assets/fonts/HarmonyOS_Sans_SC_Bold.ttf
-          weight: 700

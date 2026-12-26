@@ -2,6 +2,9 @@ package com.coveplayer.app
 
 import android.content.Context
 import android.util.Log
+import android.graphics.SurfaceTexture
+import android.view.TextureView
+import java.util.concurrent.atomic.AtomicLong
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.media3.common.C
@@ -17,7 +20,8 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.PlayerView
 import io.github.peerless2012.ass.media.AssHandler
-import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import io.github.peerless2012.ass.media.factory.AssRenderersFactory
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
@@ -39,6 +43,10 @@ internal class Media3Libass(
 
     @Volatile
     private var renderOffsetUs = 0L
+    @Volatile var correctionUs = 0L
+        private set
+    @Volatile private var videoTargetNs = 0L
+    @Volatile private var videoPtsUs = 0L
 
     @Volatile
     private var fontScale = 1f
@@ -67,18 +75,7 @@ internal class Media3Libass(
         }
     }
 
-    fun extractorsFactory(): ExtractorsFactory {
-        val defaults = DefaultExtractorsFactory().setSubtitleParserFactory(subtitleParserFactory)
-        return ExtractorsFactory {
-            defaults.createExtractors().apply {
-                forEachIndexed { index, extractor ->
-                    if (extractor is MatroskaExtractor) {
-                        this[index] = AssMatroskaExtractor(subtitleParserFactory, handler)
-                    }
-                }
-            }
-        }
-    }
+    fun mkvExtractor() = ZlibMatroskaExtractor(subtitleParserFactory, handler)
 
     fun renderersFactory(delegate: RenderersFactory): RenderersFactory =
         AssRenderersFactory(handler, delegate)
@@ -86,6 +83,10 @@ internal class Media3Libass(
     fun init(player: ExoPlayer) {
         handler.renderCallback = { it?.setFontScale(fontScale) }
         handler.init(player)
+        player.setVideoFrameMetadataListener { pts, releaseNs, _, _ ->
+            videoPtsUs = pts
+            videoTargetNs = releaseNs
+        }
     }
 
     fun attach(view: PlayerView, scale: Float) {
@@ -101,7 +102,32 @@ internal class Media3Libass(
             ),
         )
         overlay = texture
-        handler.videoTimeCallback = { timeUs -> texture.requestRender(timeUs - renderOffsetUs) }
+        // TextureView 更新回调反映字幕合成时间。只采集能与视频帧配对的样本，
+        // 以中位数抵消偶发调度延迟，避免将拖动和暂停计入偏移。
+        val target = AtomicLong()
+        val samples = mutableListOf<Long>()
+        correctionUs = 0L
+        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener by texture {
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                texture.onSurfaceTextureUpdated(surface)
+                val expected = target.getAndSet(0L)
+                if (expected == 0L || samples.size >= 15) return
+                val delta = (System.nanoTime() - expected) / 1000L
+                if (delta !in -80000L..80000L) return
+                samples.add(delta)
+                if (samples.size == 15) {
+                    val sorted = samples.sorted()
+                    if (sorted[11] - sorted[3] < 20000L) correctionUs = sorted[7]
+                }
+            }
+        }
+        handler.videoTimeCallback = { timeUs ->
+            val release = videoTargetNs
+            if (release > 0 && kotlin.math.abs(timeUs - videoPtsUs) < 50000L) {
+                target.set(release + (timeUs - videoPtsUs) * 1000L)
+            }
+            texture.requestRender(timeUs - renderOffsetUs + correctionUs)
+        }
         refresh()
     }
 
@@ -174,7 +200,22 @@ internal class Media3Libass(
 
     private fun refresh() {
         if (handler.videoTime >= 0) {
-            overlay?.requestRender(handler.videoTime - renderOffsetUs)
+            overlay?.requestRender(handler.videoTime - renderOffsetUs + correctionUs)
         }
+    }
+}
+
+@UnstableApi
+internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
+    val defaults = DefaultExtractorsFactory().setSubtitleParserFactory(parser)
+    val mode = DoviBridge.getConversionMode(context)
+    return ExtractorsFactory {
+        defaults.createExtractors().map { extractor ->
+            val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor() ?: extractor else extractor
+            val video = if (mode != DvConversionMode.DISABLED &&
+                (inner is MatroskaExtractor || inner is Mp4Extractor || inner is FragmentedMp4Extractor)
+            ) DoviExtractorWrapper(inner, mode) else inner
+            if (inner is MatroskaExtractor) CuelessSeekExtractorWrapper(video) else video
+        }.toTypedArray()
     }
 }

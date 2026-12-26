@@ -28,7 +28,7 @@ part 'fixtures/windows/pages.dart';
 part 'fixtures/windows/pages_settings.dart';
 part 'fixtures/windows/components.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final probePath = Platform.environment['COVE_WINDOWS_FIXTURE_PROBE_PATH'];
   if (probePath != null && probePath.trim().isNotEmpty) {
@@ -36,6 +36,7 @@ void main() {
     // production executable before recording shell evidence.
     File(probePath).writeAsStringSync('CovePlayer Windows UI Fixture');
   }
+  await loadCoveFontWeights();
   runApp(const WindowsUiFixtureApp());
 }
 

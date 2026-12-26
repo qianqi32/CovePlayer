@@ -118,7 +118,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
         );
       }
       final next = candidates[index];
-      return CachedNetworkImage(
+      return CovePosterImage(
         imageUrl: next.uri.toString(),
         httpHeaders: next.headers,
         cacheKey: next.cacheKey,
@@ -252,16 +252,12 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              CachedNetworkImage(
+                              CovePosterImage(
                                 imageUrl: image.uri.toString(),
                                 httpHeaders: image.headers,
                                 cacheKey: image.cacheKey,
                                 cacheManager: CoveImageCacheManager.instance,
                                 fit: BoxFit.cover,
-                                fadeInDuration: const Duration(
-                                  milliseconds: 220,
-                                ),
-                                fadeInCurve: Curves.easeOut,
                                 placeholder: (_, _) => ColoredBox(
                                   color: fluentWindows
                                       ? CoveWindowsFluentTokens
@@ -335,6 +331,9 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                   end: 7,
                                   child: _PosterPlayedBadge(),
                                 ),
+                              if (!isWindowsDesktop && widget.landscape &&
+                                  widget.showProgress && widget.onQuickPlay != null)
+                                CoveResumeTime(item: widget.item, onResume: widget.onQuickPlay),
                               if (widget.showProgress && progress > 0)
                                 Align(
                                   alignment: Alignment.bottomCenter,

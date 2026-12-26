@@ -227,23 +227,34 @@ void main() {
   );
 
   test('episode playback uses its own completed download cache key', () {
-    final detailPage = File(
-      'lib/features/library/media_detail_page.dart',
+    final playback = File(
+      'lib/features/library/media_detail_playback_actions.dart',
+    ).readAsStringSync();
+    final detailPage = File('lib/features/library/media_detail_page.dart')
+        .readAsStringSync();
+    final downloads = File(
+      'lib/features/library/media_detail_data_actions.dart',
     ).readAsStringSync();
 
     expect(
-      detailPage,
-      contains('final offlineDownloadId = OfflineDownloads.idFor('),
+      playback,
+      contains('OfflineDownloads.idFor(targetServer.id, item.id)'),
     );
+    expect(playback, contains('var offlineCacheId = offlineDownloadId;'));
     expect(
-      detailPage,
-      contains("playSessionId: 'offline-\$offlineDownloadId'"),
+      playback,
+      contains('OfflineDownloads.completedSource(offlineCacheId)'),
     );
+    expect(playback, contains("playSessionId: 'offline-\$offlineCacheId'"));
     expect(
-      detailPage,
-      contains('offlineCacheKey: hasCompletedOfflineDownload'),
+      playback,
+      contains('offlineCacheKey: isOfflineFallback ? offlineCacheId : null'),
     );
     expect(detailPage, contains('!detail.isSeries && !detail.isSeason'));
-    expect(detailPage, contains('showCoveAdaptiveSheet<bool>'));
+    expect(downloads, contains('showCoveAdaptiveSheet<bool>'));
+    expect(
+      OfflineDownloads.idFor('server', 'episode-2'),
+      isNot(OfflineDownloads.idFor('server', 'episode-1')),
+    );
   });
 }

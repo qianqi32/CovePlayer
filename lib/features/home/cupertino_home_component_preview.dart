@@ -1,6 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_home_card_button.dart';
@@ -11,6 +11,7 @@ import '../library/tmdb_api.dart';
 import '../servers/server.dart';
 import 'cupertino_home_components.dart';
 import 'cupertino_home_content_controller.dart';
+import 'cupertino_home_page_management.dart';
 import 'cupertino_public_home.dart';
 
 class CupertinoHomeComponentPreview extends StatelessWidget {
@@ -20,16 +21,20 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
     required this.snapshot,
     this.preferences,
     this.onOpen,
+    this.onResume,
     this.onOpenLibrary,
     this.onOpenTmdb,
+    this.onCategory,
   });
 
   final CupertinoHomeComponentConfiguration component;
   final CupertinoHomeContentSnapshot? snapshot;
   final AppPreferences? preferences;
-  final void Function(Server server, MediaItem item)? onOpen;
+  final void Function(Server server, MediaItem item, {Rect? origin})? onOpen;
+  final void Function(Server server, MediaItem item)? onResume;
   final void Function(Server server, MediaItem library)? onOpenLibrary;
   final ValueChanged<TmdbDiscoveryItem>? onOpenTmdb;
+  final ValueChanged<HomeCategoryContent>? onCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +56,19 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       );
     }
     if (!value.hasData) return _status(context, '当前条件没有内容');
+    if (value.categories.isNotEmpty) {
+      return _categoryRail(context, value.categories);
+    }
+    if (value.resumeItems.isNotEmpty) {
+      final rows = value.resumeItems;
+      return _mediaRail(
+        context,
+        rows.first.server,
+        rows.map((row) => row.item).toList(),
+        landscape: true,
+        origins: rows,
+      );
+    }
     if (value.statistics != null) {
       return _statistics(context, value.statistics!);
     }
@@ -164,7 +182,10 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       (index) => onOpen?.call(server, items[index]),
       (index) => _mediaRail(context, server, items.skip(1).toList()),
     ),
-    CupertinoHomeComponentView.libraries ||
+    CupertinoHomeComponentView.categoryLandscape ||
+    CupertinoHomeComponentView.categoryPoster ||
+    CupertinoHomeComponentView.categoryStack ||
+    CupertinoHomeComponentView.resumeAggregate ||
     CupertinoHomeComponentView.statistics => const SizedBox.shrink(),
   };
 
@@ -230,7 +251,10 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       (index) => onOpenTmdb?.call(items[index]),
       (index) => _tmdbRail(context, items.skip(1).toList()),
     ),
-    CupertinoHomeComponentView.libraries ||
+    CupertinoHomeComponentView.categoryLandscape ||
+    CupertinoHomeComponentView.categoryPoster ||
+    CupertinoHomeComponentView.categoryStack ||
+    CupertinoHomeComponentView.resumeAggregate ||
     CupertinoHomeComponentView.statistics => const SizedBox.shrink(),
   };
 
@@ -414,13 +438,182 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
     CupertinoHomeCardSize.large => 1.2,
   };
 
+  Widget _categoryRail(
+    BuildContext context,
+    List<HomeCategoryContent> entries,
+  ) {
+    final wide = component.view == CupertinoHomeComponentView.categoryLandscape;
+    final stack = component.view == CupertinoHomeComponentView.categoryStack;
+    final width =
+        (wide
+            ? 200.0
+            : stack
+            ? 172.0
+            : 116.0) *
+        _scale;
+    return SizedBox(
+      height: wide
+          ? width * 9 / 16
+          : stack
+          ? width * 1.14
+          : width * 1.5,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          final count = entry.media.length + entry.publicItems.length;
+          Widget cover(int i) {
+            if (entry.server != null) {
+              return CoveCupertinoMediaImage(
+                server: entry.server!,
+                item: entry.media[i],
+                landscape: wide,
+              );
+            }
+            return wide
+                ? _tmdbLandscape(entry.publicItems[i])
+                : CupertinoPublicImage(
+                    item: entry.publicItems[i],
+                    preferences: preferences,
+                  );
+          }
+
+          return SizedBox(
+            width: width,
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: onCategory == null ? null : () => onCategory!(entry),
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(
+                      color: CupertinoColors.systemGrey5.resolveFrom(context),
+                    ),
+                    if (count == 0)
+                      const Center(child: Icon(CupertinoIcons.folder_fill))
+                    else if (!stack)
+                      cover(0)
+                    else
+                      for (final i in [2, 1, 0])
+                        if (i < count)
+                          Positioned(
+                            top: width * (i == 0 ? .06 : .13),
+                            left:
+                                width *
+                                (i == 0
+                                    ? .2
+                                    : i == 1
+                                    ? .03
+                                    : .37),
+                            width: width * .6,
+                            height: width * .9,
+                            child: Transform.rotate(
+                              angle: i == 0
+                                  ? 0
+                                  : i == 1
+                                  ? -.16
+                                  : .16,
+                              child: DecoratedBox(
+                                decoration: const BoxDecoration(
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Color(0x44000000),
+                                      blurRadius: 10,
+                                    ),
+                                  ],
+                                ),
+                                child: ClipRSuperellipse(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: cover(i),
+                                ),
+                              ),
+                            ),
+                          ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x00000000),
+                            Color(0x11000000),
+                            Color(0xC0000000),
+                          ],
+                          stops: [0, .45, 1],
+                        ),
+                      ),
+                    ),
+                    if (entry.category.icon case final icon?)
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Color(0x66000000),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              cupertinoHomePageIconData(icon),
+                              color: CupertinoColors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 10,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (component.showTitle)
+                            Text(
+                              entry.category.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: CupertinoColors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          if (stack)
+                            Text(
+                              '${entry.total} 项',
+                              style: const TextStyle(
+                                color: CupertinoColors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _mediaRail(
     BuildContext context,
     Server server,
     List<MediaItem> items, {
     bool landscape = false,
     bool hero = false,
+    List<HomeResumeItem>? origins,
   }) {
+    Server originAt(int index) => origins?[index].server ?? server;
     final resume =
         component.dataSource.serverSource ==
         CupertinoHomeComponentSource.resume;
@@ -431,16 +624,38 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       (index) => component.showYear ? items[index].year?.toString() : null,
       (index) => component.showRating ? items[index].rating : null,
       (index) => resume && landscape
-          ? CoveCupertinoResumeArtwork(server: server, item: items[index])
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                CoveCupertinoResumeArtwork(
+                  server: originAt(index),
+                  item: items[index],
+                  onResume: onResume == null
+                      ? null
+                      : () => onResume!(originAt(index), items[index]),
+                ),
+                if (origins != null)
+                  Positioned(
+                    top: 7,
+                    right: 7,
+                    child: CupertinoServerPageIcon(
+                      server: originAt(index),
+                      size: 22,
+                    ),
+                  ),
+              ],
+            )
           : CoveCupertinoMediaImage(
               server: server,
               item: items[index],
               landscape: landscape || hero,
             ),
-      (index) => onOpen?.call(server, items[index]),
+      (index) => onOpen?.call(originAt(index), items[index]),
       landscape: landscape,
       hero: hero,
       resume: resume && landscape,
+      onOpenFrom: (index, origin) =>
+          onOpen?.call(originAt(index), items[index], origin: origin),
       metadataAt: (index) => coveCupertinoServerRailMetadata(
         items[index],
         resume: resume,
@@ -481,6 +696,7 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
     required bool landscape,
     required bool hero,
     bool resume = false,
+    void Function(int, Rect)? onOpenFrom,
     String Function(int)? metadataAt,
   }) => CoveCupertinoContentRail(
     count: count,
@@ -493,6 +709,7 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
         ].join(' · '),
     imageAt: image,
     onOpen: onTap,
+    onOpenFrom: onOpenFrom,
     landscape: landscape,
     resume: resume,
     hero: hero,
@@ -639,7 +856,7 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: path == null
           ? CupertinoPublicImage(item: item, preferences: preferences)
-          : CachedNetworkImage(
+          : CovePosterImage(
               imageUrl: tmdbImageUrl(
                 path,
                 size: 'w780',

@@ -12,6 +12,7 @@ import '../../player/platform_channel_contract.dart';
 class LocalSeekThumbnail {
   static const _documents = MethodChannel(CovePlatformChannels.documentTree);
   Future<Uint8List?>? _active;
+  final _frames = <(Uri, int), Uint8List>{};
 
   Future<Uint8List?> load(
     Uri source,
@@ -20,6 +21,16 @@ class LocalSeekThumbnail {
     required bool ignoreInvalidCertificates,
     required bool Function() isCurrent,
   }) async {
+    final remote = source.scheme == 'http' || source.scheme == 'https';
+    final key = (source, position.inSeconds ~/ 5);
+    if (remote) {
+      final cached = _frames.remove(key);
+      if (cached != null) {
+        _frames[key] = cached;
+        return cached;
+      }
+      position = Duration(seconds: key.$2 * 5);
+    }
     while (_active != null) {
       await _active;
       if (!isCurrent()) return null;
@@ -34,7 +45,13 @@ class LocalSeekThumbnail {
     );
     _active = request;
     try {
-      return await request;
+      final bytes=await request;
+      if(!isCurrent())return null;
+      if(remote&&bytes!=null){
+        if(_frames.length>=40)_frames.remove(_frames.keys.first);
+        _frames[key]=bytes;
+      }
+      return bytes;
     } finally {
       _active = null;
     }
@@ -53,8 +70,16 @@ class LocalSeekThumbnail {
     try {
       output = await Directory.systemTemp.createTemp('cove-seek-');
       final remote = source.scheme == 'http' || source.scheme == 'https';
-      var input = source.scheme == 'file' ? source.toFilePath() : source.toString();
-      if (source.scheme == 'content') {
+      var input = source.scheme == 'file'
+          ? source.toFilePath()
+          : source.toString();
+      if (source.scheme == 'offline') {
+        descriptor = await _documents.invokeMethod<int>('openOfflinePreview', {
+          'id': source.queryParameters['id'],
+        });
+        if (descriptor == null) return null;
+        input = 'fd://$descriptor';
+      } else if (source.scheme == 'content') {
         // 单独打开文件，避免两个播放器共享同一个文件偏移。
         descriptor = await _documents.invokeMethod<int>('openPreviewFile', {
           'uri': source.toString(),

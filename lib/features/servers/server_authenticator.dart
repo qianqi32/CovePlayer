@@ -34,6 +34,7 @@ class ServerAuthenticator {
     required String username,
     required String password,
   }) async {
+    if (kind == ServerKind.plex) throw const ServerAuthenticationException('请使用 Plex 授权登录');
     var url = _normalizeUrl(serverUrl);
     final deviceId = _newDeviceId();
     var response = await _post(
@@ -57,7 +58,7 @@ class ServerAuthenticator {
     // emya places the Emby-compatible API below /emby. Users normally enter
     // the host root, so discover that documented base only after the standard
     // Emby endpoint reports that the route does not exist.
-    if (kind == ServerKind.emby &&
+    if ((kind == ServerKind.emby || kind == ServerKind.fnos) &&
         _shouldTryEmbyPrefix(response) &&
         !url.toLowerCase().endsWith('/emby')) {
       url = '$url/emby';
@@ -139,9 +140,15 @@ class ServerAuthenticator {
     }
     final elapsed = Stopwatch()..start();
     if (!cancel.isCompleted) onCode(code);
-    while (!cancel.isCompleted && elapsed.elapsed < const Duration(minutes: 10)) {
-      await Future.any([cancel.future, Future<void>.delayed(const Duration(seconds: 3))]);
-      if (cancel.isCompleted || elapsed.elapsed >= const Duration(minutes: 10)) break;
+    while (!cancel.isCompleted &&
+        elapsed.elapsed < const Duration(minutes: 10)) {
+      await Future.any([
+        cancel.future,
+        Future<void>.delayed(const Duration(seconds: 3)),
+      ]);
+      if (cancel.isCompleted || elapsed.elapsed >= const Duration(minutes: 10)) {
+        break;
+      }
       final state = await _get(
         Uri.parse('$url/QuickConnect/Connect').replace(queryParameters: {'secret': secret}),
         headers: headers,
@@ -183,17 +190,23 @@ class ServerAuthenticator {
       throw const ServerAuthenticationException('服务器返回了无效的登录信息');
     }
 
-    final serverInfo = await _publicServerInfo(url, token, abortTrigger: abortTrigger);
+    final serverInfo = await _publicServerInfo(
+      url,
+      token,
+      abortTrigger: abortTrigger,
+    );
     final serverName = serverInfo?['ServerName'] as String?;
     final productName = (serverInfo?['ProductName'] as String?)?.toLowerCase();
-    final detectedKind = productName?.contains('jellyfin') == true
+    final detectedKind = kind == ServerKind.fnos || productName?.contains('fnos') == true || productName?.contains('飞牛') == true
+        ? ServerKind.fnos
+        : productName?.contains('jellyfin') == true
         ? ServerKind.jellyfin
         : productName?.contains('emby') == true
         ? ServerKind.emby
         : kind;
 
     return Server(
-      id: '$url::$userId',
+      id: detectedKind == ServerKind.fnos ? 'fnos:$url::$userId' : '$url::$userId',
       kind: detectedKind,
       url: url,
       token: token,
@@ -217,6 +230,21 @@ class ServerAuthenticator {
   }
 
   Future<Server> refresh(Server server, {Future<void>? abortTrigger}) async {
+    if (server.kind == ServerKind.plex) {
+      final response = await _get(
+        Uri.parse('${server.url}/library/sections'),
+        headers: mediaServerAuthorizationHeaders(server),
+        abortTrigger: abortTrigger,
+      );
+      if (response.statusCode != 200 ||
+          jsonDecode(response.body)['MediaContainer'] == null) {
+        throw ServerAuthenticationException(
+          'Plex 连接失败',
+          statusCode: response.statusCode,
+        );
+      }
+      return server;
+    }
     var resolved = await _getWithEmbyBaseFallback(
       server,
       '/Users/${server.userId}',
@@ -292,6 +320,18 @@ class ServerAuthenticator {
     Future<void>? abortTrigger,
   }) async {
     try {
+      if (server.kind == ServerKind.plex) {
+        final response = await _get(
+          Uri.parse('${server.url}/'),
+          headers: mediaServerAuthorizationHeaders(server),
+          abortTrigger: abortTrigger,
+        );
+        if (response.statusCode != 200) return null;
+        return jsonDecode(
+              utf8.decode(response.bodyBytes),
+            )['MediaContainer']['friendlyName']
+            as String?;
+      }
       final response = (await _getWithEmbyBaseFallback(
         server,
         '/System/Info/Public',
@@ -570,6 +610,7 @@ class ServerAuthenticator {
         method: method,
         uri: uri,
         timeout: timeout ?? requestTimeout,
+        followRedirects: !headers.containsKey('X-Plex-Token'),
         headers: headers,
         body: body,
         abortTrigger: abortTrigger == null
@@ -599,16 +640,14 @@ class ServerAuthenticator {
     return '$serverUrl/web/touchicon.png';
   }
 
-  String _defaultIcon(
+  String? _defaultIcon(
     ServerKind kind,
     String serverUrl,
     String userId,
     String? tag,
   ) {
     if (tag?.isNotEmpty == true) return _iconUrl(serverUrl, userId, tag);
-    return kind == ServerKind.emby
-        ? 'asset:assets/images/servers/emby.png'
-        : 'asset:assets/images/servers/jellyfin.png';
+    return 'asset:assets/images/servers/${kind.name}.png';
   }
 
   String _normalizeUrl(String value) {

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../app/cove_cupertino_design.dart';
+import '../../app/cove_motion.dart';
 import '../../ui/apple_material.dart';
 import '../../ui/shape.dart';
 import '../../ui/typography.dart';
@@ -31,32 +32,34 @@ class AppleHomeSourceControl extends StatelessWidget {
         style: onMedia
             ? CoveCupertinoFloatingSurfaceStyle.onMedia
             : CoveCupertinoFloatingSurfaceStyle.neutral,
-        child: TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: onMedia
-                ? CoveCupertinoColors.mediaFloatingInk
-                : scheme.onSurface,
-            minimumSize: const Size(44, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 12, 5),
-            textStyle: CoveTextStyle.footnote.of(context, emphasized: true),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              leading ?? const Icon(CupertinoIcons.sparkles, size: 22),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        child: CovePressable(
+          child: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: onMedia
+                  ? CoveCupertinoColors.mediaFloatingInk
+                  : scheme.onSurface,
+              minimumSize: const Size(44, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 12, 5),
+              textStyle: CoveTextStyle.footnote.of(context, emphasized: true),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                leading ?? const Icon(CupertinoIcons.sparkles, size: 22),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(CupertinoIcons.chevron_down, size: 11),
-            ],
+                const SizedBox(width: 6),
+                const Icon(CupertinoIcons.chevron_down, size: 11),
+              ],
+            ),
           ),
         ),
       );
@@ -73,37 +76,39 @@ class AppleHomeSourceControl extends StatelessWidget {
       elevated: true,
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: CoveShape.full,
-          splashFactory: NoSplash.splashFactory,
-          child: Container(
-            height: pad ? 48 : null,
-            padding: const EdgeInsets.fromLTRB(6, 7, 14, 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (pad)
-                  ClipOval(child: leading ?? const Icon(CupertinoIcons.sparkles, size: 28))
-                else
-                  leading ?? const Icon(Icons.dns_rounded, size: 28),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: onMedia ? Colors.white : scheme.onSurface,
+        child: CovePressable(
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: CoveShape.full,
+            splashFactory: NoSplash.splashFactory,
+            child: Container(
+              height: pad ? 48 : null,
+              padding: const EdgeInsets.fromLTRB(6, 7, 14, 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (pad)
+                    ClipOval(child: leading ?? const Icon(CupertinoIcons.sparkles, size: 28))
+                  else
+                    leading ?? const Icon(CupertinoIcons.folder, size: 28),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 180),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: onMedia ? Colors.white : scheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

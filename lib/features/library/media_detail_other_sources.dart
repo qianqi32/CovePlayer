@@ -9,6 +9,7 @@ chooseCupertinoPlaybackSource(
 ) async {
   final selection = await showCoveAdaptiveSheet<_OtherPlaybackSourceSelection>(
     context,
+    longList: true,
     barrierLabel: '关闭资源',
     builder: (_) => _OtherPlaybackSourceSheet(
       showBadges: showBadges,
@@ -47,6 +48,7 @@ class _OtherPlaybackSourceSheet extends StatefulWidget {
     required this.onRefresh,
     required this.refreshOnOpen,
     this.initialResult,
+    this.forDownload = false,
   });
 
   final bool showBadges;
@@ -56,6 +58,7 @@ class _OtherPlaybackSourceSheet extends StatefulWidget {
   final List<OtherPlaybackSource> pinnedSources;
   final Stream<OtherPlaybackSourceSearchResult> Function()? onRefresh;
   final bool refreshOnOpen;
+  final bool forDownload;
   final OtherPlaybackSourceSearchResult? initialResult;
 
   @override
@@ -143,6 +146,11 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
     final values = <_VisibleOtherSource>[];
     final seen = <String>{};
     for (final entry in [...widget.pinnedSources, ...?_result?.entries]) {
+      if (widget.forDownload &&
+          (entry.item.canDownload == false ||
+              entry.server.allowDownloads == false)) {
+        continue;
+      }
       if (entry.mediaSources.isEmpty) {
         final key = '${entry.server.id}\u0000${entry.item.id}\u0000';
         if (seen.add(key) && _matchesFilters(null)) {
@@ -251,7 +259,7 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
       );
     }
     return CoveModalSheetContent(
-      title: text.text('搜索其他播放源'),
+      title: widget.forDownload ? '选择下载版本' : text.text('搜索其他播放源'),
       showDragHandle: MediaQuery.sizeOf(context).width < 720,
       contentPadding: EdgeInsets.zero,
       content: Column(
@@ -342,6 +350,7 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: _OtherPlaybackSourceTile(
+                  showBadges: widget.showBadges,
                   entry: value.entry,
                   mediaSource: value.source,
                   isHighestBitrate:
@@ -383,7 +392,7 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       CoveModalHeader(
-        title: context.l10n.text('资源'),
+        title: widget.forDownload ? '选择下载版本' : context.l10n.text('资源'),
         showDragHandle: true,
         cupertinoTrailing: widget.onRefresh == null
             ? null
@@ -403,7 +412,7 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          primary: false,
+          primary: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           children: [
             _cupertinoFilters(context),
@@ -626,9 +635,6 @@ class _CupertinoOtherPlaybackSourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = mediaSource;
     final sourceLabel = source?.label ?? context.l10n.text('自动协商');
-    final selectedColor = cupertino.CupertinoColors.systemGreen.resolveFrom(
-      context,
-    );
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bestColor = dark ? const Color(0xFFFDE68A) : const Color(0xFF854D0E);
     final bestBackgroundColor = dark
@@ -640,6 +646,11 @@ class _CupertinoOtherPlaybackSourceTile extends StatelessWidget {
         : _mediaSourceSizeLabel(source!.sizeBytes!);
     final frameRate = source?.videoFrameRate;
     final metrics = <(IconData, String)>[
+      if (source != null && !showBadges)
+        (
+          cupertino.CupertinoIcons.film,
+          [_otherSourceResolution(source), ?source.videoCodec].join(' · '),
+        ),
       if (bitrateLabel != null)
         (cupertino.CupertinoIcons.speedometer, bitrateLabel),
       if (frameRate != null && frameRate > 0 && frameRate.isFinite)
@@ -694,27 +705,28 @@ class _CupertinoOtherPlaybackSourceTile extends StatelessWidget {
                     ],
                     if (isSelected) ...[
                       const SizedBox(width: 8),
-                      Icon(
-                        cupertino.CupertinoIcons.check_mark_circled_solid,
-                        size: 19,
-                        color: selectedColor,
-                      ),
+                      const CoveCupertinoSelectionBadge(size: 19),
                     ],
                   ],
                 ),
-                if (showBadges && source != null && source.specificationLabels.isNotEmpty) ...[
+                if (showBadges && source != null) ...[
                   const SizedBox(height: 6),
-                  Wrap(spacing: 5, runSpacing: 4, children: [
-                    for (final label in source.specificationLabels)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context),
-                          borderRadius: BorderRadius.circular(5),
+                  MediaBadgeStrip(
+                    source: source,
+                    wrap: true,
+                    height: 19,
+                    fallback: Wrap(spacing: 5, runSpacing: 4, children: [
+                      for (final label in source.specificationLabels)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(label, style: CoveCupertinoTypography.metadata(context)),
                         ),
-                        child: Text(label, style: CoveCupertinoTypography.metadata(context)),
-                      ),
-                  ]),
+                    ]),
+                  ),
                 ],
                 if (metrics.isNotEmpty) ...[
                   const SizedBox(height: 7),
@@ -878,7 +890,9 @@ class _OtherPlaybackSourceState extends StatelessWidget {
 }
 
 class _OtherPlaybackSourceTile extends StatelessWidget {
+  final bool showBadges;
   const _OtherPlaybackSourceTile({
+    required this.showBadges,
     required this.entry,
     required this.mediaSource,
     required this.isHighestBitrate,
@@ -995,6 +1009,8 @@ class _OtherPlaybackSourceTile extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (showBadges && source != null)
+                MediaBadgeStrip(source: source, wrap: true, height: 19),
               if (tags.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Wrap(
@@ -1026,14 +1042,7 @@ class _OtherSourceServerIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = server.icon;
-    final fallback = Image.asset(
-      server.kind == ServerKind.emby
-          ? 'assets/images/servers/emby.png'
-          : 'assets/images/servers/jellyfin.png',
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-    );
+    final fallback = ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
     if (icon == null || icon.isEmpty) return fallback;
     final image = icon.startsWith('asset:')
         ? Image.asset(
@@ -1043,7 +1052,7 @@ class _OtherSourceServerIcon extends StatelessWidget {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => fallback,
           )
-        : CachedNetworkImage(
+        : CovePosterImage(
             imageUrl: icon,
             httpHeaders: ServerIconCache.headersFor(server, icon),
             cacheKey: ServerIconCache.keyFor(icon),

@@ -705,7 +705,7 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
                   borderRadius: BorderRadius.circular(CoveWindowsFluentTokens.heroRadius),
                   child: Stack(fit: StackFit.expand, children: [
                     const ColoredBox(color: Color(0xff384351)),
-                    CachedNetworkImage(
+                    CovePosterImage(
                       imageUrl: image.uri.toString(),
                       httpHeaders: image.headers,
                       cacheKey: image.cacheKey,
@@ -868,7 +868,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
+            CovePosterImage(
               imageUrl: image.uri.toString(),
               httpHeaders: image.headers,
               cacheKey: image.cacheKey,
@@ -985,7 +985,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                             maxHeight: 68,
                             maxWidth: 300,
                           ),
-                          child: CachedNetworkImage(
+                          child: CovePosterImage(
                             imageUrl: logoRequest.uri.toString(),
                             httpHeaders: logoRequest.headers,
                             cacheKey: logoRequest.cacheKey,
@@ -1159,7 +1159,7 @@ class _FeaturedMedia extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
+            CovePosterImage(
               imageUrl: image.uri.toString(),
               httpHeaders: image.headers,
               cacheKey: image.cacheKey,

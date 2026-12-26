@@ -493,7 +493,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
       _danmakuLoadState = _DanmakuLoadState.loading;
       _danmakuLoadError = null;
     });
-    final client = DanmuApiClient();
+    final client = DanmuApiClient(isCurrent: ownsLoad);
     try {
       if (forceRematch) {
         late final int revision;
@@ -514,7 +514,10 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
           ? widget.preferences.danmakuSeasonOffsets(
               serverId: serverId, userId: userId, seriesId: seriesId, seasonId: seasonId)
           : const <DanmakuSeasonOffset>[];
-      final request = DanmuApiRequest.fromMediaItem(item);
+      final request = DanmuApiRequest.fromMediaItem(
+        item,
+        withYear: widget.preferences.matchDanmakuWithYear,
+      );
       DanmuApiEndpoint? loadedEndpoint;
       List<DanmakuComment>? comments;
       DanmuApiException? lastError;
@@ -1217,7 +1220,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
       _danmakuLoadState = _DanmakuLoadState.loading;
       _danmakuLoadError = null;
     });
-    final client = DanmuApiClient();
+    final client = DanmuApiClient(isCurrent: ownsLoad);
     try {
       final comments = await _loadAndPersistMatchedCandidate(
         client: client,
@@ -1538,7 +1541,7 @@ class _ManualDanmakuSearchSheetState extends State<_ManualDanmakuSearchSheet> {
     try {
       final episodes = await _client.bangumiEpisodes(
         endpoint: selection.endpoint,
-        animeId: selection.anime.animeId,
+        bangumiId: selection.anime.lookupId,
         animeTitle: selection.anime.animeTitle,
       );
       if (!mounted) return;

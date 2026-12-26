@@ -1,6 +1,12 @@
 package com.coveplayer.app
 
 import android.app.Activity
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.graphics.drawable.Icon
+import android.hardware.biometrics.BiometricPrompt
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.app.PictureInPictureParams
@@ -349,6 +355,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         intent.putExtra("enable-impeller", getSharedPreferences("cove_rendering", MODE_PRIVATE)
             .getBoolean("impeller_enabled", true))
+        DoviBridge.registerCodecContext(applicationContext)
         super.onCreate(savedInstanceState)
     }
 
@@ -418,6 +425,7 @@ class MainActivity : FlutterFragmentActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 39661) finishSpaceAuth(resultCode == Activity.RESULT_OK)
         if (requestCode == 7425) {
             val result = pendingVideoPicker ?: return
             pendingVideoPicker = null
@@ -515,6 +523,23 @@ class MainActivity : FlutterFragmentActivity() {
         offlineDownloads = OfflineDownloadManager.shared(applicationContext)
         media3Player.setOfflineCache(offlineDownloads.cache())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "cove/private_space").setMethodCallHandler { call, result ->
+            if (call.method == "authenticate") authenticateSpace(result) else result.notImplemented()
+        }
+        playbackActions = MethodChannel(messenger, "cove/playback_actions")
+        playbackActions.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "mobileLimit" -> media3Player.mobileLimitBytes = (call.arguments as Number).toInt()
+                "pip" -> {
+                    pipPlaying = call.argument<Boolean>("playing") == true
+                    pipSeek = call.argument<Boolean>("seek") == true
+                    if (isInPictureInPictureMode) setPictureInPictureParams(pipParams())
+                }
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+        }
+        ContextCompat.registerReceiver(this, pipReceiver, IntentFilter(pipAction), ContextCompat.RECEIVER_NOT_EXPORTED)
         widgetRuntimes = listOf("external", "tmdb", "douban", "bangumi").map {
             ForwardRuntime(this, messenger, "cove/forward/$it")
         }
@@ -758,7 +783,18 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "setHighestRefreshRate" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
-                        applyHighestRefreshRate(enabled)
+                        preferHighest = enabled
+                        applyDisplayMode()
+                        result.success(null)
+                    }
+                    "setPlaybackFrameRate" -> {
+                        val owner = call.argument<String>("owner")
+                        val fps = call.argument<Number>("fps")?.toDouble()
+                        if (fps != null || owner == displayOwner) {
+                            displayOwner = if (fps == null) null else owner
+                            playbackFps = fps
+                            applyDisplayMode()
+                        }
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -766,22 +802,28 @@ class MainActivity : FlutterFragmentActivity() {
             }
     }
 
-    private fun applyHighestRefreshRate(enabled: Boolean) {
+    private var displayOwner: String? = null
+    private var playbackFps: Double? = null
+    private var preferHighest = false
+
+    private fun applyDisplayMode() {
+        val display = windowManager.defaultDisplay
+        val current = display.mode
+        val modes = display.supportedModes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }
+        val match = playbackFps?.let { fps ->
+            // 区分 23.976 与 24，优先保留当前模式，避免不必要的黑屏切换。
+            modes.filter {
+                val multiple = kotlin.math.round(it.refreshRate / fps)
+                multiple >= 1 && kotlin.math.abs(it.refreshRate / multiple - fps) < 0.012
+            }.maxWithOrNull(compareBy({ it.modeId == current.modeId }, { it.refreshRate }))
+        }
+        val selected = match ?: if (preferHighest) modes.maxByOrNull { it.refreshRate } else null
         val attributes = window.attributes
-        if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            attributes.preferredDisplayModeId = 0
-            window.attributes = attributes
-            return
-        }
-        val current = windowManager.defaultDisplay.mode
-        val modes = windowManager.defaultDisplay.supportedModes
-        val sameResolution = modes.filter {
-            it.physicalWidth == current.physicalWidth &&
-                it.physicalHeight == current.physicalHeight
-        }
-        val selected = (sameResolution.ifEmpty { modes.toList() })
-            .maxByOrNull { it.refreshRate }
-        attributes.preferredDisplayModeId = selected?.modeId ?: 0
+        val id = selected?.modeId ?: 0
+        if (attributes.preferredDisplayModeId == id) return
+        attributes.preferredDisplayModeId = id
         window.attributes = attributes
     }
 
@@ -810,7 +852,14 @@ class MainActivity : FlutterFragmentActivity() {
                     "audio/eac3", "audio/eac3-joc" -> audio += "eac3"
                 }
             }
-        return mapOf("video" to video.toList(), "audio" to audio.toList())
+        val profiles = buildList {
+            if (DoviBridge.canPlayDolbyVisionP5()) add("dv5")
+            if (DoviBridge.displaySupportsDolbyVision(this@MainActivity)) {
+                if (DoviBridge.deviceSupportsDvProfile7) add("dv7")
+                if (DoviBridge.deviceSupportsDvProfile8) add("dv8")
+            }
+        }
+        return mapOf("video" to video.toList(), "audio" to audio.toList(), "dv" to profiles)
     }
 
     private fun registerOrientationChannel(messenger: BinaryMessenger) {
@@ -991,6 +1040,14 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("unavailable", "Unable to read the subtitle file.", null)
                         }
                     }
+                    "openOfflinePreview" -> {
+                        val id = call.argument<String>("id")
+                            ?: return@setMethodCallHandler result.error("invalid", "Missing download ID", null)
+                        localThumbnailExecutor.execute {
+                            val descriptor = runCatching { openOfflinePreview(id) }.getOrNull()
+                            runOnUiThread { result.success(descriptor) }
+                        }
+                    }
                     "openPreviewFile" -> {
                         val uri = call.argument<String>("uri")?.let(Uri::parse)
                         if (uri?.scheme != "content") {
@@ -1070,6 +1127,7 @@ class MainActivity : FlutterFragmentActivity() {
                         offlineDownloads.configure(
                             call.argument<String>("networkPolicy"),
                             call.argument<Number>("storageReserveBytes")?.toLong(),
+                            call.argument<Number>("storageLimitBytes")?.toLong(),
                         )
                         result.success(null)
                     }
@@ -1516,10 +1574,112 @@ class MainActivity : FlutterFragmentActivity() {
             .setStreamHandler(media3Player)
     }
 
+    private var pendingAuth: MethodChannel.Result? = null
+    private var authSignal: CancellationSignal? = null
+
+    private fun finishSpaceAuth(success: Boolean) {
+        pendingAuth?.success(if (success) "success" else "cancelled")
+        pendingAuth = null
+        authSignal = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun authenticateSpace(result: MethodChannel.Result) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (pendingAuth != null) return result.success("busy")
+        if (!keyguard.isDeviceSecure) return result.success("unavailable")
+        pendingAuth = result
+        val title = "验证身份以访问隐藏空间"
+        if (Build.VERSION.SDK_INT >= 29) {
+            val builder = BiometricPrompt.Builder(this).setTitle(title)
+            if (Build.VERSION.SDK_INT >= 30) {
+                val methods = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                builder.setAllowedAuthenticators(methods)
+            } else {
+                builder.setDeviceCredentialAllowed(true)
+            }
+            val signal = CancellationSignal()
+            authSignal = signal
+            builder.build().authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = finishSpaceAuth(true)
+                override fun onAuthenticationError(code: Int, message: CharSequence) = finishSpaceAuth(false)
+            })
+        } else {
+            val intent = keyguard.createConfirmDeviceCredentialIntent(title, null)
+            if (intent == null) finishSpaceAuth(false) else startActivityForResult(intent, 39661)
+        }
+    }
+
+    private lateinit var playbackActions: MethodChannel
+    private val pipAction get() = "$packageName.PIP_ACTION"
+    private var pipSeek = true
+    private var pipPlaying = false
+    private val pipReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!isInPictureInPictureMode || intent.action != pipAction) return
+            val command = intent.getStringExtra("command") ?: return
+            playbackActions.invokeMethod(command, null)
+        }
+    }
+
+    private fun pipParams(): PictureInPictureParams {
+        fun action(id: Int, command: String, name: String, drawable: Int): RemoteAction {
+            val intent = Intent(pipAction).setPackage(packageName).putExtra("command", command)
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            return RemoteAction(Icon.createWithResource(this, drawable), name, name,
+                PendingIntent.getBroadcast(this, id, intent, flags))
+        }
+        val actions = buildList {
+            if (pipSeek) add(action(11, "rewind", "后退 10 秒", android.R.drawable.ic_media_rew))
+            if (pipPlaying) add(action(12, "toggle", "暂停", android.R.drawable.ic_media_pause))
+            else add(action(12, "toggle", "播放", android.R.drawable.ic_media_play))
+            if (pipSeek) add(action(13, "forward", "前进 10 秒", android.R.drawable.ic_media_ff))
+        }
+        return PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setActions(actions).build()
+    }
+
+    // 下载由 Media3 按片段保存。向 mpv 暴露只读、可随机定位的本地描述符。
+    private fun openOfflinePreview(id: String): Int? {
+        if (offlineDownloads.offlineIntegrity(id) != "ready") return null
+        val spans = offlineDownloads.cache().getCachedSpans(id).toList()
+        if (spans.isEmpty()) return null
+        val length = spans.last().position + spans.last().length
+        val thread = android.os.HandlerThread("offline-preview").apply { start() }
+        val callback = object : android.os.ProxyFileDescriptorCallback() {
+            override fun onGetSize(): Long = length
+            override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
+                if (offset >= length) return 0
+                val span = spans.lastOrNull { it.position <= offset }
+                    ?: throw android.system.ErrnoException("read", android.system.OsConstants.EIO)
+                val index = offset - span.position
+                val count = minOf(size.toLong(), span.length - index).toInt()
+                try {
+                    java.io.RandomAccessFile(span.file!!, "r").use { input ->
+                        input.seek(index)
+                        input.readFully(data, 0, count)
+                    }
+                } catch (error: java.io.IOException) {
+                    throw android.system.ErrnoException("read", android.system.OsConstants.EIO, error)
+                }
+                return count
+            }
+            override fun onRelease() { thread.quitSafely() }
+        }
+        try {
+            return getSystemService(android.os.storage.StorageManager::class.java)
+                .openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, callback, Handler(thread.looper))
+                .detachFd()
+        } catch (error: Exception) {
+            thread.quitSafely()
+            throw error
+        }
+    }
+
     private fun enterPip(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return enterPictureInPictureMode(
-                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build(),
+                pipParams(),
             )
         }
         return false
@@ -1816,6 +1976,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        authSignal?.cancel()
+        finishSpaceAuth(false)
+        if (::playbackActions.isInitialized) {
+            unregisterReceiver(pipReceiver)
+            playbackActions.setMethodCallHandler(null)
+        }
         widgetRuntimes.forEach { it.dispose() }
         mediaOpenChannel?.setMethodCallHandler(null)
         mediaOpenChannel = null

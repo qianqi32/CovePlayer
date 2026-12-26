@@ -15,7 +15,34 @@ class _SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<_SettingsTab> {
   static const _wideSettingsBreakpoint = 920.0;
 
-  String _padSection = '主题';
+  String? _moviePilotStatus;
+  Future<void> _loadMoviePilotStatus() async {
+    try {
+      final config = await MoviePilotService.read();
+      config?.close();
+      if (mounted) {
+        setState(() => _moviePilotStatus = config == null ? '未配置' : '已连接');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _moviePilotStatus = '读取失败');
+    }
+  }
+
+  void _openMoviePilot(BuildContext context) {
+    _openSettingsContent(
+      context,
+      'MoviePilot 订阅',
+      (_) => MoviePilotSettingsPage(
+        onConfigured: (configured) {
+          if (mounted) {
+            setState(() => _moviePilotStatus = configured ? '已连接' : '未配置');
+          }
+        },
+      ),
+    );
+  }
+
+  String _padSection = '主题与外观';
   WidgetBuilder? _padDetail;
   final _cupertinoSearch = TextEditingController();
   var _selectedDestination = _SettingsDestination.appearance;
@@ -39,8 +66,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   @override
   void initState() {
     super.initState();
-    preferences.trakt.addListener(_refreshServiceStatus);
-    preferences.simkl.addListener(_refreshServiceStatus);
+    if (!isWindowsDesktop) _loadMoviePilotStatus();
     if (isWindowsDesktop) {
       _externalMpvConfigStore.addListener(_onExternalMpvConfigChanged);
       unawaited(_externalMpvConfigStore.restore().catchError((_) {}));
@@ -49,8 +75,6 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   @override
   void dispose() {
-    preferences.trakt.removeListener(_refreshServiceStatus);
-    preferences.simkl.removeListener(_refreshServiceStatus);
     _windowsHighlightTimer?.cancel();
     if (isWindowsDesktop) {
       _externalMpvConfigStore.removeListener(_onExternalMpvConfigChanged);
@@ -111,103 +135,7 @@ class _SettingsTabState extends State<_SettingsTab> {
             ),
           ),
           const SizedBox(height: CoveDesign.space12),
-          _CenteredSettingsContent(
-            children: [
-              CoveSettingsSection(
-                title: context.l10n.text('通用'),
-                children: [
-                  CoveSettingsTile(
-                    icon: Icons.palette_outlined,
-                    title: context.l10n.text('主题'),
-                    onTap: () => _openDestination(
-                      context,
-                      _SettingsDestination.appearance,
-                    ),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.format_size_outlined,
-                    title: context.l10n.text('显示与布局'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.layout),
-                  ),
-                  CoveSettingsChoiceTile<AppLocalePreference>(
-                    icon: Icons.language_outlined,
-                    title: context.l10n.text('语言'),
-                    value: preferences.appLocalePreference,
-                    choices: [
-                      for (final value in AppLocalePreference.values)
-                        CoveSettingsChoice(
-                          value: value,
-                          label: context.l10n.localeLabel(value),
-                        ),
-                    ],
-                    onSelected: preferences.setAppLocalePreference,
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.photo_library_outlined,
-                    title: context.l10n.text('媒体库'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.library),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.backup_outlined,
-                    title: context.l10n.text('备份与恢复'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.backup),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.sync_alt_outlined,
-                    title: context.l10n.text('同步'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.sync),
-                  ),
-                ],
-              ),
-              CoveSettingsSection(
-                title: context.l10n.text('播放器'),
-                children: [
-                  CoveSettingsTile(
-                    icon: Icons.touch_app_outlined,
-                    title: context.l10n.text('交互'),
-                    onTap: () => _openDestination(
-                      context,
-                      _SettingsDestination.interaction,
-                    ),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.play_circle_outline,
-                    title: context.l10n.text('播放器'),
-                    onTap: () => _openPlayerDirectory(context),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.comment_outlined,
-                    title: context.l10n.text('弹幕'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.danmaku),
-                  ),
-                  CoveSettingsTile(
-                    icon: Icons.science_outlined,
-                    title: context.l10n.text('实验性'),
-                    onTap: () => _openDestination(
-                      context,
-                      _SettingsDestination.experiments,
-                    ),
-                  ),
-                ],
-              ),
-              CoveSettingsSection(
-                title: context.l10n.text('关于'),
-                children: [
-                  CoveSettingsTile(
-                    icon: Icons.info_outline,
-                    title: context.l10n.text('关于'),
-                    onTap: () =>
-                        _openDestination(context, _SettingsDestination.about),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          _settingsList(context),
         ],
       ),
     );
@@ -515,22 +443,20 @@ class _SettingsTabState extends State<_SettingsTab> {
     switch (destination) {
       case _SettingsDestination.appearance:
         if (preferences.visualStyle == AppVisualStyle.cupertino) {
-          showCoveAdaptiveSheet<void>(context, builder: (_) => CupertinoAppearanceSheet(preferences: preferences));
+          _openSettingsContent(context, '主题与外观', (_) => CupertinoVisualSettingsPage(preferences: preferences));
           return;
         }
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => AppearanceSettingsPage(preferences: preferences),
           ),
         );
         break;
       case _SettingsDestination.layout:
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => DisplayPreferencesPage(preferences: preferences),
           ),
         );
@@ -573,9 +499,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         break;
       case _SettingsDestination.danmaku:
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => DanmakuSettingsPage(preferences: preferences),
           ),
         );
@@ -609,9 +534,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         break;
       case _SettingsDestination.backup:
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => WebDavBackupPage(
               preferences: preferences,
               sessionController: sessionController,
@@ -624,9 +548,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         break;
       case _SettingsDestination.about:
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => AboutPage(
               preferences: preferences,
               sessionController: sessionController,
@@ -636,9 +559,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         break;
       case _SettingsDestination.diagnostics:
         Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) =>
                 DiagnosticsCenterPage(sessionController: sessionController),
           ),
@@ -658,55 +580,78 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   void _openSearchResult(BuildContext context, _SettingsSearchEntry setting) {
     final cupertino = preferences.visualStyle == AppVisualStyle.cupertino;
-    if (cupertino) {
+    if (!isWindowsDesktop) {
       switch (setting.id) {
-        case 'app-language':
-          _selectCupertinoLanguage(context);
-          return;
-        case 'http2':
-        case 'impeller':
+        case 'retention':
+          return _openCupertinoGeneralSettings(context);
+        case 'privacy':
+          return _openPrivacySettings(context);
+        case 'moviepilot':
+          return _openMoviePilot(context);
+        case 'tmdb':
+          return _openTmdbSettings(context);
+        case 'ai-subtitle':
+          return _openAiSubtitleSettings(context);
+        case 'badges':
+          return _openSettingsContent(
+            context,
+            '媒体徽章包',
+            (_) => BadgeSettingsPage(preferences),
+          );
+        case 'home-widgets':
+          return _openCupertinoComponents(context);
+        case 'glass':
+        case 'motion':
         case 'cupertino-bottom-bar':
-        case 'auto-open-last-library':
+          return _openSettingsContent(
+            context,
+            '主题与外观',
+            (_) => CupertinoVisualSettingsPage(preferences: preferences),
+          );
+        case 'http2':
         case 'ignore-invalid-certificates':
-          _openCupertinoGeneralSettings(context);
-          return;
+          return _openNetworkSettings(context);
+        case 'anime4k':
+        case 'impeller':
+          return _openCupertinoPlaybackSettings(context);
+        case 'thumbnail':
+        case 'intro':
+        case 'pip':
+          return _openCupertinoPlaybackSettings(context, behavior: true);
+        case 'auto-open-last-library':
+          return _openCupertinoGeneralSettings(context);
         case 'media-data-cache':
         case 'image-cache-limit':
         case 'clear-image-cache':
-          _openCupertinoCacheSettings(context);
-          return;
-        case 'carousel-exclusion':
-        case 'search-history':
-        case 'search-technical-tags':
-        case 'image-quality':
-          _openCupertinoDisplaySettings(context);
-          return;
+          return _openCupertinoCacheSettings(context);
         case 'audio-language':
-          _openCupertinoAudioSettings(context);
-          return;
+          return _openCupertinoAudioSettings(context);
+        case 'app-language':
+          if (cupertino) {
+            _selectCupertinoLanguage(context);
+            return;
+          }
       }
       switch (setting.destination) {
         case _SettingsDestination.sync:
-          _openCupertinoSyncSettings(context);
-          return;
+          return _openCupertinoSyncSettings(context);
+        case _SettingsDestination.library:
         case _SettingsDestination.layout:
-          _openCupertinoDisplaySettings(context);
-          return;
+          return _openCupertinoDisplaySettings(context);
         case _SettingsDestination.player:
-        case _SettingsDestination.playback:
         case _SettingsDestination.picture:
+          return _openCupertinoPlaybackSettings(context);
+        case _SettingsDestination.playback:
         case _SettingsDestination.interaction:
-          _openCupertinoPlaybackSettings(context);
-          return;
+          return _openCupertinoPlaybackSettings(context, behavior: true);
         case _SettingsDestination.tracks:
-          _openCupertinoSubtitleSettings(context);
-          return;
+          return _openCupertinoSubtitleSettings(context);
         case _SettingsDestination.streaming:
-          _openCupertinoGeneralSettings(context);
-          return;
+          return _openNetworkSettings(context);
         case _SettingsDestination.data:
-          _openCupertinoDownloadSettings(context);
-          return;
+          return _openCupertinoDownloadSettings(context);
+        case _SettingsDestination.diagnostics:
+          return _openDiagnostics(context);
         default:
           break;
       }
@@ -720,9 +665,8 @@ class _SettingsTabState extends State<_SettingsTab> {
     required List<Widget> Function(BuildContext) tiles,
   }) {
     Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: preferences,
         builder: (detailContext) => AnimatedBuilder(
           animation: preferences,
           builder: (_, _) =>
@@ -734,9 +678,8 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   void _openPlayerDirectory(BuildContext context) {
     Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: preferences,
         builder: (directoryContext) => AnimatedBuilder(
           animation: preferences,
           builder: (_, _) => CoveSettingsPage(
@@ -753,9 +696,8 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   void _openMediaLibrarySettings(BuildContext context) {
     Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: preferences,
         builder: (settingsContext) => AnimatedBuilder(
           animation: preferences,
           builder: (_, _) => CoveSettingsPage(
@@ -787,7 +729,19 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
   ];
 
+  Widget _badgeSettingsTile(BuildContext context) => CoveSettingsTile(
+    icon: CupertinoIcons.tag,
+    title: '媒体徽章',
+    onTap: () => Navigator.of(context).push(
+      covePageRoute<void>(
+        preferences: preferences,
+        builder: (_) => BadgeSettingsPage(preferences),
+      ),
+    ),
+  );
+
   List<Widget> _libraryDisplayTiles(BuildContext context) => [
+    _badgeSettingsTile(context),
     CoveSettingsSwitchTile(
       icon: Icons.view_carousel_outlined,
       title: context.l10n.text('首页轮播图'),
@@ -994,6 +948,12 @@ class _SettingsTabState extends State<_SettingsTab> {
       value: preferences.autoPlayNext,
       onChanged: preferences.setAutoPlayNext,
     ),
+    CoveSettingsSwitchTile(
+      icon: Icons.skip_next_outlined,
+      title: '第三方片头片尾库（TheIntroDB / IntroDB）',
+      value: preferences.crowdSegments,
+      onChanged: preferences.setCrowdSegments,
+    ),
     CoveSettingsChoiceTile<SegmentSkipPolicy>(
       icon: Icons.skip_next_outlined,
       title: context.l10n.text('片头策略'),
@@ -1125,6 +1085,19 @@ class _SettingsTabState extends State<_SettingsTab> {
           value: preferences.autoPictureInPicture,
           onChanged: preferences.setAutoPictureInPicture,
         ),
+      if (defaultTargetPlatform == TargetPlatform.android)
+        CoveSettingsSwitchTile(
+          icon: Icons.fast_forward,
+          title: '画中画显示快进/快退按钮',
+          value: preferences.pipSeek,
+          onChanged: preferences.setPipSeek,
+        ),
+      CoveSettingsSwitchTile(
+        icon: Icons.image_outlined,
+        title: '无缩略图时实时抓帧（仅 Wi-Fi）',
+        value: preferences.remoteThumbnails,
+        onChanged: preferences.setRemoteThumbnails,
+      ),
       CoveSettingsChoiceTile<BackgroundPlaybackBehavior>(
         icon: Icons.home_outlined,
         title: context.l10n.text('返回桌面时'),
@@ -1336,7 +1309,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       ),
       CoveSettingsSwitchTile(
         icon: Icons.image_search_outlined,
-        title: context.l10n.text('进度缩略图'),
+        title: context.l10n.text('进度条缩略图'),
         value: ui.showSeekThumbnail,
         onChanged: (value) => preferences.setPlayerUiPreferences(
           ui.copyWith(showSeekThumbnail: value),
@@ -1364,6 +1337,31 @@ class _SettingsTabState extends State<_SettingsTab> {
           ui.copyWith(chapterDisplayMode: value),
         ),
       ),
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+        CoveSettingsSwitchTile(
+          icon: Icons.movie_filter_outlined,
+          title: '匹配片源刷新率',
+          subtitle: '播放时优先使用同分辨率的整数倍刷新率，退出后恢复',
+          value: ui.matchFrameRate,
+          onChanged: (value) => preferences.setPlayerUiPreferences(
+            ui.copyWith(matchFrameRate: value),
+          ),
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.graphic_eq,
+          title: '电影响度均衡',
+          subtitle: 'ExoPlayer · 压低突发音效，提升轻声对白',
+          value: ui.normalizeMovies,
+          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(normalizeMovies: value)),
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.record_voice_over_outlined,
+          title: '中置人声增强',
+          subtitle: 'ExoPlayer · 多声道 PCM 下混为立体声，中置提升 6 dB',
+          value: ui.boostDialogue,
+          onChanged: (value) => preferences.setPlayerUiPreferences(ui.copyWith(boostDialogue: value)),
+        ),
+      ],
       if (!isWindowsDesktop)
         CoveSettingsSwitchTile(
           icon: Icons.refresh_rounded,
@@ -1430,9 +1428,8 @@ class _SettingsTabState extends State<_SettingsTab> {
             ? context.l10n.text('已开启')
             : context.l10n.text('已关闭'),
         onTap: () => Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => MusicCacheSettingsPage(preferences: preferences),
           ),
         ),
@@ -1457,9 +1454,8 @@ class _SettingsTabState extends State<_SettingsTab> {
             : context.l10n.text('已关闭'),
         enabled: preferences.playerEngine != PlayerEnginePreference.mdk,
         onTap: () => Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => MusicSoundSettingsPage(preferences: preferences),
           ),
         ),
@@ -1575,9 +1571,8 @@ class _SettingsTabState extends State<_SettingsTab> {
         title: '射手网字幕',
         subtitle: '配置独立在线字幕来源',
         onTap: () => Navigator.of(context).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
+          covePageRoute<void>(
+            preferences: preferences,
             builder: (_) => const AssrtSubtitleSettingsPage(),
           ),
         ),
@@ -2256,7 +2251,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     },
   );
 
-  List<Widget> _mpvTiles(BuildContext context) => [
+  List<Widget> _mpvTiles(BuildContext context, {bool grouped = false}) => [
     if (!kIsWeb) ...[
       CoveSettingsChoiceTile<StreamingCacheSize>(
         icon: Icons.sd_storage_outlined,
@@ -2369,6 +2364,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       ],
       onSelected: preferences.setMpvDecoderPreference,
     ),
+    if (!grouped) _cellularBufferTile(),
     CoveSettingsChoiceTile<BufferPreset>(
       icon: Icons.downloading_outlined,
       title: context.l10n.text('缓冲预设'),
@@ -2383,21 +2379,14 @@ class _SettingsTabState extends State<_SettingsTab> {
       choices: _bufferTimeLimitChoices,
       onSelected: preferences.setMpvBufferTimeLimit,
     ),
-    CoveSettingsChoiceTile<BufferByteLimit>(
+    if (!grouped) CoveSettingsChoiceTile<BufferByteLimit>(
       icon: Icons.storage_outlined,
       title: context.l10n.text('缓冲容量上限'),
       value: preferences.mpvBufferByteLimit,
       choices: _bufferByteLimitChoices,
       onSelected: preferences.setMpvBufferByteLimit,
     ),
-    CoveSettingsChoiceTile<Anime4kMode>(
-      icon: Icons.auto_fix_high_outlined,
-      title: context.l10n.text('Anime4K 画质'),
-      subtitle: context.l10n.text('MPV 启动或重开媒体时应用；保留当前渲染后端'),
-      value: preferences.anime4kMode,
-      choices: _anime4kChoices(context),
-      onSelected: preferences.setAnime4kMode,
-    ),
+    if (!grouped) _enhancementTile(context),
     CoveSettingsSwitchTile(
       icon: Icons.auto_awesome_outlined,
       title: context.l10n.text('gpu-next 渲染'),
@@ -2449,7 +2438,9 @@ class _SettingsTabState extends State<_SettingsTab> {
     CoveSettingsSwitchTile(
       icon: Icons.hdr_on_outlined,
       title: context.l10n.text('杜比视界自动修正'),
-      subtitle: context.l10n.text('直放时默认软件修正，选择硬解回拷可请求硬件解码。P7 增强层合成尚未验证'),
+      subtitle: defaultTargetPlatform == TargetPlatform.android
+          ? '启用 HDR 色调映射修正。解码器按码流 Profile 和设备能力选择'
+          : context.l10n.text('直放时默认软件修正，选择硬解回拷可请求硬件解码。P7 增强层合成尚未验证'),
       value: preferences.mpvDolbyVisionFixEnabled,
       onChanged: preferences.setMpvDolbyVisionFixEnabled,
     ),
@@ -2761,7 +2752,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     }
   }
 
-  List<Widget> _exoPlayerTiles(BuildContext context) => [
+  List<Widget> _exoPlayerTiles(BuildContext context, {bool grouped = false}) => [
     _cacheUsageTile(context, mpv: false),
     CoveSettingsSwitchTile(
       icon: Icons.notifications_active_outlined,
@@ -2810,6 +2801,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       ],
       onSelected: preferences.setExoAudioDecoderPreference,
     ),
+    if (!grouped) _cellularBufferTile(),
     CoveSettingsChoiceTile<BufferPreset>(
       icon: Icons.downloading_outlined,
       title: context.l10n.text('缓冲预设'),
@@ -2846,7 +2838,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       choices: _bufferTimeLimitChoices,
       onSelected: preferences.setExoBufferTimeLimit,
     ),
-    CoveSettingsChoiceTile<BufferByteLimit>(
+    if (!grouped) CoveSettingsChoiceTile<BufferByteLimit>(
       icon: Icons.storage_outlined,
       title: context.l10n.text('缓冲容量上限'),
       value: preferences.exoBufferByteLimit,
@@ -2933,6 +2925,27 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
   ];
 
+  Widget _enhancementTile(BuildContext context) =>
+      CoveSettingsChoiceTile<Anime4kMode>(
+        icon: Icons.auto_fix_high_outlined,
+        title: context.l10n.text('画质增强'),
+        subtitle: context.l10n.text('仅 MPV 支持，启动或重开媒体时应用'),
+        value: preferences.anime4kMode,
+        choices: _anime4kChoices(context),
+        onSelected: preferences.setAnime4kMode,
+      );
+
+  Widget _cellularBufferTile() => CoveSettingsChoiceTile<int>(
+    icon: Icons.network_cell,
+    title: '移动网络预缓冲上限',
+    value: preferences.cellularMb,
+    choices: [
+      for (final mb in [16, 32, 64])
+        CoveSettingsChoice(value: mb, label: '$mb MiB'),
+    ],
+    onSelected: preferences.setCellularMb,
+  );
+
   static const _bufferTimeLimitChoices = [
     CoveSettingsChoice(value: BufferTimeLimit.seconds15, label: '15 s'),
     CoveSettingsChoice(value: BufferTimeLimit.seconds30, label: '30 s'),
@@ -2947,70 +2960,45 @@ class _SettingsTabState extends State<_SettingsTab> {
     CoveSettingsChoice(value: BufferByteLimit.mib128, label: '128 MiB'),
   ];
 
-  void _refreshServiceStatus() {
-    if (mounted) setState(() {});
-  }
-
-  String get _traktStatus => preferences.trakt.connected ? '已登录' : preferences.trakt.config.hasTraktCredentials ? '未登录' : '未配置';
-  String get _simklStatus => preferences.simkl.connected ? '已登录' : preferences.simkl.config.hasSimklClientId ? '未登录' : '未配置';
-  String get _dandanStatus {
-    if (preferences.customDanmuApiEndpoints.isNotEmpty) return '已配置';
-    return preferences.hasBuiltInDandan ? '内置' : '未配置';
-  }
-
-  void _openDanmuServices(BuildContext context) {
-    Navigator.of(context).push(CoveRoute<void>(
-      preference: preferences.motionPreference,
-      pageTransition: preferences.pageTransition,
-      builder: (_) => DanmuApiEndpointsPage(preferences: preferences),
-    ));
-  }
-
   List<Widget> _syncTiles(BuildContext context) => [
-    ..._calendarTiles(context),
+    CoveSettingsTile(
+      title: 'MoviePilot 订阅',
+      icon: CupertinoIcons.bookmark_fill,
+      onTap: () => Navigator.of(context).push(
+        covePageRoute<void>(
+          preferences: preferences,
+          builder: (_) => const MoviePilotSettingsPage(),
+        ),
+      ),
+    ),
     CoveSettingsTile(
       icon: Icons.translate_outlined,
-      title: 'AI 字幕',
+      title: 'AI 字幕翻译',
       subtitle: preferences.hasAiSubtitleApiKey ? '翻译服务已配置' : '翻译服务未配置',
       onTap: () => _openAiSubtitleSettings(context),
     ),
     CoveSettingsTile(
       icon: Icons.movie_filter_outlined,
-      title: 'TMDB',
+      title: 'TMDB 元数据',
       subtitle: '资料服务密钥与连接',
       onTap: () => _openTmdbSettings(context),
     ),
     CoveSettingsTile(
       icon: Icons.sync_alt_outlined,
-      title: '同步服务与数据来源',
-      subtitle: 'Trakt · $_traktStatus / DuckLog · ${preferences.ducklog.connected ? '已登录' : '未登录'}',
+      title: '观影与追番同步',
       onTap: () => Navigator.of(context).push(
-        CoveRoute<void>(
-          preference: preferences.motionPreference,
-          pageTransition: preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: preferences,
           builder: (_) => SyncSettingsPage(preferences: preferences),
         ),
       ),
-    ),
-    CoveSettingsTile(
-      icon: Icons.sync_alt_outlined,
-      title: 'Simkl 同步',
-      subtitle: _simklStatus,
-      onTap: () => Navigator.of(context).pushNamed(AppRoutes.simklAccount),
-    ),
-    CoveSettingsTile(
-      icon: Icons.chat_bubble_outline,
-      title: '弹弹Play',
-      subtitle: _dandanStatus,
-      onTap: () => _openDanmuServices(context),
     ),
   ];
 
   void _openTmdbSettings(BuildContext context) {
     Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: preferences,
         builder: (_) => TmdbSettingsPage(preferences: preferences),
       ),
     );
@@ -3018,174 +3006,69 @@ class _SettingsTabState extends State<_SettingsTab> {
 
   void _openAiSubtitleSettings(BuildContext context) {
     Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: preferences,
         builder: (_) => AiSubtitleSettingsPage(preferences: preferences),
       ),
     );
   }
 
-  List<Widget> _calendarTiles(BuildContext context) => [
+  List<Widget> _privacyTiles(BuildContext context) => [
     CoveSettingsSwitchTile(
-      icon: Icons.animation_outlined,
-      title: context.l10n.text('Bangumi 本周放送'),
-      subtitle: context.l10n.text('有日期的分集进入时间线，其余节目保留周播清单'),
-      value: preferences.calendarBangumiEnabled,
-      onChanged: preferences.setCalendarBangumiEnabled,
+      icon: CupertinoIcons.eye,
+      title: '显示隐藏服务器',
+      value: !sessionController.spaceLocked && preferences.showPrivateServers,
+      onChanged: (show) async {
+        if (show &&
+            sessionController.spaceLocked &&
+            !await PrivateSpaceControls(context, sessionController).verify()) {
+          return;
+        }
+        await preferences.setShowPrivateServers(show);
+      },
     ),
-    CoveSettingsTile(
-      icon: Icons.alternate_email_outlined,
-      title: context.l10n.text('Trakt 用户名（免登录）'),
-      description: context.l10n.text('未连接 Trakt 时从公开在追列表获取剧集'),
-      value: preferences.calendarPublicTraktUsername.isEmpty
-          ? context.l10n.text('未设置')
-          : preferences.calendarPublicTraktUsername,
-      onTap: () => _editCalendarPublicTraktUsername(context),
-    ),
-    for (final source in CalendarServerSource.values)
-      CoveSettingsSwitchTile(
-        icon: switch (source) {
-          CalendarServerSource.continueWatching => Icons.play_circle_outline,
-          CalendarServerSource.recentHistory => Icons.history_outlined,
-          CalendarServerSource.favorites => Icons.favorite_border,
-        },
-        title: context.l10n.text(switch (source) {
-          CalendarServerSource.continueWatching => '继续观看的剧集',
-          CalendarServerSource.recentHistory => '最近看过的剧集',
-          CalendarServerSource.favorites => '收藏的剧集',
-        }),
-        value: preferences.calendarServerSources.contains(source),
-        onChanged: (enabled) {
-          final selected = {...preferences.calendarServerSources};
-          if (enabled) {
-            selected.add(source);
-          } else {
-            selected.remove(source);
-          }
-          preferences.setCalendarServerSources(selected);
-        },
-      ),
     CoveSettingsSwitchTile(
-      icon: Icons.visibility_off_outlined,
-      title: '隐藏已看的剧集',
-      subtitle: '按所选日历服务的分集观看记录筛选',
-      value: preferences.calendarHideWatched,
-      onChanged: preferences.setCalendarHideWatched,
-    ),
-    CoveSettingsChoiceTile<int>(
-      icon: Icons.history_outlined,
-      title: context.l10n.text('追剧日历往前显示'),
-      value: preferences.calendarPastDays,
-      choices: const [
-        CoveSettingsChoice(value: 0, label: '0 天'),
-        CoveSettingsChoice(value: 7, label: '7 天'),
-        CoveSettingsChoice(value: 14, label: '14 天'),
-        CoveSettingsChoice(value: 30, label: '30 天'),
-        CoveSettingsChoice(value: 60, label: '60 天'),
-        CoveSettingsChoice(value: 90, label: '90 天'),
-      ],
-      onSelected: preferences.setCalendarPastDays,
-    ),
-    CoveSettingsChoiceTile<int>(
-      icon: Icons.event_available_outlined,
-      title: context.l10n.text('追剧日历往后显示'),
-      value: preferences.calendarFutureDays,
-      choices: const [
-        CoveSettingsChoice(value: 7, label: '7 天'),
-        CoveSettingsChoice(value: 14, label: '14 天'),
-        CoveSettingsChoice(value: 30, label: '30 天'),
-        CoveSettingsChoice(value: 60, label: '60 天'),
-        CoveSettingsChoice(value: 90, label: '90 天'),
-      ],
-      onSelected: preferences.setCalendarFutureDays,
-    ),
-    CoveSettingsTile(
-      icon: Icons.visibility_outlined,
-      title: context.l10n.text('已隐藏的剧集'),
-      description: context.l10n.format('{count} 部', {
-        'count': preferences.calendarHiddenShows.length,
-      }),
-      enabled: preferences.calendarHiddenShows.isNotEmpty,
-      onTap: () async {
-        final hidden = preferences.calendarHiddenShows;
-        final selected = await showCoveChoiceDialog<int>(
-          context,
-          title: '选择要恢复显示的剧集',
-          value: hidden.keys.first,
-          choices: [
-            for (final entry in hidden.entries)
-              CoveChoiceOption(value: entry.key, label: entry.value),
-          ],
-        );
-        if (selected == null || !context.mounted) return;
-        try {
-          await preferences.showCalendarShow(selected);
-        } on Object {
-          if (context.mounted) {
-            showCoveFeedback(
-              context,
-              '无法恢复剧集显示',
-              severity: CoveFeedbackSeverity.error,
-            );
-          }
+      icon: Icons.lock_outline,
+      title: '隐藏空间锁定',
+      subtitle: sessionController.deviceLockSupported
+          ? '使用系统生物识别或锁屏密码，未设置锁屏时使用应用 PIN'
+          : '使用应用 PIN 解锁',
+      value: sessionController.lockEnabled,
+      onChanged: (v) async {
+        final controls = PrivateSpaceControls(context, sessionController);
+        if (v) {
+          await controls.verify(setup: true);
+        } else if (await controls.verify()) {
+          await sessionController.disableSpaceLock();
         }
       },
     ),
+    if (sessionController.lockEnabled)
+      CoveSettingsTile(
+        icon: Icons.timer_outlined,
+        title: '自动锁定',
+        value: sessionController.immediateLock ? '立即' : '1 分钟',
+        onTap: () =>
+            PrivateSpaceControls(context, sessionController).configure(),
+      ),
+    if (sessionController.spaceLocked)
+      CoveSettingsTile(
+        icon: Icons.lock_open,
+        title: '解锁隐藏空间',
+        onTap: () async {
+          if (await PrivateSpaceControls(context, sessionController).verify()) {
+            await preferences.setShowPrivateServers(true);
+          }
+        },
+      ),
   ];
 
-  Future<void> _editCalendarPublicTraktUsername(BuildContext context) async {
-    final input = TextEditingController(
-      text: preferences.calendarPublicTraktUsername,
-    );
-    final value = await showCoveDialog<String>(
-      context,
-      builder: (dialogContext) => CoveDialog(
-        title: Text(context.l10n.text('Trakt 用户名（免登录）')),
-        content: SizedBox(
-          width: 420,
-          child: CoveTextField(
-            controller: input,
-            placeholder: context.l10n.text('公开 Trakt 用户名，留空则关闭'),
-          ),
-        ),
-        actions: [
-          CoveDialogAction(
-            label: context.l10n.text('取消'),
-            onPressed: () => Navigator.pop(dialogContext),
-          ),
-          CoveDialogAction(
-            label: context.l10n.text('保存'),
-            tone: CoveButtonTone.filled,
-            onPressed: () => Navigator.pop(dialogContext, input.text),
-          ),
-        ],
-      ),
-    );
-    input.dispose();
-    if (value == null) return;
-    try {
-      await preferences.setCalendarPublicTraktUsername(value);
-    } on FormatException catch (error) {
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          error.message,
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    } on Object {
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('无法保存 Trakt 用户名'),
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    }
-  }
-
   List<Widget> _dataTiles(BuildContext context) => [
+    ..._privacyTiles(context),
+    ..._downloadTiles(context),
+  ];
+
+  List<Widget> _downloadTiles(BuildContext context) => [
     if (!isWindowsDesktop) ...[
       if (OfflineDownloads.isSupported)
         CoveSettingsSwitchTile(
@@ -3210,6 +3093,17 @@ class _SettingsTabState extends State<_SettingsTab> {
           ),
         ],
         onSelected: preferences.setOfflineDownloadNetworkPolicy,
+      ),
+      CoveSettingsChoiceTile<int>(
+        icon: Icons.storage_rounded,
+        title: '离线下载容量上限',
+        subtitle: '按已用空间和排队任务预计大小限制新增下载，设置上限后仅接受已知大小的任务',
+        value: preferences.playerUiPreferences.offlineLimitGb,
+        choices: [
+          const CoveSettingsChoice(value: 0, label: '不限'),
+          for (final gb in [5, 10, 20, 50, 100]) CoveSettingsChoice(value: gb, label: '$gb GB'),
+        ],
+        onSelected: (value) => preferences.setPlayerUiPreferences(preferences.playerUiPreferences.copyWith(offlineLimitGb: value)),
       ),
       CoveSettingsChoiceTile<OfflineDownloadStorageReserve>(
         icon: Icons.sd_storage_outlined,
@@ -3262,9 +3156,8 @@ class _SettingsTabState extends State<_SettingsTab> {
       title: context.l10n.text('备份与恢复'),
       subtitle: context.l10n.text('WebDAV 备份、恢复范围与会话授权'),
       onTap: () => Navigator.of(context).push(
-        CoveRoute<void>(
-          preference: preferences.motionPreference,
-          pageTransition: preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: preferences,
           builder: (_) => WebDavBackupPage(
             preferences: preferences,
             sessionController: sessionController,
@@ -3280,9 +3173,8 @@ class _SettingsTabState extends State<_SettingsTab> {
       title: context.l10n.text('关于 CovePlayer'),
       subtitle: context.l10n.text('版本、开源项目与应用说明'),
       onTap: () => Navigator.of(context).push(
-        CoveRoute<void>(
-          preference: preferences.motionPreference,
-          pageTransition: preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: preferences,
           builder: (_) => AboutPage(
             preferences: preferences,
             sessionController: sessionController,
@@ -3298,9 +3190,8 @@ class _SettingsTabState extends State<_SettingsTab> {
       title: context.l10n.text('诊断中心'),
       subtitle: context.l10n.text('运行日志、播放问题与本地崩溃报告'),
       onTap: () => Navigator.of(context).push(
-        CoveRoute<void>(
-          preference: preferences.motionPreference,
-          pageTransition: preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: preferences,
           builder: (_) =>
               DiagnosticsCenterPage(sessionController: sessionController),
         ),

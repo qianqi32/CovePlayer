@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/storage/app_preferences.dart';
-import '../../core/storage/cove_secure_storage.dart';
+import '../../core/storage/playback_records.dart';
 import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../servers/media_events.dart';
@@ -14,16 +14,18 @@ import 'offline_download.dart';
 import 'offline_download_manifest.dart';
 import 'offline_playback_progress.dart';
 
-typedef SeriesDownloadRule = ({int count, bool specials});
+typedef SeriesDownloadRule = ({int count, bool specials, bool cleanPlayed});
 
 class SeriesDownloads extends ChangeNotifier {
   SeriesDownloads._();
   static final shared = SeriesDownloads._();
-  static const _storageKey = 'offline_series_rules';
+  final _store = PlaybackRecords('offline_series_rules');
+  final _retried = <String>{};
   final _rules = <String, SeriesDownloadRule>{};
   final _errors = <String, String>{};
   final _queued = <String>{};
   StreamSubscription<MediaChange>? _changes;
+  StreamSubscription<OfflineDownload>? _downloads;
   SessionController? _session;
   AppPreferences? _preferences;
   Future<void>? _loading;
@@ -44,10 +46,37 @@ class SeriesDownloads extends ChangeNotifier {
     _changes = MediaChange.events.listen(
       (event) => refresh(server: event.server),
     );
+    _downloads = OfflineDownloads.changes.listen(
+      (task) {
+        if (task.state == OfflineDownloadState.failed &&
+            !_retried.contains(task.id)) {
+          unawaited(_refreshFailed(task.id));
+        }
+      },
+      onError: (Object error) => OfflinePlaybackProgress.logFailure(
+        'series_download_events_failed',
+        error,
+      ),
+    );
     unawaited(refresh());
   }
 
+  Future<void> _refreshFailed(String downloadId) async {
+    try {
+      final manifest = await OfflineDownloadManifestStore.shared.read();
+      final id = manifest.entries[downloadId]?.subscription;
+      if (id != null && _rules.containsKey(id)) await refresh(only: id);
+    } on Object catch (error) {
+      OfflinePlaybackProgress.logFailure(
+        'series_download_refresh_failed',
+        error,
+      );
+    }
+  }
+
   void stop() {
+    unawaited(_downloads?.cancel());
+    _downloads = null;
     _session = null;
     _preferences = null;
     _queued.clear();
@@ -56,10 +85,7 @@ class SeriesDownloads extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final raw = await coveSecureStorage.read(key: _storageKey);
-    final entries = raw == null
-        ? <String, dynamic>{}
-        : jsonDecode(raw) as Map<String, dynamic>;
+    final entries = await _store.read();
     final rules = <String, SeriesDownloadRule>{};
     for (final entry in entries.entries) {
       final ids = jsonDecode(entry.key) as List;
@@ -72,6 +98,7 @@ class SeriesDownloads extends ChangeNotifier {
       rules[entry.key] = (
         count: count,
         specials: entry.value['specials'] as bool,
+        cleanPlayed: entry.value['cleanPlayed'] as bool? ?? false,
       );
     }
     _rules.addAll(rules);
@@ -92,16 +119,14 @@ class SeriesDownloads extends ChangeNotifier {
       } else {
         updated[id] = value;
       }
-      await coveSecureStorage.write(
-        key: _storageKey,
-        value: jsonEncode({
-          for (final entry in updated.entries)
-            entry.key: {
-              'count': entry.value.count,
-              'specials': entry.value.specials,
-            },
-        }),
-      );
+      await _store.save({
+        for (final entry in updated.entries)
+          entry.key: {
+            'count': entry.value.count,
+            'specials': entry.value.specials,
+            'cleanPlayed': entry.value.cleanPlayed,
+          },
+      }, changed: id);
       _rules
         ..clear()
         ..addAll(updated);
@@ -162,8 +187,42 @@ class SeriesDownloads extends ChangeNotifier {
               MediaChange(source, libraryChanged: false).matches,
             );
         try {
+          _errors.remove(id);
           final episodes = await repository.playableEpisodesFor(source, series);
           if (!current()) continue;
+          final manifest = await OfflineDownloadManifestStore.shared.read();
+          if (manifest.isCorrupted) throw const FormatException('无法读取下载清单');
+          if (rule.cleanPlayed) {
+            for (final item in episodes.where(
+              (item) =>
+                  item.seriesId == series.id &&
+                  item.isPlayed &&
+                  (item.resumeTicks ?? 0) == 0,
+            )) {
+              final downloadId = OfflineDownloads.idFor(source.id, item.id);
+              final entry = manifest.entries[downloadId];
+              if (entry?.subscription != id ||
+                  entry?.userId != source.userId ||
+                  entry?.item.id != item.id) {
+                continue;
+              }
+              if ((await OfflineDownloads.status(downloadId)).state !=
+                  OfflineDownloadState.completed) {
+                continue;
+              }
+              final progress = OfflinePlaybackProgress.shared;
+              if (await progress.hasPending(source, item.id) ||
+                  progress.isActive(source, item.id) ||
+                  !current()) {
+                continue;
+              }
+              await OfflineDownloads.removeSubscription(
+                downloadId,
+                id,
+                () => current() && !progress.isActive(source, item.id),
+              );
+            }
+          }
           final candidates = episodes.where(
             (item) =>
                 item.seriesId == series.id &&
@@ -175,8 +234,22 @@ class SeriesDownloads extends ChangeNotifier {
           for (final item in candidates.take(rule.count)) {
             if (!current()) break;
             final downloadId = OfflineDownloads.idFor(source.id, item.id);
-            if ((await OfflineDownloads.status(downloadId)).state !=
-                OfflineDownloadState.none) {
+            final task = await OfflineDownloads.status(downloadId);
+            if (task.state != OfflineDownloadState.none) {
+              if (task.state == OfflineDownloadState.failed &&
+                  manifest.entries[downloadId]?.subscription == id) {
+                final transient =
+                    task.failureReason ==
+                        OfflineDownloadFailureReason.network ||
+                    task.failureReason == OfflineDownloadFailureReason.server;
+                if (!transient || !_retried.add(downloadId)) {
+                  _errors[id] = '有分集下载失败，请在下载管理中处理';
+                  continue;
+                }
+                if (current()) await OfflineDownloads.retry(downloadId);
+              } else if (task.state == OfflineDownloadState.completed) {
+                _retried.remove(downloadId);
+              }
               continue;
             }
             final target = await repository.downloadTarget(
@@ -188,11 +261,13 @@ class SeriesDownloads extends ChangeNotifier {
             await OfflineDownloads.configure(
               networkPolicy: _preferences!.offlineDownloadNetworkPolicy,
               storageReserve: _preferences!.offlineDownloadStorageReserve,
+              storageLimitGb: _preferences!.playerUiPreferences.offlineLimitGb,
             );
             await OfflineDownloads.enqueueMedia(
               server: source,
               entry: OfflineDownloadManifestEntry(
                 downloadId: downloadId,
+                subscription: id,
                 serverId: source.id,
                 userId: source.userId,
                 item: item,
@@ -203,7 +278,6 @@ class SeriesDownloads extends ChangeNotifier {
               stillWanted: current,
             );
           }
-          if (current()) _errors.remove(id);
         } on Object catch (error) {
           if (current()) {
             _errors[id] = error is OfflineDownloadStorageException

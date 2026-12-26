@@ -17,7 +17,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
       'SortOrder': 'Ascending',
       'Limit': '500',
     });
-    final items = _page(server, response).items;
+    final items = _catalogPage(server, response).items;
     return audio
         ? items
         : items
@@ -48,6 +48,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
   }
 
   Future<List<MediaItem>> _seriesSeasons(Server server, String seriesId) async {
+    if(server.kind==ServerKind.plex) return (await _Plex(this,server).children(seriesId)).where((i)=>i.isSeason).toList();
     try {
       final response = await _getWithEmbyBase(
         server,
@@ -84,7 +85,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
           'ImageTypeLimit': '1',
           'Limit': '100',
         });
-        final items = _page(server, response).items
+        final items = _catalogPage(server, response).items
           ..removeWhere((item) => !item.isSeason)
           ..sort(_byIndexNumber);
         return items;
@@ -101,6 +102,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     required String seasonId,
     required String? seriesId,
   }) async {
+    if(server.kind==ServerKind.plex) return _Plex(this,server).children(seasonId);
     if (seriesId == null) return _children(server, seasonId);
     try {
       final response = await _showEpisodes(
@@ -122,29 +124,12 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     }
   }
 
-  Future<http.Response> _showEpisodes(
-    Server server, {
-    required String seriesId,
-    String? seasonId,
-  }) => _getWithEmbyBase(server, '/Shows/$seriesId/Episodes', {
-    'UserId': server.userId,
-    // Emya's Emby-compatible route reads the standard query key as
-    // `seasonid`. Emby and Jellyfin bind query keys case-insensitively too,
-    // while Emya otherwise falls back to the first season (often specials).
-    'seasonid': ?seasonId,
-    'Fields':
-        'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
-    'EnableUserData': 'true',
-    'EnableImages': 'true',
-    'EnableImageTypes': 'Primary,Backdrop',
-    'ImageTypeLimit': '1',
-    'IsMissing': 'false',
-    'Limit': '500',
-  });
+  Future<_Row> _showEpisodes(Server server,{required String seriesId,String? seasonId}) =>
+      _catalog(server).episodes(seriesId,seasonId:seasonId);
 
-  List<MediaItem> _episodesFromResponse(Server server, http.Response response) {
+  List<MediaItem> _episodesFromResponse(Server server, _Row response) {
     final items =
-        _page(server, response).items
+        _catalogPage(server, response).items
             .where(
               (item) =>
                   item.type == 'Episode' && !item.isMissing && !item.isVirtual,
@@ -158,6 +143,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     Server server,
     String playlistId,
   ) async {
+    if(server.kind==ServerKind.plex) return _Plex(this,server).children(playlistId,playlist:true);
     // Do not send sorting parameters here. Playlist order is authored on the
     // server and becomes the queue order once the user starts playback.
     final response = await _getWithEmbyBase(
@@ -174,6 +160,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
   }
 
   Future<List<MediaItem>> _boxSetItems(Server server, String boxSetId) async {
+    if(server.kind==ServerKind.plex) return _Plex(this,server).children(boxSetId,collection:true);
     final response = await _getUserItems(server, {
       'ParentId': boxSetId,
       'Recursive': 'false',
@@ -182,6 +169,6 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
       'SortOrder': 'Ascending',
       'Limit': '500',
     });
-    return _page(server, response).items;
+    return _catalogPage(server, response).items;
   }
 }

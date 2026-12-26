@@ -186,6 +186,91 @@ extension _PlayerPageInteractions on _PlayerPageState {
     return KeyEventResult.handled;
   }
 
+  void _toggleVideoControls() {
+    if (_controlsLocked) {
+      _showUnlockButton();
+    } else if (_showControls) {
+      _updatePlayerState(() => _showControls = false);
+    } else {
+      _revealControls();
+    }
+  }
+
+  void _clearVideoTaps() {
+    _pendingVideoTap?.cancel();
+    _firstVideoTap = null;
+    _seekBurstTimer?.cancel();
+    _seekBurstSeconds = 0;
+  }
+
+  void _onVideoTapUp(TapUpDetails details) {
+    if (!_canUseTouchGestures ||
+        _gestureHadMultiplePointers ||
+        _gestureCancelled) {
+      return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    final point = details.localPosition;
+    int sideOf(Offset point) {
+      if (_isInSystemGestureEdge(point)) return 0;
+      if (point.dx < size.width * .35) return -1;
+      if (point.dx > size.width * .65) return 1;
+      return 0;
+    }
+
+    final side = sideOf(point);
+    final center = side == 0 && !_isInSystemGestureEdge(point);
+    final canJump =
+        side != 0 &&
+        _preferences.sideDoubleTapSeekEnabled &&
+        _canSeek &&
+        _duration > Duration.zero &&
+        point.dy >= size.height * .15 &&
+        point.dy <= size.height * .85;
+    final first = _firstVideoTap;
+    final doubleTap =
+        first != null &&
+        (point - first).distance <= kDoubleTapSlop &&
+        sideOf(first) == side;
+    final continuing = canJump && _seekBurstSeconds.sign == side;
+    _pendingVideoTap?.cancel();
+    _firstVideoTap = null;
+    // 同侧连点以最后一次请求为基准，避免内核回报的旧位置覆盖累加值。
+    if (canJump && (continuing || doubleTap)) {
+      final seconds = side * _preferences.seekStepSeconds;
+      final start = continuing ? _seekBurstTargetMs : _position.inMilliseconds;
+      _seekBurstTargetMs = (start + seconds * 1000).clamp(
+        0,
+        _duration.inMilliseconds,
+      );
+      _seekBurstTimer?.cancel();
+      _updatePlayerState(
+        () =>
+            _seekBurstSeconds = (continuing ? _seekBurstSeconds : 0) + seconds,
+      );
+      _seekBurstTimer = Timer(const Duration(milliseconds: 750), () {
+        if (mounted) _updatePlayerState(() => _seekBurstSeconds = 0);
+      });
+      _hapticFeedback();
+      unawaited(_commitSeek(_seekBurstTargetMs.toDouble()));
+      return;
+    }
+    if (_seekBurstSeconds != 0) _updatePlayerState(_clearVideoTaps);
+    if (!canJump && !(center && _preferences.centerDoubleTapEnabled)) {
+      _toggleVideoControls();
+      return;
+    }
+    if (center && doubleTap) {
+      _togglePlayback();
+      return;
+    }
+    _firstVideoTap = point;
+    _pendingVideoTap = Timer(kDoubleTapTimeout, () {
+      _firstVideoTap = null;
+      if (mounted && _canUseTouchGestures) _toggleVideoControls();
+    });
+  }
+
   void _onDoubleTapDown(TapDownDetails details, double width) {
     if (!_canUseTouchGestures || !_isTouchGestureInput) return;
     final fraction = width <= 0 ? .5 : details.localPosition.dx / width;
@@ -216,7 +301,9 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final maximum = _duration.inMilliseconds.toDouble();
     if (start == null || maximum <= 0 || width <= 0) return;
     _gestureSeekDelta += deltaX;
-    final span = math.min(maximum, const Duration(seconds: 90).inMilliseconds);
+    final span = _isAndroid
+        ? (maximum * .15).clamp(90000.0, 300000.0)
+        : math.min(maximum, const Duration(seconds: 90).inMilliseconds);
     final delta = span * _gestureSeekDelta / width;
     final preview = (start + delta).clamp(0, maximum).toDouble();
     _updateSeekPreview(preview);
@@ -227,8 +314,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
         widget.preferences.playerUiPreferences.showSeekThumbnail;
     final useLocalThumbnail =
         showThumbnail && _canLoadLocalSeekThumbnail(_target);
-    final useNativeThumbnail =
-        useLocalThumbnail || _canLoadServerSeekThumbnail(_target);
+    final useServerThumbnail = showThumbnail && _canLoadServerSeekThumbnail(_target);
+    final useNativeThumbnail = useLocalThumbnail ||
+        useServerThumbnail ||
+        (showThumbnail && _allowRemotePreview(_target));
     if (!useLocalThumbnail) _cancelSeekThumbnail();
     final origin =
         _gestureSeekStart ?? _seekSliderStart ?? _position.inMilliseconds;
@@ -238,19 +327,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
       _seekGestureLabel =
           '${delta >= 0 ? '+' : '-'}${(delta.abs() / 1000).round()} s  '
           '${_clock(Duration(milliseconds: value.round()))}';
-      if (!showThumbnail ||
-          (!useLocalThumbnail && _seekThumbnailPositionMs != value.round()) ||
-          (_usesNativeVideo && !useNativeThumbnail) ||
-          _source.offlineOnly) {
+      if (!useNativeThumbnail) {
         _seekThumbnail = null;
         _seekThumbnailPositionMs = null;
       }
     });
-    if (!showThumbnail ||
-        (_usesNativeVideo && !useNativeThumbnail) ||
-        _source.offlineOnly) {
-      return;
-    }
+    if (!useNativeThumbnail) return;
     if (useLocalThumbnail) {
       if (_localThumbnailGeneration != _thumbnailGeneration) {
         unawaited(_loadLocalDragThumbnails());
@@ -260,7 +342,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final generation = _thumbnailGeneration;
     final playbackContext = _playbackRuns.snapshot();
     final target = _target;
-    _thumbnailTimer = Timer(const Duration(milliseconds: 120), () async {
+    final dragTimer = Stopwatch()..start();
+    final delay = useServerThumbnail
+        ? const Duration(milliseconds: 120)
+        : _PlayerPageState._remotePreviewDelay;
+    _thumbnailTimer = Timer(delay, () async {
       if (!mounted ||
           _isLeaving ||
           generation != _thumbnailGeneration ||
@@ -272,6 +358,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
         final bytes = await _loadSeekThumbnailForTarget(
           target,
           Duration(milliseconds: positionMs),
+          dragTimer: dragTimer,
           isCurrent: () =>
               mounted &&
               !_isLeaving &&
@@ -349,6 +436,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
     void clear() {
       _gestureSeekStart = null;
+      _cancelHorizontalSeek = false;
       _seekSliderStart = null;
       _gestureSeekDelta = 0;
       _seekPreview = null;
@@ -387,6 +475,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _keyboardTempSpeedActive = false;
     _endLongPressSpeed(updateUi: false);
     _stopRemoteSeekRepeat();
+    _clearVideoTaps();
     _verticalGestureGeneration++;
     _persistPendingBrightness();
     _systemLevelTimer?.cancel();
@@ -421,6 +510,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
     if (!_canUseTouchGestures) return;
     final preview = _seekPreview;
     if (_gestureSeekStart == null || preview == null) return;
+    if (_cancelHorizontalSeek) {
+      _clearSeekPreview();
+      return;
+    }
     _gestureSeekStart = null;
     _gestureSeekDelta = 0;
     await _commitSeek(preview);
@@ -429,6 +522,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _onSliderSeekStart() {
+    _clearVideoTaps();
     _hideControlsTimer?.cancel();
     _seekSliderStart = _position.inMilliseconds.toDouble();
     _updatePlayerState(() {
@@ -445,6 +539,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   Future<void> _commitSeek(double value, {bool propagateFailure = false}) async {
+    _watchRecorder.clock.reset();
     final usesMdk = _usesMdk;
     if (usesMdk &&
         (_isLeaving ||
@@ -795,6 +890,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
         _gestureSeekStart != null) {
       return;
     }
+    _clearVideoTaps();
     final ui = widget.preferences.playerUiPreferences;
     final speed =
         !_isWindowsMouseGesture &&
@@ -826,6 +922,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
         .clamp(playerMinimumSpeed, playerMaximumSpeed)
         .toDouble();
     if (speed == _longPressSpeedValue) return;
+    _hapticFeedback();
     _updatePlayerState(() => _longPressSpeedValue = speed);
     unawaited(_applyLongPressSpeed(speed));
   }
@@ -843,7 +940,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _hapticFeedback() {
-    if (_isAndroid) unawaited(HapticFeedback.selectionClick());
+    if (_isAndroid) CoveHaptics.selection();
   }
 
   void _endLongPressSpeed({bool updateUi = true}) {
@@ -1283,7 +1380,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
     }
     _singlePointerGesture = null;
     _singlePointerMovement = Offset.zero;
-    _singlePointerStart = details.localFocalPoint;
+    if (!_isAndroid || details.kind != PointerDeviceKind.touch) {
+      _singlePointerStart = details.localFocalPoint;
+    }
+    if (_isAndroid && (_firstVideoTap != null || _seekBurstSeconds != 0)) {
+      _updatePlayerState(_clearVideoTaps);
+    }
     if (isWindowsMouse) return;
     if (details.kind != PointerDeviceKind.touch) {
       _gestureStartedInSystemEdge = _isInSystemGestureEdge(
@@ -1370,6 +1472,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
     switch (gesture) {
       case _SinglePointerGesture.seek:
+        _cancelHorizontalSeek = _isAndroid &&
+            _singlePointerStart.dy - details.localFocalPoint.dy > 55;
         _onGestureSeekUpdate(
           delta.dx,
           MediaQuery.sizeOf(context).width,

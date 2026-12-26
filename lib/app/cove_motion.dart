@@ -1,7 +1,13 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
+
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder, CupertinoPageRoute;
+import 'package:flutter/cupertino.dart'
+    show CupertinoPageTransitionsBuilder, CupertinoPageRoute;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 
 import '../core/storage/app_preferences.dart';
 
@@ -37,8 +43,22 @@ class CoveMotionScope extends InheritedWidget {
 }
 
 abstract final class CoveMotion {
+  static const feedbackCurve = Cubic(.23, 1, .32, 1);
+  static const sheetCurve = Cubic(.32, .72, 0, 1);
+  static const press = Duration(milliseconds: 90);
+  static const release = Duration(milliseconds: 180);
+  static const image = Duration(milliseconds: 120);
+  static const content = Duration(milliseconds: 160);
+  static const menuExit = Duration(milliseconds: 140);
+  static const sheet = Duration(milliseconds: 280);
+  static const page = Duration(milliseconds: 300);
+
+  static bool spatial(BuildContext context) =>
+      shouldAnimate(context) &&
+      CoveMotionScope.preferenceOf(context) != AppMotionPreference.reduced;
+
   static bool shouldAnimate(BuildContext context) =>
-      !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+      MediaQuery.maybeDisableAnimationsOf(context) != true;
 
   static Duration duration(
     BuildContext context, {
@@ -59,9 +79,91 @@ abstract final class CoveMotion {
     if (transition == AppPageTransition.none) return Duration.zero;
     return switch (preference) {
       AppMotionPreference.reduced => const Duration(milliseconds: 160),
-      AppMotionPreference.system ||
-      AppMotionPreference.standard => const Duration(milliseconds: 260),
+      AppMotionPreference.system || AppMotionPreference.standard => page,
     };
+  }
+}
+
+abstract final class CoveHaptics {
+  static final _clock = Stopwatch()..start();
+  static int _last = -100;
+
+  static void _emit(Future<void> Function() feedback) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
+    final now = _clock.elapsedMilliseconds;
+    if (now - _last < 60) return;
+    _last = now;
+    feedback();
+  }
+
+  static void selection() => _emit(HapticFeedback.selectionClick);
+  static void light() => _emit(HapticFeedback.lightImpact);
+  static void medium() => _emit(HapticFeedback.mediumImpact);
+}
+
+/// 仅监听指针，不抢占子按钮、长按菜单或父滚动视图的手势。
+class CovePressable extends StatefulWidget {
+  const CovePressable({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.scale = .97,
+  });
+  final Widget child;
+  final bool enabled;
+  final double scale;
+
+  @override
+  State<CovePressable> createState() => _CovePressableState();
+}
+
+class _CovePressableState extends State<CovePressable> {
+  PointerDownEvent? _down;
+
+  void _release(PointerEvent event) {
+    if (_down?.pointer == event.pointer) setState(() => _down = null);
+  }
+
+  @override
+  void didUpdateWidget(CovePressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _down = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pressed = _down != null;
+    final animate = CoveMotion.spatial(context);
+    return Listener(
+      onPointerDown: (event) {
+        if (widget.enabled && animate && _down == null && event.buttons == 1) {
+          setState(() => _down = event);
+        }
+      },
+      onPointerMove: (event) {
+        final down = _down;
+        if (down != null &&
+            (event.position - down.position).distance > kTouchSlop) {
+          _release(event);
+        }
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: AnimatedScale(
+        scale: pressed && animate ? widget.scale : 1,
+        duration: !animate
+            ? Duration.zero
+            : pressed
+            ? CoveMotion.press
+            : CoveMotion.release,
+        curve: pressed ? Curves.easeOut : CoveMotion.feedbackCurve,
+        child: widget.child,
+      ),
+    );
   }
 }
 
@@ -78,8 +180,28 @@ abstract final class CoveRouteTransitions {
     required AppMotionPreference preference,
     required AppPageTransition transition,
   }) {
-    if (!CoveMotion.shouldAnimate(context) ||
-        transition == AppPageTransition.none) {
+    final animate = CoveMotion.shouldAnimate(context);
+    final cupertino =
+        transition == AppPageTransition.cupertino ||
+        (transition == AppPageTransition.system &&
+            CoveMotionScope.pageTransitionOf(context) ==
+                AppPageTransition.cupertino);
+    if (cupertino && (!animate || preference == AppMotionPreference.reduced)) {
+      final interactive = route?.popGestureInProgress ?? false;
+      return FadeTransition(
+        opacity: interactive || !animate ? kAlwaysCompleteAnimation : animation,
+        child: _cupertino(
+          route: route,
+          context: context,
+          animation: interactive ? animation : kAlwaysCompleteAnimation,
+          secondaryAnimation: interactive
+              ? secondaryAnimation
+              : kAlwaysDismissedAnimation,
+          child: child,
+        ),
+      );
+    }
+    if (!animate || transition == AppPageTransition.none) {
       return child;
     }
 
@@ -93,8 +215,7 @@ abstract final class CoveRouteTransitions {
       );
     }
 
-    if (transition == AppPageTransition.system &&
-        CoveMotionScope.pageTransitionOf(context) == AppPageTransition.cupertino) {
+    if (cupertino) {
       return _cupertino(
         route: route,
         context: context,
@@ -454,19 +575,21 @@ PageTransitionsTheme covePageTransitionsTheme(
 /// A player route stays visually quiet so opening a full-screen playback
 /// surface never inherits the broader page transition choice.
 class CovePlayerRoute<T> extends PageRouteBuilder<T> {
+  static Duration _fadeDuration(AppMotionPreference preference) =>
+      preference == AppMotionPreference.reduced
+      ? CoveMotion.routeDuration(preference, AppPageTransition.fade)
+      : const Duration(milliseconds: 260);
+
   CovePlayerRoute({
     required WidgetBuilder builder,
     required AppMotionPreference preference,
+    bool immediate = false,
     super.settings,
   }) : super(
-         transitionDuration: CoveMotion.routeDuration(
-           preference,
-           AppPageTransition.fade,
-         ),
-         reverseTransitionDuration: CoveMotion.routeDuration(
-           preference,
-           AppPageTransition.fade,
-         ),
+         transitionDuration: immediate
+             ? Duration.zero
+             : _fadeDuration(preference),
+         reverseTransitionDuration: _fadeDuration(preference),
          pageBuilder: (context, animation, secondaryAnimation) =>
              builder(context),
          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
@@ -478,79 +601,151 @@ class CovePlayerRoute<T> extends PageRouteBuilder<T> {
        );
 }
 
-/// The application route used for regular screens. Keeping selection in this
-/// route as well as [CovePageTransitionsBuilder] prevents PageRouteBuilder
-/// call sites from bypassing the configured transition style.
-class CoveRoute<T> extends PageRouteBuilder<T> {
-  CoveRoute({
-    required WidgetBuilder builder,
-    required AppMotionPreference preference,
-    required AppPageTransition pageTransition,
-    super.settings,
-  }) : super(
-         transitionDuration: CoveMotion.routeDuration(
-           preference,
-           pageTransition,
-         ),
-         reverseTransitionDuration: CoveMotion.routeDuration(
-           preference,
-           pageTransition,
-         ),
-         pageBuilder: (context, animation, secondaryAnimation) =>
-             builder(context),
-         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-             CoveRouteTransitions.build(
-               context: context,
-               animation: animation,
-               secondaryAnimation: secondaryAnimation,
-               child: child,
-               preference: preference,
-               transition: pageTransition,
-             ),
-       );
+PageRoute<T> covePageRoute<T>({
+  required AppPreferences preferences,
+  required WidgetBuilder builder,
+  RouteSettings? settings,
+}) {
+  final transition = preferences.pageTransition;
+  final motion = preferences.motionPreference;
+  if (preferences.visualStyle == AppVisualStyle.cupertino &&
+      motion != AppMotionPreference.reduced &&
+      !WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .disableAnimations &&
+      (transition == AppPageTransition.system ||
+          transition == AppPageTransition.cupertino)) {
+    if (settings?.name == Navigator.defaultRouteName) {
+      return prism.HomeRoute<T>(settings: settings, builder: builder);
+    }
+    return prism.CardPageRoute<T>(settings: settings, builder: builder);
+  }
+  return CoveRoute<T>(
+    settings: settings,
+    preference: motion,
+    pageTransition: transition,
+    builder: builder,
+  );
 }
 
-class CoveCardExpandRoute<T> extends PageRouteBuilder<T> {
-  CoveCardExpandRoute({
-    required Rect origin,
-    required WidgetBuilder builder,
+PageRoute<T> coveCupertinoPageRoute<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  RouteSettings? settings,
+}) {
+  final transition = CoveMotionScope.pageTransitionOf(context);
+  if (CoveMotion.spatial(context) &&
+      (transition == AppPageTransition.system ||
+          transition == AppPageTransition.cupertino)) {
+    return prism.CardPageRoute<T>(settings: settings, builder: builder);
+  }
+  return CoveRoute<T>(
+    builder: builder,
+    settings: settings,
+    preference: CoveMotionScope.preferenceOf(context),
+    pageTransition: transition == AppPageTransition.system
+        ? AppPageTransition.cupertino
+        : transition,
+  );
+}
+
+/// 非默认转场和减少动态效果沿用用户的动效设置。
+class CoveRoute<T> extends CupertinoPageRoute<T> {
+  CoveRoute({
+    required super.builder,
+    required this.preference,
+    required this.pageTransition,
     super.settings,
-  }) : super(
-         transitionDuration: const Duration(milliseconds: 360),
-         reverseTransitionDuration: const Duration(milliseconds: 310),
-         pageBuilder: (context, _, _) => builder(context),
-         transitionsBuilder: (context, animation, _, child) {
-           if (!CoveMotion.shouldAnimate(context) ||
-               CoveMotionScope.preferenceOf(context) ==
-                   AppMotionPreference.reduced) {
-             return FadeTransition(opacity: animation, child: child);
-           }
-           final size = MediaQuery.sizeOf(context);
-           final curve = CurvedAnimation(
-             parent: animation,
-             curve: Curves.easeOutCubic,
-             reverseCurve: Curves.easeInCubic,
-           );
-           return AnimatedBuilder(
-             animation: curve,
-             child: child,
-             builder: (context, page) {
-               final value = curve.value;
-               final rect = Rect.lerp(origin, Offset.zero & size, value)!;
-               return Transform(
-                 alignment: Alignment.topLeft,
-                 transform: Matrix4.identity()
-                   ..translateByDouble(rect.left, rect.top, 0, 1)
-                   ..scaleByDouble(rect.width / size.width, rect.height / size.height, 1, 1),
-                 child: ClipRSuperellipse(
-                   borderRadius: BorderRadius.circular(12 * (1 - value)),
-                   child: page,
-                 ),
-               );
-             },
-           );
-         },
-       );
+  });
+
+  final AppMotionPreference preference;
+  final AppPageTransition pageTransition;
+
+  @override
+  Duration get transitionDuration =>
+      CoveMotion.routeDuration(preference, pageTransition);
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => CoveRouteTransitions.build(
+    route: this,
+    context: context,
+    animation: animation,
+    secondaryAnimation: secondaryAnimation,
+    child: child,
+    preference: preference,
+    transition: pageTransition,
+  );
+}
+
+class CoveCardExpandRoute<T> extends CupertinoPageRoute<T> {
+  CoveCardExpandRoute({
+    required this.origin,
+    required super.builder,
+    super.settings,
+  });
+  final Rect origin;
+  CurvedAnimation? _progress;
+
+  @override
+  void dispose() {
+    _progress?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Duration get transitionDuration => CoveMotion.page;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final size = MediaQuery.sizeOf(context);
+    final anchor = size.isEmpty
+        ? Alignment.center
+        : Alignment(
+            (origin.center.dx * 2 / size.width - 1).clamp(-1.0, 1.0),
+            (origin.center.dy * 2 / size.height - 1).clamp(-1.0, 1.0),
+          );
+    // 侧滑期间由框架直接跟随手指，常规进出只做等比缩放和淡入淡出。
+    final interactive = popGestureInProgress;
+    final progress = interactive || !CoveMotion.shouldAnimate(context)
+        ? kAlwaysCompleteAnimation
+        : (_progress ??= CurvedAnimation(
+            parent: animation,
+            curve: CoveMotion.feedbackCurve,
+            reverseCurve: CoveMotion.feedbackCurve.flipped,
+          ));
+    return FadeTransition(
+      opacity: progress,
+      child: ScaleTransition(
+        alignment: anchor,
+        scale: CoveMotion.spatial(context)
+            ? progress.drive(Tween(begin: .96, end: 1.0))
+            : kAlwaysCompleteAnimation,
+        child: super.buildTransitions(
+          context,
+          interactive ? animation : kAlwaysCompleteAnimation,
+          CoveMotion.spatial(context) || interactive
+              ? secondaryAnimation
+              : kAlwaysDismissedAnimation,
+          child,
+        ),
+      ),
+    );
+  }
 }
 
 Route<void> coveCupertinoDetailRoute({
@@ -562,4 +757,4 @@ Route<void> coveCupertinoDetailRoute({
             CupertinoDetailTransition.cardExpand &&
         origin != null
     ? CoveCardExpandRoute<void>(origin: origin, builder: builder)
-    : CupertinoPageRoute<void>(builder: builder);
+    : covePageRoute<void>(preferences: preferences, builder: builder);

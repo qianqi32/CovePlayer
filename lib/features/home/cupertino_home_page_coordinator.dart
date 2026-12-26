@@ -23,45 +23,49 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   BuildContext context, {
   required AppPreferences preferences,
   required SessionController session,
+  CupertinoHomeManagerAction? directAction,
   required CupertinoLibraryController data,
 }) async {
   final selection = preferences.cupertinoHomePageSelection;
-  final action = await showCupertinoHomePageManager(
-    context,
-    pages: preferences.cupertinoHomePages,
-    servers: data.sources,
-    sourcePages: preferences.cupertinoSourceHomePages,
-    activeCustomPageId: selection?.type == CupertinoHomePageSelectionType.custom
-        ? selection?.id
-        : null,
-    activeServerId: selection?.type == CupertinoHomePageSelectionType.server
-        ? selection?.id
-        : selection == null
-        ? data.server?.id
-        : null,
-    onReorder: preferences.setCupertinoHomePages,
-    onDelete: (page) async {
-      await preferences.setCupertinoHomePages(
-        preferences.cupertinoHomePages
-            .where((entry) => entry.id != page.id)
-            .toList(),
+  final action =
+      directAction ??
+      await showCupertinoHomePageManager(
+        context,
+        canDiscover:
+            preferences.tmdbReadAccessToken.trim().isNotEmpty &&
+            (selection?.type == CupertinoHomePageSelectionType.custom ||
+                data.server != null),
+        pages: preferences.availableHomePages(
+          session.servers.map((s) => s.id).toSet(),
+        ),
+        servers: data.sources,
+        sourcePages: preferences.cupertinoSourceHomePages,
+        activeCustomPageId:
+            selection?.type == CupertinoHomePageSelectionType.custom
+            ? selection?.id
+            : null,
+        activeServerId: selection?.type == CupertinoHomePageSelectionType.server
+            ? selection?.id
+            : selection == null
+            ? data.server?.id
+            : null,
+        onReorder: preferences.setCupertinoHomePages,
+        onDelete: (page) async {
+          await preferences.setCupertinoHomePages(
+            preferences.cupertinoHomePages
+                .where((entry) => entry.id != page.id)
+                .toList(),
+          );
+          if (preferences.cupertinoHomePageSelection?.type !=
+                  CupertinoHomePageSelectionType.custom ||
+              preferences.cupertinoHomePageSelection?.id != page.id) {
+            return;
+          }
+          await preferences.reconcileHomeReferences(
+            session.storedServerIds,
+          );
+        },
       );
-      if (preferences.cupertinoHomePageSelection?.type !=
-              CupertinoHomePageSelectionType.custom ||
-          preferences.cupertinoHomePageSelection?.id != page.id) {
-        return;
-      }
-      final server = data.server ?? data.sources.firstOrNull;
-      await preferences.setCupertinoHomePageSelection(
-        server == null
-            ? null
-            : CupertinoHomePageSelection(
-                type: CupertinoHomePageSelectionType.server,
-                id: server.id,
-              ),
-      );
-    },
-  );
   if (!context.mounted || action == null) return null;
 
   Future<CupertinoHomePageActivation?> activate(
@@ -71,8 +75,12 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   }) async {
     try {
       if (server != null) {
+        if (!session.servers.any((item) => item.id == server.id)) return null;
         await session.select(server);
-        if (!context.mounted) return null;
+        if (!context.mounted ||
+            !session.servers.any((item) => item.id == server.id)) {
+          return null;
+        }
         data.select(server);
       }
       await preferences.setCupertinoHomePageSelection(next);
@@ -90,7 +98,32 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   }
 
   switch (action.type) {
+    case CupertinoHomeManagerActionType.discover:
+      final current = preferences.cupertinoHomePageSelection;
+      final server = current?.type == CupertinoHomePageSelectionType.custom
+          ? null
+          : data.server;
+      final page = server == null
+          ? preferences.cupertinoHomePages
+                .where((p) => p.id == current?.id)
+                .firstOrNull
+          : preferences.cupertinoSourceHomePages[server.id] ??
+                defaultCupertinoSourceHomePage(server);
+      if (page == null) return null;
+      await showListPlaza(context, page, (updated) async {
+        if (server != null && !data.sources.any((s) => s.id == server.id)) {
+          throw StateError('服务器已删除');
+        }
+        await preferences.saveCupertinoHomeLayout(
+          updated,
+          sourceServerId: server?.id,
+        );
+      });
+      return null;
     case CupertinoHomeManagerActionType.selectCustom:
+      if (!preferences.cupertinoHomePages.any((p) => p.id == action.id)) {
+        return null;
+      }
       final next = CupertinoHomePageSelection(
         type: CupertinoHomePageSelectionType.custom,
         id: action.id!,
@@ -108,39 +141,46 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
       return activate(next, server: server);
     case CupertinoHomeManagerActionType.importFile:
     case CupertinoHomeManagerActionType.importClipboard:
-    case CupertinoHomeManagerActionType.addServer:
     case CupertinoHomeManagerActionType.addBlank:
       if (preferences.cupertinoHomePages.length >= 12) {
         showCoveFeedback(context, '最多可添加 12 个自定义页面');
         return null;
       }
       var page = _newCustomPage(_HomePageTemplate.blank);
-      if (action.type == CupertinoHomeManagerActionType.addServer) {
-        final server = data.sources.where((entry) => entry.id == action.id).firstOrNull;
-        if (server == null) return null;
-        page = _fromTemplate(page.id, defaultCupertinoSourceHomePage(server));
-      } else if (action.type != CupertinoHomeManagerActionType.addBlank) {
+      if (action.type != CupertinoHomeManagerActionType.addBlank) {
         try {
           const limit = 256 * 1024;
           final String source;
           if (action.type == CupertinoHomeManagerActionType.importClipboard) {
-            source = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+            source =
+                (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
           } else {
-            final file = await openFile(acceptedTypeGroups: const [
-              XTypeGroup(label: 'CovePlayer JSON', extensions: ['json']),
-            ]);
+            final file = await openFile(
+              acceptedTypeGroups: const [
+                XTypeGroup(label: 'CovePlayer JSON', extensions: ['json']),
+              ],
+            );
             if (file == null) return null;
             if (await file.length() > limit) throw const FormatException();
             source = await file.readAsString();
           }
-          if (source.length > limit || utf8.encode(source).length > limit) throw const FormatException();
-          final template = CupertinoHomePageConfiguration.fromJson(jsonDecode(source));
+          if (source.length > limit || utf8.encode(source).length > limit) {
+            throw const FormatException();
+          }
+          final template = CupertinoHomePageConfiguration.fromJson(
+            jsonDecode(source),
+          );
           if (template == null) throw const FormatException();
           page = _fromTemplate(page.id, template);
         } on Object catch (error) {
           if (context.mounted) {
-            showCoveFeedback(context, error is FormatException
-                ? '请选择 256 KB 以内的 CovePlayer 页面 JSON' : '无法导入页面，请检查文件或剪贴板权限', severity: CoveFeedbackSeverity.error);
+            showCoveFeedback(
+              context,
+              error is FormatException
+                  ? '请选择 256 KB 以内的 CovePlayer 页面 JSON'
+                  : '无法导入页面，请检查文件或剪贴板权限',
+              severity: CoveFeedbackSeverity.error,
+            );
           }
           return null;
         }
@@ -162,7 +202,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
     case CupertinoHomeManagerActionType.addRecommended:
       final page = _newCustomPage(_HomePageTemplate.tmdb);
       try {
-        await _saveCustomPage(preferences, page);
+        await preferences.saveCupertinoHomeLayout(page);
       } on Object {
         if (context.mounted) {
           showCoveFeedback(
@@ -199,22 +239,11 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
           selection?.id != page.id) {
         return null;
       }
-      final fallbackServer = data.server ?? data.sources.firstOrNull;
-      if (fallbackServer == null) {
-        await preferences.setCupertinoHomePageSelection(null);
-        return null;
-      }
-      if (data.server?.id != fallbackServer.id) {
-        await session.select(fallbackServer);
-        if (!context.mounted) return null;
-        data.select(fallbackServer);
-      }
-      final next = CupertinoHomePageSelection(
-        type: CupertinoHomePageSelectionType.server,
-        id: fallbackServer.id,
+      await preferences.reconcileHomeReferences(
+        session.storedServerIds,
       );
-      await preferences.setCupertinoHomePageSelection(next);
-      return CupertinoHomePageActivation(next);
+      final next = preferences.cupertinoHomePageSelection;
+      return next == null ? null : CupertinoHomePageActivation(next);
     case CupertinoHomeManagerActionType.editServer:
       final server = data.sources
           .where((entry) => entry.id == action.id)
@@ -243,25 +272,21 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   }
 }
 
-Future<void> _saveCustomPage(
-  AppPreferences preferences,
-  CupertinoHomePageConfiguration page,
-) async {
-  await preferences.setCupertinoHomePages([
-    ...preferences.cupertinoHomePages,
-    page,
-  ]);
-}
-
 enum _HomePageTemplate { blank, tmdb }
 
-CupertinoHomePageConfiguration _fromTemplate(String id, CupertinoHomePageConfiguration template) =>
-  CupertinoHomePageConfiguration(
-    id: id, name: template.name, icon: template.icon,
-    iconArtwork: template.iconArtwork, iconImage: template.iconImage,
-    carouselEnabled: template.carouselEnabled, carouselSource: template.carouselSource,
-    components: template.components,
-  );
+CupertinoHomePageConfiguration _fromTemplate(
+  String id,
+  CupertinoHomePageConfiguration template,
+) => CupertinoHomePageConfiguration(
+  id: id,
+  name: template.name,
+  icon: template.icon,
+  iconArtwork: template.iconArtwork,
+  iconImage: template.iconImage,
+  carouselEnabled: template.carouselEnabled,
+  carouselSource: template.carouselSource,
+  components: template.components,
+);
 
 CupertinoHomePageConfiguration _newCustomPage(_HomePageTemplate template) {
   final timestamp = DateTime.now().microsecondsSinceEpoch;
@@ -356,9 +381,8 @@ Future<bool> _openEditor(
   bool initializeSourceLibraries = false,
 }) async {
   final changed = await Navigator.of(context).push<bool>(
-    CoveRoute<bool>(
-      preference: preferences.motionPreference,
-      pageTransition: AppPageTransition.cupertino,
+    covePageRoute<bool>(
+      preferences: preferences,
       builder: (_) => CupertinoHomePageEditor(
         initialPage: page,
         data: data,
@@ -368,24 +392,19 @@ Future<bool> _openEditor(
         sourceServer: sourceServer,
         initializeSourceLibraries: initializeSourceLibraries,
         onSave: (value) async {
-          if (sourceServer != null) {
-            await preferences.setCupertinoSourceHomePage(
-              sourceServer.id,
-              value,
-            );
-            return;
+          if (sourceServer != null &&
+              !data.sources.any((item) => item.id == sourceServer.id)) {
+            throw StateError('服务器已删除');
           }
-          final pages = List<CupertinoHomePageConfiguration>.of(
-            preferences.cupertinoHomePages,
+          await preferences.saveCupertinoHomeLayout(
+            value,
+            sourceServerId: sourceServer?.id,
           );
-          final index = pages.indexWhere((entry) => entry.id == value.id);
-          if (index < 0) {
-            pages.add(value);
-          } else {
-            pages[index] = value;
-          }
-          await preferences.setCupertinoHomePages(pages);
         },
+        onReset: sourceServer == null
+            ? null
+            : () =>
+                  preferences.setCupertinoSourceHomePage(sourceServer.id, null),
         onDelete: isNew || sourceServer != null
             ? null
             : () => preferences.setCupertinoHomePages(

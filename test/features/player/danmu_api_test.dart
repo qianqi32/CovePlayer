@@ -10,6 +10,125 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  group('Misaka', () {
+    final endpoint = DanmuApiEndpoint.tryParse(
+      name: 'Misaka',
+      baseUrl: 'https://danmu.example/api/v1/demo/api/v2/taskcomment/old',
+    )!;
+    const candidate = DanmuApiMatchCandidate(episodeId: 42, label: 'EP1');
+    test('令牌失败在探测、匹配、搜索、弹幕请求均可见', () async {
+      final api = DanmuApiClient(
+        client: MockClient(
+          (request) async =>
+              _jsonResponse({'success': false, 'errorCode': 1003}),
+        ),
+      );
+      final failure = throwsA(
+        isA<DanmuApiException>().having(
+          (e) => e.message,
+          'message',
+          contains('令牌无效'),
+        ),
+      );
+      await expectLater(api.test(endpoint), failure);
+      await expectLater(
+        api.matchCandidates(
+          endpoint: endpoint,
+          request: const DanmuApiRequest(title: 'Cove', episode: 1),
+        ),
+        failure,
+      );
+      await expectLater(
+        api.searchAnimes(endpoint: endpoint, keyword: 'Cove'),
+        failure,
+      );
+      await expectLater(
+        api.loadCommentsForCandidate(endpoint: endpoint, candidate: candidate),
+        failure,
+      );
+    });
+    test('后备字符串 ID 用于请求剧集', () async {
+      final api = DanmuApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/search/anime')) {
+            return _jsonResponse({
+              'animes': [
+                {'animeId': null, 'bangumiId': 'A12345', 'animeTitle': 'Cove'},
+              ],
+            });
+          }
+          expect(request.url.path, '/api/v1/demo/api/v2/bangumi/A12345');
+          return _jsonResponse({
+            'episodes': [
+              {'episodeId': 42, 'episodeTitle': 'EP1'},
+            ],
+          });
+        }),
+      );
+      final anime = (await api.searchAnimes(
+        endpoint: endpoint,
+        keyword: 'Cove',
+      )).single;
+      expect(
+        (await api.bangumiEpisodes(
+          endpoint: endpoint,
+          bangumiId: anime.lookupId,
+        )).single.episodeId,
+        42,
+      );
+    });
+    test('轮询后使用新集号同步获取大于 3 MB 的聚合弹幕', () async {
+      final urls = <Uri>[];
+      final api = DanmuApiClient(
+        client: MockClient((request) async {
+          urls.add(request.url);
+          if (urls.length == 1) {
+            return _jsonResponse({'status': 'pending', 'taskId': 't1'});
+          }
+          if (urls.length == 2) {
+            return _jsonResponse({'status': 'completed', 'episodeId': 43});
+          }
+          return _jsonResponse({
+            'padding': 'x' * (3 * 1024 * 1024),
+            'comments': [
+              {'p': '1,1,16777215,[来源]', 'm': '成功'},
+            ],
+          });
+        }),
+      );
+      expect(
+        (await api.loadCommentsForCandidate(
+          endpoint: endpoint,
+          candidate: candidate,
+        )).single.text,
+        '成功',
+      );
+      expect(urls.first.queryParameters['async'], '1');
+      expect(urls.map((u) => u.path.split('/api/v2/').last), [
+        'comment/42',
+        'taskcomment/t1',
+        'comment/43',
+      ]);
+      expect(urls.last.queryParameters.containsKey('async'), false);
+    });
+    for (final fallback in [false, true]) {
+      test('先探测 version，404 回退 $fallback', () async {
+        final paths = <String>[];
+        final api = DanmuApiClient(
+          client: MockClient((request) async {
+            paths.add(request.url.pathSegments.last);
+            if (paths.length == 1 && fallback) return http.Response('', 404);
+            return _jsonResponse({
+              'serverName': 'Misaka_Danmu_Server',
+              'success': true,
+            });
+          }),
+        );
+        await api.test(endpoint);
+        expect(paths, ['version', if (fallback) 'anime']);
+      });
+    }
+  });
   group('DanmuApiEndpoint', () {
     test('normalizes a self-hosted token path', () {
       final endpoint = DanmuApiEndpoint.tryParse(
@@ -89,7 +208,7 @@ void main() {
           'success': true,
           'isMatched': true,
           'matches': [
-            {'episodeId': 12345},
+            {'episodeId': 12345, 'animeTitle': '示例动画', 'episodeTitle': '第 2 集'},
           ],
         });
       }
@@ -97,6 +216,7 @@ void main() {
         expect(request.url.queryParameters, {
           'token': 'secret',
           'withRelated': 'true',
+          'async': '1',
           'format': 'danmux',
         });
         return _jsonResponse({
@@ -139,7 +259,7 @@ void main() {
         return _jsonResponse({
           'success': true,
           'matches': [
-            {'episodeId': 12345, 'animeTitle': '示例动画'},
+            {'episodeId': 12345, 'animeTitle': '示例动画', 'episodeTitle': '第 1 集'},
           ],
         });
       }
@@ -195,7 +315,11 @@ void main() {
           });
           return _jsonResponse({
             'matches': [
-              {'episodeId': 12345},
+              {
+                'episodeId': 12345,
+                'animeTitle': 'Demo',
+                'episodeTitle': '第 1 集',
+              },
             ],
           });
         }
@@ -222,14 +346,12 @@ void main() {
           parentIndexNumber: 1,
           indexNumber: 1,
           runtimeTicks: 600000000,
-          path:
-              'https://media.example/Videos/episode-1/Demo.S01E01.mkv?api_key=server-secret',
+          path: 'https://media.example/Videos/episode-1/Demo.S01E01.mkv?api_key=server-secret',
         ),
       );
 
-      final comments = await DanmuApiClient(
-        client: client,
-      ).loadComments(endpoint: endpoint, request: mediaRequest);
+      final comments = await DanmuApiClient(client: client)
+          .loadComments(endpoint: endpoint, request: mediaRequest);
 
       expect(requests, hasLength(4));
       expect(comments.single.text, 'isolated');
@@ -439,21 +561,21 @@ void main() {
     );
   });
 
-  test(
-    'accepts a reachable API probe even when its synthetic result is HTML',
-    () async {
-      final client = MockClient(
-        (_) async =>
-            http.Response('<!doctype html><title>danmu_api</title>', 200),
-      );
-      final endpoint = DanmuApiEndpoint.tryParse(
-        name: '',
-        baseUrl: 'https://danmu.example/87654321',
-      )!;
+  test('rejects HTML masquerading as a JSON version response', () async {
+    final client = MockClient(
+      (_) async =>
+          http.Response('<!doctype html><title>danmu_api</title>', 200),
+    );
+    final endpoint = DanmuApiEndpoint.tryParse(
+      name: '',
+      baseUrl: 'https://danmu.example/87654321',
+    )!;
 
-      await DanmuApiClient(client: client).test(endpoint);
-    },
-  );
+    await expectLater(
+      DanmuApiClient(client: client).test(endpoint),
+      throwsA(isA<DanmuApiException>()),
+    );
+  });
 
   test('rejects malformed XML with a user-readable API error', () async {
     final client = MockClient((request) async {
@@ -462,7 +584,7 @@ void main() {
           'success': true,
           'isMatched': true,
           'matches': [
-            {'episodeId': 12345},
+            {'episodeId': 12345, 'animeTitle': '示例动画', 'episodeTitle': '第 2 集'},
           ],
         });
       }
@@ -492,9 +614,8 @@ void main() {
   });
 
   test('Android permits user-configured HTTP danmaku endpoints', () {
-    final manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
 
     expect(manifest, contains('android:usesCleartextTraffic="true"'));
   });

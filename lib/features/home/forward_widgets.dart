@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,11 +14,78 @@ import '../library/tmdb_api.dart';
 typedef WidgetJson = Map<String, dynamic>;
 
 class ForwardWidgets extends ChangeNotifier {
+  ForwardWidgets({this.directory});
+  final Directory? directory;
   static final instance = ForwardWidgets();
   static const limit = 2 * 1024 * 1024;
   final _entries = <String, WidgetJson>{};
   final _cache = <String, (DateTime, List<TmdbDiscoveryItem>)>{};
   Iterable<WidgetJson> get entries => _entries.values;
+  Iterable<WidgetJson> get enabledEntries =>
+      entries.where((entry) => entry['enabled'] == true);
+  final _logs = <String, ListQueue<String>>{};
+  List<String> logs(String id) =>
+      _logs[id]?.toList().reversed.toList() ?? const [];
+  void clearLogs(String id) => _logs.remove(id);
+
+  Future<List<T>> _record<T>(
+    String id,
+    String function,
+    Map<String, dynamic> params,
+    Future<List<T>> Function() run,
+  ) async {
+    final started = DateTime.now();
+    final timer = Stopwatch()..start();
+    var outcome = '';
+    try {
+      final rows = await run();
+      outcome = '命中 ${rows.length} 条';
+      return rows;
+    } catch (error, stack) {
+      final reason = error is FormatException && error.source == null
+          ? error.message
+                .split('\n')
+                .first
+                .replaceAll(RegExp(r'https?://\S+'), '[地址]')
+          : error.runtimeType.toString();
+      outcome =
+          '失败 · $reason\n${stack.toString().split('\n').take(2).join('\n')}';
+      rethrow;
+    } finally {
+      // 只展示公开筛选参数，脚本自定义字段可能含令牌或用户数据。
+      const visible = {
+        'page',
+        'count',
+        'offset',
+        'language',
+        'mediaType',
+        'type',
+        'sort',
+        'year',
+        'region',
+      };
+      final summary = params.entries
+          .where((p) => !p.key.startsWith('__'))
+          .map((p) {
+            final value =
+                visible.contains(p.key) &&
+                    RegExp(r'^[\w.-]{1,20}$').hasMatch('${p.value}')
+                ? p.value
+                : '•••';
+            return '${p.key}=$value';
+          })
+          .take(16)
+          .join(', ');
+      if (_entries.containsKey(id)) {
+        final log = _logs.putIfAbsent(id, ListQueue<String>.new);
+        if (log.length >= 50) log.removeFirst();
+        log.add(
+          '${started.toString().substring(11, 19)}  $function · ${timer.elapsedMilliseconds} ms\n$summary\n$outcome',
+        );
+      }
+    }
+  }
+
   Future<void>? _opening;
   Future<void> get ready => _opening ??= _open();
   final failedBuiltins = <String>{};
@@ -35,8 +103,8 @@ class ForwardWidgets extends ChangeNotifier {
   final _queues = <String, Future<void>>{};
 
   Future<void> _open() async {
-    final directory = await getApplicationSupportDirectory();
-    _file = File('${directory.path}/forward_widgets.json');
+    final root = directory ?? await getApplicationSupportDirectory();
+    _file = File('${root.path}/forward_widgets.json');
     if (await _file.exists()) {
       final data = jsonDecode(await _file.readAsString()) as Map;
       final entries = Map<String, WidgetJson>.from(data);
@@ -98,6 +166,7 @@ class ForwardWidgets extends ChangeNotifier {
     }), flush: true);
     await temporary.rename(_file.path);
     _entries..clear()..addAll(next);
+    if (entry == null) clearLogs(id);
     if (changed) {
       _cache.clear();
       notifyListeners();
@@ -249,22 +318,53 @@ class ForwardWidgets extends ChangeNotifier {
     }, 'writes');
   });
 
-  Future<List<WidgetJson>> categories(String id, String function, TmdbClient tmdb) => _serial(() async {
-    final entry = _entries[id];
-    if (entry == null || entry['enabled'] != true) throw const FormatException('组件不可用');
-    final result = await _run({'script': entry['script'], 'storage': entry['storage'], 'fn': function, 'params': {}}, tmdb);
-    final rows = result['data'];
-    if (rows is! List) throw const FormatException('分类格式不支持');
-    return rows.whereType<WidgetJson>().where((row) => row['params'] is Map).toList();
-  });
+  Future<List<WidgetJson>> categories(
+    String id,
+    String function,
+    TmdbClient tmdb,
+  ) => _serial(
+    () => _record(id, function, const {}, () async {
+      final entry = _entries[id];
+      if (entry == null || entry['enabled'] != true) {
+        throw const FormatException('组件不可用');
+      }
+      final result = await _run({
+        'script': entry['script'],
+        'storage': entry['storage'],
+        'fn': function,
+        'params': {},
+      }, tmdb);
+      final rows = result['data'];
+      if (rows is! List) throw const FormatException('分类格式不支持');
+      return rows
+          .whereType<WidgetJson>()
+          .where((row) => row['params'] is Map)
+          .toList();
+    }),
+  );
 
-  Future<List<TmdbDiscoveryItem>> load(CupertinoHomeDataSourceConfiguration source, TmdbClient tmdb, {required bool force}) async {
+  Future<List<TmdbDiscoveryItem>> load(
+    CupertinoHomeDataSourceConfiguration source,
+    TmdbClient tmdb, {
+    required bool force,
+  }) async {
     await ready;
     final key = jsonEncode(source.toJson());
     final cached = _cache[key];
-    if (!force && cached != null && cached.$1.isAfter(DateTime.now())) return cached.$2;
-    final lane = _entries[source.widgetId]?['builtin'] == true ? source.widgetId!.split('.').last : 'external';
-    return _serial(() => _load(source, tmdb, force, lane), lane);
+    if (!force && cached != null && cached.$1.isAfter(DateTime.now())) {
+      return cached.$2;
+    }
+    final lane = _entries[source.widgetId]?['builtin'] == true
+        ? source.widgetId!.split('.').last
+        : 'external';
+    return _serial(
+      () => _record(source.widgetId!, source.functionName!, {
+        ...source.parameters,
+        'page': source.page,
+        'count': source.itemCount,
+      }, () => _load(source, tmdb, force, lane)),
+      lane,
+    );
   }
 
   Future<List<TmdbDiscoveryItem>> _load(CupertinoHomeDataSourceConfiguration source, TmdbClient tmdb, bool force, String lane) async {

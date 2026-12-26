@@ -240,12 +240,11 @@ class CupertinoDetailIdentity extends StatelessWidget {
                 if (officialRating?.trim().isNotEmpty == true) ...[
                   if (metadata.isNotEmpty) const Text('·'),
                   DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: primaryColor.withValues(alpha: 0.68),
-                        width: 1,
+                    decoration: ShapeDecoration(
+                      color: primaryColor.withValues(alpha: .12),
+                      shape: const RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(1000)),
                       ),
-                      borderRadius: BorderRadius.circular(5),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -286,12 +285,10 @@ class CupertinoDetailIdentity extends StatelessWidget {
                       for (final badge in techBadges)
                         badge.highlighted
                             ? DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: primaryColor.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: primaryColor.withValues(alpha: 0.28),
-                                    width: 0.6,
+                                decoration: ShapeDecoration(
+                                  color: primaryColor.withValues(alpha: .14),
+                                  shape: const RoundedSuperellipseBorder(
+                                    borderRadius: BorderRadius.all(Radius.circular(8)),
                                   ),
                                 ),
                                 child: Padding(

@@ -1,5 +1,5 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../app/cove_cupertino_scope.dart';
 import 'color.dart';
@@ -39,45 +39,54 @@ class AppleMaterialTheme extends StatelessWidget {
       seedColor: current.colorScheme.primary,
       brightness: current.brightness,
     );
-    final useAndroidStyle = !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android;
-    final accent = context.getInheritedWidgetOfExactType<CoveCupertinoGeneralScope>()?.preferences.accentColor ??
+    final accent =
+        context
+            .getInheritedWidgetOfExactType<CoveCupertinoGeneralScope>()
+            ?.preferences
+            .accentColor ??
         (dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF));
-    final scheme = useAndroidStyle
-        ? baseScheme.copyWith(
-            primary: accent,
-            onPrimary: Colors.white,
-            surface: dark ? const Color(0xFF060608) : const Color(0xFFFAF9F7),
-            onSurface: dark ? const Color(0xFFF5F5F4) : const Color(0xFF19191B),
-            onSurfaceVariant: dark
-                ? const Color(0xFFB9B9BF)
-                : const Color(0xFF626269),
-            surfaceBright: dark ? const Color(0xFF2C2C2E) : Colors.white,
-            surfaceContainer: dark
-                ? const Color(0xFF1C1C1E)
-                : const Color(0xFFF2F2F4),
-            surfaceContainerHigh: dark
-                ? const Color(0xFF2C2C2E)
-                : const Color(0xFFE5E5EA),
-            surfaceContainerHighest: dark
-                ? const Color(0xFF3A3A3C)
-                : const Color(0xFFD1D1D6),
-          )
-        : baseScheme.copyWith(
-            primary: accent,
-            onPrimary: Colors.white,
-            surface: dark ? const Color(0xFF060608) : const Color(0xFFF2F2F7),
-            surfaceBright: dark ? const Color(0xFF2C2C2E) : Colors.white,
-            surfaceContainer: dark
-                ? const Color(0xFF1C1C1E)
-                : const Color(0xFFF2F2F7),
-            surfaceContainerHigh: dark
-                ? const Color(0xFF2C2C2E)
-                : const Color(0xFFE5E5EA),
-            surfaceContainerHighest: dark
-                ? const Color(0xFF3A3A3C)
-                : const Color(0xFFD1D1D6),
-          );
+    final scheme = baseScheme.copyWith(
+      primary: accent,
+      onPrimary: Colors.white,
+      error: dark ? const Color(0xffff453a) : const Color(0xffff3b30),
+    );
+    final prismScheme =
+        prism.ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: current.brightness,
+        ).copyWith(
+          primary: scheme.primary,
+          onPrimary: scheme.onPrimary,
+          primaryContainer: scheme.primaryContainer,
+          onPrimaryContainer: scheme.onPrimaryContainer,
+          primaryFixed: scheme.primaryFixed,
+          secondary: scheme.secondary,
+          secondaryContainer: scheme.secondaryContainer,
+          onSecondaryContainer: scheme.onSecondaryContainer,
+          tertiary: scheme.tertiary,
+          tertiaryContainer: scheme.tertiaryContainer,
+          onTertiaryContainer: scheme.onTertiaryContainer,
+          error: scheme.error,
+          onError: scheme.onError,
+          errorContainer: scheme.errorContainer,
+          onErrorContainer: scheme.onErrorContainer,
+          surface: scheme.surface,
+          onSurface: scheme.onSurface,
+          surfaceBright: scheme.surfaceBright,
+          surfaceContainerLowest: scheme.surfaceContainerLowest,
+          surfaceContainerLow: scheme.surfaceContainerLow,
+          surfaceContainer: scheme.surfaceContainer,
+          surfaceContainerHigh: scheme.surfaceContainerHigh,
+          surfaceContainerHighest: scheme.surfaceContainerHighest,
+          onSurfaceVariant: scheme.onSurfaceVariant,
+          outline: scheme.outline,
+          outlineVariant: scheme.outlineVariant,
+          shadow: scheme.shadow,
+          scrim: scheme.scrim,
+          inverseSurface: scheme.inverseSurface,
+          onInverseSurface: scheme.onInverseSurface,
+          inversePrimary: scheme.inversePrimary,
+        );
     final scoped = CoveSurfaceScope(level: CoveSurfaceLevel.page, child: child);
     return Theme(
       data: current.copyWith(
@@ -112,7 +121,13 @@ class AppleMaterialTheme extends StatelessWidget {
         ),
         splashFactory: NoSplash.splashFactory,
       ),
-      child: compactMedia ? AppleMediaTypographyScope(child: scoped) : scoped,
+      child: prism.Theme(
+        data: prism.ThemeData(
+          colorScheme: prismScheme,
+          fontFamily: current.textTheme.bodyMedium?.fontFamily,
+        ),
+        child: compactMedia ? AppleMediaTypographyScope(child: scoped) : scoped,
+      ),
     );
   }
 }

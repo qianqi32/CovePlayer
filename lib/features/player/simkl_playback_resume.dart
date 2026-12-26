@@ -53,7 +53,7 @@ Future<SimklPlaybackSelection?> resolveSimklPlayback({
     var metadata = item;
     if (item.type == 'Episode' &&
         (item.parentIndexNumber == null || item.indexNumber == null)) {
-      metadata = await repository.detail(server, item.id);
+      metadata = await repository.playbackItem(server, item.id);
     }
     final media = await _resolveSimklMedia(
       repository: repository,
@@ -68,7 +68,7 @@ Future<SimklPlaybackSelection?> resolveSimklPlayback({
       return preserveRemote;
     } else if (record != null && record.progress > 0 && !fromBeginning) {
       if ((metadata.runtimeTicks ?? 0) <= 0 || metadata.resumeTicks == null) {
-        metadata = await repository.detail(server, item.id);
+        metadata = await repository.playbackItem(server, item.id);
       }
       if (!context.mounted) return null;
       final runtimeTicks = metadata.runtimeTicks ?? 0;
@@ -99,6 +99,7 @@ Future<SimklPlaybackSelection?> resolveSimklPlayback({
           final serverLabel = knownServerPosition == null
               ? '服务器进度（由服务器决定）'
               : '服务器进度 ${_positionLabel(knownServerPosition)}';
+          if (ModalRoute.of(context)?.isActive == false) return null;
           final choice = await showCoveChoiceDialog<_SimklResumeChoice>(
             context,
             title: context.l10n.text('选择续播进度'),
@@ -158,6 +159,14 @@ Future<Map<String, Object>> _resolveSimklMedia({
         series.type == 'Series' &&
         series.id == item.seriesId) {
       media = series;
+    } else if (item.seriesId != null && item.seriesProviderIds.isNotEmpty) {
+      media = MediaItem(
+        id: item.seriesId!,
+        name: item.seriesName ?? '',
+        type: 'Series',
+        isFolder: true,
+        providerIds: item.seriesProviderIds,
+      );
     } else {
       final ancestors = await repository.ancestors(server, item.id);
       media =
@@ -172,7 +181,7 @@ Future<Map<String, Object>> _resolveSimklMedia({
     }
   }
   if (media.tmdbId == null && media.imdbId == null && media.tvdbId == null) {
-    media = await repository.detail(server, media.id);
+    media = await repository.playbackItem(server, media.id);
   }
   final tmdb = int.tryParse(media.tmdbId ?? '');
   final ids = <String, Object>{

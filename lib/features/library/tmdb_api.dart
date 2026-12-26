@@ -125,7 +125,8 @@ class TmdbClient {
       TmdbDiscoveryCategory.movies =>
         topRated ? '/3/movie/top_rated' : '/3/movie/popular',
       TmdbDiscoveryCategory.nowPlaying => '/3/movie/now_playing',
-      TmdbDiscoveryCategory.series => '/3/tv/popular',
+      TmdbDiscoveryCategory.series =>
+        topRated ? '/3/tv/top_rated' : '/3/tv/popular',
       TmdbDiscoveryCategory.animation => '/3/discover/tv',
     };
     final isDiscover =
@@ -411,10 +412,7 @@ class TmdbClient {
     if (!RegExp(r'^(movie|tv|search|discover|trending|genre|person|collection|find|list|watch|configuration)(/[a-zA-Z0-9_-]+)*$').hasMatch(endpoint)) {
       throw const FormatException('组件不支持此 TMDB 接口');
     }
-    final parameters = Map<String, String>.of(query)..removeWhere(
-      (key, _) => const {'api_key', 'access_token', 'session_id', 'guest_session_id', 'callback'}.contains(key.toLowerCase()),
-    );
-    return _get('/3/$endpoint', query: parameters);
+    return _get('/3/$endpoint', query: query);
   }
 
   Future<Map<String, dynamic>> _get(
@@ -472,13 +470,15 @@ class TmdbClient {
     }
     late final http.Response response;
     try {
-      final request = http.Request('GET', uri)
-        ..followRedirects = false
-        ..headers.addAll(withCovePlayerUserAgent({
-          if (!apiKey) 'Authorization': 'Bearer $credential',
-          'Accept': 'application/json',
-        }));
-      response = await _client.send(request).then(http.Response.fromStream).timeout(requestTimeout);
+      response = await _client
+          .get(
+            uri,
+            headers: withCovePlayerUserAgent({
+              if (!apiKey) 'Authorization': 'Bearer $credential',
+              'Accept': 'application/json',
+            }),
+          )
+          .timeout(requestTimeout);
     } on http.ClientException {
       throw const TmdbApiException(
         null,

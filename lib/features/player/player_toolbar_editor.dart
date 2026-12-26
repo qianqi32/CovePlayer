@@ -1,22 +1,37 @@
+import '../../app/cove_modal.dart';
+import '../../app/cove_cupertino_design.dart';
+import '../../ui/cove_cupertino_switch.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/storage/app_preferences.dart';
+import '../../ui/cove_player_icons.dart';
 
-IconData playerToolIcon(PlayerTool tool) => switch (tool) {
-  PlayerTool.pip => CupertinoIcons.rectangle_on_rectangle,
-  PlayerTool.danmaku => CupertinoIcons.text_bubble,
-  PlayerTool.rotate => CupertinoIcons.rotate_right,
-  PlayerTool.speed => CupertinoIcons.speedometer,
-  PlayerTool.next => CupertinoIcons.forward_end_fill,
-  PlayerTool.tracks => CupertinoIcons.captions_bubble,
-  PlayerTool.sources => CupertinoIcons.tv,
-  PlayerTool.engine => CupertinoIcons.gear,
-  PlayerTool.info => CupertinoIcons.info_circle,
-  PlayerTool.timer => CupertinoIcons.moon,
-  PlayerTool.skip => CupertinoIcons.forward_fill,
-  PlayerTool.queue => CupertinoIcons.list_bullet,
-};
+Widget playerToolIcon(PlayerTool tool, {
+  double? size,
+  Color? color,
+  double speed = 1,
+  bool danmakuVisible = true,
+}) {
+  final glyph = switch (tool) {
+    PlayerTool.pip => CovePlayerGlyph.pip,
+    PlayerTool.danmaku => CovePlayerGlyph.danmaku,
+    PlayerTool.rotate => CovePlayerGlyph.rotate,
+    PlayerTool.next => CovePlayerGlyph.next,
+    PlayerTool.audio => CovePlayerGlyph.audio,
+    PlayerTool.tracks => CovePlayerGlyph.subtitles,
+    PlayerTool.sources => CovePlayerGlyph.sources,
+    PlayerTool.engine => CovePlayerGlyph.engine,
+    PlayerTool.info => CovePlayerGlyph.info,
+    PlayerTool.timer => CovePlayerGlyph.timer,
+    PlayerTool.skip => CovePlayerGlyph.forward,
+    PlayerTool.queue => CovePlayerGlyph.queue,
+    PlayerTool.speed => null,
+  };
+  if (glyph == null) return CovePlayerSpeed(speed, color: color);
+  return CovePlayerIcon(glyph, size: size, color: color,
+    enabled: tool != PlayerTool.danmaku || danmakuVisible);
+}
 
 class PlayerToolbarEditor extends StatelessWidget {
   const PlayerToolbarEditor({super.key, required this.preferences});
@@ -49,9 +64,9 @@ class PlayerToolbarEditor extends StatelessWidget {
             for (final tool in tools)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: settings.toolLabels
+                child: settings.toolLabels && tool != PlayerTool.speed
                     ? Text(tool.label, style: const TextStyle(color: Colors.white, fontSize: 12))
-                    : Icon(playerToolIcon(tool), size: 17, color: Colors.white),
+                    : playerToolIcon(tool, size: 17, color: Colors.white),
               ),
           ]),
         ),
@@ -60,7 +75,7 @@ class PlayerToolbarEditor extends StatelessWidget {
       final groups = [top, bottom, hidden];
       return CupertinoPageScaffold(
         backgroundColor: CupertinoColors.systemGroupedBackground.resolveFrom(context),
-        navigationBar: CupertinoNavigationBar(
+        navigationBar: CoveCupertinoNavigationBar(
           middle: const Text('播放器布局'),
           trailing: CupertinoButton(
             padding: EdgeInsets.zero,
@@ -79,21 +94,26 @@ class PlayerToolbarEditor extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: const Color(0xff202431),
-                  borderRadius: BorderRadius.circular(16),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
                 ),
                 child: Column(children: [
                   Row(children: [
-                    const Icon(CupertinoIcons.chevron_down, color: Colors.white, size: 17),
+                    const CovePlayerIcon(CovePlayerGlyph.back, color: Colors.white, size: 17),
                     const SizedBox(width: 12),
                     strip(top),
-                    const Icon(CupertinoIcons.ellipsis, color: Colors.white),
+                    const CovePlayerIcon(CovePlayerGlyph.more, color: Colors.white),
                   ]),
-                  const SizedBox(height: 22),
+                  const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    CovePlayerIcon(CovePlayerGlyph.unlocked, color: Colors.white, size: 17),
+                    CovePlayerIcon(CovePlayerGlyph.aspect, color: Colors.white, size: 17),
+                  ]),
                   const Divider(color: Colors.white38),
                   Row(children: [
-                    const Icon(CupertinoIcons.play_fill, color: Colors.white, size: 18),
+                    const CovePlayerIcon(CovePlayerGlyph.previous, color: Colors.white, size: 17),
+                    const CovePlayerIcon(CovePlayerGlyph.play, color: Colors.white, size: 20),
+                    const CovePlayerIcon(CovePlayerGlyph.next, color: Colors.white, size: 17),
                     const SizedBox(width: 12),
                     strip(bottom),
                   ]),
@@ -104,10 +124,10 @@ class PlayerToolbarEditor extends StatelessWidget {
               children: [
                 CupertinoListTile(
                   title: const Text('显示文字按钮'),
-                  trailing: CupertinoSwitch(value: settings.toolLabels,
+                  trailing: CoveCupertinoSwitch(value: settings.toolLabels,
                     onChanged: (value) => save(settings.copyWith(toolLabels: value))),
                 ),
-                const Text('横屏播放时生效。拖动调整顺序，点按按钮更换位置。不可用的功能会自动隐藏。'),
+                const Text('触屏播放时生效。拖动调整顺序，点按按钮更换位置。不可用的功能会自动隐藏。'),
                 for (var section = 0; section < groups.length; section++) ...[
                   Padding(padding: const EdgeInsets.only(top: 20, bottom: 6),
                     child: Text(sections[section], style: Theme.of(context).textTheme.labelLarge)),
@@ -125,21 +145,21 @@ class PlayerToolbarEditor extends StatelessWidget {
                         final tool = groups[section][index];
                         return ListTile(
                           key: ValueKey(tool),
-                          leading: Icon(playerToolIcon(tool), size: 21),
+                          leading: SizedBox(width: 32, child: Center(child: playerToolIcon(tool, size: 21))),
                           title: Text(tool.label),
                           trailing: section == 2 ? const Icon(Icons.add) : ReorderableDragStartListener(
                             index: index, child: const Icon(Icons.drag_handle)),
                           onTap: () async {
-                            final selected = await showCupertinoModalPopup<int>(
+                            final selected = await showCoveActionSheet<int>(
                               context: context,
-                              builder: (sheet) => CupertinoActionSheet(
+                              builder: (sheet) => CoveActionSheet(
                                 title: Text(tool.label),
                                 actions: [for (var target = 0; target < 3; target++)
-                                  if (section != target) CupertinoActionSheetAction(
+                                  if (section != target) CoveSheetAction(
                                     onPressed: () => Navigator.pop(sheet, target),
                                     child: Text(sections[target]),
                                   )],
-                                cancelButton: CupertinoActionSheetAction(
+                                cancelButton: CoveSheetAction(
                                   onPressed: () => Navigator.pop(sheet), child: const Text('取消')),
                               ),
                             );

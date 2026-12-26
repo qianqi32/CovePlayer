@@ -1,27 +1,36 @@
+import 'display_preferences_page.dart'
+    show pageTransitionLabel, showPageTransitionPicker;
+
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Icons, TextEditingController;
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/services.dart';
 
-import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
 import '../../core/storage/app_preferences.dart';
-import 'display_preferences_page.dart';
+import 'appearance_settings_page.dart';
 import '../../ui/apple_material.dart';
 import '../../player/subtitle_font_store.dart';
 import '../../player/platform_channel_contract.dart';
 
 List<Widget> androidPlaybackPlatformSettings(
   BuildContext context,
-  AppPreferences preferences,
-) {
+  AppPreferences preferences, {
+  bool network = true,
+  bool rendering = true,
+}) {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return [];
   const channel = MethodChannel(CovePlatformChannels.generalAppearance);
-  Future<void> setValue(String method, bool value, Future<void> Function(bool) save) async {
+  Future<void> setValue(
+    String method,
+    bool value,
+    Future<void> Function(bool) save,
+  ) async {
     try {
       await channel.invokeMethod<void>(method, value);
       await save(value);
@@ -37,20 +46,24 @@ List<Widget> androidPlaybackPlatformSettings(
   }
 
   return [
-    CoveSettingsSwitchTile(
-      icon: Icons.network_check_outlined,
-      title: context.l10n.text('启用 HTTP/2'),
-      subtitle: context.l10n.text('用于 Media3 播放和离线下载的 HTTPS 请求，其他请求不受影响'),
-      value: preferences.mediaHttp2Enabled,
-      onChanged: (value) => setValue('setMediaHttp2', value, preferences.setMediaHttp2Enabled),
-    ),
-    CoveSettingsSwitchTile(
-      icon: Icons.tune_outlined,
-      title: context.l10n.text('Impeller 渲染引擎'),
-      subtitle: context.l10n.text('更改将在重启应用后生效'),
-      value: preferences.impellerEnabled,
-      onChanged: (value) => setValue('setImpeller', value, preferences.setImpellerEnabled),
-    ),
+    if (network)
+      CoveSettingsSwitchTile(
+        icon: Icons.network_check_outlined,
+        title: context.l10n.text('启用 HTTP/2'),
+        subtitle: context.l10n.text('用于 Media3 播放和离线下载的 HTTPS 请求，其他请求不受影响'),
+        value: preferences.mediaHttp2Enabled,
+        onChanged: (value) =>
+            setValue('setMediaHttp2', value, preferences.setMediaHttp2Enabled),
+      ),
+    if (rendering)
+      CoveSettingsSwitchTile(
+        icon: Icons.tune_outlined,
+        title: context.l10n.text('Impeller 渲染引擎'),
+        subtitle: context.l10n.text('更改将在重启应用后生效'),
+        value: preferences.impellerEnabled,
+        onChanged: (value) =>
+            setValue('setImpeller', value, preferences.setImpellerEnabled),
+      ),
   ];
 }
 
@@ -71,15 +84,10 @@ Widget cupertinoSettingsSectionDensity(Widget section) {
   );
 }
 
-class CupertinoGeneralSettingsPage extends StatelessWidget {
-  const CupertinoGeneralSettingsPage({
-    super.key,
-    required this.preferences,
-    this.additionalSections,
-  });
+class CupertinoVisualSettingsPage extends StatelessWidget {
+  const CupertinoVisualSettingsPage({super.key, required this.preferences});
 
   final AppPreferences preferences;
-  final List<Widget> Function(BuildContext)? additionalSections;
   static const _appearance = MethodChannel(
     CovePlatformChannels.generalAppearance,
   );
@@ -96,74 +104,56 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
   Future<void> _pickIcon(BuildContext context) async {
     var selected = preferences.cupertinoLauncherIcon;
     Widget iconPicker(ScrollController? scrollController) => StatefulBuilder(
-        builder: (sheetContext, update) => SingleChildScrollView(
-          controller: scrollController,
-          physics: scrollController == null
-              ? null
-              : const AlwaysScrollableScrollPhysics(),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    CupertinoButton(
-                      child: Text(context.l10n.text('取消')),
-                      onPressed: () => Navigator.pop(sheetContext),
-                    ),
-                    Expanded(
-                      child: Center(child: Text(context.l10n.text('APP 图标'))),
-                    ),
-                    CupertinoButton(
-                      child: Text(context.l10n.text('保存')),
-                      onPressed: () => Navigator.pop(sheetContext, selected),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _icons.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    childAspectRatio: .92,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 8,
+      builder: (sheetContext, update) => SingleChildScrollView(
+        controller: scrollController,
+        physics: scrollController == null
+            ? null
+            : const AlwaysScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  CupertinoButton(
+                    child: Text(context.l10n.text('取消')),
+                    onPressed: () => Navigator.pop(sheetContext),
                   ),
-                  itemBuilder: (context, index) {
-                    final entry = _icons.entries.elementAt(index);
-                    return Semantics(
-                      selected: selected == entry.key,
-                      child: CupertinoButton(
-                        padding: const EdgeInsets.all(4),
-                        onPressed: () => update(() => selected = entry.key),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: selected == entry.key
-                                        ? CoveCupertinoLayout.usesAndroidStyle(
-                                                context,
-                                              )
-                                              ? CoveCupertinoColors.controlAccent(
-                                                  context,
-                                                )
-                                              : CupertinoColors.label.resolveFrom(
-                                                  context,
-                                                )
-                                        : CupertinoColors.separator.resolveFrom(
-                                            context,
-                                          ),
-                                    width: selected == entry.key ? 2 : 1,
-                                  ),
-                                ),
-                                child: ClipRSuperellipse(
-                                  borderRadius: BorderRadius.circular(10),
+                  Expanded(
+                    child: Center(child: Text(context.l10n.text('APP 图标'))),
+                  ),
+                  CupertinoButton(
+                    child: Text(context.l10n.text('保存')),
+                    onPressed: () => Navigator.pop(sheetContext, selected),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _icons.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  childAspectRatio: .92,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 8,
+                ),
+                itemBuilder: (context, index) {
+                  final entry = _icons.entries.elementAt(index);
+                  return Semantics(
+                    selected: selected == entry.key,
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.all(4),
+                      onPressed: () => update(() => selected = entry.key),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                ClipRSuperellipse(
+                                  borderRadius: BorderRadius.circular(16),
                                   child: Image.asset(
                                     entry.key == 'default'
                                         ? 'assets/images/cove_logo.jpg'
@@ -171,26 +161,33 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
                                     fit: BoxFit.cover,
                                   ),
                                 ),
-                              ),
+                                if (selected == entry.key)
+                                  const Positioned(
+                                    bottom: 3,
+                                    right: 3,
+                                    child: prism.SelectionBadge(),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              context.l10n.text(entry.value),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            context.l10n.text(entry.value),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
-              ],
-            ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
     final choice = await showCoveAdaptiveSheet<String>(
       context,
       builder: (sheetContext) => iconPicker(null),
@@ -252,7 +249,10 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
       title: context.l10n.text('自定义字体'),
       value: 'current',
       choices: [
-        CoveChoiceOption(value: 'current', label: preferences.cupertinoFontName),
+        CoveChoiceOption(
+          value: 'current',
+          label: preferences.cupertinoFontName,
+        ),
         CoveChoiceOption(value: 'system', label: context.l10n.text('系统默认')),
         CoveChoiceOption(value: 'import', label: context.l10n.text('导入其他字体')),
       ],
@@ -266,169 +266,13 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
         AppFontRuntime.restore('', 'Cove Custom App');
       } on Object catch (error) {
         if (context.mounted) {
-          showCoveFeedback(context, '字体设置失败：$error', severity: CoveFeedbackSeverity.error);
+          showCoveFeedback(
+            context,
+            '字体设置失败：$error',
+            severity: CoveFeedbackSeverity.error,
+          );
         }
       }
-    }
-  }
-
-  Future<void> _editTmdbApi(BuildContext context) async {
-    final address = TextEditingController(
-      text: preferences.tmdbApiBaseUrl == 'https://api.themoviedb.org'
-          ? ''
-          : preferences.tmdbApiBaseUrl,
-    );
-    final token = TextEditingController();
-    try {
-      final save = await showCoveAdaptiveSheet<bool>(
-        context,
-        builder: (sheetContext) => SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    CupertinoButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('取消'),
-                    ),
-                    const Expanded(
-                      child: Center(
-                        child: Text(
-                          'TMDB API 地址',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    CupertinoButton(
-                      onPressed: () => Navigator.pop(sheetContext, true),
-                      child: const Text('保存'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                CupertinoTextField(
-                  controller: address,
-                  cursorOpacityAnimates: false,
-                  padding: const EdgeInsets.all(14),
-                  placeholder: '自定义 TMDB API 地址（留空使用默认）',
-                  keyboardType: TextInputType.url,
-                ),
-                const SizedBox(height: 12),
-                CupertinoTextField(
-                  controller: token,
-                  cursorOpacityAnimates: false,
-                  padding: const EdgeInsets.all(14),
-                  placeholder: 'Token（选填）',
-                  obscureText: true,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '用于请求推荐、搜索和详情等 TMDB 数据；留空使用默认服务。',
-                  style: TextStyle(color: CupertinoColors.secondaryLabel),
-                ),
-                const SizedBox(height: 18),
-                CupertinoButton(
-                  onPressed: address.clear,
-                  child: const Text('重置为默认地址'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      if (save != true) return;
-      await preferences.setTmdbApiBaseUrl(
-        address.text.trim().isEmpty
-            ? 'https://api.themoviedb.org'
-            : address.text,
-      );
-      if (token.text.trim().isNotEmpty) {
-        await preferences.setTmdbUserToken(token.text);
-      }
-    } on Object catch (error) {
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          '无法保存 TMDB 配置：$error',
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    } finally {
-      address.dispose();
-      token.dispose();
-    }
-  }
-
-  Future<void> _editTmdbImage(BuildContext context) async {
-    final address = TextEditingController(text: preferences.tmdbImageBaseUrl);
-    try {
-      final save = await showCoveAdaptiveSheet<bool>(
-        context,
-        builder: (sheetContext) => SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    CupertinoButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('取消'),
-                    ),
-                    const Expanded(
-                      child: Center(
-                        child: Text(
-                          'TMDB 图片地址',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    CupertinoButton(
-                      onPressed: () => Navigator.pop(sheetContext, true),
-                      child: const Text('保存'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                CupertinoTextField(
-                  controller: address,
-                  cursorOpacityAnimates: false,
-                  padding: const EdgeInsets.all(14),
-                  placeholder: 'https://image.tmdb.org/t/p',
-                  keyboardType: TextInputType.url,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '用于加载 TMDB 海报、背景图和 Logo 图片。',
-                  style: TextStyle(color: CupertinoColors.secondaryLabel),
-                ),
-                const SizedBox(height: 18),
-                CupertinoButton(
-                  onPressed: () => address.text = 'https://image.tmdb.org/t/p',
-                  child: const Text('重置为默认地址'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      if (save == true) {
-        await preferences.setTmdbImageBaseUrl(address.text);
-      }
-    } on Object catch (error) {
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          '无法保存 TMDB 图片地址：$error',
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    } finally {
-      address.dispose();
     }
   }
 
@@ -458,34 +302,9 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([preferences, AppleMaterialDiagnostics.paths]),
     builder: (context, _) => CoveSettingsPage(
-      title: '通用',
+      title: '主题与外观',
       children: <Widget>[
-        CoveSettingsSection(
-          title: context.l10n.text('常规设置'),
-          children: [
-            _choice(
-              context,
-              title: 'APP 启动时打开',
-              value: preferences.autoOpenLastLibraryOnStartup,
-              options: const {false: '首页', true: '资源'},
-              onSelected: preferences.setAutoOpenLastLibraryOnStartup,
-            ),
-            CoveSettingsSwitchTile(
-              icon: Icons.live_tv_outlined,
-              title: '显示未观看集数角标',
-              value: preferences.showSeriesEpisodeCounts,
-              onChanged: preferences.setShowSeriesEpisodeCounts,
-            ),
-            ...libraryPreferenceTiles(preferences),
-            _choice(
-              context,
-              title: '横屏模式菜单位置',
-              value: preferences.cupertinoLandscapeMenuBottom,
-              options: const {false: '上', true: '下'},
-              onSelected: preferences.setCupertinoLandscapeMenuBottom,
-            ),
-          ],
-        ),
+        CupertinoAppearanceSheet(preferences: preferences),
         CoveSettingsSection(
           title: context.l10n.text('外观'),
           children: [
@@ -534,6 +353,13 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
             ),
             _choice(
               context,
+              title: '横屏模式菜单位置',
+              value: preferences.cupertinoLandscapeMenuBottom,
+              options: const {false: '上', true: '下'},
+              onSelected: preferences.setCupertinoLandscapeMenuBottom,
+            ),
+            _choice(
+              context,
               title: '底栏行为',
               value: preferences.cupertinoBottomBarBehavior,
               options: const {
@@ -574,34 +400,36 @@ class CupertinoGeneralSettingsPage extends StatelessWidget {
           ],
         ),
         CoveSettingsSection(
-          title: context.l10n.text('网络'),
+          title: context.l10n.text('动效'),
           children: [
             CoveSettingsTile(
-              icon: Icons.tune_outlined,
-              title: 'TMDB API 地址',
-              subtitle:
-                  preferences.tmdbApiBaseUrl == 'https://api.themoviedb.org'
-                  ? '默认'
-                  : preferences.tmdbApiBaseUrl,
-              onTap: () => _editTmdbApi(context),
+              icon: CupertinoIcons.square_stack,
+              title: context.l10n.text('页面切换'),
+              value: pageTransitionLabel(
+                context.l10n,
+                preferences.pageTransition,
+              ),
+              onTap: () => showPageTransitionPicker(context, preferences),
             ),
-            CoveSettingsTile(
-              icon: Icons.tune_outlined,
-              title: 'TMDB 图片地址',
-              subtitle: preferences.tmdbImageBaseUrl,
-              onTap: () => _editTmdbImage(context),
+            CoveSettingsChoiceTile<AppMotionPreference>(
+              icon: CupertinoIcons.sparkles,
+              title: context.l10n.text('动效强度'),
+              value: preferences.motionPreference,
+              choices: [
+                for (final value in AppMotionPreference.values)
+                  CoveSettingsChoice(
+                    value: value,
+                    label: context.l10n.text(switch (value) {
+                      AppMotionPreference.system => '跟随系统',
+                      AppMotionPreference.standard => '标准',
+                      AppMotionPreference.reduced => '减弱',
+                    }),
+                  ),
+              ],
+              onSelected: preferences.setMotionPreference,
             ),
-            CoveSettingsSwitchTile(
-              icon: Icons.tune_outlined,
-              title: '忽略证书错误',
-              subtitle: '可能降低安全性，请谨慎开启。更改会立即用于后续请求',
-              value: preferences.ignoreInvalidCertificates,
-              onChanged: preferences.setIgnoreInvalidCertificates,
-            ),
-            ...androidPlaybackPlatformSettings(context, preferences),
           ],
         ),
-        ...?additionalSections?.call(context),
       ].map(cupertinoSettingsSectionDensity).toList(),
     ),
   );

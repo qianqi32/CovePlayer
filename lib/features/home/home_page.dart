@@ -1,8 +1,13 @@
+import 'cupertino_home_page_management.dart' show CupertinoHomeManagerAction, CupertinoHomeManagerActionType;
+import '../library/anime_tracking.dart';
+import '../subscriptions/moviepilot_service.dart';
+import '../servers/private_space_controls.dart';
+import '../subscriptions/moviepilot_settings_page.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +18,7 @@ import 'package:flutter_svg/flutter_svg.dart' show SvgPicture;
 import 'package:file_selector/file_selector.dart';
 import 'package:http/http.dart' as http;
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_design.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_interactive.dart';
@@ -32,10 +38,8 @@ import '../../core/cache/media_snapshot_store.dart';
 import '../../core/diagnostics/crash_reporter.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/storage/app_preferences.dart';
-import '../../core/trakt/trakt_service.dart';
 import '../../core/domain/mpv_custom_configuration.dart';
 import '../player/player_toolbar_editor.dart';
-import 'runtime_diagnostics_page.dart';
 import '../../core/domain/video_audio_processing.dart';
 import '../../ui/apple_settings.dart';
 import '../player/player_setting_models.dart';
@@ -74,9 +78,11 @@ import '../../player/subtitle_font_store.dart';
 import '../servers/batch_server_import.dart';
 import '../servers/login_page.dart';
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/server_configuration_page.dart';
 import '../servers/server_icon_page.dart';
 import '../servers/server_icon_cache.dart';
+import '../badges/badge_settings.dart';
 import '../servers/server_library_statistics_page.dart';
 import '../servers/server_routes_page.dart';
 import '../servers/server_authenticator.dart';
@@ -268,9 +274,8 @@ class _HomePageState extends State<HomePage> {
 
   void _openCrashDiagnostics() {
     _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => const CrashDiagnosticsPage(),
       ),
     );
@@ -364,9 +369,8 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     await Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => ServerHomePage(
           server: server,
           preferences: widget.preferences,
@@ -382,9 +386,8 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     await _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => LocalMediaPage(preferences: widget.preferences),
       ),
     );
@@ -399,9 +402,8 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     await _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => RemoteMediaPage(
           preferences: widget.preferences,
           initialAddProtocol: addProtocol,
@@ -442,22 +444,26 @@ class _HomePageState extends State<HomePage> {
       content: Column(
         children: [
           _MediaSourceOption(
-            icon: Image.asset(
-              'assets/images/servers/emby.png',
-              fit: BoxFit.contain,
-            ),
+            icon: const ServerKindIcon(ServerKind.emby),
             label: 'Emby',
             autofocus: true,
             onTap: () => Navigator.of(context).pop(_MediaSourceType.emby),
           ),
           const Divider(height: 1, indent: 74, endIndent: 16),
           _MediaSourceOption(
-            icon: Image.asset(
-              'assets/images/servers/jellyfin.png',
-              fit: BoxFit.contain,
-            ),
+            icon: const ServerKindIcon(ServerKind.jellyfin),
             label: 'Jellyfin',
             onTap: () => Navigator.of(context).pop(_MediaSourceType.jellyfin),
+          ),
+          _MediaSourceOption(
+            icon: const ServerKindIcon(ServerKind.plex),
+            label: 'Plex',
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.plex),
+          ),
+          _MediaSourceOption(
+            icon: const ServerKindIcon(ServerKind.fnos),
+            label: '飞牛影视',
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.fnos),
           ),
           const Divider(height: 1, indent: 74, endIndent: 16),
           if (!kIsWeb)
@@ -490,6 +496,10 @@ class _HomePageState extends State<HomePage> {
         await _showAddServer(ServerKind.emby);
       case _MediaSourceType.jellyfin:
         await _showAddServer(ServerKind.jellyfin);
+      case _MediaSourceType.plex:
+        await _showAddServer(ServerKind.plex);
+      case _MediaSourceType.fnos:
+        await _showAddServer(ServerKind.fnos);
       case _MediaSourceType.localMedia:
         await _addLocalMedia();
       case _MediaSourceType.remoteMedia:
@@ -513,10 +523,7 @@ class _HomePageState extends State<HomePage> {
       content: Column(
         children: [
           _MediaSourceOption(
-            icon: Image.asset(
-              'assets/images/servers/emby.png',
-              fit: BoxFit.contain,
-            ),
+            icon: const ServerKindIcon(ServerKind.emby),
             label: 'Emby',
             description: context.l10n.text('功能丰富，可自部署的媒体服务器'),
             autofocus: true,
@@ -524,13 +531,20 @@ class _HomePageState extends State<HomePage> {
           ),
           const Divider(height: 1, indent: 74, endIndent: 16),
           _MediaSourceOption(
-            icon: Image.asset(
-              'assets/images/servers/jellyfin.png',
-              fit: BoxFit.contain,
-            ),
+            icon: const ServerKindIcon(ServerKind.jellyfin),
             label: 'Jellyfin',
             description: context.l10n.text('免费开源，无会员限制'),
             onTap: () => Navigator.of(context).pop(ServerKind.jellyfin),
+          ),
+          _MediaSourceOption(
+            icon: const ServerKindIcon(ServerKind.plex),
+            label: 'Plex',
+            onTap: () => Navigator.of(context).pop(ServerKind.plex),
+          ),
+          _MediaSourceOption(
+            icon: const ServerKindIcon(ServerKind.fnos),
+            label: '飞牛影视',
+            onTap: () => Navigator.of(context).pop(ServerKind.fnos),
           ),
         ],
       ),
@@ -548,9 +562,8 @@ class _HomePageState extends State<HomePage> {
     if (!isWindowsDesktop &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
       await _contentNavigator(context).push(
-        CoveRoute<void>(
-          preference: widget.preferences.motionPreference,
-          pageTransition: widget.preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: widget.preferences,
           builder: (_) => LoginPage(
             sessionController: widget.sessionController,
             cupertinoPage: true,
@@ -726,9 +739,8 @@ class _HomePageState extends State<HomePage> {
     if (!isWindowsDesktop &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
       await _contentNavigator(context).push(
-        CoveRoute<void>(
-          preference: widget.preferences.motionPreference,
-          pageTransition: widget.preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: widget.preferences,
           builder: (_) => LoginPage(
             sessionController: widget.sessionController,
             cupertinoPage: true,
@@ -780,9 +792,8 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _openServerConfiguration(Server server) async {
     await _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => ServerConfigurationPage(
           server: server,
           sessionController: widget.sessionController,
@@ -944,9 +955,8 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     await _contentNavigator(context).push(
-      CoveRoute<void>(
-        preference: widget.preferences.motionPreference,
-        pageTransition: widget.preferences.pageTransition,
+      covePageRoute<void>(
+        preferences: widget.preferences,
         builder: (_) => ServerRoutesPage(
           server: server,
           sessionController: widget.sessionController,
@@ -966,13 +976,13 @@ class _HomePageState extends State<HomePage> {
         CoveInterfaceStyle.cupertino) {
       icon = await showCoveAdaptiveSheet<String>(
         context,
+        longList: true,
         builder: (_) => ServerIconPage(server: server, cupertinoSheet: true),
       );
     } else {
       icon = await _contentNavigator(context).push<String>(
-        CoveRoute<String>(
-          preference: widget.preferences.motionPreference,
-          pageTransition: widget.preferences.pageTransition,
+        covePageRoute<String>(
+          preferences: widget.preferences,
           builder: (_) => ServerIconPage(server: server),
         ),
       );
@@ -1106,13 +1116,11 @@ class _HomePageState extends State<HomePage> {
     if (confirmed == true) {
       await widget.preferences.setServerFolder(server.id, null);
       await widget.preferences.removeServerMediaPreferences(server.id);
-      await widget.preferences.setCupertinoSourceHomePage(server.id, null);
-      final pageSelection = widget.preferences.cupertinoHomePageSelection;
-      if (pageSelection?.type == CupertinoHomePageSelectionType.server &&
-          pageSelection?.id == server.id) {
-        await widget.preferences.setCupertinoHomePageSelection(null);
-      }
       await widget.sessionController.remove(server);
+      await widget.preferences.cleanupRemovedServerHomeReferences(
+        server.id,
+        remainingServerIds: widget.sessionController.storedServerIds,
+      );
     }
   }
 
@@ -1185,9 +1193,8 @@ class _HomePageState extends State<HomePage> {
     void search(String query) {
       final currentServerScope = server != null && selectedTab <= 1;
       _contentNavigator(context).push(
-        CoveRoute<void>(
-          preference: widget.preferences.motionPreference,
-          pageTransition: widget.preferences.pageTransition,
+        covePageRoute<void>(
+          preferences: widget.preferences,
           builder: (_) => currentServerScope
               ? SearchPage(
                   server: server,
@@ -1328,6 +1335,12 @@ class _HomePageState extends State<HomePage> {
           icon: Icons.dns_outlined,
           onPressed: () => unawaited(_showAddServer(ServerKind.jellyfin)),
         ),
+        for (final kind in [ServerKind.plex, ServerKind.fnos])
+          CoveMenuAction(
+            label: kind.label,
+            icon: Icons.dns_outlined,
+            onPressed: () => unawaited(_showAddServer(kind)),
+          ),
         CoveMenuAction(
           label: context.l10n.text('批量添加服务器'),
           icon: Icons.playlist_add_rounded,
@@ -1527,12 +1540,18 @@ class _HomePageState extends State<HomePage> {
                   mediaLibrariesPage,
                 if (hasWindowsFavorites)
                   FavoritesPage(
-                    key: ValueKey((windowsServer.id, widget.preferences.favoritesIdentity)),
+                    key: ValueKey((
+                      windowsServer.id,
+                      widget.preferences.favoritesIdentity,
+                    )),
                     preferences: widget.preferences,
                     server: windowsServer,
                   ),
                 AggregateHomePage(
-                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  key: ValueKey((
+                    widget.preferences.resumeIdentity,
+                    widget.preferences.favoritesIdentity,
+                  )),
                   sessionController: widget.sessionController,
                   preferences: widget.preferences,
                 ),
@@ -1544,7 +1563,10 @@ class _HomePageState extends State<HomePage> {
             : useCupertinoRoot
             ? [
                 AggregateHomePage(
-                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  key: ValueKey((
+                    widget.preferences.resumeIdentity,
+                    widget.preferences.favoritesIdentity,
+                  )),
                   sessionController: widget.sessionController,
                   preferences: widget.preferences,
                 ),
@@ -1561,7 +1583,10 @@ class _HomePageState extends State<HomePage> {
             : [
                 mediaLibrariesPage,
                 AggregateHomePage(
-                  key: ValueKey((widget.preferences.resumeIdentity, widget.preferences.favoritesIdentity)),
+                  key: ValueKey((
+                    widget.preferences.resumeIdentity,
+                    widget.preferences.favoritesIdentity,
+                  )),
                   sessionController: widget.sessionController,
                   preferences: widget.preferences,
                 ),
@@ -1573,6 +1598,7 @@ class _HomePageState extends State<HomePage> {
         final selectedTab = _tab.clamp(0, pages.length - 1).toInt();
         if (useCupertinoRoot) {
           return CupertinoHomeShell(
+            key:ValueKey(widget.sessionController.spaceLocked),
             session: widget.sessionController,
             preferences: widget.preferences,
             initialTab: selectedTab,
@@ -1810,7 +1836,7 @@ enum _LibraryMenuAction {
   batchImport,
 }
 
-enum _MediaSourceType { emby, jellyfin, localMedia, remoteMedia }
+enum _MediaSourceType { emby, jellyfin, plex, fnos, localMedia, remoteMedia }
 
 enum _WindowsMediaWorkspace { local, remote }
 

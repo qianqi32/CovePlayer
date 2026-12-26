@@ -1,3 +1,5 @@
+import 'package:prism_ui/metrics.dart' as prism;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../app/cove_cupertino_design.dart';
@@ -9,7 +11,7 @@ class AppleSettingsSection extends StatelessWidget {
     super.key,
     required this.title,
     required this.children,
-    this.dividerInset = 54,
+    this.dividerInset = 56,
   });
 
   final String title;
@@ -21,12 +23,12 @@ class AppleSettingsSection extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final level = CoveSurfaceScope.of(context).next;
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: prism.listSectionGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, prism.listHeaderGap),
             child: Text(
               title,
               style: CoveTextStyle.caption1.of(context).copyWith(
@@ -51,9 +53,7 @@ class AppleSettingsSection extends StatelessWidget {
                       Divider(
                         height: .5,
                         thickness: .5,
-                        indent: CoveCupertinoLayout.usesAndroidStyle(context)
-                            ? 56
-                            : dividerInset,
+                        indent: dividerInset,
                         endIndent: 12,
                         color: scheme.onSurface.withValues(alpha: .14),
                       ),
@@ -67,6 +67,22 @@ class AppleSettingsSection extends StatelessWidget {
       ),
     );
   }
+}
+
+class AppleSettingsIcon extends StatelessWidget {
+  const AppleSettingsIcon({super.key, required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 30,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Center(child: Icon(icon, color: Colors.white, size: 17)),
+    ),
+  );
 }
 
 class AppleSettingsRow extends StatelessWidget {
@@ -97,21 +113,12 @@ class AppleSettingsRow extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 50),
+            constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: iconColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: SizedBox.square(
-                      dimension: 28,
-                      child: Icon(icon, color: Colors.white, size: 17),
-                    ),
-                  ),
+                  AppleSettingsIcon(icon: icon, color: iconColor),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -131,7 +138,7 @@ class AppleSettingsRow extends StatelessWidget {
                   ],
                   const SizedBox(width: 6),
                   Icon(
-                    Icons.chevron_right_rounded,
+                    CupertinoIcons.chevron_forward,
                     size: 18,
                     color: scheme.onSurfaceVariant.withValues(alpha: .8),
                   ),

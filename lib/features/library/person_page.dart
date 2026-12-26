@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_interactive.dart';
@@ -480,7 +480,7 @@ class _CupertinoPersonPortrait extends StatelessWidget {
           dimension: 100,
           child: image == null
               ? placeholder
-              : CachedNetworkImage(
+              : CovePosterImage(
                   imageUrl: image.uri.toString(),
                   httpHeaders: image.headers,
                   cacheKey: image.cacheKey,
@@ -613,7 +613,7 @@ class _PersonHeroImageState extends State<_PersonHeroImage> {
             opacity: _imageLoaded ? 1 : 0,
             duration: const Duration(milliseconds: 420),
             curve: Curves.easeOutCubic,
-            child: CachedNetworkImage(
+            child: CovePosterImage(
               imageUrl: image.uri.toString(),
               httpHeaders: image.headers,
               cacheKey: image.cacheKey,

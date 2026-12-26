@@ -74,18 +74,8 @@ extension _MediaServerActivity on MediaServerRepository {
         final number = episode['number'];
         if (season is! int || number is! int) return null;
         final mapped = parent.tmdbId == null ? null : await EpisodeMapping(server, parent.tmdbId!).target(season, number);
-        final response = await _getWithEmbyBase(
-          server,
-          '/Shows/${parent.id}/Episodes',
-          {
-            'UserId': server.userId,
-            if (mapped == null) 'Season': '$season',
-            'Fields': MediaServerRepository._resumeFields,
-            'IsMissing': 'false',
-          },
-          abortTrigger: abortTrigger,
-        );
-        final episodes = _page(server, response).items.where(
+        final response = await _catalog(server,abortTrigger).episodes(parent.id,season:mapped==null?'$season':null);
+        final episodes = _catalogPage(server, response).items.where(
           (candidate) =>
               candidate.type == 'Episode' &&
               candidate.isPlayable &&

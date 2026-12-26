@@ -5,10 +5,15 @@ import 'player_library_source.dart';
 void main() {
   final source = readDartLibrary('lib/features/home/home_page.dart');
 
-  test('phone settings enter the focused player directory', () {
+  test('phone settings expose quality, behavior and network separately', () {
     expect(source, contains('void _openPlayerDirectory(BuildContext context)'));
     expect(source, contains('children: _playerDirectorySections(context)'));
-    expect(source, contains("title: context.l10n.text('播放器')"));
+    expect(source, contains("title: context.l10n.text('播放与画质')"));
+    expect(
+      source,
+      contains('_openCupertinoPlaybackSettings(context, behavior: true)'),
+    );
+    expect(source, contains('_openNetworkSettings(context)'));
     expect(source, contains('List<Widget> _playerDirectorySections'));
     expect(source, contains("title: context.l10n.text('播放器内核')"));
 
@@ -65,8 +70,17 @@ void main() {
       source.indexOf('List<Widget> _experimentTiles('),
       source.indexOf('class _ImageCacheTile'),
     );
-    expect(experiments, contains('value: preferences.ignoreInvalidCertificates'));
-    expect(experiments, contains('onChanged: preferences.setIgnoreInvalidCertificates'));
-    expect(experiments, contains('androidPlaybackPlatformSettings(context, preferences)'));
+    expect(
+      experiments,
+      contains('value: preferences.ignoreInvalidCertificates'),
+    );
+    expect(
+      experiments,
+      contains('onChanged: preferences.setIgnoreInvalidCertificates'),
+    );
+    expect(
+      experiments,
+      contains('androidPlaybackPlatformSettings(context, preferences)'),
+    );
   });
 }

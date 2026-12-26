@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart'
     show ReorderableDragStartListener, ReorderableListView;
 
@@ -36,6 +37,7 @@ class CupertinoHomePageEditor extends StatefulWidget {
     this.sourceServer,
     this.initializeSourceLibraries = false,
     this.onDelete,
+    this.onReset,
   });
 
   final CupertinoHomePageConfiguration initialPage;
@@ -47,6 +49,7 @@ class CupertinoHomePageEditor extends StatefulWidget {
   final bool initializeSourceLibraries;
   final Future<void> Function(CupertinoHomePageConfiguration) onSave;
   final Future<void> Function()? onDelete;
+  final Future<void> Function()? onReset;
 
   @override
   State<CupertinoHomePageEditor> createState() =>
@@ -67,7 +70,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   var _confirmingExit = false;
   var _expandedLibraries = false;
   late final CupertinoHomeContentController _content;
-  late final CupertinoHomePageConfiguration _initialDraft;
+  late CupertinoHomePageConfiguration _initialDraft;
   late final List<CupertinoHomeComponentConfiguration> _initialComponents;
   final _componentMenuKeys = <String, GlobalKey>{};
 
@@ -106,6 +109,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
           (component) =>
               component.dataSource.provider ==
                   CupertinoHomeDataProvider.server &&
+              !component.view.isCategory &&
               component.dataSource.serverSource ==
                   CupertinoHomeComponentSource.libraries &&
               component.dataSource.filterId == null,
@@ -238,18 +242,19 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   }
 
   Future<void> _delete() async {
-    final onDelete = widget.onDelete;
+    final reset = widget.onReset != null;
+    final onDelete = widget.onReset ?? widget.onDelete;
     if (onDelete == null || _saving) return;
     setState(() => _saving = true);
     try {
       final deleted = await showCoveConfirmationDialog(
         context,
-        title: '删除“${widget.initialPage.name}”？',
-        message: '页面配置会被移除，媒体内容不会受到影响。',
-        confirmLabel: '删除',
+        title: reset ? '恢复默认布局？' : '删除“${widget.initialPage.name}”？',
+        message: reset ? '此服务器的自定义布局将被移除。' : '页面配置会被移除，媒体内容不会受到影响。',
+        confirmLabel: reset ? '恢复默认布局' : '删除',
         destructive: true,
         onConfirm: onDelete,
-        failureMessage: '页面删除失败，请重试',
+        failureMessage: reset ? '恢复失败，请重试' : '页面删除失败，请重试',
       );
       if (deleted && mounted) Navigator.pop(context, true);
     } finally {
@@ -285,6 +290,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     final result =
         await showCoveAdaptiveSheet<CupertinoHomeDataSourceConfiguration>(
           context,
+          longList: true,
           builder: (_) => _CupertinoCarouselSourceSheet(
             initial: _carouselSource,
             tmdbToken: widget.tmdbToken,
@@ -325,6 +331,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   }) => showCoveAdaptiveSheet<CupertinoHomeComponentConfiguration>(
     context,
     barrierDismissible: false,
+    longList: true,
     builder: (_) => _CupertinoHomeComponentEditor(
       initial: component,
       preferences: widget.preferences,
@@ -412,6 +419,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
           (component) =>
               component.dataSource.provider ==
                   CupertinoHomeDataProvider.server &&
+              !component.view.isCategory &&
               component.dataSource.serverSource ==
                   CupertinoHomeComponentSource.libraries &&
               component.dataSource.filterId == null,
@@ -509,9 +517,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                 ignoring: _saving,
                 child: ExcludeFocus(
                   excluding: _saving,
-                  child: _identityLocked
-                      ? _sourceEditorContent(context)
-                      : _customEditorContent(context),
+                  child: _editorContent(context),
                 ),
               ),
             ),
@@ -521,7 +527,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     ),
   );
 
-  Widget _sourceEditorContent(BuildContext context) => Stack(
+  Widget _editorContent(BuildContext context) => Stack(
     children: [
       Positioned.fill(
         child: AnimatedBuilder(
@@ -540,15 +546,6 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
         child: Center(child: _addButton(context)),
       ),
     ],
-  );
-
-  Widget _customEditorContent(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([_content, widget.data]),
-    builder: (context, _) => _componentList(
-      context,
-      bottomPadding: 24,
-      itemBuilder: _sourceComponentCard,
-    ),
   );
 
   Widget _componentList(
@@ -608,9 +605,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                   style: CoveCupertinoTypography.rootTitle(context),
                 ),
                 Text(
-                  _identityLocked
-                      ? '${_components.length + 1} 个组件'
-                      : '${_components.length} 个组件',
+                  '${_components.length} 个组件',
                   style: CoveCupertinoTypography.metadata(context),
                 ),
               ],
@@ -626,11 +621,35 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
     ),
   );
 
-  Widget _editorHeader(BuildContext context) => _identityLocked
-      ? _sourceEditorHeader(context)
-      : _customEditorHeader(context);
+  Widget _editorHeader(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      CupertinoButton(
+        onPressed: () => showListPlaza(
+          context,
+          _draftPage.copyWith(components: List.of(_components)),
+          (page) async {
+            await widget.onSave(page);
+            if (!mounted) return;
+            setState(() {
+              _components
+                ..clear()
+                ..addAll(page.components);
+              _initialComponents
+                ..clear()
+                ..addAll(page.components);
+              _initialDraft = page;
+            });
+            _syncPreview();
+          },
+        ),
+        child: const Text('片单广场'),
+      ),
+      _identityLocked ? _layoutHeader(context) : _customEditorHeader(context),
+    ],
+  );
 
-  Widget _sourceEditorHeader(BuildContext context) => Column(
+  Widget _layoutHeader(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _groupLabel(context, '轮播图'),
@@ -704,31 +723,11 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                 ],
               ),
             ),
-            _divider(context),
-            _switchRow(
-              context,
-              title: '启用轮播图',
-              value: _carouselEnabled,
-              onChanged: (value) => setState(() => _carouselEnabled = value),
-            ),
-            if (_carouselEnabled) ...[
-              _divider(context),
-              _row(
-                context,
-                title: '数据源',
-                onTap: _editCarouselSource,
-                trailing: Text(
-                  cupertinoHomeDataSourceLabel(_carouselSource),
-                  style: CoveCupertinoTypography.status(context),
-                ),
-              ),
-            ],
           ],
         ),
       ),
       const SizedBox(height: 18),
-      _groupLabel(context, '组件'),
-      if (_components.isEmpty) _emptyComponents(context),
+      _layoutHeader(context),
     ],
   );
 
@@ -738,17 +737,10 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
         _statisticsCard(context),
         const SizedBox(height: 12),
       ],
-      if (!_identityLocked)
+      if (widget.onReset != null)
         CupertinoButton(
-          onPressed: _addComponent,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(CupertinoIcons.add_circled_solid),
-              SizedBox(width: 7),
-              Text('添加组件'),
-            ],
-          ),
+          onPressed: _saving ? null : _delete,
+          child: const Text('恢复默认布局'),
         ),
       if (widget.onDelete != null) ...[
         const SizedBox(height: 10),
@@ -824,11 +816,11 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                         ),
                         const SizedBox(height: 5),
                         DecoratedBox(
-                          decoration: BoxDecoration(
+                          decoration: ShapeDecoration(
                             color: CupertinoColors.systemGrey5.resolveFrom(
                               context,
                             ),
-                            borderRadius: BorderRadius.circular(7),
+                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -941,9 +933,9 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                         Text(
                           component.title?.trim().isNotEmpty == true
                               ? component.title!
-                              : cupertinoHomeDataSourceLabel(
-                                  component.dataSource,
-                                ),
+                              : component.view.isCategory ? '媒体分类'
+                              : component.view == CupertinoHomeComponentView.resumeAggregate ? '继续观看聚合'
+                              : cupertinoHomeDataSourceLabel(component.dataSource),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -951,32 +943,36 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _componentSourceLabel(component),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoTypography.metadata(context),
-                        ),
                         const SizedBox(height: 5),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: CupertinoColors.systemGrey5.resolveFrom(
-                              context,
-                            ),
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            child: Text(
-                              '${cupertinoHomeComponentViewLabel(component.view)}'
-                              '${component.hidden ? ' · 已隐藏' : ''}',
-                              style: CoveCupertinoTypography.metadata(context),
-                            ),
-                          ),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          children: [
+                            for (final label in [
+                              _componentSourceLabel(component),
+                              cupertinoHomeComponentViewLabel(component.view),
+                              if (component.hidden) '已隐藏',
+                            ])
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: ShapeDecoration(
+                                  color: CupertinoColors.tertiarySystemFill
+                                      .resolveFrom(context),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: CoveCupertinoTypography.metadata(
+                                    context,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -1020,6 +1016,12 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   }
 
   String _componentSourceLabel(CupertinoHomeComponentConfiguration component) {
+    if (component.view.isCategory) return '${component.categories.length} 个分类';
+    if (component.view == CupertinoHomeComponentView.resumeAggregate) {
+      return component.aggregateServerIds.isEmpty
+          ? '全部可聚合服务器'
+          : '${component.aggregateServerIds.length} 个服务器';
+    }
     final source = component.dataSource;
     if (source.provider != CupertinoHomeDataProvider.server) {
       return cupertinoHomeDataSourceLabel(source);
@@ -1053,11 +1055,11 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
   Widget _emptyComponents(BuildContext context) => Container(
     height: 150,
     margin: const EdgeInsets.only(bottom: 10),
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
         context,
       ),
-      borderRadius: BorderRadius.circular(CoveCupertinoTokens.groupRadius),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(CoveCupertinoTokens.groupRadius)),
     ),
     child: const Center(child: Text('还没有组件')),
   );
@@ -1203,12 +1205,9 @@ class _CupertinoHomePageIconPickerState
               shape: BoxShape.circle,
               color: CupertinoColors.secondarySystemGroupedBackground
                   .resolveFrom(context),
-              border: Border.all(
-                color: selected
-                    ? CoveCupertinoColors.controlAccent(context)
-                    : CupertinoColors.separator.resolveFrom(context),
-                width: selected ? 2.5 : .5,
-              ),
+              border: selected ? Border.all(
+                color: CoveCupertinoColors.controlAccent(context), width: 2.5,
+              ) : null,
             ),
             alignment: Alignment.center,
             child: isUpload
@@ -1338,6 +1337,14 @@ class _CupertinoHomeComponentEditorState
       : List<String>.of(widget.initial.libraryIds!);
   late final CupertinoHomeContentController _previewContent;
   late var _choosingView = widget.isNew;
+  late final _categories = [...widget.initial.categories];
+  late final _aggregateIds = widget.initial.aggregateServerIds.toSet();
+  bool get _aggregate => _view == CupertinoHomeComponentView.resumeAggregate;
+  String get _defaultTitle => _view.isCategory
+      ? '媒体分类'
+      : _aggregate
+      ? '继续观看聚合'
+      : cupertinoHomeDataSourceLabel(_source);
 
   CupertinoHomeDataSourceConfiguration get _configuredSource =>
       _source.copyWith(
@@ -1358,6 +1365,8 @@ class _CupertinoHomeComponentEditorState
     dataSource: _configuredSource,
     source: _source.serverSource,
     view: _view,
+    categories: _view.isCategory ? List.of(_categories) : const [],
+    aggregateServerIds: _aggregate ? _aggregateIds.toList() : const [],
     title: _title.text.trim().isEmpty ? null : _title.text.trim(),
     clearTitle: _title.text.trim().isEmpty,
     hidden: false,
@@ -1426,7 +1435,19 @@ class _CupertinoHomeComponentEditorState
   CupertinoHomeDataSourceConfiguration _sourceForView(
     CupertinoHomeComponentView view,
   ) {
-    if (CupertinoHomeComponentConfiguration.supportsView(_source, view)) {
+    if (view.isCategory) {
+      return const CupertinoHomeDataSourceConfiguration.server(
+        CupertinoHomeComponentSource.libraries,
+      );
+    }
+    if (view == CupertinoHomeComponentView.resumeAggregate) {
+      return const CupertinoHomeDataSourceConfiguration.server(
+        CupertinoHomeComponentSource.resume,
+      );
+    }
+    if (!_view.isCategory &&
+        !_aggregate &&
+        CupertinoHomeComponentConfiguration.supportsView(_source, view)) {
       return _source;
     }
     return CupertinoHomeDataSourceConfiguration.server(
@@ -1463,6 +1484,10 @@ class _CupertinoHomeComponentEditorState
       );
       return;
     }
+    if (_view.isCategory && _categories.isEmpty) {
+      showCoveFeedback(context, '请至少添加一个分类');
+      return;
+    }
     final source = _configuredSource;
     if (source.provider == CupertinoHomeDataProvider.tmdb &&
         widget.tmdbToken.trim().isEmpty) {
@@ -1474,7 +1499,7 @@ class _CupertinoHomeComponentEditorState
       return;
     }
     if (source.provider == CupertinoHomeDataProvider.server &&
-        source.serverId == null &&
+        !_view.isCategory && !_aggregate && source.serverId == null &&
         widget.lockedServerId == null) {
       showCoveFeedback(
         context,
@@ -1509,31 +1534,11 @@ class _CupertinoHomeComponentEditorState
       );
       return;
     }
-    Navigator.pop(
-      context,
-      widget.initial.copyWith(
-        dataSource: source,
-        source: source.serverSource,
-        view: _view,
-        title: _title.text.trim().isEmpty ? null : _title.text.trim(),
-        clearTitle: _title.text.trim().isEmpty,
-        hidden: widget.initial.hidden,
-        showTitle: _showTitle,
-        showYear: _showYear,
-        showRating: _showRating,
-        showRank: _showRank,
-        cardSize: _cardSize,
-        libraryIds: _libraryIds,
-        clearLibraryIds: _libraryIds == null,
-      ),
-    );
+    Navigator.pop(context, _draft.copyWith(hidden: widget.initial.hidden));
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: MediaQuery.sizeOf(context).height * .84,
-    child: _choosingView ? _viewPicker(context) : _editor(context),
-  );
+  Widget build(BuildContext context) => _choosingView ? _viewPicker(context) : _editor(context);
 
   Widget _editor(BuildContext context) => Column(
     children: [
@@ -1577,7 +1582,7 @@ class _CupertinoHomeComponentEditorState
             CoveCupertinoGroupedSurface(
               child: CupertinoTextField.borderless(
                 controller: _title,
-                placeholder: cupertinoHomeDataSourceLabel(_source),
+                placeholder: _defaultTitle,
                 maxLength: 40,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -1587,73 +1592,87 @@ class _CupertinoHomeComponentEditorState
               ),
             ),
             const SizedBox(height: 22),
-            _groupLabel(context, '视图调整'),
-            CoveCupertinoGroupedSurface(
-              child: Column(
-                children: [
-                  if (_supportsRank)
-                    _switchRow(
-                      context,
-                      title: '显示排序',
-                      value: _showRank,
-                      onChanged: (value) {
-                        setState(() => _showRank = value);
-                        _syncPreview();
-                      },
-                    ),
-                  _switchRow(
-                    context,
-                    title: '显示标题',
-                    value: _showTitle,
-                    onChanged: (value) {
-                      setState(() => _showTitle = value);
-                      _syncPreview();
-                    },
-                  ),
-                  if (_supportsMetadata) ...[
-                    _switchRow(
-                      context,
-                      title: '显示年份',
-                      value: _showYear,
-                      onChanged: (value) {
-                        setState(() => _showYear = value);
-                        _syncPreview();
-                      },
-                    ),
-                    _switchRow(
-                      context,
-                      title: '显示评分',
-                      value: _showRating,
-                      onChanged: (value) {
-                        setState(() => _showRating = value);
-                        _syncPreview();
-                      },
-                    ),
-                  ],
-                  if (_supportsCardSize)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-                      child: Row(
-                        children: [
-                          const Expanded(child: Text('卡片大小')),
-                          _cardSizeSelector(context),
-                        ],
+            if (_view != CupertinoHomeComponentView.statistics) ...[
+              _groupLabel(context, '视图调整'),
+              CoveCupertinoGroupedSurface(
+                child: Column(
+                  children: [
+                    if (_supportsRank)
+                      _switchRow(
+                        context,
+                        title: '显示排序',
+                        value: _showRank,
+                        onChanged: (value) {
+                          setState(() => _showRank = value);
+                          _syncPreview();
+                        },
                       ),
+                    _switchRow(
+                      context,
+                      title: '显示标题',
+                      value: _showTitle,
+                      onChanged: (value) {
+                        setState(() => _showTitle = value);
+                        _syncPreview();
+                      },
                     ),
-                ],
+                    if (_supportsMetadata && _showTitle) ...[
+                      _switchRow(
+                        context,
+                        title: '显示年份',
+                        value: _showYear,
+                        onChanged: (value) {
+                          setState(() => _showYear = value);
+                          _syncPreview();
+                        },
+                      ),
+                      _switchRow(
+                        context,
+                        title: '显示评分',
+                        value: _showRating,
+                        onChanged: (value) {
+                          setState(() => _showRating = value);
+                          _syncPreview();
+                        },
+                      ),
+                    ],
+                    if (_supportsCardSize)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                        child: Row(
+                          children: [
+                            const Expanded(child: Text('卡片大小')),
+                            _cardSizeSelector(context),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 22),
+            ],
+            _groupLabel(
+              context,
+              _aggregate
+                  ? '聚合服务器'
+                  : _view.isCategory
+                  ? '分类入口'
+                  : '数据源',
             ),
-            const SizedBox(height: 22),
-            _groupLabel(context, '数据源'),
-            _CupertinoHomeSourcePicker(
-              value: _configuredSource,
-              tmdbToken: widget.tmdbToken,
-              preferences: widget.preferences,
-              servers: widget.servers,
-              requiredView: _view,
-              lockedServerId: widget.lockedServerId,
-              onChanged: _selectSource,
-            ),
+            if (_aggregate)
+              _aggregatePicker(context)
+            else if (_view.isCategory)
+              _categoryPicker(context)
+            else
+              _CupertinoHomeSourcePicker(
+                value: _configuredSource,
+                tmdbToken: widget.tmdbToken,
+                preferences: widget.preferences,
+                servers: widget.servers,
+                requiredView: _view,
+                lockedServerId: widget.lockedServerId,
+                onChanged: _selectSource,
+              ),
             if (_needsSourceParameters) ...[
               const SizedBox(height: 22),
               _groupLabel(context, '参数配置'),
@@ -1662,7 +1681,8 @@ class _CupertinoHomeComponentEditorState
                 builder: (context, _) => _sourceParameters(context),
               ),
             ],
-            if (_source.provider == CupertinoHomeDataProvider.server &&
+            if (!_view.isCategory &&
+                _source.provider == CupertinoHomeDataProvider.server &&
                 _source.serverSource ==
                     CupertinoHomeComponentSource.libraries) ...[
               const SizedBox(height: 22),
@@ -1678,53 +1698,206 @@ class _CupertinoHomeComponentEditorState
     ],
   );
 
-  Widget _cardSizeSelector(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final size in CupertinoHomeCardSize.values)
-        Semantics(
-          label: '卡片大小 ${cupertinoHomeCardSizeLabel(size)}',
-          selected: size == _cardSize,
-          button: true,
-          child: CupertinoButton(
-            minimumSize: const Size.square(44),
-            padding: EdgeInsets.zero,
-            onPressed: () {
-              setState(() => _cardSize = size);
+  Widget _aggregatePicker(BuildContext context) {
+    final servers = widget.servers
+        .where((s) => !s.isPrivate && s.includeInAggregation)
+        .toList();
+    return CoveCupertinoGroupedSurface(
+      child: Column(
+        children: [
+          CupertinoListTile(
+            title: const Text('全部允许聚合的服务器'),
+            trailing: _aggregateIds.isEmpty
+                ? const Icon(CupertinoIcons.check_mark_circled_solid)
+                : null,
+            onTap: () {
+              setState(_aggregateIds.clear);
               _syncPreview();
             },
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: size == _cardSize
-                    ? CupertinoColors.label.resolveFrom(context)
-                    : CupertinoColors.systemGrey5.resolveFrom(context),
+          ),
+          for (final server in servers)
+            CupertinoListTile(
+              leading: CupertinoServerPageIcon(server: server, size: 30),
+              title: Text(server.displayName),
+              trailing: Icon(
+                _aggregateIds.contains(server.id)
+                    ? CupertinoIcons.check_mark_circled_solid
+                    : CupertinoIcons.circle,
               ),
-              child: SizedBox.square(
-                dimension: 32,
-                child: Center(
-                  child: Text(
-                    cupertinoHomeCardSizeLabel(size),
-                    style: TextStyle(
-                      color: size == _cardSize
-                          ? CupertinoColors.systemBackground.resolveFrom(
-                              context,
-                            )
-                          : CupertinoColors.label.resolveFrom(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              onTap: () {
+                setState(() {
+                  if (!_aggregateIds.add(server.id)) {
+                    _aggregateIds.remove(server.id);
+                  }
+                });
+                _syncPreview();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _categoryPicker(BuildContext context) => CoveCupertinoGroupedSurface(
+    child: Column(
+      children: [
+        for (final (index, category) in _categories.indexed)
+          CupertinoListTile(
+            title: Text(category.title),
+            subtitle: Text(cupertinoHomeDataSourceLabel(category.source)),
+            onTap: () => _editCategory(index),
+            trailing: CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () {
+                setState(() => _categories.removeAt(index));
+                _syncPreview();
+              },
+              child: Icon(
+                CupertinoIcons.minus_circle,
+                semanticLabel: '删除分类',
+                color: CupertinoColors.systemRed.resolveFrom(context),
               ),
             ),
           ),
+        CupertinoButton(
+          onPressed: () => _editCategory(null),
+          child: const Text('＋ 添加分类'),
         ),
-    ],
+      ],
+    ),
+  );
+
+  Future<void> _editCategory(int? index) async {
+    final existing = index == null ? null : _categories[index];
+    var icon = existing?.icon;
+    var name = existing?.title ?? '';
+    var source =
+        existing?.source ??
+        const CupertinoHomeDataSourceConfiguration.server(
+          CupertinoHomeComponentSource.library,
+        );
+    final category = await showCoveAdaptiveSheet<HomeCategory>(
+      context,
+      longList: true,
+      builder: (_) => StatefulBuilder(
+        builder: (sheet, refresh) {
+          final needsFilter =
+              source.provider == CupertinoHomeDataProvider.server ||
+              (source.provider == CupertinoHomeDataProvider.tmdb &&
+                  const {
+                    CupertinoHomeTmdbQuery.genre,
+                    CupertinoHomeTmdbQuery.company,
+                    CupertinoHomeTmdbQuery.watchProvider,
+                  }.contains(source.tmdbQuery));
+          final label =
+              source.filterName ?? cupertinoHomeDataSourceLabel(source);
+          return Column(
+            children: [
+              CoveModalHeader(
+                title: '分类设置',
+                cupertinoTrailing: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: needsFilter && source.filterId == null
+                      ? null
+                      : () => Navigator.pop(
+                          sheet,
+                          HomeCategory(
+                            name.isEmpty ? label : name,
+                            source,
+                            icon: icon,
+                          ),
+                        ),
+                  child: const Text('保存'),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    CoveCupertinoGroupedSurface(
+                      child: CupertinoTextFormFieldRow(
+                        prefix: const Text('标题'),
+                        initialValue: name,
+                        placeholder: label,
+                        maxLength: 40,
+                        onChanged: (value) => name = value.trim(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _groupLabel(sheet, '分类图标'),
+                    SizedBox(
+                      height: 46,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final option in <CupertinoHomePageIcon?>[
+                            null,
+                            ...CupertinoHomePageIcon.values,
+                          ])
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: () => refresh(() => icon = option),
+                              child: Icon(
+                                option == null
+                                    ? CupertinoIcons.nosign
+                                    : cupertinoHomePageIconData(option),
+                                color: option == icon
+                                    ? CoveCupertinoColors.controlAccent(sheet)
+                                    : CupertinoColors.secondaryLabel
+                                          .resolveFrom(sheet),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _CupertinoHomeSourcePicker(
+                      value: source,
+                      tmdbToken: widget.tmdbToken,
+                      preferences: widget.preferences,
+                      servers: widget.servers,
+                      serverSources: const [
+                        CupertinoHomeComponentSource.library,
+                      ],
+                      onChanged: (value) => refresh(() => source = value),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted || category == null) return;
+    setState(() {
+      if (index == null) {
+        _categories.add(category);
+      } else {
+        _categories[index] = category;
+      }
+    });
+    _syncPreview();
+  }
+
+  Widget _cardSizeSelector(BuildContext context) => Flexible(
+    flex: 2,
+    child: prism.SegmentedControl<CupertinoHomeCardSize>(
+      value: _cardSize,
+      segments: [
+        for (final size in CupertinoHomeCardSize.values)
+          (size, cupertinoHomeCardSizeLabel(size)),
+      ],
+      onChanged: (size) {
+        setState(() => _cardSize = size);
+        _syncPreview();
+      },
+    ),
   );
 
   bool get _supportsMetadata => const {
     CupertinoHomeComponentView.landscape,
+    CupertinoHomeComponentView.resumeAggregate,
     CupertinoHomeComponentView.poster,
     CupertinoHomeComponentView.sideInfo,
     CupertinoHomeComponentView.topInfo,
@@ -1736,12 +1909,14 @@ class _CupertinoHomeComponentEditorState
   bool get _supportsRank => const {
     CupertinoHomeComponentView.hero,
     CupertinoHomeComponentView.landscape,
+    CupertinoHomeComponentView.resumeAggregate,
     CupertinoHomeComponentView.poster,
     CupertinoHomeComponentView.libraries,
   }.contains(_view);
 
-  bool get _supportsCardSize => const {
+  bool get _supportsCardSize => _view.isCategory || const {
     CupertinoHomeComponentView.landscape,
+    CupertinoHomeComponentView.resumeAggregate,
     CupertinoHomeComponentView.poster,
     CupertinoHomeComponentView.libraries,
   }.contains(_view);
@@ -1916,16 +2091,7 @@ class _CupertinoHomeComponentEditorState
   }
 
   Widget _viewPicker(BuildContext context) {
-    final views = widget.isNew
-        ? CupertinoHomeComponentView.values
-        : CupertinoHomeComponentView.values
-              .where(
-                (view) => CupertinoHomeComponentConfiguration.supportsView(
-                  _source,
-                  view,
-                ),
-              )
-              .toList();
+    const views = CupertinoHomeComponentView.values;
     return Column(
       children: [
         _sheetHeader(
@@ -1944,6 +2110,7 @@ class _CupertinoHomeComponentEditorState
             separatorBuilder: (_, _) => const SizedBox(height: 26),
             itemBuilder: (context, index) {
               final view = views[index];
+              final resume = view == CupertinoHomeComponentView.resumeAggregate;
               final selected = view == _view;
               final preview = _draft.copyWith(view: view, hidden: false);
               return CupertinoButton(
@@ -1952,18 +2119,13 @@ class _CupertinoHomeComponentEditorState
                   final source = _sourceForView(view);
                   setState(() {
                     _view = view;
-                    if (widget.isNew) {
-                      _source = source;
-                      _filterId.text = source.filterId ?? '';
-                      _filterName.text = source.filterName ?? '';
-                      _language.text = source.language;
-                      _page.text = '${source.page}';
-                      _itemCount.text = '${source.itemCount}';
-                      _libraryIds = null;
-                    }
                     _choosingView = false;
                   });
-                  _syncPreview();
+                  if (source != _source) {
+                    _selectSource(source);
+                  } else {
+                    _syncPreview();
+                  }
                 },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2000,12 +2162,27 @@ class _CupertinoHomeComponentEditorState
                       ),
                       child: AnimatedBuilder(
                         animation: _previewContent,
-                        builder: (context, _) => CupertinoHomeComponentPreview(
-                          component: preview,
-                          preferences: widget.preferences,
-                          snapshot:
-                              _previewContent.snapshots[widget.initial.id],
-                        ),
+                        builder: (context, _) {
+                          final snapshot =
+                              _previewContent.snapshots[widget.initial.id];
+                          if (resume != _aggregate ||
+                              view.isCategory != _view.isCategory ||
+                              snapshot == null ||
+                              !snapshot.hasData ||
+                              !CupertinoHomeComponentConfiguration.supportsView(
+                                snapshot.source,
+                                view,
+                              )) {
+                            return _viewIllustration(context, view, resume);
+                          }
+                          return IgnorePointer(
+                            child: CupertinoHomeComponentPreview(
+                              component: preview,
+                              preferences: widget.preferences,
+                              snapshot: snapshot,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -2058,7 +2235,135 @@ class _CupertinoHomeComponentEditorState
     ),
   );
 
+  Widget _viewIllustration(
+    BuildContext context,
+    CupertinoHomeComponentView view,
+    bool resume,
+  ) {
+    final (count, ratio, icon) = switch (view) {
+      CupertinoHomeComponentView.resumeAggregate => (
+        2,
+        16 / 9,
+        CupertinoIcons.play_circle_fill,
+      ),
+      CupertinoHomeComponentView.categoryLandscape => (
+        2,
+        16 / 9,
+        CupertinoIcons.folder_fill,
+      ),
+      CupertinoHomeComponentView.categoryPoster => (
+        4,
+        2 / 3,
+        CupertinoIcons.folder_fill,
+      ),
+      CupertinoHomeComponentView.categoryStack => (
+        3,
+        .9,
+        CupertinoIcons.square_stack_3d_up_fill,
+      ),
+      CupertinoHomeComponentView.hero => (1, 2.5, CupertinoIcons.photo),
+      CupertinoHomeComponentView.poster => (4, 2 / 3, CupertinoIcons.film),
+      CupertinoHomeComponentView.posterStack => (
+        4,
+        2 / 3,
+        CupertinoIcons.square_stack,
+      ),
+      CupertinoHomeComponentView.libraries => (
+        3,
+        1.5,
+        CupertinoIcons.folder_fill,
+      ),
+      CupertinoHomeComponentView.statistics => (
+        3,
+        1.2,
+        CupertinoIcons.chart_bar_fill,
+      ),
+      CupertinoHomeComponentView.playlist => (
+        2,
+        1.3,
+        CupertinoIcons.music_note_list,
+      ),
+      CupertinoHomeComponentView.stack => (3, 1.0, CupertinoIcons.list_bullet),
+      CupertinoHomeComponentView.sideInfo => (
+        2,
+        1.5,
+        CupertinoIcons.rectangle_grid_1x2,
+      ),
+      CupertinoHomeComponentView.topInfo => (
+        2,
+        1.5,
+        CupertinoIcons.text_alignleft,
+      ),
+      CupertinoHomeComponentView.landscape => (
+        2,
+        16 / 9,
+        CupertinoIcons.play_fill,
+      ),
+    };
+    final tint = CoveCupertinoColors.controlAccent(context);
+    return Row(
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: ratio,
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(12),
+                child: ColoredBox(
+                  color: tint.withValues(alpha: .1),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (view == CupertinoHomeComponentView.categoryStack)
+                        for (final angle in [-.22, .22, 0.0])
+                          Transform.rotate(
+                            angle: angle,
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              widthFactor: .48,
+                              heightFactor: .68,
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  color: angle == 0
+                                      ? tint
+                                      : tint.withValues(alpha: .35),
+                                  shape: RoundedSuperellipseBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                child: angle == 0
+                                    ? Icon(icon, color: CupertinoColors.white)
+                                    : null,
+                              ),
+                            ),
+                          )
+                      else
+                        Icon(icon, color: tint),
+                      if (resume)
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: i == 0 ? .6 : .3,
+                            child: Container(height: 4, color: tint),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   String _viewDescription(CupertinoHomeComponentView view) => switch (view) {
+    CupertinoHomeComponentView.resumeAggregate => '合并多个服务器的续播记录，最近播放的排在最前',
+    CupertinoHomeComponentView.categoryLandscape => '横向封面展示媒体库、TMDB 或组件分类',
+    CupertinoHomeComponentView.categoryPoster => '用竖版海报横排展示自选分类',
+    CupertinoHomeComponentView.categoryStack => '扇形叠放前三张封面，显示分类名称与数量',
     CupertinoHomeComponentView.hero => '大幅横向内容卡片',
     CupertinoHomeComponentView.landscape => '16:9 横向内容卡片',
     CupertinoHomeComponentView.poster => '2:3 竖向海报卡片',
@@ -2115,78 +2420,73 @@ class _CupertinoCarouselSourceSheetState
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: MediaQuery.sizeOf(context).height * .82,
-    child: Column(
-      children: [
-        SizedBox(
-          height: 58,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Text(
-                '轮播图设置',
-                style: CoveCupertinoTypography.navigationTitle(context),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    '取消',
-                    style: TextStyle(
-                      color: CupertinoColors.secondaryLabel.resolveFrom(
-                        context,
-                      ),
-                    ),
+  Widget build(BuildContext context) => Column(
+    children: [
+      SizedBox(
+        height: 58,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              '轮播图设置',
+              style: CoveCupertinoTypography.navigationTitle(context),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  '取消',
+                  style: TextStyle(
+                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
                   ),
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  onPressed: _canSave
-                      ? () => Navigator.pop(context, _selected)
-                      : null,
-                  foregroundColor: CoveCupertinoColors.controlAccent(context),
-                  child: const Text('保存'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              16,
-              28,
-              16,
-              24 + MediaQuery.paddingOf(context).bottom,
             ),
-            children: [
-              _groupLabel(context, '数据源'),
-              _CupertinoHomeSourcePicker(
-                value: _selected,
-                tmdbToken: widget.tmdbToken,
-                preferences: widget.preferences,
-                servers: widget.servers,
-                data: widget.data,
-                lockedServerId: widget.lockedServerId,
-                serverSources: const [
-                  CupertinoHomeComponentSource.featured,
-                  CupertinoHomeComponentSource.resume,
-                  CupertinoHomeComponentSource.library,
-                ],
-                onChanged: (value) => setState(() => _selected = value),
+            Align(
+              alignment: Alignment.centerRight,
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                onPressed: _canSave
+                    ? () => Navigator.pop(context, _selected)
+                    : null,
+                foregroundColor: CoveCupertinoColors.controlAccent(context),
+                child: const Text('保存'),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
-    ),
+      ),
+      Expanded(
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            28,
+            16,
+            24 + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            _groupLabel(context, '数据源'),
+            _CupertinoHomeSourcePicker(
+              value: _selected,
+              tmdbToken: widget.tmdbToken,
+              preferences: widget.preferences,
+              servers: widget.servers,
+              data: widget.data,
+              lockedServerId: widget.lockedServerId,
+              serverSources: const [
+                CupertinoHomeComponentSource.featured,
+                CupertinoHomeComponentSource.resume,
+                CupertinoHomeComponentSource.library,
+              ],
+              onChanged: (value) => setState(() => _selected = value),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -2586,7 +2886,7 @@ class _CupertinoHomeSourcePickerState
                         style: CoveCupertinoTypography.body(context),
                       ),
                       Text(
-                        '${server.kind == ServerKind.emby ? 'Emby' : 'Jellyfin'} · ${server.hostName}',
+                        '${server.kind.label} · ${server.hostName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: CoveCupertinoTypography.metadata(context),
@@ -2627,7 +2927,12 @@ class _CupertinoHomeSourcePickerState
       ),
     );
     final servers = widget.servers
-        .where((server) => _serverSourcesFor(server).isNotEmpty)
+        .where(
+          (server) =>
+              (widget.lockedServerId == null ||
+                  widget.lockedServerId == server.id) &&
+              _serverSourcesFor(server).isNotEmpty,
+        )
         .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2636,7 +2941,7 @@ class _CupertinoHomeSourcePickerState
           CoveCupertinoGroupedSurface(
             child: CupertinoListTile(
               leading: const Icon(CupertinoIcons.square_grid_2x2),
-              title: const Text('组件'),
+              title: const Text('内置与插件数据源'),
               subtitle: _selected.provider == CupertinoHomeDataProvider.script
                   ? Text(cupertinoHomeDataSourceLabel(_selected))
                   : null,
@@ -2793,17 +3098,12 @@ class _TmdbFilterPickerState extends State<_TmdbFilterPicker> {
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
     backgroundColor: CoveCupertinoColors.background(context),
-    navigationBar: CupertinoNavigationBar(
+    navigationBar: CoveCupertinoNavigationBar(
       middle: Text(switch (widget.query) {
         CupertinoHomeTmdbQuery.genre => '选择分类',
         CupertinoHomeTmdbQuery.watchProvider => '选择平台',
         _ => '选择出品公司',
       }),
-      leading: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
     ),
     child: SafeArea(
       child: Column(
@@ -2975,14 +3275,7 @@ Widget _switchRow(
     child: Row(
       children: [
         Expanded(child: Text(title)),
-        if (useAndroidStyle)
-          CoveCupertinoSwitch(value: value, onChanged: onChanged)
-        else
-          CupertinoSwitch(
-            value: value,
-            activeTrackColor: CupertinoColors.systemGreen.resolveFrom(context),
-            onChanged: onChanged,
-          ),
+        CoveCupertinoSwitch(value: value, onChanged: onChanged),
       ],
     ),
   );
@@ -3006,3 +3299,148 @@ Widget _divider(BuildContext context) => Container(
   margin: const EdgeInsets.only(left: 16),
   color: CupertinoColors.separator.resolveFrom(context),
 );
+
+Future<void> showListPlaza(
+  BuildContext context,
+  CupertinoHomePageConfiguration initial,
+  Future<void> Function(CupertinoHomePageConfiguration) save,
+) async {
+  const lists = [
+    ('全部', '本周热门', '近 7 天电影与剧集', CupertinoHomeTmdbQuery.trending, null),
+    ('电影', '正在热映', '院线新片', CupertinoHomeTmdbQuery.nowPlaying, null),
+    ('电影', '热门电影', '人气电影榜', CupertinoHomeTmdbQuery.movies, null),
+    ('电影', '高分电影', 'TMDB 经典 Top', CupertinoHomeTmdbQuery.topRated, null),
+    ('剧集', '热门剧集', '人气剧集榜', CupertinoHomeTmdbQuery.series, null),
+    ('动画', '热门动画', '动画剧集人气榜', CupertinoHomeTmdbQuery.animation, null),
+    ('剧集', '高分剧集', 'TMDB 剧集 Top', CupertinoHomeTmdbQuery.topRated, null),
+    ('合集', '科幻电影', '科幻类型精选', CupertinoHomeTmdbQuery.genre, '878'),
+    ('合集', '悬疑电影', '悬疑类型精选', CupertinoHomeTmdbQuery.genre, '9648'),
+  ];
+  var page = initial;
+  var category = '全部';
+  var saving = false;
+  await showCoveAdaptiveSheet<void>(
+    context,
+    longList: true,
+    builder: (_) => StatefulBuilder(
+      builder: (sheetContext, refresh) => Column(
+        children: [
+          CoveModalHeader(title: '片单广场', subtitle: page.name),
+          prism.SegmentedControl<String>(
+            value: category,
+            segments: const [
+              ('全部', '全部'),
+              ('电影', '电影'),
+              ('剧集', '剧集'),
+              ('动画', '动画'),
+              ('合集', '合集'),
+            ],
+            onChanged: (value) => refresh(() => category = value),
+          ),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final (group, title, description, query, filter) in lists)
+                  if (category == '全部' || category == group)
+                    Builder(
+                      builder: (context) {
+                        final tv = group == '剧集' || group == '动画';
+                        final topRatedSeries =
+                            group == '剧集' &&
+                            query == CupertinoHomeTmdbQuery.topRated;
+                        final id =
+                            'tmdb_${query.name}${filter ?? (topRatedSeries ? "_tv" : "")}';
+                        final wide = group == '合集' || group == '剧集';
+                        final added = page.components.any(
+                          (item) => item.id == id,
+                        );
+                        return CupertinoListTile(
+                          title: Text(title),
+                          leading: Icon(
+                            wide
+                                ? CupertinoIcons.rectangle_fill
+                                : CupertinoIcons.film_fill,
+                          ),
+                          subtitle: Text(
+                            '$description · ${wide ? "横向卡片" : "竖向海报"}',
+                          ),
+                          trailing: CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            minimumSize: const Size(56, 32),
+                            borderRadius: BorderRadius.circular(30),
+                            color: added
+                                ? CupertinoColors.systemGrey.resolveFrom(
+                                    context,
+                                  )
+                                : CoveCupertinoColors.controlAccent(context),
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    refresh(() => saving = true);
+                                    final updated = page.copyWith(
+                                      components: [
+                                        ...page.components.where(
+                                          (item) => item.id != id,
+                                        ),
+                                        if (!added)
+                                          CupertinoHomeComponentConfiguration(
+                                            id: id,
+                                            title: title,
+                                            source: CupertinoHomeComponentSource
+                                                .featured,
+                                            view: wide
+                                                ? CupertinoHomeComponentView
+                                                      .landscape
+                                                : CupertinoHomeComponentView
+                                                      .poster,
+                                            dataSource:
+                                                CupertinoHomeDataSourceConfiguration.tmdb(
+                                                  query,
+                                                  filterId: filter,
+                                                  tmdbMediaType: tv
+                                                      ? CupertinoHomeTmdbMediaType
+                                                            .series
+                                                      : CupertinoHomeTmdbMediaType
+                                                            .movie,
+                                                ),
+                                          ),
+                                      ],
+                                    );
+                                    try {
+                                      await save(updated);
+                                      page = updated;
+                                    } catch (_) {
+                                      if (context.mounted) {
+                                        showCoveFeedback(
+                                          context,
+                                          '榜单保存失败，请检查页面组件数量或稍后重试',
+                                        );
+                                      }
+                                    } finally {
+                                      if (sheetContext.mounted) {
+                                        refresh(() => saving = false);
+                                      }
+                                    }
+                                  },
+                            child: Text(
+                              added ? '已加入' : '加入',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: CupertinoColors.white,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

@@ -2,6 +2,12 @@ package com.coveplayer.app
 
 import android.content.Context
 import android.os.Handler
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -21,7 +27,37 @@ import java.util.ArrayList
 internal class Media3FfmpegRenderersFactory(
     context: Context,
     private val audioDecoderPreference: String,
+    private val boostDialogue: Boolean,
+    private val normalizeMovies: Boolean,
 ) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParams: Boolean,
+    ): AudioSink? {
+        if (!boostDialogue && !normalizeMovies) return super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+        val builder = DefaultAudioSink.Builder(context)
+        if (boostDialogue) builder.setAudioProcessors(arrayOf(dialogueMixer()))
+        return object : ForwardingAudioSink(builder.build()) {
+            override fun supportsFormat(format: Format): Boolean =
+                format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+
+            override fun getFormatSupport(format: Format): Int =
+                if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(format)
+                else AudioSink.SINK_FORMAT_UNSUPPORTED
+        }
+    }
+
+    private fun dialogueMixer(): ChannelMixingAudioProcessor {
+        val mixer = ChannelMixingAudioProcessor()
+        for (count in 1..DownmixMatrices.MAX_MIXING_CHANNELS) {
+            val stereo = DownmixMatrices.stereoCoefficients(count, centerBoostDb = 6, normalize = true)
+            val coefficients = stereo ?: DownmixMatrices.identityCoefficients(count)
+            mixer.putChannelMixingMatrix(ChannelMixingMatrix(count, if (stereo == null) count else 2, coefficients))
+        }
+        return mixer
+    }
+
     override fun buildAudioRenderers(
         context: Context,
         extensionRendererMode: Int,

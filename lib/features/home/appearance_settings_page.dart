@@ -1,3 +1,4 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 
 import '../../app/cove_design.dart';
@@ -191,33 +192,63 @@ class CupertinoAppearanceSheet extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: () => preferences.setThemeMode(mode),
-        borderRadius: BorderRadius.circular(16),
-        child: Column(children: [
-          Container(
-            height: 84,
-            margin: const EdgeInsets.all(5),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: dark ? ink : Colors.white,
-              gradient: split
-                  ? const LinearGradient(colors: [Colors.white, ink], stops: [.5, .5])
-                  : null,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: selected ? Theme.of(context).colorScheme.primary : Colors.grey.shade400, width: selected ? 2 : .5),
+        customBorder: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Container(
+              height: 84,
+              margin: const EdgeInsets.all(5),
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: dark ? ink : Colors.white,
+                gradient: split
+                    ? const LinearGradient(
+                        colors: [Colors.white, ink],
+                        stops: [.5, .5],
+                      )
+                    : null,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Center(
+                    child: split
+                        ? ShaderMask(
+                            blendMode: BlendMode.srcIn,
+                            shaderCallback: (bounds) => const LinearGradient(
+                              colors: [ink, Colors.white],
+                              stops: [.5, .5],
+                            ).createShader(bounds),
+                            child: const Text(
+                              'Aa',
+                              style: TextStyle(fontSize: 32),
+                            ),
+                          )
+                        : Text(
+                            'Aa',
+                            style: TextStyle(
+                              fontSize: 32,
+                              color: dark ? Colors.white : ink,
+                            ),
+                          ),
+                  ),
+                  if (selected)
+                    const Positioned(
+                      bottom: 5,
+                      right: 5,
+                      child: prism.SelectionBadge(size: 19),
+                    ),
+                ],
+              ),
             ),
-            child: split
-                ? ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [ink, Colors.white],
-                      stops: [.5, .5],
-                    ).createShader(bounds),
-                    child: const Text('Aa', style: TextStyle(fontSize: 32)),
-                  )
-                : Text('Aa', style: TextStyle(fontSize: 32, color: dark ? Colors.white : ink)),
-          ),
-          Text(context.l10n.text(label)),
-        ]),
+            Text(context.l10n.text(label)),
+          ],
+        ),
       ),
     );
   }

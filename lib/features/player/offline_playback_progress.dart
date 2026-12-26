@@ -13,7 +13,7 @@ class OfflinePlaybackProgress {
   OfflinePlaybackProgress._();
 
   static final shared = OfflinePlaybackProgress._();
-  final _store = PlaybackRecords('offline_playback_progress_v1', shards: 32);
+  final _store = PlaybackRecords('offline_playback_progress_v1');
 
   final _active = <String, int>{};
   Map<String, _OfflineProgress>? _entries;
@@ -22,6 +22,8 @@ class OfflinePlaybackProgress {
 
   String _key(Server server, String itemId) =>
       jsonEncode([server.id, server.userId, itemId]);
+
+  bool isActive(Server server, String itemId) => _active.containsKey(_key(server, itemId));
 
   void begin(Server server, String itemId) {
     final key = _key(server, itemId);

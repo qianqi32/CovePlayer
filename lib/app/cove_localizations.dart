@@ -1,3 +1,4 @@
+import 'package:prism_ui/l10n.dart' as prism;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -188,18 +189,15 @@ class CoveLocalizations {
     '每次启动时检查更新': 'Check for updates on startup',
     '更新渠道': 'Update channel',
     '正式版': 'Stable',
-    '发现尝鲜版 {version}': 'Preview {version} is available',
-    '每日版': 'Daily',
     '尝鲜版': 'Preview',
-    '只接收正式发布的版本。': 'Only receive stable releases.',
-    '每天选取通过检查的尝鲜版。': 'A daily selection of verified preview builds.',
-    '第一时间体验新功能，可能不稳定。': 'Try new features first. May be unstable.',
-    '更新渠道保存失败': 'Could not save the update channel.',
-    '按所选渠道检查，不自动下载或安装。': 'Check the selected channel without downloading or installing updates.',
+    '仅接收正式版更新提醒。': 'Get notified about stable releases only.',
+    '接收正式版和 Alpha、Beta 预发布提醒。': 'Get notified about stable, alpha and beta releases.',
+    '按所选渠道检查更新，下载和安装由你决定。': 'Check the selected channel. You decide when to download and install.',
+    '更新渠道保存失败': 'Could not save the update channel',
+    '发现尝鲜版 {version}': 'Preview {version} is available',
     '发现新版本 {version}': 'New version {version} is available',
     '查看发布页': 'View release page',
-    '当前渠道暂无更新': 'No updates on this channel.',
-    '暂无正式版本': 'No stable release is available yet.',
+    '当前渠道暂无新版本': 'No newer version on this channel',
     '暂时无法检查更新': 'Unable to check for updates right now',
     'Telegram 频道': 'Telegram channel',
     '官方频道': 'Official channel',
@@ -547,7 +545,7 @@ class CoveLocalizations {
     '本地文件': 'Local files',
     '发现下一部想看的作品': 'Discover what to watch next',
     '添加 Emby 或 Jellyfin 服务器': 'Add an Emby or Jellyfin server',
-    '在设置中配置 TMDB，即可浏览公开推荐。': 'Set up TMDB in Settings to browse recommendations.',
+    '此安装包未配置 TMDB，公开推荐暂不可用。\n连接服务器或打开本地文件即可开始浏览。': 'TMDB is not configured in this build, so public recommendations are unavailable.\nConnect a server or open local files to start browsing.',
     '本周热门': 'Trending this week',
     '热门电影': 'Popular movies',
     '热门剧集': 'Popular series',
@@ -1557,4 +1555,63 @@ extension CoveLocalizationsContext on BuildContext {
   CoveLocalizations get l10n =>
       Localizations.of<CoveLocalizations>(this, CoveLocalizations) ??
       const CoveLocalizations(Locale('zh'));
+}
+
+class PrismLocalizationsDelegate extends LocalizationsDelegate<prism.UiLocalizations> {
+  const PrismLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<prism.UiLocalizations> load(Locale locale) =>
+      SynchronousFuture(_PrismLabels(locale.languageCode == 'en'));
+
+  @override
+  bool shouldReload(PrismLocalizationsDelegate old) => false;
+}
+
+class _PrismLabels implements prism.UiLocalizations {
+  const _PrismLabels(this.english);
+  final bool english;
+  @override
+  String get back => english ? 'Back' : '返回';
+  @override
+  String get cancel => english ? 'Cancel' : '取消';
+  @override
+  String get clearSearch => english ? 'Clear search' : '清空搜索';
+  @override
+  String get close => english ? 'Close' : '关闭';
+  @override
+  String get copy => english ? 'Copy' : '复制';
+  @override
+  String get cut => english ? 'Cut' : '剪切';
+  @override
+  String get dialog => english ? 'Dialog' : '对话框';
+  @override
+  String get hidePassword => english ? 'Hide password' : '隐藏密码';
+  @override
+  String get more => english ? 'More' : '更多';
+  @override
+  String get noSearchResults => english ? 'No search results' : '无搜索结果';
+  @override
+  String get paste => english ? 'Paste' : '粘贴';
+  @override
+  String get reset => english ? 'Reset' : '重置';
+  @override
+  String get select => english ? 'Select' : '选择';
+  @override
+  String get search => english ? 'Search' : '搜索';
+  @override
+  String get selectAll => english ? 'Select all' : '全选';
+  @override
+  String get showLess => english ? 'Show less' : '收起';
+  @override
+  String get showMore => english ? 'Show more' : '展开';
+  @override
+  String get showPassword => english ? 'Show password' : '显示密码';
+  @override
+  String get sort => english ? 'Sort' : '排序';
+  @override
+  String get submit => english ? 'Submit' : '提交';
 }

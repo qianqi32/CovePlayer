@@ -910,6 +910,7 @@ class PlaybackResolver {
     Map<String, dynamic> stream,
   ) {
     final deliveryUrl = stream['DeliveryUrl'] as String?;
+    if (server.kind == ServerKind.plex && deliveryUrl == null) return null;
     final codec = _subtitleCodec(deliveryUrl) ?? stream['Codec'] as String?;
     final path = deliveryUrl?.isNotEmpty == true
         ? deliveryUrl!
@@ -976,6 +977,7 @@ class PlaybackResolver {
     if (!_isTrustedServerUrl(server, absolute)) {
       return absolute;
     }
+    if(server.kind==ServerKind.plex)return absolute;
     final parameters = absolute.queryParameters;
     if (parameters.containsKey('ApiKey')) return absolute;
     final jellyfin = server.kind == ServerKind.jellyfin;
@@ -1082,7 +1084,7 @@ class PlaybackResolver {
     Object? protocol,
     Object? eTag,
   }) {
-    final isFnos = _token(protocol) == 'fnos';
+    final isFnos = server.kind == ServerKind.fnos || _token(protocol) == 'fnos';
     final normalizedContainer = container?.trim() ?? '';
     final extension = normalizedContainer.isEmpty
         ? ''

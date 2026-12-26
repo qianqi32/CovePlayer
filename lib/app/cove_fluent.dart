@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,15 @@ import '../player/subtitle_playback_policy.dart';
 import 'windows_window_controls.dart';
 
 const coveWindowsFontFamily = SubtitlePlaybackPolicy.fallbackFontFamily;
+
+// Flutter 仅支持按平台筛选普通资源。动态字体族同时注册两个字重，避免遮蔽常规体。
+Future<void> loadCoveFontWeights() async {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return;
+  final loader = FontLoader(coveWindowsFontFamily)
+    ..addFont(rootBundle.load(SubtitlePlaybackPolicy.fallbackFontAsset))
+    ..addFont(rootBundle.load('assets/fonts/HarmonyOS_Sans_SC_Bold.ttf'));
+  await loader.load();
+}
 
 abstract final class CoveWindowsFluentTokens {
   static const double titleBarHeight = 48;

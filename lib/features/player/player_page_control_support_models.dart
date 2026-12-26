@@ -216,6 +216,10 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         if (snapshot.droppedFrames != null)
           MapEntry(text.text('掉帧'), '${snapshot.droppedFrames}'),
         MapEntry(text.text('音频解码器'), _technical(snapshot.audioDecoder)),
+        if (snapshot.normalization != null && snapshot.normalization != 'off')
+          MapEntry('响度处理', snapshot.normalization!),
+        if ((snapshot.assCorrectionUs ?? 0) != 0)
+          MapEntry('ASS 自动校准', '${(snapshot.assCorrectionUs! / 1000).toStringAsFixed(1)} ms'),
       ]);
 
   List<MapEntry<String, String>> _audioFields(CoveLocalizations text) =>
@@ -248,7 +252,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         if (deviceStatus.receiveBytesPerSecond != null)
           MapEntry(
             text.text('码率'),
-            _networkSpeedLabel(deviceStatus.receiveBytesPerSecond!),
+            PlayerDeviceStatus.speedLabel(deviceStatus.receiveBytesPerSecond!),
           ),
       ]);
 
@@ -345,14 +349,6 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
     PlayerNetworkType.cellular => 'Cellular',
     PlayerNetworkType.other => 'Other',
   };
-
-  String _networkSpeedLabel(int value) {
-    if (value >= 1024 * 1024) {
-      return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB/s';
-    }
-    if (value >= 1024) return '${(value / 1024).toStringAsFixed(0)} KB/s';
-    return '$value B/s';
-  }
 
   String _transcodingReasonDescription(CoveLocalizations text, String reason) {
     final normalized = reason

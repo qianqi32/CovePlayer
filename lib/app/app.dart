@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -6,7 +7,7 @@ import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -99,11 +100,11 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _syncImageCacheCapacity();
     _syncCachePolicies();
     _syncDisplayRefreshRate();
-    _syncOfflineDownloadPreferences();
     _syncMusicCachePreferences();
     _sessionController = SessionController(
       SessionStore(),
       ServerAuthenticator(),
+      deviceLockSupported: !kIsWeb && defaultTargetPlatform==TargetPlatform.android,
     );
     _mediaEvents = connectMediaEvents(_sessionController);
     _offlineProgressConnectivity = Connectivity().onConnectivityChanged.listen(
@@ -134,6 +135,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                 ? Future<void>.value()
                 : _preferences.restore())
             .then((_) async {
+              if (mounted) _syncOfflineDownloadPreferences();
               if (_preferences.cupertinoFontPath.isNotEmpty) {
                 await AppFontRuntime.load(_preferences.cupertinoFontPath);
               }
@@ -164,16 +166,49 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _cupertinoArtwork.dispose();
     _webDavAutoSync.dispose();
     _preferences.dispose();
+    _spaceTimer?.cancel();
     _sessionController.dispose();
     super.dispose();
   }
 
+  Timer? _spaceTimer;
+  DateTime? _lockAt;
+  void _lockPrivateSpace() {
+    _lockAt = null;
+    if (!mounted || !_sessionController.lockSpace()) return;
+    if (_sessionController.hasPrivateServers) {
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        AppRoutes.home,
+        (_) => false,
+      );
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _spaceTimer?.cancel();
+      if (_lockAt != null && !DateTime.now().isBefore(_lockAt!)) {
+        _lockPrivateSpace();
+      }
+      _lockAt = null;
+    } else if (state == AppLifecycleState.paused &&
+        _sessionController.lockEnabled &&
+        !_sessionController.spaceLocked) {
+      _spaceTimer?.cancel();
+      final delay = Duration(
+        seconds: _sessionController.immediateLock ? 0 : 60,
+      );
+      _lockAt = DateTime.now().add(delay);
+      _spaceTimer = Timer(delay, _lockPrivateSpace);
+    }
     switch (state) {
       case AppLifecycleState.resumed:
+        _syncDisplayRefreshRate();
         _mediaEvents?.pause(false);
-        if (OfflineDownloads.isSupported) unawaited(SeriesDownloads.shared.refresh());
+        if (OfflineDownloads.isSupported) {
+          unawaited(SeriesDownloads.shared.refresh());
+        }
         _webDavAutoSync.onAppResumed();
         _retryActivitySync();
         _syncOfflineProgress();
@@ -248,10 +283,14 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   }
 
   void _syncOfflineDownloadPreferences() {
+    if (!_preferences.hasRestoredFromStorage || _preferences.hasRestoreFailure) {
+      return;
+    }
     unawaited(
       OfflineDownloads.configure(
         networkPolicy: _preferences.offlineDownloadNetworkPolicy,
         storageReserve: _preferences.offlineDownloadStorageReserve,
+        storageLimitGb: _preferences.playerUiPreferences.offlineLimitGb,
       ).catchError((_) {}),
     );
   }
@@ -315,7 +354,23 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     // Server sessions use their own store and run independently from the
     // platform preference backend.
     await sessionRestore;
-    if (mounted && OfflineDownloads.isSupported && _preferences.hasRestoredFromStorage) {
+    if (mounted && !_sessionController.hasRestoreFailure &&
+        _preferences.hasRestoredFromStorage && !_preferences.hasRestoreFailure) {
+      try {
+        await _preferences.reconcileHomeReferences(
+          _sessionController.storedServerIds,
+        );
+      } on Object catch (error) {
+        RuntimeDiagnosticLog.instance.record(
+          level: RuntimeDiagnosticLevel.warning,
+          category: RuntimeDiagnosticCategory.app,
+          event: 'home_reconciliation_failed',
+          fields: {'error_type': error.runtimeType.toString()},
+        );
+      }
+    }
+    if (mounted && OfflineDownloads.isSupported &&
+        _preferences.hasRestoredFromStorage && !_preferences.hasRestoreFailure) {
       SeriesDownloads.shared.start(_sessionController, _preferences);
     }
 
@@ -332,8 +387,9 @@ class _CovePlayerAppState extends State<CovePlayerApp>
 
     try {
       if (!_preferences.checkForUpdatesOnStartup || !mounted) return;
-      final channel = _preferences.updateChannel;
-      final checker = widget.updateChecker ?? GitHubReleaseUpdateChecker(channel: channel);
+      final includePrereleases = _preferences.includePrereleases;
+      final checker = widget.updateChecker ??
+          GitHubReleaseUpdateChecker(includePrereleases: includePrereleases);
       final result = await checker.check(
         currentVersion: await CoveAppVersion.loadReleaseVersion(),
       );
@@ -341,13 +397,13 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final context = _navigatorKey.currentContext;
         if (!mounted || context == null || !_preferences.checkForUpdatesOnStartup ||
-            _preferences.updateChannel != channel) {
+            _preferences.includePrereleases != includePrereleases) {
           return;
         }
         showCoveFeedback(
           context,
           context.l10n.format(
-            result.latestVersion?.dev == null ? '发现新版本 {version}' : '发现尝鲜版 {version}',
+            result.isPrerelease ? '发现尝鲜版 {version}' : '发现新版本 {version}',
             {'version': result.latestVersion},
           ),
           action: CoveFeedbackAction(
@@ -408,6 +464,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                   CoveLocalizations.resolve(locale),
               localizationsDelegates: const [
                 CoveLocalizations.delegate,
+                PrismLocalizationsDelegate(),
                 fluent.FluentLocalizations.delegate,
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
@@ -454,6 +511,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                     ? false
                     : _preferences.materialDynamicColorEnabled,
               ),
+              scrollBehavior: useCupertino ? const _CoveScrollBehavior() : null,
               themeMode: _preferences.themeMode,
               builder: (context, child) {
                 return _CoveScaledTextChild(
@@ -518,15 +576,30 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                                               : null,
                                         ),
                                         child: Builder(
-                                          builder: (context) => LiquidGlassWidgets.wrap(
-                                            child: DefaultTextStyle(
-                                              style: CupertinoTheme.of(context)
-                                                  .textTheme
-                                                  .textStyle,
-                                              child: child!,
-                                            ),
-                                            respectSystemAccessibility: true,
-                                          ),
+                                          builder: (context) {
+                                            final liquid = _preferences.cupertinoGlassStyle == CupertinoGlassStyle.liquid &&
+                                                !kIsWeb && ui.ImageFilter.isShaderFilterSupported &&
+                                                !DeviceCapabilities.prefersReducedEffects &&
+                                                !MediaQuery.highContrastOf(context) &&
+                                                !MediaQuery.disableAnimationsOf(context);
+                                            return prism.ViewScope(
+                                              size: MediaQuery.sizeOf(context),
+                                              isMobile: !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS),
+                                              child: prism.LiquidGlassScope(
+                                                enabled: liquid,
+                                                quality: _preferences.cupertinoGlassIntensity == CupertinoGlassIntensity.extreme
+                                                    ? prism.LiquidGlassQuality.ultra
+                                                    : prism.LiquidGlassQuality.standard,
+                                                child: prism.LiquidGlassHost(
+                                                  enabled: liquid,
+                                                  child: DefaultTextStyle(
+                                                    style: CupertinoTheme.of(context).textTheme.textStyle,
+                                                    child: child!,
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ),
                                     ),
@@ -581,6 +654,14 @@ class _CoveStartupSurface extends StatelessWidget {
   );
 }
 
+class _CoveScrollBehavior extends CupertinoScrollBehavior {
+  const _CoveScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics();
+}
+
 CupertinoTextThemeData _cupertinoAppTextTheme(BuildContext context) {
   final base = CupertinoTheme.of(context).textTheme;
   TextStyle withFont(TextStyle style) =>
@@ -614,6 +695,7 @@ class _AppRootPreferences extends ChangeNotifier {
     preferences.themeMode,
     preferences.visualStyle,
     preferences.cupertinoGlassStyle,
+    preferences.cupertinoGlassIntensity,
     preferences.cupertinoBackgroundStyle,
     preferences.materialDynamicColorEnabled,
     preferences.paletteStyle,

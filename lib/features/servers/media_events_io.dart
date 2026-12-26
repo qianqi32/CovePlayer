@@ -26,7 +26,7 @@ class MediaEventConnections {
     final servers = {
       if (!_paused)
         for (final server in session.servers)
-          if (server.token.isNotEmpty && !session.loginExpired(server))
+          if (server.kind.hasEvents && server.token.isNotEmpty && !session.loginExpired(server))
             server.id: server,
     };
     final route = CoveNetworkSecurity.routeFor(CoveNetworkService.mediaServer);

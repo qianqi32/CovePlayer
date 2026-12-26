@@ -2,6 +2,8 @@ part of 'media_server_repository.dart';
 
 extension MediaServerRepositoryMetadata on MediaServerRepository {
   Future<bool?> downloadCapability(Server server) {
+    if(server.kind == ServerKind.plex) return Future.value(server.allowDownloads==true);
+    if(server.kind == ServerKind.fnos) return Future.value(false);
     final key = [
       server.id,
       server.url,
@@ -54,6 +56,7 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
   Future<MediaDownloadTarget> downloadTarget(
     Server server,
     String itemId, {
+    String? mediaSourceId,
     bool? itemCanDownload,
     int? expectedBytes,
   }) async {
@@ -63,13 +66,27 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
     if (await downloadCapability(server) == false) {
       throw const MediaServerException('服务器已禁用离线下载', statusCode: 403);
     }
+    if (server.kind == ServerKind.plex) {
+      return _Plex(this, server).download(itemId, mediaSourceId);
+    }
     final base = _usesEmbyBasePath(server)
         ? server.url
         : (_sessionCache.apiBaseFor(server) ??
               _resolvedImageBases[server.id] ??
               server.url);
     return MediaDownloadTarget(
-      source: Uri.parse('$base/Items/$itemId/Download'),
+      // Download 只能按条目选原件。显式选择版本时走同一服务器的静态原始流。
+      source:
+          mediaSourceId == null ||
+              mediaSourceId.isEmpty ||
+              mediaSourceId == itemId
+          ? Uri.parse('$base/Items/$itemId/Download')
+          : Uri.parse('$base/Videos/$itemId/stream').replace(
+              queryParameters: {
+                'Static': 'true',
+                'MediaSourceId': mediaSourceId,
+              },
+            ),
       headers: _headers(server),
       contentLength: expectedBytes,
     );
@@ -135,6 +152,9 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
   /// enrichment: a missing route or restricted permission must not block the
   /// item's primary detail page.
   Future<List<MediaItem>> ancestors(Server server, String itemId) async {
+    if (server.kind == ServerKind.plex) {
+      return _Plex(this, server).ancestors(itemId);
+    }
     final response = await _getWithEmbyBase(
       server,
       '/Items/$itemId/Ancestors',
@@ -186,7 +206,7 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
     String collection,
   ) async {
     try {
-      final response = await _getUserItems(server, {
+      final response = await _browserItems(server, {
         'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path',
       }, suffix: '/$itemId/$collection');
       final decoded = jsonDecode(response.body);
@@ -226,6 +246,9 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
       'SortOrder': 'Descending',
       'Limit': '100',
     };
+    if (server.kind == ServerKind.plex) {
+      return _catalogPage(server, await _getUserItems(server, query)).items;
+    }
     try {
       final response = await _getWithEmbyBase(server, '/Items', query);
       return _page(server, response).items;
@@ -235,12 +258,13 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
       }
       final userScopedQuery = Map<String, String>.from(query)..remove('UserId');
       final response = await _getUserItems(server, userScopedQuery);
-      return _page(server, response).items;
+      return _catalogPage(server, response).items;
     }
   }
 
   /// Searches people indexed by the authenticated media server.
   Future<List<MediaPerson>> searchPeople(Server server, String term) async {
+    if(server.kind==ServerKind.plex)return const [];
     final normalizedTerm = term.trim();
     if (normalizedTerm.isEmpty) return const [];
     final response = await _getWithEmbyBase(server, '/Persons', {

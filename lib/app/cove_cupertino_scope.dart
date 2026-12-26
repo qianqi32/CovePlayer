@@ -2,9 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../core/storage/app_preferences.dart';
 
-/// 初始化失败时统一使用毛玻璃或实色表面。
-bool coveCupertinoGlassShadersReady = false;
-
 class CoveCupertinoArtwork {
   const CoveCupertinoArtwork(this.image, this.color);
   final ImageProvider? image;

@@ -70,7 +70,7 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     // endpoint cannot create a serial request waterfall.
     final capabilityFuture = downloadCapability(detailServer);
     final type = json['Type'] as String?;
-    final playbackInfoFuture = _isPlayableType(type)
+    final playbackInfoFuture = detailServer.kind != ServerKind.plex && _isPlayableType(type)
         ? _optionalPlaybackInfoJson(detailServer, itemId)
         : Future<Map<String, dynamic>?>.value();
     final canDownload = await capabilityFuture;
@@ -184,6 +184,29 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     _ => false,
   };
 
+  // 续播和同步只读取进度、集号和外部 ID，跳过版本列表和下载策略。
+  Future<MediaItem> playbackItem(
+    Server server,
+    String itemId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final json = server.kind == ServerKind.plex
+        ? await _catalog(server, abortTrigger).detail(itemId)
+        : _decode(await _browserItems(
+            server,
+            {
+              'Fields': 'UserData,RunTimeTicks,SeriesId,SeasonId,SeriesName,IndexNumber,ParentIndexNumber,ProviderIds',
+              'EnableUserData': 'true',
+            },
+            suffix: '/${Uri.encodeComponent(itemId)}',
+            abortTrigger: abortTrigger,
+          ));
+    if (json['Id']?.toString() != itemId) {
+      throw const MediaServerException('服务器返回了错误的媒体详情');
+    }
+    return _mediaItem(server, json);
+  }
+
   Future<List<MediaItem>> episodeQueue(Server server, MediaItem episode) async {
     if (episode.type != 'Episode') return const [];
     final seasonId = _nonEmptyString(episode.seasonId);
@@ -192,8 +215,10 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
       return _seasonEpisodes(server, seasonId: seasonId, seriesId: seriesId);
     }
     if (seriesId != null) {
-      final items = await _seriesItems(server, seriesId);
-      return items.episodes;
+      return _episodesFromResponse(
+        server,
+        await _showEpisodes(server, seriesId: seriesId),
+      );
     }
     return const [];
   }
@@ -230,6 +255,9 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
   }
 
   Future<_LoadedDetail> _detailJson(Server server, String itemId) async {
+    if (server.kind == ServerKind.plex || server.kind == ServerKind.fnos) {
+      return _LoadedDetail(json:await _userScopedDetail(server,itemId),server:server);
+    }
     // Emya's compatible API is mounted below /emby. Its common /Items route
     // can follow a redirect into an incompatible response, so always use its
     // stable user-scoped route. Other Emby servers retain the richer common
@@ -338,10 +366,7 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     Server server,
     String itemId,
   ) async {
-    final response = await _getUserItems(server, {
-      'Fields': MediaServerRepository._detailFields,
-    }, suffix: '/$itemId');
-    final json = _decode(response);
+    final json = await _catalog(server).detail(itemId);
     if (json['Id']?.toString() != itemId) {
       throw const MediaServerException('服务器返回了错误的媒体详情');
     }

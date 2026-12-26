@@ -3,20 +3,16 @@ part of 'cove_modal.dart';
 class _CoveModalLayer extends StatelessWidget {
   const _CoveModalLayer({
     required this.presentation,
-    required this.useBackdropBlur,
     required this.barrierDismissible,
     required this.child,
   });
 
   final CoveModalPresentation presentation;
-  final bool useBackdropBlur;
   final bool barrierDismissible;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final shouldBlur =
-        useBackdropBlur && !DeviceCapabilities.prefersReducedEffects;
     final modal = switch (presentation) {
       CoveModalPresentation.dialog => SafeArea(
         child: Align(
@@ -44,17 +40,6 @@ class _CoveModalLayer extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).pop(),
-            ),
-          ),
-        if (shouldBlur)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                  child: const ColoredBox(color: Colors.transparent),
-                ),
-              ),
             ),
           ),
         modal,
@@ -163,7 +148,7 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
               .toList(growable: false),
         ),
       ),
-      CoveInterfaceStyle.cupertino when CoveCupertinoLayout.usesAndroidStyle(context) =>
+      CoveInterfaceStyle.cupertino =>
         CoveCupertinoAlert(
           title: dialog.title,
           content: dialog.content,
@@ -187,15 +172,6 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
                 action,
           ],
         ),
-      CoveInterfaceStyle.cupertino => CupertinoAlertDialog(
-        title: dialog.title,
-        content: dialog.content,
-        actions:
-            dialog.actions
-                ?.map(_coveCupertinoDialogAction)
-                .toList(growable: false) ??
-            const [],
-      ),
       CoveInterfaceStyle.material3 => child,
     };
   }
@@ -221,17 +197,6 @@ Widget _coveWindowsDialogAction(Widget action) {
         child: button.child!,
       );
     }
-  }
-  return action;
-}
-
-Widget _coveCupertinoDialogAction(Widget action) {
-  if (action is ButtonStyleButton && action.child != null) {
-    return CupertinoDialogAction(
-      isDefaultAction: action is FilledButton,
-      onPressed: action.onPressed,
-      child: action.child!,
-    );
   }
   return action;
 }
@@ -435,7 +400,8 @@ class CoveModalSheetContent extends StatelessWidget {
               ),
             Flexible(
               child: ListView(
-                controller: scrollController,
+                controller: scrollController ?? (ModalRoute.of(context) is prism.SnapSheetRoute
+                    ? PrimaryScrollController.maybeOf(context) : null),
                 shrinkWrap: true,
                 primary: false,
                 physics: scrollController == null

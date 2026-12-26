@@ -56,6 +56,9 @@ class _CoveConfirmationDialogState extends State<_CoveConfirmationDialog> {
 
   Future<void> _confirm() async {
     if (_submitting) return;
+    if (widget.destructive && CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
+      CoveHaptics.medium();
+    }
     final action = widget.onConfirm;
     if (action == null) {
       Navigator.of(context).pop(true);
@@ -123,37 +126,17 @@ class _CoveConfirmationDialogState extends State<_CoveConfirmationDialog> {
 
   Widget _buildDialog(BuildContext context) {
     if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
-      if (CoveCupertinoLayout.usesAndroidStyle(context)) {
-        return CoveCupertinoAlert(
-          title: Text(widget.title),
-          content: _message(context),
-          actions: [
-            CoveCupertinoAlertAction(
-              onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
-              child: Text(context.l10n.text('取消')),
-            ),
-            CoveCupertinoAlertAction(
-              primary: !widget.destructive,
-              destructive: widget.destructive,
-              onPressed: _submitting ? null : _confirm,
-              child: _confirmContent,
-            ),
-          ],
-        );
-      }
-      return CupertinoAlertDialog(
+      return CoveCupertinoAlert(
         title: Text(widget.title),
         content: _message(context, cupertino: true),
         actions: [
-          CupertinoDialogAction(
-            onPressed: _submitting
-                ? null
-                : () => Navigator.of(context).pop(false),
+          CoveCupertinoAlertAction(
+            onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
             child: Text(context.l10n.text('取消')),
           ),
-          CupertinoDialogAction(
-            isDefaultAction: !widget.destructive,
-            isDestructiveAction: widget.destructive,
+          CoveCupertinoAlertAction(
+            primary: !widget.destructive,
+            destructive: widget.destructive,
             onPressed: _submitting ? null : _confirm,
             child: _confirmContent,
           ),

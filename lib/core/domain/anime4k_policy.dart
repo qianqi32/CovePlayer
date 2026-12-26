@@ -4,6 +4,9 @@ enum Anime4kMode {
   balanced,
   highQuality,
   adaptiveSharpen,
+  artCnn,
+  nvScaler,
+  fsr1,
   modeA,
   modeAHq,
   modeB,
@@ -42,6 +45,9 @@ enum Anime4kShaderAsset {
   upscaleDenoiseCnnX2M,
   upscaleDenoiseCnnX2Vl,
   adaptiveSharpen,
+  artCnn,
+  nvScaler,
+  fsr1,
 }
 
 extension Anime4kShaderAssetMetadata on Anime4kShaderAsset {
@@ -63,10 +69,16 @@ extension Anime4kShaderAssetMetadata on Anime4kShaderAsset {
       'Anime4K_Upscale_Denoise_CNN_x2_M.glsl',
     Anime4kShaderAsset.upscaleDenoiseCnnX2Vl =>
       'Anime4K_Upscale_Denoise_CNN_x2_VL.glsl',
+    Anime4kShaderAsset.artCnn => 'ArtCNN_C4F16.glsl',
+    Anime4kShaderAsset.fsr1 => 'FSR1.glsl',
+    Anime4kShaderAsset.nvScaler => 'NVScaler.glsl',
     Anime4kShaderAsset.adaptiveSharpen => 'adaptive-sharpen.glsl',
   };
 
-  String get sha256 => switch (this) {
+  String? get sha256 => switch (this) {
+    Anime4kShaderAsset.fsr1 =>
+      '84E21F650919CFA5CB8F2300B877423313ECA5540F1E78309795F777EFF09414',
+    Anime4kShaderAsset.artCnn || Anime4kShaderAsset.nvScaler => null,
     Anime4kShaderAsset.clampHighlights =>
       '835229966F494343A29DD0E352CBB0D67F41FBD89BF7930C760DF80B9C8143A3',
     Anime4kShaderAsset.deblurOriginalX2 =>
@@ -95,9 +107,18 @@ extension Anime4kShaderAssetMetadata on Anime4kShaderAsset {
       '827FB3D662AC9A91B4075E9117FE6E1DBC1C06D85959BA719CDB954DFB7FB8E4',
   };
 
-  String get licenseAssetPath => 'assets/shaders/LICENSE';
+  String get licenseAssetPath =>
+      this == Anime4kShaderAsset.fsr1 || sha256 == null
+      ? assetPath
+      : 'assets/shaders/LICENSE';
 
-  String get sourceUrl => this == Anime4kShaderAsset.adaptiveSharpen
+  String get sourceUrl => this == Anime4kShaderAsset.fsr1
+      ? 'https://github.com/ahaoboy/mpv-fsr/blob/ce58095e85e580454ac62449a83e9ad258b89e1e/shaders/fsr.glsl'
+      : this == Anime4kShaderAsset.artCnn
+      ? 'https://github.com/Artoriuz/ArtCNN'
+      : this == Anime4kShaderAsset.nvScaler
+      ? 'https://github.com/NVIDIAGameWorks/NVIDIAImageScaling'
+      : this == Anime4kShaderAsset.adaptiveSharpen
       ? 'https://gist.github.com/igv/8a77e4eb8276753b54bb94c1c50c317e'
       : 'https://github.com/bloc97/Anime4K/tree/master/glsl';
 }
@@ -138,6 +159,9 @@ class Anime4kPolicy {
     Anime4kShaderAsset.upscaleCnnX2Vl,
     Anime4kShaderAsset.upscaleDenoiseCnnX2M,
     Anime4kShaderAsset.upscaleDenoiseCnnX2Vl,
+    Anime4kShaderAsset.artCnn,
+    Anime4kShaderAsset.nvScaler,
+    Anime4kShaderAsset.fsr1,
     Anime4kShaderAsset.adaptiveSharpen,
   };
 
@@ -174,6 +198,23 @@ class Anime4kPolicy {
       );
     }
 
+    final asset = switch (requestedMode) {
+      Anime4kMode.artCnn => Anime4kShaderAsset.artCnn,
+      Anime4kMode.nvScaler => Anime4kShaderAsset.nvScaler,
+      Anime4kMode.fsr1 => Anime4kShaderAsset.fsr1,
+      _ => null,
+    };
+    if (asset != null) {
+      final available = availableAssets.contains(asset);
+      return Anime4kPlan(
+        requestedMode: requestedMode,
+        effectiveMode: available ? requestedMode : Anime4kMode.off,
+        shaderAssets: available ? [asset] : const [],
+        fallbackReason: available
+            ? null
+            : Anime4kFallbackReason.shaderAssetUnavailable,
+      );
+    }
     if (requestedMode == Anime4kMode.adaptiveSharpen) {
       if (availableAssets.contains(Anime4kShaderAsset.adaptiveSharpen)) {
         return const Anime4kPlan(
@@ -260,6 +301,9 @@ class Anime4kPolicy {
       ],
       Anime4kMode.off ||
       Anime4kMode.fast ||
+      Anime4kMode.fsr1 ||
+      Anime4kMode.artCnn ||
+      Anime4kMode.nvScaler ||
       Anime4kMode.adaptiveSharpen => fastChain,
     };
     if (requestedChain.every(availableAssets.contains)) {
@@ -286,6 +330,9 @@ Anime4kMode? anime4kModeFromPersistedValue(String? value) => switch (value) {
   'fast' => Anime4kMode.fast,
   'balanced' => Anime4kMode.balanced,
   'highQuality' => Anime4kMode.highQuality,
+  'artCnn' => Anime4kMode.artCnn,
+  'nvScaler' => Anime4kMode.nvScaler,
+  'fsr1' => Anime4kMode.fsr1,
   'adaptiveSharpen' => Anime4kMode.adaptiveSharpen,
   'modeA' => Anime4kMode.modeA,
   'modeAHq' => Anime4kMode.modeAHq,

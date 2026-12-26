@@ -88,7 +88,7 @@ abstract class AndroidHelper {
           );
         } catch (_) {}
 
-        if ((_mpv_lavc_set_java_vm ?? _av_jni_set_java_vm) == null) {
+        if (_mpv_lavc_set_java_vm == null && _av_jni_set_java_vm == null) {
           throw UnsupportedError(
             'Cannot load mpv_lavc_set_java_vm (libmpv.so) or av_jni_set_java_vm (libavcodec.so).',
           );
@@ -110,11 +110,10 @@ abstract class AndroidHelper {
               // Following patch exposes mpv_lavc_set_java_vm which internally calls av_jni_set_java_vm.
               // https://github.com/media-kit/libmpv-android-video-build/blob/main/buildscripts/patches/mpv/mpv_lavc_set_java_vm.patch
               // https://github.com/media-kit/libmpv-android-audio-build/blob/main/buildscripts/patches/mpv/mpv_lavc_set_java_vm.patch
-              final fn = _mpv_lavc_set_java_vm ?? _av_jni_set_java_vm;
-              if (fn != null) {
-                fn(vm);
-                break;
-              }
+              final bundled = _mpv_lavc_set_java_vm;
+              final result = bundled != null ? bundled(vm) : _av_jni_set_java_vm!(vm, nullptr);
+              if (result < 0) throw StateError('FFmpeg JavaVM registration failed');
+              break;
             }
           }
           sleep(const Duration(milliseconds: 20));
@@ -165,8 +164,8 @@ abstract class AndroidHelper {
       _MediaKitAndroidHelperGetAPILevel;
 }
 
-typedef av_jni_set_java_vmCXX = Int32 Function(Pointer<Void> vm);
-typedef av_jni_set_java_vmDart = int Function(Pointer<Void> vm);
+typedef av_jni_set_java_vmCXX = Int32 Function(Pointer<Void> vm, Pointer<Void> logContext);
+typedef av_jni_set_java_vmDart = int Function(Pointer<Void> vm, Pointer<Void> logContext);
 
 typedef mpv_lavc_set_java_vmCXX = Int32 Function(Pointer<Void> vm);
 typedef mpv_lavc_set_java_vmDart = int Function(Pointer<Void> vm);

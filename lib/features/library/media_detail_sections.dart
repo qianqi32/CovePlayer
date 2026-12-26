@@ -233,7 +233,7 @@ class _SeasonCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CachedNetworkImage(
+                      CovePosterImage(
                         imageUrl: image.uri.toString(),
                         httpHeaders: image.headers,
                         cacheKey: image.cacheKey,
@@ -477,7 +477,7 @@ class _SeasonEpisodeTile extends StatelessWidget {
                     child: SizedBox(
                       width: 128,
                       height: 72,
-                      child: CachedNetworkImage(
+                      child: CovePosterImage(
                         imageUrl: image.uri.toString(),
                         httpHeaders: image.headers,
                         cacheKey: image.cacheKey,
@@ -894,4 +894,144 @@ class _CollectionItemsSection extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DownloadEpisodes extends StatefulWidget {
+  const _DownloadEpisodes({
+    required this.episodes,
+    required this.server,
+    required this.pick,
+  });
+  final List<MediaItem> episodes;
+  final Server server;
+  final Future<_OtherPlaybackSourceSelection?> Function(MediaItem) pick;
+  @override
+  State<_DownloadEpisodes> createState() => _DownloadEpisodesState();
+}
+
+class _DownloadEpisodesState extends State<_DownloadEpisodes> {
+  final selected = <String>{};
+  final versions = <String, _OtherPlaybackSourceSelection>{};
+  String? loading;
+  void _select(bool unseen) {
+    setState(() {
+      selected
+        ..clear()
+        ..addAll(
+          widget.episodes
+              .where((item) => !unseen || !item.isPlayed)
+              .map((e) => e.id),
+        );
+    });
+  }
+
+  Future<void> _pick(MediaItem item) async {
+    setState(() => loading = item.id);
+    try {
+      final result = await widget.pick(item);
+      if (result != null && mounted) {
+        versions[item.id] = result;
+        selected.add(item.id);
+      }
+    } on Object {
+      if (mounted) showCoveFeedback(context, '无法获取下载版本，请重试');
+    } finally {
+      if (mounted) setState(() => loading = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const CoveModalHeader(title: '选择下载分集'),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          cupertino.CupertinoButton(
+            onPressed: () => _select(false),
+            child: const Text('全选本季'),
+          ),
+          cupertino.CupertinoButton(
+            onPressed: () => _select(true),
+            child: const Text('仅选未看'),
+          ),
+          cupertino.CupertinoButton(
+            onPressed: () => setState(selected.clear),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+      Flexible(
+        child: ListView.builder(
+          primary: true,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: widget.episodes.length,
+          itemBuilder: (context, i) {
+            final item = widget.episodes[i];
+            final version = versions[item.id];
+            return CoveCupertinoGroupedRow(
+              first: i == 0,
+              last: i == widget.episodes.length - 1,
+              child: cupertino.CupertinoListTile(
+                leading: selected.contains(item.id)
+                    ? const CoveCupertinoSelectionBadge()
+                    : const Icon(cupertino.CupertinoIcons.circle),
+                title: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    version?.entry.server.displayName ??
+                        widget.server.displayName,
+                    version?.mediaSource?.versionMenuLabel.title ?? '默认版本',
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: loading == item.id
+                    ? const cupertino.CupertinoActivityIndicator()
+                    : cupertino.CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: loading == null ? () => _pick(item) : null,
+                        child: const Text('选版本'),
+                      ),
+                onTap: () => setState(() {
+                  if (!selected.add(item.id)) selected.remove(item.id);
+                }),
+              ),
+            );
+          },
+        ),
+      ),
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: double.infinity,
+            child: cupertino.CupertinoButton.filled(
+              onPressed: selected.isEmpty || loading != null
+                  ? null
+                  : () => Navigator.pop(context, [
+                      for (final item in widget.episodes)
+                        if (selected.contains(item.id))
+                          versions[item.id] ??
+                              _OtherPlaybackSourceSelection(
+                                entry: OtherPlaybackSource(
+                                  server: widget.server,
+                                  item: item,
+                                  mediaSources: const [],
+                                ),
+                              ),
+                    ]),
+              child: Text('下一步（${selected.length} 集）'),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }

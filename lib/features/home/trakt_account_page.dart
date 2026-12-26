@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'service_application_settings.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -128,7 +127,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
       '/oauth/authorize',
       {
       'response_type': 'code',
-      'client_id': widget.trakt.clientId,
+      'client_id': widget.trakt.options.clientId,
       'redirect_uri': widget.trakt.options.redirectUri,
       'state': state,
       'scope': 'public offline_access',
@@ -218,29 +217,6 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
     }
   }
 
-  Widget get _application => ServiceApplicationSettings(
-    name: _name,
-    credentials: widget.trakt.credentials,
-    builtIn: widget.trakt.isDuckLog ? widget.trakt.options.clientId.isNotEmpty : widget.trakt.defaults.hasTraktCredentials,
-    busy: _busy,
-    requiresSecret: !widget.trakt.isDuckLog,
-    redirect: widget.trakt.options.redirectUri,
-    registration: widget.trakt.isDuckLog ? null : 'https://trakt.tv/oauth/applications',
-    change: (id, secret, active) async {
-      if (widget.trakt.connected && (active || widget.trakt.credentials.active)) {
-        final confirmed = await showCoveConfirmationDialog(
-          context,
-          title: '更换 $_name 应用？',
-          message: '更换后需要重新登录，待同步的已看记录会清除，关注的剧集保留。',
-          confirmLabel: '继续',
-          icon: Icons.swap_horiz,
-        );
-        if (!mounted || !confirmed) return;
-      }
-      await _perform(() => widget.trakt.changeApplication(id, secret, active));
-    },
-  );
-
   Future<void> _perform(Future<void> Function() action) async {
     setState(() {
       _busy = true;
@@ -283,7 +259,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
     child: CoveCupertinoPage(
       title: '$_name 同步',
       role: CoveCupertinoPageRole.standard,
-      children: [_application, ..._cupertinoSections()],
+      children: _cupertinoSections(),
     ),
   );
 
@@ -324,7 +300,6 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
     return [
       const CoveCupertinoSectionTitle('同步'),
       CoveCupertinoGroup(
-        dividerInset: CoveCupertinoLayout.usesAndroidStyle(context) ? 14 : 64,
         children: [
           CoveSettingsSwitchTile(
             icon: CupertinoIcons.play_circle,
@@ -370,18 +345,9 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
             ),
         ],
       ),
-      const CoveCupertinoSectionTitle('账户'),
-      CoveCupertinoGroup(
-        children: [
-          CoveSettingsTile(
-            icon: CupertinoIcons.square_arrow_right,
-            title: '$_name 授权',
-            description: '已授权，点按注销后可重新授权',
-            enabled: !_busy,
-            onTap: _disconnect,
-          ),
-        ],
-      ),
+      CoveCupertinoFormSection(title: '账户', children: [
+        CoveCupertinoFormAction('注销 $_name', destructive: true, onPressed: _busy ? null : _disconnect),
+      ]),
       if (_error != null) ..._cupertinoError(),
     ];
   }
@@ -403,7 +369,7 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
     appBar: AppBar(title: Text('$_name 同步')),
     body: ListView(
       padding: const EdgeInsets.only(top: 16, bottom: 32),
-      children: [_application, ..._materialSections()],
+      children: _materialSections(),
     ),
   );
 

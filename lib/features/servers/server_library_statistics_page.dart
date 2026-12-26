@@ -1,68 +1,25 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
-import '../../app/cove_design_system.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../home/server_library_summary_controller.dart';
 import '../library/media_server_repository.dart';
 import 'server.dart';
+import 'server_kind_icon.dart';
 import 'server_icon_cache.dart';
 
 Future<void> showServerLibraryStatisticsDialog(
   BuildContext context,
   Server server,
 ) {
-  if (CoveDesignSystemScope.of(context) != CoveInterfaceStyle.cupertino) {
-    return showCoveAdaptiveSheet<void>(
-      context,
-      builder: (_) => _ServerLibraryStatisticsSheet(server: server),
-    );
-  }
-  return showCupertinoModalPopup<void>(
-    context: context,
-    barrierColor: const Color(0x24000000),
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 640,
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * .72,
-            ),
-            child: _CupertinoStatisticsSurface(
-              child: _ServerLibraryStatisticsSheet(server: server),
-            ),
-          ),
-        ),
-      ),
-    ),
+  return showCoveAdaptiveSheet<void>(
+    context,
+    longList: true,
+    builder: (_) => _ServerLibraryStatisticsSheet(server: server),
   );
-}
-
-class _CupertinoStatisticsSurface extends StatelessWidget {
-  const _CupertinoStatisticsSurface({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(32));
-    // 统一走共享玻璃材质适配器；非 shader 路径为同色磨砂/实底。
-    return CoveCupertinoMaterialSurface(
-      borderRadius: radius,
-      fallbackColor: CoveCupertinoColors.floatingSurface.resolveFrom(context),
-      borderColor: CoveCupertinoColors.floatingBorder.resolveFrom(context),
-      frostedFallback: true,
-      elevated: true,
-      child: ClipRSuperellipse(borderRadius: radius, child: child),
-    );
-  }
 }
 
 class _ServerLibraryStatisticsSheet extends StatefulWidget {
@@ -225,7 +182,7 @@ class _ServerAvatar extends StatelessWidget {
         errorBuilder: (_, _, _) => _fallback(context),
       );
     }
-    return CachedNetworkImage(
+    return CovePosterImage(
       imageUrl: icon,
       httpHeaders: ServerIconCache.headersFor(server, icon),
       cacheKey: ServerIconCache.keyFor(icon),
@@ -240,12 +197,7 @@ class _ServerAvatar extends StatelessWidget {
     color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
     child: Padding(
       padding: const EdgeInsets.all(10),
-      child: Image.asset(
-        server.kind == ServerKind.emby
-            ? 'assets/images/servers/emby.png'
-            : 'assets/images/servers/jellyfin.png',
-        fit: BoxFit.contain,
-      ),
+      child: ServerKindIcon(server.kind),
     ),
   );
 }

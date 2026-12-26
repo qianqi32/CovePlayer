@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_fluent.dart';
@@ -424,14 +424,12 @@ class _WindowsLibraryCoverCardState extends State<_WindowsLibraryCoverCard> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CachedNetworkImage(
+                  CovePosterImage(
                     imageUrl: image.uri.toString(),
                     httpHeaders: image.headers,
                     cacheKey: image.cacheKey,
                     cacheManager: CoveImageCacheManager.instance,
                     fit: BoxFit.cover,
-                    fadeInDuration: const Duration(milliseconds: 220),
-                    fadeInCurve: Curves.easeOut,
                     placeholder: (_, _) => ColoredBox(
                       color: CoveWindowsFluentTokens.contentSurfaceSecondary(
                         brightness,

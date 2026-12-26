@@ -60,6 +60,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -156,10 +157,12 @@ internal class Media3Player : EventChannel.StreamHandler {
     private val failedSubtitleUris = mutableSetOf<Uri>()
     private var pendingSidecarSelection: String? = null
     private var pendingSubtitleRestoreId: String? = null
+    private var pendingSubtitleWarning: String? = null
     private var subtitleRestoreGeneration = 0L
     private var playbackMediaItem: MediaItem? = null
     private var playbackSourceBuilder: ((MediaItem) -> MediaSource)? = null
     private var libass: Media3Libass? = null
+    private val normalization = AudioNormalizationEffect { _, tag, message -> Log.i(tag, message) }
     private var embeddedSubtitleOffsetSource: SubtitleOffsetMediaSource? = null
     private var sidecarSubtitleOffsetSources: List<SubtitleOffsetMediaSource> = emptyList()
     private var manualSubtitleOffsetUs = 0L
@@ -624,6 +627,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         videoDecoderPreference: String,
         audioDecoderPreference: String,
         mediaSessionEnabled: Boolean,
+        normalizeMovies: Boolean,
+        boostDialogue: Boolean,
         exoLibassEnabled: Boolean,
         streamingCacheSizeBytes: Long,
         clearCacheAfterPlayback: Boolean,
@@ -690,6 +695,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         failedSubtitleUris.clear()
         pendingSidecarSelection = null
         pendingSubtitleRestoreId = null
+        pendingSubtitleWarning = null
         subtitleConfigurations = subtitles.mapIndexed { index, subtitle ->
             MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subtitle.url))
                 .setId("sidecar-$index")
@@ -793,17 +799,17 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val mediaSourceFactory = if (ass != null) {
-            DefaultMediaSourceFactory(subtitleDataSourceFactory, ass.extractorsFactory())
-        } else {
-            DefaultMediaSourceFactory(subtitleDataSourceFactory)
-        }.setSubtitleParserFactory(subtitleParserFactory)
+        val extractors = playbackExtractors(context, subtitleParserFactory, ass)
+        val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
+            .setSubtitleParserFactory(subtitleParserFactory)
         val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
         val defaultRenderers = renderersFactory(
             context,
             videoDecoderPreference,
             audioDecoderPreference,
             excludedDecoders,
+            boostDialogue && !isMusic,
+            normalizeMovies && !isMusic,
         )
         val mismatch = when {
             candidate == null -> null
@@ -813,7 +819,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             else -> candidate.mismatch(sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
         }
         val preparedSource = if (mismatch == null) {
-            candidate?.take(subtitleDataSourceFactory, subtitleParserFactory, ass)
+            candidate?.take(subtitleDataSourceFactory, extractors)
         } else null
         if (preparedSource == null) candidate?.release() else playingSource = candidate
         val takeover = when {
@@ -854,19 +860,28 @@ internal class Media3Player : EventChannel.StreamHandler {
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setMaxAudioChannelCount(
-                if (audioOutputMode == "stereo" ||
+                if ((audioOutputMode == "stereo" && !boostDialogue) ||
                     (isMusic && (musicChannelMode != "stereo" || musicBalance != 0))) 2
                 else Int.MAX_VALUE,
             )
             .build()
         setSpeed(desiredSpeed.toDouble())
         setSeekMode(desiredSeekMode)
+        val normalize = normalizeMovies && !isMusic
+        if (normalize) normalization.attach(player.audioSessionId, 2)
         player.addListener(object : Player.Listener {
+            private var renderedVideo = false
+            private var runtimeRetryUsed = false
+            private var rejectedProfile5 = false
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                if (isCurrentSession(player, session)) applyMusicSoundPreferences()
+                if (!isCurrentSession(player, session)) return
+                applyMusicSoundPreferences()
+                if (normalize) normalization.attach(audioSessionId, if (boostDialogue) 2 else player.audioFormat?.channelCount)
             }
             override fun onRenderedFirstFrame() {
                 if (!isCurrentSession(player, session)) return
+                renderedVideo = true
                 Log.i(TAG, "first_frame session=${session.id} positionMs=${player.currentPosition}")
                 emit(
                     player,
@@ -890,6 +905,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 emitState(player, session, playbackState)
                 if (playbackState == Player.STATE_READY) {
                     retryAttempts = 0
+                    finishSubtitleRecovery(player, session)
                     emitPlaybackInfo(player, session)
                     emitTracks(player, session, player.currentTracks)
                 }
@@ -902,7 +918,29 @@ internal class Media3Player : EventChannel.StreamHandler {
 
             override fun onTracksChanged(tracks: Tracks) {
                 if (!isCurrentSession(player, session)) return
+                val profile5 = tracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { index ->
+                        group.isTrackSelected(index) && group.getTrackFormat(index).codecs
+                            ?.lowercase(Locale.ROOT)?.let { it.startsWith("dvhe.05") || it.startsWith("dvh1.05") } == true
+                    }
+                }
+                if (profile5 && !rejectedProfile5 && !DoviBridge.canPlayDolbyVisionP5() && !offlineOnly) {
+                    rejectedProfile5 = true
+                    player.pause()
+                    emit(player, session, mapOf("type" to "error", "category" to "decoder", "stage" to "decoder",
+                        "message" to "当前设备无法原生解码 Dolby Vision P5，请使用 MPV 软件重映射"))
+                    return
+                }
                 ass?.updateTracks(tracks)
+                for (group in tracks.groups) {
+                    if (group.type != C.TRACK_TYPE_TEXT || !group.isSelected) continue
+                    for (index in 0 until group.length) {
+                        if (!group.isTrackSelected(index)) continue
+                        val format = group.getTrackFormat(index)
+                        val sidecar = format.id?.substringAfter(':')?.startsWith("sidecar-") == true
+                        Log.i(TAG, "subtitle_selected sidecar=$sidecar mime=${format.sampleMimeType} method=${reportContext?.playMethod}")
+                    }
+                }
                 applyPendingSubtitleRestore(player, tracks)
                 pendingSidecarSelection?.let { id ->
                     val group = tracks.groups.firstOrNull { group ->
@@ -945,7 +983,19 @@ internal class Media3Player : EventChannel.StreamHandler {
                 if (playbackError.category == "subtitle" &&
                     recoverFromSubtitleFailure(player, session, error)
                 ) return
-                if (playbackError.stage == "decoder" &&
+                val videoFailure = error is ExoPlaybackException &&
+                    error.type == ExoPlaybackException.TYPE_RENDERER &&
+                    MimeTypes.isVideo(error.rendererFormat?.sampleMimeType) &&
+                    (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
+                if (videoFailure && renderedVideo && !runtimeRetryUsed) {
+                    runtimeRetryUsed = true
+                    emit(player, session, mapOf("type" to "retrying", "attempt" to 1,
+                        "category" to "decoder", "stage" to "decoder", "delayMs" to RETRY_DELAY_MS))
+                    scheduleRetry(player, session)
+                    return
+                }
+                if (!videoFailure && playbackError.stage == "decoder" &&
                     recoverFromDecoderFailure(context, player, session, error, excludedDecoders)
                 ) return
                 if (playbackError.retryable && retryAttempts < MAX_NETWORK_RETRIES) {
@@ -1131,6 +1181,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 initializationDurationMs: Long,
             ) {
                 if (!isCurrentSession(player, session)) return
+                if (normalize) normalization.attach(player.audioSessionId, if (boostDialogue) 2 else player.audioFormat?.channelCount)
                 audioDecoderName = decoderName
                 emitPlaybackSnapshot(player, session)
             }
@@ -1329,8 +1380,18 @@ internal class Media3Player : EventChannel.StreamHandler {
         videoDecoderPreference: String,
         audioDecoderPreference: String,
         excludedDecoders: Set<String>,
+        boostDialogue: Boolean,
+        normalizeMovies: Boolean,
     ): DefaultRenderersFactory {
+        // 部分 Pixel / Tensor 的系统 E-AC3 解码器会无声，保留显式硬解选择。
+        val tensor = Build.VERSION.SDK_INT >= 31 && (Build.SOC_MODEL.startsWith("Tensor", true) ||
+            Build.SOC_MODEL.startsWith("GS", true))
+        val pixel = Build.MANUFACTURER.equals("Google", true) && Build.MODEL.contains("Pixel", true)
         val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            if ((pixel || tensor) && audioDecoderPreference == "automatic" && !requiresSecureDecoder &&
+                (mimeType == MimeTypes.AUDIO_E_AC3 || mimeType == MimeTypes.AUDIO_E_AC3_JOC) &&
+                androidx.media3.decoder.ffmpeg.FfmpegLibrary.supportsFormat(mimeType)
+            ) return@MediaCodecSelector emptyList()
             val candidates = MediaCodecSelector.DEFAULT.getDecoderInfos(
                 mimeType,
                 requiresSecureDecoder,
@@ -1348,10 +1409,12 @@ internal class Media3Player : EventChannel.StreamHandler {
                 else -> candidates
             }
         }
-        return Media3FfmpegRenderersFactory(context, audioDecoderPreference)
+        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies)
             .setMediaCodecSelector(selector)
             .setEnableDecoderFallback(true)
     }
+
+    @Volatile var mobileLimitBytes = 0
 
     private fun loadControlFor(
         preset: String,
@@ -1359,7 +1422,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         hlsPrefetch: Boolean,
         bufferTimeLimitSeconds: Int,
         bufferByteLimit: Int,
-    ): DefaultLoadControl {
+    ): LoadControl {
         val (minBufferMs, maxBufferMs, bufferForPlaybackMs, bufferForPlaybackAfterRebufferMs) = when (preset) {
             "dataSaver" -> intArrayOf(5_000, 15_000, 750, 1_500)
             "lessStalls" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
@@ -1371,7 +1434,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             maxOf(minBufferMs, requestedStartupMs, if (hlsPrefetch) 30_000 else 0),
             explicitMaximumMs,
         )
-        return DefaultLoadControl.Builder()
+        val control = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 boundedMinimumMs,
                 explicitMaximumMs,
@@ -1382,6 +1445,20 @@ internal class Media3Player : EventChannel.StreamHandler {
             .setPrioritizeTimeOverSizeThresholdsForStreaming(hlsPrefetch)
             .setBackBuffer(minOf(explicitMaximumMs, MAX_BACK_BUFFER_MS), true)
             .build()
+        return object : LoadControl by control {
+            private fun reachedLimit(params: LoadControl.Parameters): Boolean {
+                val limit = mobileLimitBytes
+                if (limit <= 0) return false
+                // 保留少量前向缓冲，避免已播回退缓存占满上限后无法恢复。
+                return params.bufferedDurationUs >= 10_000_000L ||
+                    (params.bufferedDurationUs >= 2_000_000L && control.getAllocator(params.playerId).totalBytesAllocated >= limit)
+            }
+            override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean =
+                !reachedLimit(parameters) && control.shouldContinueLoading(parameters)
+
+            override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
+                reachedLimit(parameters) || control.shouldStartPlayback(parameters)
+        }
     }
 
     fun play() {
@@ -1825,6 +1902,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         if (trackType == C.TRACK_TYPE_TEXT) {
             pendingSidecarSelection = null
             pendingSubtitleRestoreId = null
+            pendingSubtitleWarning = null
         }
         initialTrackSelections += trackType
         player.trackSelectionParameters = builder.build()
@@ -1954,6 +2032,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         appContext?.let { PlaybackService.stop(it, player) }
         libass?.detach()
         playerView?.player = null
+        normalization.release()
         player?.release()
         playingSource?.release()
         playingSource = null
@@ -2127,6 +2206,8 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoColorSpace" to colorSpaceLabel(videoFormat),
                 "videoColorRange" to colorRangeLabel(videoFormat),
                 "videoColorTransfer" to colorTransferLabel(videoFormat),
+                "assCorrectionUs" to libass?.correctionUs,
+                "normalization" to normalization.describe,
                 "videoFrameRate" to videoFormat?.frameRate?.takeIf { it > 0f }?.toDouble(),
                 "videoDecoder" to videoDecoderName,
                 "audioDecoder" to audioDecoderName,
@@ -2396,6 +2477,35 @@ internal class Media3Player : EventChannel.StreamHandler {
         return true
     }
 
+    // 合并源可能在首次返回轨道之前失败，等重建后的轨道可用再决定是否提示。
+    private fun finishSubtitleRecovery(player: ExoPlayer, session: PlayerSession) {
+        val warning = pendingSubtitleWarning ?: return
+        pendingSubtitleWarning = null
+        val parameters = player.trackSelectionParameters
+        if (C.TRACK_TYPE_TEXT in parameters.disabledTrackTypes) return
+        val groups = player.currentTracks.groups.filter { group ->
+            group.type == C.TRACK_TYPE_TEXT &&
+                parameters.overrides[group.mediaTrackGroup]?.trackIndices?.isEmpty() != true
+        }
+        // 重建后仍有有效选择时，保留正在显示的字幕。
+        if (groups.any { it.isSelected && it.isSupported }) return
+        for (group in groups) {
+            for (index in 0 until group.length) {
+                if (!group.isTrackSupported(index) ||
+                    group.getTrackFormat(index).id?.substringAfter(':')?.startsWith("sidecar-") == true
+                ) continue
+                initialTrackSelections += C.TRACK_TYPE_TEXT
+                player.trackSelectionParameters = parameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .addOverride(TrackSelectionOverride(group.mediaTrackGroup, index))
+                    .build()
+                Log.i(TAG, "subtitle_recovery embedded session=${session.id}")
+                return
+            }
+        }
+        emit(player, session, mapOf("type" to "subtitleError", "message" to warning))
+    }
+
     private fun recoverFromSubtitleFailure(
         player: ExoPlayer,
         session: PlayerSession,
@@ -2410,6 +2520,12 @@ internal class Media3Player : EventChannel.StreamHandler {
             }
             cause = cause.cause
         }
+        val rendererId = (error as? ExoPlaybackException)?.rendererFormat?.id?.substringAfter(':')
+        if (failedUri == null && rendererId != null) {
+            failedUri = subtitleConfigurations.firstOrNull { it.id == rendererId }?.uri
+        }
+        Log.w(TAG, "subtitle_recovery sidecar=${failedUri != null} " +
+            "httpStatus=${findHttpResponseCode(error)} causes=${causeTypes(error)}")
         val position = player.currentPosition
         val playWhenReady = player.playWhenReady
         if (failedUri != null) {
@@ -2440,22 +2556,18 @@ internal class Media3Player : EventChannel.StreamHandler {
                 .addOverride(TrackSelectionOverride(group.mediaTrackGroup, emptyList()))
                 .build()
         }
-        player.prepare()
-        if (position > 0) player.seekTo(position)
-        player.playWhenReady = playWhenReady
         val message = if (isOversizedAssFailure(error)) {
             "当前 ASS 字幕超过 EXO 的解析上限，已停用该字幕；可选择其他字幕或切换至 MPV。"
         } else {
             "EXO 字幕加载失败，已停用出错字幕；可重新选择或加载字幕。"
         }
-        emit(
-            player,
-            session,
-            mapOf(
-                "type" to "subtitleError",
-                "message" to message,
-            ),
-        )
+        if (failedUri != null) pendingSubtitleWarning = message
+        player.prepare()
+        if (position > 0) player.seekTo(position)
+        player.playWhenReady = playWhenReady
+        if (failedUri == null) {
+            emit(player, session, mapOf("type" to "subtitleError", "message" to message))
+        }
         return true
     }
 

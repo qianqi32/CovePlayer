@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_interactive.dart';
@@ -13,6 +13,7 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../ui/cove_cupertino_switch.dart';
 import 'emby_domain_routes_repository.dart';
 import 'server.dart';
+import 'server_kind_icon.dart';
 import 'server_icon_cache.dart';
 import 'session_controller.dart';
 
@@ -561,19 +562,11 @@ class _ServerRoutesPageState extends State<ServerRoutesPage> {
                               style: CoveCupertinoTypography.body(context),
                             ),
                           ),
-                          if (CoveCupertinoLayout.usesAndroidStyle(context))
-                            CoveCupertinoSwitch(
-                              value: true,
-                              onChanged: null,
-                              label: context.l10n.text('自动故障转移'),
-                            )
-                          else
-                            CupertinoSwitch(
-                              value: true,
-                              activeTrackColor:
-                                  CoveCupertinoColors.controlAccent(context),
-                              onChanged: null,
-                            ),
+                          CoveCupertinoSwitch(
+                            value: true,
+                            onChanged: null,
+                            label: context.l10n.text('自动故障转移'),
+                          ),
                         ],
                       ),
                     ),
@@ -974,12 +967,7 @@ class _CupertinoServerAvatar extends StatelessWidget {
     final icon = server.icon?.trim();
     final fallback = Padding(
       padding: EdgeInsets.all(size * .18),
-      child: Image.asset(
-        server.kind == ServerKind.emby
-            ? 'assets/images/servers/emby.png'
-            : 'assets/images/servers/jellyfin.png',
-        fit: BoxFit.contain,
-      ),
+      child: ServerKindIcon(server.kind, size: size * .64),
     );
     return ClipOval(
       child: ColoredBox(
@@ -994,7 +982,7 @@ class _CupertinoServerAvatar extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => fallback,
                 )
-              : CachedNetworkImage(
+              : CovePosterImage(
                   imageUrl: icon,
                   httpHeaders: ServerIconCache.headersFor(server, icon),
                   cacheKey: ServerIconCache.keyFor(icon),
@@ -1383,21 +1371,11 @@ class _ManualRouteDialogState extends State<_ManualRouteDialog> {
                                     ),
                                   ),
                                 ),
-                                if (CoveCupertinoLayout.usesAndroidStyle(context))
-                                  CoveCupertinoSwitch(
-                                    value: _scheme == 'https',
-                                    onChanged: changeScheme,
-                                    label: context.l10n.text('使用 HTTPS'),
-                                  )
-                                else
-                                  CupertinoSwitch(
-                                    value: _scheme == 'https',
-                                    activeTrackColor:
-                                        CoveCupertinoColors.controlAccent(
-                                          context,
-                                        ),
-                                    onChanged: changeScheme,
-                                  ),
+                                CoveCupertinoSwitch(
+                                  value: _scheme == 'https',
+                                  onChanged: changeScheme,
+                                  label: context.l10n.text('使用 HTTPS'),
+                                ),
                               ],
                             ),
                           ),

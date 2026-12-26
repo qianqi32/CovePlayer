@@ -1,8 +1,8 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
@@ -12,6 +12,7 @@ import '../../ui/shape.dart';
 import '../../ui/typography.dart';
 import '../library/media_item.dart';
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/server_icon_cache.dart';
 import 'cupertino_home_components.dart';
 
@@ -245,9 +246,9 @@ class CoveCupertinoSearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final androidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-        borderRadius: BorderRadius.circular(21),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(1000)),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -652,7 +653,7 @@ class CoveCupertinoServerIcon extends StatelessWidget {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => fallback,
           )
-        : CachedNetworkImage(
+        : CovePosterImage(
             imageUrl: icon,
             httpHeaders: ServerIconCache.headersFor(server, icon),
             cacheKey: ServerIconCache.keyFor(icon),
@@ -672,14 +673,7 @@ class CoveCupertinoServerIcon extends StatelessWidget {
     );
   }
 
-  Widget _fallback() => Image.asset(
-    server.kind == ServerKind.emby
-        ? 'assets/images/servers/emby.png'
-        : 'assets/images/servers/jellyfin.png',
-    width: size,
-    height: size,
-    fit: BoxFit.cover,
-  );
+  Widget _fallback() => ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
 }
 
 class CoveCupertinoSearchMediaCard extends StatelessWidget {
@@ -707,61 +701,63 @@ class CoveCupertinoSearchMediaCard extends StatelessWidget {
     final metadata = _metadata(item);
     return SizedBox(
       width: cardWidth,
-      child: CupertinoButton(
-        minimumSize: Size.zero,
-        padding: EdgeInsets.zero,
-        alignment: Alignment.topLeft,
-        pressedOpacity: .72,
-        onPressed: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: CoveCupertinoTokens.posterAspectRatio,
-              child: ClipRSuperellipse(
-                borderRadius: BorderRadius.circular(
-                  CoveCupertinoTokens.posterRadius,
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CoveCupertinoMediaImage(server: server, item: item),
-                    if (item.hasResume && progress > 0)
-                      Align(
-                        alignment: Alignment.bottomLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: progress,
-                          alignment: Alignment.centerLeft,
-                          child: ColoredBox(
-                            color: CoveCupertinoColors.selectionAccent(context),
-                            child: const SizedBox(height: 3),
+      child: CovePressable(
+        child: CupertinoButton(
+          minimumSize: Size.zero,
+          padding: EdgeInsets.zero,
+          alignment: Alignment.topLeft,
+          pressedOpacity: .88,
+          onPressed: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: CoveCupertinoTokens.posterAspectRatio,
+                child: ClipRSuperellipse(
+                  borderRadius: BorderRadius.circular(
+                    CoveCupertinoTokens.posterRadius,
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CoveCupertinoMediaImage(server: server, item: item),
+                      if (item.hasResume && progress > 0)
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: progress,
+                            alignment: Alignment.centerLeft,
+                            child: ColoredBox(
+                              color: CoveCupertinoColors.selectionAccent(context),
+                              child: const SizedBox(height: 3),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              item.title,
-              maxLines: maxTitleLines,
-              overflow: TextOverflow.ellipsis,
-              style: CoveTextStyle.subheadline.of(context, emphasized: true)
-                  .copyWith(color: CoveCupertinoColors.primaryText(context)),
-            ),
-            if (metadata.isNotEmpty) ...[
-              const SizedBox(height: 3),
+              const SizedBox(height: 7),
               Text(
-                metadata,
-                maxLines: 1,
+                item.title,
+                maxLines: maxTitleLines,
                 overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.caption1.of(context).copyWith(
-                  color: CoveCupertinoColors.secondaryText(context),
-                ),
+                style: CoveTextStyle.subheadline.of(context, emphasized: true)
+                    .copyWith(color: CoveCupertinoColors.primaryText(context)),
               ),
+              if (metadata.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  metadata,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveTextStyle.caption1.of(context).copyWith(
+                    color: CoveCupertinoColors.secondaryText(context),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -835,77 +831,79 @@ class CoveCupertinoSearchMediaRow extends StatelessWidget {
       final imageWidth = (constraints.maxWidth * .36)
           .clamp(72.0, thumbnailWidth)
           .toDouble();
-      return CupertinoButton(
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        pressedOpacity: .72,
-        onPressed: onTap,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: imageWidth,
-              child: AspectRatio(
-                aspectRatio: CoveCupertinoTokens.landscapeAspectRatio,
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(
-                    CoveCupertinoTokens.thumbnailRadius,
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      image,
-                      if (progress != null && progress! > 0)
-                        Align(
-                          alignment: Alignment.bottomLeft,
-                          child: FractionallySizedBox(
-                            widthFactor: progress!.clamp(0.0, 1.0).toDouble(),
-                            child: ColoredBox(
-                              color: CoveCupertinoColors.selectionAccent(context),
-                              child: const SizedBox(height: 3),
+      return CovePressable(scale: .985,
+        child: CupertinoButton(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          pressedOpacity: .88,
+          onPressed: onTap,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: imageWidth,
+                child: AspectRatio(
+                  aspectRatio: CoveCupertinoTokens.landscapeAspectRatio,
+                  child: ClipRSuperellipse(
+                    borderRadius: BorderRadius.circular(
+                      CoveCupertinoTokens.thumbnailRadius,
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        image,
+                        if (progress != null && progress! > 0)
+                          Align(
+                            alignment: Alignment.bottomLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: progress!.clamp(0.0, 1.0).toDouble(),
+                              child: ColoredBox(
+                                color: CoveCupertinoColors.selectionAccent(context),
+                                child: const SizedBox(height: 3),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: contentGap),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(
-                          color: CoveCupertinoColors.primaryText(context),
-                        ),
-                  ),
-                  if (metadata.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+              const SizedBox(width: contentGap),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      metadata,
+                      title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: CoveTextStyle.caption1.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                      style: CoveTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(
+                            color: CoveCupertinoColors.primaryText(context),
+                          ),
                     ),
+                    if (metadata.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metadata,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: CoveTextStyle.caption1.of(context).copyWith(
+                          color: CoveCupertinoColors.secondaryText(context),
+                        ),
+                      ),
+                    ],
+                    if (rating != null) ...[
+                      const SizedBox(height: 6),
+                      CoveCupertinoSearchRatingBadge(rating: rating!),
+                    ],
                   ],
-                  if (rating != null) ...[
-                    const SizedBox(height: 6),
-                    CoveCupertinoSearchRatingBadge(rating: rating!),
-                  ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
@@ -1111,7 +1109,10 @@ class CoveCupertinoSearchScopeSelector extends StatelessWidget {
                     ? CupertinoColors.tertiarySystemFill.resolveFrom(context)
                     : const Color(0x00000000),
                 borderRadius: BorderRadius.circular(16),
-                onPressed: () => onChanged(scope.key),
+                onPressed: () {
+                  if (scope.key != selected) CoveHaptics.selection();
+                  onChanged(scope.key);
+                },
                 child: Text(
                   scope.value,
                   style: CoveTextStyle.footnote.of(context).copyWith(
@@ -1180,9 +1181,9 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
       child: AnimatedContainer(
         duration: CoveCupertinoTokens.immediateDuration,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: selected ? accent.withValues(alpha: .14) : surface,
-          borderRadius: BorderRadius.circular(16),
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import '../../app/cove_motion.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_feedback.dart';
@@ -94,7 +94,7 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
     final favorite = widget.favorite ?? _favorite ?? item.isFavorite;
     final played = widget.played ?? _played ?? item.isPlayed;
     final strings = context.l10n;
-    HapticFeedback.selectionClick();
+    CoveHaptics.medium();
     final action = await showCoveCupertinoAnchoredMenu<_MediaAction>(
       context,
       anchorContext: context,
@@ -111,7 +111,7 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
           icon: CupertinoIcons.info_circle,
           label: strings.text('查看详情'),
         ),
-        CoveCupertinoAnchoredMenuItem(
+        if (server.kind.hasFavorites) CoveCupertinoAnchoredMenuItem(
           value: _MediaAction.favorite,
           separatorBefore: true,
           icon: favorite ? CupertinoIcons.heart_slash : CupertinoIcons.heart,
@@ -157,6 +157,7 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
       widget.onPlayed!(!played);
       return;
     }
+    CoveHaptics.light();
     _busy = true;
     final repository = MediaServerRepository();
     final refresh = widget.onChanged;

@@ -23,6 +23,8 @@ import 'cupertino_home_component_preview.dart';
 import 'cupertino_home_content_controller.dart';
 import 'cupertino_home_page_management.dart';
 import 'cupertino_public_detail.dart';
+import 'cupertino_public_home.dart';
+import 'cupertino_home_components.dart';
 import 'cupertino_search_page.dart';
 
 class CupertinoCustomHomePage extends StatefulWidget {
@@ -51,7 +53,7 @@ class CupertinoCustomHomePage extends StatefulWidget {
   final Widget? sourceFooter;
   final ScrollController scrollController;
   final Widget sourceControl;
-  final void Function(Server server, MediaItem item) onOpen;
+  final void Function(Server server, MediaItem item, {Rect? origin}) onOpen;
   final Future<void> Function(Server server, MediaItem item) onResume;
   final void Function(Server server, MediaItem library) onOpenLibrary;
 
@@ -280,7 +282,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
         return true;
       }
       final snapshot = _content.snapshots[component.id];
-      return snapshot?.mediaItems.isNotEmpty == true || snapshot?.error != null;
+      return snapshot?.hasData == true || snapshot?.error != null;
     });
     return [
       if (visible.isEmpty)
@@ -296,7 +298,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
             topPadding: index == 0 ? firstTopPadding : 16,
           ),
         ),
-      if (widget.sourcePage && widget.sourceFooter != null) ...[
+      if (widget.sourceFooter != null) ...[
         const SizedBox(height: 48),
         widget.sourceFooter!,
       ],
@@ -772,6 +774,8 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     final sourceLibrary = _sourceLibraryFor(component);
     final title = component.title?.trim().isNotEmpty == true
         ? component.title!
+        : component.view.isCategory ? '媒体分类'
+        : component.view == CupertinoHomeComponentView.resumeAggregate ? '继续观看聚合'
         : widget.sourcePage &&
               component.dataSource.provider ==
                   CupertinoHomeDataProvider.server &&
@@ -898,15 +902,76 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     component: component,
     snapshot: snapshot,
     preferences: widget.preferences,
-    onOpen: component.dataSource.serverSource == CupertinoHomeComponentSource.resume
+    onOpen: widget.onOpen,
+    onResume: component.dataSource.serverSource == CupertinoHomeComponentSource.resume
         ? (server, item) async {
             await widget.onResume(server, item);
             if (mounted) await _content.load(component.id, snapshot.source);
           }
-        : widget.onOpen,
+        : null,
     onOpenLibrary: widget.onOpenLibrary,
     onOpenTmdb: _openTmdb,
+    onCategory: _openCategory,
   );
+
+  void _openCategory(HomeCategoryContent entry) {
+    if (entry.server != null) {
+      widget.onOpenLibrary(entry.server!, entry.library!);
+      return;
+    }
+    Navigator.of(context).push(
+      coveCupertinoPageRoute<void>(
+        context,
+        builder: (context) => CoveCupertinoPage(
+          title: entry.category.title,
+          role: CoveCupertinoPageRole.standard,
+          children: [
+            if (entry.publicItems.isEmpty)
+              const AppleHomeStatus(message: '当前分类没有内容')
+            else
+              GridView.builder(
+                primary: false,
+                shrinkWrap: true,
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 168,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: .57,
+                ),
+                itemCount: entry.publicItems.length,
+                itemBuilder: (context, index) {
+                  final item = entry.publicItems[index];
+                  return GestureDetector(
+                    onTap: () => _openTmdb(item),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ClipRSuperellipse(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox.expand(
+                              child: CupertinoPublicImage(
+                                item: item,
+                                preferences: widget.preferences,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   String _loadFailureMessage(Object error, {required String fallback}) =>
       switch (error) {
@@ -926,7 +991,11 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     CupertinoHomeComponentConfiguration component,
   ) {
     final height = switch (component.view) {
+      CupertinoHomeComponentView.categoryPoster ||
+      CupertinoHomeComponentView.categoryStack ||
       CupertinoHomeComponentView.poster => 156.0,
+      CupertinoHomeComponentView.categoryLandscape ||
+      CupertinoHomeComponentView.resumeAggregate => 112.0,
       CupertinoHomeComponentView.hero => 168.0,
       CupertinoHomeComponentView.sideInfo => 154.0,
       CupertinoHomeComponentView.topInfo => 292.0,

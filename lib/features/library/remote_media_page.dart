@@ -1278,9 +1278,7 @@ class _CupertinoRemoteConnectionPageState
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: null,
       style: CoveCupertinoTypography.settingsTitle(context),
-      placeholderStyle: CoveCupertinoTypography.settingsTitle(context).copyWith(
-        color: CupertinoColors.placeholderText.resolveFrom(context),
-      ),
+      placeholderStyle: CoveCupertinoInsetFieldRow.placeholderStyle(context),
       suffix: suffix,
     ),
   );
@@ -1289,7 +1287,7 @@ class _CupertinoRemoteConnectionPageState
     padding: const EdgeInsets.only(left: 16),
     child: Container(
       height: .5,
-      color: CupertinoColors.separator.resolveFrom(context),
+      color: CoveCupertinoColors.hairline(context),
     ),
   );
 

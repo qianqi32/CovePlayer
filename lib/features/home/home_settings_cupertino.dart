@@ -2,12 +2,12 @@ part of 'home_page.dart';
 
 extension _CupertinoSettings on _SettingsTabState {
   bool _splitSettings(BuildContext context) =>
-      CoveCupertinoLayout.isAndroidPad(context) &&
+      preferences.visualStyle == AppVisualStyle.cupertino &&
       CoveCupertinoLayout.isTabletLandscape(context);
 
   Widget _buildCupertinoSettings(BuildContext context) {
     final master = _settingsList(context);
-    if (!CoveCupertinoLayout.isAndroidPad(context)) return master;
+    if (!CoveCupertinoLayout.isTablet(context)) return master;
     final background = CoveCupertinoColors.background(context);
     if (!_splitSettings(context)) {
       return ColoredBox(
@@ -23,7 +23,8 @@ extension _CupertinoSettings on _SettingsTabState {
     final width = MediaQuery.sizeOf(context).width;
     final sidebar = (width * .28).clamp(320.0, 340.0);
     final detail =
-        _padDetail ?? (_) => CupertinoAppearanceSheet(preferences: preferences);
+        _padDetail ??
+        (_) => CupertinoVisualSettingsPage(preferences: preferences);
     return CoveSettingsSplitSurface(
       child: ColoredBox(
         color: background,
@@ -33,7 +34,7 @@ extension _CupertinoSettings on _SettingsTabState {
             VerticalDivider(
               width: 1,
               thickness: 1,
-              color: CupertinoColors.separator.resolveFrom(context),
+              color: CoveCupertinoColors.hairline(context),
             ),
             Expanded(
               child: Padding(
@@ -76,10 +77,15 @@ extension _CupertinoSettings on _SettingsTabState {
 
   Widget _settingsList(BuildContext context) {
     final split = _splitSettings(context);
+    final cupertino = preferences.visualStyle == AppVisualStyle.cupertino;
+    Widget section({required String title, required List<Widget> children}) =>
+        cupertino
+        ? AppleSettingsSection(title: title, children: children)
+        : CoveSettingsSection(title: title, children: children);
     Widget destination(
       String title,
       IconData icon,
-      Color color,
+      Color iconColor,
       VoidCallback onTap, {
       String? subtitle,
       bool showValueOnAndroid = false,
@@ -95,23 +101,33 @@ extension _CupertinoSettings on _SettingsTabState {
         }
       }
 
+      if (!cupertino) {
+        return CoveSettingsTile(
+          title: context.l10n.text(title),
+          icon: icon,
+          value: subtitle,
+          onTap: open,
+        );
+      }
       final row = _CupertinoRootSettingsRow(
         title: context.l10n.text(title),
         value: subtitle,
         showValueOnAndroid: showValueOnAndroid,
         inSidebar: split && sidebarItem,
         icon: icon,
-        iconColor: CupertinoDynamicColor.resolve(color, context),
+        iconColor: iconColor,
         onTap: open,
         onDirectSelection: onDirectSelection,
       );
       if (!split || !sidebarItem) return row;
       return DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: title == _padSection
               ? Theme.of(context).colorScheme.primary.withValues(alpha: .12)
               : null,
-          borderRadius: BorderRadius.circular(14),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         child: row,
       );
@@ -146,9 +162,9 @@ extension _CupertinoSettings on _SettingsTabState {
     });
 
     final query = _cupertinoSearch.text.trim().toLowerCase();
-    final search = CupertinoSearchTextField(
+    final search = prism.SearchField(
       controller: _cupertinoSearch,
-      placeholder: context.l10n.text('搜索设置'),
+      hintText: context.l10n.text('搜索设置'),
     );
     if (query.isNotEmpty) {
       final matches = _matchingSettings(context, query);
@@ -171,263 +187,239 @@ extension _CupertinoSettings on _SettingsTabState {
         ],
       );
     }
-    return CoveCupertinoPage(
-      title: '设置',
-      children: [
-        search,
-        const SizedBox(height: 16),
-        AppleSettingsSection(
-          title: context.l10n.text('常规设置'),
-          children: [
-            destination(
-              '主题',
-              CupertinoIcons.paintbrush_fill,
-              CupertinoColors.systemPurple,
-              () => _openDestination(context, _SettingsDestination.appearance),
-              padBuilder: (_) =>
-                  CupertinoAppearanceSheet(preferences: preferences),
-              subtitle: themeSummary(),
-              showValueOnAndroid: true,
+    final groups = <Widget>[
+      section(
+        title: context.l10n.text('外观与首页'),
+        children: [
+          destination(
+            '主题与外观',
+            CupertinoIcons.circle_lefthalf_fill,
+            const Color(0xFFAF52DE),
+            () => _openDestination(context, _SettingsDestination.appearance),
+            padBuilder: (_) =>
+                CupertinoVisualSettingsPage(preferences: preferences),
+            subtitle: themeSummary(),
+            showValueOnAndroid: true,
+          ),
+          destination(
+            '界面与展示',
+            CupertinoIcons.paintbrush_fill,
+            const Color(0xFF32ADE6),
+            () => _openCupertinoDisplaySettings(context),
+            subtitle: displaySummary(),
+          ),
+          destination(
+            '媒体徽章包',
+            CupertinoIcons.tag_fill,
+            const Color(0xFFFF9500),
+            () => _openSettingsContent(
+              context,
+              '媒体徽章包',
+              (_) => BadgeSettingsPage(preferences),
             ),
-            destination(
-              '语言',
-              CupertinoIcons.globe,
-              CupertinoColors.systemBlue,
-              () => _selectCupertinoLanguage(context),
-              padBuilder: (_) => ListenableBuilder(
-                listenable: preferences,
-                builder: (context, _) => CoveSettingsPage(
-                  title: context.l10n.text('语言'),
-                  children: [
-                    CoveSettingsSection(
-                      children: [
-                        for (final locale in AppLocalePreference.values)
-                          CoveSettingsTile(
-                            icon: CupertinoIcons.globe,
-                            title: context.l10n.localeLabel(locale),
-                            trailing: locale == preferences.appLocalePreference
-                                ? const Icon(CupertinoIcons.check_mark)
-                                : null,
-                            onTap: () =>
-                                preferences.setAppLocalePreference(locale),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              subtitle: context.l10n.localeLabel(
-                preferences.appLocalePreference,
-              ),
-              showValueOnAndroid: true,
-            ),
-            destination(
-              '通用',
-              CupertinoIcons.gear_solid,
-              CupertinoColors.systemGrey,
-              () => _openCupertinoGeneralSettings(context),
-              subtitle: context.l10n.text(
-                preferences.autoOpenLastLibraryOnStartup ? '启动：资源' : '启动：首页',
-              ),
-            ),
-            destination(
-              '展示',
-              Icons.palette_outlined,
-              CupertinoColors.systemTeal,
-              () => _openCupertinoDisplaySettings(context),
-              subtitle: displaySummary(),
-            ),
-            destination(
-              forwardWidgetsAvailable ? '组件中心' : '页面管理',
-              CupertinoIcons.square_grid_2x2_fill,
-              CupertinoColors.systemIndigo,
-              () => _openCupertinoComponents(context),
-              padBuilder: forwardWidgetsAvailable
-                  ? (_) => ForwardWidgetCenter(preferences: preferences)
-                  : (page) => CoveSettingsPage(
-                      title: page.l10n.text('页面管理'),
-                      children: [
-                        CoveSettingsSection(
-                          children: [
-                            CoveSettingsTile(
-                              icon: CupertinoIcons.square_grid_2x2_fill,
-                              title: page.l10n.text('首页布局与导入'),
-                              onTap: () => _manageCupertinoPages(page),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-              subtitle: forwardWidgetsAvailable ? '内置组件、JS 与订阅' : '首页布局与导入',
-            ),
-          ],
-        ),
-        AppleSettingsSection(
-          title: context.l10n.text('播放设置'),
-          children: [
-            destination(
-              '字幕',
-              CupertinoIcons.captions_bubble_fill,
-              CupertinoColors.systemBlue,
-              () => _openCupertinoSubtitleSettings(context),
-              subtitle: context.l10n.format('默认语言：{language}', {
-                'language': context.l10n.text(
-                  _trackLanguageLabel(preferences.subtitleLanguage),
-                ),
-              }),
-            ),
-            destination(
-              '音频',
-              CupertinoIcons.speaker_2_fill,
-              CupertinoColors.systemPink,
-              () => _openCupertinoAudioSettings(context),
-              subtitle: context.l10n.format('默认语言：{language}', {
-                'language': context.l10n.text(
-                  _trackLanguageLabel(preferences.audioLanguage),
-                ),
-              }),
-            ),
-            destination(
-              '弹幕',
-              CupertinoIcons.text_bubble_fill,
-              CupertinoColors.systemTeal,
-              () => _openDestination(context, _SettingsDestination.danmaku),
-              padBuilder: (_) => DanmakuSettingsPage(preferences: preferences),
-              subtitle: context.l10n.text(
-                preferences.danmakuEnabled ? '已启用' : '已关闭',
-              ),
-            ),
-            destination(
-              '播放',
-              CupertinoIcons.play_circle_fill,
-              CupertinoColors.systemGreen,
-              () => _openCupertinoPlaybackSettings(context),
-              subtitle: playerEngineSummary(),
-              showValueOnAndroid: true,
-            ),
-          ],
-        ),
-        AppleSettingsSection(
-          title: context.l10n.text('数据'),
-          children: [
-            destination(
-              '缓存',
-              CupertinoIcons.archivebox,
-              CupertinoColors.systemGrey,
-              () => _openCupertinoCacheSettings(context),
-            ),
-            destination(
-              '下载',
-              CupertinoIcons.arrow_down_circle,
-              CupertinoColors.systemBlue,
-              () => _openCupertinoDownloadSettings(context),
-            ),
-            destination(
-              '同步',
-              CupertinoIcons.chart_bar_fill,
-              CupertinoColors.systemGreen,
-              () => _openCupertinoSyncSettings(context),
-            ),
-            destination(
-              '备份与恢复',
-              CupertinoIcons.cloud_upload,
-              CupertinoColors.systemTeal,
-              () => _openDestination(context, _SettingsDestination.backup),
-              padBuilder: (_) => WebDavBackupPage(
-                preferences: preferences,
-                sessionController: sessionController,
-              ),
-            ),
-            destination(
-              '服务与集成',
-              CupertinoIcons.link,
-              CupertinoColors.systemIndigo,
-              () => _openCupertinoSettingsPage(
-                context,
-                title: '服务与集成',
-                sections: (context) => [
+            padBuilder: (_) => BadgeSettingsPage(preferences),
+          ),
+          destination(
+            '首页与组件',
+            CupertinoIcons.square_grid_2x2_fill,
+            const Color(0xFF5856D6),
+            () => _openCupertinoComponents(context),
+          ),
+          destination(
+            '语言',
+            CupertinoIcons.globe,
+            const Color(0xFF007AFF),
+            () => _selectCupertinoLanguage(context),
+            padBuilder: (_) => ListenableBuilder(
+              listenable: preferences,
+              builder: (context, _) => CoveSettingsPage(
+                title: context.l10n.text('语言'),
+                children: [
                   CoveSettingsSection(
                     children: [
-                      destination(
-                        'TMDB',
-                        CupertinoIcons.film,
-                        CupertinoColors.systemBlue,
-                        () => _openTmdbSettings(context),
-                        sidebarItem: false,
-                        subtitle: context.l10n.text(
-                          preferences.tmdbReadAccessToken.trim().isEmpty
-                              ? '未配置'
-                              : '已配置',
+                      for (final locale in AppLocalePreference.values)
+                        CoveSettingsTile(
+                          icon: CupertinoIcons.globe,
+                          title: context.l10n.localeLabel(locale),
+                          trailing: locale == preferences.appLocalePreference
+                              ? const Icon(CupertinoIcons.check_mark)
+                              : null,
+                          onTap: () =>
+                              preferences.setAppLocalePreference(locale),
                         ),
-                      ),
-                      destination(
-                        'AI 字幕',
-                        CupertinoIcons.text_bubble,
-                        CupertinoColors.systemTeal,
-                        () => _openAiSubtitleSettings(context),
-                        sidebarItem: false,
-                        subtitle: context.l10n.text(
-                          preferences.hasAiSubtitleApiKey ? '服务已配置' : '尚未配置',
-                        ),
-                      ),
-                      destination(
-                        'Simkl',
-                        CupertinoIcons.arrow_2_circlepath,
-                        CupertinoColors.systemBlue,
-                        () =>
-                            Navigator.of(context)
-                                .pushNamed(AppRoutes.simklAccount),
-                        subtitle: _simklStatus,
-                        sidebarItem: false,
-                      ),
-                      destination(
-                        '弹弹Play', CupertinoIcons.text_bubble_fill, CupertinoColors.systemTeal,
-                        () => _openDanmuServices(context), subtitle: _dandanStatus,
-                        sidebarItem: false,
-                      ),
                     ],
                   ),
                 ],
               ),
             ),
-            destination(
-              '追剧日历',
-              CupertinoIcons.calendar,
-              CupertinoColors.systemBlue,
-              () => _openCupertinoSettingsPage(
-                context,
-                title: '追剧日历',
-                sections: (pageContext) => [
-                  CoveSettingsSection(children: _calendarTiles(pageContext)),
-                ],
+            subtitle: context.l10n.localeLabel(preferences.appLocalePreference),
+            showValueOnAndroid: true,
+          ),
+        ],
+      ),
+      section(
+        title: context.l10n.text('播放与画质'),
+        children: [
+          destination(
+            '播放与画质',
+            CupertinoIcons.play_fill,
+            const Color(0xFF34C759),
+            () => _openCupertinoPlaybackSettings(context),
+            subtitle: playerEngineSummary(),
+            showValueOnAndroid: true,
+          ),
+          destination(
+            '播放行为与手势',
+            CupertinoIcons.hand_draw_fill,
+            const Color(0xFF5856D6),
+            () => _openCupertinoPlaybackSettings(context, behavior: true),
+          ),
+          destination(
+            '网络与缓冲',
+            CupertinoIcons.wifi,
+            const Color(0xFF007AFF),
+            () => _openNetworkSettings(context),
+          ),
+          destination(
+            '字幕',
+            CupertinoIcons.captions_bubble_fill,
+            const Color(0xFF007AFF),
+            () => _openCupertinoSubtitleSettings(context),
+            subtitle: context.l10n.format('默认语言：{language}', {
+              'language': context.l10n.text(
+                _trackLanguageLabel(preferences.subtitleLanguage),
               ),
-            ),
-          ],
-        ),
-        AppleSettingsSection(
-          title: context.l10n.text('其他'),
-          children: [
-            destination(
-              '诊断中心',
-              CupertinoIcons.waveform_path_ecg,
-              CupertinoColors.systemOrange,
-              () => _openDestination(context, _SettingsDestination.diagnostics),
-              padBuilder: (_) =>
-                  DiagnosticsCenterPage(sessionController: sessionController),
-            ),
-            destination(
-              '关于',
-              CupertinoIcons.info,
-              CupertinoColors.systemGrey,
-              () => _openDestination(context, _SettingsDestination.about),
-              padBuilder: (_) => AboutPage(
-                preferences: preferences,
-                sessionController: sessionController,
+            }),
+          ),
+          destination(
+            '音频',
+            CupertinoIcons.speaker_2_fill,
+            const Color(0xFFFF2D55),
+            () => _openCupertinoAudioSettings(context),
+            subtitle: context.l10n.format('默认语言：{language}', {
+              'language': context.l10n.text(
+                _trackLanguageLabel(preferences.audioLanguage),
               ),
+            }),
+          ),
+          destination(
+            '弹幕',
+            CupertinoIcons.text_bubble_fill,
+            const Color(0xFF5AC8FA),
+            () => _openDestination(context, _SettingsDestination.danmaku),
+            padBuilder: (_) => DanmakuSettingsPage(preferences: preferences),
+            subtitle: context.l10n.text(
+              preferences.danmakuEnabled ? '已启用' : '已关闭',
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
+      section(
+        title: context.l10n.text('同步与第三方服务'),
+        children: [
+          destination(
+            '观影与追番同步',
+            CupertinoIcons.arrow_2_circlepath,
+            const Color(0xFF34C759),
+            () => _openCupertinoSyncSettings(context),
+          ),
+          destination(
+            'MoviePilot 订阅',
+            CupertinoIcons.bookmark_fill,
+            const Color(0xFF007AFF),
+            () => _openMoviePilot(context),
+            showValueOnAndroid: true,
+            subtitle: _moviePilotStatus,
+          ),
+          destination(
+            'TMDB 元数据',
+            CupertinoIcons.film_fill,
+            const Color(0xFF32ADE6),
+            () => _openTmdbSettings(context),
+            showValueOnAndroid: true,
+            subtitle: preferences.tmdbReadAccessToken.trim().isEmpty
+                ? '未配置'
+                : '已配置',
+            padBuilder: (_) => TmdbSettingsPage(preferences: preferences),
+          ),
+          destination(
+            'AI 字幕翻译',
+            CupertinoIcons.sparkles,
+            const Color(0xFF5856D6),
+            () => _openAiSubtitleSettings(context),
+            padBuilder: (_) => AiSubtitleSettingsPage(preferences: preferences),
+          ),
+        ],
+      ),
+      section(
+        title: context.l10n.text('隐私与数据'),
+        children: [
+          destination(
+            '隐私与隐藏空间',
+            CupertinoIcons.lock_shield_fill,
+            const Color(0xFF007AFF),
+            () => _openPrivacySettings(context),
+          ),
+          destination(
+            '离线下载',
+            CupertinoIcons.arrow_down_circle_fill,
+            const Color(0xFFFF9500),
+            () => _openCupertinoDownloadSettings(context),
+          ),
+          destination(
+            '缓存管理',
+            CupertinoIcons.archivebox_fill,
+            const Color(0xFF8E8E93),
+            () => _openCupertinoCacheSettings(context),
+          ),
+          destination(
+            '备份与恢复',
+            CupertinoIcons.cloud_upload_fill,
+            const Color(0xFF007AFF),
+            () => _openDestination(context, _SettingsDestination.backup),
+            padBuilder: (_) => WebDavBackupPage(
+              preferences: preferences,
+              sessionController: sessionController,
+            ),
+          ),
+        ],
+      ),
+      section(
+        title: context.l10n.text('通用与支持'),
+        children: [
+          destination(
+            '通用',
+            CupertinoIcons.gear_solid,
+            const Color(0xFF8E8E93),
+            () => _openCupertinoGeneralSettings(context),
+            subtitle: context.l10n.text(
+              preferences.autoOpenLastLibraryOnStartup ? '启动：资源' : '启动：首页',
+            ),
+          ),
+          destination(
+            '诊断与日志',
+            CupertinoIcons.waveform_path_ecg,
+            const Color(0xFFFF2D55),
+            () => _openDiagnostics(context),
+            padBuilder: (_) => _diagnosticsPage(),
+          ),
+          destination(
+            '关于',
+            CupertinoIcons.info,
+            const Color(0xFF007AFF),
+            () => _openDestination(context, _SettingsDestination.about),
+            padBuilder: (_) => AboutPage(
+              preferences: preferences,
+              sessionController: sessionController,
+            ),
+          ),
+        ],
+      ),
+    ];
+    if (!cupertino) return _CenteredSettingsContent(children: groups);
+    return CoveCupertinoPage(
+      title: '设置',
+      children: [search, const SizedBox(height: 16), ...groups],
     );
   }
 
@@ -454,13 +446,8 @@ extension _CupertinoSettings on _SettingsTabState {
       _selectPadSection(title, builder);
       return;
     }
-    Navigator.of(context).push(
-      CoveRoute<void>(
-        preference: preferences.motionPreference,
-        pageTransition: preferences.pageTransition,
-        builder: builder,
-      ),
-    );
+    Navigator.of(context)
+        .push(covePageRoute<void>(preferences: preferences, builder: builder));
   }
 
   void _openCupertinoSettingsPage(
@@ -472,7 +459,7 @@ extension _CupertinoSettings on _SettingsTabState {
       context,
       title,
       (pageContext) => AnimatedBuilder(
-        animation: preferences,
+        animation: Listenable.merge([preferences, sessionController]),
         builder: (_, _) => CoveSettingsPage(
           title: title,
           children: sections(pageContext)
@@ -486,33 +473,125 @@ extension _CupertinoSettings on _SettingsTabState {
   void _openCupertinoSyncSettings(BuildContext context) {
     _openSettingsContent(
       context,
-      '同步',
+      '观影与追番同步',
       (_) => SyncSettingsPage(preferences: preferences),
     );
   }
 
+  Widget _diagnosticsPage() => DiagnosticsCenterPage(
+    sessionController: sessionController,
+    onConnectionCheck: _openConnectionDiagnostics,
+  );
+
+  void _openDiagnostics(BuildContext context) =>
+      _openSettingsContent(context, '诊断与日志', (_) => _diagnosticsPage());
+
+  void _openPrivacySettings(BuildContext context) => _openCupertinoSettingsPage(
+    context,
+    title: '隐私与隐藏空间',
+    sections: (page) => [CoveSettingsSection(children: _privacyTiles(page))],
+  );
+
   void _openCupertinoGeneralSettings(BuildContext context) {
-    _openSettingsContent(
+    _openCupertinoSettingsPage(
       context,
-      '通用',
-      (_) => CupertinoGeneralSettingsPage(
-        preferences: preferences,
-        additionalSections: (pageContext) => [
-          CoveSettingsSection(
-            title: pageContext.l10n.text('网络与代理'),
-            children: _cupertinoTrailingValues(
-              pageContext,
-              _networkTiles(pageContext),
-              {
-                'Wi-Fi 最大码率',
-                '移动网络最大码率',
-                for (final service in CoveNetworkService.values)
-                  _proxyServiceLabel(service),
-              },
+      title: '通用',
+      sections: (page) => [
+        CoveSettingsSection(
+          children: [
+            CoveSettingsChoiceTile<bool>(
+              icon: CupertinoIcons.house,
+              title: 'APP 启动时打开',
+              value: preferences.autoOpenLastLibraryOnStartup,
+              choices: const [
+                CoveSettingsChoice(value: false, label: '首页'),
+                CoveSettingsChoice(value: true, label: '资源'),
+              ],
+              onSelected: preferences.setAutoOpenLastLibraryOnStartup,
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        CoveSettingsSection(
+          title: '保号提醒',
+          children: [
+            CoveSettingsSwitchTile(
+              icon: CupertinoIcons.bell,
+              title: '显示保号提醒',
+              value: preferences.retentionReminders,
+              onChanged: preferences.setRetentionReminders,
+            ),
+            for (final server in sessionController.servers)
+              if (!server.isPrivate || preferences.showPrivateServers)
+                CoveSettingsTile(
+                  icon: CupertinoIcons.tv,
+                  title: server.displayName,
+                  value: server.retentionLabel,
+                  onTap: () async {
+                    final days = await chooseRetentionDays(page, server);
+                    if (days != null && page.mounted) {
+                      await sessionController.setKeepAliveDays(server, days);
+                    }
+                  },
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _openNetworkSettings(BuildContext context) {
+    _openCupertinoSettingsPage(
+      context,
+      title: '网络与缓冲',
+      sections: (page) => [
+        CoveSettingsSection(
+          title: '预缓冲',
+          children: [
+            CoveSettingsChoiceTile<BufferByteLimit>(
+              icon: CupertinoIcons.wifi,
+              title: 'Wi-Fi 预缓冲上限 · MPV',
+              value: preferences.mpvBufferByteLimit,
+              choices: _SettingsTabState._bufferByteLimitChoices,
+              onSelected: preferences.setMpvBufferByteLimit,
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              CoveSettingsChoiceTile<BufferByteLimit>(
+                icon: CupertinoIcons.wifi,
+                title: 'Wi-Fi 预缓冲上限 · ExoPlayer',
+                value: preferences.exoBufferByteLimit,
+                choices: _SettingsTabState._bufferByteLimitChoices,
+                onSelected: preferences.setExoBufferByteLimit,
+              ),
+            _cellularBufferTile(),
+          ],
+        ),
+        CoveSettingsSection(
+          title: '码率与代理',
+          children: _cupertinoTrailingValues(page, _networkTiles(page), {
+            'Wi-Fi 最大码率',
+            '移动网络最大码率',
+            for (final service in CoveNetworkService.values)
+              _proxyServiceLabel(service),
+          }),
+        ),
+        CoveSettingsSection(
+          title: '网络连接',
+          children: [
+            CoveSettingsSwitchTile(
+              icon: CupertinoIcons.lock,
+              title: '忽略证书错误',
+              subtitle: '可能降低安全性，请谨慎开启。更改会立即用于后续请求',
+              value: preferences.ignoreInvalidCertificates,
+              onChanged: preferences.setIgnoreInvalidCertificates,
+            ),
+            ...androidPlaybackPlatformSettings(
+              page,
+              preferences,
+              rendering: false,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -565,7 +644,7 @@ extension _CupertinoSettings on _SettingsTabState {
   void _openCupertinoDisplaySettings(BuildContext context) {
     _openCupertinoSettingsPage(
       context,
-      title: '展示',
+      title: '界面与展示',
       sections: (pageContext) {
         final l10n = pageContext.l10n;
         return [
@@ -573,7 +652,7 @@ extension _CupertinoSettings on _SettingsTabState {
             title: l10n.text('显示'),
             children: [
               CoveSettingsChoiceTile<AppFontScale>(
-                icon: Icons.format_size_outlined,
+                icon: CupertinoIcons.textformat_size,
                 title: l10n.text('字体大小'),
                 value: preferences.fontScale,
                 choices: [
@@ -591,7 +670,7 @@ extension _CupertinoSettings on _SettingsTabState {
                 onSelected: preferences.setFontScale,
               ),
               CoveSettingsChoiceTile<PosterSize>(
-                icon: Icons.photo_size_select_large_outlined,
+                icon: CupertinoIcons.rectangle_grid_1x2,
                 title: l10n.text('海报大小'),
                 value: preferences.posterSize,
                 choices: [
@@ -608,7 +687,7 @@ extension _CupertinoSettings on _SettingsTabState {
                 onSelected: preferences.setPosterSize,
               ),
               CoveSettingsChoiceTile<ListDensity>(
-                icon: Icons.density_medium_outlined,
+                icon: CupertinoIcons.list_bullet,
                 title: l10n.text('列表密度'),
                 value: preferences.listDensity,
                 choices: [
@@ -630,13 +709,13 @@ extension _CupertinoSettings on _SettingsTabState {
             title: l10n.text('封面显示'),
             children: [
               CoveSettingsSwitchTile(
-                icon: Icons.star_outline_rounded,
+                icon: CupertinoIcons.star,
                 title: l10n.text('显示评分角标'),
                 value: preferences.showPosterRatings,
                 onChanged: preferences.setShowPosterRatings,
               ),
               CoveSettingsSwitchTile(
-                icon: Icons.live_tv_outlined,
+                icon: CupertinoIcons.tv,
                 title: l10n.text('显示未观看集数角标'),
                 value: preferences.showSeriesEpisodeCounts,
                 onChanged: preferences.setShowSeriesEpisodeCounts,
@@ -647,7 +726,7 @@ extension _CupertinoSettings on _SettingsTabState {
             title: l10n.text('首页'),
             children: [
               CoveSettingsSwitchTile(
-                icon: Icons.view_carousel_outlined,
+                icon: CupertinoIcons.rectangle_stack,
                 title: l10n.text('首页轮播图'),
                 value: preferences.showFeaturedCarousel,
                 onChanged: preferences.setShowFeaturedCarousel,
@@ -675,7 +754,7 @@ extension _CupertinoSettings on _SettingsTabState {
             title: l10n.text('详情页'),
             children: [
               CoveSettingsSwitchTile(
-                icon: Icons.photo_library_outlined,
+                icon: CupertinoIcons.photo_on_rectangle,
                 title: l10n.text('在服务器详情页显示艺术图'),
                 value: preferences.showDetailArtwork,
                 onChanged: preferences.setShowDetailArtwork,
@@ -684,58 +763,11 @@ extension _CupertinoSettings on _SettingsTabState {
           ),
           CoveSettingsSection(
             title: l10n.text('图片显示'),
-            children: [
-              ..._imageDisplayTiles(pageContext),
-              CoveSettingsChoiceTile<CupertinoBackgroundStyle>(
-                icon: Icons.wallpaper_outlined,
-                title: l10n.text('页面背景'),
-                description: l10n.text('控制页面背景，不改变详情页主图来源'),
-                value: preferences.cupertinoBackgroundStyle,
-                choices: [
-                  CoveSettingsChoice(
-                    value: CupertinoBackgroundStyle.defaultColor,
-                    label: l10n.text('默认颜色'),
-                  ),
-                  CoveSettingsChoice(
-                    value: CupertinoBackgroundStyle.artwork,
-                    label: l10n.text('背景图'),
-                  ),
-                  CoveSettingsChoice(
-                    value: CupertinoBackgroundStyle.dynamicColor,
-                    label: l10n.text('动态颜色'),
-                  ),
-                ],
-                onSelected: preferences.setCupertinoBackgroundStyle,
-              ),
-            ],
+            children: [..._imageDisplayTiles(pageContext)],
           ),
           CoveSettingsSection(
-            title: l10n.text('动效'),
-            children: [
-              CoveSettingsTile(
-                icon: Icons.auto_awesome_motion_outlined,
-                title: l10n.text('页面切换'),
-                value: pageTransitionLabel(l10n, preferences.pageTransition),
-                onTap: () => showPageTransitionPicker(pageContext, preferences),
-              ),
-              CoveSettingsChoiceTile<AppMotionPreference>(
-                icon: Icons.animation_outlined,
-                title: l10n.text('动效强度'),
-                value: preferences.motionPreference,
-                choices: [
-                  for (final value in AppMotionPreference.values)
-                    CoveSettingsChoice(
-                      value: value,
-                      label: l10n.text(switch (value) {
-                        AppMotionPreference.system => '跟随系统',
-                        AppMotionPreference.standard => '标准',
-                        AppMotionPreference.reduced => '减弱',
-                      }),
-                    ),
-                ],
-                onSelected: preferences.setMotionPreference,
-              ),
-            ],
+            title: '媒体库',
+            children: libraryPreferenceTiles(preferences),
           ),
         ];
       },
@@ -743,22 +775,62 @@ extension _CupertinoSettings on _SettingsTabState {
   }
 
   void _openCupertinoComponents(BuildContext context) {
-    if (!forwardWidgetsAvailable) {
-      _manageCupertinoPages(context);
-      return;
-    }
-    Navigator.of(context).push(
-      CupertinoPageRoute<void>(
-        builder: (_) => ForwardWidgetCenter(preferences: preferences),
-      ),
+    _openCupertinoSettingsPage(
+      context,
+      title: '首页与组件',
+      sections: (page) => [
+        CoveSettingsSection(
+          children: [
+            CoveSettingsTile(
+              icon: CupertinoIcons.square_grid_2x2,
+              title: '页面管理',
+              onTap: () => _manageCupertinoPages(page),
+            ),
+            CoveSettingsTile(
+              icon: CupertinoIcons.list_bullet,
+              title: '片单广场',
+              onTap: () => _manageCupertinoPages(page, discover: true),
+            ),
+            if (forwardWidgetsAvailable)
+              CoveSettingsTile(
+                icon: CupertinoIcons.cube_box,
+                title: 'Forward 组件中心',
+                onTap: () => _openSettingsContent(
+                  page,
+                  'Forward 组件中心',
+                  (_) => ForwardWidgetCenter(preferences: preferences),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
-  Future<void> _manageCupertinoPages(BuildContext context) async {
-    final data = CupertinoLibraryController(sessionController);
+  Future<void> _manageCupertinoPages(
+    BuildContext context, {
+    bool discover = false,
+  }) async {
+    final data = CupertinoLibraryController(
+      sessionController,
+      preferences: preferences,
+    );
     try {
+      if (discover &&
+          (preferences.tmdbReadAccessToken.trim().isEmpty ||
+              (preferences.cupertinoHomePageSelection?.type !=
+                      CupertinoHomePageSelectionType.custom &&
+                  data.server == null))) {
+        showCoveFeedback(context, '请先配置 TMDB 并选择一个首页');
+        return;
+      }
       await coordinateCupertinoHomePages(
         context,
+        directAction: discover
+            ? const CupertinoHomeManagerAction(
+                CupertinoHomeManagerActionType.discover,
+              )
+            : null,
         preferences: preferences,
         session: sessionController,
         data: data,
@@ -986,21 +1058,152 @@ extension _CupertinoSettings on _SettingsTabState {
     );
   }
 
-  void _openCupertinoPlaybackSettings(BuildContext context, [String? group]) {
+  void _openCupertinoPlaybackSettings(
+    BuildContext context, {
+    bool behavior = false,
+  }) {
     _openCupertinoSettingsPage(
       context,
-      title: group ?? '播放',
+      title: behavior ? '播放行为与手势' : '播放与画质',
       sections: (pageContext) {
-        final engineTiles = switch (preferences.playerEngine) {
-          PlayerEnginePreference.automatic =>
-            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-                ? _exoPlayerTiles(pageContext)
-                : const <Widget>[],
-          PlayerEnginePreference.mpv => _mpvTiles(pageContext),
-          PlayerEnginePreference.mdk => const <Widget>[],
-          PlayerEnginePreference.exoPlayer => _exoPlayerTiles(pageContext),
-        };
-        const backgroundTitles = {'离开应用时自动进入画中画', '返回桌面时'};
+        final ui = preferences.playerUiPreferences;
+        Widget toggle(
+          String label,
+          bool value,
+          PlayerUiPreferences Function(bool) change,
+        ) => CoveSettingsSwitchTile(
+          icon: CupertinoIcons.slider_horizontal_3,
+          title: label,
+          value: value,
+          onChanged: (enabled) =>
+              preferences.setPlayerUiPreferences(change(enabled)),
+        );
+        void open(Widget child) => Navigator.of(pageContext).push(
+          covePageRoute<void>(preferences: preferences, builder: (_) => child),
+        );
+        if (!behavior) {
+          final engineTiles = switch (preferences.playerEngine) {
+            PlayerEnginePreference.automatic =>
+              !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                  ? _exoPlayerTiles(pageContext, grouped: true)
+                  : const <Widget>[],
+            PlayerEnginePreference.mpv => _mpvTiles(pageContext, grouped: true),
+            PlayerEnginePreference.mdk => const <Widget>[],
+            PlayerEnginePreference.exoPlayer => _exoPlayerTiles(
+              pageContext,
+              grouped: true,
+            ),
+          };
+          final segmentedEngine =
+              preferences.visualStyle == AppVisualStyle.cupertino &&
+              defaultTargetPlatform == TargetPlatform.android &&
+              MediaQuery.sizeOf(pageContext).width >= 360 &&
+              MediaQuery.textScalerOf(pageContext).scale(15) <= 17;
+          return [
+            CoveSettingsSection(
+              title: '画质',
+              children: [
+                _enhancementTile(pageContext),
+                if (!kIsWeb)
+                  CoveSettingsTile(
+                    icon: CupertinoIcons.sun_max,
+                    title: 'MPV 画面调整',
+                    onTap: () => _openMpvPicture(pageContext),
+                  ),
+                ...androidPlaybackPlatformSettings(
+                  pageContext,
+                  preferences,
+                  network: false,
+                ),
+              ],
+            ),
+            CoveSettingsSection(
+              title: pageContext.l10n.text('播放引擎'),
+              description:
+                  segmentedEngine &&
+                      preferences.playerEngine ==
+                          PlayerEnginePreference.automatic
+                  ? pageContext.l10n.text(
+                      'Android 默认使用 ExoPlayer；遇到解码错误时可改用 MPV 重试',
+                    )
+                  : null,
+              children: [
+                if (segmentedEngine)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: CoveSegmentedControl<PlayerEnginePreference>(
+                      expanded: true,
+                      value: preferences.playerEngine,
+                      items: [
+                        CoveSegmentedItem(
+                          value: PlayerEnginePreference.automatic,
+                          label: pageContext.l10n.text('自动'),
+                        ),
+                        const CoveSegmentedItem(
+                          value: PlayerEnginePreference.mpv,
+                          label: 'MPV',
+                        ),
+                        const CoveSegmentedItem(
+                          value: PlayerEnginePreference.exoPlayer,
+                          label: 'ExoPlayer',
+                        ),
+                        const CoveSegmentedItem(
+                          value: PlayerEnginePreference.mdk,
+                          label: 'MDK',
+                        ),
+                      ],
+                      onChanged: preferences.setPlayerEngine,
+                    ),
+                  )
+                else
+                  CoveSettingsChoiceTile<PlayerEnginePreference>(
+                    icon: CupertinoIcons.play_circle,
+                    title: pageContext.l10n.text('播放引擎'),
+                    description:
+                        preferences.playerEngine ==
+                            PlayerEnginePreference.automatic
+                        ? pageContext.l10n.text(
+                            'Android 默认使用 ExoPlayer；遇到解码错误时可改用 MPV 重试',
+                          )
+                        : null,
+                    value: preferences.playerEngine,
+                    choices: [
+                      CoveSettingsChoice(
+                        value: PlayerEnginePreference.automatic,
+                        label: pageContext.l10n.text('自动选择'),
+                      ),
+                      const CoveSettingsChoice(
+                        value: PlayerEnginePreference.mpv,
+                        label: 'MPV',
+                      ),
+                      if (!isWindowsDesktop)
+                        const CoveSettingsChoice(
+                          value: PlayerEnginePreference.exoPlayer,
+                          label: 'ExoPlayer',
+                        ),
+                      if (!kIsWeb)
+                        const CoveSettingsChoice(
+                          value: PlayerEnginePreference.mdk,
+                          label: 'MDK',
+                        ),
+                    ],
+                    onSelected: preferences.setPlayerEngine,
+                  ),
+              ],
+            ),
+            if (engineTiles.isNotEmpty)
+              CoveSettingsSection(title: '内核参数', children: engineTiles),
+            CoveSettingsSection(
+              title: pageContext.l10n.text('画面与方向'),
+              children: _cupertinoTrailingValues(
+                pageContext,
+                _pictureTiles(pageContext),
+                {'默认方向'},
+              ),
+            ),
+          ];
+        }
+        const backgroundTitles = {'离开应用时自动进入画中画', '返回桌面时', '画中画显示快进/快退按钮'};
         const gestureTitles = {
           '中心双击播放/暂停',
           '两侧双击定位',
@@ -1016,106 +1219,7 @@ extension _CupertinoSettings on _SettingsTabState {
           '长按滑动调整倍速',
         };
         final interactionRows = _interactionTiles(pageContext);
-        final segmentedEngine =
-            CoveCupertinoLayout.usesAndroidStyle(pageContext) &&
-            MediaQuery.sizeOf(pageContext).width >= 360 &&
-            MediaQuery.textScalerOf(pageContext).scale(15) <= 17;
-        final ui = preferences.playerUiPreferences;
-        Widget toggle(
-          String label,
-          bool value,
-          PlayerUiPreferences Function(bool) change,
-        ) => CoveSettingsSwitchTile(
-          icon: CupertinoIcons.slider_horizontal_3,
-          title: label,
-          value: value,
-          onChanged: (enabled) =>
-              preferences.setPlayerUiPreferences(change(enabled)),
-        );
-        void open(Widget child) => Navigator.of(pageContext).push(
-          CoveRoute<void>(
-            preference: preferences.motionPreference,
-            pageTransition: preferences.pageTransition,
-            builder: (_) => child,
-          ),
-        );
-        final sections = <CoveSettingsSection>[
-          CoveSettingsSection(
-            title: pageContext.l10n.text('播放引擎'),
-            description:
-                segmentedEngine &&
-                    preferences.playerEngine == PlayerEnginePreference.automatic
-                ? pageContext.l10n.text(
-                    'Android 默认使用 ExoPlayer；遇到解码错误时可改用 MPV 重试',
-                  )
-                : null,
-            children: [
-              if (segmentedEngine)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: CoveSegmentedControl<PlayerEnginePreference>(
-                    expanded: true,
-                    value: preferences.playerEngine,
-                    items: [
-                      CoveSegmentedItem(
-                        value: PlayerEnginePreference.automatic,
-                        label: pageContext.l10n.text('自动'),
-                      ),
-                      const CoveSegmentedItem(
-                        value: PlayerEnginePreference.mpv,
-                        label: 'MPV',
-                      ),
-                      const CoveSegmentedItem(
-                        value: PlayerEnginePreference.exoPlayer,
-                        label: 'ExoPlayer',
-                      ),
-                      const CoveSegmentedItem(
-                        value: PlayerEnginePreference.mdk,
-                        label: 'MDK',
-                      ),
-                    ],
-                    onChanged: preferences.setPlayerEngine,
-                  ),
-                )
-              else
-                CoveSettingsChoiceTile<PlayerEnginePreference>(
-                  icon: Icons.play_circle_outline,
-                  title: pageContext.l10n.text('播放引擎'),
-                  description:
-                      preferences.playerEngine ==
-                          PlayerEnginePreference.automatic
-                      ? pageContext.l10n.text(
-                          'Android 默认使用 ExoPlayer；遇到解码错误时可改用 MPV 重试',
-                        )
-                      : null,
-                  value: preferences.playerEngine,
-                  choices: [
-                    CoveSettingsChoice(
-                      value: PlayerEnginePreference.automatic,
-                      label: pageContext.l10n.text('自动选择'),
-                    ),
-                    const CoveSettingsChoice(
-                      value: PlayerEnginePreference.mpv,
-                      label: 'MPV',
-                    ),
-                    if (!isWindowsDesktop)
-                      const CoveSettingsChoice(
-                        value: PlayerEnginePreference.exoPlayer,
-                        label: 'ExoPlayer',
-                      ),
-                    if (!kIsWeb)
-                      const CoveSettingsChoice(
-                        value: PlayerEnginePreference.mdk,
-                        label: 'MDK',
-                      ),
-                  ],
-                  onSelected: preferences.setPlayerEngine,
-                ),
-              if (!segmentedEngine) ...engineTiles,
-            ],
-          ),
-          if (segmentedEngine && engineTiles.isNotEmpty)
-            CoveSettingsSection(title: '内核参数', children: engineTiles),
+        return [
           CoveSettingsSection(
             title: '自动恢复',
             description: '仅在启动失败时尝试备用线路或其他版本，手动选定的版本保持锁定。',
@@ -1149,14 +1253,6 @@ extension _CupertinoSettings on _SettingsTabState {
             ],
           ),
           CoveSettingsSection(
-            title: pageContext.l10n.text('画面与方向'),
-            children: _cupertinoTrailingValues(
-              pageContext,
-              _pictureTiles(pageContext),
-              {'默认方向'},
-            ),
-          ),
-          CoveSettingsSection(
             title: pageContext.l10n.text('后台播放'),
             children: [
               for (final row in interactionRows)
@@ -1179,6 +1275,13 @@ extension _CupertinoSettings on _SettingsTabState {
           CoveSettingsSection(
             title: pageContext.l10n.text('控制栏'),
             children: [
+              if (defaultTargetPlatform == TargetPlatform.android)
+                CoveSettingsTile(
+                  icon: CupertinoIcons.rectangle_grid_1x2,
+                  title: '横屏播放器布局',
+                  onTap: () =>
+                      open(PlayerToolbarEditor(preferences: preferences)),
+                ),
               toggle(
                 '播放技术摘要',
                 ui.playerBadges,
@@ -1196,54 +1299,6 @@ extension _CupertinoSettings on _SettingsTabState {
             ],
           ),
         ];
-        if (group != null) {
-          return sections.where((section) => section.title == group).toList();
-        }
-        return [
-          sections.first,
-          CoveSettingsSection(
-            title: '播放与交互',
-            children: [
-              if (defaultTargetPlatform == TargetPlatform.android)
-                CoveSettingsTile(
-                  icon: CupertinoIcons.rectangle_grid_1x2,
-                  title: '横屏播放器布局',
-                  onTap: () =>
-                      open(PlayerToolbarEditor(preferences: preferences)),
-                ),
-              for (final section in sections.skip(1))
-                CoveSettingsTile(
-                  icon: CupertinoIcons.slider_horizontal_3,
-                  title: section.title!,
-                  onTap: () => _openCupertinoPlaybackSettings(
-                    pageContext,
-                    section.title,
-                  ),
-                ),
-              if (!kIsWeb)
-                CoveSettingsTile(
-                  icon: CupertinoIcons.sun_max,
-                  title: 'MPV 画面调整',
-                  onTap: () => _openMpvPicture(pageContext),
-                ),
-            ],
-          ),
-          CoveSettingsSection(
-            title: '诊断',
-            children: [
-              CoveSettingsTile(
-                icon: CupertinoIcons.wifi,
-                title: '连接诊断',
-                onTap: () => _openConnectionDiagnostics(pageContext),
-              ),
-              CoveSettingsTile(
-                icon: CupertinoIcons.doc_text,
-                title: '运行日志',
-                onTap: () => open(const RuntimeDiagnosticsPage()),
-              ),
-            ],
-          ),
-        ];
       },
     );
   }
@@ -1252,12 +1307,12 @@ extension _CupertinoSettings on _SettingsTabState {
     var cacheRevision = 0;
     _openSettingsContent(
       context,
-      '缓存',
+      '缓存管理',
       (pageContext) => StatefulBuilder(
         builder: (pageContext, setCacheState) => AnimatedBuilder(
           animation: preferences,
           builder: (_, _) => CoveSettingsPage(
-            title: '缓存',
+            title: '缓存管理',
             children: [
               CoveSettingsSection(
                 key: ValueKey('image-cache-$cacheRevision'),
@@ -1268,6 +1323,16 @@ extension _CupertinoSettings on _SettingsTabState {
                 key: ValueKey('data-cache-$cacheRevision'),
                 title: pageContext.l10n.text('媒体数据缓存'),
                 children: _mediaDataCacheTiles(pageContext),
+              ),
+              const CoveSettingsSection(
+                title: '缩略图缓存',
+                children: [
+                  CoveSettingsTile(
+                    icon: CupertinoIcons.photo,
+                    title: '进度条预览',
+                    subtitle: '缩略图仅在播放器内存中缓存，退出播放时自动释放。',
+                  ),
+                ],
               ),
               _CupertinoCacheSummarySection(
                 key: ValueKey('summary-cache-$cacheRevision'),
@@ -1283,9 +1348,9 @@ extension _CupertinoSettings on _SettingsTabState {
   void _openCupertinoDownloadSettings(BuildContext context) {
     _openCupertinoSettingsPage(
       context,
-      title: '下载',
+      title: '离线下载',
       sections: (pageContext) => [
-        CoveSettingsSection(children: _dataTiles(pageContext)),
+        CoveSettingsSection(children: _downloadTiles(pageContext)),
       ],
     );
   }
@@ -1331,127 +1396,106 @@ class _CupertinoRootSettingsRow extends StatelessWidget {
       }
     }
 
-    final titleStyle = useAndroidStyle
-        ? CoveCupertinoTypography.settingsTitle(context)
-        : Theme.of(context).textTheme.bodyMedium!.copyWith(
-            fontSize: 15,
-            height: 20 / 15,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
-          );
-    final valueStyle = useAndroidStyle
-        ? CoveCupertinoTypography.settingsValue(context)
-        : Theme.of(context).textTheme.labelMedium!.copyWith(
-            fontSize: 13,
-            height: 18 / 13,
-            fontWeight: FontWeight.w400,
-            color: scheme.onSurfaceVariant,
-          );
+    final titleStyle = CoveCupertinoTypography.settingsTitle(context);
+    final valueStyle = CoveCupertinoTypography.settingsValue(context);
 
     return Semantics(
       button: true,
       label: hasDetail ? '$title，$detail' : title,
       onTap: activate,
       child: ExcludeSemantics(
-        child: InkWell(
-          onTap: activate,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 50),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final stacked =
-                    MediaQuery.textScalerOf(context)
-                            .scale(titleStyle.fontSize!) >
-                        20 ||
-                    constraints.maxWidth < 280;
-                Widget detailText() => Tooltip(
-                  message: detail!,
-                  excludeFromSemantics: true,
-                  child: Text(
-                    detail,
-                    textAlign: stacked ? TextAlign.start : TextAlign.end,
-                    maxLines: stacked ? null : 1,
-                    overflow: stacked ? null : TextOverflow.ellipsis,
-                    style: valueStyle,
-                  ),
-                );
-                Widget selectionValue() {
-                  if (!useAndroidStyle || onDirectSelection == null) {
-                    return detailText();
-                  }
-                  return CoveCupertinoMenuAnchor(
-                    onPointerOpen: onDirectSelection,
-                    builder: (anchorContext) {
-                      valueAnchor = anchorContext;
-                      return detailText();
-                    },
+        child: CovePressable(
+          scale: .985,
+          child: InkWell(
+            onTap: activate,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked =
+                      MediaQuery.textScalerOf(context)
+                              .scale(titleStyle.fontSize!) >
+                          20 ||
+                      constraints.maxWidth < 280;
+                  Widget detailText() => Tooltip(
+                    message: detail!,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      detail,
+                      textAlign: stacked ? TextAlign.start : TextAlign.end,
+                      maxLines: stacked ? null : 1,
+                      overflow: stacked ? null : TextOverflow.ellipsis,
+                      style: valueStyle,
+                    ),
                   );
-                }
+                  Widget selectionValue() {
+                    if (!useAndroidStyle || onDirectSelection == null) {
+                      return detailText();
+                    }
+                    return CoveCupertinoMenuAnchor(
+                      onPointerOpen: onDirectSelection,
+                      builder: (anchorContext) {
+                        valueAnchor = anchorContext;
+                        return detailText();
+                      },
+                    );
+                  }
 
-                return Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: useAndroidStyle ? 6 : 8,
-                  ),
-                  child: Row(
-                    children: [
-                      if (useAndroidStyle)
-                        CoveCupertinoSettingsIcon(icon: icon, color: iconColor)
-                      else
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: iconColor,
-                            shape: BoxShape.circle,
-                          ),
-                          child: SizedBox.square(
-                            dimension: 28,
-                            child: Icon(icon, color: Colors.white, size: 17),
-                          ),
-                        ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: stacked
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(title, style: titleStyle),
-                                  if (showDetail) ...[
-                                    const SizedBox(height: 2),
-                                    selectionValue(),
+                  return Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: useAndroidStyle ? 6 : 8,
+                    ),
+                    child: Row(
+                      children: [
+                        AppleSettingsIcon(icon: icon, color: iconColor),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: stacked
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(title, style: titleStyle),
+                                    if (showDetail) ...[
+                                      const SizedBox(height: 2),
+                                      selectionValue(),
+                                    ],
                                   ],
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(title, style: titleStyle),
-                                  ),
-                                  if (showDetail) ...[
-                                    const SizedBox(width: 8),
+                                )
+                              : Row(
+                                  children: [
                                     Expanded(
-                                      child: Align(
-                                        alignment:
-                                            AlignmentDirectional.centerEnd,
-                                        child: selectionValue(),
-                                      ),
+                                      child: Text(title, style: titleStyle),
                                     ),
+                                    if (showDetail) ...[
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Align(
+                                          alignment:
+                                              AlignmentDirectional.centerEnd,
+                                          child: selectionValue(),
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
-                              ),
-                      ),
-                      if (!inSidebar) ...[
-                        const SizedBox(width: 6),
-                        Icon(
-                          CupertinoIcons.chevron_forward,
-                          size: 14,
-                          color: scheme.onSurfaceVariant.withValues(alpha: .8),
+                                ),
                         ),
+                        if (!inSidebar) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 14,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: .8,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                );
-              },
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

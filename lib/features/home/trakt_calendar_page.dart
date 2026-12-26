@@ -1390,18 +1390,18 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     }
   }
 
-  Future<bool?> _showHideSheet(String title) => showCupertinoModalPopup<bool>(
+  Future<bool?> _showHideSheet(String title) => showCoveActionSheet<bool>(
     context: context,
-    builder: (sheetContext) => CupertinoActionSheet(
+    builder: (sheetContext) => CoveActionSheet(
       title: Text(title),
       actions: [
-        CupertinoActionSheetAction(
+        CoveSheetAction(
           isDestructiveAction: true,
           onPressed: () => Navigator.pop(sheetContext, true),
           child: const Text('从追剧日历隐藏'),
         ),
       ],
-      cancelButton: CupertinoActionSheetAction(
+      cancelButton: CoveSheetAction(
         onPressed: () => Navigator.pop(sheetContext, false),
         child: const Text('取消'),
       ),

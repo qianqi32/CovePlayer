@@ -86,6 +86,7 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
 
   Future<void> _toggleFavorite() async {
     if (_isUpdatingFavorite) return;
+    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) CoveHaptics.light();
     final nextValue = !_isFavorite;
     _updateState(() => _isUpdatingFavorite = true);
     try {
@@ -100,6 +101,7 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
 
   Future<void> _setPlayed(bool played) async {
     if (_isUpdatingPlayed) return;
+    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) CoveHaptics.light();
     final previous = _playedOverride;
     _updateState(() {
       _isUpdatingPlayed = true;

@@ -23,6 +23,7 @@ internal class Media3ViewFactory(
         val reportContext = (parameters["reportContext"] as? Map<*, *>)?.let {
             PlaybackReportContext(
                 serverUrl = it["serverUrl"] as? String ?: "",
+                isPlex = it["isPlex"] as? Boolean ?: false,
                 isEmby = it["isEmby"] as? Boolean ?: false,
                 token = it["token"] as? String ?: "",
                 deviceId = it["deviceId"] as? String ?: "",
@@ -44,6 +45,8 @@ internal class Media3ViewFactory(
         val audioDecoderPreference =
             parameters["audioDecoderPreference"] as? String ?: "automatic"
         val mediaSessionEnabled = parameters["mediaSessionEnabled"] as? Boolean ?: true
+        val normalizeMovies = parameters["normalizeMovies"] == true
+        val boostDialogue = parameters["boostDialogue"] == true
         val exoLibassEnabled = parameters["exoLibassEnabled"] as? Boolean ?: true
         val streamingCacheSizeBytes =
             (parameters["streamingCacheSizeBytes"] as? Number)?.toLong() ?: 0L
@@ -142,6 +145,8 @@ internal class Media3ViewFactory(
             videoDecoderPreference,
             audioDecoderPreference,
             mediaSessionEnabled,
+            normalizeMovies,
+            boostDialogue,
             exoLibassEnabled,
             streamingCacheSizeBytes,
             clearCacheAfterPlayback,
@@ -219,6 +224,8 @@ internal class Media3PlatformView(
     videoDecoderPreference: String,
     audioDecoderPreference: String,
     mediaSessionEnabled: Boolean,
+    normalizeMovies: Boolean,
+    boostDialogue: Boolean,
     exoLibassEnabled: Boolean,
     streamingCacheSizeBytes: Long,
     clearCacheAfterPlayback: Boolean,
@@ -301,6 +308,8 @@ internal class Media3PlatformView(
             videoDecoderPreference,
             audioDecoderPreference,
             mediaSessionEnabled,
+            normalizeMovies,
+            boostDialogue,
             exoLibassEnabled,
             streamingCacheSizeBytes,
             clearCacheAfterPlayback,

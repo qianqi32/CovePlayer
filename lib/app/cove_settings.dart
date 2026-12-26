@@ -1,3 +1,4 @@
+import 'package:prism_ui/metrics.dart' as prism;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'cove_design_system.dart';
 import 'cove_interactive.dart';
 import 'cove_localizations.dart';
 import 'cove_modal.dart';
+import 'cove_motion.dart';
 import 'cove_navigation.dart';
 import 'cove_fluent.dart';
 import '../ui/typography.dart';
@@ -275,7 +277,20 @@ class CoveSettingsSection extends StatelessWidget {
     final interfaceStyle = CoveDesignSystemScope.of(context);
     final isWindows = interfaceStyle == CoveInterfaceStyle.fluent;
     final isCupertino = interfaceStyle == CoveInterfaceStyle.cupertino;
-    final useAndroidStyle = isCupertino && CoveCupertinoLayout.usesAndroidStyle(context);
+    if (isCupertino) {
+      return Padding(
+        padding: const EdgeInsets.only(
+          left: CoveCupertinoTokens.pageHorizontalInset,
+          right: CoveCupertinoTokens.pageHorizontalInset,
+          bottom: prism.listSectionGap,
+        ),
+        child: CoveCupertinoFormSection(
+          title: title?.isEmpty == true ? null : title,
+          footer: description?.isEmpty == true ? null : description,
+          children: children,
+        ),
+      );
+    }
     final hideLeadingIcons = CoveSettingsIconScope.hideLeadingIconsOf(context);
     final scheme = Theme.of(context).colorScheme;
     final fluentTheme = isWindows ? fluent.FluentTheme.of(context) : null;
@@ -298,19 +313,11 @@ class CoveSettingsSection extends StatelessWidget {
             children[index],
             if (index < children.length - 1)
               Divider(
-                height: isCupertino ? .5 : 1,
-                thickness: isCupertino ? .5 : 1,
-                indent: hideLeadingIcons
-                    ? (useAndroidStyle ? 14 : CoveDesign.space16)
-                    : useAndroidStyle
-                    ? 56
-                    : isCupertino
-                    ? 16
-                    : 56,
+                height: 1,
+                thickness: 1,
+                indent: hideLeadingIcons ? 16 : 56,
                 endIndent: CoveDesign.space16,
-                color: isCupertino
-                    ? scheme.onSurface.withValues(alpha: .14)
-                    : scheme.outlineVariant.withValues(alpha: .62),
+                color: scheme.outlineVariant.withValues(alpha: .62),
               ),
           ],
         ],
@@ -332,19 +339,11 @@ class CoveSettingsSection extends StatelessWidget {
           if (hasTitle)
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: isCupertino ? 14 : CoveDesign.space16,
+                horizontal: CoveDesign.space16,
               ),
               child: Text(
                 title!,
-                style: useAndroidStyle
-                    ? CoveTextStyle.caption1.of(context).copyWith(
-                        color: scheme.onSurfaceVariant.withValues(alpha: .82),
-                      )
-                    : isCupertino
-                    ? CoveTextStyle.caption1.of(context).copyWith(
-                        color: scheme.onSurfaceVariant,
-                      )
-                    : isWindows
+                style: isWindows
                     ? fluentTheme!.typography.bodyStrong?.copyWith(
                         color: fluentTheme.resources.textFillColorSecondary,
                       )
@@ -356,17 +355,15 @@ class CoveSettingsSection extends StatelessWidget {
                       ),
               ),
             ),
-          if (hasDescription && !useAndroidStyle) ...[
+          if (hasDescription) ...[
             const SizedBox(height: CoveDesign.space4),
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: isCupertino ? 0 : CoveDesign.space16,
+                horizontal: CoveDesign.space16,
               ),
               child: Text(
                 description!,
-                style: useAndroidStyle
-                    ? CoveCupertinoTypography.settingsDescription(context)
-                    : isWindows
+                style: isWindows
                     ? fluentTheme!.typography.caption?.copyWith(
                         color: fluentTheme.resources.textFillColorSecondary,
                       )
@@ -374,12 +371,10 @@ class CoveSettingsSection extends StatelessWidget {
               ),
             ),
           ],
-          if (hasTitle || (hasDescription && !useAndroidStyle))
-            const SizedBox(height: CoveDesign.space8),
+          if (hasTitle || hasDescription)
+            SizedBox(height: CoveDesign.space8),
           if (isWindows)
             rows
-          else if (isCupertino)
-            CoveCupertinoGroupedSurface(child: rows)
           else
             Material(
               color: compactMaterial
@@ -390,11 +385,6 @@ class CoveSettingsSection extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: rows,
-            ),
-          if (useAndroidStyle && hasDescription)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 7, 14, 0),
-              child: Text(description!, style: CoveCupertinoTypography.settingsDescription(context)),
             ),
         ],
       ),
@@ -488,14 +478,14 @@ class CoveSettingsTile extends StatelessWidget {
         minHeight: isWindows
             ? 66
             : isCupertino
-            ? 48
+            ? prism.listRowMinHeight
             : compactMaterial
             ? 56
             : 64,
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          useAndroidStyle ? 14 : CoveDesign.space16,
+          CoveDesign.space16,
           isWindows
               ? 8
               : isCupertino
@@ -503,7 +493,7 @@ class CoveSettingsTile extends StatelessWidget {
               : compactMaterial
               ? CoveDesign.space8
               : CoveDesign.space12,
-          useAndroidStyle ? (trailingInset ?? 14) : CoveDesign.space16,
+          useAndroidStyle ? (trailingInset ?? 16) : CoveDesign.space16,
           isWindows
               ? 8
               : isCupertino
@@ -542,8 +532,8 @@ class CoveSettingsTile extends StatelessWidget {
                     final collapseHint =
                         useAndroidStyle && joinedDetails.length > 10;
                     void showHintDialog() {
-                      showCupertinoDialog<void>(
-                        context: context,
+                      showCoveDialog<void>(
+                        context,
                         barrierDismissible: true,
                         builder: (dialogContext) => Center(
                           child: CoveCupertinoAlert(
@@ -693,11 +683,13 @@ class CoveSettingsTile extends StatelessWidget {
         onTap: toggled == null ? null : onTap,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            autofocus: autofocus,
-            excludeFromSemantics: toggled != null,
-            child: toggled == null ? row : ExcludeSemantics(child: row),
+          child: CovePressable(scale: .985,
+            child: InkWell(
+              onTap: onTap,
+              autofocus: autofocus,
+              excludeFromSemantics: toggled != null,
+              child: toggled == null ? row : ExcludeSemantics(child: row),
+            ),
           ),
         ),
       );
@@ -1217,7 +1209,13 @@ class CoveSettingsSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveOnChanged = enabled ? onChanged : null;
+    final handler = enabled ? onChanged : null;
+    final effectiveOnChanged = handler == null ? null : (bool next) {
+      if (next != value && CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
+        CoveHaptics.light();
+      }
+      handler(next);
+    };
     final interfaceStyle = CoveDesignSystemScope.of(context);
     final isWindows = interfaceStyle == CoveInterfaceStyle.fluent;
     final isCupertino = interfaceStyle == CoveInterfaceStyle.cupertino;
@@ -1243,17 +1241,11 @@ class CoveSettingsSwitchTile extends StatelessWidget {
               semanticLabel: title,
             )
           : isCupertino
-          ? useAndroidStyle
-                ? CoveCupertinoSwitch(
-                    value: value,
-                    onChanged: effectiveOnChanged,
-                    label: title,
-                  )
-                : CupertinoSwitch(
-                    value: value,
-                    activeTrackColor: CoveCupertinoColors.controlAccent(context),
-                    onChanged: effectiveOnChanged,
-                  )
+          ? CoveCupertinoSwitch(
+              value: value,
+              onChanged: effectiveOnChanged,
+              label: title,
+            )
           : ExcludeSemantics(
               child: Switch(value: value, onChanged: effectiveOnChanged),
             ),

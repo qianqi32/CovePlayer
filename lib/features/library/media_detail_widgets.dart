@@ -5,6 +5,7 @@ enum _DetailLoadState { loading, error, ready }
 enum _SeasonEpisodeLayout { list, grid }
 
 enum _CupertinoDetailMenuAction {
+  animeTracking,
   switchRoute,
   playerEngineMenu,
   engineAutomatic,
@@ -49,42 +50,72 @@ class _SeriesDownloadButton extends StatelessWidget {
     final rule = downloads.rule(id);
     var count = rule?.count ?? 3;
     var specials = rule?.specials ?? false;
+    var cleanPlayed = rule?.cleanPlayed ?? false;
     final result = await showDialog<int>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
           title: const Text('订阅自动下载'),
           scrollable: true,
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('按季集顺序下载最早的未看分集。已下载文件继续保留，可到下载管理中删除。'),
-            DropdownButton<int>(
-              value: count,
-              items: [
-                for (final n in [1, 3, 5])
-                  DropdownMenuItem(value: n, child: Text('准备 $n 集未看内容')),
-              ],
-              onChanged: (value) => update(() => count = value!),
-            ),
-            SwitchListTile(
-              title: const Text('包含特别篇'),
-              value: specials,
-              onChanged: (value) => update(() => specials = value),
-            ),
-          ]),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('按季集顺序补充未看分集，遵循下载设置中的网络和空间限制。'),
+              DropdownButton<int>(
+                value: count,
+                items: [
+                  for (final n in [1, 3, 5])
+                    DropdownMenuItem(value: n, child: Text('准备 $n 集未看内容')),
+                ],
+                onChanged: (value) => update(() => count = value!),
+              ),
+              SwitchListTile(
+                title: const Text('包含特别篇'),
+                value: specials,
+                onChanged: (value) => update(() => specials = value),
+              ),
+              SwitchListTile(
+                title: const Text('自动清理已看分集'),
+                subtitle: const Text('仅清理本订阅下载且服务器已确认看完的分集'),
+                value: cleanPlayed,
+                onChanged: (value) => update(() => cleanPlayed = value),
+              ),
+            ],
+          ),
           actions: [
             if (rule != null)
-              TextButton(onPressed: () => Navigator.pop(context, 0), child: const Text('取消订阅')),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-            TextButton(onPressed: () => Navigator.pop(context, count), child: const Text('保存')),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 0),
+                child: const Text('取消订阅'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('返回'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, count),
+              child: const Text('保存'),
+            ),
           ],
         ),
       ),
     );
     if (result == null || !context.mounted) return;
     try {
-      await downloads.save(id, result == 0 ? null : (count: result, specials: specials));
+      await downloads.save(
+        id,
+        result == 0
+            ? null
+            : (count: result, specials: specials, cleanPlayed: cleanPlayed),
+      );
     } on Object {
-      if (context.mounted) showCoveFeedback(context, '无法保存下载订阅', severity: CoveFeedbackSeverity.error);
+      if (context.mounted) {
+        showCoveFeedback(
+          context,
+          '无法保存下载订阅',
+          severity: CoveFeedbackSeverity.error,
+        );
+      }
     }
   }
 
@@ -97,18 +128,26 @@ class _SeriesDownloadButton extends StatelessWidget {
         final rule = downloads.rule(id);
         final error = downloads.error(id);
         if (downloads.loadFailed) {
-          return TextButton(onPressed: () => downloads.refresh(), child: const Text('下载订阅读取失败，点击重试'));
+          return TextButton(
+            onPressed: () => downloads.refresh(),
+            child: const Text('下载订阅读取失败，点击重试'),
+          );
         }
         if (!downloads.ready) return const SizedBox.shrink();
-        return Wrap(children: [
-          TextButton.icon(
-            onPressed: downloads.saving ? null : () => _edit(context),
-            icon: const Icon(Icons.download_for_offline_outlined),
-            label: Text(rule == null ? '订阅自动下载' : '自动下载 · ${rule.count} 集未看'),
-          ),
-          if (error != null)
-            TextButton(onPressed: () => downloads.refresh(only: id), child: Text('$error，重试')),
-        ]);
+        return Wrap(
+          children: [
+            TextButton.icon(
+              onPressed: downloads.saving ? null : () => _edit(context),
+              icon: const Icon(Icons.download_for_offline_outlined),
+              label: Text(rule == null ? '订阅自动下载' : '自动下载 · ${rule.count} 集未看'),
+            ),
+            if (error != null)
+              TextButton(
+                onPressed: () => downloads.refresh(only: id),
+                child: Text('$error，重试'),
+              ),
+          ],
+        );
       },
     );
   }
@@ -133,19 +172,38 @@ class _DetailWatchHistoryState extends State<_DetailWatchHistory> {
     listenable: widget.preferences,
     builder: (context, _) {
       final preferences = widget.preferences;
-      final service = preferences.syncServiceFor(preferences.syncDetailHistorySource);
+      final service = preferences.syncServiceFor(
+        preferences.syncDetailHistorySource,
+      );
       final item = widget.item;
       if (service == null) {
         _identity = null;
         return _date(item.lastPlayedAt, '媒体服务器');
       }
-      final ids = {'tmdb': item.tmdbId, 'imdb': item.imdbId, 'tvdb': item.tvdbId};
-      final match = ids.entries.where((entry) => entry.value != null).firstOrNull;
-      if (match == null) return Text('缺少媒体 ID，无法匹配 ${service.displayName} 观看记录');
-      final identity = (service, service.accountRevision, item.type, match.key, match.value);
+      final ids = {
+        'tmdb': item.tmdbId,
+        'imdb': item.imdbId,
+        'tvdb': item.tvdbId,
+      };
+      final match = ids.entries
+          .where((entry) => entry.value != null)
+          .firstOrNull;
+      if (match == null) {
+        return Text('缺少媒体 ID，无法匹配 ${service.displayName} 观看记录');
+      }
+      final identity = (
+        service,
+        service.accountRevision,
+        item.type,
+        match.key,
+        match.value,
+      );
       if (_identity != identity) {
         _identity = identity;
-        _request = service.lastWatched(item.type, MapEntry(match.key, match.value!));
+        _request = service.lastWatched(
+          item.type,
+          MapEntry(match.key, match.value!),
+        );
       }
       return FutureBuilder<DateTime?>(
         key: ValueKey(identity),
@@ -171,14 +229,21 @@ class _DetailWatchHistoryState extends State<_DetailWatchHistory> {
     final local = date.toLocal().toString().substring(0, 16);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text('上次观看  $local · $source', style: Theme.of(context).textTheme.bodySmall),
+      child: Text(
+        '上次观看  $local · $source',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     );
   }
 }
 
 class _DetailContent extends StatefulWidget {
+  final AppPreferences preferences;
   final Widget activityPanel;
+  final bool resourceBadges;
   const _DetailContent({
+    required this.resourceBadges,
+    required this.preferences,
     required this.activityPanel,
     required this.server,
     required this.initialItem,
@@ -365,6 +430,36 @@ class _DetailContentState extends State<_DetailContent> {
   String? _cupertinoUpdatingPlayedItemId;
   final _cupertinoScrollController = CupertinoDetailScrollController();
   var _showCupertinoNavigationTitle = false;
+  List<AnimeService> _animeAccounts = const [];
+  String get _trackingLabel => _animeAccounts.isEmpty ? '观影与追番同步' : '关联追番条目';
+
+  Future<void> _loadAnimeAccounts() async {
+    try {
+      final accounts = await AnimeAccount.connected();
+      if (mounted) setState(() => _animeAccounts = accounts);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _animeAccounts = const []);
+      showCoveFeedback(context, '无法读取追番账号');
+    }
+  }
+
+  Future<void> _openTracking(MediaItem item) async {
+    await _loadAnimeAccounts();
+    if (!mounted) return;
+    if (_animeAccounts.isNotEmpty) {
+      await showAnimeTrackingSheet(context, server, item, _animeAccounts);
+      return;
+    }
+    await Navigator.of(context).push(
+      covePageRoute<void>(
+        preferences: widget.preferences,
+        builder: (_) => SyncSettingsPage(preferences: widget.preferences),
+      ),
+    );
+    if (mounted) await _loadAnimeAccounts();
+  }
+
   Color? _artworkSurfaceColor;
   Color? _cinemaSurfaceColor;
   String? _artworkColorKey;
@@ -377,6 +472,7 @@ class _DetailContentState extends State<_DetailContent> {
   void initState() {
     super.initState();
     _cupertinoScrollController.addListener(_handleCupertinoScroll);
+    if (canTrackAnime(widget.initialItem)) _loadAnimeAccounts();
     _synchronizeCupertinoEpisodeBrowser();
   }
 
@@ -568,6 +664,7 @@ class _DetailContentState extends State<_DetailContent> {
 
   Future<void> _setCupertinoFavorite(MediaItem item, bool favorite) async {
     if (_cupertinoUpdatingFavoriteItemId != null) return;
+    CoveHaptics.light();
     final contextGeneration = _cupertinoContextGeneration;
     final hadOverride = _cupertinoFavoriteOverrides.containsKey(item.id);
     final previous = _cupertinoFavoriteOverrides[item.id];
@@ -591,6 +688,7 @@ class _DetailContentState extends State<_DetailContent> {
 
   Future<void> _setCupertinoPlayed(MediaItem item, bool played) async {
     if (_cupertinoUpdatingPlayedItemId != null) return;
+    CoveHaptics.light();
     final contextGeneration = _cupertinoContextGeneration;
     final hadOverride = _cupertinoPlayedOverrides.containsKey(item.id);
     final previous = _cupertinoPlayedOverrides[item.id];
@@ -803,6 +901,7 @@ class _DetailContentState extends State<_DetailContent> {
     return widget.selectedMediaSourceId ??
         (current == null ? null : widget.savedVersionId(current));
   }
+
   int? get selectedAudioStreamIndex => widget.selectedAudioStreamIndex;
   int? get selectedSubtitleStreamIndex => widget.selectedSubtitleStreamIndex;
   int? get selectedSecondarySubtitleStreamIndex =>
@@ -842,15 +941,29 @@ class _DetailContentState extends State<_DetailContent> {
     final theme = Theme.of(context);
     final fluentWindows = isWindowsDesktop;
     final resolvedDetail = detail;
+    final batch =
+        onDownloadSeason != null &&
+        onOfflineDownload == null &&
+        (_cupertinoSeasonEpisodes != null ||
+            resolvedDetail?.playableChildren.isNotEmpty == true);
     final downloadAction =
-        resolvedDetail == null || resolvedDetail.canDownload == false
-        ? null
-        : onOfflineDownload ??
-              (resolvedDetail.isSeason &&
-                      onDownloadSeason != null &&
-                      resolvedDetail.playableChildren.isNotEmpty
-                  ? () => onDownloadSeason!(resolvedDetail.playableChildren)
-                  : null);
+        onOfflineDownload ??
+        (batch
+            ? () async {
+                final List<MediaItem> episodes;
+                try {
+                  episodes =
+                      await _cupertinoSeasonEpisodes ??
+                      resolvedDetail!.playableChildren;
+                } on Object {
+                  if (context.mounted) {
+                    showCoveFeedback(context, '本季分集加载失败，请重试');
+                  }
+                  return;
+                }
+                if (context.mounted) await onDownloadSeason?.call(episodes);
+              }
+            : null);
     final hasSeasonEpisodeBrowser =
         resolvedDetail != null &&
         onOpenChild != null &&
@@ -895,9 +1008,7 @@ class _DetailContentState extends State<_DetailContent> {
         : _artworkSurfaceColor ?? theme.colorScheme.surface;
     final detailBody = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: 280,
-        ),
+        constraints: const BoxConstraints(minHeight: 280),
         child: switch (state) {
           _DetailLoadState.loading => const _DetailLoadingBody(),
           _DetailLoadState.error => _DetailFailure(
@@ -963,6 +1074,11 @@ class _DetailContentState extends State<_DetailContent> {
     final heroActions = resolvedDetail == null
         ? null
         : _DetailHeroActions(
+            trackingLabel: _trackingLabel,
+            onTrack: canTrackAnime(resolvedDetail)
+                ? () => _openTracking(resolvedDetail)
+                : null,
+            supportsFavorite: server.kind.hasFavorites,
             isFavorite: isFavorite,
             isUpdatingFavorite: isUpdatingFavorite,
             onToggleFavorite: onToggleFavorite,
@@ -972,10 +1088,7 @@ class _DetailContentState extends State<_DetailContent> {
             offlineDownload: offlineDownload,
             isUpdatingOfflineDownload: isUpdatingOfflineDownload,
             onOfflineDownload: downloadAction,
-            isBatchDownload:
-                resolvedDetail.isSeason &&
-                onOfflineDownload == null &&
-                downloadAction != null,
+            isBatchDownload: batch,
             isPreparingDownloadPlan: isPreparingOfflineDownloadPlan,
             hasResume:
                 !isResumeHidden &&
@@ -1006,10 +1119,7 @@ class _DetailContentState extends State<_DetailContent> {
         resolvedDetail: resolvedDetail,
         contextDetail: contextDetail,
         downloadAction: downloadAction,
-        isBatchDownload:
-            resolvedDetail?.isSeason == true &&
-            onOfflineDownload == null &&
-            downloadAction != null,
+        isBatchDownload: batch,
       );
     }
     final seriesTitle = resolvedDetail?.seriesName?.trim();
@@ -1118,9 +1228,7 @@ class _DetailContentState extends State<_DetailContent> {
                 sliver: SliverToBoxAdapter(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: 280,
-                      ),
+                      constraints: const BoxConstraints(minHeight: 280),
                       child: detailBody,
                     ),
                   ),
@@ -1181,8 +1289,8 @@ class _DetailContentState extends State<_DetailContent> {
               resolvedDetail
         : presentedDetail;
     final phone = CoveCupertinoLayout.usesAndroidPhoneLayout(context);
-    final MediaItem? heroIdentityItem =
-        stageDetail ?? presentedItem ?? (phone ? widget.initialItem : null);
+    final MediaItem? heroIdentityItem = stageDetail ?? presentedItem ??
+        (phone || CoveCupertinoLayout.isAndroidPad(context) ? widget.initialItem : null);
     final episodeSeriesTitle =
         heroIdentityItem?.type == 'Episode' &&
             heroIdentityItem?.seriesName?.trim().isNotEmpty == true
@@ -1300,9 +1408,8 @@ class _DetailContentState extends State<_DetailContent> {
           )
         : outerTheme;
     final effectiveCupertinoTheme = useCinemaImmersion
-        ? cupertino.CupertinoTheme.of(
-            context,
-          ).copyWith(brightness: Brightness.dark)
+        ? cupertino.CupertinoTheme.of(context)
+              .copyWith(brightness: Brightness.dark)
         : cupertino.CupertinoTheme.of(context);
 
     final navDisplayTitle = episodeSeriesTitle ?? heroIdentityItem?.name ?? '';
@@ -1310,9 +1417,120 @@ class _DetailContentState extends State<_DetailContent> {
     final pageContent = Builder(
       builder: (innerContext) => TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: background),
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
-        builder: (innerContext, animatedBg, _) {
+        duration: CoveMotion.duration(
+          innerContext,
+          standard: CoveMotion.content,
+          reduced: Duration.zero,
+        ),
+        curve: CoveMotion.feedbackCurve,
+        child: CustomScrollView(
+          controller: _cupertinoScrollController,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: heroHeight),
+                child: heroIdentityItem == null
+                    ? SizedBox(
+                        height: heroHeight,
+                        child: state == _DetailLoadState.loading
+                            ? const CoveShimmer(
+                                child: ColoredBox(color: Color(0x30787880)),
+                              )
+                            : const SizedBox.shrink(),
+                      )
+                    : Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            height: artworkHeight,
+                            child: _CupertinoDetailHero(
+                              key: ValueKey(colorKey),
+                              requests: requests,
+                              onImageReady: (provider) =>
+                                  _acceptCupertinoArtwork(
+                                    colorKey!,
+                                    provider,
+                                    baseColor: outerBaseColor,
+                                    brightness: outerBrightness,
+                                  ),
+                              onImagesUnavailable: () =>
+                                  _clearCupertinoArtwork(colorKey!),
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              CoveCupertinoLayout.pageHorizontalInset(context),
+                              topInset + 72,
+                              CoveCupertinoLayout.pageHorizontalInset(context),
+                              8,
+                            ),
+                            child: Align(
+                              heightFactor: 1,
+                              child: _cupertinoDetailIdentity(
+                                innerContext,
+                                heroIdentityItem,
+                                activeItem:
+                                    _cupertinoSelectedEpisodeDetail ??
+                                    _cupertinoSelectedEpisode ??
+                                    presentedItem,
+                                fallbackTitle: episodeSeriesTitle,
+                                showTitleWhileLogoLoads: phone || CoveCupertinoLayout.isAndroidPad(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                CoveCupertinoLayout.pageHorizontalInset(context),
+                8,
+                CoveCupertinoLayout.pageHorizontalInset(context),
+                CoveCupertinoTokens.pageBottomInset +
+                    CoveCupertinoTokens.rootNavigationClearance +
+                    MediaQuery.paddingOf(innerContext).bottom,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: AnimatedSwitcher(
+                  duration: CoveMotion.duration(
+                    innerContext,
+                    standard: CoveMotion.content,
+                    reduced: Duration.zero,
+                  ),
+                  switchInCurve: CoveMotion.feedbackCurve,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
+                  ),
+                  child: presentedDetail == null
+                      ? switch (state) {
+                          _DetailLoadState.loading => _CupertinoDetailSkeleton(
+                            item: widget.initialItem,
+                          ),
+                          _DetailLoadState.error => _DetailFailure(
+                            message: widget.failureMessage,
+                            onRetry: onRetry,
+                          ),
+                          _DetailLoadState.ready => const SizedBox.shrink(),
+                        }
+                      : _cupertinoDetailBody(
+                          innerContext,
+                          presentedDetail,
+                          contextDetail: resolvedContext ?? resolvedDetail!,
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        builder: (innerContext, animatedBg, scroll) {
           final currentBg = animatedBg ?? background;
           return cupertino.CupertinoPageScaffold(
             backgroundColor: currentBg,
@@ -1341,100 +1559,7 @@ class _DetailContentState extends State<_DetailContent> {
                     color: _artworkSurfaceColor,
                     child: CoveCupertinoBackdrop(color: currentBg),
                   ),
-                CustomScrollView(
-                  controller: _cupertinoScrollController,
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: heroHeight),
-                        child: heroIdentityItem == null
-                            ? SizedBox(
-                                height: heroHeight,
-                                child: state == _DetailLoadState.loading
-                                    ? const CoveShimmer(child: ColoredBox(color: Color(0x30787880)))
-                                    : const SizedBox.shrink(),
-                              )
-                            : Stack(
-                                alignment: Alignment.bottomCenter,
-                                children: [
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    top: 0,
-                                    height: artworkHeight,
-                                    child: _CupertinoDetailHero(
-                                      key: ValueKey(colorKey),
-                                      requests: requests,
-                                      onImageReady: (provider) =>
-                                          _acceptCupertinoArtwork(
-                                            colorKey!,
-                                            provider,
-                                            baseColor: outerBaseColor,
-                                            brightness: outerBrightness,
-                                          ),
-                                      onImagesUnavailable: () =>
-                                          _clearCupertinoArtwork(colorKey!),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      CoveCupertinoLayout.pageHorizontalInset(context),
-                                      topInset + 72,
-                                      CoveCupertinoLayout.pageHorizontalInset(context),
-                                      8,
-                                    ),
-                                    child: Align(
-                                      heightFactor: 1,
-                                      child: _cupertinoDetailIdentity(
-                                        innerContext,
-                                        heroIdentityItem,
-                                        activeItem:
-                                            _cupertinoSelectedEpisodeDetail ??
-                                            _cupertinoSelectedEpisode ??
-                                            presentedItem,
-                                        fallbackTitle: episodeSeriesTitle,
-                                        showTitleWhileLogoLoads: phone,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        CoveCupertinoLayout.pageHorizontalInset(context),
-                        8,
-                        CoveCupertinoLayout.pageHorizontalInset(context),
-                        CoveCupertinoTokens.pageBottomInset +
-                            CoveCupertinoTokens.rootNavigationClearance +
-                            MediaQuery.paddingOf(innerContext).bottom,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: presentedDetail == null
-                            ? switch (state) {
-                                _DetailLoadState.loading =>
-                                  const _DetailLoadingBody(),
-                                _DetailLoadState.error => _DetailFailure(
-                                  message: widget.failureMessage,
-                                  onRetry: onRetry,
-                                ),
-                                _DetailLoadState.ready =>
-                                  const SizedBox.shrink(),
-                              }
-                            : _cupertinoDetailBody(
-                                innerContext,
-                                presentedDetail,
-                                contextDetail:
-                                    resolvedContext ?? resolvedDetail!,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
+                scroll!,
                 if (heroInStatusBar)
                   Positioned(
                     left: 0,
@@ -1460,10 +1585,11 @@ class _DetailContentState extends State<_DetailContent> {
                   trailingInset: hasSearchButton ? 114 : 68,
                 ),
                 Positioned(
-                  left: padLandscape ? CoveCupertinoLayout.pageHorizontalInset(context) : 14,
-                  right: padLandscape ? CoveCupertinoLayout.pageHorizontalInset(context) : 14,
+                  left: CoveCupertinoLayout.pageHorizontalInset(context),
+                  right: CoveCupertinoLayout.pageHorizontalInset(context),
                   top: topInset + 8,
-                  child: GlassBackdropGroup(
+                  child: CoveCupertinoGlassGroup(
+                    onMedia: useCinemaImmersion || heroInStatusBar,
                     child: Row(
                       children: [
                         _cupertinoNavigationAction(
@@ -1651,11 +1777,20 @@ class _DetailContentState extends State<_DetailContent> {
               ),
             ),
           ),
-        ],
+        ] else if (isSeriesStage && hierarchy != null &&
+            contextDetail.children.isEmpty && contextDetail.seasons.isEmpty)
+          FutureBuilder<MediaDetail>(
+            future: hierarchy,
+            builder: (context, snapshot) => snapshot.connectionState == ConnectionState.done
+                ? const SizedBox.shrink()
+                : const _PlaybackPlaceholder(),
+          ),
         const SizedBox(height: 8),
         Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 640 : 376),
+            constraints: BoxConstraints(
+              maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 640 : 376,
+            ),
             child: _cupertinoDetailActions(
               context,
               detail,
@@ -1735,7 +1870,7 @@ class _DetailContentState extends State<_DetailContent> {
             future: localExtras,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const SizedBox.shrink();
+                return _cupertinoRailPlaceholder(context, '预告与花絮');
               }
               if (snapshot.hasError) {
                 return Padding(
@@ -1774,7 +1909,7 @@ class _DetailContentState extends State<_DetailContent> {
                 );
               }
               if (items.isEmpty && similarItems!.isLoading) {
-                return const SizedBox.shrink();
+                return _cupertinoRailPlaceholder(context, '类似作品');
               }
               if (items.isEmpty) return const SizedBox.shrink();
               return Padding(
@@ -1800,10 +1935,7 @@ class _DetailContentState extends State<_DetailContent> {
           const SizedBox(height: 24),
           _cupertinoArtworkSection(context, stageDetail),
         ],
-        if (buildMediaDetailLinks(
-              stageDetail,
-              playbackDetail: playbackDetail,
-            )
+        if (buildMediaDetailLinks(stageDetail, playbackDetail: playbackDetail)
             case final detailLinks when detailLinks.isNotEmpty) ...[
           const SizedBox(height: 24),
           _cupertinoLinksSection(context, detailLinks),
@@ -2038,34 +2170,38 @@ class _DetailContentState extends State<_DetailContent> {
       genres: detail.genres.where((genre) => genre.trim().isNotEmpty).toList(),
       titleWidget: logo == null
           ? title()
-          : Column(mainAxisSize: MainAxisSize.min, children: [
-            Semantics(
-              header: !both,
-              label: both ? null : displayTitle,
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  height: 86,
-                  width: (screenWidth * 0.78).clamp(220.0, 340.0),
-                  child: CachedNetworkImage(
-                    imageUrl: logo.uri.toString(),
-                    httpHeaders: logo.headers,
-                    cacheKey: logo.cacheKey,
-                    cacheManager: CoveImageCacheManager.instance,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.center,
-                    fadeInDuration: const Duration(milliseconds: 140),
-                    fadeOutDuration: Duration.zero,
-                    placeholder: (context, url) => !both && showTitleWhileLogoLoads
-                        ? Center(child: title())
-                        : const SizedBox.shrink(),
-                    errorWidget: (context, url, error) =>
-                        both ? const SizedBox.shrink() : Center(child: title()),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: !both,
+                  label: both ? null : displayTitle,
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      height: 86,
+                      width: (screenWidth * 0.78).clamp(220.0, 340.0),
+                      child: CovePosterImage(
+                        imageUrl: logo.uri.toString(),
+                        httpHeaders: logo.headers,
+                        cacheKey: logo.cacheKey,
+                        cacheManager: CoveImageCacheManager.instance,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
+                        fadeOutDuration: Duration.zero,
+                        placeholder: (context, url) =>
+                            !both && showTitleWhileLogoLoads
+                            ? Center(child: title())
+                            : const SizedBox.shrink(),
+                        errorWidget: (context, url, error) => both
+                            ? const SizedBox.shrink()
+                            : Center(child: title()),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (both) title(),
+              ],
             ),
-            if (both) title(),
-          ]),
     );
   }
 
@@ -2141,97 +2277,103 @@ class _DetailContentState extends State<_DetailContent> {
     return Semantics(
       button: true,
       label: context.l10n.text(label),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(26),
-          ),
-          shadows: const [
-            BoxShadow(
-              color: Color(0x26000000),
-              blurRadius: 16,
-              offset: Offset(0, 4),
+      child: CovePressable(enabled: !loading && onPressed != null,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(26),
             ),
-          ],
-        ),
-        child: Material(
-          color: buttonColor,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(26),
+            shadows: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: loading ? null : onPressed,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (progress != null)
-                    Positioned.fill(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: progress,
-                          heightFactor: 1,
-                          child: const ColoredBox(color: Color(0x16000000)),
+          child: Material(
+            color: buttonColor,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              enableFeedback: false,
+              onTap: loading || onPressed == null ? null : () {
+                CoveHaptics.light();
+                onPressed();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (progress != null)
+                      Positioned.fill(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: progress,
+                            heightFactor: 1,
+                            child: const ColoredBox(color: Color(0x16000000)),
+                          ),
                         ),
                       ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 11,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (loading)
-                          const cupertino.CupertinoActivityIndicator(
-                            color: foreground,
-                          )
-                        else
-                          const Icon(
-                            cupertino.CupertinoIcons.play_fill,
-                            size: 20,
-                            color: foreground,
-                          ),
-                        const SizedBox(width: 9),
-                        Flexible(
-                          child: Text(
-                            context.l10n.text(label),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (loading)
+                            const cupertino.CupertinoActivityIndicator(
                               color: foreground,
-                              letterSpacing: -0.2,
+                            )
+                          else
+                            const Icon(
+                              cupertino.CupertinoIcons.play_fill,
+                              size: 20,
+                              color: foreground,
                             ),
-                          ),
-                        ),
-                        if (target != null) ...[
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 9),
                           Flexible(
                             child: Text(
-                              target,
+                              context.l10n.text(label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w500,
-                                color: foreground.withValues(alpha: 0.65),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: foreground,
+                                letterSpacing: -0.2,
                               ),
                             ),
                           ),
+                          if (target != null) ...[
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                target,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: foreground.withValues(alpha: 0.65),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -2315,30 +2457,31 @@ class _DetailContentState extends State<_DetailContent> {
                 ? () => unawaited(onSetPlayed!(!played))
                 : () => unawaited(_setCupertinoPlayed(inlineEpisode, !played)),
           ),
-        _cupertinoBareAction(
-          context,
-          icon: favorite
-              ? cupertino.CupertinoIcons.heart_fill
-              : cupertino.CupertinoIcons.heart,
-          label: favorite ? '已收藏' : '收藏',
-          semanticLabel: inlineEpisode == null
-              ? (favorite ? '取消收藏' : '收藏')
-              : (favorite ? '取消收藏所选分集' : '收藏所选分集'),
-          selected: favorite,
-          selectedColor: const Color(0xFFFF453A),
-          onPressed: favoriteUpdating
-              ? null
-              : inlineEpisode == null
-              ? () => unawaited(onToggleFavorite())
-              : () =>
-                    unawaited(_setCupertinoFavorite(inlineEpisode, !favorite)),
-        ),
+        if (server.kind.hasFavorites)
+          _cupertinoBareAction(
+            context,
+            icon: favorite
+                ? cupertino.CupertinoIcons.heart_fill
+                : cupertino.CupertinoIcons.heart,
+            label: favorite ? '已收藏' : '收藏',
+            semanticLabel: inlineEpisode == null
+                ? (favorite ? '取消收藏' : '收藏')
+                : (favorite ? '取消收藏所选分集' : '收藏所选分集'),
+            selected: favorite,
+            selectedColor: const Color(0xFFFF453A),
+            onPressed: favoriteUpdating
+                ? null
+                : inlineEpisode == null
+                ? () => unawaited(onToggleFavorite())
+                : () => unawaited(
+                    _setCupertinoFavorite(inlineEpisode, !favorite),
+                  ),
+          ),
         if (hasVideoPicker)
           CoveCupertinoMenuAnchor(
             enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: (anchor) => unawaited(
-              _showCupertinoVideoPicker(source, versions, anchor),
-            ),
+            onPointerOpen: (anchor) =>
+                unawaited(_showCupertinoVideoPicker(source, versions, anchor)),
             builder: (anchor) => _cupertinoBareAction(
               context,
               icon: cupertino.CupertinoIcons.video_camera,
@@ -2351,9 +2494,8 @@ class _DetailContentState extends State<_DetailContent> {
         if (hasAudioPicker)
           CoveCupertinoMenuAnchor(
             enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: (anchorContext) => unawaited(
-              _showCupertinoAudioPicker(source, anchorContext),
-            ),
+            onPointerOpen: (anchorContext) =>
+                unawaited(_showCupertinoAudioPicker(source, anchorContext)),
             builder: (anchorContext) => _cupertinoBareAction(
               context,
               icon: cupertino.CupertinoIcons.headphones,
@@ -2367,9 +2509,8 @@ class _DetailContentState extends State<_DetailContent> {
         if (hasSubtitlePicker)
           CoveCupertinoMenuAnchor(
             enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: (anchorContext) => unawaited(
-              _showCupertinoSubtitlePicker(source, anchorContext),
-            ),
+            onPointerOpen: (anchorContext) =>
+                unawaited(_showCupertinoSubtitlePicker(source, anchorContext)),
             builder: (anchorContext) => _cupertinoBareAction(
               context,
               icon: cupertino.CupertinoIcons.captions_bubble,
@@ -2396,9 +2537,8 @@ class _DetailContentState extends State<_DetailContent> {
     bool selected = false,
     Color selectedColor = cupertino.CupertinoColors.activeBlue,
   }) {
-    final baseColor = CoveCupertinoColors.primaryText(
-      context,
-    ).withValues(alpha: 0.80);
+    final baseColor = CoveCupertinoColors.primaryText(context)
+        .withValues(alpha: 0.80);
     final color = selected ? selectedColor : baseColor;
     return Tooltip(
       message: context.l10n.text(semanticLabel ?? label),
@@ -2409,24 +2549,49 @@ class _DetailContentState extends State<_DetailContent> {
         label: context.l10n.text(semanticLabel ?? label),
         onTap: onPressed,
         child: ExcludeSemantics(
-          child: cupertino.CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(44, 44),
-            onPressed: onPressed,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: color.withValues(alpha: .10),
-                  child: Icon(icon, size: 18, color: color),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  context.l10n.text(label),
-                  style: CoveTextStyle.caption2.of(context).copyWith(color: color),
-                ),
-              ],
+          child: CovePressable(enabled: onPressed != null,
+            child: cupertino.CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 44),
+              onPressed: onPressed,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: color.withValues(alpha: .10),
+                    child: AnimatedSwitcher(
+                      duration: CoveMotion.duration(
+                        context,
+                        standard: const Duration(milliseconds: 200),
+                        reduced: Duration.zero,
+                      ),
+                      switchInCurve: CoveMotion.feedbackCurve,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: .88,
+                            end: 1,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Icon(
+                        icon,
+                        key: ValueKey(selected),
+                        size: 18,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    context.l10n.text(label),
+                    style: CoveTextStyle.caption2.of(context).copyWith(color: color),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -2598,7 +2763,7 @@ class _DetailContentState extends State<_DetailContent> {
     final episodeGeneration = _cupertinoEpisodeRequestGeneration;
     final contextGeneration = _cupertinoContextGeneration;
     final selected = await Navigator.of(context).push<MediaItem>(
-      cupertino.CupertinoPageRoute<MediaItem>(
+      coveCupertinoPageRoute<MediaItem>(context,
         builder: (routeContext) {
           Widget page = CupertinoSeasonEpisodesPage(
             title: title,
@@ -2761,7 +2926,7 @@ class _DetailContentState extends State<_DetailContent> {
         activePlayback != null &&
         activePlayback.isPlayable &&
         onOpenCupertinoSources != null;
-    final useSharedSheet = CoveCupertinoLayout.usesAndroidPhoneLayout(context);
+    final useSharedSheet = CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
     Widget buildSheet(BuildContext sheetContext) =>
         _CupertinoEpisodeQuickSearchSheet(
           useSharedSheet: useSharedSheet,
@@ -2780,6 +2945,7 @@ class _DetailContentState extends State<_DetailContent> {
     final picked = useSharedSheet
         ? await showCoveAdaptiveSheet<({MediaItem item, bool play})>(
             context,
+            longList: true,
             cupertinoDarkSheet: Theme.of(context).brightness == Brightness.dark,
             builder: buildSheet,
           )
@@ -2969,7 +3135,7 @@ class _DetailContentState extends State<_DetailContent> {
     ValueChanged<MediaItem>? onSelectItem,
   }) {
     final layout = AppDisplayLayoutScope.of(context);
-    final selectionColor = CoveCupertinoColors.selectionAccent(context);
+    final selectionColor = Theme.of(context).colorScheme.primary;
     return GridView.builder(
       key: const ValueKey('cupertino-episode-number-grid'),
       shrinkWrap: true,
@@ -2987,11 +3153,6 @@ class _DetailContentState extends State<_DetailContent> {
         final played =
             _cupertinoPlayedOverrides[episode.id] ?? episode.isPlayed;
         final hasResume = episode.hasResume;
-        final borderColor = selected
-            ? selectionColor
-            : hasResume
-            ? selectionColor.withValues(alpha: .55)
-            : null;
         return Semantics(
           button: onSelectItem != null,
           selected: selected,
@@ -3007,10 +3168,11 @@ class _DetailContentState extends State<_DetailContent> {
               child: CoveCupertinoLiquidSurface(
                 radius: 12,
                 elevated: false,
-                borderColor: borderColor,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (selected)
+                      ColoredBox(color: selectionColor.withValues(alpha: .16)),
                     Center(
                       child: Text(
                         '${episode.indexNumber ?? index + 1}',
@@ -3107,7 +3269,10 @@ class _DetailContentState extends State<_DetailContent> {
         ];
     cards.sort((left, right) {
       if (left.selected != right.selected) return left.selected ? -1 : 1;
-      final quality = comparePlaybackMediaSourceQuality(left.source, right.source);
+      final quality = comparePlaybackMediaSourceQuality(
+        left.source,
+        right.source,
+      );
       if (quality != 0) return quality;
       if (left.isCurrentServer != right.isCurrentServer) {
         return left.isCurrentServer ? -1 : 1;
@@ -3122,8 +3287,10 @@ class _DetailContentState extends State<_DetailContent> {
       for (final card in cards) card.source,
     ]);
     final searching = otherSourceSearchInProgress;
-    final textScale = (MediaQuery.textScalerOf(context).scale(15) / 15)
-        .clamp(1.0, double.infinity);
+    final textScale = (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
+      1.0,
+      double.infinity,
+    );
     final sourceCardHeight = 126.0 * textScale;
     final totalCount = cards.length;
     return Column(
@@ -3149,18 +3316,16 @@ class _DetailContentState extends State<_DetailContent> {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: CoveCupertinoColors.primaryText(
-                          context,
-                        ).withValues(alpha: 0.82),
+                        color: CoveCupertinoColors.primaryText(context)
+                            .withValues(alpha: 0.82),
                       ),
                     ),
                     const SizedBox(width: 2),
                     Icon(
                       cupertino.CupertinoIcons.chevron_right,
                       size: 14,
-                      color: CoveCupertinoColors.primaryText(
-                        context,
-                      ).withValues(alpha: 0.65),
+                      color: CoveCupertinoColors.primaryText(context)
+                          .withValues(alpha: 0.65),
                     ),
                   ],
                 ),
@@ -3178,8 +3343,10 @@ class _DetailContentState extends State<_DetailContent> {
                 final columns = ((width + gap) / (154 * textScale + gap))
                     .floor()
                     .clamp(1, totalCount);
-                final cardWidth = ((width + gap) / columns - gap)
-                    .clamp(0.0, 236.0 * textScale);
+                final cardWidth = ((width + gap) / columns - gap).clamp(
+                  0.0,
+                  236.0 * textScale,
+                );
                 return ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -3250,7 +3417,7 @@ class _DetailContentState extends State<_DetailContent> {
     bool compact = false,
   }) {
     final resolvedServer = sourceServer ?? server;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final primaryText = CoveCupertinoColors.primaryText(context);
     final secondaryText = CoveCupertinoColors.secondaryText(context);
 
@@ -3271,27 +3438,11 @@ class _DetailContentState extends State<_DetailContent> {
         ? _compactFpsLabel(source.videoFrameRate!)
         : null;
 
-    final bgColor = selected
-        ? (dark
-              ? Colors.white.withValues(alpha: 0.14)
-              : Colors.black.withValues(alpha: 0.08))
-        : (dark
-              ? Colors.white.withValues(alpha: 0.075)
-              : Colors.black.withValues(alpha: 0.04));
-    final edgeColor = selected
-        ? (dark
-              ? Colors.white.withValues(alpha: 0.28)
-              : Colors.black.withValues(alpha: 0.18))
-        : (dark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06));
-
     final card = DecoratedBox(
       decoration: ShapeDecoration(
-        color: bgColor,
+        color: CoveSurfaceLevel.card.colorOf(scheme),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: edgeColor, width: selected ? 0.9 : 0.5),
         ),
       ),
       child: Padding(
@@ -3319,9 +3470,11 @@ class _DetailContentState extends State<_DetailContent> {
                 if (isBest) ...[
                   const SizedBox(width: 6),
                   DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0x2EFFC857),
-                      borderRadius: BorderRadius.circular(8),
+                    decoration: const ShapeDecoration(
+                      color: Color(0x2EFFC857),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                      ),
                     ),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(
@@ -3342,17 +3495,16 @@ class _DetailContentState extends State<_DetailContent> {
                 ],
                 if (selected) ...[
                   const SizedBox(width: 6),
-                  const Icon(
-                    cupertino.CupertinoIcons.checkmark_circle_fill,
-                    size: 17,
-                    color: Color(0xFF34C759),
-                  ),
+                  const CoveCupertinoSelectionBadge(size: 17),
                 ],
               ],
             ),
             const SizedBox(height: 9),
-            if (microTags.isNotEmpty || source.label.trim().isNotEmpty || fpsLabel != null)
-              Text(
+            MediaBadgeStrip(
+              source: source,
+              enabled: widget.resourceBadges,
+              fadeTrailing: true,
+              fallback: Text(
                 [
                   if (microTags.isEmpty && source.label.trim().isNotEmpty)
                     source.label.trim(),
@@ -3363,6 +3515,7 @@ class _DetailContentState extends State<_DetailContent> {
                 overflow: TextOverflow.ellipsis,
                 style: CoveTextStyle.caption2.of(context).copyWith(color: primaryText),
               ),
+            ),
             if (!compact) const Spacer(),
             if (compact) const SizedBox(height: 8),
             if (sizeLabel != null || bitrateLabel != null)
@@ -3691,9 +3844,13 @@ class _DetailContentState extends State<_DetailContent> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: CoveTextStyle.caption2.of(context).copyWith(
-                            color: CoveCupertinoColors.secondaryText(context),
-                          ),
+                          style: CoveTextStyle.caption2
+                              .of(context)
+                              .copyWith(
+                                color: CoveCupertinoColors.secondaryText(
+                                  context,
+                                ),
+                              ),
                         ),
                       ],
                     ],
@@ -3786,6 +3943,44 @@ class _DetailContentState extends State<_DetailContent> {
     );
   }
 
+  static const _railHeight = CoveCupertinoTokens.posterCardWidth /
+      CoveCupertinoTokens.posterAspectRatio + 48;
+
+  Widget _cupertinoRailPlaceholder(BuildContext context, String title) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _cupertinoDetailSectionTitle(context, title),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: _railHeight,
+              child: CoveShimmer(
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount:
+                      (MediaQuery.sizeOf(context).width /
+                              CoveCupertinoTokens.posterCardWidth)
+                          .ceil(),
+                  separatorBuilder: (_, _) => const SizedBox(
+                    width: CoveCupertinoTokens.posterCardSpacing,
+                  ),
+                  itemBuilder: (_, _) => const SizedBox(
+                    width: CoveCupertinoTokens.posterCardWidth,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: 48),
+                      child: ColoredBox(color: Color(0x30787880)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _cupertinoRailSection(
     BuildContext context, {
     required String title,
@@ -3797,10 +3992,7 @@ class _DetailContentState extends State<_DetailContent> {
       _cupertinoDetailSectionTitle(context, title),
       const SizedBox(height: 12),
       SizedBox(
-        height:
-            CoveCupertinoTokens.posterCardWidth /
-                CoveCupertinoTokens.posterAspectRatio +
-            48,
+        height: _railHeight,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
@@ -3854,28 +4046,21 @@ class _DetailContentState extends State<_DetailContent> {
     final imageHeight = landscape
         ? imageWidth / CoveCupertinoTokens.landscapeAspectRatio
         : imageWidth / CoveCupertinoTokens.posterAspectRatio;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final activeBorderColor = dark
-        ? Colors.white.withValues(alpha: 0.90)
-        : CoveCupertinoColors.selectionAccent(context);
-    final artwork = Container(
+    final artwork = SizedBox(
       width: imageWidth,
       height: imageHeight,
-      decoration: ShapeDecoration(
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(13),
-          side: selected
-              ? BorderSide(color: activeBorderColor, width: 1.8)
-              : BorderSide.none,
-        ),
-      ),
-      padding: selected ? const EdgeInsets.all(2) : EdgeInsets.zero,
       child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(selected ? 11 : 13),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
           fit: StackFit.expand,
           children: [
             _CupertinoFallbackRemoteImage(candidates: candidates),
+            if (selected)
+              Positioned(
+                right: 7,
+                bottom: item.hasResume ? 16 : 7,
+                child: const CoveCupertinoSelectionBadge(),
+              ),
             if (item.type == 'Episode' && (playedOverride ?? item.isPlayed))
               Positioned(
                 top: 7,
@@ -3985,23 +4170,25 @@ class _DetailContentState extends State<_DetailContent> {
     );
     final card = SizedBox(
       width: width,
-      child: cupertino.CupertinoButton(
-        padding: EdgeInsets.zero,
-        alignment: Alignment.topLeft,
-        onPressed: onTap,
-        child: compact
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  artwork,
-                  const SizedBox(width: 12),
-                  Expanded(child: information),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [artwork, const SizedBox(height: 8), information],
-              ),
+      child: CovePressable(enabled: onTap != null,
+        child: cupertino.CupertinoButton(
+          padding: EdgeInsets.zero,
+          alignment: Alignment.topLeft,
+          onPressed: onTap,
+          child: compact
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    artwork,
+                    const SizedBox(width: 12),
+                    Expanded(child: information),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [artwork, const SizedBox(height: 8), information],
+                ),
+        ),
       ),
     );
     if (onTap == null) return card;
@@ -4036,7 +4223,7 @@ class _DetailContentState extends State<_DetailContent> {
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
+                    customBorder: const StadiumBorder(),
                     onTap: () => unawaited(
                       launchUrl(
                         links[i].uri,
@@ -4044,16 +4231,12 @@ class _DetailContentState extends State<_DetailContent> {
                       ),
                     ),
                     child: Ink(
-                      decoration: BoxDecoration(
+                      decoration: ShapeDecoration(
                         color: dark
                             ? Colors.black.withValues(alpha: 0.22)
                             : Colors.black.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: dark
-                              ? Colors.white.withValues(alpha: 0.09)
-                              : Colors.black.withValues(alpha: 0.07),
-                          width: 0.5,
+                        shape: const RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(1000)),
                         ),
                       ),
                       child: Padding(
@@ -4092,10 +4275,6 @@ class _DetailContentState extends State<_DetailContent> {
     final cardColor = dark
         ? Colors.black.withValues(alpha: 0.22)
         : Colors.black.withValues(alpha: 0.045);
-    final borderColor = dark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
-
     IconData iconForKind(MediaDetailInfoCardKind kind) => switch (kind) {
       MediaDetailInfoCardKind.video => cupertino.CupertinoIcons.videocam,
       MediaDetailInfoCardKind.audio => cupertino.CupertinoIcons.volume_up,
@@ -4127,7 +4306,6 @@ class _DetailContentState extends State<_DetailContent> {
                           color: cardColor,
                           shape: RoundedSuperellipseBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: borderColor, width: 0.5),
                           ),
                         ),
                         child: Padding(
@@ -4213,7 +4391,6 @@ class _DetailContentState extends State<_DetailContent> {
                 color: cardColor,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: borderColor, width: 0.5),
                 ),
               ),
               child: Padding(
@@ -4240,15 +4417,14 @@ class _DetailContentState extends State<_DetailContent> {
   }
 
   Widget _cupertinoRemoteImage(BuildContext context, MediaImageRequest image) =>
-      CachedNetworkImage(
+      CovePosterImage(
         imageUrl: image.uri.toString(),
         httpHeaders: image.headers,
         cacheKey: image.cacheKey,
         cacheManager: CoveImageCacheManager.instance,
         fit: BoxFit.cover,
-        placeholder: (_, _) => ColoredBox(
-          color: Colors.white.withValues(alpha: 0.06),
-        ),
+        placeholder: (_, _) =>
+            ColoredBox(color: Colors.white.withValues(alpha: 0.06)),
         errorWidget: (_, _, _) => ColoredBox(
           color: Colors.white.withValues(alpha: 0.06),
           child: Icon(
@@ -4326,6 +4502,12 @@ class _DetailContentState extends State<_DetailContent> {
         submenuTitle: context.l10n.text('播放引擎'),
         children: engineChildren,
       ),
+      if (canTrackAnime(selectedEpisode ?? detail ?? widget.initialItem))
+        CoveCupertinoAnchoredMenuItem(
+          value: _CupertinoDetailMenuAction.animeTracking,
+          label: _trackingLabel,
+          icon: cupertino.CupertinoIcons.arrow_2_circlepath,
+        ),
       if (originalActionTarget && onCast != null)
         CoveCupertinoAnchoredMenuItem(
           value: _CupertinoDetailMenuAction.cast,
@@ -4428,6 +4610,11 @@ class _DetailContentState extends State<_DetailContent> {
       return;
     }
     switch (action) {
+      case _CupertinoDetailMenuAction.animeTracking:
+        await _openTracking(
+          _cupertinoSelectedEpisode ?? detail ?? widget.initialItem,
+        );
+        break;
       case _CupertinoDetailMenuAction.switchRoute:
         await widget.onSwitchRoute?.call();
         break;
@@ -4542,110 +4729,122 @@ class _DetailContentState extends State<_DetailContent> {
                     children: [
                       Positioned.fill(
                         child: resolvedDetail == null
-                          ? _DetailHeroPlaceholder(
-                              loading: state == _DetailLoadState.loading,
-                            )
-                          : _DetailHero(
-                              server: server,
-                              detail: resolvedDetail,
-                              showLogo: false,
-                              backgroundColor: backgroundColor,
-                              onImageReady: ambientColorKey == null
-                                  ? null
-                                  : (provider) => unawaited(
-                                      _resolveWindowsAmbientColor(
-                                        ambientColorKey,
-                                        provider,
+                            ? _DetailHeroPlaceholder(
+                                loading: state == _DetailLoadState.loading,
+                              )
+                            : _DetailHero(
+                                server: server,
+                                detail: resolvedDetail,
+                                showLogo: false,
+                                backgroundColor: backgroundColor,
+                                onImageReady: ambientColorKey == null
+                                    ? null
+                                    : (provider) => unawaited(
+                                        _resolveWindowsAmbientColor(
+                                          ambientColorKey,
+                                          provider,
+                                        ),
                                       ),
-                                    ),
-                            ),
+                              ),
                       ),
-                      Positioned.fill(child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const [0.0, 0.24, 0.56, 0.86, 1.0],
-                            colors: isDark
-                                ? [
-                                    const Color(0x36000000),
-                                    Colors.transparent,
-                                    backgroundColor.withValues(alpha: .46),
-                                    backgroundColor.withValues(alpha: .94),
-                                    backgroundColor,
-                                  ]
-                                : [
-                                    backgroundColor.withValues(alpha: .20),
-                                    backgroundColor.withValues(alpha: .68),
-                                    backgroundColor.withValues(alpha: .88),
-                                    backgroundColor.withValues(alpha: .94),
-                                    backgroundColor,
-                                  ],
-                          ),
-                        ),
-                      )),
-                      if (ambientColor != null)
-                        Positioned.fill(child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 420),
-                          curve: Curves.easeOutCubic,
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              center: const Alignment(-0.78, -0.42),
-                              radius: 1.15,
-                              colors: [
-                                ambientColor.withValues(
-                                  alpha: isDark ? 0.24 : 0.14,
-                                ),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        )),
-                      if (isDark)
-                        const Positioned.fill(child: DecoratedBox(
+                      Positioned.fill(
+                        child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              stops: [0.0, 0.50, 1.0],
-                              colors: [
-                                Color(0x88000000),
-                                Color(0x28000000),
-                                Color(0x00000000),
-                              ],
-                            ),
-                          ),
-                        )),
-                      if (context.findAncestorWidgetOfExactType<
-                              CoveWindowsContentNavigator>() == null)
-                        PositionedDirectional(
-                        start: 24,
-                        top: 16,
-                        child: CoveWindowsGlassSurface(
-                          borderRadius: BorderRadius.circular(999),
-                          color: CoveWindowsFluentTokens.glassSurface(
-                            Theme.of(context).brightness,
-                          ),
-                          borderColor: CoveWindowsFluentTokens.cardBorderColor(
-                            Theme.of(context).brightness,
-                          ),
-                          blur: 16,
-                          child: IconTheme.merge(
-                            data: IconThemeData(
-                              color: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? Colors.white
-                                  : const Color(0xFF202020),
-                            ),
-                            child: _HeroActionButton(
-                              key: const ValueKey('windows-detail-back'),
-                              tooltip: context.l10n.text('返回'),
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              icon: const Icon(Icons.arrow_back_rounded),
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.0, 0.24, 0.56, 0.86, 1.0],
+                              colors: isDark
+                                  ? [
+                                      const Color(0x36000000),
+                                      Colors.transparent,
+                                      backgroundColor.withValues(alpha: .46),
+                                      backgroundColor.withValues(alpha: .94),
+                                      backgroundColor,
+                                    ]
+                                  : [
+                                      backgroundColor.withValues(alpha: .20),
+                                      backgroundColor.withValues(alpha: .68),
+                                      backgroundColor.withValues(alpha: .88),
+                                      backgroundColor.withValues(alpha: .94),
+                                      backgroundColor,
+                                    ],
                             ),
                           ),
                         ),
                       ),
+                      if (ambientColor != null)
+                        Positioned.fill(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 420),
+                            curve: Curves.easeOutCubic,
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(-0.78, -0.42),
+                                radius: 1.15,
+                                colors: [
+                                  ambientColor.withValues(
+                                    alpha: isDark ? 0.24 : 0.14,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (isDark)
+                        const Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                stops: [0.0, 0.50, 1.0],
+                                colors: [
+                                  Color(0x88000000),
+                                  Color(0x28000000),
+                                  Color(0x00000000),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (context
+                              .findAncestorWidgetOfExactType<
+                                CoveWindowsContentNavigator
+                              >() ==
+                          null)
+                        PositionedDirectional(
+                          start: 24,
+                          top: 16,
+                          child: CoveWindowsGlassSurface(
+                            borderRadius: BorderRadius.circular(999),
+                            color: CoveWindowsFluentTokens.glassSurface(
+                              Theme.of(context).brightness,
+                            ),
+                            borderColor:
+                                CoveWindowsFluentTokens.cardBorderColor(
+                                  Theme.of(context).brightness,
+                                ),
+                            blur: 16,
+                            child: IconTheme.merge(
+                              data: IconThemeData(
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : const Color(0xFF202020),
+                              ),
+                              child: _HeroActionButton(
+                                key: const ValueKey('windows-detail-back'),
+                                tooltip: context.l10n.text('返回'),
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                icon: const Icon(Icons.arrow_back_rounded),
+                              ),
+                            ),
+                          ),
+                        ),
                       PositionedDirectional(
                         end: 24,
                         top: 16,
@@ -4879,7 +5078,6 @@ class _DetailContentState extends State<_DetailContent> {
   );
 }
 
-
 class _CupertinoFallbackRemoteImage extends StatefulWidget {
   const _CupertinoFallbackRemoteImage({required this.candidates});
 
@@ -4925,7 +5123,7 @@ class _CupertinoFallbackRemoteImageState
     }
     final activeIndex = _index.clamp(0, widget.candidates.length - 1);
     final request = widget.candidates[activeIndex];
-    return CachedNetworkImage(
+    return CovePosterImage(
       key: ValueKey(request.cacheKey),
       imageUrl: request.uri.toString(),
       httpHeaders: request.headers,
@@ -5018,10 +5216,7 @@ class _CupertinoEpisodeQuickSearchSheetState
       mainAxisSize: MainAxisSize.min,
       children: [
         if (shared)
-          CoveModalHeader(
-            title: text.text('分集快搜'),
-            subtitle: widget.title,
-          )
+          CoveModalHeader(title: text.text('分集快搜'), subtitle: widget.title)
         else ...[
           const SizedBox(height: 10),
           Container(
@@ -5086,13 +5281,11 @@ class _CupertinoEpisodeQuickSearchSheetState
           child: Row(
             children: [
               Expanded(
-                child: cupertino.CupertinoSearchTextField(
+                child: prism.SearchField(
                   controller: _controller,
                   autofocus: true,
-                  placeholder: text.text('输入集号（如 5）或集名搜索…'),
-                  style: TextStyle(color: foreground, fontSize: 14.5),
-                  placeholderStyle: TextStyle(color: secondary, fontSize: 14.5),
-                  backgroundColor: shared
+                  hintText: text.text('输入集号（如 5）或集名搜索…'),
+                  fill: shared
                       ? CoveCupertinoColors.groupedSurface(context)
                       : Colors.white.withValues(alpha: .09),
                   onChanged: (value) => setState(() => _query = value),
@@ -5193,7 +5386,7 @@ class _CupertinoEpisodeQuickSearchSheetState
                                     Icon(
                                       cupertino.CupertinoIcons.check_mark,
                                       size: 18,
-                                      color: foreground,
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                   ],
                                 ],

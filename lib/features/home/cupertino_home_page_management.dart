@@ -1,17 +1,18 @@
 import 'dart:convert';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
-    show Dialog, ReorderableDragStartListener, ReorderableListView;
+    show ReorderableDragStartListener, ReorderableListView;
 import 'package:flutter/services.dart';
 
+import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_modal.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
 import '../servers/server.dart';
+import '../servers/server_kind_icon.dart';
 import '../servers/server_icon_cache.dart';
 import 'cupertino_home_components.dart';
 
@@ -20,7 +21,7 @@ enum CupertinoHomeManagerActionType {
   selectServer,
   addBlank,
   addRecommended,
-  addServer,
+  discover,
   importFile,
   importClipboard,
   editCustom,
@@ -114,6 +115,10 @@ String cupertinoHomeComponentTitle(CupertinoHomeComponentSource source) =>
 String cupertinoHomeComponentViewLabel(CupertinoHomeComponentView view) =>
     switch (view) {
       CupertinoHomeComponentView.hero => '沉浸轮播',
+      CupertinoHomeComponentView.resumeAggregate => '继续观看聚合',
+      CupertinoHomeComponentView.categoryLandscape => '分类横向卡片（16:9）',
+      CupertinoHomeComponentView.categoryPoster => '分类竖向卡片（2:3）',
+      CupertinoHomeComponentView.categoryStack => '叠放媒体分类卡片',
       CupertinoHomeComponentView.landscape => '横向卡片（16:9）',
       CupertinoHomeComponentView.poster => '竖向卡片（2:3）',
       CupertinoHomeComponentView.sideInfo => '侧边信息卡',
@@ -235,6 +240,7 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
   BuildContext context, {
   required List<CupertinoHomePageConfiguration> pages,
   required List<Server> servers,
+  bool canDiscover = false,
   required Map<String, CupertinoHomePageConfiguration> sourcePages,
   required String? activeCustomPageId,
   required String? activeServerId,
@@ -242,7 +248,6 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
   onReorder,
   required Future<void> Function(CupertinoHomePageConfiguration) onDelete,
 }) {
-  final isWide = MediaQuery.sizeOf(context).width >= 720;
   final manager = _CupertinoHomePageManagerSheet(
     pages: pages,
     servers: servers,
@@ -251,31 +256,12 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
     activeServerId: activeServerId,
     onReorder: onReorder,
     onDelete: onDelete,
-    dialog: isWide,
+    canDiscover: canDiscover,
   );
-  if (context.findAncestorWidgetOfExactType<CoveSettingsSplitSurface>() != null) {
-    return Navigator.of(context).push(CupertinoPageRoute<CupertinoHomeManagerAction>(
-      builder: (_) => CupertinoPageScaffold(child: SafeArea(child: manager)),
-    ));
-  }
-  if (!isWide) {
-    return showCoveAdaptiveSheet<CupertinoHomeManagerAction>(
-      context,
-      builder: (_) => manager,
-    );
-  }
-  return showCoveDialog<CupertinoHomeManagerAction>(
+  return showCoveAdaptiveSheet<CupertinoHomeManagerAction>(
     context,
-    useBackdropBlur: true,
-    builder: (dialogContext) {
-      final height = (MediaQuery.sizeOf(dialogContext).height - 64).clamp(
-        360.0,
-        720.0,
-      );
-      return Dialog(
-        child: SizedBox(width: 680, height: height, child: manager),
-      );
-    },
+    longList: true,
+    builder: (_) => manager,
   );
 }
 
@@ -288,7 +274,7 @@ class _CupertinoHomePageManagerSheet extends StatefulWidget {
     required this.activeServerId,
     required this.onReorder,
     required this.onDelete,
-    required this.dialog,
+    required this.canDiscover,
   });
 
   final List<CupertinoHomePageConfiguration> pages;
@@ -298,7 +284,7 @@ class _CupertinoHomePageManagerSheet extends StatefulWidget {
   final String? activeServerId;
   final Future<void> Function(List<CupertinoHomePageConfiguration>) onReorder;
   final Future<void> Function(CupertinoHomePageConfiguration) onDelete;
-  final bool dialog;
+  final bool canDiscover;
 
   @override
   State<_CupertinoHomePageManagerSheet> createState() =>
@@ -438,39 +424,71 @@ class _CupertinoHomePageManagerSheetState
         ),
       );
 
-  Future<void> _more() async {
-    final action = await showCupertinoModalPopup<CupertinoHomeManagerAction>(
+  Future<void> _import() async {
+    final action = await showCoveActionSheet<CupertinoHomeManagerAction>(
       context: context,
-      builder: (sheet) => CupertinoActionSheet(
-        title: const Text('添加页面'),
+      builder: (sheet) => CoveActionSheet(
+        title: const Text('导入页面 JSON'),
         message: const Text('支持 CovePlayer 页面 JSON，外部组件需单独安装。'),
         actions: [
           for (final option in [
-            ('从文件导入', const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.importFile)),
-            ('从剪贴板导入', const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.importClipboard)),
-            for (final server in widget.servers)
-              ('从「${server.displayName}」创建', CupertinoHomeManagerAction(CupertinoHomeManagerActionType.addServer, server.id)),
-          ]) CupertinoActionSheetAction(onPressed: () => Navigator.pop(sheet, option.$2), child: Text(option.$1)),
+            (
+              '从文件导入',
+              const CupertinoHomeManagerAction(
+                CupertinoHomeManagerActionType.importFile,
+              ),
+            ),
+            (
+              '从剪贴板导入',
+              const CupertinoHomeManagerAction(
+                CupertinoHomeManagerActionType.importClipboard,
+              ),
+            ),
+          ])
+            CoveSheetAction(
+              onPressed: () => Navigator.pop(sheet, option.$2),
+              child: Text(option.$1),
+            ),
         ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(sheet), child: const Text('取消')),
+        cancelButton: CoveSheetAction(
+          onPressed: () => Navigator.pop(sheet),
+          child: const Text('取消'),
+        ),
       ),
     );
     if (mounted && action != null) _finish(action);
   }
 
   Future<void> _copy(CupertinoHomePageConfiguration page) async {
-    final copy = await showCupertinoModalPopup<bool>(context: context, builder: (sheet) => CupertinoActionSheet(
-      title: Text(page.name),
-      message: const Text('配置可能包含服务器标识、组件参数和自定义图片，分享前请检查。'),
-      actions: [CupertinoActionSheetAction(onPressed: () => Navigator.pop(sheet, true), child: const Text('复制页面 JSON'))],
-      cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(sheet), child: const Text('取消')),
-    ));
+    final copy = await showCoveActionSheet<bool>(
+      context: context,
+      builder: (sheet) => CoveActionSheet(
+        title: Text(page.name),
+        message: const Text('配置可能包含服务器标识、组件参数和自定义图片，分享前请检查。'),
+        actions: [
+          CoveSheetAction(
+            onPressed: () => Navigator.pop(sheet, true),
+            child: const Text('复制页面 JSON'),
+          ),
+        ],
+        cancelButton: CoveSheetAction(
+          onPressed: () => Navigator.pop(sheet),
+          child: const Text('取消'),
+        ),
+      ),
+    );
     if (copy != true) return;
     try {
       await Clipboard.setData(ClipboardData(text: jsonEncode(page.toJson())));
       if (mounted) showCoveFeedback(context, '已复制页面 JSON');
     } on PlatformException {
-      if (mounted) showCoveFeedback(context, '无法写入剪贴板', severity: CoveFeedbackSeverity.error);
+      if (mounted) {
+        showCoveFeedback(
+          context,
+          '无法写入剪贴板',
+          severity: CoveFeedbackSeverity.error,
+        );
+      }
     }
   }
 
@@ -478,198 +496,228 @@ class _CupertinoHomePageManagerSheetState
       Navigator.pop(context, action);
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * .84,
-    ),
-    child: Column(
-      children: [
-        CoveModalHeader(title: '页面管理', showDragHandle: !widget.dialog),
-        Expanded(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _sectionLabel(
-                  '自定义页面',
-                  _pages.length,
-                  expanded: _customExpanded,
-                  onTap: () =>
-                      setState(() => _customExpanded = !_customExpanded),
+  Widget build(BuildContext context) => Column(
+    children: [
+      CoveModalHeader(
+        title: '页面管理',
+        showDragHandle: true,
+        cupertinoTrailing: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: _import,
+          child: const Text('导入 JSON'),
+        ),
+      ),
+      Expanded(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.canDiscover) ...[
+                _managerRow(
+                  context,
+                  icon: CupertinoIcons.compass_fill,
+                  title: '片单广场',
+                  subtitle: '为当前页面加入或移除 TMDB 片单',
+                  selected: false,
+                  onTap: () => _finish(
+                    const CupertinoHomeManagerAction(
+                      CupertinoHomeManagerActionType.discover,
+                    ),
+                  ),
                 ),
-                if (_customExpanded && _pages.isEmpty)
-                  _emptyCustomPages(context)
-                else if (_customExpanded)
-                  ReorderableListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    buildDefaultDragHandles: false,
-                    itemCount: _pages.length,
-                    onReorderItem: _reorder,
-                    proxyDecorator: (child, _, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    itemBuilder: (context, index) {
-                      final page = _pages[index];
-                      return KeyedSubtree(
-                        key: ValueKey(page.id),
-                        child: GestureDetector(
-                          onLongPress: () => _copy(page),
-                          child: _swipeablePage(
-                            page,
-                            _managerRow(
-                              context,
-                              icon: cupertinoHomePageIconData(page.icon),
-                              leading: Container(
-                                width: CoveCupertinoTokens.rowIconSize,
-                                height: CoveCupertinoTokens.rowIconSize,
-                                decoration: BoxDecoration(
-                                  color: CupertinoColors.systemGrey5
-                                      .resolveFrom(context),
-                                  shape: BoxShape.circle,
+                const SizedBox(height: 14),
+              ],
+              _sectionLabel(
+                '自定义页面',
+                _pages.length,
+                expanded: _customExpanded,
+                onTap: () => setState(() => _customExpanded = !_customExpanded),
+              ),
+              if (_customExpanded && _pages.isEmpty)
+                _emptyCustomPages(context)
+              else if (_customExpanded)
+                ReorderableListView.builder(
+                  primary: false,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: _pages.length,
+                  onReorderItem: _reorder,
+                  proxyDecorator: (child, _, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  itemBuilder: (context, index) {
+                    final page = _pages[index];
+                    return KeyedSubtree(
+                      key: ValueKey(page.id),
+                      child: GestureDetector(
+                        onLongPress: () => _copy(page),
+                        child: _swipeablePage(
+                          page,
+                          _managerRow(
+                            context,
+                            icon: cupertinoHomePageIconData(page.icon),
+                            leading: Container(
+                              width: CoveCupertinoTokens.rowIconSize,
+                              height: CoveCupertinoTokens.rowIconSize,
+                              decoration: BoxDecoration(
+                                color: CupertinoColors.systemGrey5.resolveFrom(
+                                  context,
                                 ),
-                                alignment: Alignment.center,
-                                child: CupertinoHomePageIconArtwork(
-                                  icon: page.icon,
-                                  artwork: page.iconArtwork,
-                                  image: page.iconImage,
-                                  size:
-                                      page.iconArtwork == null &&
-                                          page.iconImage == null
-                                      ? 18
-                                      : CoveCupertinoTokens.rowIconSize,
-                                ),
+                                shape: BoxShape.circle,
                               ),
-                              title: page.name,
-                              first: index == 0,
-                              last: index == _pages.length - 1,
-                              subtitle: '${page.components.length} 个组件',
-                              selected: widget.activeCustomPageId == page.id,
-                              onTap: () => _finish(
-                                CupertinoHomeManagerAction(
-                                  CupertinoHomeManagerActionType.selectCustom,
-                                  page.id,
-                                ),
+                              alignment: Alignment.center,
+                              child: CupertinoHomePageIconArtwork(
+                                icon: page.icon,
+                                artwork: page.iconArtwork,
+                                image: page.iconImage,
+                                size:
+                                    page.iconArtwork == null &&
+                                        page.iconImage == null
+                                    ? 18
+                                    : CoveCupertinoTokens.rowIconSize,
                               ),
-                              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                                if (_pages.length > 1) ReorderableDragStartListener(
-                                  index: index,
-                                  enabled: !_savingOrder && _deletingPageId == null,
-                                  child: SizedBox.square(dimension: 36, child: Icon(CupertinoIcons.line_horizontal_3,
-                                    size: 19, color: CupertinoColors.secondaryLabel.resolveFrom(context), semanticLabel: '拖动排序')),
-                                ),
+                            ),
+                            title: page.name,
+                            first: index == 0,
+                            last: index == _pages.length - 1,
+                            subtitle: '${page.components.length} 个组件',
+                            selected: widget.activeCustomPageId == page.id,
+                            onTap: () => _finish(
+                              CupertinoHomeManagerAction(
+                                CupertinoHomeManagerActionType.selectCustom,
+                                page.id,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_pages.length > 1)
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    enabled:
+                                        !_savingOrder &&
+                                        _deletingPageId == null,
+                                    child: SizedBox.square(
+                                      dimension: 36,
+                                      child: Icon(
+                                        CupertinoIcons.line_horizontal_3,
+                                        size: 19,
+                                        color: CupertinoColors.secondaryLabel
+                                            .resolveFrom(context),
+                                        semanticLabel: '拖动排序',
+                                      ),
+                                    ),
+                                  ),
                                 CupertinoButton(
-                                minimumSize: const Size.square(36),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => _finish(
-                                  CupertinoHomeManagerAction(
-                                    CupertinoHomeManagerActionType.editCustom,
-                                    page.id,
+                                  minimumSize: const Size.square(36),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () => _finish(
+                                    CupertinoHomeManagerAction(
+                                      CupertinoHomeManagerActionType.editCustom,
+                                      page.id,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    CupertinoIcons.gear,
+                                    size: 19,
+                                    color: CupertinoColors.secondaryLabel
+                                        .resolveFrom(context),
                                   ),
                                 ),
-                                child: Icon(
-                                  CupertinoIcons.gear,
-                                  size: 19,
-                                  color: CupertinoColors.secondaryLabel
-                                      .resolveFrom(context),
-                                ),
-                                ),
-                              ]),
+                              ],
                             ),
                           ),
                         ),
-                      );
-                    },
-                  ),
-                const SizedBox(height: 14),
-                _sectionLabel(
-                  '来源页面',
-                  widget.servers.length,
-                  expanded: _sourcesExpanded,
-                  onTap: () =>
-                      setState(() => _sourcesExpanded = !_sourcesExpanded),
+                      ),
+                    );
+                  },
                 ),
-                if (_sourcesExpanded && widget.servers.isEmpty)
-                  _sourceEmpty(context)
-                else if (_sourcesExpanded)
-                  for (final (index, server) in widget.servers.indexed)
-                    _managerRow(
-                        context,
-                        first: index == 0,
-                        last: index == widget.servers.length - 1,
-                        icon: CupertinoIcons.play_rectangle_fill,
-                        leading: CupertinoServerPageIcon(
-                          server: server,
-                          size: CoveCupertinoTokens.rowIconSize,
+              const SizedBox(height: 14),
+              _sectionLabel(
+                '资源',
+                widget.servers.length,
+                expanded: _sourcesExpanded,
+                onTap: () =>
+                    setState(() => _sourcesExpanded = !_sourcesExpanded),
+              ),
+              if (_sourcesExpanded && widget.servers.isEmpty)
+                _sourceEmpty(context)
+              else if (_sourcesExpanded)
+                for (final (index, server) in widget.servers.indexed)
+                  _managerRow(
+                    context,
+                    first: index == 0,
+                    last: index == widget.servers.length - 1,
+                    icon: CupertinoIcons.play_rectangle_fill,
+                    leading: CupertinoServerPageIcon(
+                      server: server,
+                      size: CoveCupertinoTokens.rowIconSize,
+                    ),
+                    title: server.displayName,
+                    subtitle: widget.sourcePages.containsKey(server.id)
+                        ? '已定制布局'
+                        : server.routeName,
+                    selected: widget.activeServerId == server.id,
+                    onTap: () => _finish(
+                      CupertinoHomeManagerAction(
+                        CupertinoHomeManagerActionType.selectServer,
+                        server.id,
+                      ),
+                    ),
+                    trailing: CupertinoButton(
+                      minimumSize: const Size.square(36),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _finish(
+                        CupertinoHomeManagerAction(
+                          CupertinoHomeManagerActionType.editServer,
+                          server.id,
                         ),
-                        title: server.displayName,
-                        subtitle: widget.sourcePages.containsKey(server.id)
-                            ? '已定制布局'
-                            : null,
-                        selected: widget.activeServerId == server.id,
-                        onTap: () => _finish(
-                          CupertinoHomeManagerAction(
-                            CupertinoHomeManagerActionType.selectServer,
-                            server.id,
-                          ),
+                      ),
+                      child: Icon(
+                        CupertinoIcons.gear,
+                        size: 19,
+                        color: CupertinoColors.secondaryLabel.resolveFrom(
+                          context,
                         ),
-                        trailing: widget.activeServerId == server.id
-                            ? CupertinoButton(
-                                minimumSize: const Size.square(36),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => _finish(
-                                  CupertinoHomeManagerAction(
-                                    CupertinoHomeManagerActionType.editServer,
-                                    server.id,
-                                  ),
-                                ),
-                                child: Icon(
-                                  CupertinoIcons.gear,
-                                  size: 19,
-                                  color: CupertinoColors.secondaryLabel
-                                      .resolveFrom(context),
-                                ),
-                              )
-                            : null,
-                    ),
-                const SizedBox(height: 14),
-                _sectionLabel('添加页面', null),
-                _managerRow(
-                  context,
-                  icon: CupertinoIcons.plus,
-                  title: '空白页面',
-                  last: false,
-                  subtitle: '创建页面后自由添加内容组件',
-                  selected: false,
-                  onTap: () => _finish(
-                    const CupertinoHomeManagerAction(
-                      CupertinoHomeManagerActionType.addBlank,
+                      ),
                     ),
                   ),
-                ),
-                _managerRow(
-                  context,
-                  icon: CupertinoIcons.sparkles,
-                  first: false,
-                  title: '推荐页面',
-                  last: false,
-                  subtitle: '使用 TMDB 热映、电影、剧集和动画内容',
-                  selected: false,
-                  onTap: () => _finish(
-                    const CupertinoHomeManagerAction(
-                      CupertinoHomeManagerActionType.addRecommended,
-                    ),
+              const SizedBox(height: 14),
+              _sectionLabel('添加页面', null),
+              _managerRow(
+                context,
+                icon: CupertinoIcons.plus,
+                title: '空白页面',
+                last: false,
+                subtitle: '创建页面后自由添加内容组件',
+                selected: false,
+                onTap: () => _finish(
+                  const CupertinoHomeManagerAction(
+                    CupertinoHomeManagerActionType.addBlank,
                   ),
                 ),
-                _managerRow(context, icon: CupertinoIcons.ellipsis, first: false,
-                  title: '更多', subtitle: '从服务器创建或导入页面 JSON', selected: false, onTap: _more),
-              ],
-            ),
+              ),
+              _managerRow(
+                context,
+                icon: CupertinoIcons.sparkles,
+                first: false,
+                title: '推荐页面',
+                last: true,
+                subtitle: '使用 TMDB 热映、电影、剧集和动画内容',
+                selected: false,
+                onTap: () => _finish(
+                  const CupertinoHomeManagerAction(
+                    CupertinoHomeManagerActionType.addRecommended,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
-    ),
+      ),
+    ],
   );
 
   Widget _sectionLabel(
@@ -801,15 +849,7 @@ class CupertinoServerPageIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = server.icon?.trim();
-    final fallback = Padding(
-      padding: EdgeInsets.all(size * .18),
-      child: Image.asset(
-        server.kind == ServerKind.emby
-            ? 'assets/images/servers/emby.png'
-            : 'assets/images/servers/jellyfin.png',
-        fit: BoxFit.contain,
-      ),
-    );
+    final fallback = ServerKindIcon(server.kind, size: size);
     return ClipOval(
       child: ColoredBox(
         color: CupertinoColors.systemGrey5.resolveFrom(context),
@@ -823,7 +863,7 @@ class CupertinoServerPageIcon extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => fallback,
                 )
-              : CachedNetworkImage(
+              : CovePosterImage(
                   imageUrl: icon,
                   httpHeaders: ServerIconCache.headersFor(server, icon),
                   cacheKey: ServerIconCache.keyFor(icon),

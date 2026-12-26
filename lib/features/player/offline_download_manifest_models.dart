@@ -8,6 +8,7 @@ class OfflineDownloadManifestEntry {
     required this.item,
     this.originalTitle,
     this.version,
+    this.subscription,
   });
 
   final String downloadId;
@@ -16,6 +17,7 @@ class OfflineDownloadManifestEntry {
   final MediaItem item;
   final String? originalTitle;
   final String? version;
+  final String? subscription;
 
   String? get _versionSummary {
     final detail = item;
@@ -36,6 +38,7 @@ class OfflineDownloadManifestEntry {
     'item': item.toItemSnapshotJson(),
     'originalTitle': ?(item is MediaDetail ? (item as MediaDetail).originalTitle : originalTitle),
     'version': ?_versionSummary,
+    'subscription': ?subscription,
   };
 
   factory OfflineDownloadManifestEntry.fromJson(Map<String, dynamic> json) {
@@ -59,6 +62,7 @@ class OfflineDownloadManifestEntry {
       item: MediaItem.fromSnapshotJson(Map<String, dynamic>.from(item['item'] as Map? ?? item)),
       originalTitle: (json['originalTitle'] ?? item['originalTitle']) as String?,
       version: json['version'] as String?,
+      subscription: json['subscription'] as String?,
     );
   }
 }

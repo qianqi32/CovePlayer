@@ -89,7 +89,7 @@ class _AndroidFeaturedMediaState extends State<_AndroidFeaturedMedia> {
                 opacity: _imageLoaded ? 1 : 0,
                 duration: const Duration(milliseconds: 420),
                 curve: Curves.easeOutCubic,
-                child: CachedNetworkImage(
+                child: CovePosterImage(
                   imageUrl: image.uri.toString(),
                   httpHeaders: image.headers,
                   cacheKey: image.cacheKey,

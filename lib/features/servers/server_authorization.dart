@@ -17,6 +17,9 @@ Map<String, String> mediaServerAuthorizationHeaders(
   Server server, {
   String deviceName = 'Android',
 }) {
+  if (server.kind == ServerKind.plex) {
+    return plexHeaders(server.deviceId, server.token);
+  }
   final identity = mediaBrowserAuthorizationValue(
     deviceId: server.deviceId,
     deviceName: deviceName,
@@ -36,6 +39,16 @@ Map<String, String> mediaServerAuthorizationHeaders(
     if (server.kind == ServerKind.jellyfin) 'X-Emby-Language': 'zh-cn',
   });
 }
+
+Map<String, String> plexHeaders(String deviceId, [String? token]) =>
+    withCovePlayerUserAgent({
+      'Accept': 'application/json',
+      'X-Plex-Product': 'CovePlayer',
+      'X-Plex-Version': '0.1.0',
+      'X-Plex-Client-Identifier': deviceId,
+      'X-Plex-Platform': 'Flutter',
+      'X-Plex-Token': ?token,
+    });
 
 /// Returns the API base used after Jellyfin 12 removed its legacy route
 /// prefixes, or `null` when [url] does not end in one of those prefixes.

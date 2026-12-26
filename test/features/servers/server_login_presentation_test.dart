@@ -51,24 +51,24 @@ void main() {
         ),
       );
 
-      final hostField = find.byType(TextFormField).first;
+      final hostField = find.byType(CoveTextFormField).first;
       await tester.enterText(hostField, 'https://emby.example.com:443/emby');
       await tester.pump();
 
       expect(
-        tester.widget<TextFormField>(hostField).controller?.text,
+        tester.widget<CoveTextFormField>(hostField).controller?.text,
         'emby.example.com',
       );
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField).at(1))
+            .widget<CoveTextFormField>(find.byType(CoveTextFormField).at(1))
             .controller
             ?.text,
         '443',
       );
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField).at(2))
+            .widget<CoveTextFormField>(find.byType(CoveTextFormField).at(2))
             .controller
             ?.text,
         'emby',
@@ -88,8 +88,8 @@ void main() {
       ),
     );
 
-    final passwordField = tester.widget<TextFormField>(
-      find.byType(TextFormField).last,
+    final passwordField = tester.widget<CoveTextFormField>(
+      find.byType(CoveTextFormField).last,
     );
     expect(passwordField.validator, isNull);
   });
@@ -123,10 +123,10 @@ void main() {
         ),
       ),
     );
-    final passwordField = find.byType(TextFormField).last;
+    final passwordField = find.byType(CoveTextFormField).last;
     expect(store.passwordReadCount, 0);
     expect(
-      tester.widget<TextFormField>(passwordField).controller?.text,
+      tester.widget<CoveTextFormField>(passwordField).controller?.text,
       isEmpty,
     );
     expect(
@@ -139,12 +139,19 @@ void main() {
     );
     expect(tester.widget<EditableText>(passwordEditor).obscureText, isTrue);
 
-    await tester.tap(find.byTooltip('显示密码'));
+    await tester.tap(
+      find.descendant(
+        of: passwordField,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is CoveIconButton && widget.tooltip == '显示密码',
+        ),
+      ),
+    );
     await tester.pump();
 
     expect(tester.widget<EditableText>(passwordEditor).obscureText, isFalse);
     expect(
-      tester.widget<TextFormField>(passwordField).controller?.text,
+      tester.widget<CoveTextFormField>(passwordField).controller?.text,
       'saved-password',
     );
 

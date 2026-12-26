@@ -87,15 +87,24 @@ extension _SettingsTabChoices on _SettingsTabState {
         ),
         CoveSettingsChoice(
           value: Anime4kMode.adaptiveSharpen,
-          label: context.l10n.text('自适应锐化'),
+          label: context.l10n.text('轻度锐化（adaptive-sharpen）'),
+        ),
+        const CoveSettingsChoice(value: Anime4kMode.fsr1, label: '通用超分（FSR1）'),
+        const CoveSettingsChoice(
+          value: Anime4kMode.balanced,
+          label: '动漫增强（Anime4K 均衡）',
+        ),
+        const CoveSettingsChoice(
+          value: Anime4kMode.artCnn,
+          label: 'ArtCNN · 真人影视超分',
+        ),
+        const CoveSettingsChoice(
+          value: Anime4kMode.nvScaler,
+          label: 'NVScaler · 轻量缩放锐化',
         ),
         CoveSettingsChoice(
           value: Anime4kMode.fast,
           label: context.l10n.text('快速（高光钳制）'),
-        ),
-        CoveSettingsChoice(
-          value: Anime4kMode.balanced,
-          label: context.l10n.text('平衡'),
         ),
         CoveSettingsChoice(
           value: Anime4kMode.highQuality,

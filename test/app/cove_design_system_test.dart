@@ -1,3 +1,7 @@
+import 'package:cove_player/ui/cove_cupertino_icons.dart';
+import 'package:cove_player/ui/apple_navigation_dock.dart';
+import 'package:cove_player/app/cove_localizations.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:cove_player/app/cove_cupertino_design.dart';
@@ -11,7 +15,7 @@ import 'package:cove_player/core/storage/app_preferences.dart';
 
 Widget _host({required CoveInterfaceStyle style, required Widget child}) =>
     MaterialApp(
-      localizationsDelegates: const [fluent.FluentLocalizations.delegate],
+      localizationsDelegates: const [PrismLocalizationsDelegate(), fluent.FluentLocalizations.delegate],
       home: CoveDesignSystemScope(
         style: style,
         child: Scaffold(body: child),
@@ -19,6 +23,76 @@ Widget _host({required CoveInterfaceStyle style, required Widget child}) =>
     );
 
 void main() {
+  testWidgets('Prism Dock 保留四枚导航图标和独立搜索', (tester) async {
+    int? selected;
+    var searched = false;
+    await tester.pumpWidget(
+      _host(
+        style: CoveInterfaceStyle.cupertino,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AppleNavigationDock(
+              index: 0,
+              collapsed: false,
+              hidden: false,
+              onExpand: () {},
+              onSearch: () => searched = true,
+              onChanged: (index) => selected = index,
+            ),
+          ],
+        ),
+      ),
+    );
+    final icons = tester.widgetList<CoveDockIcon>(find.byType(CoveDockIcon));
+    expect(icons.map((icon) => icon.index).toSet(), {0, 1, 2, 3, null});
+    await tester.tap(find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == 2).first);
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+    await tester.tap(find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == null));
+    expect(searched, isTrue);
+  });
+
+  testWidgets('Prism 锚定菜单按下展开并连续滑选', (tester) async {
+    int? picked;
+    Future<void> open(BuildContext anchor) async {
+      picked = await showCoveCupertinoAnchoredMenu<int>(
+        anchor,
+        anchorContext: anchor,
+        barrierLabel: '关闭',
+        items: const [
+          CoveCupertinoAnchoredMenuItem(value: 1, label: '添加资源'),
+          CoveCupertinoAnchoredMenuItem(value: 2, label: '更换图标'),
+          CoveCupertinoAnchoredMenuItem(value: 3, label: '资源统计'),
+        ],
+      );
+    }
+
+    await tester.pumpWidget(
+      _host(
+        style: CoveInterfaceStyle.cupertino,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: CoveCupertinoMenuAnchor(
+            onPointerOpen: open,
+            builder: (_) => const SizedBox.square(dimension: 48, child: Icon(CupertinoIcons.add)),
+          ),
+        ),
+      ),
+    );
+    final press = await tester.startGesture(tester.getCenter(find.byIcon(CupertinoIcons.add)));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    final last = find.text('资源统计');
+    expect(last, findsOneWidget);
+    await press.moveTo(tester.getCenter(last));
+    await tester.pump();
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(picked, 3);
+    expect(last, findsNothing);
+  });
+
   testWidgets('Material backend exposes Material controls', (tester) async {
     await tester.pumpWidget(
       _host(
@@ -83,7 +157,7 @@ void main() {
 
     expect(find.byType(CupertinoButton), findsOneWidget);
     expect(find.byType(CupertinoTextField), findsOneWidget);
-    expect(find.byType(CupertinoSwitch), findsOneWidget);
+    expect(find.byType(prism.Switch), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('Cupertino settings use native page and controls', (
@@ -123,7 +197,7 @@ void main() {
     );
 
     expect(find.byType(CoveCupertinoBackdrop), findsOneWidget);
-    expect(find.byType(CupertinoSwitch), findsOneWidget);
+    expect(find.byType(prism.Switch), findsOneWidget);
     await tester.tap(find.text('颜色'));
     await tester.pumpAndSettle();
     expect(find.text('深色'), findsOneWidget);

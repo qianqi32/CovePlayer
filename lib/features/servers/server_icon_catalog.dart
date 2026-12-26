@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -35,6 +36,29 @@ class SecureServerIconCatalogStore implements ServerIconCatalogStore {
 
 typedef ServerIconImagePrefetcher = Future<void> Function(String url);
 
+String _directUrl(Uri uri) {
+  final parts = uri.pathSegments;
+  if (uri.host == 'github.com' && parts.length >= 5 && parts[2] == 'raw') {
+    return uri
+        .replace(
+          host: 'raw.githubusercontent.com',
+          pathSegments: [parts[0], parts[1], ...parts.skip(3)],
+        )
+        .toString();
+  }
+  return uri.toString();
+}
+
+String _packUrl(Uri uri) {
+  final url = _directUrl(uri);
+  if (!url.startsWith('https://raw.githubusercontent.com/')) return url;
+  final shortUrl = url.replaceFirst('/refs/heads/', '/');
+  for (final pack in ServerIconCatalog.builtInPacks) {
+    if (pack.url.replaceFirst('/refs/heads/', '/') == shortUrl) return pack.url;
+  }
+  return url;
+}
+
 class ServerIconEntry {
   const ServerIconEntry({required this.name, required this.url});
 
@@ -54,7 +78,7 @@ class ServerIconEntry {
       return null;
     }
     if (uri.scheme != 'https') return null;
-    return ServerIconEntry(name: name, url: uri.toString());
+    return ServerIconEntry(name: name, url: _directUrl(uri));
   }
 }
 
@@ -95,7 +119,7 @@ class ServerIconPack {
     final uri = Uri.tryParse(sourceUrl);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
     return ServerIconPack(
-      sourceUrl: uri.toString(),
+      sourceUrl: _packUrl(uri),
       name: name,
       description: value['description'] is String
           ? (value['description'] as String).trim()
@@ -146,9 +170,45 @@ class ServerIconCatalog {
   }
 
   static const _packsKey = 'server_icon_packs_v1';
-  static const _prefetchIconLimit = 200;
-  static const builtInSourceUrl =
-      'https://raw.githubusercontent.com/lige47/QuanX-icon-rule/refs/heads/main/lige-emby-icon.json';
+  static const _prefetchIconLimit = 12;
+  static const builtInPacks = [
+    (
+      name: '离歌 Emby 专用',
+      url: 'https://raw.githubusercontent.com/lige47/QuanX-icon-rule/refs/heads/main/lige-emby-icon.json',
+    ),
+    (
+      name: '白糖 Emby 图标库（圆形）',
+      url: 'https://raw.githubusercontent.com/baiitang/Sakura/main/Fileball/Yuan/tubiao.json',
+    ),
+    (
+      name: '白糖 Emby 图标库（透明）',
+      url: 'https://raw.githubusercontent.com/baiitang/Sakura/main/Fileball/Toun/Fwicon/tubiao.json',
+    ),
+    (
+      name: 'Gini 图标库（全集）',
+      url: 'https://raw.githubusercontent.com/ginibond/ginibond/main/Icons/collection/tubiao.json',
+    ),
+    (
+      name: 'Gini 图标库（透明）',
+      url: 'https://raw.githubusercontent.com/ginibond/ginibond/main/Icons/Forward/tubiao.json',
+    ),
+    (
+      name: '恩秀 Emby 图标库',
+      url: 'https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/Emby-Icon.json',
+    ),
+    (
+      name: '青梅 Emby 图标库',
+      url: 'https://raw.githubusercontent.com/ftufkc/emby-icon/main/emby-icon.json',
+    ),
+    (
+      name: 'Emby Icons',
+      url: 'https://raw.githubusercontent.com/black2c7/Emby-icons/refs/heads/main/TheRaw.json',
+    ),
+    (
+      name: 'HD-Icons',
+      url: 'https://raw.githubusercontent.com/xushier/HD-Icons/refs/heads/main/icons.json',
+    ),
+  ];
   final http.Client _client;
   final ServerIconCatalogStore _storage;
   late final ServerIconImagePrefetcher _prefetchIcon;
@@ -156,67 +216,101 @@ class ServerIconCatalog {
   Future<List<ServerIconPack>> load({bool ensureBuiltIn = true}) async {
     final packs = await _packs();
     if (!ensureBuiltIn) return packs;
-    if (packs.any((pack) => pack.sourceUrl == builtInSourceUrl)) {
-      return packs;
-    }
-    try {
-      final builtIn = await fetch(builtInSourceUrl);
-      final updated = [...packs, builtIn];
-      await _writePacks(updated);
-      return updated;
-    } on Object {
-      // The built-in catalog is online data. Existing snapshots remain usable
-      // when it cannot be reached during startup.
-      return packs;
-    }
+    final cached = {for (final pack in packs) pack.sourceUrl: pack};
+    return [
+      for (final entry in builtInPacks)
+        ServerIconPack(
+          sourceUrl: entry.url,
+          name: entry.name,
+          description: cached[entry.url]?.description ?? entry.url,
+          icons: cached[entry.url]?.icons ?? const [],
+        ),
+      ...packs.where((pack) => !isBuiltIn(pack)),
+    ];
   }
 
   static bool isBuiltIn(ServerIconPack pack) =>
-      pack.sourceUrl == builtInSourceUrl;
+      builtInPacks.any((entry) => entry.url == pack.sourceUrl);
+  final _requests = <String, Future<ServerIconPack>>{};
+  static Future<void> _writes = Future.value();
+  Future<void> _update(
+    List<ServerIconPack> Function(List<ServerIconPack>) change,
+  ) {
+    final write = _writes.then(
+      (_) async => _writePacks(change(await _packs())),
+    );
+    _writes = write.catchError((Object _) {});
+    return write;
+  }
 
   Future<ServerIconPack> add(String sourceUrl) async {
     final source = _validatedSource(sourceUrl);
-    final pack = await fetch(source);
-    final existing = await _packs();
-    final updated = [
-      ...existing.where((item) => item.sourceUrl != source),
-      pack,
-    ];
-    await _writePacks(updated);
-    unawaited(_prefetchPacks([pack]));
-    return pack;
+    final existing = (await _packs())
+        .where((item) => item.sourceUrl == source)
+        .firstOrNull;
+    return existing ?? await refresh(source);
   }
 
-  /// Replaces the saved snapshot only after its source has been fetched and
-  /// parsed successfully, so a transient failure leaves the usable pack intact.
-  Future<ServerIconPack> refresh(String sourceUrl) async {
+  Future<ServerIconPack> refresh(String sourceUrl) {
     final source = _validatedSource(sourceUrl);
+    return _requests.putIfAbsent(
+      source,
+      () => _refresh(source).whenComplete(() {
+        _requests.remove(source);
+      }),
+    );
+  }
+
+  Future<ServerIconPack> _refresh(String source) async {
     final pack = await fetch(source);
-    final existing = await _packs();
-    if (!existing.any((item) => item.sourceUrl == source)) {
-      throw const FormatException('图标包不存在');
-    }
-    await _writePacks([
-      for (final item in existing) item.sourceUrl == source ? pack : item,
-    ]);
-    unawaited(_prefetchPacks([pack]));
+    await _update(
+      (items) => [
+        for (final item in items)
+          if (item.sourceUrl == source) pack else item,
+        if (!items.any((item) => item.sourceUrl == source)) pack,
+      ],
+    );
+    if (!isBuiltIn(pack)) unawaited(_prefetchPacks([pack]));
     return pack;
   }
 
   Future<void> remove(String sourceUrl) async {
     final source = _validatedSource(sourceUrl);
-    final packs = await _packs();
-    await _writePacks(
-      packs.where((pack) => pack.sourceUrl != source).toList(growable: false),
+    if (builtInPacks.any((entry) => entry.url == source)) return;
+    await _requests[source];
+    await _update(
+      (items) => items.where((item) => item.sourceUrl != source).toList(),
     );
   }
 
   Future<ServerIconPack> fetch(String sourceUrl) async {
     final source = _validatedSource(sourceUrl);
-    final response = await _client.get(
-      Uri.parse(source),
-      headers: withCovePlayerUserAgent(),
-    );
+    late http.Response response;
+    const delays = [600, 1500];
+    for (var attempt = 0; ; attempt++) {
+      try {
+        response = await _client
+            .get(Uri.parse(source), headers: withCovePlayerUserAgent())
+            .timeout(const Duration(seconds: 35));
+        if (attempt == delays.length ||
+            !{429, 503}.contains(response.statusCode)) {
+          break;
+        }
+      } on http.ClientException catch (error) {
+        if (attempt == delays.length ||
+            !RegExp(
+              'timed? ?out|timeout',
+              caseSensitive: false,
+            ).hasMatch(error.message)) {
+          rethrow;
+        }
+      } on TimeoutException {
+        if (attempt == delays.length) {
+          throw const FormatException('图标包请求超时，请稍后重试');
+        }
+      }
+      await Future<void>.delayed(Duration(milliseconds: delays[attempt]));
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw FormatException(
         '图标包请求失败：${serverHttpErrorMessage(response.statusCode)}',
@@ -227,12 +321,18 @@ class ServerIconCatalog {
       throw const FormatException('图标包地址返回了网页，请使用 JSON 原始文件地址');
     }
     final body = utf8.decode(response.bodyBytes, allowMalformed: true);
-    return ServerIconPack.parse(source, body);
+    return compute(_parse, (source, body));
   }
 
+  static ServerIconPack _parse((String, String) input) =>
+      ServerIconPack.parse(input.$1, input.$2);
   Future<List<ServerIconPack>> _packs() async {
     final raw = await _storage.read(_packsKey);
     if (raw == null) return const [];
+    return compute(_decode, raw);
+  }
+
+  static List<ServerIconPack> _decode(String raw) {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
@@ -250,10 +350,9 @@ class ServerIconCatalog {
     }
   }
 
-  Future<void> _writePacks(List<ServerIconPack> packs) => _storage.write(
-    _packsKey,
-    jsonEncode(packs.map((pack) => pack.toJson()).toList(growable: false)),
-  );
+  static String _encode(List<ServerIconPack> packs) => jsonEncode(packs);
+  Future<void> _writePacks(List<ServerIconPack> packs) async =>
+      _storage.write(_packsKey, await compute(_encode, packs));
 
   Future<void> _prefetchPacks(List<ServerIconPack> packs) async {
     for (final pack in packs) {
@@ -274,7 +373,7 @@ class ServerIconCatalog {
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       throw const FormatException('请输入有效的 HTTPS 图标包地址');
     }
-    return uri.toString();
+    return _packUrl(uri);
   }
 
   String _normalizeSourceInput(String value) {

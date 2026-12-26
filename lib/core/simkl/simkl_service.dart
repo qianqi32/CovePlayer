@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/cove_app_config.dart';
-import '../storage/service_credentials.dart';
 import '../network/cove_http_client.dart';
 import '../storage/cove_secure_storage.dart';
 import '../storage/pending_playback.dart';
@@ -38,7 +37,7 @@ class SimklPlaybackRecord {
 }
 
 class SimklService extends ChangeNotifier {
-  SimklService(this.defaults);
+  SimklService(this.config);
 
   static const callbackScheme = 'coveplayer';
   static const redirectUri = 'coveplayer://oauth/simkl';
@@ -46,27 +45,10 @@ class SimklService extends ChangeNotifier {
   static const _syncKey = 'simkl_playback_sync_enabled';
   static const _appVersion = String.fromEnvironment(
     'COVE_BUILD_VERSION',
-    defaultValue: '0.1.0',
+    defaultValue: '0.1.3',
   );
 
-  final CoveAppConfig defaults;
-  final credentials = ServiceCredentials('simkl');
-  CoveAppConfig get config => credentials.active
-      ? CoveAppConfig(simklClientId: credentials.id)
-      : defaults;
-
-  Future<void> changeApplication(String id, String secret, bool active) async {
-    await load();
-    if (active && (id.isEmpty)) {
-      throw const FormatException('请完整填写应用凭据');
-    }
-    if (credentials.active != active ||
-        active && (credentials.id != id || credentials.secret != secret)) {
-      await disconnect();
-    }
-    await credentials.save(id, secret, active);
-    _notify();
-  }
+  final CoveAppConfig config;
   final _client = CoveNetworkSecurity.createClient(
     service: CoveNetworkService.simkl,
   );
@@ -98,7 +80,6 @@ class SimklService extends ChangeNotifier {
   });
 
   Future<void> _load() async {
-    await credentials.load();
     final values = await Future.wait([
       coveSecureStorage.read(key: _accountKey),
       coveSecureStorage.read(key: _syncKey),
@@ -483,6 +464,16 @@ class SimklService extends ChangeNotifier {
       throw const SimklException('无法确认 Simkl 中的作品标识');
     }
     return match.group(1)!;
+  }
+
+  Future<String?> accountName() async {
+    await load();
+    return _serialize(() async {
+      if (!connected) return null;
+      final data = await _getJson('/users/settings');
+      if (data is! Map) return null;
+      return data['user']?['name'] ?? data['user']?['username'];
+    });
   }
 
   Future<Object?> _getJson(String path) async {

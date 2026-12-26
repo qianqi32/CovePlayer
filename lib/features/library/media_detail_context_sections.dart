@@ -373,7 +373,7 @@ class _EpisodeContextTile extends StatelessWidget {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            CachedNetworkImage(
+                            CovePosterImage(
                               imageUrl: image.uri.toString(),
                               httpHeaders: image.headers,
                               cacheKey: image.cacheKey,

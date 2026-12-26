@@ -55,14 +55,23 @@ enum CupertinoHomeTmdbQuery {
 enum CupertinoHomeComponentView {
   hero,
   landscape,
+  resumeAggregate,
   poster,
+  categoryLandscape,
+  categoryPoster,
+  categoryStack,
   sideInfo,
   topInfo,
   stack,
   posterStack,
   playlist,
   libraries,
-  statistics,
+  statistics;
+
+  bool get isCategory =>
+      this == categoryLandscape ||
+      this == categoryPoster ||
+      this == categoryStack;
 }
 
 enum CupertinoHomeCardSize { small, medium, large }
@@ -252,6 +261,39 @@ class CupertinoHomeDataSourceConfiguration {
   }
 }
 
+class HomeCategory {
+  const HomeCategory(this.title, this.source, {this.icon});
+  final CupertinoHomePageIcon? icon;
+  final String title;
+  final CupertinoHomeDataSourceConfiguration source;
+
+  Map<String, Object> toJson() => {
+    'title': title,
+    'source': source.toJson(),
+    'icon': ?icon?.name,
+  };
+
+  static HomeCategory? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final title = _optionalText(value['title'], 128);
+    final source = CupertinoHomeDataSourceConfiguration.fromJson(
+      value['source'],
+    );
+    if (title is! String || source == null) return null;
+    if (source.provider == CupertinoHomeDataProvider.server &&
+        (source.serverId == null ||
+            source.serverSource != CupertinoHomeComponentSource.library ||
+            source.filterId == null)) {
+      return null;
+    }
+    return HomeCategory(
+      title,
+      source,
+      icon: _enumByName(CupertinoHomePageIcon.values, value['icon']),
+    );
+  }
+}
+
 class CupertinoHomeComponentConfiguration {
   CupertinoHomeComponentConfiguration({
     required this.id,
@@ -266,6 +308,8 @@ class CupertinoHomeComponentConfiguration {
     this.showRank = false,
     this.cardSize = CupertinoHomeCardSize.medium,
     this.libraryIds,
+    this.aggregateServerIds = const [],
+    this.categories = const [],
   }) : dataSource =
            dataSource ?? CupertinoHomeDataSourceConfiguration.server(source);
 
@@ -281,6 +325,9 @@ class CupertinoHomeComponentConfiguration {
   final bool showRank;
   final CupertinoHomeCardSize cardSize;
   final List<String>? libraryIds;
+  // 空列表表示跟随所有允许聚合的服务器。
+  final List<String> aggregateServerIds;
+  final List<HomeCategory> categories;
 
   CupertinoHomeComponentConfiguration copyWith({
     CupertinoHomeComponentSource? source,
@@ -296,6 +343,8 @@ class CupertinoHomeComponentConfiguration {
     CupertinoHomeCardSize? cardSize,
     List<String>? libraryIds,
     bool clearLibraryIds = false,
+    List<String>? aggregateServerIds,
+    List<HomeCategory>? categories,
   }) {
     final resolvedDataSource = dataSource ?? this.dataSource;
     return CupertinoHomeComponentConfiguration(
@@ -310,6 +359,8 @@ class CupertinoHomeComponentConfiguration {
       showRating: showRating ?? this.showRating,
       showRank: showRank ?? this.showRank,
       cardSize: cardSize ?? this.cardSize,
+      aggregateServerIds: aggregateServerIds ?? this.aggregateServerIds,
+      categories: categories ?? this.categories,
       libraryIds: clearLibraryIds
           ? null
           : libraryIds == null
@@ -329,6 +380,10 @@ class CupertinoHomeComponentConfiguration {
     'showRating': showRating,
     'showRank': showRank,
     'cardSize': cardSize.name,
+    if (view == CupertinoHomeComponentView.resumeAggregate)
+      'aggregateServerIds': aggregateServerIds,
+    if (view.isCategory)
+      'categories': categories.map((c) => c.toJson()).toList(),
     if (libraryIds != null) 'libraryIds': List<String>.of(libraryIds!),
     'title': ?title,
   };
@@ -372,6 +427,18 @@ class CupertinoHomeComponentConfiguration {
     final dataSource =
         parsedDataSource ?? CupertinoHomeDataSourceConfiguration.server(source);
     if (!supportsView(dataSource, view)) return null;
+    final ids = _optionalStringList(value['aggregateServerIds'], 128);
+    if (ids == _invalidStringList) return null;
+    final categories = <HomeCategory>[];
+    if (view.isCategory) {
+      final entries = value['categories'];
+      if (entries is! List || entries.isEmpty) return null;
+      for (final entry in entries) {
+        final category = HomeCategory.fromJson(entry);
+        if (category == null) return null;
+        categories.add(category);
+      }
+    }
     return CupertinoHomeComponentConfiguration(
       id: id,
       source: dataSource.serverSource,
@@ -385,6 +452,8 @@ class CupertinoHomeComponentConfiguration {
       showRank: showRank,
       cardSize: cardSize,
       libraryIds: libraryIds as List<String>?,
+      aggregateServerIds: ids as List<String>? ?? const [],
+      categories: List.unmodifiable(categories),
     );
   }
 
@@ -392,6 +461,14 @@ class CupertinoHomeComponentConfiguration {
     CupertinoHomeDataSourceConfiguration dataSource,
     CupertinoHomeComponentView view,
   ) {
+    if (view.isCategory || view == CupertinoHomeComponentView.resumeAggregate) {
+      return dataSource.provider == CupertinoHomeDataProvider.server &&
+          dataSource.serverId == null &&
+          dataSource.serverSource ==
+              (view.isCategory
+                  ? CupertinoHomeComponentSource.libraries
+                  : CupertinoHomeComponentSource.resume);
+    }
     if (dataSource.provider != CupertinoHomeDataProvider.server) {
       return view != CupertinoHomeComponentView.libraries &&
           view != CupertinoHomeComponentView.statistics;

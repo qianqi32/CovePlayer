@@ -16,6 +16,25 @@ const _server = Server(
 );
 
 void main() {
+  test('指定版本按原始流下载，保留鉴权、版本和已知大小', () async {
+    final repository = MediaServerRepository(
+      client: _PolicyClient(enableContentDownloading: true),
+    );
+    addTearDown(repository.dispose);
+    final target = await repository.downloadTarget(
+      _server,
+      'movie-1',
+      mediaSourceId: '1080p',
+      expectedBytes: 2048,
+    );
+    expect(target.source.queryParameters, {
+      'MediaSourceId': '1080p',
+      'Static': 'true',
+    });
+    expect(target.headers['X-Emby-Token'], _server.token);
+    expect(target.contentLength, 2048);
+  });
+
   test(
     'download target uses the official endpoint and request headers',
     () async {

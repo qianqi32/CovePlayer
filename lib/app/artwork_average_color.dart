@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 Future<Color> artworkAverageColor(ImageProvider provider) async {
-  final image = ResizeImage.resizeIfNeeded(16, 16, provider);
+  final image = ResizeImage.resizeIfNeeded(16, 16, provider is ResizeImage ? provider.imageProvider : provider);
   final stream = image.resolve(ImageConfiguration.empty);
   final result = Completer<Color>();
   late final ImageStreamListener listener;

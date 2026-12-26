@@ -74,7 +74,10 @@ class DanmuApiRequest {
     final stem = hint
         .replaceFirst(RegExp(r'\.[a-zA-Z0-9]{2,5}$'), '')
         .replaceAll(RegExp(r'\bS\d{1,3}E\d{1,4}\b', caseSensitive: false), '')
-        .replaceAll(RegExp(r'\b(?:EPISODE|EP)\s*\d+\b', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'\b(?:EPISODE|EP)\s*\d+\b', caseSensitive: false),
+          '',
+        )
         .replaceAll(RegExp(r'第\s*\d+\s*[集话話]'), '')
         .replaceAll(RegExp(r'[\s._\-()\[\]]+'), '')
         .toLowerCase();
@@ -87,13 +90,17 @@ class DanmuApiRequest {
     return stem.contains(normTitle) || normTitle.contains(stem);
   }
 
-  factory DanmuApiRequest.fromMediaItem(MediaItem item) => DanmuApiRequest(
+  factory DanmuApiRequest.fromMediaItem(MediaItem item,{bool withYear=true}) => DanmuApiRequest(
     title: item.seriesName?.trim().isNotEmpty == true
         ? item.seriesName!.trim()
         : item.name,
-    season: item.parentIndexNumber ?? (item.type == 'Episode' ? item.numbering.season : null),
-    episode: item.indexNumber ?? (item.type == 'Episode' ? item.numbering.episode : null),
-    year: item.year,
+    season:
+        item.parentIndexNumber ??
+        (item.type == 'Episode' ? item.numbering.season : null),
+    episode:
+        item.indexNumber ??
+        (item.type == 'Episode' ? item.numbering.episode : null),
+    year: withYear?item.year:null,
     mediaType: item.type,
     durationSeconds: item.runtimeTicks == null
         ? null
@@ -123,13 +130,17 @@ class DanmuApiException implements Exception {
 
 class DanmuApiAnimeResult {
   const DanmuApiAnimeResult({
-    required this.animeId,
+    this.animeId,
+    this.bangumiId,
     required this.animeTitle,
     this.typeDescription,
     this.episodeCount,
   });
 
-  final int animeId;
+  final int? animeId;
+  final String? bangumiId;
+  String get lookupId =>
+      bangumiId?.isNotEmpty == true ? bangumiId! : animeId?.toString() ?? '';
   final String animeTitle;
   final String? typeDescription;
   final int? episodeCount;
@@ -138,8 +149,8 @@ class DanmuApiAnimeResult {
     final rawId = json['animeId'];
     final animeId = rawId is int ? rawId : int.tryParse('$rawId');
     final title = json['animeTitle'] ?? json['title'];
-    if (animeId == null ||
-        animeId <= 0 ||
+    final bangumiId = json['bangumiId']?.toString().trim();
+    if (((animeId ?? 0) <= 0 && (bangumiId == null || bangumiId.isEmpty)) ||
         title is! String ||
         title.trim().isEmpty) {
       throw const FormatException('Invalid danmaku anime result.');
@@ -148,9 +159,11 @@ class DanmuApiAnimeResult {
     final rawCount = json['episodeCount'];
     return DanmuApiAnimeResult(
       animeId: animeId,
+      bangumiId: bangumiId,
       animeTitle: title.trim(),
-      typeDescription:
-          rawType is String && rawType.trim().isNotEmpty ? rawType.trim() : null,
+      typeDescription: rawType is String && rawType.trim().isNotEmpty
+          ? rawType.trim()
+          : null,
       episodeCount: rawCount is int ? rawCount : int.tryParse('$rawCount'),
     );
   }
@@ -224,26 +237,43 @@ class DanmuApiMatchCandidate {
 /// The client intentionally has no global endpoint and does not discover
 /// public servers. A user must configure their own deployment first.
 class DanmuApiClient {
-  DanmuApiClient({http.Client? client})
+  DanmuApiClient({http.Client? client, this.isCurrent})
     : _client =
           client ??
           CoveNetworkSecurity.createClient(service: CoveNetworkService.danmaku),
       _ownsClient = client == null;
 
-  static const _timeout = Duration(seconds: 12);
+  static const _timeout = Duration(seconds: 20);
+  static const _maximumJsonBytes = 20 * 1024 * 1024;
+  final _closed = Completer<void>();
+  final bool Function()? isCurrent;
+  bool get _cancelled => _closed.isCompleted || isCurrent?.call() == false;
   static const _maximumXmlBytes = 3 * 1024 * 1024;
 
   final http.Client _client;
   final bool _ownsClient;
 
   void close() {
+    if (_closed.isCompleted) return;
+    _closed.complete();
     if (_ownsClient) _client.close();
   }
 
   Future<void> test(DanmuApiEndpoint endpoint) async {
-    final isFongmi = endpoint.protocol == DanmuApiProtocol.fongmi;
-    final response = await _get(
-      isFongmi
+    Future<http.Response> probe(Uri uri) => _get(
+      uri,
+      headers: const {'accept': 'application/json'},
+      endpoint: endpoint,
+    );
+    final fongmi = endpoint.protocol == DanmuApiProtocol.fongmi;
+    http.Response? response;
+    if (endpoint.protocol == DanmuApiProtocol.logVarV2) {
+      response = await probe(_endpointUri(endpoint.uri, '/api/v2/version'));
+      if (response.statusCode == 404) response = null;
+    }
+    final version = response != null;
+    response ??= await probe(
+      fongmi
           ? _fongmiUri(
               endpoint.uri,
               const DanmuApiRequest(title: 'CovePlayer', episode: 1),
@@ -251,24 +281,23 @@ class DanmuApiClient {
           : _endpointUri(endpoint.uri, '/api/v2/search/anime', {
               'keyword': 'CovePlayer',
             }),
-      headers: const {'accept': 'application/json'},
-      endpoint: endpoint,
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw DanmuApiException(_httpFailureMessage(response.statusCode));
     }
-    if (endpoint.protocol == DanmuApiProtocol.dandanPlay) {
-      try {
-        final body = jsonDecode(response.body);
-        if (body is Map) _throwDandanError(body, endpoint);
-      } on FormatException {
-        throw const DanmuApiException('弹弹Play API 返回了无效响应');
+    if (fongmi) return;
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (body is! Map) throw const FormatException();
+      _throwDandanError(body, endpoint);
+      if (version &&
+          _nonEmptyText(body['serverName']) == null &&
+          body['version'] == null) {
+        throw const FormatException();
       }
+    } on FormatException {
+      throw const DanmuApiException('弹幕 API 返回了无效响应');
     }
-    // This is a connectivity check, not a title-match check. A number of
-    // self-hosted deployments render HTML or an empty result for a synthetic
-    // title while still serving the API correctly for real media. A 2xx route
-    // response is therefore sufficient here; loading validates the payload.
   }
 
   Future<List<DanmakuComment>> loadComments({
@@ -365,14 +394,17 @@ class DanmuApiClient {
 
   Future<List<DanmuApiMatchCandidate>> bangumiEpisodes({
     required DanmuApiEndpoint endpoint,
-    required int animeId,
+    int? animeId,
+    String? bangumiId,
     String? animeTitle,
   }) async {
-    if (endpoint.protocol == DanmuApiProtocol.fongmi || animeId <= 0) {
+    final id =
+        bangumiId?.trim() ?? ((animeId ?? 0) > 0 ? animeId.toString() : '');
+    if (endpoint.protocol == DanmuApiProtocol.fongmi || id.isEmpty) {
       return const [];
     }
     final response = await _get(
-      _endpointUri(endpoint.uri, '/api/v2/bangumi/$animeId'),
+      _endpointUri(endpoint.uri, '/api/v2/bangumi/${Uri.encodeComponent(id)}'),
       headers: const {'accept': 'application/json'},
       endpoint: endpoint,
     );
@@ -435,7 +467,12 @@ class DanmuApiClient {
     }
     return _searchEpisodeCandidates(
       endpoint,
-      DanmuApiRequest(title: request.title, season: request.season, episode: episode),
+      DanmuApiRequest(
+        title: request.title,
+        season: request.season,
+        year: request.year,
+        episode: episode,
+      ),
     );
   }
 
@@ -446,7 +483,8 @@ class DanmuApiClient {
   }) async {
     final workEpisode = candidate.workEpisode;
     if (requireStableUrl &&
-        (endpoint.protocol != DanmuApiProtocol.logVarV2 || workEpisode == null)) {
+        (endpoint.protocol != DanmuApiProtocol.logVarV2 ||
+            workEpisode == null)) {
       throw const DanmuApiException('当前弹幕端点不支持按作品地址读取');
     }
     final comments = await _loadJsonComments(
@@ -455,12 +493,15 @@ class DanmuApiClient {
               'url': workEpisode!.episodeUrl.toString(),
               'format': 'danmux',
             })
-          : _endpointUri(endpoint.uri, '/api/v2/comment/${candidate.episodeId}', {
-              'withRelated': 'true',
-              'format': 'danmux',
-            }),
+          : _endpointUri(
+              endpoint.uri,
+              '/api/v2/comment/${candidate.episodeId}',
+              {'withRelated': 'true', 'format': 'danmux'},
+            ),
       endpoint: endpoint,
       followRedirects: !requireStableUrl,
+      asyncMode:
+          !requireStableUrl && endpoint.protocol == DanmuApiProtocol.logVarV2,
     );
     if (candidate.shift == Duration.zero) return comments;
     return comments
@@ -525,29 +566,93 @@ class DanmuApiClient {
     return comments;
   }
 
-  Future<List<DanmakuComment>> _loadJsonComments(
-    Uri uri, {
-    DanmuApiEndpoint? endpoint,
+  Future<Map> _commentResponse(
+    Uri uri,
+    DanmuApiEndpoint endpoint, {
     bool followRedirects = true,
   }) async {
+    if (_cancelled) throw const DanmuApiException('已取消弹幕下载');
     final response = await _get(
       uri,
       headers: const {'accept': 'application/json'},
       endpoint: endpoint,
       followRedirects: followRedirects,
+      timeout: const Duration(seconds: 25),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw DanmuApiException(_httpFailureMessage(response.statusCode));
     }
-    if (response.bodyBytes.length > _maximumXmlBytes) {
+    if (response.bodyBytes.length > _maximumJsonBytes) {
       throw const DanmuApiException('弹幕文件过大，已取消载入');
     }
+    if (_cancelled) throw const DanmuApiException('已取消弹幕下载');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) throw const FormatException();
+    _throwDandanError(decoded, endpoint);
+    if (decoded['status'] == 'failed') {
+      throw DanmuApiException(
+        _nonEmptyText(decoded['description']) ?? '服务端弹幕下载失败',
+      );
+    }
+    return decoded;
+  }
+
+  Future<Map> _pollComments(
+    DanmuApiEndpoint endpoint,
+    Uri original,
+    String task,
+  ) async {
+    final uri = _endpointUri(
+      endpoint.uri,
+      '/api/v2/taskcomment/${Uri.encodeComponent(task)}',
+    );
+    final timer = Stopwatch()..start();
+    const limit = Duration(seconds: 45);
+    const interval = Duration(milliseconds: 1500);
+    const expired = DanmuApiException('服务端弹幕下载超时');
+    while (timer.elapsed + interval < limit) {
+      await _closed.future.timeout(interval, onTimeout: () {});
+      if (_cancelled) throw const DanmuApiException('已取消弹幕下载');
+      final result = await _commentResponse(
+        uri,
+        endpoint,
+      ).timeout(limit - timer.elapsed, onTimeout: () => throw expired);
+      if (result['status'] == 'pending') continue;
+      if (result['status'] != 'completed') throw const FormatException();
+      final id = result['episodeId']?.toString().trim();
+      final resolved = id == null || id.isEmpty
+          ? original
+          : original.replace(
+              pathSegments: [
+                ...original.pathSegments.take(original.pathSegments.length - 1),
+                id,
+              ],
+            );
+      return _commentResponse(resolved, endpoint);
+    }
+    throw expired;
+  }
+
+  Future<List<DanmakuComment>> _loadJsonComments(
+    Uri uri, {
+    required DanmuApiEndpoint endpoint,
+    bool followRedirects = true,
+    bool asyncMode = false,
+  }) async {
     try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map) {
-        throw const FormatException();
+      final first = asyncMode
+          ? uri.replace(queryParameters: {...uri.queryParameters, 'async': '1'})
+          : uri;
+      var decoded = await _commentResponse(
+        first,
+        endpoint,
+        followRedirects: followRedirects,
+      );
+      if (asyncMode && decoded['status'] == 'pending') {
+        final task = _nonEmptyText(decoded['taskId']);
+        if (task == null) throw const FormatException();
+        decoded = await _pollComments(endpoint, uri, task);
       }
-      _throwDandanError(decoded, endpoint);
       if (decoded['comments'] is! List) throw const FormatException();
       final rawComments = decoded['comments'] as List;
       final comments =
@@ -603,7 +708,9 @@ class DanmuApiClient {
   }
 
   DanmakuLinearGradient? _gradientFromJson(Object? value, String target) {
-    if (value is! Map || value['extensionVersion'] != 1 || value['effects'] is! List) {
+    if (value is! Map ||
+        value['extensionVersion'] != 1 ||
+        value['effects'] is! List) {
       return null;
     }
     for (final rawEffect in value['effects'] as List) {
@@ -727,6 +834,12 @@ class DanmuApiClient {
     DanmuApiEndpoint endpoint,
     DanmuApiRequest request,
   ) async {
+    if ((request.year ?? 0) > 0) {
+      final exact = await _searchEpisodeCandidatesOnce(
+        endpoint, request, includeEpisode: true, withYear: true,
+      );
+      if (exact.isNotEmpty) return exact;
+    }
     final candidates = await _searchEpisodeCandidatesOnce(
       endpoint,
       request,
@@ -744,10 +857,13 @@ class DanmuApiClient {
     DanmuApiEndpoint endpoint,
     DanmuApiRequest request, {
     required bool includeEpisode,
+    bool withYear = false,
   }) async {
     final response = await _get(
       _endpointUri(endpoint.uri, '/api/v2/search/episodes', {
-        'anime': request.title.trim(),
+        'anime': withYear
+            ? '${request.title.trim()} ${request.year}'
+            : request.title.trim(),
         if (includeEpisode && request.episode != null)
           'episode': '${request.episode}',
       }),
@@ -802,10 +918,12 @@ class DanmuApiClient {
   ) {
     final keys = <String>{};
     return candidates
-        .where((candidate) => keys.add(
-              candidate.workEpisode?.episodeUrl.toString() ??
-                  'episode:${candidate.episodeId}',
-            ))
+        .where(
+          (candidate) => keys.add(
+            candidate.workEpisode?.episodeUrl.toString() ??
+                'episode:${candidate.episodeId}',
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -887,25 +1005,26 @@ class DanmuApiClient {
     required Map<String, String> headers,
     DanmuApiEndpoint? endpoint,
     bool followRedirects = true,
+    Duration timeout = _timeout,
   }) => _withNetworkErrors(() async {
     final request = http.Request('GET', uri)
-      ..followRedirects = followRedirects && endpoint?.protocol != DanmuApiProtocol.dandanPlay
+      ..followRedirects = followRedirects
       ..headers.addAll(_requestHeaders(headers, uri, endpoint));
     return http.Response.fromStream(await _client.send(request));
-  });
+  }, timeout: timeout);
 
   Future<http.Response> _post(
     Uri uri, {
     required Map<String, String> headers,
     required String body,
     DanmuApiEndpoint? endpoint,
-  }) => _withNetworkErrors(() async {
-    final request = http.Request('POST', uri)
-      ..followRedirects = endpoint?.protocol != DanmuApiProtocol.dandanPlay
-      ..headers.addAll(_requestHeaders(headers, uri, endpoint))
-      ..body = body;
-    return http.Response.fromStream(await _client.send(request));
-  });
+  }) => _withNetworkErrors(
+    () => _client.post(
+      uri,
+      headers: _requestHeaders(headers, uri, endpoint),
+      body: body,
+    ),
+  );
 
   Map<String, String> _requestHeaders(
     Map<String, String> headers,
@@ -914,9 +1033,6 @@ class DanmuApiClient {
   ) {
     final result = withCovePlayerUserAgent(headers);
     if (endpoint?.protocol != DanmuApiProtocol.dandanPlay) return result;
-    if (uri.origin != 'https://api.dandanplay.net') {
-      throw const FormatException('弹弹Play 签名仅用于官方地址');
-    }
     final appId = endpoint!.appId.trim();
     final appSecret = endpoint.appSecret.trim();
     final timestamp = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
@@ -933,7 +1049,14 @@ class DanmuApiClient {
   }
 
   void _throwDandanError(Map body, DanmuApiEndpoint? endpoint) {
-    if (endpoint?.protocol != DanmuApiProtocol.dandanPlay) return;
+    if (endpoint == null || endpoint.protocol == DanmuApiProtocol.fongmi) {
+      return;
+    }
+    if (body['errorCode'] == 1003) {
+      throw DanmuApiException(
+        {?_nonEmptyText(body['errorMessage']), '令牌无效、已过期或无访问权限'}.join(' · '),
+      );
+    }
     if (body['success'] == false ||
         body['errorCode'] is num && (body['errorCode'] as num) != 0) {
       final message = _nonEmptyText(body['errorMessage']);
@@ -942,10 +1065,11 @@ class DanmuApiClient {
   }
 
   Future<http.Response> _withNetworkErrors(
-    Future<http.Response> Function() request,
-  ) async {
+    Future<http.Response> Function() request, {
+    Duration timeout = _timeout,
+  }) async {
     try {
-      return await request().timeout(_timeout);
+      return await request().timeout(timeout);
     } on TimeoutException {
       throw const DanmuApiException('弹幕 API 请求超时，请检查网络或服务状态');
     } on http.ClientException catch (error) {

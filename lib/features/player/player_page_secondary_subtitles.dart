@@ -66,6 +66,19 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
         : track.id == null && localTracks.length == 1
         ? localTracks.single
         : null;
+    final embedded = _isAndroid &&
+        externalIndex == null &&
+        stream?.isExternal == false &&
+        _target.playMethod != 'Transcode' &&
+        (_usesMdk ? int.tryParse(track.id ?? '') != null : track.groupIndex != null);
+    if (embedded && delivery != null && _supportsIndependentSecondarySubtitle(delivery.codec, url: delivery.url)) {
+      final handled = await _openEmbeddedSecondarySubtitle(
+        track, stream, generation, playbackRun,
+        remember: remember,
+        allowTextFallback: isTextSubtitleCodec(delivery.codec),
+      );
+      if (handled) return;
+    }
     final subtitle =
         externalIndex != null ||
             delivery == null ||
@@ -215,12 +228,13 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
     }
   }
 
-  Future<void> _openEmbeddedSecondarySubtitle(
+  Future<bool> _openEmbeddedSecondarySubtitle(
     _Track track,
     MediaStream? stream,
     int generation,
     int playbackRun, {
     required bool remember,
+    bool allowTextFallback = false,
   }) async {
     _embeddedSecondaryEvents ??= const EventChannel(
       CovePlatformChannels.secondarySubtitleEvents,
@@ -279,7 +293,7 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
           playbackRun != _playbackRuns.run ||
           generation != _nonMpvSecondarySelectionGeneration) {
         unawaited(channel.invokeMethod<void>('closeEmbedded', {'id': id}));
-        return;
+        return true;
       }
       _updatePlayerState(() {
         _nonMpvSecondaryCues = const [];
@@ -302,7 +316,7 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
           _isLeaving ||
           playbackRun != _playbackRuns.run ||
           generation != _nonMpvSecondarySelectionGeneration) {
-        return;
+        return true;
       }
       RuntimeDiagnosticLog.instance.record(
         level: RuntimeDiagnosticLevel.warning,
@@ -310,6 +324,7 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
         event: 'embedded_secondary_subtitle_failed',
         fields: {'error_type': error.runtimeType},
       );
+      if (allowTextFallback) return false;
       showCoveFeedback(
         context,
         context.l10n.text(
@@ -318,6 +333,7 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
         severity: CoveFeedbackSeverity.error,
       );
     }
+    return true;
   }
 
   void _onEmbeddedSecondaryEvent(dynamic event) {
