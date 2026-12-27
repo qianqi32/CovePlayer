@@ -61,6 +61,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
             runtime == PlaybackRuntime.androidMdk ||
             runtime == PlaybackRuntime.linuxMpv ||
             runtime == PlaybackRuntime.iosMpv ||
+            runtime == PlaybackRuntime.windowsMpv ||
             runtime == PlaybackRuntime.windowsMdk
         ? interoperabilityFloorFor(
             runtime,
