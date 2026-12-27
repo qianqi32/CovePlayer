@@ -253,7 +253,6 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
         title: '组件',
         role: CoveCupertinoPageRole.standard,
         trailing: CoveCupertinoGlassIconButton(
-          accented: true,
           icon: CupertinoIcons.add,
           label: '导入组件',
           onPressed:
@@ -264,7 +263,7 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
               : _import,
         ),
         children: [
-          if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError)
+          if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) ...[
             CoveCupertinoFormSection(children: [CupertinoListTile(
               title: const Text('详情页聚合组件播放资源'),
               trailing: CoveCupertinoSwitch(value: store.aggregate, label: '详情页聚合组件播放资源',
@@ -273,20 +272,28 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
                   return null;
                 })),
             )]),
+            const SizedBox(height: 18),
+          ],
           if (widget.onManagePages != null || widget.onDiscover != null) ...[
             CoveCupertinoFormSection(
               title: '首页',
               children: [
                 if (widget.onManagePages case final manage?)
                   CupertinoListTile(
-                    leading: const Icon(CupertinoIcons.square_grid_2x2),
+                    leading: Icon(
+                      CupertinoIcons.square_grid_2x2,
+                      color: CoveCupertinoColors.secondaryText(context),
+                    ),
                     title: const Text('页面管理'),
                     trailing: const CupertinoListTileChevron(),
                     onTap: () => manage(context),
                   ),
                 if (widget.onDiscover case final discover?)
                   CupertinoListTile(
-                    leading: const Icon(CupertinoIcons.list_bullet),
+                    leading: Icon(
+                      CupertinoIcons.list_bullet,
+                      color: CoveCupertinoColors.secondaryText(context),
+                    ),
                     title: const Text('片单广场'),
                     trailing: const CupertinoListTileChevron(),
                     onTap: () => discover(context),
@@ -1081,7 +1088,6 @@ class _ModuleFormState extends State<_ModuleForm> {
     title: '${widget.module['title'] ?? widget.module['functionName']}',
     role: CoveCupertinoPageRole.standard,
     trailing: CoveCupertinoGlassIconButton(
-      accented: true,
       icon: CupertinoIcons.play_fill,
       label: '测试运行',
       onPressed: _result?.isWaiting == true ? null : _preview,

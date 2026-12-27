@@ -616,7 +616,6 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
             ),
           ),
           CoveCupertinoGlassIconButton(
-            accented: true,
             icon: CupertinoIcons.check_mark,
             label: '保存',
             onPressed: _saving ? null : _save,
@@ -1043,6 +1042,7 @@ class _CupertinoHomePageEditorState extends State<CupertinoHomePageEditor> {
       minimumSize: const Size.square(64),
       padding: EdgeInsets.zero,
       onPressed: _addComponent,
+      foregroundColor: CoveCupertinoColors.primaryText(context),
       child: CoveCupertinoFloatingSurface(
         shape: BoxShape.circle,
         child: const SizedBox.square(
@@ -2941,7 +2941,7 @@ class _CupertinoHomeSourcePickerState
         if (tmdbSupported && forwardWidgetsAvailable) ...[
           CoveCupertinoGroupedSurface(
             child: CupertinoListTile(
-              leading: const Icon(CupertinoIcons.square_grid_2x2),
+              leading: Icon(CupertinoIcons.square_grid_2x2, color: CoveCupertinoColors.secondaryText(context)),
               title: const Text('内置与插件数据源'),
               subtitle: _selected.provider == CupertinoHomeDataProvider.script
                   ? Text(cupertinoHomeDataSourceLabel(_selected))

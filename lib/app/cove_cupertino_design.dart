@@ -173,8 +173,8 @@ abstract final class CoveCupertinoTokens {
 /// 页面与控件只能通过这些语义颜色建立层级。
 abstract final class CoveCupertinoColors {
   static const pageBackground = CupertinoDynamicColor.withBrightness(
-    color: Color(0xFFF2F2F7),
-    darkColor: Color(0xFF060608),
+    color: Color(0xFFF2F2F2),
+    darkColor: Color(0xFF000000),
   );
   static const floatingSurface = CupertinoDynamicColor.withBrightness(
     color: Color(0x9EFFFFFF),
@@ -186,7 +186,7 @@ abstract final class CoveCupertinoColors {
   );
   static const mediaFloatingSurface = Color(0x9616181D);
   static const mediaFloatingBorder = Color(0x2EFFFFFF);
-  static const mediaFloatingInk = Color(0xFFF3F2F0);
+  static const mediaFloatingInk = Color(0xFFFFFFFF);
 
   /// 玻璃 tint/backer 在亮暗两种外观下的固定调性。暗色黑主导但压低 alpha，
   /// 让 Dock 背后的页面颜色透出来——Capy 的玻璃读起来是"有色雾"而非黑板。
@@ -291,43 +291,28 @@ class CoveCupertinoBackdrop extends StatelessWidget {
     if (style == CupertinoBackgroundStyle.artwork &&
         !MediaQuery.highContrastOf(context)) {
       final provider = image ?? artwork?.image;
+      if (provider == null || DeviceCapabilities.prefersReducedEffects) {
+        return ColoredBox(color: background);
+      }
       final dark = Theme.of(context).brightness == Brightness.dark;
-      final accent = Theme.of(context).colorScheme.primary;
       return RepaintBoundary(
         child: Stack(
           fit: StackFit.expand,
           children: [
             ColoredBox(color: background),
-            if (provider != null &&
-                !DeviceCapabilities.prefersReducedEffects) ...[
-              ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: 48,
-                  sigmaY: 48,
-                  tileMode: TileMode.clamp,
-                ),
-                child: Image(
-                  image: provider,
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                ),
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(
+                sigmaX: 48,
+                sigmaY: 48,
+                tileMode: TileMode.clamp,
               ),
-              ColoredBox(color: background.withValues(alpha: dark ? .91 : .83)),
-            ],
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    accent.withValues(alpha: dark ? .045 : .075),
-                    background.withValues(alpha: .18),
-                    const Color(0xFFFFAB7A)
-                        .withValues(alpha: dark ? .035 : .07),
-                  ],
-                ),
+              child: Image(
+                image: provider,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
               ),
             ),
+            ColoredBox(color: background.withValues(alpha: dark ? .91 : .83)),
           ],
         ),
       );
@@ -1547,7 +1532,7 @@ class CoveCupertinoNavigationBar extends StatelessWidget
                       CupertinoIcons.back,
                       size: 19,
                       semanticLabel: context.l10n.text('返回'),
-                      color: CupertinoColors.label.resolveFrom(context),
+                      color: CoveCupertinoColors.primaryText(context),
                     ),
                   ),
                 ),

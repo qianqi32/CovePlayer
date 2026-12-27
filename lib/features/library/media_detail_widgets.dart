@@ -1402,15 +1402,18 @@ class _DetailContentState extends State<_DetailContent> {
     final effectiveTheme = useCinemaImmersion
         ? outerTheme.copyWith(
             brightness: Brightness.dark,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: targetCinemaColor,
+            colorScheme: coveColorScheme(
+              seedColor: outerTheme.colorScheme.primary,
               brightness: Brightness.dark,
             ).copyWith(surface: targetCinemaColor),
           )
         : outerTheme;
     final effectiveCupertinoTheme = useCinemaImmersion
-        ? cupertino.CupertinoTheme.of(context)
-              .copyWith(brightness: Brightness.dark)
+        ? cupertino.CupertinoTheme.of(context).copyWith(
+            brightness: Brightness.dark,
+            primaryColor: effectiveTheme.colorScheme.primary,
+            primaryContrastingColor: effectiveTheme.colorScheme.onPrimary,
+          )
         : cupertino.CupertinoTheme.of(context);
 
     final navDisplayTitle = episodeSeriesTitle ?? heroIdentityItem?.name ?? '';

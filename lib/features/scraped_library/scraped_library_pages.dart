@@ -56,7 +56,7 @@ class _SectionState extends State<ScrapedLibrariesSection> {
           builder: (context, value, _) => value.text.trim().isEmpty
               ? const SizedBox.shrink()
               : CupertinoListTile(
-                  leading: const Icon(CupertinoIcons.search),
+                  leading: Icon(CupertinoIcons.search, color: CoveCupertinoColors.secondaryText(context)),
                   title: const Text('在本地与 NAS 媒体库中搜索'),
                   trailing: const CupertinoListTileChevron(),
                   onTap: () => openScrapedPage<void>(
@@ -86,6 +86,7 @@ class _SectionState extends State<ScrapedLibrariesSection> {
                         config.sourceKind == ScrapedSourceKind.local
                             ? CupertinoIcons.film
                             : CupertinoIcons.cloud,
+                        color: CoveCupertinoColors.secondaryText(context),
                       ),
                       title: Text(config.name),
                       subtitle: Text(

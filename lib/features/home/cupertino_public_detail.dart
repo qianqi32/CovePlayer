@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/color.dart';
 import '../../ui/cove_poster_image.dart';
 import '../../app/artwork_average_color.dart';
 import '../../app/cove_cupertino_design.dart';
@@ -405,14 +406,18 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     Widget scene = Builder(builder: _buildScene);
     if (cinema) {
       final outer = material.Theme.of(context);
-      final scheme = material.ColorScheme.fromSeed(
-        seedColor: const Color(0xFF17181A),
+      final scheme = coveColorScheme(
+        seedColor: outer.colorScheme.primary,
         brightness: Brightness.dark,
       ).copyWith(surface: const Color(0xFF17181A));
       scene = material.Theme(
         data: outer.copyWith(brightness: Brightness.dark, colorScheme: scheme),
         child: CupertinoTheme(
-          data: CupertinoTheme.of(context).copyWith(brightness: Brightness.dark),
+          data: CupertinoTheme.of(context).copyWith(
+            brightness: Brightness.dark,
+            primaryColor: scheme.primary,
+            primaryContrastingColor: scheme.onPrimary,
+          ),
           child: scene,
         ),
       );

@@ -475,8 +475,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
       primaryColor: Theme.of(context).colorScheme.primary,
       primaryContrastingColor: Theme.of(context).colorScheme.onPrimary,
     ),
-    child: Builder(
-      builder: (context) => AnimatedBuilder(
+    child: IconTheme(
+      data: Theme.of(context).iconTheme,
+      child: AnimatedBuilder(
         animation: widget.preferences,
         builder: (context, _) => ColoredBox(
           color: CoveCupertinoColors.baseBackground(context),

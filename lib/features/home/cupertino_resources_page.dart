@@ -670,6 +670,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
                               onPressed: back,
                               child: Icon(
                                 CupertinoIcons.chevron_back,
+                                color: CoveCupertinoColors.primaryText(context),
                                 semanticLabel: context.l10n.text('返回'),
                               ),
                             ),
@@ -889,7 +890,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
             const SizedBox(height: 14),
             CoveCupertinoGroupedSurface(
               child: CupertinoListTile(
-                leading: const Icon(CupertinoIcons.calendar),
+                leading: Icon(CupertinoIcons.calendar, color: CoveCupertinoColors.secondaryText(context)),
                 title: const Text('保号周期'),
                 additionalInfo: Text(
                   (server.keepAliveDays ?? 0) > 0
@@ -1301,7 +1302,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
             Icon(
               CupertinoIcons.chevron_back,
               size: 16,
-              color: CoveCupertinoColors.controlAccent(context),
+              color: CoveCupertinoColors.primaryText(context),
             ),
             const SizedBox(width: 4),
             Text(
@@ -1309,7 +1310,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: CoveCupertinoColors.controlAccent(context),
+                color: CoveCupertinoColors.primaryText(context),
               ),
             ),
           ],
@@ -1513,14 +1514,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
         ? '未找到匹配资源'
         : hasActiveFilter
         ? '没有匹配的来源'
-        : '还没有媒体来源';
+        : '资源库为空';
     final message = hasHiddenServers
         ? '进入隐藏空间即可查看'
         : searching
         ? '换个名称、地址或备注试试'
         : hasActiveFilter
         ? '更改筛选条件，或显示全部来源'
-        : '添加服务器、本地文件或远程连接';
+        : '轻点右上角的「＋」添加媒体来源';
     return Padding(
       padding: const EdgeInsets.only(top: 72),
       child: Column(
@@ -1532,9 +1533,9 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
                 ? CupertinoIcons.search
                 : hasActiveFilter
                 ? CupertinoIcons.line_horizontal_3_decrease
-                : CupertinoIcons.rectangle_stack_badge_plus,
+                : CupertinoIcons.rectangle_stack,
             size: 46,
-            color: CupertinoColors.secondaryLabel.resolveFrom(context),
+            color: CupertinoColors.tertiaryLabel.resolveFrom(context),
           ),
           const SizedBox(height: 18),
           Text(
@@ -1546,15 +1547,12 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
           const SizedBox(height: 8),
           Text(
             context.l10n.text(message),
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.settingsValue(context)
-                : CoveTextStyle.subheadline.of(context).copyWith(
-                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
-                  ),
+            textAlign: TextAlign.center,
+            style: CoveCupertinoTypography.status(context),
           ),
-          const SizedBox(height: 22),
-          Builder(
-            builder: (anchorContext) => CoveButton(
+          if (hasHiddenServers || searching || hasActiveFilter) ...[
+            const SizedBox(height: 22),
+            CoveButton(
               tone: CoveButtonTone.filled,
               onPressed: hasHiddenServers
                   ? () => unawaited(
@@ -1565,23 +1563,19 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
                       _searchController.clear();
                       setState(() {});
                     }
-                  : hasActiveFilter
-                  ? () => setState(() {
+                  : () => setState(() {
                       _selectedFolderKey = null;
                       _quickFolderKey = null;
-                    })
-                  : () => _showAddPopover(anchorContext),
+                    }),
               child: Text(
                 hasHiddenServers
                     ? context.l10n.text('打开隐藏空间')
                     : searching
                     ? context.l10n.text('清除搜索')
-                    : hasActiveFilter
-                    ? context.l10n.text('显示全部')
-                    : context.l10n.text('添加资源'),
+                    : context.l10n.text('显示全部'),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

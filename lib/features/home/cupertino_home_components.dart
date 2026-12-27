@@ -238,12 +238,10 @@ class CoveCupertinoGlassIconButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    this.accented = false,
     required this.onPressed,
   });
   final IconData icon;
   final String label;
-  final bool accented;
   final VoidCallback? onPressed;
 
   @override
@@ -261,9 +259,7 @@ class CoveCupertinoGlassIconButton extends StatelessWidget {
             child: Icon(
               icon,
               size: CoveCupertinoTokens.controlIconSize,
-              color: (accented
-                      ? CoveCupertinoColors.controlAccent(context)
-                      : CupertinoColors.label.resolveFrom(context))
+              color: CoveCupertinoColors.primaryText(context)
                   .withValues(alpha: onPressed == null ? .35 : 1.0),
             ),
           ),
@@ -389,8 +385,7 @@ class CoveCupertinoTabletNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = CoveCupertinoLayout.navigationWidth(context);
     final dark = onMedia || Theme.of(context).brightness == Brightness.dark;
-    final accent = CoveCupertinoColors.selectionAccent(context);
-    final ink = CoveDockIcon.ink(dark: dark);
+    final ink = dark ? CupertinoColors.white : CupertinoColors.black;
     return Positioned(
       top: MediaQuery.paddingOf(context).top + 8,
       left: (MediaQuery.sizeOf(context).width - width) / 2,
@@ -430,13 +425,13 @@ class CoveCupertinoTabletNavigation extends StatelessWidget {
                           children: [
                             CoveDockIcon(
                               value,
-                              color: value == index ? accent : ink,
+                              color: ink,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               context.l10n.text(CoveCupertinoIcons.destinations[value]),
                               style: CoveTextStyle.subheadline.of(context, emphasized: value == index).copyWith(
-                                color: value == index ? accent : ink,
+                                color: ink,
                               ),
                             ),
                           ],

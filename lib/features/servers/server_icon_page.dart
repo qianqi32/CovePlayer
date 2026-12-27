@@ -801,7 +801,7 @@ class _CupertinoCircleButton extends StatelessWidget {
       child: Icon(
         icon,
         size: CoveCupertinoTokens.controlIconSize,
-        color: CoveCupertinoColors.controlAccent(context),
+        color: CoveCupertinoColors.primaryText(context),
       ),
     ),
   );

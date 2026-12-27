@@ -354,7 +354,9 @@ class _RemoteMediaEmpty extends StatelessWidget {
           Icon(
             Icons.cloud_outlined,
             size: 56,
-            color: Theme.of(context).colorScheme.primary,
+            color: CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino
+                ? CupertinoColors.tertiaryLabel.resolveFrom(context)
+                : Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: 16),
           Text(
@@ -1353,6 +1355,7 @@ class _CupertinoRemoteConnectionPageState
                           ),
                           padding: EdgeInsets.zero,
                           onPressed: () => Navigator.of(context).pop(),
+                          foregroundColor: CoveCupertinoColors.primaryText(context),
                           child: const CoveCupertinoFloatingSurface(
                             shape: BoxShape.circle,
                             child: SizedBox.square(
@@ -1375,8 +1378,7 @@ class _CupertinoRemoteConnectionPageState
                             horizontal: 14,
                             vertical: 6,
                           ),
-                          color: CupertinoColors.secondarySystemGroupedBackground
-                              .resolveFrom(context),
+                          color: accent,
                           borderRadius: BorderRadius.circular(999),
                           onPressed: _save,
                           child: Text(
@@ -1384,7 +1386,7 @@ class _CupertinoRemoteConnectionPageState
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: accent,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           ),
                         ),

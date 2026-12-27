@@ -585,7 +585,10 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                                                   enabled: liquid,
                                                   child: DefaultTextStyle(
                                                     style: CupertinoTheme.of(context).textTheme.textStyle,
-                                                    child: child!,
+                                                    child: IconTheme(
+                                                      data: Theme.of(context).iconTheme,
+                                                      child: child!,
+                                                    ),
                                                   ),
                                                 ),
                                               ),

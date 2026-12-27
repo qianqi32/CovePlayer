@@ -1859,7 +1859,11 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final color = colorScheme.onSurfaceVariant;
+    // 镜片的 srcIn 会沿用图文透明度，先把闲置色合成为实色，避免选中项也变淡。
+    final color = Color.alphaBlend(
+      colorScheme.onSurfaceVariant,
+      colorScheme.surface,
+    );
     final content = _LensTint(
       part: widget.part,
       lens: widget.lens,

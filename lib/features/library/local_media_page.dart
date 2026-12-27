@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart' show CupertinoColors;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -912,7 +913,9 @@ class _LocalMediaEmpty extends StatelessWidget {
           Icon(
             Icons.folder_open_rounded,
             size: 56,
-            color: Theme.of(context).colorScheme.primary,
+            color: CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino
+                ? CupertinoColors.tertiaryLabel.resolveFrom(context)
+                : Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: 16),
           Text(

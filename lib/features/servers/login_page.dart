@@ -595,6 +595,7 @@ class _LoginPageState extends State<LoginPage> {
     button: true,
     label: label,
     child: CupertinoButton(
+      foregroundColor: CoveCupertinoColors.primaryText(context),
       minimumSize: const Size.square(CoveCupertinoTokens.controlSize),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
@@ -795,9 +796,8 @@ class _LoginPageState extends State<LoginPage> {
                                   horizontal: 14,
                                   vertical: 6,
                                 ),
-                                color: CupertinoColors
-                                    .secondarySystemGroupedBackground
-                                    .resolveFrom(context),
+                                color: accent,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 borderRadius: BorderRadius.circular(999),
                                 onPressed: _busy ? null : _submitCupertino,
                                 child: _submitting
@@ -806,10 +806,9 @@ class _LoginPageState extends State<LoginPage> {
                                       )
                                     : Text(
                                         text.text('保存'),
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w600,
-                                          color: accent,
                                         ),
                                       ),
                               ),

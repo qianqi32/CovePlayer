@@ -870,9 +870,7 @@ class _CupertinoSeasonEpisodesPageState
                         ? cupertino.CupertinoIcons.check_mark_circled_solid
                         : cupertino.CupertinoIcons.check_mark_circled,
                     size: CoveCupertinoTokens.controlIconSize,
-                    color: allWatched
-                        ? const Color(0xFF34C759)
-                        : cupertino.CupertinoColors.label.resolveFrom(context),
+                    color: CoveCupertinoColors.primaryText(context),
                   ),
           ),
         ),

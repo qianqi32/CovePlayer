@@ -18,7 +18,8 @@ import 'package:material_color_utilities/material_color_utilities.dart'
   Brightness brightness,
 ) {
   final color = accent ?? Colors.black;
-  final mono = color.toARGB32() == 0xFFFFFFFF ||
+  final mono =
+      color.toARGB32() == 0xFFFFFFFF ||
       (color.computeLuminance() < .06 &&
           math.max(color.r, math.max(color.g, color.b)) -
                   math.min(color.r, math.min(color.g, color.b)) <
@@ -40,8 +41,7 @@ enum CoveColorStyle { vivid, tinted, soft, monochrome }
 
 /// 由一个函数生成整套 [ColorScheme]:先取 Material scheme,再按需替换角色。
 ///
-/// - 表面保持近灰(chroma 封顶),修掉 Material 按 seed 染色的默认行为;
-///   tinted 风格显式选择表面带 seed 色相。
+/// - 中性色使用零彩度，只有 tinted 的表面跟随种子色相。
 /// - 鲜明与染色模式直接使用解析后的强调色，内文根据亮度反色。
 /// - 暗色表面阶梯 tone 15/21/27 对齐 iOS 27 分组卡片,步距约亮色 2.3 倍。
 ColorScheme coveColorScheme({
@@ -52,8 +52,7 @@ ColorScheme coveColorScheme({
   final dark = brightness == Brightness.dark;
   final seed = Hct.fromInt(seedColor.toARGB32());
   final scheme = switch (style) {
-    CoveColorStyle.vivid ||
-    CoveColorStyle.tinted => SchemeContent(
+    CoveColorStyle.vivid || CoveColorStyle.tinted => SchemeContent(
       sourceColorHct: seed,
       isDark: dark,
       contrastLevel: 0,
@@ -81,23 +80,17 @@ ColorScheme coveColorScheme({
   // tinted 风格:全表面统一 seed 色相、chroma 收到种子的 1/6,封顶 10。
   final tintChroma = style == CoveColorStyle.tinted
       ? math.min(seed.chroma / _tintDivisor, _maxTintChroma)
-      : null;
+      : 0.0;
 
-  Color neutral(DynamicColor role, double maxChroma, [double? darkTone]) {
-    final palette = role.palette(scheme);
-    return Color(
-      Hct.from(
-        palette.hue,
-        tintChroma ?? math.min(palette.chroma, maxChroma),
-        (dark ? darkTone : null) ?? role.getTone(scheme),
-      ).toInt(),
-    );
+  Color neutral(DynamicColor role, {double? darkTone, bool surface = false}) {
+    final tone = (dark ? darkTone : null) ?? role.getTone(scheme);
+    return Color(Hct.from(seed.hue, surface ? tintChroma : 0, tone).toInt());
   }
 
-  final paperChroma = dark ? _surfaceChroma : _paperChroma;
+  final plain = style != CoveColorStyle.tinted;
   final accent = resolveCoveAccent(seedColor, brightness);
-  final useSeedAccent = style == CoveColorStyle.vivid ||
-      style == CoveColorStyle.tinted;
+  final useSeedAccent =
+      style == CoveColorStyle.vivid || style == CoveColorStyle.tinted;
   final primary = useSeedAccent
       ? accent.primary
       : Color(MaterialDynamicColors.primary.getArgb(scheme));
@@ -109,7 +102,7 @@ ColorScheme coveColorScheme({
     brightness: brightness,
     primary: primary,
     onPrimary: onPrimary,
-    surfaceTint: primary,
+    surfaceTint: plain ? Colors.transparent : primary,
     primaryContainer: Color(containerPalette.get(dark ? 30 : 90)),
     onPrimaryContainer: Color(containerPalette.get(dark ? 90 : 30)),
     secondary: Color(MaterialDynamicColors.secondary.getArgb(scheme)),
@@ -134,58 +127,53 @@ ColorScheme coveColorScheme({
     onErrorContainer: Color(
       MaterialDynamicColors.onErrorContainer.getArgb(scheme),
     ),
-    outline: Color(MaterialDynamicColors.outline.getArgb(scheme)),
-    onSurface: dark
-        ? Color(
-            MaterialDynamicColors.onSurface.palette(scheme).get(
-              _darkOnSurfaceTone,
-            ),
-          )
-        : Color(MaterialDynamicColors.onSurface.getArgb(scheme)),
-    onSurfaceVariant: Color(MaterialDynamicColors.onSurfaceVariant.getArgb(scheme)),
-    inverseSurface: Color(MaterialDynamicColors.inverseSurface.getArgb(scheme)),
-    onInverseSurface: Color(
-      MaterialDynamicColors.inverseOnSurface.getArgb(scheme),
-    ),
+    outline: neutral(MaterialDynamicColors.outline),
+    outlineVariant: neutral(MaterialDynamicColors.outlineVariant),
+    onSurface: dark ? Colors.white : Colors.black,
+    onSurfaceVariant: neutral(MaterialDynamicColors.onSurfaceVariant),
+    inverseSurface: neutral(MaterialDynamicColors.inverseSurface),
+    onInverseSurface: neutral(MaterialDynamicColors.inverseOnSurface),
     inversePrimary: Color(MaterialDynamicColors.inversePrimary.getArgb(scheme)),
     shadow: Color(MaterialDynamicColors.shadow.getArgb(scheme)),
     scrim: Color(MaterialDynamicColors.scrim.getArgb(scheme)),
-    surface: neutral(MaterialDynamicColors.surface, paperChroma),
-    surfaceBright: neutral(MaterialDynamicColors.surfaceBright, paperChroma),
-    surfaceDim: neutral(MaterialDynamicColors.surfaceDim, _surfaceChroma),
+    surface: plain
+        ? (dark ? Colors.black : Colors.white)
+        : neutral(MaterialDynamicColors.surface, surface: true),
+    surfaceBright: plain && !dark
+        ? Colors.white
+        : neutral(MaterialDynamicColors.surfaceBright, surface: true),
+    surfaceDim: neutral(MaterialDynamicColors.surfaceDim, surface: true),
     surfaceContainerLowest: neutral(
       MaterialDynamicColors.surfaceContainerLowest,
-      _surfaceChroma,
+      surface: true,
     ),
     surfaceContainerLow: neutral(
       MaterialDynamicColors.surfaceContainerLow,
-      _surfaceChroma,
+      surface: true,
     ),
-    surfaceContainer: neutral(
-      MaterialDynamicColors.surfaceContainer,
-      _surfaceChroma,
-      _darkCardTone,
-    ),
+    surfaceContainer: plain && !dark
+        ? const Color(0xFFF2F2F2)
+        : neutral(
+            MaterialDynamicColors.surfaceContainer,
+            surface: true,
+            darkTone: _darkCardTone,
+          ),
     surfaceContainerHigh: neutral(
       MaterialDynamicColors.surfaceContainerHigh,
-      _surfaceChroma,
-      _darkBlockTone,
+      surface: true,
+      darkTone: _darkBlockTone,
     ),
     surfaceContainerHighest: neutral(
       MaterialDynamicColors.surfaceContainerHighest,
-      _surfaceChroma,
-      _darkInsetTone,
+      surface: true,
+      darkTone: _darkInsetTone,
     ),
-    outlineVariant: neutral(MaterialDynamicColors.outlineVariant, 4),
   );
 }
 
-const _surfaceChroma = 3.0;
-const _paperChroma = 1.5;
 const _tintDivisor = 6.0;
 const _maxTintChroma = 10.0;
 const _primaryContainerChroma = 48.0;
-const _darkOnSurfaceTone = 97;
 const _darkCardTone = 15.0;
 const _darkBlockTone = 21.0;
 const _darkInsetTone = 27.0;
@@ -218,7 +206,7 @@ extension CoveStatusColors on ColorScheme {
       scrim.withValues(alpha: brightness == Brightness.dark ? 0.48 : 0.2);
 
   /// 分隔线统一半透明 hairline(onSurface @ 14%):任何表面、亮暗模式
-  /// 对比度一致;outlineVariant 在暗色页面上对比度是亮色的两倍且带 seed 色相。
+  /// 对比度一致;outlineVariant 在暗色页面上对比度是亮色的两倍。
   Color get coveHairline => onSurface.withValues(alpha: 0.14);
 }
 

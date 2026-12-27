@@ -1647,7 +1647,7 @@ class CovePageScaffold extends material.StatelessWidget {
                 child: Icon(
                   icon,
                   size: 18,
-                  color: CoveCupertinoColors.controlAccent(context),
+                  color: CoveCupertinoColors.primaryText(context),
                 ),
               ),
             ),
@@ -1665,7 +1665,10 @@ class CovePageScaffold extends material.StatelessWidget {
           : CupertinoButton(
               padding: EdgeInsets.zero,
               onPressed: onPrimaryAction,
-              child: material.Icon(primaryActionIcon),
+              child: material.Icon(
+                primaryActionIcon,
+                color: CoveCupertinoColors.primaryText(context),
+              ),
             );
       final pageBg = CoveCupertinoColors.background(context);
       return CupertinoPageScaffold(

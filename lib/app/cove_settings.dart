@@ -164,8 +164,9 @@ class CoveSettingsPage extends StatelessWidget {
                                   child: IconButton(
                                     tooltip: context.l10n.text('返回'),
                                     onPressed: () => Navigator.maybePop(context),
-                                    icon: const Icon(
+                                    icon: Icon(
                                       CupertinoIcons.back,
+                                      color: CoveCupertinoColors.primaryText(context),
                                       size: 20,
                                     ),
                                   ),
@@ -511,7 +512,7 @@ class CoveSettingsTile extends StatelessWidget {
               else if (showAndroidIcon)
                 Opacity(
                   opacity: enabled ? 1 : .45,
-                  child: CoveCupertinoSettingsIcon(icon: icon),
+                  child: CoveCupertinoSettingsIcon(icon: icon, neutral: true),
                 )
               else if (showMaterialOrFluentIcon)
                 Icon(

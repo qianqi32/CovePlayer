@@ -43,7 +43,6 @@ class BadgeSettingsPage extends StatelessWidget {
                     ),
                   ),
                   CoveCupertinoGlassIconButton(
-                    accented: true,
                     icon: CupertinoIcons.plus,
                     label: '添加',
                     onPressed: () {
@@ -278,7 +277,6 @@ class BadgeSettingsPage extends StatelessWidget {
               ? const CupertinoActivityIndicator()
               : url == null
               ? CoveCupertinoGlassIconButton(
-                  accented: true,
                   icon: CupertinoIcons.add,
                   label: '添加徽章包',
                   onPressed: () => BadgeSettingsPage.add(context),

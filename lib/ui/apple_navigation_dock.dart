@@ -79,7 +79,7 @@ class AppleNavigationDock extends StatelessWidget {
     final ink = CoveDockIcon.ink(dark: brightness == Brightness.dark);
     final selectedInk = accent.primary;
     final mono = selectedInk == Colors.black || selectedInk == Colors.white;
-    final idle = glass && mono ? selectedInk.withValues(alpha: .70) : ink;
+    final idle = mono ? selectedInk.withValues(alpha: .70) : ink;
     final outline = onMedia
         ? CoveCupertinoColors.mediaFloatingBorder
         : brightness == Brightness.light

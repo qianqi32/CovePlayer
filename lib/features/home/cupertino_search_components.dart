@@ -1166,7 +1166,7 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
 
   @override
   Widget build(BuildContext context) {
-    final accent = CoveCupertinoColors.selectionAccent(context);
+    final ink = CoveCupertinoColors.primaryText(context);
     final surface = CupertinoColors.tertiarySystemFill.resolveFrom(context);
     final secondary = CoveCupertinoColors.secondaryText(context);
     Widget chip({
@@ -1182,7 +1182,7 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
         duration: CoveCupertinoTokens.immediateDuration,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: ShapeDecoration(
-          color: selected ? accent.withValues(alpha: .14) : surface,
+          color: selected ? ink.withValues(alpha: .14) : surface,
           shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
         ),
         child: Row(
@@ -1192,14 +1192,14 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
               label,
               style: CoveTextStyle.footnote
                   .of(context, emphasized: selected)
-                  .copyWith(color: selected ? accent : secondary),
+                  .copyWith(color: selected ? ink : secondary),
             ),
             if (trailingIcon != null) ...[
               const SizedBox(width: 4),
               Icon(
                 trailingIcon,
                 size: 12,
-                color: selected ? accent : secondary,
+                color: selected ? ink : secondary,
               ),
             ],
           ],

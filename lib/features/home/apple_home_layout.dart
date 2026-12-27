@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../ui/color.dart';
 import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
@@ -542,16 +543,18 @@ class _AppleHomeBodyTheme extends StatelessWidget {
     final usesArtworkColors =
         color != null && color.computeLuminance() <= .45 &&
         _AppleHomeForeground.of(context) == null;
-    const ink = Color(0xFFF3F3F1);
+    const ink = Colors.white;
+    final accent = resolveCoveAccent(theme.colorScheme.primary, Brightness.dark);
     return Theme(
       data: usesArtworkColors
           ? theme.copyWith(
               colorScheme: ColorScheme.dark(
-                primary: ink,
+                primary: accent.primary,
+                onPrimary: accent.onPrimary,
                 surface: color,
                 surfaceContainerHigh: Color.lerp(color, ink, .12),
                 onSurface: ink,
-                onSurfaceVariant: const Color(0xFFCCC9D0),
+                onSurfaceVariant: const Color(0xFFCCCCCC),
               ),
               textTheme: theme.textTheme.apply(
                 bodyColor: ink,

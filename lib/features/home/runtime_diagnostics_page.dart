@@ -119,7 +119,6 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
         builder: (_, open, _) => CoveCupertinoGlassIconButton(
           icon: icon,
           label: label,
-          accented: icon == CupertinoIcons.slider_horizontal_3 && _level != 'ALL',
           onPressed: _busy ? null : open,
         ),
       );
@@ -148,7 +147,6 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
               ),
           ]),
           CoveCupertinoGlassIconButton(
-            accented: true,
             icon: CupertinoIcons.share,
             label: '复制当前日志',
             onPressed: rows.isEmpty
@@ -156,7 +154,6 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
                 : () => _copy(rows.map((e) => e.full).join('\n\n')),
           ),
           CoveCupertinoGlassIconButton(
-            accented: true,
             icon: CupertinoIcons.arrow_down_to_line,
             label: '导出支持包',
             onPressed: _busy ? null : _exportSupportBundle,

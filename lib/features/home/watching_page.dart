@@ -848,7 +848,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       ),
     ];
     final active = options.firstWhere((item) => item.$1 == _section);
-    final ink = Theme.of(context).colorScheme.primary;
+    final ink = CoveCupertinoColors.primaryText(context);
     void selectSection(_CupertinoWatchingSection selected) {
       setState(() {
         _section = selected;
@@ -1181,7 +1181,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
                       '${index + 1}',
                       style: TextStyle(
                         color: index == 0
-                            ? CoveCupertinoColors.selectionAccent(context)
+                            ? CoveCupertinoColors.primaryText(context)
                             : cupertino.CupertinoColors.secondaryLabel
                                   .resolveFrom(context),
                         fontSize: 13,
@@ -1224,7 +1224,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
                           alignment: Alignment.centerLeft,
                           widthFactor: entries[index].value / highest,
                           child: ColoredBox(
-                            color: CoveCupertinoColors.selectionAccent(context),
+                            color: CoveCupertinoColors.secondaryText(context),
                           ),
                         ),
                       ],
@@ -1388,6 +1388,7 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     minimumSize: const Size.square(CoveCupertinoTokens.controlSize),
     padding: EdgeInsets.zero,
     onPressed: _showServerPicker,
+    foregroundColor: CoveCupertinoColors.primaryText(context),
     child: CoveCupertinoFloatingSurface(
       shape: BoxShape.circle,
       child: SizedBox.square(
@@ -2635,6 +2636,7 @@ class _WatchingHistoryBrowsePageState
     minimumSize: const Size(0, 36),
     padding: const EdgeInsets.symmetric(horizontal: 11),
     color: cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context),
+    foregroundColor: CoveCupertinoColors.primaryText(context),
     borderRadius: BorderRadius.circular(18),
     onPressed: onPressed,
     child: Row(

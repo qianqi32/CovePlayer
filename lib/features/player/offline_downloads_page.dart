@@ -634,7 +634,6 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
         ? CoveCupertinoGlassIconButton(
             icon: icon,
             label: label,
-            accented: icon == cupertino.CupertinoIcons.checkmark_circle,
             onPressed: action,
           )
         : IconButton(tooltip: label, icon: Icon(icon), onPressed: action);
@@ -846,8 +845,7 @@ class _OfflineDownloadsPageState extends State<OfflineDownloadsPage> {
                 _active!
                     ? cupertino.CupertinoIcons.arrow_down_circle
                     : cupertino.CupertinoIcons.tray,
-                color: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: .55),
+                color: cupertino.CupertinoColors.tertiaryLabel.resolveFrom(context),
                 size: 52,
               ),
               const SizedBox(height: 12),

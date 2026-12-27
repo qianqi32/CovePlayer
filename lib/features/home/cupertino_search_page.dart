@@ -1636,7 +1636,7 @@ class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicke
               children: [
                 for (final entry in widget.widgets.entries)
                   _sourceRow(context, sourceId: entry.key, label: entry.value,
-                      leading: const Icon(CupertinoIcons.square_grid_2x2)),
+                      leading: Icon(CupertinoIcons.square_grid_2x2, color: CoveCupertinoColors.secondaryText(context))),
                 if (widget.includeTmdb) ...[
                   _sourceRow(
                     context,
@@ -1755,7 +1755,7 @@ class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicke
 
   Widget _tmdbIcon(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: CoveCupertinoColors.selectionAccent(context).withValues(alpha: .12),
+      color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
       shape: BoxShape.circle,
     ),
     child: SizedBox.square(
@@ -1763,7 +1763,7 @@ class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicke
       child: Icon(
         CupertinoIcons.globe,
         size: 17,
-        color: CoveCupertinoColors.selectionAccent(context),
+        color: CoveCupertinoColors.secondaryText(context),
       ),
     ),
   );

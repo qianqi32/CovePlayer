@@ -1,14 +1,19 @@
+import 'package:cove_player/app/cove_cupertino_design.dart';
 import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/cove_localizations.dart';
 import 'package:cove_player/app/theme.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/home/appearance_settings_page.dart';
+import 'package:cove_player/features/home/cupertino_home_components.dart';
 import 'package:cove_player/features/home/cupertino_search_page.dart';
 import 'package:cove_player/ui/apple_navigation_dock.dart';
 import 'package:cove_player/ui/apple_theme.dart';
+import 'package:cove_player/ui/color.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 Widget _host(Widget child, {Color? accent, bool dark = false}) => MaterialApp(
@@ -37,6 +42,78 @@ Iterable<Color?> _fills(WidgetTester tester, Finder parent) => tester
     .map((shape) => shape.color);
 
 void main() {
+  test('鲜明主题的表面、文字和轮廓使用 HCT 零彩度，强调色保持原值', () {
+    for (final brightness in Brightness.values) {
+      for (final seed in const [Color(0xFFF44336), Color(0xFFFFEB3B)]) {
+        final scheme = coveColorScheme(
+          seedColor: seed,
+          brightness: brightness,
+          style: CoveColorStyle.vivid,
+        );
+        expect(scheme.primary, seed);
+        for (final color in [
+          scheme.surface,
+          scheme.surfaceBright,
+          scheme.surfaceDim,
+          scheme.surfaceContainerLowest,
+          scheme.surfaceContainerLow,
+          scheme.surfaceContainer,
+          scheme.surfaceContainerHigh,
+          scheme.surfaceContainerHighest,
+          scheme.onSurface,
+          scheme.onSurfaceVariant,
+          scheme.outline,
+          scheme.outlineVariant,
+        ]) {
+          expect(color.r, color.g);
+          expect(color.g, color.b);
+          // HCT 从 sRGB 反算时，连纯白也有残余彩度，比较同亮度的零彩度目标色。
+          final hct = Hct.fromInt(color.toARGB32());
+          expect(color.toARGB32(), Hct.from(0, 0, hct.tone).toInt());
+        }
+      }
+    }
+  });
+
+  testWidgets('无封面的艺术背景只绘制底色，玻璃工具按钮始终使用墨色', (tester) async {
+    final prefs = AppPreferences();
+    addTearDown(prefs.dispose);
+    expect(prefs.cupertinoBackgroundStyle, CupertinoBackgroundStyle.artwork);
+    for (final dark in [false, true]) {
+      await tester.pumpWidget(
+        _host(
+          CoveCupertinoGeneralScope(
+            preferences: prefs,
+            notifier: null,
+            child: Stack(
+              children: [
+                const Positioned.fill(child: CoveCupertinoBackdrop()),
+                CoveCupertinoGlassIconButton(
+                  icon: CupertinoIcons.add,
+                  label: '添加',
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+          accent: const Color(0xFFF44336),
+          dark: dark,
+        ),
+      );
+      final backdrop = find.byType(CoveCupertinoBackdrop);
+      expect(
+        find.descendant(of: backdrop, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
+      final fill = tester.widget<ColoredBox>(
+        find.descendant(of: backdrop, matching: find.byType(ColoredBox)),
+      );
+      expect(fill.color, dark ? Colors.black : const Color(0xFFF2F2F2));
+      final icon = tester.widget<Icon>(find.byIcon(CupertinoIcons.add));
+      expect(icon.color?.toARGB32(), dark ? 0xFFFFFFFF : 0xFF000000);
+    }
+  });
+
   test('默认色板和主题为黑白自适应', () {
     expect(AppPreferences().accentColor, Colors.black);
     expect(AppPreferences.defaultAccentColors.first, 0xff000000);

@@ -82,12 +82,28 @@ class AppleMaterialTheme extends StatelessWidget {
           onInverseSurface: scheme.onInverseSurface,
           inversePrimary: scheme.inversePrimary,
         );
+    final textTheme = coveTextTheme(current.textTheme);
     final scoped = CoveSurfaceScope(level: CoveSurfaceLevel.page, child: child);
     return Theme(
       data: current.copyWith(
         colorScheme: scheme,
         scaffoldBackgroundColor: CoveSurfaceLevel.page.colorOf(scheme),
-        textTheme: coveTextTheme(current.textTheme),
+        textTheme: textTheme
+            .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
+            .copyWith(
+              bodySmall: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+        iconTheme: current.iconTheme.copyWith(color: scheme.onSurface),
+        iconButtonTheme: IconButtonThemeData(
+          style: (current.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
+            foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.disabled)
+                    ? scheme.onSurface.withValues(alpha: .35)
+                    : scheme.onSurface),
+          ),
+        ),
         cardTheme: current.cardTheme.copyWith(
           color: CoveSurfaceLevel.card.colorOf(scheme),
           surfaceTintColor: Colors.transparent,

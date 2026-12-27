@@ -8,7 +8,7 @@ import '../../ui/cove_poster_image.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/apple_theme.dart';
 import '../../app/cove_cupertino_scope.dart';
-import '../../app/cove_cupertino_design.dart' show CoveCupertinoLayout;
+import '../../app/cove_cupertino_design.dart' show CoveCupertinoColors, CoveCupertinoLayout;
 import '../../app/cove_localizations.dart';
 import '../../app/cove_motion.dart';
 import '../library/tmdb_api.dart';
@@ -260,6 +260,7 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
                 context,
                 icon: CupertinoIcons.plus,
                 title: '添加服务器',
+                primary: true,
                 onPressed: widget.onAdd,
               ),
             ),
@@ -353,29 +354,32 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
     required IconData icon,
     required String title,
     required VoidCallback onPressed,
-  }) => CupertinoButton(
-    minimumSize: const Size(48, 48),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-      context,
-    ),
-    borderRadius: BorderRadius.circular(24),
-    onPressed: onPressed,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            context.l10n.text(title),
-            maxLines: 1,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    bool primary = false,
+  }) {
+    final scheme = material.Theme.of(context).colorScheme;
+    return CupertinoButton(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      color: primary ? scheme.primary : CoveCupertinoColors.groupedSurface(context),
+      foregroundColor: primary ? scheme.onPrimary : scheme.onSurface,
+      borderRadius: BorderRadius.circular(24),
+      onPressed: onPressed,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              context.l10n.text(title),
+              maxLines: 1,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   void _openFeatured(TmdbDiscoveryItem item, BuildContext originContext) {
     final box = originContext.findRenderObject();

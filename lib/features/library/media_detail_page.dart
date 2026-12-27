@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/color.dart';
 import '../../ui/cove_poster_image.dart';
 import '../../app/cove_interactive.dart';
 import '../../app/cove_cupertino_design.dart';
