@@ -16,6 +16,7 @@ class LocalMediaPlayerPage extends StatefulWidget {
     required this.preferences,
     this.failureMessage = '无法播放本地媒体',
     this.explicitQueue = false,
+    this.queue,
     this.onResult,
     this.engine,
   });
@@ -25,6 +26,7 @@ class LocalMediaPlayerPage extends StatefulWidget {
   final AppPreferences preferences;
   final String failureMessage;
   final bool explicitQueue;
+  final MediaQueue? queue;
   final ValueChanged<LocalPlaybackResult>? onResult;
   final PlayerEnginePreference? engine;
 
@@ -57,7 +59,8 @@ class _LocalMediaPlayerPageState extends State<LocalMediaPlayerPage> {
       if (_disposed) {
         throw StateError('The local media page was disposed.');
       }
-      final queue = await widget.source.queueFor(widget.resource.ref);
+      final queue = widget.queue ??
+          await widget.source.queueFor(widget.resource.ref);
       if (_disposed) {
         throw StateError('The local media page was disposed.');
       }

@@ -41,6 +41,8 @@ class SmbMediaSource
     'flv',
     'm4v',
     'iso',
+    'm2ts',
+    'vob',
     'mkv',
     'mov',
     'mp4',
@@ -64,6 +66,13 @@ class SmbMediaSource
   static const _imageExtensions = {'jpg', 'jpeg', 'png', 'webp'};
 
   final RemoteMediaConnection connection;
+
+  Future<List<SmbEntry>> listFiles(String path) =>
+      _backend.list(_ownedPathRaw(path));
+
+  Future<List<int>> readFile(String path, int limit) =>
+      _backend.readBytes(_ownedPathRaw(path), maximumBytes: limit);
+
   final String _root;
   final SmbBackend _backend;
   final SmbRangeProxy _proxy;

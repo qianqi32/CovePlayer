@@ -407,12 +407,16 @@ class TmdbClient {
     if (_ownsClient) _client.close();
   }
 
-  Future<Map<String, dynamic>> widgetQuery(String path, Map<String, String> query) {
+  Future<Map<String, dynamic>> widgetQuery(
+    String path,
+    Map<String, String> query, {
+    bool usePersistentCache = true,
+  }) {
     final endpoint = path.replaceFirst(RegExp(r'^/?(3/)?'), '');
     if (!RegExp(r'^(movie|tv|search|discover|trending|genre|person|collection|find|list|watch|configuration)(/[a-zA-Z0-9_-]+)*$').hasMatch(endpoint)) {
       throw const FormatException('组件不支持此 TMDB 接口');
     }
-    return _get('/3/$endpoint', query: query);
+    return _get('/3/$endpoint', query: query, usePersistentCache: usePersistentCache);
   }
 
   Future<Map<String, dynamic>> _get(

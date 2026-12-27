@@ -6,12 +6,14 @@ class WebDavEntry {
     required this.name,
     required this.isDirectory,
     this.size,
+    this.lastModified,
   });
 
   final Uri uri;
   final String name;
   final bool isDirectory;
   final int? size;
+  final String? lastModified;
 }
 
 abstract interface class WebDavTransport {
@@ -89,7 +91,7 @@ class HttpWebDavTransport
       },
       body: '''<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:resourcetype/>
-<d:getcontentlength/></d:prop></d:propfind>''',
+<d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>''',
     );
     try {
       if (response.statusCode != 207 &&
@@ -136,6 +138,7 @@ class HttpWebDavTransport
                 ? displayName!.trim()
                 : fallbackName ?? 'WebDAV',
             isDirectory: isDirectory,
+            lastModified: _firstText(responseElement, 'getlastmodified'),
             size: int.tryParse(
               _firstText(responseElement, 'getcontentlength') ?? '',
             ),

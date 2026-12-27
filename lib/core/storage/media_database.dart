@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import '../../features/scraped_library/scraped_schema.dart';
+
 /// 每个应用数据目录一个连接，便携版和安装版互相隔离。
 class MediaDatabase extends GeneratedDatabase {
   MediaDatabase._(File file) : super(NativeDatabase.createInBackground(file));
@@ -16,7 +18,7 @@ class MediaDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   Iterable<TableInfo> get allTables => const [];
@@ -40,10 +42,12 @@ class MediaDatabase extends GeneratedDatabase {
       );
       await _createWatchTables();
       await _createTranslationCache();
+      await createScrapedSchema(customStatement);
     },
     onUpgrade: (_, from, to) async {
       if (from < 2) await _createWatchTables();
       if (from < 3) await _createTranslationCache();
+      if (from < 4) await createScrapedSchema(customStatement);
     },
   );
 

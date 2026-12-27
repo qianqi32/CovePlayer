@@ -25,12 +25,14 @@ class SmbEntry {
     required this.name,
     required this.isDirectory,
     required this.size,
+    this.lastModified,
   });
 
   final String path;
   final String name;
   final bool isDirectory;
   final int size;
+  final int? lastModified;
 }
 
 String _normalizeSmbPath(String raw) {

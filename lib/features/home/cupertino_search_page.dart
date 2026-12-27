@@ -16,6 +16,7 @@ import '../../app/device_layout.dart';
 import '../../app/display_layout.dart';
 import '../../app/router.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
+import '../scraped_library/scraped_library_pages.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/storage/search_history_store.dart';
 import '../../ui/typography.dart';
@@ -654,6 +655,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         suggestions: _suggestions,
         onSelected: _useHistory,
       ),
+      if (_mode == _PublicSearchMode.titles)
+        ScrapedLibrariesSection(widget.preferences, query: _query),
       Expanded(child: _contentBody(context)),
     ],
   );

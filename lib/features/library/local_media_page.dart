@@ -24,6 +24,8 @@ import 'android_local_playlists_page.dart';
 import 'local_media_player_page.dart';
 import 'local_media_source.dart';
 import 'local_media_state_store.dart';
+import '../scraped_library/scraped_add_library_sheet.dart';
+import '../wifi_transfer/wifi_transfer_page.dart';
 import 'media_source.dart';
 import '../home/media_rail.dart';
 
@@ -49,11 +51,13 @@ class LocalMediaPage extends StatefulWidget {
     super.key,
     required this.preferences,
     this.initialRoot,
+    this.rememberInitialRoot = true,
     this.stateStore,
   });
 
   final AppPreferences preferences;
   final Directory? initialRoot;
+  final bool rememberInitialRoot;
   final LocalMediaStateStore? stateStore;
 
   @override
@@ -93,7 +97,7 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
     final root = widget.initialRoot;
     if (root != null) {
       _restoringRoot = false;
-      _setRoot(root);
+      _setRoot(root, remember: widget.rememberInitialRoot);
     } else {
       unawaited(
         _restoreLastRoot().whenComplete(() {
@@ -111,7 +115,7 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
     super.dispose();
   }
 
-  void _setRoot(Directory root) {
+  void _setRoot(Directory root, {bool remember = true}) {
     _rootChanges?.cancel();
     _refreshTimer?.cancel();
     final generation = ++_watchGeneration;
@@ -125,7 +129,7 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
     _parent = null;
     _watchRoot(root, generation);
     _reload();
-    unawaited(_stateStore.writeLastRoot(root.path));
+    if (remember) unawaited(_stateStore.writeLastRoot(root.path));
   }
 
   void _setTree(String treeUri) {
@@ -451,6 +455,18 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
       ),
       actions: [
         CoveMenuAction(
+          label: 'Wi-Fi 传输',
+          icon: Icons.wifi_rounded,
+          onPressed: () => openWifiTransfer(context, widget.preferences),
+        ),
+        if (source != null && (source.mediaStoreView == null || _parent != null))
+          CoveMenuAction(
+            label: '加入媒体库',
+            icon: Icons.create_new_folder_outlined,
+            onPressed: () => addScrapedLibrary(context, widget.preferences,
+                source, folder: _parent, name: _folderTitles[_parent]),
+          ),
+        CoveMenuAction(
           label: l10n.text('打开视频文件'),
           icon: Icons.file_open_outlined,
           onPressed: () => _runAndroidAction(_openAndroidFiles),
@@ -668,6 +684,18 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
         ? context.l10n.text('本地媒体')
         : sourceName;
     final actions = [
+      CoveIconButton(
+        tooltip: 'Wi-Fi 传输',
+        onPressed: () => openWifiTransfer(context, widget.preferences),
+        icon: const Icon(Icons.wifi_rounded),
+      ),
+      if (source != null && canScrape(source))
+        CoveIconButton(
+          tooltip: '加入媒体库',
+          onPressed: () => addScrapedLibrary(context, widget.preferences,
+              source, folder: _parent),
+          icon: const Icon(Icons.create_new_folder_outlined),
+        ),
       if (!isWindowsDesktop)
         CoveIconButton(
           tooltip: context.l10n.text('选择文件夹'),
@@ -840,6 +868,10 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
                   source: source,
                   resource: item,
                   onTap: () => _openResource(item),
+                  onAddLibrary: item.isContainer && canScrape(source)
+                      ? () => addScrapedLibrary(context, widget.preferences,
+                          source, folder: item.ref, name: item.title)
+                      : null,
                   onToggleFavorite: () => _toggleFavorite(item),
                   onTogglePlayed: source is MediaPlayedStateSource
                       ? () => _togglePlayed(item)
@@ -910,6 +942,7 @@ class _LocalMediaEmpty extends StatelessWidget {
 
 class _LocalMediaTile extends StatelessWidget {
   const _LocalMediaTile({
+    required this.onAddLibrary,
     required this.source,
     required this.resource,
     required this.onTap,
@@ -920,6 +953,7 @@ class _LocalMediaTile extends StatelessWidget {
   final MediaSource source;
   final MediaResource resource;
   final VoidCallback onTap;
+  final VoidCallback? onAddLibrary;
   final VoidCallback onToggleFavorite;
   final VoidCallback? onTogglePlayed;
 
@@ -932,6 +966,7 @@ class _LocalMediaTile extends StatelessWidget {
         : context.l10n.text('视频');
     return CoveInteractiveSurface(
       onTap: onTap,
+      onLongPress: onAddLibrary,
       semanticLabel: '${resource.title}, $type',
       child: CoveCard(
         padding: EdgeInsets.zero,

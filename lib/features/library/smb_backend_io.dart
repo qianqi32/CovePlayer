@@ -130,6 +130,7 @@ class SmbConnectBackend implements SmbBackend, CancellableSmbBackend {
     name: file.name,
     isDirectory: file.isDirectory(),
     size: file.size,
+    lastModified: file.lastModified,
   );
 
   @override

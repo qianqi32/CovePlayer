@@ -44,6 +44,7 @@ class LocalMediaSource
   static const _imageExtensions = {'jpg', 'jpeg', 'png', 'webp'};
 
   final Directory _root;
+  String get rootPath => _root.path;
   final LocalMediaStateStore? _stateStore;
   final LocalSubtitleTextCache _subtitleTextCache;
   final Map<String, MediaUserState> _states = {};

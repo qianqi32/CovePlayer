@@ -355,6 +355,10 @@ extension _AndroidLocalBrowser on _LocalMediaPageState {
       onSelect: item.kind == MediaResourceKind.video && androidSource != null
           ? () => _toggleSelection(item)
           : null,
+      onAddLibrary: item.isContainer && androidSource != null
+          ? () => addScrapedLibrary(context, widget.preferences, androidSource,
+              folder: item.ref, name: item.title)
+          : null,
       onExclude: folder == null
           ? null
           : () => _runAndroidAction(() => _excludeFolder(folder, item.title)),
@@ -492,6 +496,7 @@ class _AndroidGalleryTile extends StatefulWidget {
     required this.selecting,
     required this.onTap,
     required this.onSelect,
+    required this.onAddLibrary,
     required this.onExclude,
     required this.onAddToPlaylist,
     required this.onToggleFavorite,
@@ -505,6 +510,7 @@ class _AndroidGalleryTile extends StatefulWidget {
   final bool selecting;
   final VoidCallback? onTap;
   final VoidCallback? onSelect;
+  final VoidCallback? onAddLibrary;
   final VoidCallback? onExclude;
   final VoidCallback? onAddToPlaylist;
   final VoidCallback onToggleFavorite;
@@ -589,7 +595,7 @@ class _AndroidGalleryTileState extends State<_AndroidGalleryTile> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
-          onLongPress: widget.onSelect,
+          onLongPress: widget.onSelect ?? widget.onAddLibrary,
           child: folder
               ? Row(
                   children: [
@@ -615,7 +621,7 @@ class _AndroidGalleryTileState extends State<_AndroidGalleryTile> {
                         ),
                       ),
                     ),
-                    if (!widget.selecting && widget.onExclude != null)
+                    if (!widget.selecting && widget.onAddLibrary != null)
                       _actions(context)
                     else
                       const Padding(
@@ -814,6 +820,12 @@ class _AndroidGalleryTileState extends State<_AndroidGalleryTile> {
         onPressed: open,
       ),
       actions: [
+        if (widget.onAddLibrary case final addLibrary?)
+          CoveMenuAction(
+            label: '加入媒体库',
+            icon: Icons.create_new_folder_outlined,
+            onPressed: addLibrary,
+          ),
         if (widget.onExclude case final exclude?)
           CoveMenuAction(
             label: l10n.text('排除文件夹'),

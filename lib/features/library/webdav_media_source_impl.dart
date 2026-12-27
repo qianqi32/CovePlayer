@@ -59,6 +59,8 @@ class WebDavMediaSource
     'flv',
     'm4v',
     'iso',
+    'm2ts',
+    'vob',
     'mkv',
     'mov',
     'mp4',
@@ -82,6 +84,13 @@ class WebDavMediaSource
   static const _imageExtensions = {'jpg', 'jpeg', 'png', 'webp'};
 
   final RemoteMediaConnection connection;
+
+  Future<List<WebDavEntry>> listFiles(String path) =>
+      _transport.list(_ownedUriRaw(path));
+
+  Future<List<int>> readFile(String path, int limit) =>
+      _transport.readBytes(_ownedUriRaw(path), maximumBytes: limit);
+
   final Uri _root;
   final WebDavTransport _transport;
   final bool _ownsTransport;

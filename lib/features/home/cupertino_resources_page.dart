@@ -18,6 +18,7 @@ import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_motion.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
+import '../scraped_library/scraped_library_pages.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/cove_cupertino_switch.dart';
 import '../../ui/shape.dart';
@@ -1258,10 +1259,14 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
                       : CoveCupertinoTokens.rootNavigationClearance +
                             MediaQuery.paddingOf(context).bottom,
                 ),
-                sliver: _hasSources
-                    ? _resourcesSliver()
-                    : SliverToBoxAdapter(
-                        child: _supplementaryLoading
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: ScrapedLibrariesSection(
+                        widget.preferences,
+                        empty: _hasSources
+                            ? const SizedBox.shrink()
+                            : _supplementaryLoading
                             ? _loading(context)
                             : _supplementaryError != null
                             ? CoveCupertinoStatus(
@@ -1270,6 +1275,10 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
                               )
                             : _empty(context),
                       ),
+                    ),
+                    if (_hasSources) _resourcesSliver(),
+                  ],
+                ),
               ),
             ),
           ),

@@ -16,6 +16,7 @@ import '../../app/platform_interactions.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import 'local_media_player_page.dart';
+import '../scraped_library/scraped_add_library_sheet.dart';
 import 'media_source.dart';
 import 'remote_media_connection.dart';
 import 'smb_media_source.dart';
@@ -793,6 +794,14 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
   Widget build(BuildContext context) => CovePageScaffold(
     title: widget.source.descriptor.name,
     actions: [
+      if (canScrape(widget.source))
+        CoveIconButton(
+          tooltip: '加入媒体库',
+          icon: const Icon(Icons.create_new_folder_outlined),
+          onPressed: () => addScrapedLibrary(context, widget.preferences,
+              widget.source, folder: _directoryPath.lastOrNull?.ref,
+              name: _directoryPath.lastOrNull?.title),
+        ),
       CoveIconButton(
         tooltip: context.l10n.text('刷新'),
         onPressed: _refresh,
@@ -935,6 +944,10 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
               source: widget.source,
               resource: resource,
               onTap: () => _open(resource),
+              onAddLibrary: resource.isContainer && canScrape(widget.source)
+                  ? () => addScrapedLibrary(context, widget.preferences,
+                      widget.source, folder: resource.ref, name: resource.title)
+                  : null,
               onToggleFavorite: () => _toggleFavorite(resource),
               onTogglePlayed: widget.source is MediaPlayedStateSource
                   ? () => _togglePlayed(resource)
@@ -979,6 +992,7 @@ class _RemoteScopePicker extends StatelessWidget {
 
 class _RemoteMediaTile extends StatelessWidget {
   const _RemoteMediaTile({
+    required this.onAddLibrary,
     required this.source,
     required this.resource,
     required this.onTap,
@@ -989,6 +1003,7 @@ class _RemoteMediaTile extends StatelessWidget {
   final MediaSource source;
   final MediaResource resource;
   final VoidCallback onTap;
+  final VoidCallback? onAddLibrary;
   final VoidCallback onToggleFavorite;
   final VoidCallback? onTogglePlayed;
 
@@ -1003,6 +1018,7 @@ class _RemoteMediaTile extends StatelessWidget {
     );
     return CoveInteractiveSurface(
       onTap: onTap,
+      onLongPress: onAddLibrary,
       semanticLabel: '${resource.title}, $type',
       child: CoveCard(
         padding: EdgeInsets.zero,

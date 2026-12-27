@@ -43,6 +43,9 @@ class AndroidDocumentTreeSource
     'avi',
     'flv',
     'm4v',
+    'm2ts',
+    'vob',
+    'iso',
     'mkv',
     'mov',
     'mp4',
@@ -386,6 +389,31 @@ class AndroidDocumentTreeSource
     }
     return bytes;
   }
+
+  Future<List<Map>> listFiles(String? parent) async {
+    if (mediaStoreView == null) {
+      final entries = await _channel.invokeListMethod<dynamic>('list', {
+        'treeUri': treeUri,
+        'parentUri': parent,
+      });
+      if (entries == null) throw StateError('无法读取目录');
+      for (final entry in entries.whereType<Map>()) {
+        if (entry['uri'] case final String uri) _parents[uri] = parent;
+      }
+      return entries.cast<Map>();
+    }
+    if (parent != null) {
+      _documents[parent] = {'folder': Uri.decodeComponent(parent.split('/').last)};
+    }
+    return [for (final item in await _children(parent)) _documents[item.ref.resourceId]!];
+  }
+
+  Future<List<int>?> readFile(String path, int limit) =>
+      _channel.invokeMethod<Uint8List>('readBytes', {
+        'treeUri': treeUri,
+        'documentUri': path,
+        'maxBytes': limit,
+      });
 
   void invalidateVideoIndex() {
     _videoIndex = null;
