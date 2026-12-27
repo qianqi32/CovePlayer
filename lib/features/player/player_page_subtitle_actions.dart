@@ -52,6 +52,7 @@ class _AiTranslationSession {
   });
 
   final List<MediaSubtitleCue> cues;
+  late final String cacheTrack = AiSubtitleTranslator.trackKey(cues);
   Duration get lastCueEnd => cues.fold(
     Duration.zero,
     (latest, cue) => cue.end > latest ? cue.end : latest,
@@ -1033,11 +1034,13 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       await Future.any<void>([ready.future, dialog.then<void>((_) {})]);
       if (!ready.isCompleted || !ownsOperation()) return;
       final translated = <MediaSubtitleCue>[];
+      final cacheTrack = _privatePlayback ? null : AiSubtitleTranslator.trackKey(cues);
       for (var start = 0; start < cues.length; start += AiSubtitleTranslator.maximumCues) {
         if (!ownsOperation()) return;
         final part = cues.skip(start).take(AiSubtitleTranslator.maximumCues).toList();
         translated.addAll(await translator.translate(
           cues: part,
+          cacheTrack: cacheTrack,
           apiBaseUrl: api,
           apiKey: apiKey,
           model: model,
@@ -1371,6 +1374,7 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
           ? const <MediaSubtitleCue>[]
           : await _aiSubtitleTranslator.translate(
               cues: selected,
+              cacheTrack: _privatePlayback ? null : session.cacheTrack,
               apiBaseUrl: session.apiBaseUrl,
               apiKey: session.apiKey,
               model: session.model,

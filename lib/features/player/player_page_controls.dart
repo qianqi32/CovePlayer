@@ -174,6 +174,8 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onSelectTimelinePosition,
     this.onLoadHoverThumbnail,
     required this.onShowChapters,
+    required this.onSeasonMarkers,
+    required this.hasSeasonMarkers,
     required this.onMarkIntroStart,
     required this.onMarkIntro,
     required this.onCancelIntroDraft,
@@ -366,6 +368,8 @@ class _PlayerControlLayer extends StatelessWidget {
   final Future<Uint8List?> Function(Duration, bool Function())?
       onLoadHoverThumbnail;
   final Future<void> Function() onShowChapters;
+  final Future<void> Function(bool)? onSeasonMarkers;
+  final bool hasSeasonMarkers;
   final Future<void> Function() onMarkIntroStart;
   final Future<void> Function() onMarkIntro;
   final Future<void> Function() onCancelIntroDraft;

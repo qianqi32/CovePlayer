@@ -189,6 +189,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       _activeServer.userId,
       next.id,
       seriesId: next.seriesId,
+      seasonId: next.seasonId,
     );
     _nextPreloadResolving = true;
     _recordNextPreload('resolving');
@@ -477,6 +478,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             targetServer.userId,
             item.id,
             seriesId: item.seriesId,
+            seasonId: item.seasonId,
           );
     try {
       if (!_ownsPlaybackReplacement(replacement)) return;
@@ -588,8 +590,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           }
         }
       }
-      var simklPlayback = _simklPlayback;
-      if (startPosition == null) {
+      var simklPlayback = _privatePlayback ? null : _simklPlayback;
+      if (!_privatePlayback && startPosition == null) {
         final previousSyncSucceeded = await _simklPlaybackReporter
             .waitForPending();
         acknowledgeSimklFailure = !previousSyncSucceeded;
@@ -694,31 +696,35 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       switchCommitted = true;
       if (_completedDuringItemSwitch) _recordCurrentTraktCompletion();
       if (switchingServer || item.id != _currentItem?.id) {
-        unawaited(_traktPlaybackReporter.flushStop(
+        if (!_privatePlayback) {
+          unawaited(_traktPlaybackReporter.flushStop(
           item: _currentItem,
           position: previousPosition,
           duration: previousDuration,
         ));
+        }
         _completedHistoryAccounts.clear();
         _historyAttempts.clear();
       }
-      if (startPosition != null) {
-        _simklPlaybackReporter.switchSource(
-          itemId: item.id,
-          serverId: targetServer.id,
-        );
-      } else if (simklPlayback?.preserveRemoteProgress == true ||
-          acknowledgeSimklFailure) {
-        _simklPlaybackReporter.abandonSession();
-      } else {
-        _simklPlaybackReporter.stop(
-          position: previousPosition,
-          duration: previousDuration,
-          completed: _completedDuringItemSwitch,
-        );
-      }
-      if (acknowledgeSimklFailure && simklPlayback?.media == null) {
-        _simklPlaybackReporter.acknowledgeFailure();
+      if (!_privatePlayback) {
+        if (startPosition != null) {
+          _simklPlaybackReporter.switchSource(
+            itemId: item.id,
+            serverId: targetServer.id,
+          );
+        } else if (simklPlayback?.preserveRemoteProgress == true ||
+            acknowledgeSimklFailure) {
+          _simklPlaybackReporter.abandonSession();
+        } else {
+          _simklPlaybackReporter.stop(
+            position: previousPosition,
+            duration: previousDuration,
+            completed: _completedDuringItemSwitch,
+          );
+        }
+        if (acknowledgeSimklFailure && simklPlayback?.media == null) {
+          _simklPlaybackReporter.acknowledgeFailure();
+        }
       }
       _simklPlayback = simklPlayback;
       _activeServer = targetServer;

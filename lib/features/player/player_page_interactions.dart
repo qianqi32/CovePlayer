@@ -538,7 +538,15 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _revealControls();
   }
 
-  Future<void> _commitSeek(double value, {bool propagateFailure = false}) async {
+  Future<void> _commitSeek(double value, {bool propagateFailure = false}) =>
+      _seekToPosition(value, propagateFailure: propagateFailure);
+
+  Future<void> _seekToPosition(
+    double value, {
+    bool propagateFailure = false,
+    MediaSegment? skipped,
+    bool undoSkip = false,
+  }) async {
     _watchRecorder.clock.reset();
     final usesMdk = _usesMdk;
     if (usesMdk &&
@@ -560,7 +568,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final seekGeneration = ++_seekGeneration;
     final positionMs = value.round();
     final targetPosition = Duration(milliseconds: positionMs);
-    if (targetPosition < _position) {
+    final resumeAfterSeek = undoSkip && _completionDuringSkip;
+    _clearSkipUndo();
+    if (skipped != null) _startSkipUndo(skipped, previousPosition);
+    if (!undoSkip && targetPosition < _position) {
       for (final segment in _effectiveMediaSegments) {
         if (targetPosition < segment.end) {
           _skippedSegmentIds.remove(_segmentId(segment));
@@ -594,6 +605,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
           seekGeneration == _seekGeneration) {
         _seekOverridePositionMs = null;
         _seekOverrideUntil = null;
+        _clearSkipUndo();
+        if (skipped != null) _skippedSegmentIds.remove(_segmentId(skipped));
         _updatePlayerState(() => _position = previousPosition);
         showCoveFeedback(
           context,
@@ -602,6 +615,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
         );
       }
       if (propagateFailure) rethrow;
+      return;
     } on StateError catch (error) {
       if (!usesMdk) rethrow;
       RuntimeDiagnosticLog.instance.record(
@@ -622,6 +636,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
           seekGeneration == _seekGeneration) {
         _seekOverridePositionMs = null;
         _seekOverrideUntil = null;
+        _clearSkipUndo();
+        if (skipped != null) _skippedSegmentIds.remove(_segmentId(skipped));
         _updatePlayerState(() => _position = previousPosition);
         showCoveFeedback(
           context,
@@ -630,6 +646,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
         );
       }
       if (propagateFailure) rethrow;
+      return;
+    }
+    if (resumeAfterSeek && mounted && !_isLeaving &&
+        _playbackRuns.isCurrent(playbackContext) && seekGeneration == _seekGeneration) {
+      await _control('play');
     }
   }
 

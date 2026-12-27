@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/cache/playback_cache.dart';
+import '../../core/diagnostics/runtime_diagnostic_log.dart';
 import '../../core/domain/ai_subtitle_policy.dart';
 import '../../core/domain/media_source.dart';
 import '../../core/network/abortable_http_request.dart';
@@ -47,8 +50,22 @@ class AiSubtitleTranslator {
   }
 
   final http.Client _client;
-  final Map<String, String> _translatedText = {};
-  String? _configurationKey;
+  String? _configuration;
+  Map<String, String> _translations = {};
+  Map<String, String>? _diskTranslations;
+
+  static String trackKey(List<MediaSubtitleCue> cues) => sha256.convert(utf8.encode(jsonEncode([
+    for (final cue in cues) [cue.start.inMilliseconds, cue.end.inMilliseconds, cue.text],
+  ]))).toString();
+
+  void _cacheWarning(String event, Object error) {
+    RuntimeDiagnosticLog.instance.record(
+      level: RuntimeDiagnosticLevel.warning,
+      category: RuntimeDiagnosticCategory.playback,
+      event: event,
+      fields: {'error_type': error.runtimeType.toString()},
+    );
+  }
 
   void dispose() => _client.close();
 
@@ -108,6 +125,7 @@ class AiSubtitleTranslator {
     required String targetLanguage,
     required bool bilingual,
     required int batchSize,
+    String? cacheTrack,
     String? customPrompt,
     bool Function()? isCurrent,
     Future<void> Function(int tokens)? onUsage,
@@ -130,16 +148,29 @@ class AiSubtitleTranslator {
     final endpoint = Uri.parse(
       '${normalizedBase.endsWith('/') ? normalizedBase : '$normalizedBase/'}chat/completions',
     );
-    final configurationKey = jsonEncode([
-      endpoint.toString(),
-      apiKey,
-      model,
-      targetLanguage,
-      customPrompt,
+    final configuration = jsonEncode([
+      cacheTrack, endpoint.toString(), model, targetLanguage, customPrompt,
     ]);
-    if (_configurationKey != configurationKey) {
-      _translatedText.clear();
-      _configurationKey = configurationKey;
+    if (_configuration != configuration) {
+      _configuration = configuration;
+      _translations = {};
+      _diskTranslations = null;
+    }
+    final translatedText = _translations;
+    final cacheId = cacheTrack == null ? null : sha256.convert(utf8.encode(configuration)).toString();
+    String cueId(String text) => sha256.convert(utf8.encode(text)).toString();
+    if (cacheId != null) {
+      try {
+        final saved = _diskTranslations ?? await TranslationCache.read(cacheId);
+        if (_configuration == configuration) _diskTranslations = saved;
+        for (final cue in cues) {
+          final text = cue.text.trim();
+          final cached = saved[cueId(text)];
+          if (cached != null) translatedText.putIfAbsent(text, () => cached);
+        }
+      } on Object catch (error) {
+        _cacheWarning('translation_cache_read_failed', error);
+      }
     }
     final texts = <String>[];
     final queued = <String>{};
@@ -149,17 +180,17 @@ class AiSubtitleTranslator {
       final text = cue.text.trim();
       frequency[text] = (frequency[text] ?? 0) + 1;
       if (text.isNotEmpty &&
-          !_translatedText.containsKey(text) &&
+          !translatedText.containsKey(text) &&
           queued.add(text)) {
         texts.add(text);
       }
     }
     var processed = frequency.entries
-        .where((entry) => _translatedText.containsKey(entry.key))
+        .where((entry) => translatedText.containsKey(entry.key))
         .fold<int>(0, (total, entry) => total + entry.value);
     final total = frequency.values.fold<int>(0, (sum, count) => sum + count);
     onProgress?.call(processed, total);
-    if (texts.isEmpty && _translatedText.isEmpty) {
+    if (texts.isEmpty && translatedText.isEmpty) {
       throw const AiSubtitleException('当前字幕没有可翻译的文本');
     }
     for (var start = 0; start < texts.length; start += batchSize) {
@@ -177,11 +208,20 @@ class AiSubtitleTranslator {
         abortTrigger: abortTrigger,
       );
       if (usedTokens > 0) await onUsage?.call(usedTokens);
+      if (cacheId != null) {
+        try {
+          await TranslationCache.save(cacheId, {
+            for (var i = 0; i < batch.length; i++) cueId(batch[i]): translations[i],
+          });
+        } on Object catch (error) {
+          _cacheWarning('translation_cache_write_failed', error);
+        }
+      }
       if (isCurrent?.call() == false) {
         throw const AiSubtitleException('字幕翻译已取消');
       }
       for (var index = 0; index < batch.length; index++) {
-        _translatedText[batch[index]] = translations[index];
+        translatedText[batch[index]] = translations[index];
         processed += frequency[batch[index]] ?? 0;
       }
       onProgress?.call(processed, total);
@@ -196,8 +236,8 @@ class AiSubtitleTranslator {
             start: cue.start,
             end: cue.end,
             text: bilingual
-                ? '${_translatedText[cue.text.trim()]!}\n${cue.text}'
-                : _translatedText[cue.text.trim()]!,
+                ? '${translatedText[cue.text.trim()]!}\n${cue.text}'
+                : translatedText[cue.text.trim()]!,
           ),
     ]);
   }
@@ -299,9 +339,16 @@ class AiSubtitleTranslator {
             retryableFailure = true;
             retryError = const AiSubtitleException('AI 翻译结果格式错误，未应用字幕');
           }
+        } else if (response.statusCode == 401 || response.statusCode == 403) {
+          terminalError = const AiSubtitleException('翻译服务拒绝访问，请检查 API Key 和模型权限');
+        } else if (response.statusCode == 402 ||
+            (response.statusCode == 429 && response.body.contains('insufficient_quota'))) {
+          terminalError = const AiSubtitleException('翻译服务额度不足，请更换服务或检查余额');
         } else if (response.statusCode == 429 || response.statusCode >= 500) {
           retryableFailure = true;
-          retryError = AiSubtitleException('AI 翻译服务返回 HTTP ${response.statusCode}');
+          retryError = response.statusCode == 429
+              ? const AiSubtitleException('翻译请求过于频繁，请稍后重试')
+              : AiSubtitleException('AI 翻译服务返回 HTTP ${response.statusCode}');
         } else {
           terminalError = AiSubtitleException(
             'AI 翻译服务返回 HTTP ${response.statusCode}',

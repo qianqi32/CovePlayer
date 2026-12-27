@@ -281,6 +281,34 @@ class DanmakuSettingsContent extends StatelessWidget {
                   ),
                 ),
               ),
+            CoveSettingsChoiceTile<String>(
+              title: '弹幕来源顺序',
+              icon: Icons.sort,
+              value: preferences.playerUiPreferences.danmakuOrder,
+              choices: [
+                for (final order in PlayerUiPreferences.danmakuOrderOptions)
+                  CoveSettingsChoice(value: order, label: order.split(',').map((id) => switch (id) {
+                    'local' => '本地',
+                    'server' => '服务器',
+                    _ => 'API',
+                  }).join(' → ')),
+              ],
+              onSelected: (value) => preferences.setPlayerUiPreferences(
+                preferences.playerUiPreferences.copyWith(danmakuOrder: value),
+              ),
+            ),
+            CoveSettingsChoiceTile<int>(
+              icon: Icons.timer_outlined,
+              title: '短视频跳过自动匹配',
+              value: preferences.playerUiPreferences.danmakuSkipMinutes,
+              choices: [
+                for (final minutes in PlayerUiPreferences.danmakuSkipMinutesOptions)
+                  CoveSettingsChoice(value: minutes, label: minutes == 0 ? '关闭' : '$minutes 分钟以下'),
+              ],
+              onSelected: (value) => preferences.setPlayerUiPreferences(
+                preferences.playerUiPreferences.copyWith(danmakuSkipMinutes: value),
+              ),
+            ),
             CoveSettingsSwitchTile(
               icon: Icons.bookmark_outline,
               title: context.l10n.text('记住弹幕来源'),

@@ -155,35 +155,45 @@ class _MediaDataCacheTileState extends State<_MediaDataCacheTile> {
   }
 }
 
-class _CupertinoCacheSummarySection extends StatefulWidget {
-  const _CupertinoCacheSummarySection({super.key, this.onCleared});
-
-  final VoidCallback? onCleared;
+class _CacheSummarySection extends StatefulWidget {
+  const _CacheSummarySection();
 
   @override
-  State<_CupertinoCacheSummarySection> createState() =>
-      _CupertinoCacheSummarySectionState();
+  State<_CacheSummarySection> createState() =>
+      _CacheSummarySectionState();
 }
 
-class _CupertinoCacheSummarySectionState
-    extends State<_CupertinoCacheSummarySection> {
-  late Future<int> _totalSize = _loadTotal();
+class _CacheSummarySectionState
+    extends State<_CacheSummarySection> {
+  late final _categories = <(String, Future<int?> Function(), Future<void> Function())>[
+    ('图片缓存', CoveImageCacheManager.instance.cacheSizeBytes, CoveImageCacheManager.instance.emptyCache),
+    ('媒体数据缓存', MediaSnapshotStore().cacheSizeBytes, MediaSnapshotStore().clear),
+    for (final cache in PlaybackFileCache.values) (cache.label, cache.usage, cache.clear),
+    ('AI 翻译', TranslationCache.usage, TranslationCache.clear),
+    ('MPV 在线缓存', MpvOnlineCache.usage, MpvOnlineCache.clear),
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+      ('Media3 在线缓存', () => Media3Video.control.invokeMethod<int>('streamingCacheUsage'), Media3Video.clearStreamingCache),
+  ];
+  late var _sizes = _loadSizes();
+  bool _busy = false;
 
-  Future<int> _loadTotal() async {
-    final results = await Future.wait<int>([
-      CoveImageCacheManager.instance.cacheSizeBytes(),
-      MediaSnapshotStore().cacheSizeBytes(),
-    ]);
-    return results[0] + results[1];
-  }
+  Future<List<int?>> _loadSizes() => Future.wait(_categories.map((category) async {
+    try {
+      return await category.$2();
+    } on Object {
+      return null;
+    }
+  }));
 
-  Future<void> _clearAll() async {
+  Future<void> _clear([int? index]) async {
+    if (_busy) return;
+    final label = index == null ? '一键清理缓存' : '清理${_categories[index].$1}';
     final l10n = context.l10n;
     final clear = await showCoveDialog<bool>(
       context,
       builder: (context) => CoveDialog(
-        title: Text(l10n.text('一键清理缓存')),
-        content: Text(l10n.text('将清除所有已缓存的图片与媒体数据，不会影响服务器配置与观看记录。')),
+        title: Text(l10n.text(label)),
+        content: Text(index == null ? '清理全部分类，包括已翻译的字幕。离线下载和观看记录将保留。' : '清理后再次使用时需要重新生成或获取。'),
         actions: [
           CoveDialogAction(
             label: l10n.text('取消'),
@@ -197,45 +207,57 @@ class _CupertinoCacheSummarySectionState
         ],
       ),
     );
-    if (clear != true) return;
-    await Future.wait<void>([
-      CoveImageCacheManager.instance.emptyCache(),
-      MediaSnapshotStore().clear(),
-    ]);
-    if (!mounted) return;
-    if (widget.onCleared case final onCleared?) {
-      onCleared();
-    } else {
-      final totalSize = _loadTotal();
-      setState(() {
-        _totalSize = totalSize;
-      });
+    if (clear != true || !mounted) return;
+    setState(() => _busy = true);
+    final failed = <String>[];
+    for (final category in index == null ? _categories : [_categories[index]]) {
+      try {
+        await category.$3();
+      } on Object {
+        failed.add(category.$1);
+      }
     }
-    showCoveFeedback(context, l10n.text('全部缓存已清理'));
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _sizes = _loadSizes();
+    });
+    if (failed.isEmpty) {
+      showCoveFeedback(context, '缓存已清理');
+    } else {
+      showCoveFeedback(context, '${failed.join('、')}清理失败，请关闭播放器后重试', severity: CoveFeedbackSeverity.error);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final destructive = CupertinoColors.systemRed.resolveFrom(context);
-    return FutureBuilder<int>(
-      future: _totalSize,
+    return FutureBuilder<List<int?>>(
+      future: _sizes,
       builder: (context, snapshot) => CoveSettingsSection(
+        title: '分类清理',
         children: [
           CoveSettingsTile(
             icon: Icons.pie_chart_outline_rounded,
             title: context.l10n.text('缓存大小'),
             trailing: Text(
-              snapshot.hasData
-                  ? _cacheSizeLabel(snapshot.data!)
-                  : context.l10n.text('正在统计…'),
+              !snapshot.hasData ? '正在统计…' : snapshot.data!.contains(null)
+                  ? '部分不可用' : _cacheSizeLabel(snapshot.data!.cast<int>().reduce((a,b) => a+b)),
               style: CoveCupertinoTypography.settingsValue(context),
             ),
           ),
+          for (var i = 0; i < _categories.length; i++)
+            CoveSettingsTile(
+              icon: Icons.storage_outlined,
+              title: _categories[i].$1,
+              trailing: Text(!snapshot.hasData ? '…' : snapshot.data![i] == null ? '读取失败' : _cacheSizeLabel(snapshot.data![i]!)),
+              onTap: _busy ? null : () => _clear(i),
+            ),
           Semantics(
             button: true,
             label: context.l10n.text('一键清理'),
             child: InkWell(
-              onTap: _clearAll,
+              onTap: _busy ? null : () => _clear(),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Center(
@@ -680,7 +702,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'privacy',
     destination: _SettingsDestination.data,
     title: '隐私',
-    keywords: ['隐藏空间', 'pin', '生物识别', '自动锁定', '锁定', '隐藏服务器'],
+    keywords: ['隐藏空间', 'pin', '生物识别', '自动锁定', '锁定', '隐藏服务器', '无痕播放', '立即锁定'],
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -878,6 +900,12 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     materialOnly: true,
   ),
   _SettingsSearchEntry(
+    id: 'interface-scale',
+    destination: _SettingsDestination.layout,
+    title: '界面缩放',
+    keywords: ['比例', '缩放'],
+  ),
+  _SettingsSearchEntry(
     id: 'font-scale',
     destination: _SettingsDestination.layout,
     title: '字体大小',
@@ -967,7 +995,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'media-data-cache',
     destination: _SettingsDestination.library,
     title: '媒体数据缓存',
-    keywords: ['cache', '数据', '缓存'],
+    keywords: ['cache', '数据', '缓存', '分类清理', '翻译缓存', '弹幕缓存', '缩略图'],
   ),
   _SettingsSearchEntry(
     id: 'image-cache-limit',
@@ -1003,7 +1031,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'danmaku',
     destination: _SettingsDestination.danmaku,
     title: '弹幕',
-    keywords: ['danmaku', 'comment', 'barrage', '弹幕', '评论'],
+    keywords: ['danmaku', 'comment', 'barrage', '弹幕', '评论', '来源顺序', '短视频', '跳过匹配'],
   ),
   _SettingsSearchEntry(
     id: 'danmaku-api',

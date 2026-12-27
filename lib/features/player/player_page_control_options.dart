@@ -174,6 +174,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                       ),
                     ),
                   ),
+                  if (onSeasonMarkers != null) ..._seasonActions(menuContext),
                   if (chapters.isNotEmpty) ...[
                     const CoveCupertinoMenuDivider(),
                     const Padding(
@@ -222,6 +223,10 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
         await onCancelIntroDraft();
       case 'outro':
         await onMarkOutro();
+      case 'season':
+        await onSeasonMarkers?.call(false);
+      case 'clearSeason':
+        await onSeasonMarkers?.call(true);
       case 'clearIntro':
         await onClearIntro();
       case 'clearOutro':
@@ -230,6 +235,20 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
         await onShowChapters();
     }
   });
+
+  List<Widget> _seasonActions(BuildContext menuContext) => [
+    for (final action in [
+      if (manualIntroEnd != null || manualOutroStart != null) ('season', '按当前时间应用到本季'),
+      if (hasSeasonMarkers) ('clearSeason', '移除本季跳过规则'),
+    ])
+      CoveCupertinoGlassMenuRow(
+        onPressed: () => Navigator.of(menuContext).pop(action.$1),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text(action.$2, style: const TextStyle(color: Colors.white, fontSize: 13)),
+        ),
+      ),
+  ];
 
   Future<String?> _showCupertinoTouchSkipMenu(
     BuildContext anchorContext,
@@ -348,6 +367,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
               choice: 'outro',
               clearChoice: manualOutroStart == null ? null : 'clearOutro',
             ),
+            if (onSeasonMarkers != null) ..._seasonActions(menuContext),
             if (chapters.isNotEmpty) ...[
               const CoveCupertinoMenuDivider(inset: 16),
               CoveCupertinoGlassMenuRow(

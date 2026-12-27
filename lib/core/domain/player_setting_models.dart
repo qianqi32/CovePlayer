@@ -487,7 +487,7 @@ class PlaybackTrackFingerprint {
 ///
 /// Individual fields intentionally stay nullable. This lets a more specific
 /// scope override only the value the user changed while inheriting the rest.
-enum PlaybackSelectionScope { account, series, item }
+enum PlaybackSelectionScope { account, series, item, season }
 
 class PlaybackSelectionPreference {
   const PlaybackSelectionPreference({

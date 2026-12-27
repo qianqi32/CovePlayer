@@ -51,6 +51,7 @@ extension _PlaybackVersionSelection on _PlayerPageState {
       _activeServer.userId,
       item.id,
       seriesId: item.seriesId,
+      seasonId: item.seasonId,
     );
     if (!_mediaSourceLocked && saved.sourceDefault == true) return;
     unawaited(

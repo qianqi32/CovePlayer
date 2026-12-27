@@ -35,6 +35,7 @@ import '../../app/platform_interactions.dart';
 import '../../app/cove_settings.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/cache/media_snapshot_store.dart';
+import '../../core/cache/playback_cache.dart';
 import '../../core/diagnostics/crash_reporter.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/storage/app_preferences.dart';

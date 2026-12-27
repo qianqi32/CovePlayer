@@ -510,7 +510,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
               scrollBehavior: useCupertino ? const _CoveScrollBehavior() : null,
               themeMode: _preferences.themeMode,
               builder: (context, child) {
-                return _CoveScaledTextChild(
+                return _CoveScaledChild(
+                  scale: _preferences.playerUiPreferences.interfaceScale / 100,
                   factor: fontScaleFactor(_preferences.fontScale),
                   child: CoveMotionScope(
                     preference: _preferences.motionPreference,
@@ -616,8 +617,13 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   }
 }
 
-class _CoveScaledTextChild extends StatelessWidget {
-  const _CoveScaledTextChild({required this.factor, required this.child});
+@visibleForTesting
+typedef CoveScaledChild = _CoveScaledChild;
+
+class _CoveScaledChild extends StatelessWidget {
+  const _CoveScaledChild({required this.scale, required this.factor, required this.child});
+
+  final double scale;
 
   final double factor;
   final Widget child;
@@ -625,11 +631,33 @@ class _CoveScaledTextChild extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        textScaler: TextScaler.linear(mediaQuery.textScaler.scale(1) * factor),
+    final scale = this.scale.clamp(0.85, 1.25);
+    final textScaler = TextScaler.linear(mediaQuery.textScaler.scale(1) * factor);
+    if ((scale - 1.0).abs() < 0.001 || mediaQuery.size.isEmpty) {
+      return MediaQuery(
+        data: mediaQuery.copyWith(textScaler: textScaler),
+        child: child,
+      );
+    }
+    final size = mediaQuery.size / scale;
+    // 让布局、触摸命中、安全区和软键盘使用同一坐标系。
+    return FittedBox(
+      fit: BoxFit.fill,
+      child: SizedBox.fromSize(
+        size: size,
+        child: MediaQuery(
+          data: mediaQuery.copyWith(
+            size: size,
+            devicePixelRatio: mediaQuery.devicePixelRatio * scale,
+            padding: mediaQuery.padding / scale,
+            viewPadding: mediaQuery.viewPadding / scale,
+            viewInsets: mediaQuery.viewInsets / scale,
+            systemGestureInsets: mediaQuery.systemGestureInsets / scale,
+            textScaler: textScaler,
+          ),
+          child: child,
+        ),
       ),
-      child: child,
     );
   }
 }
@@ -696,6 +724,7 @@ class _AppRootPreferences extends ChangeNotifier {
     preferences.pageTransition,
     preferences.amoledDarkMode,
     preferences.fontScale,
+    preferences.playerUiPreferences.interfaceScale,
     preferences.cupertinoFontPath,
     preferences.posterSize,
     preferences.listDensity,

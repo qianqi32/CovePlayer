@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ui/cove_poster_image.dart';
@@ -39,12 +40,14 @@ class CupertinoSearchPage extends StatefulWidget {
     super.key,
     required this.preferences,
     required this.session,
+    this.client,
     this.initialQuery = '',
     this.initialWidgetItem,
     this.initialServerId,
     this.backgroundColor,
   });
 
+  final http.Client? client;
   final AppPreferences preferences;
   final SessionController session;
   final String initialQuery;
@@ -61,10 +64,11 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
   static const _previousHistoryKey = '__tmdb_public__';
 
   late final _client = TmdbClient(
+    client: widget.client,
     token: widget.preferences.tmdbReadAccessToken,
     preferences: widget.preferences,
   );
-  final _repository = MediaServerRepository();
+  late final _repository = MediaServerRepository(client: widget.client);
   final _historyStore = SearchHistoryStore();
   final _query = TextEditingController();
   Timer? _debounce;
@@ -78,7 +82,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
   var _mediaType = CoveCupertinoSearchMediaType.all;
   var _searching = false;
   Object? _searchError;
-  var _submittedQuery = '';
+  (String, _PublicSearchMode, CoveCupertinoSearchScope, CoveCupertinoSearchMediaType)? _submitted;
+  String get _submittedQuery => _submitted?.$1 ?? '';
   var _searchRevision = 0;
   var _lastQuery = '';
   String? _tmdbConfiguration;
@@ -169,7 +174,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       _serverPeopleResults = const [];
       _tmdbError = null;
       _searchError = null;
-      _submittedQuery = '';
+      _submitted = null;
     });
     if (value.trim().isEmpty) return;
     _debounce = Timer(
@@ -182,7 +187,9 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     TmdbDiscoveryItem? widgetItem,
     bool recordHistory = false,
     bool resetResults = false,
+    bool retryFailed = false,
   }) async {
+    if (retryFailed && _searching) return;
     _debounce?.cancel();
     final term = _query.text.trim();
     if (term.isEmpty) return;
@@ -194,6 +201,13 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     final includeTmdb =
         scope == CoveCupertinoSearchScope.publicContent &&
         sourceIds.contains(_tmdbSource);
+    final query = (term, mode, scope, mediaType);
+    final reuse = retryFailed && query == _submitted && !resetResults;
+    final reuseTmdb = reuse && _tmdbError == null;
+    final titles = {if (reuse) for (final result in _serverResults)
+      if (result.error == null) result.server.id: result};
+    final peopleByServer = {if (reuse) for (final result in _serverPeopleResults)
+      if (result.error == null) result.server.id: result};
     final selectedServers = scope == CoveCupertinoSearchScope.myMedia
         ? _servers
               .where((server) => sourceIds.contains(server.id))
@@ -203,7 +217,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       _searching = true;
       _searchError = null;
       if (resetResults) {
-        _submittedQuery = '';
+        _submitted = null;
         _tmdbError = null;
         _mediaResults = null;
         _peopleResults = null;
@@ -218,7 +232,10 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       if (mode == _PublicSearchMode.titles) {
         final results = await Future.wait<Object>([
           if (includeTmdb)
-            _client
+            if (reuseTmdb && _mediaResults != null)
+              Future<Object>.value(_mediaResults!)
+            else
+              _client
                 .search(term)
                 .then<Object>(
                   (items) => items,
@@ -227,6 +244,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           Future.wait(
             selectedServers.map((server) async {
               try {
+                final cached = titles[server.id];
+                if (cached != null) return cached;
                 final provider = widgetItem?.widgetProviderIds?.entries
                     .where((pair) => RegExp(r'^[1-9]\d*$').hasMatch(pair.value)).firstOrNull;
                 if (provider != null && widgetItem != null) {
@@ -271,7 +290,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         }
         setState(() {
           _searching = false;
-          _submittedQuery = term;
+          _submitted = query;
           final tmdb = includeTmdb ? results.first : null;
           _tmdbError = tmdb is Object && tmdb is! List ? tmdb : null;
           final publicItems = tmdb is List<TmdbDiscoveryItem>
@@ -323,7 +342,10 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       } else {
         final results = await Future.wait<Object>([
           if (includeTmdb)
-            _client
+            if (reuseTmdb && _peopleResults != null)
+              Future<Object>.value(_peopleResults!)
+            else
+              _client
                 .searchPeople(term)
                 .then<Object>(
                   (items) => items,
@@ -332,6 +354,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           Future.wait(
             selectedServers.map((server) async {
               try {
+                final cached = peopleByServer[server.id];
+                if (cached != null) return cached;
                 final people = await _repository.searchPeople(server, term);
                 return _ServerPeopleSearchResult(server, people);
               } on Object catch (error) {
@@ -352,7 +376,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         }
         setState(() {
           _searching = false;
-          _submittedQuery = term;
+          _submitted = query;
           final tmdb = includeTmdb ? results.first : null;
           _tmdbError = tmdb is Object && tmdb is! List ? tmdb : null;
           _peopleResults = tmdb is List<TmdbPersonSearchItem> ? tmdb : const [];
@@ -373,7 +397,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       }
       setState(() {
         _searching = false;
-        _submittedQuery = term;
+        _submitted = query;
         _searchError = error;
         _mediaResults = null;
         _peopleResults = null;
@@ -493,7 +517,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       _tmdbError = null;
       _searchError = null;
       _searching = false;
-      _submittedQuery = '';
+      _submitted = null;
     });
     if (_query.text.trim().isNotEmpty) unawaited(_search());
   }
@@ -555,7 +579,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       if (CoveCupertinoLayout.isAndroidPad(context))
         CoveCupertinoFloatingSurface(
           borderRadius: BorderRadius.circular(22),
-          child: Padding(
+          child: Container(
+            width: 160,
             padding: const EdgeInsets.all(4),
             child: prism.SegmentedControl<_PublicSearchMode>(
               value: _mode,
@@ -689,7 +714,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     if (_searchError != null) {
       return CoveCupertinoStatus(
         message: '搜索失败',
-        onRetry: () => unawaited(_search()),
+        onRetry: () => unawaited(_search(retryFailed: true)),
       );
     }
     if (_mode == _PublicSearchMode.titles) {
@@ -711,7 +736,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
               : failed
               ? '部分来源搜索失败'
               : '没有匹配结果',
-          onRetry: failed ? () => unawaited(_search()) : null,
+          onRetry: failed ? () => unawaited(_search(retryFailed: true)) : null,
         );
       }
       return _mediaResultsView(context, term, items, servers.toList(), failed);
@@ -734,7 +759,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
             : failed
             ? '部分来源搜索失败'
             : '没有匹配结果',
-        onRetry: failed ? () => unawaited(_search()) : null,
+        onRetry: failed ? () => unawaited(_search(retryFailed: true)) : null,
       );
     }
     return _peopleResultsView(
@@ -820,12 +845,12 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       if (_tmdbError != null)
         CoveCupertinoStatus(
           message: '公开内容搜索失败',
-          onRetry: () => unawaited(_search()),
+          onRetry: () => unawaited(_search(retryFailed: true)),
         ),
       if (hasFailure && _tmdbError == null)
         CoveCupertinoStatus(
           message: '部分来源搜索失败',
-          onRetry: () => unawaited(_search()),
+          onRetry: () => unawaited(_search(retryFailed: true)),
         ),
     ],
   );
@@ -923,7 +948,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         if (result.people.isEmpty && result.error != null)
           CoveCupertinoStatus(
             message: '此来源暂时无法搜索',
-            onRetry: () => unawaited(_search()),
+            onRetry: () => unawaited(_search(retryFailed: true)),
           )
         else if (DeviceLayout.isMediumOrWiderLayout(context))
           _CupertinoServerPeopleGrid(
@@ -965,12 +990,12 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       if (_tmdbError != null)
         CoveCupertinoStatus(
           message: '公开内容搜索失败',
-          onRetry: () => unawaited(_search()),
+          onRetry: () => unawaited(_search(retryFailed: true)),
         ),
       if (hasFailure && _tmdbError == null)
         CoveCupertinoStatus(
           message: '部分来源搜索失败',
-          onRetry: () => unawaited(_search()),
+          onRetry: () => unawaited(_search(retryFailed: true)),
         ),
     ],
   );
@@ -1142,7 +1167,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
       if (result.items.isEmpty && result.error != null)
         CoveCupertinoStatus(
           message: '此来源暂时无法搜索',
-          onRetry: () => unawaited(_search()),
+          onRetry: () => unawaited(_search(retryFailed: true)),
         )
       else if (_useAndroidSearchPosters(context))
         _SearchPosterStrip(

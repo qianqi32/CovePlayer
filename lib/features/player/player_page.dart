@@ -542,6 +542,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Timer? _nextEpisodeTimer;
   Timer? _primaryMediaStartupTimer;
   Duration _position = Duration.zero;
+  late final bool _privatePlayback;
   Duration _duration = Duration.zero;
   Duration _bufferedPosition = Duration.zero;
   bool _canSeek = false;
@@ -688,6 +689,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   String? _playbackRouteUrl;
   int _playbackMetadataGeneration = 0;
   MediaItem? _currentItem;
+  bool _hasSeasonMarkers = false;
   String? _manualMarkerItemId;
   int _manualMarkerGeneration = 0;
   Duration? _manualIntroStart;
@@ -785,6 +787,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   PlaybackSubtitleMode _subtitleMode = PlaybackSubtitleMode.automatic;
   late bool _subtitleSelectionDisabled;
   final Set<String> _skippedSegmentIds = {};
+  static const _undoSeconds = 5;
+  Timer? _skipUndoTimer;
+  ({int run, Duration position, String label, int seconds})? _skipUndo;
+  bool _completionDuringSkip = false;
   int? _nextEpisodeSeconds;
   _VerticalGesture? _verticalGesture;
   _SinglePointerGesture? _singlePointerGesture;
@@ -1374,16 +1380,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _traktPlaybackReporter = TraktPlaybackReporter(
-      trakt: widget.preferences.trakt,
-      additionalServices: () => [widget.preferences.ducklog],
-      historyRecorded: (service) =>
-          _completedHistoryAccounts[service] == service.accountRevision,
-      resolveShowIds: _resolveTraktShowIds,
-      currentServer: () => _activeServer,
-    );
-    _simklPlaybackReporter = SimklPlaybackReporter(widget.preferences.simkl);
-    _simklPlayback = widget.simklPlayback;
+    _privatePlayback = widget.preferences.privatePlayback;
+    if (!_privatePlayback) {
+      _traktPlaybackReporter = TraktPlaybackReporter(
+        trakt: widget.preferences.trakt,
+        additionalServices: () => [widget.preferences.ducklog],
+        historyRecorded: (service) =>
+            _completedHistoryAccounts[service] == service.accountRevision,
+        resolveShowIds: _resolveTraktShowIds,
+        currentServer: () => _activeServer,
+      );
+      _simklPlaybackReporter = SimklPlaybackReporter(widget.preferences.simkl);
+      _simklPlayback = widget.simklPlayback;
+    }
     WidgetsBinding.instance.addObserver(this);
     _lastShowSeekThumbnail =
         widget.preferences.playerUiPreferences.showSeekThumbnail;
@@ -1441,6 +1450,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             _activeServer.userId,
             _currentItem!.id,
             seriesId: _currentItem!.seriesId,
+            seasonId: _currentItem!.seasonId,
           );
     _localSavedSelection = _isLocalPlayback ? savedSelection : null;
     _sessionMaxStreamingBitrateMbps ??=
@@ -1593,7 +1603,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_source.offlineOnly) {
       OfflinePlaybackProgress.shared.begin(_activeServer, _target.itemId);
     }
-    if (_isLocalPlayback || _source.offlineOnly) {
+    if (!_privatePlayback && (_isLocalPlayback || _source.offlineOnly)) {
       _startLocalProgressCheckpoint();
     }
     if (_usesNativeVideo) {
@@ -1834,6 +1844,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final _watchRecorder = WatchRecorder();
   Timer? _watchTimer;
   void _sampleWatch() {
+    if (_privatePlayback) return;
     final item = _currentItem;
     if (item == null ||
         item.id != _target.itemId ||
@@ -1861,7 +1872,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } else {
       _primaryFirstFrameRendered = true;
     }
-    if (!_isLocalPlayback) {
+    if (!_privatePlayback && !_isLocalPlayback) {
       _watchTimer ??= Timer.periodic(
         const Duration(seconds: 1),
         (_) => _sampleWatch(),
@@ -1877,7 +1888,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         );
       }
     }
-    _rememberSuccessfulVersion();
+    if (!_privatePlayback) _rememberSuccessfulVersion();
     if (_pauseOnFrameRun == _playbackRuns.run) {
       _pauseOnFrameRun = null;
       unawaited(_control('pause'));
@@ -3123,6 +3134,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _onNativeCompleted(int playbackRun) {
     if (playbackRun != _playbackRuns.run || !_acceptsPlaybackEvents) return;
     if (_pendingNativeCompletion?.run == playbackRun) return;
+    if (_skipUndo?.run == playbackRun) {
+      _completionDuringSkip = true;
+      return;
+    }
     if (_previousPlaybackSource != null && !_primaryFirstFrameRendered) {
       final replacement = _playbackRuns.beginReplacement();
       unawaited(
@@ -3443,6 +3458,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _onCompleted() {
+    if (_skipUndo?.run == _playbackRuns.run) {
+      _completionDuringSkip = true;
+      return;
+    }
     if (_switchingItem) {
       _completedDuringItemSwitch = true;
       return;
@@ -3455,14 +3474,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _switchingEngine) {
       return;
     }
-    _simklPlaybackReporter.stop(
-      position: _position,
-      duration: _duration,
-      completed: true,
-    );
+    if (!_privatePlayback) {
+      _simklPlaybackReporter.stop(
+        position: _position,
+        duration: _duration,
+        completed: true,
+      );
+    }
     _recordCurrentTraktCompletion();
     final episode = _currentItem;
-    if (_isServerPlayback && episode != null && episode.type == 'Episode') {
+    if (!_privatePlayback && _isServerPlayback && episode != null && episode.type == 'Episode') {
       unawaited(AnimeTracking(_activeServer, episode).onCompleted().catchError((Object error) {
         if (mounted && !_isLeaving) {
           showCoveFeedback(context,error is FormatException ? error.message : '读取追番绑定失败');
@@ -3510,6 +3531,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _recordCurrentTraktCompletion({bool ended = true}) {
+    if (_privatePlayback) return;
     final item = _currentItem;
     if (!_isServerPlayback || item == null ||
         (item.type != 'Episode' && item.type != 'Movie')) {
@@ -3723,11 +3745,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if ((routeUrl != null || selectingMediaSource) && !fromBeginning) resumePosition = _position;
       final refreshedTarget = target.copyWith(resumePosition: resumePosition);
       final changedMediaSource = target.mediaSourceId != _target.mediaSourceId;
-      final hadEmbyDanmaku =
-          changedMediaSource &&
-          _danmakuTracks.any(
-            (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
-          );
       if (!stoppedBeforeNegotiation) {
         currentPlaybackStopRequested = true;
         final stopped = await _endCurrentPlaybackForReplacement(
@@ -3855,22 +3872,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _nativeReporter = _createNativeReporter(refreshedTarget);
       }
       _loadPlaybackMetadata(refreshedTarget);
-      if (hadEmbyDanmaku && mounted && _sessionDanmakuEnabled) {
-        unawaited(_loadEmbyDanmaku(silent: true));
-      }
-      if (changedMediaSource && !selectingMediaSource &&
-          _sessionDanmakuEnabled &&
-          _hasEnabledDanmakuApiEndpoint) {
-        switch (widget.preferences.danmakuMatchPolicy) {
-          case DanmakuMatchPolicy.automatic:
-            unawaited(_loadDanmakuFromApi(interactive: false));
-          case DanmakuMatchPolicy.ask:
-            unawaited(
-              _loadDanmakuFromApi(interactive: true, forceRematch: true),
-            );
-          case DanmakuMatchPolicy.manualOnly:
-            break;
-        }
+      if (changedMediaSource && !_danmakuTracks.any((track) => track.enabled && track.commentCount > 0)) {
+        unawaited(_loadDanmakuForCurrentItem());
       }
       return true;
     } on http.RequestAbortedException {
@@ -4800,7 +4803,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_controlsLocked) setState(() => _showControls = true);
   }
 
-  PlaybackSessionReporter _createNativeReporter(PlaybackTarget target) {
+  PlaybackSessionReporter? _createNativeReporter(PlaybackTarget target) {
+    if (_privatePlayback) return null;
     final server = _activeServer;
     final pinToServerUrl = _playbackRouteUrl != null;
     return PlaybackSessionReporter(
@@ -4854,9 +4858,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _localPlaybackResultSent = true;
     callback((
       resource: _localResource?.ref,
-      position: _primaryMediaOpened ? _position : null,
+      position: !_privatePlayback && _primaryMediaOpened ? _position : null,
       duration: _duration > Duration.zero ? _duration : null,
-      completed: completed,
+      completed: !_privatePlayback && completed,
       status: _playbackErrorFeedback != null
           ? 'failed'
           : completed || _primaryMediaOpened
@@ -4872,9 +4876,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _actions.setMethodCallHandler(null);
       _actionOwner = null;
     }
+    _clearSkipUndo();
     _watchTimer?.cancel();
-    _sampleWatch();
-    _watchRecorder.flush();
+    if (!_privatePlayback) {
+      _sampleWatch();
+      _watchRecorder.flush();
+    }
     _room?.dispose();
     _matchRefreshRate(null);
     _sendLocalPlaybackResult();
@@ -4899,7 +4906,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       );
     }
     _updateTraktPlayback(pause: true);
-    _simklPlaybackReporter.stop(position: _position, duration: _duration);
+    if (!_privatePlayback) {
+      _simklPlaybackReporter.stop(position: _position, duration: _duration);
+    }
     _windowsOsdTimer?.cancel();
     _windowsOsdTimer = null;
     _dismissPlaybackErrorFeedback();
@@ -5247,7 +5256,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final duration = _segmentInferenceDuration(_target);
     final manual = _manualMarkerItemId == itemId
         ? <MediaSegment>[
-            if (_manualIntroEnd != null)
+            if (_manualIntroEnd != null &&
+                (duration <= Duration.zero || _manualIntroEnd! < duration))
               MediaSegment(
                 type: 'Intro',
                 start: _manualIntroStart ?? Duration.zero,
@@ -5263,8 +5273,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         : <MediaSegment>[];
     final ordered = <MediaSegment>[];
     for (final group in [
-      _target.mediaSegments.where((e) => !e.inferred),
       manual,
+      _target.mediaSegments.where((e) => !e.inferred),
       if (widget.preferences.crowdSegments) _crowdSegments,
       _target.mediaSegments.where((e) => e.inferred),
     ]) {
@@ -5281,13 +5291,52 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  String? get _seasonMarkerKey {
+    final item = _currentItem;
+    if (item == null || item.type != 'Episode' || !_isServerPlayback) return null;
+    final season = item.seasonId;
+    if (season?.isNotEmpty != true &&
+        (item.seriesId?.isNotEmpty != true || item.parentIndexNumber == null)) {
+      return null;
+    }
+    final scope = jsonEncode([_activeServer.userId, item.seriesId,
+      season?.isNotEmpty == true ? season : item.parentIndexNumber]);
+    return 'season-${base64Url.encode(utf8.encode(scope))}';
+  }
+
+  Future<void> _seasonMarkers(bool clear) async {
+    final key = _seasonMarkerKey;
+    if (key == null) return;
+    final server = _activeServer.id;
+    try {
+      if (clear) {
+        await widget.preferences.clearManualSkipMarkers(server, key);
+      } else {
+        await widget.preferences.setManualSkipMarker(server, key,
+          introStartMs: _manualIntroStart?.inMilliseconds,
+          introEndMs: _manualIntroEnd?.inMilliseconds,
+          outroStartMs: _manualOutroStart?.inMilliseconds,
+        );
+      }
+      if (!mounted || key != _seasonMarkerKey || server != _activeServer.id) return;
+      await _loadManualMarkers();
+      if (mounted) showCoveFeedback(context, clear ? '已移除本季规则，保留单集标记' : '已按相同时间点应用到本季，单集标记优先');
+    } on Object {
+      if (mounted) showCoveFeedback(context, '本季标记保存失败，请重试');
+    }
+  }
+
   Future<void> _loadManualMarkers() async {
     final generation = ++_manualMarkerGeneration;
     final itemId = _target.itemId;
     final serverId = _activeServer.id;
-    final markers = await widget.preferences.manualSkipMarkers(
-      serverId,
-      itemId,
+    final key = _seasonMarkerKey;
+    final single = await widget.preferences.manualSkipMarkers(serverId, itemId);
+    final season = key == null ? null : await widget.preferences.manualSkipMarkers(serverId, key);
+    final markers = (
+      introStartMs: single.introEndMs != null ? single.introStartMs : season?.introStartMs,
+      introEndMs: single.introEndMs ?? season?.introEndMs,
+      outroStartMs: single.outroStartMs ?? season?.outroStartMs,
     );
     if (!mounted ||
         _target.itemId != itemId ||
@@ -5297,6 +5346,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     setState(() {
       _manualMarkerItemId = itemId;
+      _hasSeasonMarkers = season?.introEndMs != null || season?.outroStartMs != null;
       _manualIntroStart = markers.introStartMs == null
           ? null
           : Duration(milliseconds: markers.introStartMs!);
@@ -5434,7 +5484,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _autoSkipSegmentAtPosition() {
     if (_seekPreview != null || _gestureSeekStart != null) return;
     for (final segment in _effectiveMediaSegments) {
-      if (_position <= segment.start) {
+      if (_position < segment.start) {
         _skippedSegmentIds.remove(_segmentId(segment));
       }
     }
@@ -5462,10 +5512,55 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     MediaSegment segment, {
     bool revealControls = true,
   }) async {
-    _skippedSegmentIds.add(_segmentId(segment));
     final endMilliseconds = (segment.end.inMicroseconds + 999) ~/ 1000;
-    await _commitSeek(endMilliseconds.toDouble());
-    if (revealControls) _revealControls();
+    await _seekToPosition(endMilliseconds.toDouble(), skipped: segment);
+    if (mounted && !_isLeaving && revealControls) _revealControls();
+  }
+
+  void _clearSkipUndo() {
+    _skipUndoTimer?.cancel();
+    _skipUndoTimer = null;
+    _skipUndo = null;
+    _completionDuringSkip = false;
+  }
+
+  void _startSkipUndo(MediaSegment segment, Duration position) {
+    final run = _playbackRuns.run;
+    final label = '已${segment.label} · 撤销';
+    _skippedSegmentIds.add(_segmentId(segment));
+    _skipUndo = (run: run, position: position, label: label, seconds: _undoSeconds);
+    _skipUndoTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _isLeaving || run != _playbackRuns.run) {
+        _clearSkipUndo();
+        return;
+      }
+      final seconds = _undoSeconds - timer.tick;
+      if (seconds > 0) {
+        setState(() {
+          _skipUndo = (run: run, position: position, label: label, seconds: seconds);
+        });
+        return;
+      }
+      // 片尾可能直接跳到文件末尾，留足撤销时间后再处理完播。
+      final completed = _completionDuringSkip;
+      setState(_clearSkipUndo);
+      if (completed) {
+        if (_usesNativeVideo) {
+          _onNativeCompleted(run);
+        } else {
+          _onCompleted();
+        }
+      }
+    });
+  }
+
+  Future<void> _undoSkip() async {
+    final undo = _skipUndo;
+    if (undo == null || undo.run != _playbackRuns.run || _isLeaving) return;
+    await _seekToPosition(
+      undo.position.inMilliseconds.toDouble(),
+      undoSkip: true,
+    );
   }
 
   Future<void> _leavePlayer() => _leaveTask ??= _leavePlayerNow();
@@ -5474,6 +5569,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_isLeaving) return;
     _cancelNextPreload();
     _dismissPlaybackErrorFeedback();
+    _clearSkipUndo();
     _cancelNextEpisode();
     _cancelTransientPlayerInteractions();
     _sleepTimer.cancel();
@@ -5483,9 +5579,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _playbackRuns.invalidatePendingReplacements();
     if (_isLocalPlayback || _source.offlineOnly) await _recordLocalProgress();
     await _endCurrentPlayback(_position);
-    await _traktPlaybackReporter
+    if (!_privatePlayback) {
+      await _traktPlaybackReporter
         .flushStop(item: _currentItem, position: _position, duration: _duration)
         .timeout(const Duration(seconds: 5), onTimeout: () {});
+    }
     if (_usesMpv && _dynamicBlackBarCropEnabled) {
       await _mpvController.setDynamicBlackBarCrop(false);
     }
@@ -6009,7 +6107,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     MediaItem item,
     PlaybackSelectionPreference preference,
   ) async {
-    if (preference.isEmpty) return;
+    if (_privatePlayback || preference.isEmpty) return;
     if (_isLocalPlayback) {
       final session = widget.localSession;
       if (session == null) return;
@@ -6032,6 +6130,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       userId: server.userId,
       itemId: item.id,
       seriesId: item.seriesId,
+      seasonId: item.seasonId,
       preference: preference,
     );
   }
@@ -6055,6 +6154,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool get _hasNext => _nextQueueIndex < _queue.length;
 
   void _showPlaybackError(String message, {String? category}) {
+    _clearSkipUndo();
     final recoveryDenied =
         category == 'authentication' || category == 'forbidden';
     final canRetryWithMpv =

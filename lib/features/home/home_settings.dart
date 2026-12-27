@@ -695,6 +695,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         if (!isWindowsDesktop) ..._dataTiles(context),
       ],
     ),
+    const _CacheSummarySection(),
   ];
 
   Widget _badgeSettingsTile(BuildContext context) => CoveSettingsTile(
@@ -769,6 +770,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       ],
       onSelected: preferences.setAggregateMaxRows,
     ),
+    _scaleTile(),
     CoveSettingsChoiceTile<PosterSize>(
       icon: Icons.photo_size_select_large_outlined,
       title: context.l10n.text('海报大小'),
@@ -808,6 +810,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   List<Widget> _mediaDisplayTiles(BuildContext context) => [
     ..._imageDisplayTiles(context),
     ..._imageCacheTiles(context),
+    const _ImageCacheTile(),
   ];
 
   List<Widget> _imageDisplayTiles(BuildContext context) => [
@@ -833,6 +836,19 @@ class _SettingsTabState extends State<_SettingsTab> {
     ),
   ];
 
+  Widget _scaleTile() => CoveSettingsChoiceTile<int>(
+    icon: Icons.zoom_out_map,
+    title: '界面缩放',
+    value: preferences.playerUiPreferences.interfaceScale,
+    choices: [
+      for (final value in PlayerUiPreferences.interfaceScaleOptions)
+        CoveSettingsChoice(value: value, label: '$value%'),
+    ],
+    onSelected: (value) => preferences.setPlayerUiPreferences(
+      preferences.playerUiPreferences.copyWith(interfaceScale: value),
+    ),
+  );
+
   List<Widget> _imageCacheTiles(BuildContext context) => [
     CoveSettingsChoiceTile<ImageCacheLimit>(
       icon: Icons.storage_outlined,
@@ -853,7 +869,6 @@ class _SettingsTabState extends State<_SettingsTab> {
       choices: _cacheExpiryChoices(context),
       onSelected: preferences.setImageCacheExpiry,
     ),
-    const _ImageCacheTile(),
   ];
 
   List<Widget> _mediaDataCacheTiles(BuildContext context) => [
@@ -871,7 +886,6 @@ class _SettingsTabState extends State<_SettingsTab> {
       choices: _cacheExpiryChoices(context),
       onSelected: preferences.setMediaDataCacheExpiry,
     ),
-    const _MediaDataCacheTile(),
   ];
 
   List<CoveSettingsChoice<CacheExpiry>> _cacheExpiryChoices(
@@ -3025,6 +3039,19 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   List<Widget> _privacyTiles(BuildContext context) => [
+    CoveSettingsSwitchTile(
+      icon: Icons.visibility_off_outlined,
+      title: '临时无痕播放',
+      subtitle: '新打开的播放会话暂停记录进度、观影统计及追剧上报，重启后关闭。服务器仍可能记录访问。',
+      value: preferences.privatePlayback,
+      onChanged: preferences.setPrivatePlayback,
+    ),
+    if (sessionController.lockEnabled && !sessionController.spaceLocked)
+      CoveSettingsTile(
+        icon: Icons.lock_clock_outlined,
+        title: '立即锁定隐藏空间',
+        onTap: () => sessionController.lockSpace(),
+      ),
     CoveSettingsSwitchTile(
       icon: CupertinoIcons.eye,
       title: '显示隐藏服务器',

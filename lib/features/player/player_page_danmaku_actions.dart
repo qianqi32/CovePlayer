@@ -188,31 +188,41 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     }
   }
 
-  Future<void> _loadDanmakuForCurrentItem() async {
+  Future<void> _loadDanmakuForCurrentItem({bool manual = false}) async {
     final playback = _playbackRuns.snapshot();
     final source = _source;
-    await _loadDanmaku();
-    if (!mounted || _isLeaving || !_sessionDanmakuEnabled ||
-        !_playbackRuns.isCurrent(playback) || !identical(source, _source) ||
-        _target.isLive || _currentItem?.isAudio == true) {
-      return;
-    }
-    if (_canLoadEmbyDanmaku &&
-        !_danmakuTracks.any(
-          (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
-        )) {
-      unawaited(_loadEmbyDanmaku(silent: true));
-    }
-    if (!_hasEnabledDanmakuApiEndpoint) {
-      return;
-    }
-    switch (widget.preferences.danmakuMatchPolicy) {
-      case DanmakuMatchPolicy.automatic:
-        return _loadDanmakuFromApi(interactive: false);
-      case DanmakuMatchPolicy.ask:
-        return _loadDanmakuFromApi(interactive: true, forceRematch: true);
-      case DanmakuMatchPolicy.manualOnly:
+    final ui = widget.preferences.playerUiPreferences;
+    for (final kind in ui.danmakuSourcesFor(_duration, manual: manual)) {
+      if (!mounted || _isLeaving || !_sessionDanmakuEnabled ||
+          !_playbackRuns.isCurrent(playback) || !identical(source, _source) ||
+          _target.isLive || _currentItem?.isAudio == true) {
         return;
+      }
+      final generation = _danmakuLoadGeneration;
+      switch (kind) {
+        case 'local':
+          await _loadDanmaku();
+        case 'server':
+          if (_canLoadEmbyDanmaku && !_danmakuTracks.any(
+            (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
+          )) {
+            await _loadEmbyDanmaku(silent: true);
+          }
+        case 'api':
+          if (!_hasEnabledDanmakuApiEndpoint) continue;
+          switch (widget.preferences.danmakuMatchPolicy) {
+            case DanmakuMatchPolicy.automatic:
+              await _loadDanmakuFromApi(interactive: false);
+            case DanmakuMatchPolicy.ask:
+              await _loadDanmakuFromApi(interactive: true, forceRematch: true);
+            case DanmakuMatchPolicy.manualOnly:
+              continue;
+          }
+      }
+      if (_danmakuLoadGeneration > generation + 1 ||
+          _danmakuTracks.any((track) => track.enabled && track.commentCount > 0)) {
+        return;
+      }
     }
   }
 
@@ -1023,7 +1033,7 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
   void _toggleSessionDanmaku() {
     _updatePlayerState(() => _sessionDanmakuEnabled = !_sessionDanmakuEnabled);
     if (_sessionDanmakuEnabled && !_hasDanmaku) {
-      unawaited(_loadDanmakuForCurrentItem());
+      unawaited(_loadDanmakuForCurrentItem(manual: true));
     }
   }
 

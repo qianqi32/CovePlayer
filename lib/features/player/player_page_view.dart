@@ -390,7 +390,7 @@ extension _PlayerPageView on _PlayerPageState {
                                   _preferredSubtitleStreamIndex,
                               initialSubtitleDisabled:
                                   _subtitleSelectionDisabled,
-                              reportContext: !_isServerPlayback
+                              reportContext: _privatePlayback || !_isServerPlayback
                                   ? null
                                   : {
                                       'serverUrl':
@@ -1253,6 +1253,8 @@ extension _PlayerPageView on _PlayerPageState {
                                       }
                                     : null,
                             onShowChapters: _showChapterPicker,
+                            onSeasonMarkers: _seasonMarkerKey == null ? null : _seasonMarkers,
+                            hasSeasonMarkers: _hasSeasonMarkers && _manualMarkerItemId == _target.itemId,
                             onMarkIntroStart: _markManualIntroStart,
                             onMarkIntro: _markManualIntro,
                             onCancelIntroDraft: _cancelManualIntroDraft,
@@ -1411,6 +1413,17 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                           ),
                         ),
+                      if (_skipUndo case final undo? when
+                          undo.run == playbackRun && !_isInPictureInPicture && !_controlsLocked)
+                        Positioned(
+                          right: 24,
+                          bottom: (_showControls ? 128 : 24) + bottomInset,
+                          child: _PlayerGlassPillButton(
+                            icon: Icons.undo_rounded,
+                            label: '${undo.label}  ${undo.seconds}s',
+                            onPressed: _undoSkip,
+                          ),
+                        ),
                       if (_playbackRetry != null ||
                           (_previousPlaybackSource != null &&
                               _terminalPlaybackRun == _playbackRuns.run))
@@ -1420,7 +1433,7 @@ extension _PlayerPageView on _PlayerPageState {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 340),
                               child: _PlayerRetryCard(
-                                child: Padding(
+                                child: SingleChildScrollView(
                                   padding: const EdgeInsets.fromLTRB(
                                     22,
                                     18,
@@ -1459,6 +1472,27 @@ extension _PlayerPageView on _PlayerPageState {
                                               label: retry.action.label,
                                               primary: true,
                                               onPressed: retry.action.onPressed,
+                                            ),
+                                          if (_canSelectPlaybackRoute)
+                                            _PlayerGlassPillButton(
+                                              label: context.l10n.text('切换线路'),
+                                              primary: false,
+                                              onPressed: _showPlaybackRoutes,
+                                            ),
+                                          if (_isServerPlayback && _currentItem != null &&
+                                              (_target.mediaSources.length > 1 ||
+                                                  widget.sessionController?.servers.any((server) =>
+                                                      server.id != _activeServer.id && server.token.isNotEmpty) == true))
+                                            _PlayerGlassPillButton(
+                                              label: context.l10n.text('切换版本'),
+                                              primary: false,
+                                              onPressed: _showOtherPlaybackSources,
+                                            ),
+                                          if (_supportsInSessionEngineSwitch)
+                                            _PlayerGlassPillButton(
+                                              label: context.l10n.text('切换内核'),
+                                              primary: false,
+                                              onPressed: () => _togglePlaybackEngine(),
                                             ),
                                           if (_previousPlaybackSource != null &&
                                               _terminalPlaybackRun ==

@@ -98,6 +98,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._tmdbApiBaseUrlKey,
       AppPreferences._tmdbImageBaseUrlKey,
       AppPreferences._tmdbLanguageKey,
+      AppPreferences._aiProfilesKey,
       AppPreferences._aiSubtitleApiBaseUrlKey,
       AppPreferences._aiSubtitleApiKeyKey,
       AppPreferences._aiSubtitleModelKey,
@@ -863,6 +864,32 @@ extension AppPreferencesRestore on AppPreferences {
     _aiSubtitleApiKey = values[AppPreferences._aiSubtitleApiKeyKey] ?? '';
     _aiSubtitleModel =
         values[AppPreferences._aiSubtitleModelKey] ?? 'deepseek-chat';
+    final savedProfiles = values[AppPreferences._aiProfilesKey];
+    _aiProfiles = [];
+    if (savedProfiles != null) {
+      try {
+        final profiles = jsonDecode(savedProfiles);
+        if (profiles is List) {
+          _aiProfiles = [
+            for (final entry in profiles)
+              if (entry case [String url, String model, String key]
+                  when model.trim().isNotEmpty &&
+                      AiSubtitleEndpointPolicy.isValidApiBaseUrl(Uri.tryParse(url)))
+                (url: url, model: model, key: key),
+          ];
+        }
+      } on FormatException {
+        // 配置损坏时继续使用上面恢复的单服务设置。
+      }
+    }
+    if (_aiProfiles.isNotEmpty) {
+      _aiSubtitleApiBaseUrl = _aiProfiles.first.url;
+      _aiSubtitleModel = _aiProfiles.first.model;
+      _aiSubtitleApiKey = _aiProfiles.first.key;
+    } else if (_aiSubtitleApiKey.isNotEmpty ||
+        values[AppPreferences._aiSubtitleApiBaseUrlKey] != null) {
+      _aiProfiles = [(url: _aiSubtitleApiBaseUrl, model: _aiSubtitleModel, key: _aiSubtitleApiKey)];
+    }
     _aiSubtitleTargetLanguage =
         values[AppPreferences._aiSubtitleTargetLanguageKey] ?? '简体中文';
     _aiSubtitleBilingual =

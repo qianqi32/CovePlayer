@@ -334,12 +334,29 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
     key.dispose();
   }
 
-  Future<void> _editService() async {
+  Future<void> _chooseProfile(int index, {bool remove = false}) async {
+    if (remove) {
+      final confirmed = await showCoveConfirmationDialog(
+        context,
+        title: '删除翻译服务',
+        message: widget.preferences.aiProfileLabels[index],
+        confirmLabel: '删除',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    try {
+      await widget.preferences.selectAiProfile(index, remove: remove);
+    } on Object {
+      if (mounted) showCoveFeedback(context, '服务配置保存失败，请重试');
+    }
+  }
+
+  Future<void> _editService({bool add = false}) async {
     final address = TextEditingController(
-      text: widget.preferences.aiSubtitleApiBaseUrl,
+      text: add ? '' : widget.preferences.aiSubtitleApiBaseUrl,
     );
     final model = TextEditingController(
-      text: widget.preferences.aiSubtitleModel,
+      text: add ? '' : widget.preferences.aiSubtitleModel,
     );
     final key = TextEditingController();
     final submitted = await showCoveDialog<bool>(
@@ -360,7 +377,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
               const SizedBox(height: 12),
               CoveTextField(
                 controller: key,
-                label: widget.preferences.hasAiSubtitleApiKey
+                label: !add && widget.preferences.hasAiSubtitleApiKey
                     ? 'API Key（留空保持现有密钥）'
                     : 'API Key（本地/局域网模型可留空）',
                 obscureText: true,
@@ -386,6 +403,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
     if (submitted == true) {
       try {
         await widget.preferences.setAiSubtitleTranslationService(
+          add: add,
           apiBaseUrl: address.text,
           model: model.text,
           apiKey: key.text.trim().isEmpty ? null : key.text,
@@ -469,11 +487,35 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.preferences,
     builder: (context, _) {
+      final profiles = widget.preferences.aiProfileLabels;
       final sections = <Widget>[
+        CoveSettingsSection(
+          title: '翻译服务 · OpenAI 兼容接口',
+          children: [
+            for (var i = 0; i < profiles.length; i++)
+              CoveSettingsTile(
+                icon: i == 0 ? Icons.check_circle : Icons.cloud_outlined,
+                title: profiles[i],
+                enabled: !_checkingService,
+                onTap: i == 0 ? _editService : () => _chooseProfile(i),
+                trailing: i == 0 ? const Text('当前') : IconButton(
+                  tooltip: '删除服务',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _checkingService ? null : () => _chooseProfile(i, remove: true),
+                ),
+              ),
+            CoveSettingsTile(
+              title: '添加翻译服务',
+              icon: Icons.add_circle_outline,
+              enabled: !_checkingService,
+              onTap: () => _editService(add: true),
+            ),
+          ],
+        ),
         CoveSettingsSection(
           title: '字幕翻译',
           children: [
-            CoveSettingsTile(
+            if (profiles.isEmpty) CoveSettingsTile(
               icon: Icons.cloud_outlined,
               title: '翻译服务',
               description: widget.preferences.isAiSubtitleConfigured

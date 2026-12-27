@@ -446,6 +446,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               _server.userId,
               current.id,
               seriesId: current.seriesId,
+              seasonId: current.seasonId,
             );
             if (saved.sourceDefault == true) return null;
             return _sourceForFingerprint(

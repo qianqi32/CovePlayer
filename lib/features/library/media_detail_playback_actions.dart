@@ -134,6 +134,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         _server.userId,
         item.id,
         seriesId: item.seriesId ?? detail.seriesId,
+        seasonId: item.seasonId,
       );
       final savedSource = savedSelection.sourceDefault == true
           ? null
@@ -231,6 +232,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   }
 
   void _recordServerPlayback(Server server) {
+    if (widget.preferences.privatePlayback) return;
     final controller = widget.sessionController;
     if (controller == null) return;
     unawaited(controller.markOpened(server).catchError((_) {}));
@@ -594,6 +596,13 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         targetServer.id.trim().isEmpty ||
         targetServer.userId.trim().isEmpty) {
       return;
+    }
+    if (widget.preferences.privatePlayback) return;
+    if (item.seasonId?.isNotEmpty == true) {
+      await widget.preferences.updatePlaybackSelection(
+        targetServer.id, targetServer.userId, PlaybackSelectionScope.season,
+        preference, scopeId: item.seasonId,
+      );
     }
     await widget.preferences.updatePlaybackSelection(
       targetServer.id,
@@ -989,6 +998,7 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
     targetServer.userId,
     item.id,
     seriesId: item.seriesId,
+    seasonId: item.seasonId,
   );
   savedMaxBitrateMbps ??= remembered.maxStreamingBitrateMbps;
   if (subtitleStreamIndex == null && remembered.subtitlesDisabled == true) {
@@ -998,16 +1008,19 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       mediaSourceId == null && remembered.sourceDefault != true
       ? remembered.source
       : null;
-  final simklPlayback = await resolveSimklPlayback(
-    context: context,
-    simkl: preferences.simkl,
-    repository: repository,
-    server: targetServer,
-    item: item,
-    series: series,
-    serverPosition: fromBeginning ? Duration.zero : _resumePositionFor(item),
-    fromBeginning: fromBeginning,
-  );
+  final serverPosition = fromBeginning ? Duration.zero : _resumePositionFor(item);
+  final simklPlayback = preferences.privatePlayback
+      ? SimklPlaybackSelection(position: serverPosition)
+      : await resolveSimklPlayback(
+          context: context,
+          simkl: preferences.simkl,
+          repository: repository,
+          server: targetServer,
+          item: item,
+          series: series,
+          serverPosition: serverPosition,
+          fromBeginning: fromBeginning,
+        );
   if (!context.mounted || abort?.isCompleted == true || simklPlayback == null) {
     return null;
   }

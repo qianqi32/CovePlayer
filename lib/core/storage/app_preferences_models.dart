@@ -174,6 +174,9 @@ class PlayerUiPreferences {
     this.playerBadges = true,
     this.badgesFollowControls = false,
     this.rollingDurationDigits = true,
+    this.interfaceScale = 100,
+    this.danmakuSkipMinutes = 0,
+    this.danmakuOrder = 'local,server,api',
     this.discLaunchTransition = true,
     this.resourceBadges = true,
     this.swipeEpisodes = false,
@@ -217,6 +220,20 @@ class PlayerUiPreferences {
   final bool playerBadges;
   final bool badgesFollowControls;
   final bool rollingDurationDigits;
+  final int interfaceScale;
+  static const interfaceScaleOptions = [85, 90, 95, 100, 105, 110, 115, 120, 125];
+  final int danmakuSkipMinutes;
+  static const danmakuSkipMinutesOptions = [0, 1, 3, 5, 10];
+  Iterable<String> danmakuSourcesFor(Duration duration, {bool manual = false}) {
+    if (!manual && duration > Duration.zero &&
+        duration < Duration(minutes: danmakuSkipMinutes)) {
+      return const [];
+    }
+    return danmakuOrder.split(',');
+  }
+
+  final String danmakuOrder;
+  static const danmakuOrderOptions = ['local,server,api','local,api,server','server,local,api','server,api,local','api,server,local','api,local,server'];
   final bool discLaunchTransition;
   final bool resourceBadges;
   final bool swipeEpisodes;
@@ -260,6 +277,9 @@ class PlayerUiPreferences {
     bool? playerBadges,
     bool? badgesFollowControls,
     bool? rollingDurationDigits,
+    int? interfaceScale,
+    int? danmakuSkipMinutes,
+    String? danmakuOrder,
     bool? discLaunchTransition,
     bool? resourceBadges,
     bool? swipeEpisodes,
@@ -302,6 +322,9 @@ class PlayerUiPreferences {
     playerBadges: playerBadges ?? this.playerBadges,
     badgesFollowControls: badgesFollowControls ?? this.badgesFollowControls,
     rollingDurationDigits: rollingDurationDigits ?? this.rollingDurationDigits,
+    interfaceScale: interfaceScale ?? this.interfaceScale,
+    danmakuSkipMinutes: danmakuSkipMinutes ?? this.danmakuSkipMinutes,
+    danmakuOrder: danmakuOrder ?? this.danmakuOrder,
     discLaunchTransition: discLaunchTransition ?? this.discLaunchTransition,
     resourceBadges: resourceBadges ?? this.resourceBadges,
     swipeEpisodes: swipeEpisodes ?? this.swipeEpisodes,
@@ -353,6 +376,9 @@ class PlayerUiPreferences {
     'playerBadges': playerBadges,
     'badgesFollowControls': badgesFollowControls,
     'rollingDurationDigits': rollingDurationDigits,
+    'interfaceScale': interfaceScale,
+    'danmakuSkipMinutes': danmakuSkipMinutes,
+    'danmakuOrder': danmakuOrder,
     'discLaunchTransition': discLaunchTransition,
     'resourceBadges': resourceBadges,
     'swipeEpisodes': swipeEpisodes,
@@ -438,6 +464,12 @@ class PlayerUiPreferences {
       playerBadges: readBool('playerBadges', true),
       badgesFollowControls: readBool('badgesFollowControls', false),
       rollingDurationDigits: readBool('rollingDurationDigits', true),
+      interfaceScale: value['interfaceScale'] is int && interfaceScaleOptions.contains(value['interfaceScale'])
+          ? value['interfaceScale'] as int : 100,
+      danmakuSkipMinutes: value['danmakuSkipMinutes'] is int && danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
+          ? value['danmakuSkipMinutes'] as int : 0,
+      danmakuOrder: danmakuOrderOptions.contains(value['danmakuOrder'])
+          ? value['danmakuOrder'] as String : 'local,server,api',
       discLaunchTransition: readBool('discLaunchTransition', true),
       resourceBadges: readBool('resourceBadges', true),
       swipeEpisodes: readBool('swipeEpisodes', false),
@@ -529,6 +561,9 @@ class PlayerUiPreferences {
       playerBadges == other.playerBadges &&
       badgesFollowControls == other.badgesFollowControls &&
       rollingDurationDigits == other.rollingDurationDigits &&
+      interfaceScale == other.interfaceScale &&
+      danmakuSkipMinutes == other.danmakuSkipMinutes &&
+      danmakuOrder == other.danmakuOrder &&
       discLaunchTransition == other.discLaunchTransition &&
       resourceBadges == other.resourceBadges &&
       swipeEpisodes == other.swipeEpisodes &&
@@ -573,6 +608,9 @@ class PlayerUiPreferences {
     playerBadges,
     badgesFollowControls,
     rollingDurationDigits,
+    interfaceScale,
+    danmakuSkipMinutes,
+    danmakuOrder,
     discLaunchTransition,
     resourceBadges,
     swipeEpisodes,

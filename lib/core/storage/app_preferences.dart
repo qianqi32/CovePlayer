@@ -123,6 +123,7 @@ class AppPreferences extends ChangeNotifier {
   static const _tmdbImageBaseUrlKey = 'tmdb_image_base_url';
   static const _tmdbLanguageKey = 'tmdb_language';
   static const _aiSubtitleApiBaseUrlKey = 'ai_subtitle_api_base_url';
+  static const _aiProfilesKey = 'ai_subtitle_profiles_v1';
   static const _aiSubtitleApiKeyKey = 'ai_subtitle_api_key';
   static const _aiSubtitleModelKey = 'ai_subtitle_model';
   static const _aiSubtitleTargetLanguageKey = 'ai_subtitle_target_language';
@@ -994,6 +995,15 @@ class AppPreferences extends ChangeNotifier {
   String get tmdbLanguage => _tmdbLanguage;
   String get aiSubtitleApiBaseUrl => _aiSubtitleApiBaseUrl;
   String get aiSubtitleApiKey => _aiSubtitleApiKey;
+  // 仅本次运行有效，各播放会话在打开时记录此设置。
+  bool _privatePlayback = false;
+  bool get privatePlayback => _privatePlayback;
+
+  void setPrivatePlayback(bool value) {
+    _privatePlayback = value;
+    notifyListeners();
+  }
+
   bool get hasAiSubtitleApiKey => _aiSubtitleApiKey.isNotEmpty;
   bool get isAiSubtitleConfigured {
     final uri = Uri.tryParse(_aiSubtitleApiBaseUrl);
@@ -1187,7 +1197,41 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  // 第一项为当前服务。地址、模型和凭据一起写入安全存储，避免切换时串用密钥。
+  List<({String url, String model, String key})> _aiProfiles = [];
+  List<String> get aiProfileLabels => [
+    for (final profile in _aiProfiles) '${Uri.tryParse(profile.url)?.host ?? '未知服务'} · ${profile.model}',
+  ];
+  bool _savingProfiles = false;
+
+  Future<void> _saveProfiles(List<({String url, String model, String key})> profiles) async {
+    if (_savingProfiles) throw const FormatException('正在保存服务，请稍后重试');
+    _savingProfiles = true;
+    try {
+      await _storage.write(key: _aiProfilesKey, value: jsonEncode([
+        for (final p in profiles) [p.url, p.model, p.key],
+      ]));
+      _aiProfiles = profiles;
+      _aiSubtitleApiBaseUrl = profiles.first.url;
+      _aiSubtitleModel = profiles.first.model;
+      _aiSubtitleApiKey = profiles.first.key;
+      notifyListeners();
+      await _storage.delete(key: _aiSubtitleApiKeyKey);
+    } finally {
+      _savingProfiles = false;
+    }
+  }
+
+  Future<void> selectAiProfile(int index, {bool remove = false}) async {
+    final next = [..._aiProfiles];
+    final profile = next.removeAt(index);
+    if (!remove) next.insert(0, profile);
+    if (next.isEmpty) throw const FormatException('请至少保留一个服务');
+    await _saveProfiles(next);
+  }
+
   Future<void> setAiSubtitleTranslationService({
+    bool add = false,
     required String apiBaseUrl,
     required String model,
     String? apiKey,
@@ -1204,19 +1248,16 @@ class AppPreferences extends ChangeNotifier {
         (apiKey?.length ?? 0) > 2048) {
       throw const FormatException('AI 翻译服务参数无效');
     }
-    await _storage.write(key: _aiSubtitleApiBaseUrlKey, value: normalizedUrl);
-    await _storage.write(key: _aiSubtitleModelKey, value: normalizedModel);
-    if (apiKey != null) {
-      if (apiKey.trim().isEmpty) {
-        await _storage.delete(key: _aiSubtitleApiKeyKey);
-      } else {
-        await _storage.write(key: _aiSubtitleApiKeyKey, value: apiKey.trim());
-      }
-      _aiSubtitleApiKey = apiKey.trim();
+    final key = apiKey?.trim() ?? (!add && normalizedUrl == _aiSubtitleApiBaseUrl ? _aiSubtitleApiKey : '');
+    if (apiKey == null && (add || normalizedUrl != _aiSubtitleApiBaseUrl) &&
+        AiSubtitleEndpointPolicy.requiresApiKey(uri)) {
+      throw const FormatException('请输入新服务的 API Key');
     }
-    _aiSubtitleApiBaseUrl = normalizedUrl;
-    _aiSubtitleModel = normalizedModel;
-    notifyListeners();
+    final others = _aiProfiles.skip(add ? 0 : 1);
+    if (others.any((p) => p.url == normalizedUrl && p.model == normalizedModel)) {
+      throw const FormatException('该地址和模型已保存，请直接切换');
+    }
+    await _saveProfiles([(url: normalizedUrl, model: normalizedModel, key: key), ...others]);
   }
 
   Future<void> setAiSubtitlePresentation({
@@ -1481,7 +1522,11 @@ class AppPreferences extends ChangeNotifier {
     String userId,
     String mediaId, {
     String? seriesId,
+    String? seasonId,
   }) {
+    final season = _playbackSelectionPreferences[_playbackSelectionKey(
+      serverId, userId, PlaybackSelectionScope.season, seasonId,
+    )];
     final account =
         _playbackSelectionPreferences[_playbackSelectionKey(
           serverId,
@@ -1503,6 +1548,7 @@ class AppPreferences extends ChangeNotifier {
           mediaId,
         )];
     return (item ?? const PlaybackSelectionPreference())
+        .mergeOver(season ?? const PlaybackSelectionPreference())
         .mergeOver(
           (series ?? const PlaybackSelectionPreference()).mergeOver(
             account ?? const PlaybackSelectionPreference(),
@@ -2473,6 +2519,9 @@ class AppPreferences extends ChangeNotifier {
       }),
     );
   }
+
+  Future<void> clearManualSkipMarkers(String serverId, String itemId) =>
+      _storage.delete(key: 'manual_skip_markers_v1_${serverId}_$itemId');
 
   Future<void> clearManualSkipMarker(
     String serverId,
@@ -3628,6 +3677,7 @@ class AppPreferences extends ChangeNotifier {
     required String userId,
     required String itemId,
     String? seriesId,
+    String? seasonId,
     required PlaybackSelectionPreference preference,
   }) async {
     if (preference.isEmpty ||
@@ -3642,6 +3692,10 @@ class AppPreferences extends ChangeNotifier {
       preference,
       scopeId: itemId,
     );
+    if (seasonId != null && seasonId.trim().isNotEmpty) {
+      await updatePlaybackSelection(serverId, userId, PlaybackSelectionScope.season,
+        preference, scopeId: seasonId);
+    }
     final normalizedSeriesId = seriesId?.trim();
     if (normalizedSeriesId != null && normalizedSeriesId.isNotEmpty) {
       await updatePlaybackSelection(

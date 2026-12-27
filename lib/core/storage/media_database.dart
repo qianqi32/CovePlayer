@@ -16,7 +16,7 @@ class MediaDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   Iterable<TableInfo> get allTables => const [];
@@ -39,9 +39,18 @@ class MediaDatabase extends GeneratedDatabase {
         'CREATE INDEX IF NOT EXISTS snapshots_saved ON snapshots(saved)',
       );
       await _createWatchTables();
+      await _createTranslationCache();
     },
-    onUpgrade: (_, from, to) => _createWatchTables(),
+    onUpgrade: (_, from, to) async {
+      if (from < 2) await _createWatchTables();
+      if (from < 3) await _createTranslationCache();
+    },
   );
+
+  Future<void> _createTranslationCache() => customStatement('''
+    CREATE TABLE IF NOT EXISTS translation_cache (
+      track TEXT, cue TEXT, translation TEXT NOT NULL, saved INTEGER NOT NULL,
+      PRIMARY KEY(track, cue)) WITHOUT ROWID''');
 
   Future<void> _createWatchTables() async {
     await customStatement(

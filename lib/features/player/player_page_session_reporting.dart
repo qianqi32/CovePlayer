@@ -9,6 +9,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
   }
 
   Future<void> _recordLocalProgress({bool completed = false, bool explicitSeek = false}) {
+    if (_privatePlayback) return Future<void>.value();
     if (_source.offlineOnly) {
       if (!_primaryMediaOpened ||
           (!explicitSeek && _position <= Duration.zero &&
@@ -129,7 +130,9 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
   Future<void> _endCurrentPlayback(Duration position) async {
     _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.stopped);
     _updateTraktPlayback(pause: true);
-    _simklPlaybackReporter.stop(position: position, duration: _duration);
+    if (!_privatePlayback) {
+      _simklPlaybackReporter.stop(position: position, duration: _duration);
+    }
     await _control('stop');
     await _reportStopped(position);
     await _stopActiveServerEncoding();
@@ -252,6 +255,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
   }
 
   void _updateTraktPlayback({bool pause = false}) {
+    if (_privatePlayback) return;
     if (!pause) _updateSimklPlayback();
     final item = _currentItem;
     if (!_isServerPlayback ||
@@ -270,6 +274,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
 
   void _updateSimklPlayback() {
     final item = _currentItem;
+    if (_privatePlayback) return;
     final selection = _simklPlayback;
     if (!_isServerPlayback ||
         item == null ||
@@ -328,7 +333,9 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
         alreadyStopped ||
         await _endCurrentPlaybackForReplacement(replacement, position);
     if (!stopped || !_ownsPlaybackReplacement(replacement)) return false;
-    _simklPlaybackReporter.stop(position: position, duration: _duration);
+    if (!_privatePlayback) {
+      _simklPlaybackReporter.stop(position: position, duration: _duration);
+    }
     _updatePlayerState(() {
       _terminalPlaybackRun = replacement.run;
       _playing = false;

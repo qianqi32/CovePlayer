@@ -566,6 +566,7 @@ extension _CupertinoSettings on _SettingsTabState {
                   (_) => BadgeSettingsPage(preferences),
                 ),
               ),
+              _scaleTile(),
               CoveSettingsChoiceTile<AppFontScale>(
                 icon: CupertinoIcons.textformat_size,
                 title: l10n.text('字体大小'),
@@ -1211,42 +1212,24 @@ extension _CupertinoSettings on _SettingsTabState {
   }
 
   void _openCupertinoCacheSettings(BuildContext context) {
-    var cacheRevision = 0;
     _openSettingsContent(
       context,
       '缓存',
-      (pageContext) => StatefulBuilder(
-        builder: (pageContext, setCacheState) => AnimatedBuilder(
-          animation: preferences,
-          builder: (_, _) => CoveSettingsPage(
-            title: '缓存',
-            children: [
-              CoveSettingsSection(
-                key: ValueKey('image-cache-$cacheRevision'),
-                title: pageContext.l10n.text('图片缓存'),
-                children: _imageCacheTiles(pageContext),
-              ),
-              CoveSettingsSection(
-                key: ValueKey('data-cache-$cacheRevision'),
-                title: pageContext.l10n.text('媒体数据缓存'),
-                children: _mediaDataCacheTiles(pageContext),
-              ),
-              const CoveSettingsSection(
-                title: '缩略图缓存',
-                children: [
-                  CoveSettingsTile(
-                    icon: CupertinoIcons.photo,
-                    title: '进度条预览',
-                    subtitle: '缩略图仅在播放器内存中缓存，退出播放时自动释放。',
-                  ),
-                ],
-              ),
-              _CupertinoCacheSummarySection(
-                key: ValueKey('summary-cache-$cacheRevision'),
-                onCleared: () => setCacheState(() => cacheRevision++),
-              ),
-            ].map(cupertinoSettingsSectionDensity).toList(),
-          ),
+      (pageContext) => AnimatedBuilder(
+        animation: preferences,
+        builder: (_, _) => CoveSettingsPage(
+          title: '缓存',
+          children: [
+            CoveSettingsSection(
+              title: pageContext.l10n.text('图片缓存'),
+              children: _imageCacheTiles(pageContext),
+            ),
+            CoveSettingsSection(
+              title: pageContext.l10n.text('媒体数据缓存'),
+              children: _mediaDataCacheTiles(pageContext),
+            ),
+            const _CacheSummarySection(),
+          ].map(cupertinoSettingsSectionDensity).toList(),
         ),
       ),
     );
