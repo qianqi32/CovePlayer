@@ -62,7 +62,8 @@ class ForwardRuntime(private val context: Context, messenger: BinaryMessenger, n
                     if (running === this@Job) view.evaluateJavascript("($host)(${JSONObject.quote(input)})", null)
                 }
             }
-            handler.postDelayed(timeout, 25000)
+            val seconds = JSONObject(input).optLong("timeoutSeconds", 30).coerceIn(1L, 120L)
+            handler.postDelayed(timeout, seconds * 1000L)
             view.loadData("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-eval'\">", "text/html", "utf-8")
         }
 
@@ -70,7 +71,9 @@ class ForwardRuntime(private val context: Context, messenger: BinaryMessenger, n
         fun send(id: Int, payload: String) {
             handler.post {
                 if (running !== this) return@post
-                if (payload.length > 2097152 || ++requests > 41) return@post finish(null, "组件超过请求或数据限制")
+                if (payload.toByteArray().size > 2097152 || (id != 0 && ++requests > 41)) {
+                    return@post finish(null, "组件超过请求或数据限制")
+                }
                 if (id == 0) return@post finish(payload, null)
                 channel.invokeMethod("request", payload, object : MethodChannel.Result {
                     fun reply(ok: Boolean, value: String) {

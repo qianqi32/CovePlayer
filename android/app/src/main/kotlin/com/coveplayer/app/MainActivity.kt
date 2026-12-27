@@ -540,7 +540,7 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(null)
         }
         ContextCompat.registerReceiver(this, pipReceiver, IntentFilter(pipAction), ContextCompat.RECEIVER_NOT_EXPORTED)
-        widgetRuntimes = listOf("external", "tmdb", "douban", "bangumi").map {
+        widgetRuntimes = listOf("external", "tmdb", "douban", "bangumi", "stream0", "stream1", "stream2").map {
             ForwardRuntime(this, messenger, "cove/forward/$it")
         }
         MethodChannel(messenger, CovePlatformChannels.generalAppearance).setMethodCallHandler { call, result ->

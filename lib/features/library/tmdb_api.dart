@@ -411,12 +411,13 @@ class TmdbClient {
     String path,
     Map<String, String> query, {
     bool usePersistentCache = true,
+    Map<String, String> headers = const {},
   }) {
     final endpoint = path.replaceFirst(RegExp(r'^/?(3/)?'), '');
     if (!RegExp(r'^(movie|tv|search|discover|trending|genre|person|collection|find|list|watch|configuration)(/[a-zA-Z0-9_-]+)*$').hasMatch(endpoint)) {
       throw const FormatException('组件不支持此 TMDB 接口');
     }
-    return _get('/3/$endpoint', query: query, usePersistentCache: usePersistentCache);
+    return _get('/3/$endpoint', query: query, usePersistentCache: usePersistentCache, headers: headers);
   }
 
   Future<Map<String, dynamic>> _get(
@@ -425,6 +426,7 @@ class TmdbClient {
     String language = 'zh-CN',
     Map<String, String> query = const {},
     bool usePersistentCache = true,
+    Map<String, String> headers = const {},
   }) async {
     final credential = _preferences?.tmdbReadAccessToken ?? _token;
     if (credential.isEmpty) {
@@ -478,6 +480,7 @@ class TmdbClient {
           .get(
             uri,
             headers: withCovePlayerUserAgent({
+              ...headers,
               if (!apiKey) 'Authorization': 'Bearer $credential',
               'Accept': 'application/json',
             }),
@@ -499,7 +502,7 @@ class TmdbClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw TmdbApiException(response.statusCode, 'TMDB 请求失败');
     }
-    if (response.body.length > 2 * 1024 * 1024) {
+    if (response.bodyBytes.length > 2 * 1024 * 1024) {
       throw const TmdbApiException(null, 'TMDB 响应过大');
     }
     final decoded = jsonDecode(response.body);

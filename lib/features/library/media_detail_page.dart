@@ -76,6 +76,7 @@ import 'person_page.dart';
 import 'media_server_repository.dart';
 import 'media_swr_controller.dart';
 import 'tmdb_api.dart';
+import '../widgets/forward_widget_resources.dart';
 import 'tmdb_widgets.dart';
 import 'windows_dlna_cast_service.dart';
 

@@ -26,6 +26,8 @@ import '../library/media_detail_page.dart';
 import '../library/media_server_repository.dart';
 import '../library/playback_media_source.dart';
 import '../library/tmdb_api.dart';
+import '../widgets/forward_widget_protocol.dart';
+import '../widgets/forward_widget_resources.dart';
 import '../servers/session_controller.dart';
 import '../../ui/shape.dart';
 import '../../ui/typography.dart';
@@ -157,6 +159,10 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
   Future<void> _loadDetail() async {
     final revision = ++_detailRevision;
     final item = widget.item;
+    if (item.id <= 0) {
+      _detailLoading = false;
+      return;
+    }
     try {
       final value = await _client.discoveryDetail(item);
       if (!mounted || revision != _detailRevision) return;
@@ -304,7 +310,9 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
             year: int.tryParse(
               (_detail?.releaseDate ?? item.date)?.split('-').first ?? '',
             ),
-            providerIds: item.isMovie ? {'Tmdb': '${item.id}'} : const {},
+            providerIds: item.isMovie
+                ? item.widgetProviderIds ?? {'Tmdb': '${item.id}'}
+                : const {},
             seriesName: item.isMovie ? null : item.title,
             parentIndexNumber: season,
             indexNumber: episode,
@@ -530,6 +538,13 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
                             : _loadSources,
                       ),
               ),
+              if (widget.preferences case final prefs?)
+                ForwardResourceCards(
+                  item is ForwardDiscovery ? item.media : ForwardMediaItem({
+                    'title': item.title, 'tmdbId': item.id,
+                    'mediaType': item.isMovie ? 'movie' : 'tv',
+                  }), prefs, season: _seasonNumber, episode: _selectedEpisodeNumber,
+                ),
               if (!widget.item.isMovie && _selectedEpisodeNumber != null)
                 CupertinoButton(
                   onPressed: _mappingEpisode || _startingPlayback ? null : _rematchEpisode,

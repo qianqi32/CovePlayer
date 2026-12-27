@@ -2,9 +2,11 @@ part of 'media_detail_page.dart';
 
 class _DetailBody extends StatelessWidget {
   final Widget activityPanel;
+  final AppPreferences preferences;
 
   const _DetailBody({
     required this.activityPanel,
+    required this.preferences,
     required this.server,
     required this.detail,
     required this.isStartingPlayback,
@@ -280,6 +282,7 @@ class _DetailBody extends StatelessWidget {
           ],
           if (hasOverview) ...[const SizedBox(height: 28), overviewSection()],
         ],
+        ForwardResourceCards.server(preferences, detail, playableItem),
         if (hasEpisodeContext) ...[
           const SizedBox(height: 32),
           _EpisodeContextSection(

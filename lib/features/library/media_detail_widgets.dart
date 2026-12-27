@@ -1016,6 +1016,7 @@ class _DetailContentState extends State<_DetailContent> {
             onRetry: onRetry,
           ),
           _DetailLoadState.ready => _DetailBody(
+            preferences: widget.preferences,
             activityPanel: widget.activityPanel,
             server: server,
             detail: detail!,
@@ -1858,6 +1859,7 @@ class _DetailContentState extends State<_DetailContent> {
           const SizedBox(height: 24),
           _cupertinoSourceSection(context, playbackDetail, selectedSource),
         ],
+        ForwardResourceCards.server(widget.preferences, stageDetail, playableItem),
         if (!contextDetail.isSeason &&
             stageDetail.people.any(
               (person) => person.name.trim().isNotEmpty,

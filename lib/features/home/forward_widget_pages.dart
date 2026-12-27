@@ -17,6 +17,8 @@ import 'cupertino_home_components.dart';
 import 'cupertino_home_component_preview.dart';
 import 'cupertino_home_content_controller.dart';
 import 'forward_widgets.dart';
+import '../widgets/forward_widget_settings.dart';
+import '../widgets/forward_widget_metadata.dart';
 
 (IconData, Color) _widgetBadgeStyle(String? id) {
   final key = (id ?? '').toLowerCase();
@@ -262,6 +264,15 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
               : _import,
         ),
         children: [
+          if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError)
+            CoveCupertinoFormSection(children: [CupertinoListTile(
+              title: const Text('详情页聚合组件播放资源'),
+              trailing: CoveCupertinoSwitch(value: store.aggregate, label: '详情页聚合组件播放资源',
+                onChanged: busy ? null : (value) => _perform(() async {
+                  await store.setAggregation(value);
+                  return null;
+                })),
+            )]),
           if (widget.onManagePages != null || widget.onDiscover != null) ...[
             CoveCupertinoFormSection(
               title: '首页',
@@ -472,7 +483,7 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
             final names = (target['params'] as List? ?? [])
                 .whereType<Map>()
                 .map((field) => field['name']);
-            return target['type'] != 'category' &&
+            return target['type'] == 'media_list' &&
                 preset.keys.every(names.contains);
           },
         );
@@ -497,6 +508,8 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
           CupertinoPageRoute(
             builder: (_) => _ModuleForm(
               meta: meta,
+              globals: Map<String, dynamic>.from(store.enabledEntries
+                  .firstWhere((e) => e['meta']['id'] == meta['id'])['globals'] ?? {}),
               module: module,
               initial: widget.initial,
               preset: preset,
@@ -732,6 +745,8 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
             : null,
         children: [
           if (detail != null) _overview(detail),
+          if (detail != null && objects(detail['meta']['globalParams']).isNotEmpty)
+            ForwardGlobals(detail),
           if (loading || snapshot.connectionState == ConnectionState.waiting)
             const Padding(
               padding: EdgeInsets.only(bottom: 14),
@@ -739,13 +754,14 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
             ),
           if (snapshot.hasError)
             const Center(child: Text('读取组件库失败')),
-          for (final entry in detail == null ? store.enabledEntries : [detail]) ...[
+          for (final entry in detail == null ? store.enabledEntries.where((e) => objects(e['meta']['modules']).any(homeModule)) : [detail]) ...[
             CoveCupertinoFormSection(
               title: detail == null
                   ? entry['meta']['title']
                   : '数据源（${entry['meta']['modules'].length}）',
               children: [
-                for (final module in entry['meta']['modules'])
+                for (final module in objects(entry['meta']['modules']))
+                  if (detail != null || homeModule(module))
                   CupertinoListTile(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -754,16 +770,17 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
                     title: Text(module['title'] ?? module['functionName']),
                     subtitle: Text(
                       [
+                        module['type'],
                         if (module['description'] != null) module['description'],
                         '${(module['params'] as List? ?? []).length} 个参数',
-                        if (module['timeout'] != null) '超时 ${module['timeout']}s',
+                        '超时 ${module['timeoutSeconds']}s',
                         '缓存 ${module['cacheDuration'] ?? 300}s',
                       ].join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: loading || entry['enabled'] != true
+                    trailing: homeModule(module) ? const CupertinoListTileChevron() : null,
+                    onTap: loading || !homeModule(module) || entry['enabled'] != true
                         ? null
                         : () => _select(entry['meta'], module),
                   ),
@@ -799,12 +816,14 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
 
 class _ModuleForm extends StatefulWidget {
   const _ModuleForm({
+    required this.globals,
     required this.meta,
     required this.module,
     required this.initial,
     required this.preset,
     required this.picker,
   });
+  final WidgetJson globals;
   final ForwardModulePicker picker;
   final WidgetJson preset;
   final WidgetJson meta;
@@ -832,13 +851,14 @@ class _ModuleFormState extends State<_ModuleForm> {
           (widget.module['title'] ?? widget.module['functionName']);
   late final values = <String, dynamic>{
     for (final pair in fields.entries)
-      pair.key: pair.value['value'] ?? pair.value['defaultValue'] ?? '',
+      pair.key: pair.value['defaultValue'] ?? pair.value['value'] ?? '',
     if (same)
       for (final key in fields.keys)
         if (widget.initial.parameters.containsKey(key) &&
             fields[key]!['type'] != 'constant')
           key: widget.initial.parameters[key],
     ...widget.preset,
+    ...widget.globals,
   };
   late String page = same ? '${widget.initial.page}' : '1';
   late String count = same ? '${widget.initial.itemCount}' : '20';
@@ -875,7 +895,7 @@ class _ModuleFormState extends State<_ModuleForm> {
       return null;
     }
     for (final pair in fields.entries) {
-      if (pair.value['required'] == true &&
+      if (visibleParameter(pair.value, values) && pair.value['required'] == true &&
           '${values[pair.key]}'.trim().isEmpty) {
         showCoveFeedback(context, '请填写${pair.value['title'] ?? pair.key}');
         return null;
@@ -887,7 +907,8 @@ class _ModuleFormState extends State<_ModuleForm> {
       functionName: widget.module['functionName'],
       filterName: widget.module['title'] ?? widget.module['functionName'],
       parameters: {
-        ...values,
+        for (final entry in values.entries)
+          if (!widget.globals.containsKey(entry.key)) entry.key: entry.value,
         if ((widget.module['params'] as List? ?? []).any(
           (field) => {'page', 'offset'}.contains(field['type']),
         ))
@@ -963,13 +984,8 @@ class _ModuleFormState extends State<_ModuleForm> {
         .toList();
     final title = '${field['title'] ?? key}';
     if (options.isEmpty) {
-      return CoveCupertinoInputRow(
-        label: title,
-        controller: _controllerFor(key),
-        enabled: true,
-        placeholder: field['description']?.toString(),
-        onChanged: (value) => _edit(() => values[key] = value),
-      );
+      return ForwardParameterInput(field, _controllerFor(key),
+          (value) => _edit(() => values[key] = value));
     }
     if (options.length <= 5) {
       final accent = CoveCupertinoColors.selectionAccent(context);
@@ -1085,7 +1101,7 @@ class _ModuleFormState extends State<_ModuleForm> {
           title: '参数',
           children: [
             for (final pair in fields.entries)
-              if (pair.value['type'] != 'constant')
+              if (!widget.globals.containsKey(pair.key) && pair.value['type'] != 'constant' && visibleParameter(pair.value, values))
                 _field(pair.key, pair.value),
           ],
         ),

@@ -19,6 +19,8 @@ import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import 'cupertino_library_controller.dart';
 import '../library/tmdb_api.dart';
+import '../widgets/forward_widget_detail_page.dart';
+import '../widgets/forward_widget_protocol.dart';
 import '../servers/server.dart';
 import '../servers/session_controller.dart';
 import 'carousel_exclusion.dart';
@@ -1046,6 +1048,10 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     if (_openingTmdb) return;
     _openingTmdb = true;
     try {
+      if (item is ForwardDiscovery && item.media.actionable) {
+        await openForwardItem(context, item.media, widget.preferences, widget.session);
+        return;
+      }
       if (item.widgetProviderIds != null || item.id <= 0) {
         final match = await Navigator.of(context).push(material.MaterialPageRoute<(Server, MediaItem)>(builder: (_) => CupertinoSearchPage(
           preferences: widget.preferences, session: widget.session, initialQuery: item.title, initialWidgetItem: item,

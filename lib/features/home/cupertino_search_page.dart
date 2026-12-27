@@ -11,6 +11,7 @@ import '../../ui/cove_poster_image.dart';
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
+import '../../app/cove_feedback.dart';
 import '../../app/cove_motion.dart';
 import '../../app/device_layout.dart';
 import '../../app/display_layout.dart';
@@ -26,6 +27,8 @@ import '../library/media_server_repository.dart';
 import '../library/cupertino_media_menu.dart';
 import '../library/person_page.dart';
 import '../library/tmdb_api.dart';
+import '../widgets/forward_widget_search.dart';
+import 'forward_widgets.dart';
 import '../servers/server.dart';
 import '../servers/session_controller.dart';
 import 'cupertino_home_components.dart';
@@ -94,13 +97,15 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
 
   List<Server> get _servers => List<Server>.of(widget.session.servers);
   bool get _hasPrivateSearchScope => _servers.isNotEmpty;
-  bool get _hasPublicSearchScope => _client.isConfigured;
+  List<ForwardSearchGroup> _widgetGroups = const [];
+  bool get _hasPublicSearchScope => _client.isConfigured || forwardSearchSources.isNotEmpty;
   Set<String> get _availableSourceIds => switch (_scope) {
     CoveCupertinoSearchScope.myMedia => {
       for (final server in _servers) server.id,
     },
     CoveCupertinoSearchScope.publicContent => {
       if (_client.isConfigured) _CupertinoSearchPageState._tmdbSource,
+      ...forwardSearchSources.keys,
     },
   };
   Set<String> get _defaultSourceIds => _sourceIdsForScope(_scope);
@@ -119,6 +124,21 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
             _servers.any((server) => server.id == initialServerId)
         ? {initialServerId}
         : _defaultSourceIds;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      ForwardWidgets.instance.ready.then((_) {
+        if (!mounted || forwardSearchSources.isEmpty || _selectedSourceIds.containsAll(forwardSearchSources.keys)) return;
+        setState(() {
+          if (_scope == CoveCupertinoSearchScope.publicContent) {
+            _selectedSourceIds.addAll(forwardSearchSources.keys);
+          }
+        });
+        if (_scope == CoveCupertinoSearchScope.publicContent && _query.text.trim().isNotEmpty) {
+          unawaited(_search());
+        }
+      }, onError: (Object _) {
+        if (mounted) showCoveFeedback(context, '组件搜索来源加载失败');
+      });
+    }
     if (widget.preferences.searchHistoryEnabled) {
       unawaited(_loadHistory());
     }
@@ -232,6 +252,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     try {
       if (mode == _PublicSearchMode.titles) {
         final results = await Future.wait<Object>([
+          searchForward(term, sourceIds, _client, force: retryFailed),
           if (includeTmdb)
             if (reuseTmdb && _mediaResults != null)
               Future<Object>.value(_mediaResults!)
@@ -292,7 +313,12 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
         setState(() {
           _searching = false;
           _submitted = query;
-          final tmdb = includeTmdb ? results.first : null;
+          _widgetGroups = filterForwardSearch(
+            results.first as List<ForwardSearchGroup>,
+            movies: mediaType == CoveCupertinoSearchMediaType.movies,
+            series: mediaType == CoveCupertinoSearchMediaType.series,
+          );
+          final tmdb = includeTmdb ? results[1] : null;
           _tmdbError = tmdb is Object && tmdb is! List ? tmdb : null;
           final publicItems = tmdb is List<TmdbDiscoveryItem>
               ? tmdb
@@ -468,7 +494,8 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
           servers: _scope == CoveCupertinoSearchScope.myMedia
               ? _servers
               : const <Server>[],
-          includeTmdb: _scope == CoveCupertinoSearchScope.publicContent,
+          includeTmdb: _scope == CoveCupertinoSearchScope.publicContent && _client.isConfigured,
+          widgets: _scope == CoveCupertinoSearchScope.publicContent ? forwardSearchSources : const {},
           selectedSourceIds: _selectedSourceIds,
           defaultSourceIds: _defaultSourceIds,
           tmdbSourceId: _tmdbSource,
@@ -608,7 +635,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
             if (mounted && selected != null) _switchScope(selected);
           },
         )),
-      if (_scope == CoveCupertinoSearchScope.myMedia)
+      if (_scope == CoveCupertinoSearchScope.myMedia || forwardSearchSources.isNotEmpty)
         CoveCupertinoGlassIconButton(
           icon: CupertinoIcons.slider_horizontal_3,
           label: '选择搜索来源',
@@ -728,7 +755,7 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
       final failed =
           _tmdbError != null ||
           _serverResults.any((result) => result.error != null);
-      if (items.isEmpty && servers.isEmpty) {
+      if (items.isEmpty && servers.isEmpty && !_widgetGroups.any((g) => g.failed || g.items.isNotEmpty)) {
         final allFailed =
             failed &&
             (!_selectedSourceIds.contains(_tmdbSource) || _tmdbError != null) &&
@@ -812,6 +839,9 @@ class _CupertinoSearchPageState extends State<CupertinoSearchPage> {
     physics: const BouncingScrollPhysics(),
     children: [
       if (items.isNotEmpty) _publicMediaSearchSection(context, term, items),
+      for (final group in _widgetGroups)
+        ForwardSearchSection(group, widget.preferences, widget.session,
+            () => unawaited(_search(retryFailed: true))),
       if (groups.isNotEmpty) ...[
         CoveCupertinoSearchSectionHeader(title: '多个来源', count: groups.length),
         _SearchPosterStrip(itemCount: groups.length, itemBuilder: (context, index, width) {
@@ -1056,6 +1086,7 @@ extension _CupertinoSearchPageStateHelpers on _CupertinoSearchPageState {
         },
         CoveCupertinoSearchScope.publicContent => {
           if (_client.isConfigured) _CupertinoSearchPageState._tmdbSource,
+          ...forwardSearchSources.keys,
         },
       };
 
@@ -1531,6 +1562,7 @@ class CupertinoSearchSourcePicker extends StatefulWidget {
     required this.selectedSourceIds,
     required this.defaultSourceIds,
     required this.tmdbSourceId,
+    this.widgets = const {},
     this.scrollController,
   });
 
@@ -1539,6 +1571,7 @@ class CupertinoSearchSourcePicker extends StatefulWidget {
   final Set<String> selectedSourceIds;
   final Set<String> defaultSourceIds;
   final String tmdbSourceId;
+  final Map<String, String> widgets;
   final ScrollController? scrollController;
 
   @override
@@ -1550,6 +1583,7 @@ class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicke
 
   Set<String> get _allSourceIds => {
     if (widget.includeTmdb) widget.tmdbSourceId,
+    ...widget.widgets.keys,
     for (final server in widget.servers) server.id,
   };
 
@@ -1600,6 +1634,9 @@ class _CupertinoSearchSourcePickerState extends State<CupertinoSearchSourcePicke
           CoveCupertinoGroupedSurface(
             child: Column(
               children: [
+                for (final entry in widget.widgets.entries)
+                  _sourceRow(context, sourceId: entry.key, label: entry.value,
+                      leading: const Icon(CupertinoIcons.square_grid_2x2)),
                 if (widget.includeTmdb) ...[
                   _sourceRow(
                     context,
