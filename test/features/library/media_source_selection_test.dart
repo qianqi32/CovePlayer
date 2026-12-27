@@ -824,9 +824,7 @@ void main() {
     );
     final body = jsonDecode(playbackInfoRequest.body) as Map<String, dynamic>;
     final profile = body['DeviceProfile'] as Map<String, dynamic>;
-    final capabilities = interoperabilityFloorFor(
-      PlaybackRuntime.windowsMpv,
-    );
+    final capabilities = interoperabilityFloorFor(PlaybackRuntime.windowsMpv);
     expect(capabilities.directPlayProfiles, isNotEmpty);
     expect(profile['DirectPlayProfiles'], capabilities.directPlayProfiles);
     expect(profile['TranscodingProfiles'], capabilities.transcodingProfiles);
