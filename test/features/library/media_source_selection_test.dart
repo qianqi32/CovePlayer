@@ -787,6 +787,53 @@ void main() {
     expect(target.playMethod, 'DirectStream');
   });
 
+  test('Windows MPV 在 PlaybackInfo 中声明已校验收放能力', () async {
+    final client = _FakeClient(
+      _jsonResponse({
+        'PlaySessionId': 'windows-mpv-session',
+        'MediaSources': [
+          {
+            'Id': 'windows-mpv-mkv',
+            'Container': 'mkv',
+            'VideoCodec': 'hevc',
+            'SupportsDirectPlay': true,
+            'SupportsDirectStream': true,
+            'DirectStreamUrl': '/Videos/movie-1/original.mkv',
+            'MediaStreams': [
+              {'Type': 'Video', 'Codec': 'hevc'},
+              {'Type': 'Audio', 'Codec': 'eac3', 'IsDefault': true},
+            ],
+          },
+        ],
+      }),
+    );
+    final repository = MediaServerRepository(
+      client: client,
+      isWifiConnection: () async => true,
+    );
+    addTearDown(repository.dispose);
+
+    final target = await repository.playbackTarget(
+      _server,
+      'movie-1',
+      runtime: PlaybackRuntime.windowsMpv,
+    );
+
+    final playbackInfoRequest = client.requests.firstWhere(
+      (request) => request.url.path.endsWith('/PlaybackInfo'),
+    );
+    final body = jsonDecode(playbackInfoRequest.body) as Map<String, dynamic>;
+    final profile = body['DeviceProfile'] as Map<String, dynamic>;
+    final capabilities = interoperabilityFloorFor(
+      PlaybackRuntime.windowsMpv,
+    );
+    expect(capabilities.directPlayProfiles, isNotEmpty);
+    expect(profile['DirectPlayProfiles'], capabilities.directPlayProfiles);
+    expect(profile['TranscodingProfiles'], capabilities.transcodingProfiles);
+    expect(profile['SubtitleProfiles'], capabilities.subtitleProfiles);
+    expect(target.source.path, '/Videos/movie-1/original.mkv');
+  });
+
   test('选择版本后的所有会话上报都保留媒体来源', () async {
     final client = _FakeClient.responses([
       _jsonResponse({}),
