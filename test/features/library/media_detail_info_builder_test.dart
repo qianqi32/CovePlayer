@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:cove_player/core/cache/media_snapshot_store.dart';
 
 import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/display_layout.dart';
@@ -242,6 +245,17 @@ void main() {
       const castEvents = MethodChannel('cove_player/cast_events');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      MediaSnapshotStore.configure(enabled: false, maximumAge: null);
+      addTearDown(() => MediaSnapshotStore.configure(
+        enabled: true, maximumAge: const Duration(days: 30),
+      ));
+      const paths = MethodChannel('plugins.flutter.io/path_provider');
+      final cache = Directory.systemTemp.createTempSync('cove_detail_');
+      messenger.setMockMethodCallHandler(paths, (_) async => cache.path);
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(paths, null);
+        cache.deleteSync(recursive: true);
+      });
       messenger.setMockMethodCallHandler(downloads, (call) async {
         if (call.method == 'status') {
           return {
@@ -386,6 +400,10 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
 
+      expect(find.byType(CupertinoDetailShell), findsOneWidget);
+      await tester.tap(find.text('媒体信息'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('链接', skipOffstage: false), findsOneWidget);
       expect(find.text('豆瓣', skipOffstage: false), findsOneWidget);
       expect(find.text('IMDb', skipOffstage: false), findsAtLeastNWidgets(1));
@@ -394,7 +412,8 @@ void main() {
       expect(find.text('Trakt', skipOffstage: false), findsAtLeastNWidgets(1));
       expect(find.text('Letterboxd', skipOffstage: false), findsOneWidget);
       expect(find.text('媒体信息', skipOffstage: false), findsOneWidget);
-      expect(find.text('视频', skipOffstage: false), findsOneWidget);
+      final technical = find.byType(ExpansionTile);
+      expect(find.descendant(of: technical, matching: find.text('视频')), findsOneWidget);
       expect(find.text('音频', skipOffstage: false), findsOneWidget);
       expect(find.text('yuv420p', skipOffstage: false), findsOneWidget);
       expect(tester.takeException(), isNull);

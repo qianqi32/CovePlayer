@@ -445,7 +445,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               _otherSourceSearchKey != null &&
               _otherSourceSearchError == null &&
               _otherSourceSearchResult?.isComplete != true,
-          onSelectOtherSource: _openOtherSource,
+          onSelectOtherSource: _playCupertinoSource,
           onCast:
               detail == null ||
                   !detail.isPlayable ||

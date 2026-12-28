@@ -1,5 +1,35 @@
 part of 'media_detail_page.dart';
 
+extension _CupertinoSourcePlayback on _MediaDetailPageState {
+  Future<void> _playCupertinoSource(
+    _OtherPlaybackSourceSelection selection,
+  ) async {
+    if (_isStartingPlayback || _isResolvingPlayback) return;
+    _updateState(() => _isStartingPlayback = true);
+    final entry = selection.entry;
+    final session = widget.sessionController;
+    try {
+      await startServerMediaPlayback(
+        context,
+        repository: _repository,
+        preferences: widget.preferences,
+        targetServer: entry.server,
+        item: entry.item,
+        mediaSourceId: selection.mediaSource?.id,
+        session: session,
+        onNegotiated: session == null
+            ? null
+            : (_) => unawaited(session.markOpened(entry.server)),
+        onError: (message) {
+          if (mounted) _showError(message);
+        },
+      );
+    } finally {
+      if (mounted) _updateState(() => _isStartingPlayback = false);
+    }
+  }
+}
+
 extension _MediaDetailSources on _DetailContentState {
   Widget _cupertinoSourceSection(
     BuildContext context,
@@ -140,18 +170,27 @@ extension _MediaDetailSources on _DetailContentState {
                         resourceBadges: widget.resourceBadges,
                         isBest: bestIndex == index,
                         selected: card.selected,
-                        onPressed: isCurrentServer
-                            ? onSelectVersion == null
-                                  ? null
-                                  : () => onSelectVersion!(source)
-                            : () => unawaited(
-                                onSelectOtherSource(
-                                  _OtherPlaybackSourceSelection(
-                                    entry: otherSource!,
-                                    mediaSource: source,
+                        onPressed: isStartingPlayback
+                            ? null
+                            : () {
+                                if (isCurrentServer) {
+                                  if (!card.selected) {
+                                    onSelectVersion?.call(source);
+                                  }
+                                  unawaited(
+                                    onPlayCupertinoDetail(detail, false),
+                                  );
+                                  return;
+                                }
+                                unawaited(
+                                  onSelectOtherSource(
+                                    _OtherPlaybackSourceSelection(
+                                      entry: otherSource!,
+                                      mediaSource: source,
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                              },
                       ),
                     );
                   },

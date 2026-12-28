@@ -353,6 +353,42 @@ class CupertinoDetailIdentity extends StatelessWidget {
   }
 }
 
+List<Widget> cupertinoDetailSummary({
+  String? overview,
+  String? contextPrefix,
+  String? tagline,
+  List<CupertinoDetailRatingBadge> badges = const [],
+  num? rating,
+}) {
+  final ratings = [
+    ...badges,
+    if (rating != null && rating > 0)
+      CupertinoDetailRatingBadge(
+        source: CupertinoRatingSource.tmdb,
+        value: rating.toStringAsFixed(1),
+      ),
+  ];
+  return [
+    if (overview != null && overview.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: CupertinoDetailOverview(
+            overview: overview,
+            contextPrefix: contextPrefix,
+            tagline: tagline,
+          ),
+        ),
+      ),
+    ],
+    if (ratings.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      CupertinoDetailRatingsRow(badges: ratings),
+    ],
+  ];
+}
+
 class CupertinoDetailOverview extends StatelessWidget {
   const CupertinoDetailOverview({
     super.key,
@@ -728,6 +764,111 @@ Widget cupertinoResourceCard(
           height: compact ? null : double.infinity,
           child: card,
         ),
+      ),
+    ),
+  );
+}
+
+Widget cupertinoEpisodeCard(
+  BuildContext context, {
+  required int number,
+  required String name,
+  required String metadata,
+  required String? overview,
+  required Widget image,
+  required bool selected,
+  required double width,
+  required VoidCallback onPressed,
+  bool compact = false,
+}) {
+  final imageWidth = compact
+      ? (width * .44).clamp(0.0, 420.0).toDouble()
+      : width;
+  final imageInner = ClipRSuperellipse(
+    borderRadius: BorderRadius.circular(
+      selected ? 14 : CoveCupertinoTokens.thumbnailRadius,
+    ),
+    child: image,
+  );
+  final artwork = SizedBox(
+    width: imageWidth,
+    height: imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
+    child: selected
+        ? DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: CoveCupertinoColors.primaryText(context),
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(2.5),
+              child: imageInner,
+            ),
+          )
+        : imageInner,
+  );
+  final information = Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        name.isEmpty ? 'E$number' : 'E$number. $name',
+        maxLines: compact ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: CoveCupertinoTypography.body(context),
+      ),
+      if (metadata.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(
+          metadata,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: CoveCupertinoTypography.metadata(context),
+        ),
+      ],
+      if (overview?.isNotEmpty == true) ...[
+        const SizedBox(height: 6),
+        Text(
+          overview!,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: CoveCupertinoTypography.metadata(context)
+              .copyWith(height: 1.35),
+        ),
+      ],
+    ],
+  );
+  final content = compact
+      ? Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            artwork,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: information,
+              ),
+            ),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [artwork, const SizedBox(height: 8), information],
+        );
+  return SizedBox(
+    width: width,
+    child: Semantics(
+      selected: selected,
+      child: CupertinoButton(
+        minimumSize: Size.zero,
+        padding: EdgeInsets.zero,
+        alignment: Alignment.topLeft,
+        onPressed: onPressed,
+        child: content,
       ),
     ),
   );

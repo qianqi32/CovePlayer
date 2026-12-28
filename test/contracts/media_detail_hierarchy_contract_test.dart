@@ -42,7 +42,7 @@ void main() {
     () {
       final detailBody = _classBody(source, '_DetailBody');
       final episodes = _classBody(source, '_SeasonEpisodeList');
-      final detailContent = _classBody(source, '_DetailContentState');
+      final detailContent = _classBody(source, '_MediaDetailBody');
       final episodeGrid = _classBody(source, '_SeasonEpisodeGrid');
       final gridTile = _classBody(source, '_SeasonEpisodeGridTile');
       final heroAction = _classBody(source, '_HeroActionButton');
@@ -131,7 +131,7 @@ void main() {
 }
 
 String _classBody(String source, String name) {
-  final declaration = RegExp('class\\s+${RegExp.escape(name)}\\b');
+  final declaration = RegExp('(?:class|extension)\\s+${RegExp.escape(name)}\\b');
   final match = declaration.firstMatch(source);
   if (match == null) {
     throw StateError('Could not find class $name.');

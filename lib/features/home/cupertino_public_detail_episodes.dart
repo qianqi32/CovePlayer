@@ -49,104 +49,21 @@ extension _PublicDetailEpisodes on _CupertinoPublicDetailState {
     required VoidCallback onPressed,
     bool compact = false,
   }) {
-    final selected = episode.number == _selectedEpisodeNumber;
-    final imageWidth = compact
-        ? (width * .44).clamp(0.0, 420.0).toDouble()
-        : width;
-    final imageInner = ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(
-        selected ? 14 : CoveCupertinoTokens.thumbnailRadius,
-      ),
-      child: _publicImage(episode.stillPath, 'w500'),
-    );
-    final artwork = SizedBox(
-      width: imageWidth,
-      height: imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
-      child: selected
-          ? DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(
-                    color: CoveCupertinoColors.primaryText(context),
-                    width: 2,
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2.5),
-                child: imageInner,
-              ),
-            )
-          : imageInner,
-    );
-    final name = episode.name.trim();
-    final metadata = [
-      if (episode.runtimeMinutes != null && episode.runtimeMinutes! > 0)
-        '${episode.runtimeMinutes} 分钟',
-      if (episode.airDate?.trim().isNotEmpty == true) episode.airDate!.trim(),
-    ].join(' · ');
-    final overview = episode.overview?.trim();
-    final information = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          name.isEmpty ? 'E${episode.number}' : 'E${episode.number}. $name',
-          maxLines: compact ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-          style: CoveCupertinoTypography.body(context),
-        ),
-        if (metadata.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            metadata,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoTypography.metadata(context),
-          ),
-        ],
-        if (overview?.isNotEmpty == true) ...[
-          const SizedBox(height: 6),
-          Text(
-            overview!,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoTypography.metadata(context)
-                .copyWith(height: 1.35),
-          ),
-        ],
-      ],
-    );
-    final content = compact
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              artwork,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: information,
-                ),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [artwork, const SizedBox(height: 8), information],
-          );
-    return SizedBox(
+    return cupertinoEpisodeCard(
+      context,
+      number: episode.number,
+      name: episode.name.trim(),
+      metadata: [
+        if (episode.runtimeMinutes != null && episode.runtimeMinutes! > 0)
+          '${episode.runtimeMinutes} 分钟',
+        if (episode.airDate?.trim().isNotEmpty == true) episode.airDate!.trim(),
+      ].join(' · '),
+      overview: episode.overview?.trim(),
+      image: _publicImage(episode.stillPath, 'w500'),
+      selected: episode.number == _selectedEpisodeNumber,
       width: width,
-      child: Semantics(
-        selected: selected,
-        child: CupertinoButton(
-          minimumSize: Size.zero,
-          padding: EdgeInsets.zero,
-          alignment: Alignment.topLeft,
-          onPressed: onPressed,
-          child: content,
-        ),
-      ),
+      onPressed: onPressed,
+      compact: compact,
     );
   }
 

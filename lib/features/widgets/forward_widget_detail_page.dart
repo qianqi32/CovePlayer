@@ -1,4 +1,5 @@
 import '../library/cupertino_detail_components.dart';
+import '../library/cupertino_episode_browser.dart';
 import '../library/media_detail_page.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -125,27 +126,96 @@ class _PageState extends State<ForwardWidgetDetailPage> {
     );
   }
 
-  Widget rail(List<Widget> children) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(spacing: 10, children: children),
-  );
-  Widget choice(String text, bool selected, VoidCallback tap) =>
-      CupertinoButton(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        color: selected
-            ? CupertinoTheme.of(context).primaryColor
-            : CupertinoColors.secondarySystemFill.resolveFrom(context),
-        onPressed: tap,
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 14,
-            color: selected
-                ? CupertinoTheme.of(context).primaryContrastingColor
-                : CupertinoColors.label.resolveFrom(context),
+  int groupIndex = 0;
+  Widget _episodeCard(
+    ForwardEpisode entry,
+    double width,
+    VoidCallback onPressed, {
+    bool compact = false,
+  }) {
+    final media = entry.item;
+    return cupertinoEpisodeCard(
+      context,
+      number: entry.number,
+      name: media.title,
+      metadata: media.date,
+      overview: media.overview,
+      image: image(
+        media.backdrop.isEmpty ? media.poster : media.backdrop,
+        double.infinity,
+        double.infinity,
+      ),
+      selected: entry == episode,
+      width: width,
+      onPressed: onPressed,
+      compact: compact,
+    );
+  }
+
+  Widget _episodes(ForwardDetail detail, ForwardSeason current) {
+    final entries = current.episodes;
+    return CupertinoEpisodeBrowser(
+      title: current.title,
+      seasons: {for (final s in detail.seasons) s.id: s.title},
+      selectedSeasonId: current.id,
+      onSelectSeason: (id) => setState(() {
+        season = detail.seasons.firstWhere((s) => s.id == id);
+        episode = season!.episodes.first;
+        groupIndex = 0;
+      }),
+      episodeCount: entries.length,
+      selectedEpisodeIndex: entries.indexOf(episode!),
+      groupIndex: groupIndex,
+      onGroupChanged: (value) => setState(() => groupIndex = value),
+      itemBuilder: (_, index, width) => _episodeCard(
+        entries[index],
+        width,
+        () => setState(() => episode = entries[index]),
+      ),
+      onViewAll: () async {
+        final result = await Navigator.of(context).push(
+          covePageRoute<ForwardEpisode>(
+            preferences: prefs,
+            builder: (context) => CupertinoSeasonEpisodesPage(
+              title: current.title,
+              collectionBuilder: (context, grid) => LayoutBuilder(
+                builder: (context, constraints) => grid
+                    ? Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final entry in entries)
+                            CupertinoButton(
+                              onPressed: () => Navigator.pop(context, entry),
+                              child: Text(entry.number.toString()),
+                            ),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          for (final entry in entries)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: _episodeCard(
+                                entry,
+                                constraints.maxWidth,
+                                () => Navigator.pop(context, entry),
+                                compact: true,
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
           ),
-        ),
-      );
+        );
+        if (mounted && result != null && season == current) {
+          setState(() => episode = result);
+        }
+      },
+    );
+  }
+
   void person(ForwardCredit c) {
     Navigator.of(context).push(
       covePageRoute<void>(
@@ -217,19 +287,10 @@ class _PageState extends State<ForwardWidgetDetailPage> {
           body: (context) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (item.overview.isNotEmpty)
-                CupertinoDetailOverview(overview: item.overview),
-              if (item.rating case final rating? when rating > 0) ...[
-                const SizedBox(height: 12),
-                CupertinoDetailRatingsRow(
-                  badges: [
-                    CupertinoDetailRatingBadge(
-                      source: CupertinoRatingSource.tmdb,
-                      value: rating.toStringAsFixed(1),
-                    ),
-                  ],
-                ),
-              ],
+              ...cupertinoDetailSummary(
+                overview: item.overview,
+                rating: item.rating,
+              ),
               const SizedBox(height: 24),
               if (snapshot.hasError)
                 CupertinoButton(
@@ -239,32 +300,32 @@ class _PageState extends State<ForwardWidgetDetailPage> {
               else if (detail == null)
                 const CupertinoActivityIndicator()
               else ...[
-                if (season != null) ...[
-                  rail([
-                    for (final s in detail.seasons)
-                      choice(
-                        s.title,
-                        season == s,
-                        () => setState(() {
-                          season = s;
-                          episode = s.episodes.first;
-                        }),
-                      ),
-                  ]),
-                  const SizedBox(height: 10),
-                  rail([
-                    for (final e in season!.episodes)
-                      choice(
-                        e.item.title,
-                        e == episode,
-                        () => setState(() => episode = e),
-                      ),
-                  ]),
-                  const SizedBox(height: 16),
+                if (season case final current?) ...[
+                  _episodes(detail, current),
+                  const SizedBox(height: 24),
                 ],
                 const CoveCupertinoSectionTitle('资源'),
-                if (selected.sources.isNotEmpty || hasStream)
-                  CupertinoButton.filled(
+                if (selected.sources.isNotEmpty)
+                  forwardResourceRail(
+                    context,
+                    [
+                      for (final source in selected.sources)
+                        ForwardResource(item.widgetId, selected.title, source),
+                    ],
+                    (line) => playForward(
+                      context,
+                      prefs,
+                      item,
+                      season: season,
+                      episode: episode,
+                      line: line,
+                    ),
+                  )
+                else if (hasStream)
+                  cupertinoDetailPlayButton(
+                    context,
+                    label: '播放',
+                    loading: false,
                     onPressed: () => playForward(
                       context,
                       prefs,
@@ -272,7 +333,6 @@ class _PageState extends State<ForwardWidgetDetailPage> {
                       season: season,
                       episode: episode,
                     ),
-                    child: Text(selected.sources.length > 1 ? '选择线路播放' : '播放'),
                   ),
                 ForwardResourceCards(
                   item,

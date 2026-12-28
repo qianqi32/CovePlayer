@@ -26,7 +26,11 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
         onOpenCupertinoSources != null;
     final showSources =
         !playbackSelectionPending &&
-        (playbackDetail.mediaVersions.isNotEmpty || canOpenOtherSources);
+        (playbackDetail.mediaVersions.isNotEmpty ||
+            canOpenOtherSources ||
+            stageDetail.type == 'Movie' ||
+            isSeriesStage ||
+            playbackDetail.type == 'Episode');
     final playableItem =
         _cupertinoSelectedEpisodeDetail ??
         _cupertinoSelectedEpisode ??
@@ -118,23 +122,12 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
             ),
           ),
         ),
-        if (overview != null && overview.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: CupertinoDetailOverview(
-                overview: overview,
-                contextPrefix: contextPrefix,
-                tagline: isSeriesStage ? null : stageDetail.tagline,
-              ),
-            ),
-          ),
-        ],
-        if (badges.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          CupertinoDetailRatingsRow(badges: badges),
-        ],
+        ...cupertinoDetailSummary(
+          overview: overview,
+          contextPrefix: contextPrefix,
+          tagline: isSeriesStage ? null : stageDetail.tagline,
+          badges: badges,
+        ),
         if (isSeriesStage) ...[
           const SizedBox(height: 24),
           _cupertinoEpisodeSection(context, contextDetail),
@@ -180,6 +173,7 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
         ForwardResourceCards.server(
           widget.preferences,
           stageDetail,
+          playableItem,
           empty:
               !playbackSelectionPending &&
                   playbackDetail.mediaVersions.isEmpty &&
@@ -188,7 +182,6 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
                   (otherSourceSearchResult?.entries.isEmpty ?? true)
               ? const CupertinoResourceEmpty(connected: true)
               : const SizedBox.shrink(),
-          playableItem,
         ),
         if (!contextDetail.isSeason &&
             stageDetail.people.any(

@@ -83,6 +83,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     const CoveCupertinoArtwork(null, null),
   );
   String? _colorRequestKey;
+  Color? _cinemaColor;
   int _artworkRevision = 0;
   int _heroGeneration = 0;
   bool _heroFailed = false;
@@ -417,6 +418,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     _colorRequestKey = key;
     final revision = ++_artworkRevision;
     // Artwork mode can use the actual image even when color extraction fails.
+    _cinemaColor = null;
     _artwork.value = CoveCupertinoArtwork(provider, null);
     final brightness = CupertinoTheme.brightnessOf(sceneContext);
     final base = CoveCupertinoColors.baseBackground(sceneContext);
@@ -428,6 +430,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
           identity != _heroIdentity(sceneContext)) {
         return;
       }
+      _cinemaColor = cupertinoCinemaFromSeed(seedColor);
       final scheme = material.ColorScheme.fromSeed(
         seedColor: seedColor,
         brightness: brightness,
@@ -435,7 +438,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       );
       _artwork.value = CoveCupertinoArtwork(
         provider,
-        Color.lerp(base, scheme.surfaceContainer, .68),
+        Color.lerp(base, scheme.surfaceContainer, .6),
       );
     } on Object {
       // Keep the real image for artwork mode and the theme fallback otherwise.
@@ -475,7 +478,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       pastArtwork: _scrolledPastArtwork,
       image: artwork.image,
       surface: artwork.color,
-      cinemaColor: artwork.color,
+      cinemaColor: artwork.image == null ? null : _cinemaColor,
       onMenu: _showMoreMenu,
       artwork: paths.isEmpty || _heroFailed
           ? null
@@ -514,28 +517,8 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_primaryPlayButton(context) case final playButton?) ...[
-          playButton,
-          const SizedBox(height: 12),
-        ],
-        if (overview.isNotEmpty)
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: CupertinoDetailOverview(overview: overview),
-            ),
-          ),
-        if (rating != null && rating > 0) ...[
-          const SizedBox(height: 12),
-          CupertinoDetailRatingsRow(
-            badges: [
-              CupertinoDetailRatingBadge(
-                source: CupertinoRatingSource.tmdb,
-                value: rating.toStringAsFixed(1),
-              ),
-            ],
-          ),
-        ],
+        ?_primaryPlayButton(context),
+        ...cupertinoDetailSummary(overview: overview, rating: rating),
         if (_detailLoading && _detail == null)
           const CoveCupertinoStatus(message: '正在加载详细资料')
         else if (_detailFailure)

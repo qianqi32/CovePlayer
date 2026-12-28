@@ -99,60 +99,66 @@ class _State extends State<ForwardResourceCards> {
               ? widget.empty
               : const SizedBox.shrink();
         }
-        return SizedBox(
-          height:
-              126 *
-              (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
-                1.0,
-                double.infinity,
-              ),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemCount: rows.length,
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              return SizedBox(
-                width: 190,
-                child: cupertinoResourceCard(
-                  context,
-                  onPressed: () => playForward(
-                    context,
-                    widget.preferences,
-                    widget.item,
-                    line: row.source,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        row.source.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: CupertinoColors.label.resolveFrom(context),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        row.name,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: CupertinoColors.secondaryLabel.resolveFrom(
-                            context,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+        return forwardResourceRail(
+          context,
+          rows,
+          (line) =>
+              playForward(context, widget.preferences, widget.item, line: line),
         );
       },
     );
   }
+}
+
+Widget forwardResourceRail(
+  BuildContext context,
+  List<ForwardResource> rows,
+  ValueChanged<ForwardPlaySource> onPlay,
+) {
+  return SizedBox(
+    height:
+        126 *
+        (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
+          1.0,
+          double.infinity,
+        ),
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      separatorBuilder: (_, _) => const SizedBox(width: 10),
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        return SizedBox(
+          width: 190,
+          child: cupertinoResourceCard(
+            context,
+            onPressed: () => onPlay(row.source),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  row.source.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: CupertinoColors.label.resolveFrom(context),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  row.name,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

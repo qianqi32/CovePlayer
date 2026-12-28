@@ -548,6 +548,9 @@ class CupertinoDetailShell extends StatelessWidget {
   }
 }
 
+Color cupertinoCinemaFromSeed(Color seed) =>
+    _DetailContentState._cinemaBackdropFromSeed(seed);
+
 Color detailCinemaColor(
   BuildContext context,
   CupertinoBackgroundStyle style,
