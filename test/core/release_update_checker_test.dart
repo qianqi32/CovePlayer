@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 
 import 'package:cove_player/core/update/apk_update_downloader.dart';
 
@@ -61,12 +60,13 @@ void main() {
         client: MockClient((r) async {
           expect(r.headers['range'], calls++ == 0 ? 'bytes=131072-' : null);
           if (status == 416 && calls == 1) return http.Response('', 416);
-          if (status == 206)
+          if (status == 206) {
             return http.Response.bytes(
               [2, 3],
               206,
               headers: {'content-range': 'bytes 131072-131073/131074'},
             );
+          }
           return http.Response.bytes(full, 200);
         }),
       );
@@ -169,7 +169,7 @@ void main() {
           'name': name,
           'browser_download_url': 'https://github.com/$name',
           'size': 3,
-          'digest': 'sha256:' + ('a' * 64),
+          'digest': 'sha256:${'a' * 64}',
         },
     ];
     final apk = ApkAsset.select(assets, ['armeabi-v7a', 'arm64-v8a'])!;
@@ -205,7 +205,7 @@ void main() {
       );
       expect(calls, 1);
       expect(
-        Directory(cache.path + '/apk-updates')
+        Directory('${cache.path}/apk-updates')
             .listSync()
             .where((f) => f.path.endsWith('.part')),
         isEmpty,

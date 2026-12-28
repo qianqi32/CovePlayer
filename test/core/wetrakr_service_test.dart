@@ -88,7 +88,7 @@ void main() {
     final flow = WeTrakrPkce();
     await service.exchange(
       flow,
-      'coveplayer://oauth/wetrakr?state=' + flow.state + '&code=abc',
+      'coveplayer://oauth/wetrakr?state=${flow.state}&code=abc',
     );
   }
 
@@ -154,7 +154,7 @@ void main() {
     expect(body(calls.last)['code'], 'device');
   });
   for (final error in ['expired_token', 'access_denied']) {
-    test('设备码终止 ' + error, () async {
+    test('设备码终止 $error', () async {
       respond = (_) => json({'error': error}, 400);
       await expectLater(
         service.poll(
@@ -179,7 +179,7 @@ void main() {
     expect(calls, isEmpty);
     await service.exchange(
       flow,
-      'coveplayer://oauth/wetrakr?state=' + flow.state + '&code=x',
+      'coveplayer://oauth/wetrakr?state=${flow.state}&code=x',
     );
     expect(body(calls.single)['code_verifier'], flow.verifier);
   });
