@@ -1,0 +1,236 @@
+import 'dart:io';
+
+import 'package:cove_player/app/app_version.dart';
+import 'package:cove_player/core/update/release_update_checker.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String source(String path) => File(path).readAsStringSync();
+
+void requires(String path, List<String> references) {
+  final text = source(path);
+  for (final reference in references) {
+    expect(text, contains(reference), reason: '$path 缺少 $reference');
+  }
+}
+
+void main() {
+  const home = 'lib/features/home';
+  const player = 'lib/features/player';
+  const library = 'lib/features/library';
+  const android = 'android/app/src/main/kotlin/com/coveplayer/app';
+
+  test('文件服务、命令面板、搜索和详情共用业务入口', () {
+    requires('$home/home_page.dart', [
+      'mediaSourceDestinations: mediaSources',
+      'for (final source in mediaSources)',
+      '_WindowsMediaWorkspace.scraped => ScrapedLibraryPage(',
+      '_WindowsMediaWorkspace.widgets => ForwardWidgetCenter(',
+      'showLibraries: true',
+      'AggregateSearchPage(',
+    ]);
+    requires('lib/app/cove_navigation_windows.dart', [
+      '...widget.commandActions',
+      'showCoveWindowsCommandPalette(',
+    ]);
+    requires('$library/aggregate_search_page.dart', [
+      'ScrapedLibrariesSection(preferences, query: _query)',
+    ]);
+    for (final page in ['local', 'remote']) {
+      requires('$library/${page}_media_page.dart', ['addScrapedLibrary(']);
+    }
+    requires('lib/features/scraped_library/scraped_library_pages.dart', [
+      'ScrapedMatchManagerPage(',
+      'job.start(',
+      'ScrapedWorkDetailPage(',
+    ]);
+    requires('$home/forward_widget_pages.dart', [
+      'TargetPlatform.windows',
+      'PendingWidgetSection(',
+    ]);
+    requires('$library/media_detail_body.dart', [
+      'ForwardResourceCards.server(',
+    ]);
+    requires('lib/features/widgets/forward_widget_resources.dart', [
+      'TargetPlatform.windows',
+      'episode: widget.episode',
+      'playForward(',
+    ]);
+  });
+
+  test('备份与同步内嵌六个追剧服务及桌面授权', () {
+    requires('$home/home_settings_windows_workspace.dart', [
+      'SyncSettingsPage(',
+      'embedded: true',
+    ]);
+    requires('$home/sync_settings_page.dart', [
+      'AppRoutes.traktAccount',
+      'AppRoutes.ducklogAccount',
+      'AppRoutes.simklAccount',
+      'AppRoutes.wetrakrAccount',
+      'AnimeService.values',
+      'AnimeSyncAccountPage(service)',
+    ]);
+    requires('$library/anime_tracking.dart', [
+      "bangumi('Bangumi')",
+      "anilist('AniList')",
+    ]);
+    requires('$home/simkl_account_page.dart', [
+      'TargetPlatform.windows',
+      'authorizeDevice(',
+      'FlutterWebAuth2.authenticate(',
+    ]);
+    requires('$home/wetrakr_account_page.dart', [
+      'Platform.isWindows',
+      '_run(_device)',
+      '_run(_browser)',
+    ]);
+  });
+
+  test('Windows 工作台和 Ctrl+K 可达同一设置索引及执行路径', () {
+    requires('$home/home_page.dart', [
+      '_matchingSettings(context,',
+      '_openWindowsSetting(',
+      'CoveWindowsCommandAction(',
+    ]);
+    requires('$home/home_settings_support.dart', [
+      '..._windowsSearchEntries',
+      '..._settingsSearchEntries',
+    ]);
+    requires('$home/home_settings_search.dart', [
+      "id: 'custom-font'",
+      "id: 'page-background'",
+      "id: 'remember-quality'",
+      "id: 'engine-fallback'",
+      "id: 'episode-panel'",
+      "id: 'custom-buttons'",
+      "id: 'volume-gain'",
+      "id: 'mpv-reconnect'",
+      "id: 'mpv-dolby'",
+      "id: 'cache-center'",
+      "id: 'danmaku-filter'",
+      "id: 'danmaku-order'",
+      "id: 'mdk-seek'",
+      "id: 'playback-version-preference'",
+      "id: 'player-engine'",
+      "id: 'tmdb'",
+      "id: 'ai-subtitle'",
+    ]);
+    requires('$home/home_settings_windows_workspace.dart', [
+      'appAppearanceTiles(',
+      '_openSearchResult(',
+      '_SettingsDestination.player',
+      '_SettingsDestination.danmaku',
+    ]);
+    requires('lib/app/cove_fluent.dart', [
+      'AppFontRuntime.family',
+      'fluent.FluentThemeData(',
+      'fontFamily: fontFamily',
+    ]);
+    requires('$home/server_home_page.dart', [
+      'AppBackgroundMode.backdropImage',
+      'AppBackgroundMode.dynamicColor',
+    ]);
+    requires('$home/home_settings_player_directory.dart', [
+      '_windowsEngineSections(',
+      '_windowsPlaybackOptions(',
+      '_playbackBehaviorTiles(',
+    ]);
+    requires('$home/home_settings_windows_player.dart', [
+      '_EngineSection(',
+      'volumeGainDb',
+      'PlaybackFallbackEngine.values',
+      'EpisodePanelStyle.bottom',
+      '_customButtonsTile(',
+      '_mpvTiles(',
+    ]);
+    requires('$home/home_settings_playback.dart', [
+      'PreferredVideoQuality.values',
+      'setRememberVideoQuality',
+    ]);
+    requires('$home/home_settings_engines.dart', [
+      'setMpvReconnectEnabled',
+      'setMpvDolbyVisionMode',
+    ]);
+    requires('$player/player_page_transport.dart', [
+      'showSeekBackwardButton',
+      'EpisodePanelStyle.bottom',
+    ]);
+    requires('$player/player_page_completion_recovery.dart', [
+      'playerUiPreferences.volumeGainDb',
+    ]);
+    requires('$home/home_settings_services.dart', [
+      'AiSubtitleSettingsPage(',
+      'TmdbSettingsPage(',
+    ]);
+    requires('$home/home_settings_library.dart', ['_CacheSummarySection()']);
+    requires('$player/danmaku/danmaku_settings_page.dart', [
+      '_BlockedKeywords(preferences)',
+      'danmakuOrderOptions',
+    ]);
+  });
+
+  test('两端注册相同 Forward 通道并加载唯一共享脚本', () {
+    const asset = 'assets/scripts/forward.js';
+    expect(File(asset).existsSync(), isTrue);
+    expect(
+      File('android/app/src/main/assets/forward.js').existsSync(),
+      isFalse,
+    );
+    requires('pubspec.yaml', [asset]);
+    requires('$android/ForwardRuntime.kt', ['flutter_assets/$asset']);
+    requires('windows/runner/forward_runtime.cpp', [
+      'flutter_assets/$asset',
+      'window.coveReply',
+      'WebResourceRequested',
+    ]);
+    requires('$android/MainActivity.kt', [
+      r'ForwardRuntime(this, messenger, "cove/forward/$it")',
+    ]);
+    for (final lane in [
+      'builtin',
+      'external',
+      'tmdb',
+      'douban',
+      'bangumi',
+      'stream0',
+      'stream1',
+      'stream2',
+    ]) {
+      requires('$android/MainActivity.kt', ['"$lane"']);
+      requires('windows/runner/flutter_window.cpp', [
+        '"cove/forward/$lane"',
+        'make_unique<ForwardRuntime>',
+      ]);
+    }
+  });
+
+  test('双渠道、版本声明和跨平台规范一致', () {
+    for (final doc in ['VERSIONING', 'PLATFORM_PARITY']) {
+      expect(File('docs/$doc.md').lengthSync(), greaterThan(0));
+    }
+    expect(UpdateChannel.values.map((value) => value.name), [
+      'stable',
+      'preview',
+    ]);
+    final version = source('pubspec.yaml')
+        .split('\n')
+        .singleWhere((line) => line.startsWith('version:'))
+        .substring(8)
+        .trim()
+        .split('+');
+    expect(version, hasLength(2));
+    expect(int.parse(version.last), greaterThan(0));
+    expect(version.first, CoveAppVersion.releaseVersion);
+    expect(
+      CoveAppVersion.releaseStage,
+      version.first.contains('-dev.') ? 'preview' : 'stable',
+    );
+    requires('lib/core/update/update_sheet.dart', [
+      'fluent.ContentDialog(',
+      'WindowsUpdateDownloader(',
+    ]);
+    requires('lib/core/update/apk_update_downloader.dart', [
+      'AppDataDirectory.shared.portableRequested',
+    ]);
+  });
+}
