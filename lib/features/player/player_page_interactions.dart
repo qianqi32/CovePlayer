@@ -279,7 +279,9 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _onDoubleTapDown(TapDownDetails details, double width) {
-    if (!_canUseTouchGestures || !_isTouchGestureInput) return;
+    if (!_canUseTouchGestures || (!_isTouchGestureInput && !_isWindowsMouseGesture)) {
+      return;
+    }
     final fraction = width <= 0 ? .5 : details.localPosition.dx / width;
     if (fraction >= 1 / 3 && fraction <= 2 / 3) {
       if (_preferences.centerDoubleTapEnabled) _togglePlayback();

@@ -36,6 +36,9 @@ extension _PlayerPageCompletionRecovery on _PlayerPageState {
       return;
     }
     _mpvCoreCapabilities = capabilities;
+    if (_isWindows && _gainRequest == 0) {
+      _gainDb = widget.preferences.playerUiPreferences.volumeGainDb;
+    }
     if (_gainDb > 0) unawaited(_applyGain(_gainDb));
     RuntimeDiagnosticLog.instance.record(
       level: RuntimeDiagnosticLevel.info,

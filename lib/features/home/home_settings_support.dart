@@ -437,20 +437,17 @@ String _windowsSettingsSearchPath(
 ) {
   final rootGroup = switch (destination) {
     _SettingsDestination.appearance ||
-    _SettingsDestination.layout ||
-    _SettingsDestination.library ||
-    _SettingsDestination.backup ||
-    _SettingsDestination.sync ||
-    _SettingsDestination.data => '通用',
-    _SettingsDestination.interaction ||
+    _SettingsDestination.layout => '外观与布局',
+    _SettingsDestination.library || _SettingsDestination.data => '媒体库',
+    _SettingsDestination.backup || _SettingsDestination.sync => '备份与同步',
+    _SettingsDestination.interaction => '交互与快捷键',
+    _SettingsDestination.tracks || _SettingsDestination.danmaku => '弹幕与字幕',
     _SettingsDestination.player ||
     _SettingsDestination.playback ||
     _SettingsDestination.picture ||
-    _SettingsDestination.tracks ||
     _SettingsDestination.streaming ||
     _SettingsDestination.mpv ||
     _SettingsDestination.exoPlayer ||
-    _SettingsDestination.danmaku ||
     _SettingsDestination.experiments => '播放器',
     _SettingsDestination.diagnostics || _SettingsDestination.about => '关于',
   };
@@ -555,8 +552,10 @@ List<_SettingsSearchEntry> _matchingSettings(
 ) {
   final isCupertino =
       CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-  return _settingsSearchEntries
-      .where(
+  return [
+    if (isWindowsDesktop) ..._windowsSearchEntries,
+    ..._settingsSearchEntries,
+  ].where(
         (setting) =>
             (!isWindowsDesktop || setting.supportedOnWindows) &&
             (!setting.androidOnly ||

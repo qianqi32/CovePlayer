@@ -2,9 +2,11 @@ part of 'home_page.dart';
 
 extension _SettingsTabPlayerDirectory on _SettingsTabState {
   List<Widget> _playerDirectorySections(BuildContext context) => [
+    if (isWindowsDesktop) ..._windowsEngineSections(context),
     CoveSettingsSection(
       children: [
-        _playerEngineTile(context),
+        if (!isWindowsDesktop) _playerEngineTile(context),
+        if (isWindowsDesktop) ..._windowsPlaybackOptions(context),
         ..._playbackBehaviorTiles(context),
         _playerDirectoryTile(
           context,
@@ -24,12 +26,13 @@ extension _SettingsTabPlayerDirectory on _SettingsTabState {
           icon: Icons.network_check_outlined,
           title: '网络与缓冲',
         ),
-        _playerDirectoryTile(
-          context,
-          destination: _SettingsDestination.mpv,
-          icon: Icons.movie_filter_outlined,
-          title: 'MPV 播放器设置',
-        ),
+        if (!isWindowsDesktop)
+          _playerDirectoryTile(
+            context,
+            destination: _SettingsDestination.mpv,
+            icon: Icons.movie_filter_outlined,
+            title: 'MPV 播放器设置',
+          ),
         if (!isWindowsDesktop)
           _playerDirectoryTile(
             context,

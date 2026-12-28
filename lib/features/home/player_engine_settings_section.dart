@@ -41,17 +41,32 @@ class _EngineSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CupertinoSlidingSegmentedControl<PlayerEnginePreference>(
-                groupValue: engine,
-                children: {
-                  for (final e in labels.entries)
-                    if (android || e.key != PlayerEnginePreference.exoPlayer)
-                      e.key: Text(e.value),
-                },
-                onValueChanged: (v) {
-                  if (v != null) onSelected(v);
-                },
-              ),
+              if (isWindowsDesktop)
+                Row(
+                  children: [
+                    for (final entry in labels.entries)
+                      if (entry.key != PlayerEnginePreference.exoPlayer)
+                        Expanded(
+                          child: fluent.ToggleButton(
+                            checked: engine == entry.key,
+                            onChanged: (_) => onSelected(entry.key),
+                            child: Text(entry.value),
+                          ),
+                        ),
+                  ],
+                )
+              else
+                CupertinoSlidingSegmentedControl<PlayerEnginePreference>(
+                  groupValue: engine,
+                  children: {
+                    for (final e in labels.entries)
+                      if (android || e.key != PlayerEnginePreference.exoPlayer)
+                        e.key: Text(e.value),
+                  },
+                  onValueChanged: (v) {
+                    if (v != null) onSelected(v);
+                  },
+                ),
               const SizedBox(height: 14),
               Text(
                 '${labels[engine]!} 播放引擎',

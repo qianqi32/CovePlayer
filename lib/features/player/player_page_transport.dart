@@ -374,7 +374,9 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           _PlayerOverlayIconButton(
             tooltip: text.text('选集'),
             icon: Icons.playlist_play_rounded,
-            onPressed: windows && onOpenWindowsQueueDrawer != null
+            onPressed: windows &&
+                    preferences.episodePanelStyle != EpisodePanelStyle.bottom &&
+                    onOpenWindowsQueueDrawer != null
                 ? onOpenWindowsQueueDrawer
                 : () => unawaited(onShowQueue()),
           ),

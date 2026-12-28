@@ -978,13 +978,44 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
     final gutter = MediaQuery.sizeOf(context).width < 1100
         ? CoveWindowsFluentTokens.compactPageGutter
         : CoveWindowsFluentTokens.pageGutter;
-    final ambientColor = _windowsAmbientColor;
+    final mode = widget.preferences.appBackgroundMode;
+    final ambientColor = mode == AppBackgroundMode.dynamicColor
+        ? _windowsAmbientColor : null;
 
     return ColoredBox(
       color: pageBg,
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (mode == AppBackgroundMode.backdropImage)
+            AnimatedBuilder(
+              animation: _recommended,
+              builder: (context, _) {
+                final item = filterCarouselItems(
+                  _recommended.data ?? const <MediaItem>[],
+                  widget.carouselExclusionRules,
+                ).firstOrNull;
+                if (item == null) return const SizedBox.shrink();
+                final quality = AppDisplayLayoutScope.imageQualityOf(context);
+                final image = item.backdropImageTag == null
+                    ? MediaImageRequest.primary(widget.server, item,
+                        role: MediaImageRole.featuredHero, quality: quality)
+                    : MediaImageRequest.backdrop(widget.server, item,
+                        role: MediaImageRole.featuredHero, quality: quality);
+                return IgnorePointer(
+                  child: Opacity(
+                    opacity: isDark ? .18 : .10,
+                    child: CovePosterImage(
+                      imageUrl: image.uri.toString(),
+                      httpHeaders: image.headers,
+                      cacheKey: image.cacheKey,
+                      cacheManager: CoveImageCacheManager.instance,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                );
+              },
+            ),
           if (ambientColor != null)
             Positioned(
               top: 0,

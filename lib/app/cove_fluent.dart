@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/storage/app_font_store.dart';
 import 'platform_interactions.dart';
 import '../player/subtitle_playback_policy.dart';
 import 'windows_window_controls.dart';
@@ -135,7 +136,9 @@ abstract final class CoveWindowsFluentTokens {
       ? Colors.white.withValues(alpha: 0.08)
       : Colors.black.withValues(alpha: 0.08);
 
-  static fluent.Typography typography(Brightness brightness) {
+  static fluent.Typography typography(Brightness brightness, {
+    String fontFamily = coveWindowsFontFamily,
+  }) {
     final base = fluent.Typography.fromBrightness(brightness: brightness);
     TextStyle? style(
       TextStyle? source,
@@ -143,7 +146,7 @@ abstract final class CoveWindowsFluentTokens {
       double lineHeight,
       FontWeight weight,
     ) => source?.copyWith(
-      fontFamily: coveWindowsFontFamily,
+      fontFamily: fontFamily,
       fontSize: fontSize,
       height: lineHeight / fontSize,
       fontWeight: weight,
@@ -246,6 +249,9 @@ class CoveWindowsFluentTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final materialTheme = Theme.of(context);
     final brightness = materialTheme.brightness;
+    final fontFamily = materialTheme.textTheme.bodyMedium?.fontFamily == AppFontRuntime.family
+        ? AppFontRuntime.family
+        : coveWindowsFontFamily;
     final pageBackground = CoveWindowsFluentTokens.pageBackground(brightness);
     final micaBackground = CoveWindowsFluentTokens.micaBackground(brightness);
     final paneBackground = CoveWindowsFluentTokens.paneBackground(brightness);
@@ -265,20 +271,22 @@ class CoveWindowsFluentTheme extends StatelessWidget {
         outlineVariant: border,
       ),
       textTheme: materialTheme.textTheme.apply(
-        fontFamily: coveWindowsFontFamily,
+        fontFamily: fontFamily,
       ),
       primaryTextTheme: materialTheme.primaryTextTheme.apply(
-        fontFamily: coveWindowsFontFamily,
+        fontFamily: fontFamily,
       ),
     );
-    final fluentTypography = CoveWindowsFluentTokens.typography(brightness);
+    final fluentTypography = CoveWindowsFluentTokens.typography(
+      brightness, fontFamily: fontFamily,
+    );
     return Theme(
       data: windowsMaterialTheme,
       child: fluent.FluentTheme(
         data: fluent.FluentThemeData(
           brightness: brightness,
           accentColor: fluent.Colors.blue,
-          fontFamily: coveWindowsFontFamily,
+          fontFamily: fontFamily,
           typography: fluentTypography,
           visualDensity: fluent.VisualDensity.standard,
           scaffoldBackgroundColor: pageBackground,

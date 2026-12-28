@@ -145,6 +145,7 @@ class ForwardWidgets extends ChangeNotifier {
   Future<void>? _opening;
   Future<void> get ready => _opening ??= _open();
   final failedBuiltins = <String>{};
+  String? runtimeError;
   final _builtinState = <String, WidgetJson>{};
   Future<void> setAggregation(bool enabled) => _serial(() async {
     final file = File('${_file.parent.path}/forward_aggregation');
@@ -225,7 +226,11 @@ class ForwardWidgets extends ChangeNotifier {
         'globals': _builtinState[id]?['globals'] ?? {},
       };
       failedBuiltins.remove(name);
-    } catch (_) {
+      if (failedBuiltins.isEmpty) runtimeError = null;
+    } catch (error) {
+      if (error is FormatException && error.message.contains('WebView2')) {
+        runtimeError = error.message;
+      }
       failedBuiltins.add(name);
     }
   }

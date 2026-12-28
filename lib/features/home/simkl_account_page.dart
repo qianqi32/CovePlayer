@@ -1,4 +1,5 @@
 import '../../app/cove_localizations.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -7,6 +8,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../../app/cove_cupertino_design.dart';
@@ -29,6 +32,20 @@ class SimklAccountPage extends StatefulWidget {
 class _SimklAccountPageState extends State<SimklAccountPage> {
   bool _busy = false;
   String? _error;
+  (String, Uri)? _device;
+  bool _cancelled = false;
+
+  Future<void> _connectDevice() => _perform(() async {
+    _cancelled = false;
+    try {
+      await widget.simkl.authorizeDevice(
+        onCode: (code, uri) => setState(() => _device = (code, uri)),
+        cancelled: () => !mounted || _cancelled,
+      );
+    } finally {
+      _device = null;
+    }
+  });
 
   bool get _canAuthorize =>
       !kIsWeb &&
@@ -173,6 +190,51 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
     );
   }
 
+  List<Widget> _deviceTiles() {
+    final account = <Widget>[];
+    if (_device case (final code, final uri)) {
+      account.addAll([
+        CoveSettingsTile(
+          icon: Icons.copy,
+          title: '复制设备码 · $code',
+          description: uri.toString(),
+          onTap: () async {
+            await Clipboard.setData(ClipboardData(text: code));
+            if (mounted) showCoveFeedback(context, '已复制设备码');
+          },
+        ),
+        CoveSettingsTile(
+          icon: Icons.open_in_browser,
+          title: '打开 Simkl 激活页',
+          onTap: () async {
+            if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+                mounted) {
+              setState(() => _error = '无法打开激活页，请在浏览器中手动访问');
+            }
+          },
+        ),
+        CoveSettingsTile(
+          icon: Icons.cancel_outlined,
+          title: '取消设备授权',
+          onTap: () => setState(() {
+            _cancelled = true;
+            _device = null;
+          }),
+        ),
+      ]);
+    } else {
+      account.add(
+        CoveSettingsTile(
+          icon: Icons.devices,
+          title: '设备码授权登录',
+          enabled: !_busy,
+          onTap: _connectDevice,
+        ),
+      );
+    }
+    return account;
+  }
+
   List<Widget> _sections(bool cupertino) {
     Widget section(String title, List<Widget> children) => cupertino
         ? CoveCupertinoFormSection(title: title, children: children)
@@ -194,22 +256,29 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
         CoveSettingsTile(
           icon: cupertino ? CupertinoIcons.link : Icons.login_outlined,
           title: _busy ? '等待 Simkl 授权' : '连接到 Simkl',
-          description: _canAuthorize
-              ? '在浏览器中授权读取和写入播放记录'
-              : '此设备暂不支持 Simkl 授权',
+          description: _canAuthorize ? '在浏览器中授权读取和写入播放记录' : '此设备暂不支持 Simkl 授权',
           enabled: !_busy && _canAuthorize,
           onTap: _connect,
         ),
       );
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+        account.addAll(_deviceTiles());
+      }
     } else {
       account.add(
-        cupertino ? CoveCupertinoFormAction('断开 Simkl 连接', destructive: true, onPressed: _busy ? null : _disconnect) : CoveSettingsTile(
-          icon: Icons.logout_outlined,
-          title: 'Simkl 授权',
-          description: '已授权，点按断开连接',
-          enabled: !_busy,
-          onTap: _disconnect,
-        ),
+        cupertino
+            ? CoveCupertinoFormAction(
+                '断开 Simkl 连接',
+                destructive: true,
+                onPressed: _busy ? null : _disconnect,
+              )
+            : CoveSettingsTile(
+                icon: Icons.logout_outlined,
+                title: 'Simkl 授权',
+                description: '已授权，点按断开连接',
+                enabled: !_busy,
+                onTap: _disconnect,
+              ),
       );
     }
     return [
@@ -232,7 +301,8 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
             CoveSettingsTile(
               icon: statusIcon,
               title: context.l10n.text('等待同步'),
-              description: '${widget.simkl.pendingCount} · ${context.l10n.text('重试')}',
+              description:
+                  '${widget.simkl.pendingCount} · ${context.l10n.text('重试')}',
               onTap: () => _perform(widget.simkl.retryPending),
             ),
           if (widget.simkl.syncError != null)

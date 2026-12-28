@@ -2,6 +2,7 @@ part of 'home_page.dart';
 
 class _SettingsTab extends StatefulWidget {
   const _SettingsTab({
+    super.key,
     required this.preferences,
     required this.sessionController,
   });
@@ -572,6 +573,18 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   void _openSearchResult(BuildContext context, _SettingsSearchEntry setting) {
+    if (isWindowsDesktop) {
+      switch (setting.id) {
+        case 'ai-subtitle':
+          return _openAiSubtitleSettings(context);
+        case 'tmdb':
+          return _openTmdbSettings(context);
+        case 'custom-buttons':
+          return _openCustomButtons(context);
+        case 'cache-center':
+          return _openCupertinoCacheSettings(context);
+      }
+    }
     final wideMaterial =
         preferences.visualStyle != AppVisualStyle.cupertino &&
         MediaQuery.sizeOf(context).width >= _wideSettingsBreakpoint;

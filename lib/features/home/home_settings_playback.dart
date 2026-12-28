@@ -93,12 +93,27 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         preferences.playerUiPreferences.copyWith(speedCarryMode: value),
       ),
     ),
-    CoveSettingsTile(
-      icon: Icons.video_settings_outlined,
-      title: '优先视频质量',
-      value: _qualityLabels[preferences.preferredVideoQuality.index],
-      onTap: () => _chooseQuality(context, preferences),
-    ),
+    if (isWindowsDesktop)
+      CoveSettingsChoiceTile<PreferredVideoQuality>(
+        icon: Icons.video_settings_outlined,
+        title: '优先视频质量',
+        value: preferences.preferredVideoQuality,
+        choices: [
+          for (final quality in PreferredVideoQuality.values)
+            CoveSettingsChoice(
+              value: quality,
+              label: _qualityLabels[quality.index],
+            ),
+        ],
+        onSelected: preferences.setPreferredVideoQuality,
+      )
+    else
+      CoveSettingsTile(
+        icon: Icons.video_settings_outlined,
+        title: '优先视频质量',
+        value: _qualityLabels[preferences.preferredVideoQuality.index],
+        onTap: () => _chooseQuality(context, preferences),
+      ),
     CoveSettingsChoiceTile<LivePlaybackPreference>(
       icon: Icons.live_tv_outlined,
       title: context.l10n.text('直播播放策略'),

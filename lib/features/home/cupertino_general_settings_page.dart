@@ -91,7 +91,6 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
   static const _appearance = MethodChannel(
     CovePlatformChannels.generalAppearance,
   );
-  static bool _fontPickerBusy = false;
   static const _icons = {
     'default': '经典',
     'mint': '薄荷',
@@ -208,73 +207,6 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
     }
   }
 
-  Future<void> _pickFont(BuildContext context) async {
-    if (_fontPickerBusy) return;
-    _fontPickerBusy = true;
-    final previousPath = preferences.cupertinoFontPath;
-    final previousFamily = AppFontRuntime.family;
-    var activated = false;
-    try {
-      final source = await openFile(
-        acceptedTypeGroups: [
-          const XTypeGroup(label: '字体', extensions: ['ttf', 'otf', 'ttc']),
-        ],
-      );
-      if (source == null) return;
-      final path = await AppFontStore.import(source);
-      activated = true;
-      await preferences.setCupertinoFont(path, source.name);
-    } on Object catch (error) {
-      if (activated) AppFontRuntime.restore(previousPath, previousFamily);
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          '字体导入失败：$error',
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    } finally {
-      _fontPickerBusy = false;
-    }
-  }
-
-  Future<void> _selectFont(BuildContext context) async {
-    if (preferences.cupertinoFontPath.isEmpty) {
-      await _pickFont(context);
-      return;
-    }
-    final choice = await showCoveChoiceDialog<String>(
-      context,
-      title: context.l10n.text('自定义字体'),
-      value: 'current',
-      choices: [
-        CoveChoiceOption(
-          value: 'current',
-          label: preferences.cupertinoFontName,
-        ),
-        CoveChoiceOption(value: 'system', label: context.l10n.text('恢复默认')),
-        CoveChoiceOption(value: 'import', label: context.l10n.text('选择字体文件')),
-      ],
-    );
-    if (!context.mounted) return;
-    if (choice == 'import') {
-      await _pickFont(context);
-    } else if (choice == 'system') {
-      try {
-        await preferences.setCupertinoFont('', '');
-        AppFontRuntime.restore('', 'Cove Custom App');
-      } on Object catch (error) {
-        if (context.mounted) {
-          showCoveFeedback(
-            context,
-            '字体设置失败：$error',
-            severity: CoveFeedbackSeverity.error,
-          );
-        }
-      }
-    }
-  }
-
   Widget _choice<T>(
     BuildContext context, {
     required String title,
@@ -377,45 +309,7 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
               ),
               onTap: () => _pickIcon(context),
             ),
-            CoveSettingsTile(
-              icon: Icons.tune_outlined,
-              title: context.l10n.text('自定义字体'),
-              value: preferences.cupertinoFontName.isEmpty
-                  ? context.l10n.text('系统默认')
-                  : preferences.cupertinoFontName,
-              onTap: () => _selectFont(context),
-            ),
-            CoveSettingsTile(
-              icon: CupertinoIcons.photo,
-              title: '背景',
-              value: const [
-                '默认颜色',
-                '背景图',
-                '动态颜色',
-              ][preferences.appBackgroundMode.index],
-              onTap: () async {
-                final mode = await showCoveChoiceDialog<AppBackgroundMode>(
-                  context,
-                  title: '背景',
-                  value: preferences.appBackgroundMode,
-                  choices: [
-                    CoveChoiceOption(
-                      value: AppBackgroundMode.defaultColor,
-                      label: '默认颜色 · 纯净中性底色',
-                    ),
-                    CoveChoiceOption(
-                      value: AppBackgroundMode.backdropImage,
-                      label: '背景图 · 柔化影片背景',
-                    ),
-                    CoveChoiceOption(
-                      value: AppBackgroundMode.dynamicColor,
-                      label: '动态颜色 · 顶部随海报取色',
-                    ),
-                  ],
-                );
-                if (mode != null) await preferences.setAppBackgroundMode(mode);
-              },
-            ),
+            ...appAppearanceTiles(context, preferences),
           ],
         ),
         CoveSettingsSection(
@@ -452,4 +346,115 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
       ].map(cupertinoSettingsSectionDensity).toList(),
     ),
   );
+}
+
+bool _fontPickerBusy = false;
+List<Widget> appAppearanceTiles(
+  BuildContext context,
+  AppPreferences preferences,
+) {
+  Future<void> pickFont(BuildContext context) async {
+    if (_fontPickerBusy) return;
+    _fontPickerBusy = true;
+    final previousPath = preferences.cupertinoFontPath;
+    final previousFamily = AppFontRuntime.family;
+    var activated = false;
+    try {
+      final source = await openFile(
+        acceptedTypeGroups: [
+          const XTypeGroup(label: '字体', extensions: ['ttf', 'otf', 'ttc']),
+        ],
+      );
+      if (source == null) return;
+      final path = await AppFontStore.import(source);
+      activated = true;
+      await preferences.setCupertinoFont(path, source.name);
+    } on Object catch (error) {
+      if (activated) AppFontRuntime.restore(previousPath, previousFamily);
+      if (context.mounted) {
+        showCoveFeedback(
+          context,
+          '字体导入失败：$error',
+          severity: CoveFeedbackSeverity.error,
+        );
+      }
+    } finally {
+      _fontPickerBusy = false;
+    }
+  }
+
+  Future<void> selectFont(BuildContext context) async {
+    if (preferences.cupertinoFontPath.isEmpty) {
+      await pickFont(context);
+      return;
+    }
+    final choice = await showCoveChoiceDialog<String>(
+      context,
+      title: context.l10n.text('自定义字体'),
+      value: 'current',
+      choices: [
+        CoveChoiceOption(
+          value: 'current',
+          label: preferences.cupertinoFontName,
+        ),
+        CoveChoiceOption(value: 'system', label: context.l10n.text('恢复默认')),
+        CoveChoiceOption(value: 'import', label: context.l10n.text('选择字体文件')),
+      ],
+    );
+    if (!context.mounted) return;
+    if (choice == 'import') {
+      await pickFont(context);
+    } else if (choice == 'system') {
+      try {
+        await preferences.setCupertinoFont('', '');
+        AppFontRuntime.restore('', 'Cove Custom App');
+      } on Object catch (error) {
+        if (context.mounted) {
+          showCoveFeedback(
+            context,
+            '字体设置失败：$error',
+            severity: CoveFeedbackSeverity.error,
+          );
+        }
+      }
+    }
+  }
+
+  return [
+    CoveSettingsTile(
+      icon: Icons.tune_outlined,
+      title: context.l10n.text('自定义字体'),
+      value: preferences.cupertinoFontName.isEmpty
+          ? context.l10n.text('系统默认')
+          : preferences.cupertinoFontName,
+      onTap: () => selectFont(context),
+    ),
+    CoveSettingsTile(
+      icon: CupertinoIcons.photo,
+      title: '背景',
+      value: const ['默认颜色', '背景图', '动态颜色'][preferences.appBackgroundMode.index],
+      onTap: () async {
+        final mode = await showCoveChoiceDialog<AppBackgroundMode>(
+          context,
+          title: '背景',
+          value: preferences.appBackgroundMode,
+          choices: [
+            CoveChoiceOption(
+              value: AppBackgroundMode.defaultColor,
+              label: '默认颜色 · 纯净中性底色',
+            ),
+            CoveChoiceOption(
+              value: AppBackgroundMode.backdropImage,
+              label: '背景图 · 柔化影片背景',
+            ),
+            CoveChoiceOption(
+              value: AppBackgroundMode.dynamicColor,
+              label: '动态颜色 · 顶部随海报取色',
+            ),
+          ],
+        );
+        if (mode != null) await preferences.setAppBackgroundMode(mode);
+      },
+    ),
+  ];
 }

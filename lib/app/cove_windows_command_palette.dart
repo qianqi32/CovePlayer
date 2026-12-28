@@ -15,6 +15,7 @@ class CoveWindowsCommandAction {
     required this.onSelected,
     this.subtitle,
     this.shortcut,
+    this.keywords = const [],
   });
 
   final String id;
@@ -22,6 +23,7 @@ class CoveWindowsCommandAction {
   final String? subtitle;
   final IconData icon;
   final String? shortcut;
+  final List<String> keywords;
   final VoidCallback onSelected;
 }
 
@@ -88,7 +90,8 @@ class _CoveWindowsCommandPaletteDialogState
       for (final command in widget.commands)
         if (lower.isEmpty ||
             command.label.toLowerCase().contains(lower) ||
-            (command.subtitle?.toLowerCase().contains(lower) ?? false))
+            (command.subtitle?.toLowerCase().contains(lower) ?? false) ||
+            command.keywords.any((word) => word.toLowerCase().contains(lower)))
           command,
     ];
     return entries;

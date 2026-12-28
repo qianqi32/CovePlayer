@@ -128,6 +128,7 @@ part 'home_settings_support.dart';
 part 'home_settings_search.dart';
 
 part 'home_settings_windows_workspace.dart';
+part 'home_settings_windows_player.dart';
 part 'home_media_libraries.dart';
 part 'home_source_cards.dart';
 
@@ -174,6 +175,7 @@ class _HomePageState extends State<HomePage> {
   var _lastServerHomeAutoOpenScheduled = false;
   var _lastServerHomeAutoOpenInFlight = false;
   var _startupPreferenceObserved = false;
+  final _windowsSettingsKey = GlobalKey<_SettingsTabState>();
   final _windowsContentNavigatorKey = GlobalKey<NavigatorState>();
   Server? _libraryServer;
   List<MediaItem> _windowsLibraries = const [];
@@ -1431,6 +1433,15 @@ class _HomePageState extends State<HomePage> {
                 : context.l10n.text('搜索全部服务器')
           : '搜索服务器与本地媒体库',
       commandActions: [
+        for (final entry in _matchingSettings(context, ''))
+          CoveWindowsCommandAction(
+            id: 'setting-${entry.id}',
+            label: context.l10n.text(entry.title),
+            subtitle: _windowsSettingsSearchPath(context.l10n, entry.destination),
+            keywords: entry.keywords,
+            icon: _settingsDestinationIcon(entry.destination),
+            onSelected: () => _openWindowsSetting(destinations.length - 1, entry),
+          ),
         for (final source in mediaSources)
           CoveWindowsCommandAction(
             id: 'media-${source.id}',
@@ -1601,6 +1612,7 @@ class _HomePageState extends State<HomePage> {
                   preferences: widget.preferences,
                 ),
                 _SettingsTab(
+                  key: _windowsSettingsKey,
                   preferences: widget.preferences,
                   sessionController: widget.sessionController,
                 ),

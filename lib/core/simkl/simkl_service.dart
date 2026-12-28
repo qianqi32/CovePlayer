@@ -122,15 +122,92 @@ class SimklService extends ChangeNotifier {
         'redirect_uri': redirectUri,
         'code_verifier': codeVerifier,
       });
-      await _pending.clear();
-      await _saveToken(response);
-      await coveSecureStorage.write(key: _syncKey, value: 'false');
-      _playbackSyncEnabled = false;
-      _playbackSyncRevision += 1;
-      _clearPlaybackCache();
-      syncError = null;
-      _notify();
+      await _connectAccount(response);
     });
+  }
+
+  Future<void> authorizeDevice({
+    required void Function(String, Uri) onCode,
+    required bool Function() cancelled,
+  }) async {
+    await load();
+    if (!config.hasSimklClientId) {
+      throw const SimklException('当前构建未配置 Simkl 应用 ID');
+    }
+    final response = await _postForm('/oauth2/device', {
+      'client_id': config.simklClientId,
+      'scope': 'media:read media:write',
+    });
+    final data = jsonDecode(response.body);
+    if (data is! Map ||
+        data['device_code'] is! String ||
+        data['user_code'] is! String ||
+        data['verification_uri'] is! String ||
+        data['expires_in'] is! int) {
+      throw const SimklException('Simkl 返回的设备授权信息不完整');
+    }
+    final uri = Uri.tryParse(data['verification_uri'] as String);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty ||
+        !(uri.host == 'simkl.com' || uri.host.endsWith('.simkl.com'))) {
+      throw const SimklException('Simkl 设备授权地址无效');
+    }
+    if (cancelled()) return;
+    onCode(data['user_code'] as String, uri);
+    final expires = DateTime.now().add(
+      Duration(seconds: data['expires_in'] as int),
+    );
+    var interval = data['interval'] as int? ?? 5;
+    while (!cancelled()) {
+      await Future<void>.delayed(
+        Duration(seconds: interval < 1 ? 5 : interval),
+      );
+      if (cancelled()) return;
+      if (!DateTime.now().isBefore(expires)) {
+        throw const SimklException('设备码已过期，请重新授权');
+      }
+      final token = await _request(
+        () => _client.post(
+          Uri.https('api.simkl.com', '/oauth2/token'),
+          headers: {'User-Agent': 'CovePlayer/$_appVersion'},
+          body: {
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+            'client_id': config.simklClientId,
+            'device_code': data['device_code'] as String,
+          },
+        ),
+      );
+      if (cancelled()) return;
+      if (token.statusCode == 200) {
+        await _serialize(() async {
+          if (!cancelled()) await _connectAccount(token);
+        });
+        return;
+      }
+      final error = jsonDecode(token.body);
+      switch (error is Map ? error['error'] : null) {
+        case 'authorization_pending':
+          continue;
+        case 'slow_down':
+          interval += 5;
+        case 'expired_token':
+          throw const SimklException('设备码已过期，请重新授权');
+        default:
+          throw const SimklException('Simkl 设备授权未完成，请重试');
+      }
+    }
+  }
+
+  Future<void> _connectAccount(http.Response response) async {
+    await _pending.clear();
+    await _saveToken(response);
+    await coveSecureStorage.write(key: _syncKey, value: 'false');
+    _playbackSyncEnabled = false;
+    _playbackSyncRevision += 1;
+    _clearPlaybackCache();
+    syncError = null;
+    _notify();
   }
 
   Future<void> setPlaybackSyncEnabled(bool enabled) async {

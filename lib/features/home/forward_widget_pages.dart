@@ -322,7 +322,7 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
                   title: Text(
                     snapshot.hasError
                         ? '读取组件库失败'
-                        : '${store.failedBuiltins.join('、')} 初始化失败',
+                        : store.runtimeError ?? '${store.failedBuiltins.join('、')} 初始化失败',
                   ),
                   subtitle: const Text('轻点重新加载'),
                   trailing: const CupertinoListTileChevron(),

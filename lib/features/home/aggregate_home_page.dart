@@ -593,6 +593,7 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
               preference: CoveMotionScope.preferenceOf(context),
               pageTransition: CoveMotionScope.pageTransitionOf(context),
               builder: (_) => AggregateSearchPage(
+                preferences: fluentWindows ? widget.preferences : null,
                 servers: servers,
                 searchHistoryEnabled:
                     AppDisplayLayoutScope.searchHistoryEnabledOf(context),

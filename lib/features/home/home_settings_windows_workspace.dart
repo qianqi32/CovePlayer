@@ -1,5 +1,15 @@
 part of 'home_page.dart';
 
+extension _WindowsSettingCommands on _HomePageState {
+  void _openWindowsSetting(int tab, _SettingsSearchEntry entry) {
+    _selectTab(tab);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final settings = _windowsSettingsKey.currentState;
+      if (settings != null) settings._openSearchResult(settings.context, entry);
+    });
+  }
+}
+
 class _WindowsWorkspaceCategory {
   const _WindowsWorkspaceCategory({
     required this.id,
@@ -292,7 +302,13 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
       _wrapWindowsHighlightTarget(
         context,
         _SettingsDestination.appearance,
-        _buildWideDestinationContent(context, _SettingsDestination.appearance),
+        Column(children: [
+          CoveSettingsSection(
+            title: '字体与页面背景',
+            children: appAppearanceTiles(context, preferences),
+          ),
+          _buildWideDestinationContent(context, _SettingsDestination.appearance),
+        ]),
       ),
       const SizedBox(height: 16),
       _wrapWindowsHighlightTarget(

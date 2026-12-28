@@ -52,6 +52,7 @@ class PlayerUiPreferences {
     this.rollingDurationDigits = true,
     this.interfaceScale = 100,
     this.danmakuSkipMinutes = 0,
+    this.volumeGainDb = 0,
     this.danmakuOrder = 'local,server,api',
     this.discLaunchTransition = true,
     this.resourceBadges = true,
@@ -137,6 +138,7 @@ class PlayerUiPreferences {
     return danmakuOrder.split(',');
   }
 
+  final int volumeGainDb;
   final String danmakuOrder;
   static const danmakuOrderOptions = [
     'local,server,api',
@@ -215,6 +217,7 @@ class PlayerUiPreferences {
     bool? rollingDurationDigits,
     int? interfaceScale,
     int? danmakuSkipMinutes,
+    int? volumeGainDb,
     String? danmakuOrder,
     bool? discLaunchTransition,
     bool? resourceBadges,
@@ -301,6 +304,7 @@ class PlayerUiPreferences {
     rollingDurationDigits: rollingDurationDigits ?? this.rollingDurationDigits,
     interfaceScale: interfaceScale ?? this.interfaceScale,
     danmakuSkipMinutes: danmakuSkipMinutes ?? this.danmakuSkipMinutes,
+    volumeGainDb: volumeGainDb ?? this.volumeGainDb,
     danmakuOrder: danmakuOrder ?? this.danmakuOrder,
     discLaunchTransition: discLaunchTransition ?? this.discLaunchTransition,
     resourceBadges: resourceBadges ?? this.resourceBadges,
@@ -375,6 +379,7 @@ class PlayerUiPreferences {
     'rollingDurationDigits': rollingDurationDigits,
     'interfaceScale': interfaceScale,
     'danmakuSkipMinutes': danmakuSkipMinutes,
+    'volumeGainDb': volumeGainDb,
     'danmakuOrder': danmakuOrder,
     'discLaunchTransition': discLaunchTransition,
     'resourceBadges': resourceBadges,
@@ -553,6 +558,9 @@ class PlayerUiPreferences {
               danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
           ? value['danmakuSkipMinutes'] as int
           : 0,
+      volumeGainDb: value['volumeGainDb'] is int
+          ? (value['volumeGainDb'] as int).clamp(0, 12)
+          : 0,
       danmakuOrder: danmakuOrderOptions.contains(value['danmakuOrder'])
           ? value['danmakuOrder'] as String
           : 'local,server,api',
@@ -675,6 +683,7 @@ class PlayerUiPreferences {
           rollingDurationDigits == other.rollingDurationDigits &&
           interfaceScale == other.interfaceScale &&
           danmakuSkipMinutes == other.danmakuSkipMinutes &&
+          volumeGainDb == other.volumeGainDb &&
           danmakuOrder == other.danmakuOrder &&
           discLaunchTransition == other.discLaunchTransition &&
           resourceBadges == other.resourceBadges &&
@@ -739,6 +748,7 @@ class PlayerUiPreferences {
     rollingDurationDigits,
     interfaceScale,
     danmakuSkipMinutes,
+    volumeGainDb,
     danmakuOrder,
     discLaunchTransition,
     resourceBadges,

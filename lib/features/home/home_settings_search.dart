@@ -181,6 +181,87 @@ class _SettingsSearchEntry {
   }
 }
 
+const _windowsSearchEntries = <_SettingsSearchEntry>[
+  _SettingsSearchEntry(
+    id: 'custom-font',
+    destination: _SettingsDestination.appearance,
+    title: '自定义字体',
+    keywords: ['应用字体 TTF OTF TTC'],
+  ),
+  _SettingsSearchEntry(
+    id: 'page-background',
+    destination: _SettingsDestination.appearance,
+    title: '页面背景',
+    keywords: ['默认颜色 背景图 动态颜色'],
+  ),
+  _SettingsSearchEntry(
+    id: 'remember-quality',
+    destination: _SettingsDestination.player,
+    title: '记住视频画质',
+    keywords: ['记住画质'],
+  ),
+  _SettingsSearchEntry(
+    id: 'engine-fallback',
+    destination: _SettingsDestination.player,
+    title: '自动切换内核',
+    keywords: ['兜底内核 MPV MDK'],
+  ),
+  _SettingsSearchEntry(
+    id: 'episode-panel',
+    destination: _SettingsDestination.player,
+    title: '选集展示方式',
+    keywords: ['选集面板位置 底部 右侧'],
+  ),
+  _SettingsSearchEntry(
+    id: 'custom-buttons',
+    destination: _SettingsDestination.player,
+    title: '自定义按钮',
+    keywords: ['按钮布局 播放控制'],
+  ),
+  _SettingsSearchEntry(
+    id: 'volume-gain',
+    destination: _SettingsDestination.player,
+    title: '音量增强',
+    keywords: ['MPV 增益 dB'],
+  ),
+  _SettingsSearchEntry(
+    id: 'mpv-reconnect',
+    destination: _SettingsDestination.mpv,
+    title: '弱网断流自动重连',
+    keywords: ['MPV 弱网重连'],
+  ),
+  _SettingsSearchEntry(
+    id: 'mpv-dolby',
+    destination: _SettingsDestination.mpv,
+    title: '杜比视界修正',
+    keywords: ['MPV Dolby Vision'],
+  ),
+  _SettingsSearchEntry(
+    id: 'cache-center',
+    destination: _SettingsDestination.library,
+    title: '分类缓存管理',
+    keywords: ['缓存中心 分类清理'],
+  ),
+  _SettingsSearchEntry(
+    id: 'danmaku-filter',
+    destination: _SettingsDestination.danmaku,
+    title: '弹幕屏蔽词',
+    keywords: ['屏蔽关键词 多行'],
+  ),
+  _SettingsSearchEntry(
+    id: 'danmaku-order',
+    destination: _SettingsDestination.danmaku,
+    title: '弹幕来源顺序',
+    keywords: ['来源排序 本地 服务器 API'],
+  ),
+  _SettingsSearchEntry(
+    id: 'mdk-seek',
+    destination: _SettingsDestination.player,
+    title: 'MDK 定位方式',
+    keywords: ['MDK 参数'],
+  ),
+];
+
 const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'retention',
@@ -207,15 +288,13 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'tmdb',
     destination: _SettingsDestination.sync,
     title: 'TMDB',
-    keywords: ['tmdb', '元数据', '密钥'],
-    supportedOnWindows: false,
+    keywords: ['tmdb', '元数据', '密钥', 'API 地址', '图片地址', '重置为默认'],
   ),
   _SettingsSearchEntry(
     id: 'ai-subtitle',
     destination: _SettingsDestination.sync,
     title: 'AI 翻译',
-    keywords: ['AI 字幕翻译', 'ai字幕', '字幕翻译'],
-    supportedOnWindows: false,
+    keywords: ['AI 字幕翻译', 'ai字幕', '字幕翻译', '多服务', '独立密钥'],
   ),
   _SettingsSearchEntry(
     id: 'intro',
