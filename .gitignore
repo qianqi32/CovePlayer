@@ -90,3 +90,4 @@ app.*.map.json
 !/docs/ARCHITECTURE.md
 !/docs/DEVELOPMENT.md
 !/docs/THIRD_PARTY_NOTICES.md
+!/docs/VERSIONING.md
