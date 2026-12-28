@@ -13,6 +13,7 @@ class CoveAppConfig {
     this.traktClientSecret = '',
     this.ducklogClientId = '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
     this.simklClientId = '',
+    this.wetrakrClientId = '',
     this.sentryDsn = '',
   });
 
@@ -24,6 +25,7 @@ class CoveAppConfig {
   final String traktClientSecret;
   final String ducklogClientId;
   final String simklClientId;
+  final String wetrakrClientId;
   final String sentryDsn;
 
   bool get hasDandanPlayCredentials =>
@@ -48,6 +50,7 @@ class CoveAppConfig {
       defaultValue: '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
     ),
     simklClientId: String.fromEnvironment('COVE_SIMKL_CLIENT_ID'),
+    wetrakrClientId: String.fromEnvironment('COVE_WETRAKR_CLIENT_ID'),
     sentryDsn: String.fromEnvironment('COVE_SENTRY_DSN'),
   );
 
@@ -61,6 +64,7 @@ class CoveAppConfig {
     final trakt = value['trakt'];
     final ducklog = value['ducklog'];
     final simkl = value['simkl'];
+    final wetrakr = value['wetrakr'];
     String read(Object? source, String key) =>
         source is Map && source[key] is String
         ? (source[key] as String).trim()
@@ -79,6 +83,7 @@ class CoveAppConfig {
           ? '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be'
           : read(ducklog, 'clientId'),
       simklClientId: read(simkl, 'clientId'),
+      wetrakrClientId: read(wetrakr, 'clientId'),
       sentryDsn: read(sentry, 'dsn'),
     );
   }

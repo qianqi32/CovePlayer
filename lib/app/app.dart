@@ -1,3 +1,5 @@
+import '../core/update/apk_update_downloader.dart';
+import '../core/update/update_sheet.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 
@@ -9,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/cache/cove_image_cache_manager.dart';
 import '../core/cache/media_snapshot_store.dart';
@@ -21,7 +22,6 @@ import '../core/storage/webdav_auto_sync_coordinator.dart';
 import '../core/network/cove_http_client.dart';
 import '../core/update/release_update_checker.dart';
 import 'app_version.dart';
-import 'cove_feedback.dart';
 import '../features/library/android_media_open_coordinator.dart';
 import '../features/library/windows_media_open_coordinator.dart';
 import '../features/player/offline_download.dart';
@@ -223,6 +223,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
 
   void _retryActivitySync() {
     if (_preferences.simkl.pendingCount > 0) unawaited(_preferences.simkl.retryPending());
+    if (_preferences.wetrakr.pendingCount > 0) unawaited(_preferences.wetrakr.retryPending());
     for (final service in [_preferences.trakt, _preferences.ducklog]) {
       if (service.pendingCount > 0) unawaited(service.retryPending());
     }
@@ -331,6 +332,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   Future<void> _restorePreferencesAndCheckForUpdates() async {
     final sessionRestore = _sessionController.restore();
     unawaited(_preferences.simkl.retryPending());
+    unawaited(_preferences.wetrakr.retryPending());
     for (final service in [_preferences.trakt, _preferences.ducklog]) {
       unawaited(service.load().then<void>((_) async {
         if (mounted && service.pendingCount > 0) {
@@ -387,36 +389,21 @@ class _CovePlayerAppState extends State<CovePlayerApp>
 
     try {
       if (!_preferences.checkForUpdatesOnStartup || !mounted) return;
-      final includePrereleases = _preferences.includePrereleases;
-      final checker = widget.updateChecker ??
-          GitHubReleaseUpdateChecker(includePrereleases: includePrereleases);
+      final channel = _preferences.updateChannel;
+      final checker = widget.updateChecker ?? await updateCheckerFor(channel);
       final result = await checker.check(
         currentVersion: await CoveAppVersion.loadReleaseVersion(),
       );
       if (!mounted || !result.hasUpdate || result.releasePage == null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final context = _navigatorKey.currentContext;
-        if (!mounted || context == null || !_preferences.checkForUpdatesOnStartup ||
-            _preferences.includePrereleases != includePrereleases) {
-          return;
-        }
-        showCoveFeedback(
-          context,
-          context.l10n.format(
-            result.isPrerelease ? '发现尝鲜版 {version}' : '发现新版本 {version}',
-            {'version': result.latestVersion},
-          ),
-          action: CoveFeedbackAction(
-            label: context.l10n.text('查看发布页'),
-            onPressed: () => unawaited(
-              launchUrl(
-                result.releasePage!,
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-          ),
-        );
-      });
+      await WidgetsBinding.instance.endOfFrame;
+      final context = _navigatorKey.currentState?.overlay?.context;
+      if (context == null || !context.mounted || !_preferences.checkForUpdatesOnStartup ||
+          _preferences.updateChannel != channel ||
+          _preferences.skippedUpdateVersion == result.latestVersion.toString() ||
+          _preferences.updateRemindAfterEpochMs > DateTime.now().millisecondsSinceEpoch) {
+        return;
+      }
+      await showUpdateSheet(context, result, _preferences);
     } on Object {
       // Update checks are optional and must never interfere with app startup.
     }

@@ -201,6 +201,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     load('Trakt', preferences.trakt.accountName);
     load('DuckLog', preferences.ducklog.accountName);
     load('Simkl', preferences.simkl.accountName);
+    load('WeTrakr', preferences.wetrakr.accountName);
   }
 
   Widget _accountRow(
@@ -319,6 +320,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
       preferences.trakt,
       preferences.ducklog,
       preferences.simkl,
+      preferences.wetrakr,
     ]),
     builder: (context, _) => _buildSettings(context),
   );
@@ -344,6 +346,12 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
             _logo('simkl'),
             preferences.simkl.connected,
             () => Navigator.of(context).pushNamed<void>(AppRoutes.simklAccount),
+          ),
+          _accountRow(
+            'WeTrakr',
+            const Icon(CupertinoIcons.tv, size: 30),
+            preferences.wetrakr.connected,
+            () => Navigator.of(context).pushNamed<void>(AppRoutes.wetrakrAccount),
           ),
           for (final service in AnimeService.values)
             _accountRow(

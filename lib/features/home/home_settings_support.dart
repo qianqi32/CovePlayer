@@ -168,7 +168,10 @@ class _CacheSummarySectionState
   late final _categories = <(String, Future<int?> Function(), Future<void> Function())>[
     ('图片缓存', CoveImageCacheManager.instance.cacheSizeBytes, CoveImageCacheManager.instance.emptyCache),
     ('媒体数据缓存', MediaSnapshotStore().cacheSizeBytes, MediaSnapshotStore().clear),
-    for (final cache in PlaybackFileCache.values) (cache.label, cache.usage, cache.clear),
+    for (final cache in PlaybackFileCache.values)
+      if (cache != PlaybackFileCache.apkUpdates ||
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.android))
+        (cache.label, cache.usage, cache.clear),
     ('AI 翻译', TranslationCache.usage, TranslationCache.clear),
     ('MPV 在线缓存', MpvOnlineCache.usage, MpvOnlineCache.clear),
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
@@ -1256,7 +1259,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'trakt-sync',
     destination: _SettingsDestination.sync,
     title: '同步',
-    keywords: ['观影', '追番', 'sync', 'trakt', 'ducklog', 'simkl', 'bangumi', 'anilist', '同步', '已看', '账户', '追剧日历'],
+    keywords: ['观影', '追番', 'sync', 'trakt', 'ducklog', 'simkl', 'WeTrakr', '追剧同步', 'bangumi', 'anilist', '同步', '已看', '账户', '追剧日历'],
   ),
   _SettingsSearchEntry(
     id: 'diagnostics-center',

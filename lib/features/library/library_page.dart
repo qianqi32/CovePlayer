@@ -21,6 +21,7 @@ import '../../app/display_layout.dart';
 import '../../app/router.dart';
 import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/storage/app_preferences.dart';
+import '../player/wetrakr_playback_reporter.dart';
 import '../../core/storage/library_display_preferences_store.dart';
 import '../../ui/typography.dart';
 import '../home/cupertino_home_components.dart';
@@ -594,6 +595,11 @@ class _LibraryPageState extends State<LibraryPage> {
     final played = !item.isPlayed;
     try {
       await _repository.setPlayed(widget.server, item.id, played);
+      final prefs = widget.preferences;
+      final media = weTrakrMedia(item);
+      if (prefs != null && media != null && !prefs.privatePlayback) {
+        unawaited(prefs.wetrakr.history([media], played, incognito: prefs.privatePlayback));
+      }
       if (!mounted) return;
       showCoveFeedback(
         context,

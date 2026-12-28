@@ -8,6 +8,7 @@ enum CoveNetworkService {
   updates,
   trakt,
   simkl,
+  wetrakr,
   iconCatalog,
 }
 

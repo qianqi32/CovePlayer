@@ -2021,6 +2021,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     CoveNetworkService.updates => '更新检查路由',
     CoveNetworkService.trakt => 'Trakt 路由',
     CoveNetworkService.simkl => 'Simkl 路由',
+    CoveNetworkService.wetrakr => 'WeTrakr 路由',
     CoveNetworkService.iconCatalog => '图标目录路由',
   };
 
@@ -2032,6 +2033,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     CoveNetworkService.updates => Icons.system_update_alt_outlined,
     CoveNetworkService.trakt => Icons.sync_alt_outlined,
     CoveNetworkService.simkl => Icons.sync_alt_outlined,
+    CoveNetworkService.wetrakr => Icons.sync_alt_outlined,
     CoveNetworkService.iconCatalog => Icons.image_search_outlined,
   };
 

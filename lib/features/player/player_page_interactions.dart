@@ -596,6 +596,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
       if (_playbackRuns.isCurrent(playbackContext) &&
           seekGeneration == _seekGeneration) {
         _localPlaybackCompleted = false;
+        final item = _currentItem;
+        if (!_privatePlayback && item != null) {
+          _weTrakr?.update(item, _playing, Duration(milliseconds: positionMs), _duration, seek: true);
+        }
         if (_source.offlineOnly) unawaited(_recordLocalProgress(explicitSeek: true));
       }
     } on PlatformException {

@@ -523,6 +523,7 @@ class MainActivity : FlutterFragmentActivity() {
         offlineDownloads = OfflineDownloadManager.shared(applicationContext)
         media3Player.setOfflineCache(offlineDownloads.cache())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        ApkUpdateInstaller(this).register(messenger)
         MethodChannel(messenger, "cove/private_space").setMethodCallHandler { call, result ->
             if (call.method == "authenticate") authenticateSpace(result) else result.notImplemented()
         }

@@ -99,6 +99,14 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
     }
   }
 
+  void _syncWeTrakr(Iterable<MediaItem> items, bool played) {
+    final prefs = widget.preferences;
+    if (prefs.privatePlayback || !prefs.wetrakr.playbackSyncEnabled) return;
+    final records = [for (final item in items)
+      if (weTrakrMedia(item, parent: item.seriesId == _activeItem.id ? _activeItem : null) case final Map media) media];
+    unawaited(prefs.wetrakr.history(records, played, incognito: prefs.privatePlayback));
+  }
+
   Future<void> _setPlayed(bool played) async {
     if (_isUpdatingPlayed) return;
     if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) CoveHaptics.light();
@@ -109,6 +117,7 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
     });
     try {
       await _repository.setPlayed(_server, _activeItem.id, played);
+      _syncWeTrakr([_activeItem], played);
     } on MediaServerException catch (error) {
       if (mounted) {
         _updateState(() => _playedOverride = previous);
@@ -132,6 +141,7 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
   Future<bool> _setCupertinoItemPlayed(MediaItem item, bool played) async {
     try {
       await _repository.setPlayed(_server, item.id, played);
+      _syncWeTrakr([item], played);
       return true;
     } on MediaServerException catch (error) {
       if (mounted) _showError(error.message);
@@ -172,6 +182,7 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
     }
 
     await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
+    _syncWeTrakr(episodes.where((item) => !failedIds.contains(item.id)), played);
     return (
       succeeded: succeeded,
       failed: failedIds.length,

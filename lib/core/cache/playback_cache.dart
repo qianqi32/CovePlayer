@@ -10,6 +10,7 @@ import '../storage/media_database.dart';
 enum PlaybackFileCache {
   thumbnails('视频缩略图', 'cove_video_thumbnails'),
   subtitles('字幕转码', 'cove_subtitles'),
+  apkUpdates('应用更新安装包', 'apk-updates'),
   danmaku('弹幕', 'danmaku/v1');
 
   const PlaybackFileCache(this.label, this.folder);
@@ -23,6 +24,7 @@ enum PlaybackFileCache {
     final dir = Directory('${base.path}/$folder');
     if (!await dir.exists()) return;
     await for (final file in dir.list(followLinks: false)) {
+      if (this == apkUpdates && file.path.endsWith('.part')) continue;
       if (file is File) yield file;
     }
   }

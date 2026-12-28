@@ -129,6 +129,7 @@ import '../../player/native_video_controller.dart';
 import '../../player/native_playback_bridge.dart';
 import 'trakt_playback_reporter.dart';
 import 'simkl_playback_reporter.dart';
+import 'wetrakr_playback_reporter.dart';
 import 'simkl_playback_resume.dart';
 import 'ai_subtitle_translator.dart';
 import 'subtitle_chinese_conversion.dart';
@@ -550,6 +551,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final Map<TraktService, int> _completedHistoryAccounts = {};
   final Map<TraktService, int> _historyAttempts = {};
   late final TraktPlaybackReporter _traktPlaybackReporter;
+  WeTrakrPlaybackReporter? _weTrakr;
   late final SimklPlaybackReporter _simklPlaybackReporter;
   SimklPlaybackSelection? _simklPlayback;
   bool _showControls = true;
@@ -1390,6 +1392,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         resolveShowIds: _resolveTraktShowIds,
         currentServer: () => _activeServer,
       );
+      _weTrakr = WeTrakrPlaybackReporter(widget.preferences.wetrakr, _resolveTraktShowIds, incognito: _privatePlayback);
       _simklPlaybackReporter = SimklPlaybackReporter(widget.preferences.simkl);
       _simklPlayback = widget.simklPlayback;
     }
@@ -3475,6 +3478,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     if (!_privatePlayback) {
+      _weTrakr?.stop(completed: true);
       _simklPlaybackReporter.stop(
         position: _position,
         duration: _duration,
@@ -4907,6 +4911,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     _updateTraktPlayback(pause: true);
     if (!_privatePlayback) {
+      _weTrakr?.stop(position: _position, duration: _duration);
       _simklPlaybackReporter.stop(position: _position, duration: _duration);
     }
     _windowsOsdTimer?.cancel();

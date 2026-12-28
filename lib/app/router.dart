@@ -5,6 +5,7 @@ import '../features/home/home_page.dart';
 import '../features/home/server_home_page.dart';
 import '../features/home/trakt_account_page.dart';
 import '../features/home/simkl_account_page.dart';
+import '../features/home/wetrakr_account_page.dart';
 import '../features/library/library_page.dart';
 import '../features/library/local_media_policy.dart';
 import '../core/domain/media_source.dart';
@@ -40,6 +41,7 @@ abstract final class AppRoutes {
   static const traktAccount = '/trakt-account';
   static const ducklogAccount = '/ducklog-account';
   static const simklAccount = '/simkl-account';
+  static const wetrakrAccount = '/wetrakr-account';
   static const appSettings = '/settings';
   static const serverConfiguration = '/server-configuration';
 
@@ -136,6 +138,7 @@ abstract final class AppRoutes {
         traktAccount => TraktAccountPage(trakt: preferences.trakt),
         ducklogAccount => TraktAccountPage(trakt: preferences.ducklog),
         simklAccount => SimklAccountPage(simkl: preferences.simkl),
+        wetrakrAccount => WeTrakrAccountPage(wetrakr: preferences.wetrakr),
         downloads => OfflineDownloadsPage(
           sessionController: sessionController,
           preferences: preferences,

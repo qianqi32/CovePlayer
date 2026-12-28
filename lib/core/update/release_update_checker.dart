@@ -6,11 +6,8 @@ import 'package:http/http.dart' as http;
 import '../network/cove_user_agent.dart';
 import '../network/cove_http_client.dart';
 
-/// Checks only the canonical public release feed for this application.
-///
-/// It never consumes a download URL or invokes a package installer. The UI can
-/// open [ReleaseUpdateCheck.releasePage], which is constructed locally from a
-/// validated release tag.
+enum UpdateChannel { stable, daily, preview }
+
 abstract interface class ReleaseUpdateChecker {
   Future<ReleaseUpdateCheck> check({required String currentVersion});
 }
@@ -29,6 +26,8 @@ class ReleaseUpdateCheck {
     this.latestVersion,
     this.releasePage,
     this.isPrerelease = false,
+    this.notes = '',
+    this.apk,
   });
 
   const ReleaseUpdateCheck.updateAvailable({
@@ -36,12 +35,16 @@ class ReleaseUpdateCheck {
     required ReleaseVersion latestVersion,
     required Uri releasePage,
     bool isPrerelease = false,
+    String notes = '',
+    ApkAsset? apk,
   }) : this._(
          ReleaseUpdateStatus.updateAvailable,
          currentVersion: currentVersion,
          latestVersion: latestVersion,
          releasePage: releasePage,
          isPrerelease: isPrerelease,
+         notes: notes,
+         apk: apk,
        );
 
   const ReleaseUpdateCheck.upToDate({
@@ -64,21 +67,23 @@ class ReleaseUpdateCheck {
   final ReleaseVersion? latestVersion;
   final Uri? releasePage;
   final bool isPrerelease;
+  final String notes;
+  final ApkAsset? apk;
 
   bool get hasUpdate => status == ReleaseUpdateStatus.updateAvailable;
 }
 
-/// 正式版与尝鲜版均使用三段式标签，发布阶段由 GitHub 的 prerelease 标记区分。
 class ReleaseVersion implements Comparable<ReleaseVersion> {
-  const ReleaseVersion._(this.major, this.minor, this.patch);
+  const ReleaseVersion._(this.major, this.minor, this.patch, this.dev);
 
   static final _pattern = RegExp(
-    r'^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$',
+    r'^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(?:-dev\.(0|[1-9]\d{0,8}))?(?:\+[a-zA-Z0-9.-]+)?$',
   );
 
   final int major;
   final int minor;
   final int patch;
+  final int? dev;
 
   static ReleaseVersion? tryParse(String value) {
     final match = _pattern.firstMatch(value.trim());
@@ -87,6 +92,7 @@ class ReleaseVersion implements Comparable<ReleaseVersion> {
       int.parse(match.group(1)!),
       int.parse(match.group(2)!),
       int.parse(match.group(3)!),
+      int.tryParse(match.group(4) ?? ''),
     );
   }
 
@@ -96,29 +102,38 @@ class ReleaseVersion implements Comparable<ReleaseVersion> {
     if (majorComparison != 0) return majorComparison;
     final minorComparison = minor.compareTo(other.minor);
     if (minorComparison != 0) return minorComparison;
-    return patch.compareTo(other.patch);
+    if (patch != other.patch) return patch.compareTo(other.patch);
+    if (dev == other.dev) return 0;
+    if (dev == null) return 1;
+    return other.dev == null ? -1 : dev!.compareTo(other.dev!);
   }
 
   @override
-  String toString() => '$major.$minor.$patch';
+  String toString() =>
+      dev == null ? '$major.$minor.$patch' : '$major.$minor.$patch-dev.$dev';
 
   @override
   bool operator ==(Object other) =>
       other is ReleaseVersion &&
       major == other.major &&
       minor == other.minor &&
-      patch == other.patch;
+      patch == other.patch &&
+      dev == other.dev;
 
   @override
-  int get hashCode => Object.hash(major, minor, patch);
+  int get hashCode => Object.hash(major, minor, patch, dev);
 }
 
 class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
   GitHubReleaseUpdateChecker({
     this.client,
-    this.includePrereleases = false,
+    bool includePrereleases = false,
+    UpdateChannel? channel,
+    this.supportedAbis = const [],
     this.timeout = const Duration(seconds: 8),
-  });
+  }) : channel =
+           channel ??
+           (includePrereleases ? UpdateChannel.preview : UpdateChannel.stable);
 
   static final latestReleaseEndpoint = Uri.https(
     'api.github.com',
@@ -132,7 +147,9 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
   );
   static const maxResponseBytes = 64 * 1024;
 
-  final bool includePrereleases;
+  final UpdateChannel channel;
+  final List<String> supportedAbis;
+  bool get includePrereleases => channel != UpdateChannel.stable;
 
   final http.Client? client;
   final Duration timeout;
@@ -146,33 +163,50 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
 
     final httpClient =
         client ??
-        CoveNetworkSecurity.createClient(service: CoveNetworkService.updates);
-    final abort = Completer<void>();
-    final timer = Timer(timeout, () {
-      if (!abort.isCompleted) abort.complete();
-    });
+        CoveNetworkSecurity.createClient(
+          service: CoveNetworkService.updates,
+          allowInvalidCertificates: false,
+        );
     try {
-      final request =
-          http.AbortableRequest(
-              'GET',
-              includePrereleases ? _releasesEndpoint : latestReleaseEndpoint,
-              abortTrigger: abort.future,
-            )
-            ..followRedirects = false
-            ..maxRedirects = 0
-            ..headers.addAll(
-              withCovePlayerUserAgent({
-                'Accept': 'application/vnd.github+json',
-                'X-GitHub-Api-Version': '2022-11-28',
-              }),
+      Map? data;
+      if (includePrereleases) {
+        try {
+          final pointers = await _fetch(
+            httpClient,
+            Uri.https(
+              'raw.githubusercontent.com',
+              '/qianqi32/CovePlayer/channels/channels.json',
+            ),
+          );
+          final raw = pointers is Map ? pointers[channel.name] : null;
+          final version = raw is String ? ReleaseVersion.tryParse(raw) : null;
+          if (version != null) {
+            final entry = await _fetch(
+              httpClient,
+              Uri.https(
+                'api.github.com',
+                '/repos/qianqi32/CovePlayer/releases/tags/v$version',
+              ),
             );
-      final response = await httpClient.send(request);
-      if (response.statusCode != 200) {
-        await _discard(response);
-        return const ReleaseUpdateCheck.unavailable();
+            if (entry is Map &&
+                entry['tag_name'] == 'v$version' &&
+                _latestRelease(entry) != null) {
+              data = entry;
+            }
+          }
+        } on Exception {
+          if (channel == UpdateChannel.daily) rethrow;
+        }
+        if (data == null && channel == UpdateChannel.daily) {
+          return const ReleaseUpdateCheck.unavailable();
+        }
       }
-
-      final payload = await _readPayload(response, abort);
+      final payload =
+          data ??
+          await _fetch(
+            httpClient,
+            includePrereleases ? _releasesEndpoint : latestReleaseEndpoint,
+          );
       final latest = _latestRelease(payload);
       if (latest == null) return const ReleaseUpdateCheck.unavailable();
       final release = latest.version;
@@ -186,24 +220,45 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
         currentVersion: current,
         latestVersion: release,
         isPrerelease: latest.isPrerelease,
+        notes: cleanNotes(latest.entry['body']),
+        apk: ApkAsset.select(latest.entry['assets'], supportedAbis),
         releasePage: Uri.https(
           'github.com',
           '/qianqi32/CovePlayer/releases/tag/v$release',
         ),
       );
-    } on TimeoutException {
-      return const ReleaseUpdateCheck.unavailable();
-    } on http.RequestAbortedException {
-      return const ReleaseUpdateCheck.unavailable();
-    } on http.ClientException {
-      return const ReleaseUpdateCheck.unavailable();
-    } on FormatException {
-      return const ReleaseUpdateCheck.unavailable();
-    } on _InvalidReleaseResponse {
+    } on Exception {
       return const ReleaseUpdateCheck.unavailable();
     } finally {
-      timer.cancel();
       if (client == null) httpClient.close();
+    }
+  }
+
+  Future<Object?> _fetch(http.Client httpClient, Uri endpoint) async {
+    final abort = Completer<void>();
+    final timer = Timer(timeout, () {
+      if (!abort.isCompleted) abort.complete();
+    });
+    try {
+      final request =
+          http.AbortableRequest('GET', endpoint, abortTrigger: abort.future)
+            ..followRedirects = false
+            ..maxRedirects = 0
+            ..headers.addAll(
+              withCovePlayerUserAgent({
+                'Accept': 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+              }),
+            );
+      final response = await httpClient.send(request);
+      if (response.statusCode != 200) {
+        await _discard(response);
+        throw const _InvalidReleaseResponse();
+      }
+
+      return await _readPayload(response, abort);
+    } finally {
+      timer.cancel();
     }
   }
 
@@ -211,7 +266,9 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
     http.StreamedResponse response,
     Completer<void> abort,
   ) async {
-    final limit = includePrereleases ? maxResponseBytes * _pageSize : maxResponseBytes;
+    final limit = includePrereleases
+        ? maxResponseBytes * _pageSize
+        : maxResponseBytes;
     if (response.contentLength != null && response.contentLength! > limit) {
       if (!abort.isCompleted) abort.complete();
       throw const _InvalidReleaseResponse();
@@ -227,10 +284,12 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
     return jsonDecode(utf8.decode(bytes));
   }
 
-  ({ReleaseVersion version, bool isPrerelease})? _latestRelease(Object? payload) {
-    if (includePrereleases && payload is! List) return null;
-    final entries = includePrereleases ? payload as List : [payload];
-    ({ReleaseVersion version, bool isPrerelease})? latest;
+  ({ReleaseVersion version, bool isPrerelease, Map entry})? _latestRelease(
+    Object? payload,
+  ) {
+    if (!includePrereleases && payload is List) return null;
+    final entries = payload is List ? payload : [payload];
+    ({ReleaseVersion version, bool isPrerelease, Map entry})? latest;
     for (final entry in entries) {
       if (entry is! Map || entry['draft'] != false) continue;
       final prerelease = entry['prerelease'];
@@ -238,9 +297,17 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
       final tag = entry['tag_name'];
       if (tag is! String || !tag.startsWith('v')) continue;
       final version = ReleaseVersion.tryParse(tag.substring(1));
-      if (version == null || tag != 'v$version') continue;
+      if (version == null ||
+          tag != 'v$version' ||
+          (version.dev != null && !includePrereleases)) {
+        continue;
+      }
       if (latest == null || version.compareTo(latest.version) > 0) {
-        latest = (version: version, isPrerelease: prerelease);
+        latest = (
+          version: version,
+          isPrerelease: prerelease || version.dev != null,
+          entry: entry,
+        );
       }
     }
     return latest;
@@ -248,10 +315,63 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
 
   Future<void> _discard(http.StreamedResponse response) async {
     final subscription = response.stream.listen(null, cancelOnError: true);
-    await subscription.asFuture<void>();
+    await subscription.cancel();
   }
 }
 
 class _InvalidReleaseResponse implements Exception {
   const _InvalidReleaseResponse();
+}
+
+String cleanNotes(Object? body) {
+  if (body is! String) return '';
+  return body
+      .split(RegExp(r'<table|## (?:下载|What.s Changed|New Contributors)'))
+      .first
+      .replaceAll(
+        RegExp(r'!\[[^\]]*\]\([^)]*\)|<[^>]*>|\*\*|^#+\s*', multiLine: true),
+        '',
+      )
+      .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
+      .trim();
+}
+
+class ApkAsset {
+  const ApkAsset(this.url, this.size, this.sha256);
+  final Uri url;
+  final int size;
+  final String? sha256;
+  static ApkAsset? select(Object? assets, List<String> abis) {
+    if (assets is! List) return null;
+    for (final abi in ['arm64-v8a', 'armeabi-v7a'].where(abis.contains)) {
+      for (final a in assets.whereType<Map>()) {
+        final name = a['name'],
+            size = a['size'],
+            digest = a['digest'],
+            raw = a['browser_download_url'];
+        if (name is! String ||
+            !RegExp(r'^CovePlayer_android_.+_(arm64-v8a|armeabi-v7a)\.apk$')
+                .hasMatch(name) ||
+            !name.endsWith('_$abi.apk') ||
+            size is! int ||
+            size <= 0 ||
+            raw is! String) {
+          continue;
+        }
+        if (digest != null &&
+            (digest is! String ||
+                !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest))) {
+          continue;
+        }
+        final uri = Uri.tryParse(raw);
+        if (uri != null &&
+            uri.scheme == 'https' &&
+            uri.host == 'github.com' &&
+            uri.pathSegments.lastOrNull == name) {
+          return ApkAsset(uri, size, (digest as String?)?.substring(7));
+        }
+      }
+    }
+    return null;
+  }
 }

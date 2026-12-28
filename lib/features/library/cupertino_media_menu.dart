@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
+import 'dart:async';
 import '../../app/cove_motion.dart';
+import '../player/wetrakr_playback_reporter.dart';
 
 import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_feedback.dart';
@@ -171,7 +173,14 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
             _favorite = !favorite;
           }
         case _MediaAction.played:
+          final prefs = CoveCupertinoGeneralScope.maybeOf(context);
           await repository.setPlayed(server, item.id, !played);
+          if (prefs != null && !prefs.privatePlayback && prefs.wetrakr.playbackSyncEnabled) {
+            final media = weTrakrMedia(item);
+            if (media != null) {
+              unawaited(prefs.wetrakr.history([media], !played, incognito: prefs.privatePlayback));
+            }
+          }
           message = played ? '已标为未看' : '已标为已看';
           if (mounted && widget.item.id == item.id && widget.server.id == server.id) {
             _played = !played;

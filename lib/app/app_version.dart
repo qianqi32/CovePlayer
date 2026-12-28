@@ -1,3 +1,5 @@
+import '../core/update/release_update_checker.dart';
+
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// Provides the build version shown to users and included in explicit local
@@ -12,7 +14,8 @@ class CoveAppVersion {
 
   static String format(String version, {String buildNumber = ''}) {
     final normalized = version.trim();
-    if (!RegExp(r'^\d+\.\d+\.\d+(?:-[a-f0-9]{9})?$').hasMatch(normalized) ||
+    if (!RegExp(r'^\d+\.\d+\.\d+(?:-[a-f0-9]{9}|-dev\.\d+)?$')
+            .hasMatch(normalized) ||
         (buildNumber.isNotEmpty && !RegExp(r'^\d+$').hasMatch(buildNumber))) {
       return fallback;
     }
@@ -29,18 +32,8 @@ class CoveAppVersion {
     }
   }
 
-  /// Returns a stable three-part version for the independent release channel.
-  /// Platform metadata is ignored because it is not part of a GitHub tag.
   static Future<String> loadReleaseVersion() async {
-    try {
-      final info = await PackageInfo.fromPlatform();
-      final candidate = info.version.trim();
-      if (RegExp(r'^\d+\.\d+\.\d+$').hasMatch(candidate)) {
-        return candidate;
-      }
-    } on Object {
-      // The checked-in fallback still makes a bounded, stable comparison.
-    }
-    return releaseVersion;
+    final value = (await load()).split('+').first;
+    return ReleaseVersion.tryParse(value)?.toString() ?? releaseVersion;
   }
 }

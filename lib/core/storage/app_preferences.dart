@@ -1,3 +1,4 @@
+import '../update/release_update_checker.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/cove_app_config.dart';
 import '../trakt/trakt_service.dart';
 import '../simkl/simkl_service.dart';
+import '../wetrakr/wetrakr_service.dart';
 import '../diagnostics/runtime_diagnostic_log.dart';
 import '../network/cove_http_client.dart';
 import '../domain/ai_subtitle_policy.dart';
@@ -85,6 +87,7 @@ class AppPreferences extends ChangeNotifier {
   TraktService get activitySync =>
       ducklog.syncEnabled && ducklog.connected ? ducklog : trakt;
   late final SimklService simkl = SimklService(_config);
+  late final WeTrakrService wetrakr = WeTrakrService(_config, isPrivate: () => privatePlayback);
 
   static const _themeModeKey = 'theme_mode';
   static const _materialDynamicColorEnabledKey =
@@ -738,7 +741,19 @@ class AppPreferences extends ChangeNotifier {
   bool _hideResourceFolderFilter = true;
   var _serverFolders = <String, String>{};
   bool _checkForUpdatesOnStartup = false;
-  bool _includePrereleases = false;
+  UpdateChannel updateChannel = UpdateChannel.stable;
+  String? skippedUpdateVersion;
+  int updateRemindAfterEpochMs=0;
+  Future<void> deferUpdate(String? version) async {
+    if(version!=null){
+      await _storage.write(key:'skippedUpdateVersion',value:version);
+      skippedUpdateVersion=version;
+    }else{
+      final until=DateTime.now().add(const Duration(days:1)).millisecondsSinceEpoch;
+      await _storage.write(key:'updateRemindAfterEpochMs',value:until.toString());
+      updateRemindAfterEpochMs=until;
+    }
+  }
   bool _ignoreInvalidCertificates = false;
   Map<CoveNetworkService, CoveProxyRoute> _networkProxyRoutes = const {};
   bool _autoOpenLastLibraryOnStartup = false;
@@ -979,7 +994,7 @@ class AppPreferences extends ChangeNotifier {
           .toList()
         ..sort();
   bool get checkForUpdatesOnStartup => _checkForUpdatesOnStartup;
-  bool get includePrereleases => _includePrereleases;
+  bool get includePrereleases => updateChannel!=UpdateChannel.stable;
   bool get autoOpenLastLibraryOnStartup => _autoOpenLastLibraryOnStartup;
   List<CupertinoHomePageConfiguration> get cupertinoHomePages =>
       List.unmodifiable(_cupertinoHomePages);
@@ -1646,6 +1661,7 @@ class AppPreferences extends ChangeNotifier {
     trakt.dispose();
     ducklog.dispose();
     simkl.dispose();
+    wetrakr.dispose();
     for (final timer in _debounceTimers.values) {
       timer.cancel();
     }
@@ -3809,11 +3825,12 @@ class AppPreferences extends ChangeNotifier {
     await _writeDebounced(_serverFoldersKey, jsonEncode(_serverFolders));
   }
 
-  Future<void> setIncludePrereleases(bool value) =>
+  Future<void> setIncludePrereleases(bool value) => setUpdateChannel(value?UpdateChannel.preview:UpdateChannel.stable);
+  Future<void> setUpdateChannel(UpdateChannel value) =>
       _serializeRestoreOperation(() async {
-        if (_includePrereleases == value) return;
-        await _storage.write(key: _includePrereleasesKey, value: '$value');
-        _includePrereleases = value;
+        if (updateChannel == value) return;
+        await _storage.write(key: _includePrereleasesKey, value: value.name);
+        updateChannel = value;
         notifyListeners();
       });
 

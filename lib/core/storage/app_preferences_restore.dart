@@ -188,6 +188,8 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._subtitleDelayKey,
       AppPreferences._checkForUpdatesOnStartupKey,
       AppPreferences._includePrereleasesKey,
+      'skippedUpdateVersion',
+      'updateRemindAfterEpochMs',
       _ignoreInvalidCertificatesKey,
       AppPreferences._autoHideBottomNavigationKey,
       AppPreferences._showFeaturedCarouselKey,
@@ -780,7 +782,13 @@ extension AppPreferencesRestore on AppPreferences {
     _subtitleDelayMilliseconds = _subtitleDelayFor(
       values[AppPreferences._subtitleDelayKey],
     );
-    _includePrereleases = values[AppPreferences._includePrereleasesKey] == 'true';
+    updateChannel = switch(values[AppPreferences._includePrereleasesKey]){
+      'true'||'preview'=>UpdateChannel.preview,
+      'daily'=>UpdateChannel.daily,
+      _=>UpdateChannel.stable,
+    };
+    skippedUpdateVersion=values['skippedUpdateVersion'];
+    updateRemindAfterEpochMs=int.tryParse(values['updateRemindAfterEpochMs']??'')??0;
     _checkForUpdatesOnStartup =
         values[AppPreferences._checkForUpdatesOnStartupKey] == 'true';
     _ignoreInvalidCertificates =

@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
+
+import 'package:cove_player/core/update/apk_update_downloader.dart';
 
 import 'package:cove_player/core/update/release_update_checker.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +12,167 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  for (final status in [206, 200, 416]) {
+    test('取消保留分块后恢复 $status 并校验完整摘要', () async {
+      final cache = await Directory.systemTemp.createTemp();
+      addTearDown(() => cache.delete(recursive: true));
+      final first = List.filled(131072, 1), full = [...first, 2, 3];
+      final hash = sha256.convert(full).toString();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(apkChannel, (call) async {
+        expect(call.arguments['fileName'], '$hash.apk');
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(apkChannel, null));
+      final version = ReleaseVersion.tryParse('1.2.3')!;
+      final asset = ApkAsset(
+        Uri.parse('https://github.com/x'),
+        full.length,
+        hash,
+      );
+      final task = ApkUpdateDownloader(
+        client: MockClient.streaming(
+          (request, stream) async => http.StreamedResponse(
+            Stream.fromIterable([
+              first,
+              [2, 3],
+            ]),
+            200,
+          ),
+        ),
+      );
+      await expectLater(
+        task.download(
+          asset: asset,
+          cache: cache,
+          version: version,
+          progress: (_, _) => task.cancel(),
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(
+        await File('${cache.path}/apk-updates/v1.2.3.part').length(),
+        first.length,
+      );
+      var calls = 0;
+      final retry = ApkUpdateDownloader(
+        client: MockClient((r) async {
+          expect(r.headers['range'], calls++ == 0 ? 'bytes=131072-' : null);
+          if (status == 416 && calls == 1) return http.Response('', 416);
+          if (status == 206)
+            return http.Response.bytes(
+              [2, 3],
+              206,
+              headers: {'content-range': 'bytes 131072-131073/131074'},
+            );
+          return http.Response.bytes(full, 200);
+        }),
+      );
+      final name = await retry.download(
+        asset: asset,
+        cache: cache,
+        version: version,
+        progress: (_, _) {},
+      );
+      expect(name, '$hash.apk');
+      expect(
+        await File('${cache.path}/apk-updates/$name').length(),
+        full.length,
+      );
+    });
+  }
+  test('dev 版本数值排序，正式版优先，忽略 build', () {
+    final versions = [
+      '0.1.2-dev.41+99',
+      '0.1.2-dev.42',
+      '0.1.2',
+    ].map((v) => ReleaseVersion.tryParse(v)!).toList();
+    expect(versions.first.toString(), '0.1.2-dev.41');
+    expect(versions[0].compareTo(versions[1]), isNegative);
+    expect(versions[1].compareTo(versions[2]), isNegative);
+  });
+  test('正式版拒绝 dev，尝鲜版指针失效回退列表，每日版按指针', () async {
+    for (final channel in UpdateChannel.values) {
+      final check = GitHubReleaseUpdateChecker(
+        channel: channel,
+        client: MockClient((r) async {
+          final entry = {
+            'tag_name': 'v0.1.2-dev.42',
+            'draft': false,
+            'prerelease': false,
+          };
+          if (r.url.host.startsWith('raw'))
+            return http.Response('{"daily":"0.1.2-dev.42"}', 200);
+          return http.Response(
+            jsonEncode(r.url.hasQuery ? [entry] : entry),
+            200,
+          );
+        }),
+      );
+      expect(
+        (await check.check(currentVersion: '0.1.2-dev.41')).hasUpdate,
+        channel != UpdateChannel.stable,
+      );
+    }
+  });
+  test('按 ABI 选择手机 APK 和摘要', () {
+    final names = [
+      'CovePlayer-TV-1-arm64-v8a.apk',
+      'CovePlayer_android_x-test-release.apk',
+      'CovePlayer_android_x_armeabi-v7a.apk',
+      'CovePlayer_android_x_arm64-v8a.apk',
+    ];
+    final assets = [
+      for (final name in names)
+        {
+          'name': name,
+          'browser_download_url': 'https://github.com/$name',
+          'size': 3,
+          'digest': 'sha256:' + ('a' * 64),
+        },
+    ];
+    final apk = ApkAsset.select(assets, ['armeabi-v7a', 'arm64-v8a'])!;
+    expect(apk.url.pathSegments.last, names.last);
+    expect(apk.sha256, 'a' * 64);
+    expect(ApkAsset.select(assets.take(2).toList(), ['arm64-v8a']), isNull);
+  });
+  test('拒绝降级和跨域重定向，摘要失败清理临时文件', () async {
+    final cache = await Directory.systemTemp.createTemp();
+    addTearDown(() => cache.delete(recursive: true));
+    for (final to in [
+      'http://github.com/x',
+      'https://github.com.evil.example/x',
+      '',
+    ]) {
+      var calls = 0;
+      final task = ApkUpdateDownloader(
+        client: MockClient((r) async {
+          calls++;
+          return to.isEmpty
+              ? http.Response('abc', 200)
+              : http.Response('', 302, headers: {'location': to});
+        }),
+      );
+      await expectLater(
+        task.download(
+          asset: ApkAsset(Uri.parse('https://github.com/x'), 3, '0' * 64),
+          cache: cache,
+          version: ReleaseVersion.tryParse('1.2.3')!,
+          progress: (_, _) {},
+        ),
+        throwsA(isA<HttpException>()),
+      );
+      expect(calls, 1);
+      expect(
+        Directory(cache.path + '/apk-updates')
+            .listSync()
+            .where((f) => f.path.endsWith('.part')),
+        isEmpty,
+      );
+    }
+  });
   test(
     'accepts a newer stable GitHub release and builds its canonical page',
     () async {
@@ -84,25 +251,22 @@ void main() {
     },
   );
 
-  test(
-    'treats invalid current versions, failed requests and non-200 responses as non-updates',
-    () async {
-      final invalidCurrent = await GitHubReleaseUpdateChecker(
-        client: MockClient((_) async => _releaseResponse(tag: 'v1.2.4')),
-      ).check(currentVersion: '1.2.3-beta');
-      expect(invalidCurrent.status, ReleaseUpdateStatus.invalidCurrentVersion);
+  test('treats invalid current versions, failed requests and non-200 responses as non-updates', () async {
+    final invalidCurrent = await GitHubReleaseUpdateChecker(
+      client: MockClient((_) async => _releaseResponse(tag: 'v1.2.4')),
+    ).check(currentVersion: '1.2.3-beta');
+    expect(invalidCurrent.status, ReleaseUpdateStatus.invalidCurrentVersion);
 
-      final unavailable = await GitHubReleaseUpdateChecker(
-        client: MockClient((_) async => throw http.ClientException('offline')),
-      ).check(currentVersion: '1.2.3');
-      expect(unavailable.status, ReleaseUpdateStatus.unavailable);
+    final unavailable = await GitHubReleaseUpdateChecker(
+      client: MockClient((_) async => throw http.ClientException('offline')),
+    ).check(currentVersion: '1.2.3');
+    expect(unavailable.status, ReleaseUpdateStatus.unavailable);
 
-      final nonSuccess = await GitHubReleaseUpdateChecker(
-        client: MockClient((_) async => http.Response('', 302)),
-      ).check(currentVersion: '1.2.3');
-      expect(nonSuccess.status, ReleaseUpdateStatus.unavailable);
-    },
-  );
+    final nonSuccess = await GitHubReleaseUpdateChecker(
+      client: MockClient((_) async => http.Response('', 302)),
+    ).check(currentVersion: '1.2.3');
+    expect(nonSuccess.status, ReleaseUpdateStatus.unavailable);
+  });
 }
 
 http.Response _releaseResponse({required String tag, String? htmlUrl}) =>

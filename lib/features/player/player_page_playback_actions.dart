@@ -697,6 +697,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       if (_completedDuringItemSwitch) _recordCurrentTraktCompletion();
       if (switchingServer || item.id != _currentItem?.id) {
         if (!_privatePlayback) {
+          _weTrakr?.stop(position: previousPosition, duration: previousDuration, completed: _completedDuringItemSwitch);
           unawaited(_traktPlaybackReporter.flushStop(
           item: _currentItem,
           position: previousPosition,

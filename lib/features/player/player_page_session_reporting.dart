@@ -131,6 +131,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.stopped);
     _updateTraktPlayback(pause: true);
     if (!_privatePlayback) {
+      _weTrakr?.stop(position: position, duration: _duration);
       _simklPlaybackReporter.stop(position: position, duration: _duration);
     }
     await _control('stop');
@@ -263,6 +264,9 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
         (!pause && (_switchingItem || _isLeaving || !_acceptsPlaybackEvents))) {
       return;
     }
+    if (!_buffering && !_switchingItem && !_isLeaving && _seekPreview == null) {
+      _weTrakr?.update(item, !pause && _playing, _position, _duration);
+    }
     _traktPlaybackReporter.update(
       item: item,
       playing: !pause && _playing,
@@ -334,6 +338,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
         await _endCurrentPlaybackForReplacement(replacement, position);
     if (!stopped || !_ownsPlaybackReplacement(replacement)) return false;
     if (!_privatePlayback) {
+      _weTrakr?.stop(position: position, duration: _duration);
       _simklPlaybackReporter.stop(position: position, duration: _duration);
     }
     _updatePlayerState(() {
