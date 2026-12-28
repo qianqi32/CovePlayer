@@ -1,0 +1,534 @@
+name: Rebuild dev.41 service configuration
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: rebuild-dev41
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      source: 'd6c4400351d5f53afe7d714389941d062eeafbbb'
+      version: '0.1.2-dev.41'
+      build: '41'
+      stage: 'preview'
+    steps:
+      - run: echo 'Rebuilding v0.1.2-dev.41 only'
+
+  android:
+    name: Android ARM APKs
+    needs: plan
+    if: needs.plan.outputs.source != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
+      stage: ${{ steps.version.outputs.stage }}
+      release_name: ${{ steps.version.outputs.release_name }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Apply only the service loader fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff f12e3c7e4879df81057ad15ce158d2b19f9496ff^ f12e3c7e4879df81057ad15ce158d2b19f9496ff -- lib/core/config/cove_app_config.dart | git apply -
+          git diff --check
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+
+      - name: Validate release metadata
+        id: version
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build }}
+          STAGE: ${{ needs.plan.outputs.stage }}
+        run: |
+          set -euo pipefail
+          if [[ "$STAGE" == "stable" ]] && grep -q 'WM_GETOBJECT' windows/runner/flutter_window.cpp; then
+            echo "Stable release is blocked while Runner intercepts WM_GETOBJECT." >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
+          echo "release_name=$VERSION+$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Verify before signing
+        run: |
+          flutter pub get
+          flutter analyze
+
+      - name: Restore optional release signing key
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.COVE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.COVE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.COVE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.COVE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${KEYSTORE_BASE64}" && -n "${KEYSTORE_PASSWORD}" && -n "${KEY_ALIAS}" && -n "${KEY_PASSWORD}" ]]; then
+            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/cove-release.jks"
+            chmod 600 "${RUNNER_TEMP}/cove-release.jks"
+            keytool -list \
+              -keystore "${RUNNER_TEMP}/cove-release.jks" \
+              -storepass:env KEYSTORE_PASSWORD \
+              -alias "${KEY_ALIAS}" >/dev/null
+            echo "signed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Android signing secrets are incomplete."
+            exit 1
+          fi
+
+      - name: Prepare service configuration
+        shell: bash
+        env: &service-config
+          COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
+          COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
+          COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}
+          COVE_SIMKL_CLIENT_ID: ${{ secrets.COVE_SIMKL_CLIENT_ID }}
+          COVE_DANDAN_PLAY_APP_ID: ${{ secrets.COVE_DANDAN_PLAY_APP_ID }}
+          COVE_DANDAN_PLAY_APP_SECRET: ${{ secrets.COVE_DANDAN_PLAY_APP_SECRET }}
+          COVE_SENTRY_DSN: ${{ secrets.COVE_SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          test -n "$COVE_TMDB_READ_ACCESS_TOKEN" && test -n "$COVE_TRAKT_CLIENT_ID" && test -n "$COVE_TRAKT_CLIENT_SECRET" && test -n "$COVE_SENTRY_DSN" || exit 1
+          dart tool/seal_services.dart "$RUNNER_TEMP/cove-services.json"
+
+      - name: Build APK
+        env:
+          COVE_KEYSTORE_PATH: ${{ runner.temp }}/cove-release.jks
+          COVE_KEYSTORE_PASSWORD: ${{ steps.signing.outputs.signed == 'true' && secrets.COVE_KEYSTORE_PASSWORD || '' }}
+          COVE_KEY_ALIAS: ${{ steps.signing.outputs.signed == 'true' && secrets.COVE_KEY_ALIAS || '' }}
+          COVE_KEY_PASSWORD: ${{ steps.signing.outputs.signed == 'true' && secrets.COVE_KEY_PASSWORD || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            --target-platform android-arm,android-arm64 \
+            --split-per-abi \
+            -P force-version-code-ignoring-abi=true \
+            "--build-name=${{ steps.version.outputs.build_name }}" \
+            "--build-number=${{ steps.version.outputs.build_number }}" \
+            "--dart-define=COVE_BUILD_VERSION=${{ steps.version.outputs.release_name }}" \
+            "--dart-define-from-file=$RUNNER_TEMP/cove-services.json"
+
+      - name: Verify formal APK signature
+        if: steps.signing.outputs.signed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "${apksigner}"
+          for abi in armeabi-v7a arm64-v8a; do
+            "${apksigner}" verify --verbose --print-certs \
+              "build/app/outputs/flutter-apk/app-${abi}-release.apk"
+          done
+
+      - name: Prepare APK assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          release_name="${{ steps.version.outputs.release_name }}"
+          build_type=release
+          asset_suffix=${{ steps.signing.outputs.signed != 'true' && '-test-release' || '' }}
+          cp "build/app/outputs/flutter-apk/app-arm64-v8a-${build_type}.apk" \
+            "release/CovePlayer_android_${release_name}_arm64-v8a${asset_suffix}.apk"
+          cp "build/app/outputs/flutter-apk/app-armeabi-v7a-${build_type}.apk" \
+            "release/CovePlayer_android_${release_name}_armeabi-v7a${asset_suffix}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: release/
+          if-no-files-found: error
+
+      - name: Remove restored signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/cove-release.jks"
+
+  windows:
+    name: Windows packages
+    runs-on: windows-latest
+    timeout-minutes: 45
+    needs: plan
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Apply only the service loader fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff f12e3c7e4879df81057ad15ce158d2b19f9496ff^ f12e3c7e4879df81057ad15ce158d2b19f9496ff -- lib/core/config/cove_app_config.dart | git apply -
+          git diff --check
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+
+      - name: Set up Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress --yes
+
+      - name: Prepare service configuration
+        shell: bash
+        env: *service-config
+        run: |
+          set -euo pipefail
+          flutter pub get
+          test -n "$COVE_TMDB_READ_ACCESS_TOKEN" && test -n "$COVE_TRAKT_CLIENT_ID" && test -n "$COVE_TRAKT_CLIENT_SECRET" && test -n "$COVE_SENTRY_DSN" || exit 1
+          dart tool/seal_services.dart "$RUNNER_TEMP/cove-services.json"
+
+      - name: Cache pinned Windows libmpv archive
+        uses: actions/cache@v4
+        with:
+          path: build/windows/x64/mpv-dev-x86_64-*.7z
+          key: windows-libmpv-${{ hashFiles('third_party/media_kit_libs_windows_video/windows/CMakeLists.txt') }}
+
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          $dartDefines = @(
+            "--dart-define-from-file=$env:RUNNER_TEMP/cove-services.json"
+            "--dart-define=COVE_BUILD_VERSION=${{ needs.plan.outputs.version }}+41"
+          )
+          flutter build windows --release "--build-name=${{ needs.plan.outputs.version }}" "--build-number=${{ needs.plan.outputs.build }}" @dartDefines
+          $releaseName = "${{ needs.plan.outputs.version }}+41"
+          $portableDirectory = "release\CovePlayer_windows_${releaseName}_x64"
+          $asset = "CovePlayer_windows_${releaseName}_x64_portable.zip"
+          New-Item -ItemType Directory -Force $portableDirectory | Out-Null
+          Copy-Item -Path build\windows\x64\runner\Release\* -Destination $portableDirectory -Recurse
+          New-Item -ItemType File -Force "$portableDirectory\CovePlayer.portable" | Out-Null
+          Compress-Archive -Path $portableDirectory -DestinationPath "release\$asset" -CompressionLevel Optimal
+          Remove-Item -LiteralPath $portableDirectory -Recurse -Force
+          & .\tool\build_windows_installer.ps1 `
+            -SourceDirectory "build\windows\x64\runner\Release" `
+            -OutputDirectory "release" `
+            -AppVersion "${{ needs.plan.outputs.version }}" `
+            -OutputBaseFilename "CovePlayer_windows_${releaseName}_x64_installer"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: release/
+          if-no-files-found: error
+
+  metadata:
+    name: Release manifest and notes
+    runs-on: ubuntu-latest
+    needs: [plan, android, windows]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Apply only the service loader fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff f12e3c7e4879df81057ad15ce158d2b19f9496ff^ f12e3c7e4879df81057ad15ce158d2b19f9496ff -- lib/core/config/cove_app_config.dart | git apply -
+          git diff --check
+
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apks
+          path: dist/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/windows
+
+      - name: Generate release metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force release | Out-Null
+          $files = @(Get-ChildItem -LiteralPath dist -Recurse -File)
+          $duplicates = @($files | Group-Object Name | Where-Object Count -gt 1)
+          if ($duplicates.Count -ne 0) {
+            throw "发布产物存在重名文件：$($duplicates.Name -join ', ')"
+          }
+          foreach ($file in $files) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path release $file.Name)
+          }
+          $androidSigning = if ('${{ needs.android.outputs.signed }}' -eq 'true') { 'signed' } else { 'test-release' }
+          & ./tool/write_release_metadata.ps1 `
+            -ReleaseDirectory release `
+            -ReleaseName '${{ needs.plan.outputs.version }}+41' `
+            -Version '${{ needs.plan.outputs.version }}' `
+            -BuildNumber '${{ needs.plan.outputs.build }}' `
+            -ReleaseStage '${{ needs.android.outputs.stage }}' `
+            -AndroidSigning $androidSigning
+
+      - name: Upload consolidated release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: release/
+          if-no-files-found: error
+
+  linux:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RELEASE_VERSION: 0.1.2-dev.41
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Apply only the service loader fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff f12e3c7e4879df81057ad15ce158d2b19f9496ff^ f12e3c7e4879df81057ad15ce158d2b19f9496ff -- lib/core/config/cove_app_config.dart | git apply -
+          git diff --check
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Prepare Linux runner
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-dev[.][0-9]+)?$ ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libmpv-dev libepoxy-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev liblzma-dev libcurl4-openssl-dev libssl-dev zlib1g-dev
+          flutter create --platforms=linux --no-pub --org com.coveplayer --project-name cove_player "$RUNNER_TEMP/cove_player"
+          mv "$RUNNER_TEMP/cove_player/linux" linux
+          sed -i 's/"cove_player"/"CovePlayer"/g' linux/runner/my_application.cc
+          flutter pub get --enforce-lockfile
+      - name: Prepare service configuration
+        env:
+          COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
+          COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
+          COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}
+          COVE_SIMKL_CLIENT_ID: ${{ secrets.COVE_SIMKL_CLIENT_ID }}
+          COVE_DANDAN_PLAY_APP_ID: ${{ secrets.COVE_DANDAN_PLAY_APP_ID }}
+          COVE_DANDAN_PLAY_APP_SECRET: ${{ secrets.COVE_DANDAN_PLAY_APP_SECRET }}
+          COVE_SENTRY_DSN: ${{ secrets.COVE_SENTRY_DSN }}
+        run: |
+          test -n "$COVE_TMDB_READ_ACCESS_TOKEN" && test -n "$COVE_TRAKT_CLIENT_ID" && test -n "$COVE_TRAKT_CLIENT_SECRET" && test -n "$COVE_SENTRY_DSN" || exit 1
+          dart tool/seal_services.dart "$RUNNER_TEMP/cove-services.json"
+      - name: Build Linux release
+        run: |
+          set -euo pipefail
+          build="$RELEASE_VERSION+9"
+          flutter build linux --release --no-pub \
+            --build-name="$RELEASE_VERSION" --build-number="9" \
+            --dart-define="COVE_BUILD_VERSION=$build" \
+            --dart-define-from-file="$RUNNER_TEMP/cove-services.json"
+          bundle=build/linux/x64/release/bundle
+          test -x "$bundle/cove_player"
+          cp LICENSE docs/THIRD_PARTY_NOTICES.md "$bundle/"
+          mv "$bundle" CovePlayer
+          tar -czf "CovePlayer_linux_${build}_x64.tar.gz" CovePlayer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: CovePlayer_linux_*_x64.tar.gz
+          if-no-files-found: error
+
+  ios:
+    needs: plan
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Apply only the service loader fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff f12e3c7e4879df81057ad15ce158d2b19f9496ff^ f12e3c7e4879df81057ad15ce158d2b19f9496ff -- lib/core/config/cove_app_config.dart | git apply -
+          git diff --check
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+
+      - name: Prepare iOS runner
+        run: |
+          set -euo pipefail
+          flutter config --no-enable-swift-package-manager
+          flutter create --platforms=ios --no-pub --org com.coveplayer --project-name app "$RUNNER_TEMP/app"
+          test ! -e ios
+          mv "$RUNNER_TEMP/app/ios" ios
+          plist=ios/Runner/Info.plist
+          plutil -replace CFBundleDisplayName -string CovePlayer "$plist"
+          plutil -replace CFBundleName -string CovePlayer "$plist"
+          plutil -insert NSLocalNetworkUsageDescription -string '访问局域网中的媒体服务器和共享文件。' "$plist"
+          plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$plist"
+          plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes":["coveplayer"]}]' "$plist"
+          plutil -insert FlutterDeepLinkingEnabled -bool NO "$plist"
+          flutter pub get --enforce-lockfile
+          xcode26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [[ -n "$xcode26" ]]; then
+            sudo xcode-select -s "$xcode26/Contents/Developer"
+          fi
+          sdk_major=$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)
+          echo "Using iOS SDK major version: $sdk_major"
+          if (( sdk_major < 26 )); then
+            python3 - <<'PY'
+          import glob, os
+          cache = os.environ.get('PUB_CACHE', os.path.expanduser('~/.pub-cache'))
+          for path in glob.glob(os.path.join(cache, 'hosted', '**', 'PathMonitorConnectivityProvider.swift'), recursive=True):
+              text = open(path, encoding='utf-8').read()
+              target = '      if #available(iOS 26.0, *), path.isUltraConstrained {\n        types.append(.satellite)\n      }'
+              if target in text and '#if compiler(>=6.2)' not in text:
+                  open(path, 'w', encoding='utf-8').write(text.replace(target, '#if compiler(>=6.2)\n' + target + '\n#endif'))
+                  print('Patched', path)
+          PY
+          fi
+          cat > "$RUNNER_TEMP/icons.yaml" <<'YAML'
+          flutter_launcher_icons:
+            ios: true
+            image_path: assets/images/cove_logo.jpg
+            remove_alpha_ios: true
+          YAML
+          dart run flutter_launcher_icons -f "$RUNNER_TEMP/icons.yaml"
+
+      - name: Prepare service configuration
+        env:
+          COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
+          COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
+          COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}
+          COVE_SIMKL_CLIENT_ID: ${{ secrets.COVE_SIMKL_CLIENT_ID }}
+          COVE_DANDAN_PLAY_APP_ID: ${{ secrets.COVE_DANDAN_PLAY_APP_ID }}
+          COVE_DANDAN_PLAY_APP_SECRET: ${{ secrets.COVE_DANDAN_PLAY_APP_SECRET }}
+          COVE_SENTRY_DSN: ${{ secrets.COVE_SENTRY_DSN }}
+        run: |
+          test -n "$COVE_TMDB_READ_ACCESS_TOKEN" && test -n "$COVE_TRAKT_CLIENT_ID" && test -n "$COVE_TRAKT_CLIENT_SECRET" && test -n "$COVE_SENTRY_DSN" || exit 1
+          dart tool/seal_services.dart "$RUNNER_TEMP/cove-services.json"
+
+      - name: Build unsigned device package
+        env:
+          RELEASE_VERSION: 0.1.2-dev.41
+        run: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {split($2, parts, /[+]/); print parts[1]}' pubspec.yaml)
+          build="$version-${GITHUB_SHA:0:9}+11"
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            [[ "$RELEASE_VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-dev[.][0-9]+)?$ ]]
+            version="${RELEASE_VERSION%%-*}"
+            build="$RELEASE_VERSION+11"
+          fi
+          flutter build ios --release --no-codesign --no-pub --build-name="$version" --build-number="11" --dart-define="COVE_BUILD_VERSION=$build" --dart-define-from-file="$RUNNER_TEMP/cove-services.json"
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          python3 - "CovePlayer_ios_${build}_unsigned.ipa" <<'PY'
+          import plistlib
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          # 使用可回写的文件填充 ZIP 本地文件头，兼容全能签导入。
+          payload = Path('Payload')
+          with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as ipa:
+              ipa.write(payload)
+              for path in sorted(payload.rglob('*')):
+                  ipa.write(path)
+
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              app = 'Payload/Runner.app/'
+              info = plistlib.loads(ipa.read(app + 'Info.plist'))
+              executable = ipa.getinfo(app + info['CFBundleExecutable'])
+              if not (executable.external_attr >> 16) & 0o111:
+                  raise SystemExit('IPA 主程序缺少执行权限')
+              if any(entry.flag_bits & 0x08 for entry in ipa.infolist()):
+                  raise SystemExit('IPA 含有不兼容的 ZIP Data Descriptor')
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned
+          path: CovePlayer_ios_*_unsigned.ipa
+          if-no-files-found: error
+
+  stage:
+    needs: [metadata, linux, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: qianqi32/CovePlayer
+      GH_TOKEN: ${{ github.token }}
+      TAG: v0.1.2-dev.41
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-unsigned
+          path: packages
+      - name: Back up current packages and verify release identity
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/499630314 > release.json
+          jq -e '.tag_name=="v0.1.2-dev.41" and .prerelease and .target_commitish=="d6c4400351d5f53afe7d714389941d062eeafbbb"' release.json
+          mkdir backup pending
+          for path in packages/CovePlayer_* packages/release-manifest.json; do
+            name=$(basename "$path")
+            test -s "$path"
+            jq -e --arg n "$name" '.assets | any(.name==$n)' release.json
+            gh release download "$TAG" --pattern "$name" --dir backup
+            test "$(stat -c%s "backup/$name")" = "$(jq -r --arg n "$name" '.assets[]|select(.name==$n)|.size' release.json)"
+            cp "$path" "pending/$name.rebuild-$GITHUB_RUN_ID"
+          done
+          test "$(ls pending | wc -l)" = 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-dev41
+          path: backup/
+          retention-days: 30
+      - name: Stage replacements for verified rename
+        run: gh release upload "$TAG" pending/*
