@@ -387,7 +387,7 @@ class _CupertinoResourcesPageState extends State<CupertinoResourcesPage>
 
   @override
   Widget build(BuildContext context) => material.Material(
-    color: CoveCupertinoColors.background(context),
+    type: material.MaterialType.transparency,
     child: Stack(
       fit: StackFit.expand,
       children: [

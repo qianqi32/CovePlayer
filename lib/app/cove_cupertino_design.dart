@@ -899,34 +899,19 @@ class CovePinnedHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = CoveCupertinoColors.background(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
         Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child,
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 10,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [color, color.withValues(alpha: 0)],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+            ).createShader(Rect.fromLTWH(bounds.left, bounds.top, bounds.width, 12.0)),
+            child: child,
           ),
         ),
       ],
