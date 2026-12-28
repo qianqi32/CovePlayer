@@ -17,6 +17,7 @@ import '../widgets/forward_widget_protocol.dart';
 import '../widgets/forward_widget_cache.dart';
 
 part '../widgets/forward_widget_http.dart';
+part '../widgets/forward_widget_subscriptions.dart';
 part '../widgets/forward_widget_execution.dart';
 
 typedef WidgetJson = Map<String, dynamic>;
@@ -26,6 +27,50 @@ class ForwardWidgets extends ChangeNotifier {
   final Directory? directory;
   static final instance = ForwardWidgets();
   static const limit = 2 * 1024 * 1024;
+  static bool publicUrl(Object? value) {
+    if (value is! String) return false;
+    final u = Uri.tryParse(value);
+    return u != null &&
+        u.scheme == 'https' &&
+        u.host.isNotEmpty &&
+        u.userInfo.isEmpty &&
+        !u.hasQuery &&
+        !u.hasFragment &&
+        !RegExp(
+          r'(token|password|secret|api[_-]?key|[a-zA-Z0-9_-]{40,})',
+          caseSensitive: false,
+        ).hasMatch(u.path);
+  }
+
+  static Map<String, dynamic> publicGlobals(Map globals) => {
+    for (final e in globals.entries)
+      if (const {
+            'language',
+            'lang',
+            'locale',
+            'region',
+            'country',
+            'sort',
+            'order',
+            'limit',
+            'pageSize',
+            'year',
+            'category',
+            'type',
+            'adult',
+            'includeAdult',
+            'timezone',
+            'theme',
+            'layout',
+          }.contains(e.key) &&
+          (e.value is bool ||
+              e.value is num ||
+              e.value is String &&
+                  RegExp(r'^[\w .\u4e00-\u9fff-]{1,24}$').hasMatch(e.value)))
+        e.key as String: e.value,
+  };
+  final _pending = <String, WidgetJson>{};
+  List<String> _subscriptionOrder = [];
   final _entries = <String, WidgetJson>{};
   final _cache = ForwardResultCache();
   late ForwardSharedCache _shared;
@@ -129,6 +174,11 @@ class ForwardWidgets extends ChangeNotifier {
     _file = File('${root.path}/forward_widgets.json');
     if (await _file.exists()) {
       final data = jsonDecode(await _file.readAsString()) as Map;
+      final sync = data.remove(':sync') as Map?;
+      _pending
+        ..clear()
+        ..addAll(Map<String, WidgetJson>.from(sync?['pending'] ?? {}));
+      _subscriptionOrder = List<String>.from(sync?['order'] ?? []);
       final entries = Map<String, WidgetJson>.from(data);
       for (final pair in entries.entries) {
         if (pair.key.startsWith('cove.builtin.')) {
@@ -204,9 +254,25 @@ class ForwardWidgets extends ChangeNotifier {
     } else {
       next[id] = entry;
     }
+    final pending = {..._pending};
+    if (entry != null && entry['url'] == pending[id]?['url']) {
+      pending.remove(id);
+    }
+    await _persist(next, pending, _subscriptionOrder, changed: changed);
+    if (entry == null) clearLogs(id);
+  }
+
+  Future<void> _persist(
+    Map<String, WidgetJson> next,
+    Map<String, WidgetJson> pending,
+    List<String> order, {
+    bool changed = true,
+  }) async {
     final temporary = File('${_file.path}.tmp');
     await temporary.writeAsString(
       jsonEncode({
+        if (pending.isNotEmpty || order.isNotEmpty)
+          ':sync': {'pending': pending, 'order': order},
         for (final name in failedBuiltins)
           'cove.builtin.$name':
               _builtinState['cove.builtin.$name'] ?? {'enabled': true},
@@ -224,7 +290,10 @@ class ForwardWidgets extends ChangeNotifier {
     _entries
       ..clear()
       ..addAll(next);
-    if (entry == null) clearLogs(id);
+    _pending
+      ..clear()
+      ..addAll(pending);
+    _subscriptionOrder = order;
     if (changed) {
       _cache.clear();
       notifyListeners();
@@ -292,28 +361,6 @@ class ForwardWidgets extends ChangeNotifier {
     }
   }
 
-  Future<void> restoreSubscription(WidgetJson row) async {
-    await ready;
-    final String id = row['id'];
-    final String? url = row['url'];
-    if (!_entries.containsKey(id)) {
-      if (url == null) throw const FormatException('该设备无法加载内置组件');
-      await install(await download(url), url: url, updating: id);
-    }
-    await _serial(() async {
-      final entry = _entries[id];
-      if (entry == null || entry['url'] != url) {
-        throw const FormatException('组件来源不匹配');
-      }
-      await _save(id, {
-        ...entry,
-        'enabled': row['enabled'],
-        'globals': {...?entry['globals'] as Map?, ...row['globals'] as Map},
-        if (row['subscription'] != null) 'subscription': row['subscription'],
-      });
-    }, 'writes');
-  }
-
   Future<String> download(String url) async {
     final response = await widgetRequest({
       'url': url,
@@ -366,8 +413,12 @@ class ForwardWidgets extends ChangeNotifier {
     String script,
     String? url,
     String? subscription,
-    String? updating,
-  ) => _serial(() async {
+    String? updating, [
+    WidgetJson? confirmed,
+  ]) => _serial(() async {
+    if (confirmed != null && !identical(_pending[updating], confirmed)) {
+      throw const FormatException('待安装订阅已变化，请重新确认');
+    }
     final meta = normalizeWidget(
       (await _run({'script': script}))['data'],
       script: script,
@@ -383,7 +434,11 @@ class ForwardWidgets extends ChangeNotifier {
       if (old != null && old['url'] != url) {
         throw const FormatException('同 ID 组件已从其他来源安装');
       }
-      await _save(id, {
+      if (confirmed != null && !identical(_pending[id], confirmed)) {
+        throw const FormatException('待安装订阅已变化，请重新确认');
+      }
+      final synced = _pending[id]?['url'] == url ? _pending[id] : null;
+      final entry = <String, dynamic>{
         'meta': meta,
         'script': script,
         'url': url,
@@ -391,7 +446,11 @@ class ForwardWidgets extends ChangeNotifier {
         'enabled': old?['enabled'] ?? true,
         'globals': old?['globals'] ?? {},
         'storage': old?['storage'] ?? {},
-      });
+      };
+      await _save(
+        id,
+        synced == null ? entry : _withSubscription(entry, synced),
+      );
       return '已${old == null ? '导入' : '更新'} ${meta['title']}';
     }, 'writes');
   });

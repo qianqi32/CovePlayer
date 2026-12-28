@@ -339,7 +339,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
       final confirmed = await showCoveConfirmationDialog(
         context,
         title: '删除翻译服务',
-        message: widget.preferences.aiProfileLabels[index],
+        message: '${widget.preferences.aiProfileLabels[index]}，同时清除此服务的本机密钥。',
         confirmLabel: '删除',
       );
       if (!confirmed || !mounted) return;
@@ -498,7 +498,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
                 title: profiles[i],
                 enabled: !_checkingService,
                 onTap: i == 0 ? _editService : () => _chooseProfile(i),
-                trailing: i == 0 ? const Text('当前') : IconButton(
+                trailing: IconButton(
                   tooltip: '删除服务',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: _checkingService ? null : () => _chooseProfile(i, remove: true),

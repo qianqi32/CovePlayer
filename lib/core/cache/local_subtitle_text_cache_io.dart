@@ -5,7 +5,7 @@ import 'package:charset/charset.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'media_source.dart';
+import '../domain/media_source.dart';
 import 'subtitle_cue_parser.dart';
 import '../../player/subtitle_playback_policy.dart';
 

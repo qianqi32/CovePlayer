@@ -17,6 +17,7 @@ import 'cupertino_home_components.dart';
 import 'cupertino_home_component_preview.dart';
 import 'cupertino_home_content_controller.dart';
 import 'forward_widgets.dart';
+import '../widgets/pending_widget_section.dart';
 import '../widgets/forward_widget_settings.dart';
 import '../widgets/forward_widget_metadata.dart';
 
@@ -264,6 +265,7 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
         ),
         children: [
           if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) ...[
+            PendingWidgetSection(store: store, busy: busy, perform: _perform),
             CoveCupertinoFormSection(children: [CupertinoListTile(
               title: const Text('详情页聚合组件播放资源'),
               trailing: CoveCupertinoSwitch(value: store.aggregate, label: '详情页聚合组件播放资源',

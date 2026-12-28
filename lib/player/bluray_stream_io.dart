@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
-import '../features/library/webdav_range_proxy.dart';
+import '../core/network/webdav_range_proxy.dart';
 import 'bluray_iso.dart';
 import 'mpv_tls_relay.dart';
 import 'platform_channel_contract.dart';

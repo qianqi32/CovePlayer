@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import '../network/cove_user_agent.dart';
 import '../network/cove_http_client.dart';
 
-enum UpdateChannel { stable, daily, preview }
+enum UpdateChannel { stable, preview }
 
 abstract interface class ReleaseUpdateChecker {
   Future<ReleaseUpdateCheck> check({required String currentVersion});
@@ -195,10 +195,7 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
             }
           }
         } on Exception {
-          if (channel == UpdateChannel.daily) rethrow;
-        }
-        if (data == null && channel == UpdateChannel.daily) {
-          return const ReleaseUpdateCheck.unavailable();
+          // Preview channel falls back to listing releases when pointer fails.
         }
       }
       final payload =

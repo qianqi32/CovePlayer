@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../core/storage/app_preferences.dart';
+import '../core/storage/canonical_json.dart';
 import '../features/badges/badge_catalog.dart';
 import '../features/home/forward_widgets.dart';
 import '../features/servers/server_icon_catalog.dart';
@@ -50,48 +50,8 @@ class PortableCatalogSync implements PortableCatalogs {
     });
   }
 
-  static bool _publicUrl(Object? value) {
-    if (value is! String) return false;
-    final u = Uri.tryParse(value);
-    return u != null &&
-        u.scheme == 'https' &&
-        u.host.isNotEmpty &&
-        u.userInfo.isEmpty &&
-        !u.hasQuery &&
-        !u.hasFragment &&
-        !RegExp(
-          r'(token|password|secret|api[_-]?key|[a-zA-Z0-9_-]{40,})',
-          caseSensitive: false,
-        ).hasMatch(u.path);
-  }
-
-  static Map<String, dynamic> publicGlobals(Map globals) => {
-    for (final e in globals.entries)
-      if (const {
-            'language',
-            'lang',
-            'locale',
-            'region',
-            'country',
-            'sort',
-            'order',
-            'limit',
-            'pageSize',
-            'year',
-            'category',
-            'type',
-            'adult',
-            'includeAdult',
-            'timezone',
-            'theme',
-            'layout',
-          }.contains(e.key) &&
-          (e.value is bool ||
-              e.value is num ||
-              e.value is String &&
-                  RegExp(r'^[\w .\u4e00-\u9fff-]{1,24}$').hasMatch(e.value)))
-        e.key as String: e.value,
-  };
+  static Map<String, dynamic> publicGlobals(Map globals) =>
+      ForwardWidgets.publicGlobals(globals);
   Future<void> _tail = Future.value();
   @override
   Future<void> refresh() {
@@ -114,29 +74,18 @@ class PortableCatalogSync implements PortableCatalogs {
           for (final config in await store.libraries())
             await _definition(store, config),
         ],
-        'badgeSubscriptions': badges.packs.keys.where(_publicUrl).toList()
-          ..sort(),
+        'badgeSubscriptions':
+            badges.packs.keys.where(ForwardWidgets.publicUrl).toList()..sort(),
         'iconSubscriptions':
             (await icons.load())
                 .map((p) => p.sourceUrl)
-                .where(_publicUrl)
+                .where(ForwardWidgets.publicUrl)
                 .toList()
               ..sort(),
-        'forwardSubscriptions': [
-          for (final e in widgets.entries)
-            if (e['builtin'] == true || _publicUrl(e['url']))
-              {
-                'id': e['meta']['id'],
-                'enabled': e['enabled'] == true,
-                'globals': publicGlobals(e['globals'] ?? {}),
-                if (_publicUrl(e['url'])) 'url': e['url'],
-                if (_publicUrl(e['subscription']))
-                  'subscription': e['subscription'],
-              },
-        ],
+        'forwardSubscriptions': widgets.subscriptionSnapshot,
       };
       if (preferences.catalogs == this &&
-          jsonEncode(data) != jsonEncode(snapshot)) {
+          canonicalJson(data) != canonicalJson(snapshot)) {
         snapshot = data;
         preferences.catalogsChanged();
       }
@@ -182,7 +131,8 @@ class PortableCatalogSync implements PortableCatalogs {
   @override
   void validate(Json data) {
     for (final name in ['iconSubscriptions', 'badgeSubscriptions']) {
-      if (data[name] != null && !(data[name] as List).every(_publicUrl)) {
+      if (data[name] != null &&
+          !(data[name] as List).every(ForwardWidgets.publicUrl)) {
         throw const FormatException('订阅地址无效');
       }
     }
@@ -197,9 +147,9 @@ class PortableCatalogSync implements PortableCatalogs {
           publicGlobals(entry['globals']).length != entry['globals'].length ||
           (entry['id'].startsWith('cove.builtin.')
               ? entry.containsKey('url')
-              : !_publicUrl(entry['url'])) ||
+              : !ForwardWidgets.publicUrl(entry['url'])) ||
           entry.containsKey('subscription') &&
-              !_publicUrl(entry['subscription'])) {
+              !ForwardWidgets.publicUrl(entry['subscription'])) {
         throw const FormatException('组件订阅配置无效');
       }
     }
@@ -233,47 +183,92 @@ class PortableCatalogSync implements PortableCatalogs {
         'conflictCount': 0,
         'rootPath': '',
         'sourceRoot': '',
-        ...entry,
         ...?local?.toJson(),
+        ...entry,
         for (final key in _fields) key: entry[key],
       });
   @override
   Future<void> apply(Json data) async {
     validate(data);
-    _applying = true;
+    final captured = canonicalJson(preferences.toBackupJson());
     final icons = ServerIconCatalog();
     try {
-      for (final url in data['iconSubscriptions'] ?? []) {
-        await icons.add(url);
-      }
-      for (final url in data['badgeSubscriptions'] ?? []) {
-        if (!badges.packs.containsKey(url)) {
-          await badges.refresh(url);
-          if (!badges.packs.containsKey(url)) {
-            throw FormatException(badges.error ?? '徽章包导入失败');
-          }
+      await badges.ready;
+      final oldIcons = (await icons.load())
+          .map((p) => p.sourceUrl)
+          .where(ForwardWidgets.publicUrl)
+          .toSet();
+      final oldBadges = badges.packs.keys
+          .where(ForwardWidgets.publicUrl)
+          .toSet();
+      final wantedIcons =
+          (data['iconSubscriptions'] as List?)?.cast<String>().toSet() ??
+          oldIcons;
+      final wantedBadges =
+          (data['badgeSubscriptions'] as List?)?.cast<String>().toSet() ??
+          oldBadges;
+      final addedIcons = <ServerIconPack>[];
+      final addedBadges = <BadgePack>[];
+      for (final url in wantedIcons.difference(oldIcons)) {
+        try {
+          addedIcons.add(await icons.fetch(url));
+        } on Object {
+          throw FormatException('图标包加载失败（${Uri.parse(url).host}），请重试');
         }
       }
-      for (final row in data['forwardSubscriptions'] ?? []) {
-        await widgets.restoreSubscription(row);
+      for (final url in wantedBadges.difference(oldBadges)) {
+        try {
+          addedBadges.add(await badges.fetch(url));
+        } on Object {
+          throw FormatException('徽章包加载失败（${Uri.parse(url).host}），请重试');
+        }
       }
-      if (data.containsKey('scrapedLibraries')) {
-        final store = await ScrapedLibraryStore.open();
-        await store.db.transaction(() async {
-          for (final row in data['scrapedLibraries']) {
-            final local = await store.library(row['id']);
-            final config = _config(row, local);
-            await store.restoreDefinition(config, [
-              for (final r in row['rules'])
-                ScrapedFolderRule.fromPortable(r, config),
-            ]);
-          }
-        });
+      // 拉取期间可能新增了订阅或修改了播放设置，不能用旧快照覆盖。
+      await refresh();
+      if (canonicalJson(preferences.toBackupJson()) != captured) {
+        throw CatalogChangedDuringSync();
+      }
+      _applying = true;
+      if (!setEquals(oldIcons, wantedIcons)) {
+        await icons.applySubscriptions(
+          oldIcons.difference(wantedIcons),
+          addedIcons,
+        );
+      }
+      if (!setEquals(oldBadges, wantedBadges)) {
+        await badges.applySubscriptions(
+          oldBadges.difference(wantedBadges),
+          addedBadges,
+        );
+      }
+      if (data['forwardSubscriptions'] case final List rows) {
+        await widgets.restoreSubscriptions(rows.cast<WidgetJson>());
+      }
+      if (data['scrapedLibraries'] case final List rows) {
+        await _applyLibraries(rows.cast<Json>());
       }
     } finally {
       icons.dispose();
       _applying = false;
       await refresh();
     }
+  }
+
+  Future<void> _applyLibraries(List<Json> rows) async {
+    final store = await ScrapedLibraryStore.open();
+    await store.db.transaction(() async {
+      final ids = rows.map((row) => row['id']).toSet();
+      for (final library in await store.libraries()) {
+        if (!ids.contains(library.id)) await store.remove(library.id);
+      }
+      for (final row in rows) {
+        final local = await store.library(row['id']);
+        final config = _config(row, local);
+        await store.restoreDefinition(config, [
+          for (final r in row['rules'])
+            ScrapedFolderRule.fromPortable(r, config),
+        ]);
+      }
+    });
   }
 }

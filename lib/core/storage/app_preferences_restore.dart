@@ -100,6 +100,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._tmdbImageBaseUrlKey,
       AppPreferences._tmdbLanguageKey,
       AppPreferences._aiProfilesKey,
+      _profileKeysKey,
       AppPreferences._aiSubtitleApiBaseUrlKey,
       AppPreferences._aiSubtitleApiKeyKey,
       AppPreferences._aiSubtitleModelKey,
@@ -409,7 +410,7 @@ extension AppPreferencesRestore on AppPreferences {
     }
     _longPressSpeedEnabled =
         values[AppPreferences._longPressSpeedEnabledKey] != 'false';
-    _longPressSpeed = _longPressSpeedFor(
+    final legacySpeed = _longPressSpeedFor(
       double.tryParse(values[AppPreferences._longPressSpeedKey] ?? ''),
     );
     _defaultResizeMode = values[AppPreferences._defaultResizeModeKey] ?? 'fit';
@@ -426,9 +427,10 @@ extension AppPreferencesRestore on AppPreferences {
         : PlayerUiPreferences.fromJson(jsonDecode(playerUiJson)) ??
               const PlayerUiPreferences();
     if (playerUiJson == null ||
-        !playerUiJson.contains('"longPressFastSpeed"')) {
+        (!playerUiJson.contains('"longPressFastSpeed"') &&
+            !playerUiJson.contains('"longPressSpeed"'))) {
       _playerUiPreferences = _playerUiPreferences.copyWith(
-        longPressFastSpeed: _longPressSpeed,
+        longPressFastSpeed: legacySpeed,
       );
     }
     _savedPlayerUiPreferences = _playerUiPreferences;
@@ -824,8 +826,7 @@ extension AppPreferencesRestore on AppPreferences {
       values[AppPreferences._subtitleDelayKey],
     );
     updateChannel = switch (values[AppPreferences._includePrereleasesKey]) {
-      'true' || 'preview' => UpdateChannel.preview,
-      'daily' => UpdateChannel.daily,
+      'true' || 'preview' || 'daily' => UpdateChannel.preview,
       _ => UpdateChannel.stable,
     };
     skippedUpdateVersion = values['skippedUpdateVersion'];
@@ -908,46 +909,7 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._tmdbImageBaseUrlKey] ??
         'https://image.tmdb.org/t/p';
     _tmdbLanguage = values[AppPreferences._tmdbLanguageKey] ?? '';
-    _aiSubtitleApiBaseUrl =
-        values[AppPreferences._aiSubtitleApiBaseUrlKey] ??
-        'https://api.deepseek.com/v1';
-    _aiSubtitleApiKey = values[AppPreferences._aiSubtitleApiKeyKey] ?? '';
-    _aiSubtitleModel =
-        values[AppPreferences._aiSubtitleModelKey] ?? 'deepseek-chat';
-    final savedProfiles = values[AppPreferences._aiProfilesKey];
-    _aiProfiles = [];
-    if (savedProfiles != null) {
-      try {
-        final profiles = jsonDecode(savedProfiles);
-        if (profiles is List) {
-          _aiProfiles = [
-            for (final entry in profiles)
-              if (entry case [String url, String model, String key]
-                  when model.trim().isNotEmpty &&
-                      AiSubtitleEndpointPolicy.isValidApiBaseUrl(
-                        Uri.tryParse(url),
-                      ))
-                (url: url, model: model, key: key),
-          ];
-        }
-      } on FormatException {
-        // 配置损坏时继续使用上面恢复的单服务设置。
-      }
-    }
-    if (_aiProfiles.isNotEmpty) {
-      _aiSubtitleApiBaseUrl = _aiProfiles.first.url;
-      _aiSubtitleModel = _aiProfiles.first.model;
-      _aiSubtitleApiKey = _aiProfiles.first.key;
-    } else if (_aiSubtitleApiKey.isNotEmpty ||
-        values[AppPreferences._aiSubtitleApiBaseUrlKey] != null) {
-      _aiProfiles = [
-        (
-          url: _aiSubtitleApiBaseUrl,
-          model: _aiSubtitleModel,
-          key: _aiSubtitleApiKey,
-        ),
-      ];
-    }
+    await _restoreProfiles(values, failedKeys);
     _aiSubtitleTargetLanguage =
         values[AppPreferences._aiSubtitleTargetLanguageKey] ?? '简体中文';
     _aiSubtitleBilingual =

@@ -1,24 +1,150 @@
 part of 'app_preferences.dart';
 
+const _profileKeysKey = 'ai_profile_keys_v1';
+
+String _endpoint(String url) =>
+    (Uri.tryParse(url)?.toString() ?? url).replaceFirst(RegExp(r'/+$'), '');
+
+String _newProfileId() {
+  final random = Random.secure();
+  return base64Url.encode(List.generate(18, (_) => random.nextInt(256)));
+}
+
+class _AiProfile {
+  _AiProfile(this.id, this.url, this.model);
+  factory _AiProfile.legacy(String url, String model) => _AiProfile(
+    'legacy-${base64Url.encode(utf8.encode(jsonEncode([_endpoint(url), model])))}',
+    url,
+    model,
+  );
+  factory _AiProfile.decode(Map row) => row['id'] == null
+      ? _AiProfile.legacy(row['url'], row['model'])
+      : _AiProfile(row['id'], row['url'], row['model']);
+  final String id, url, model;
+  // ID 绑定地址，避免同步记录更换主机后沿用旧密钥。
+  String get keySlot => jsonEncode([id, _endpoint(url)]);
+  String get fallback => _endpoint(url);
+  Map<String, String> toJson() => {
+    'id': id,
+    'url': url,
+    'model': model,
+    'name': Uri.tryParse(url)?.host ?? '未知服务',
+    'type': 'openai',
+  };
+}
+
 extension AppPreferencesProfiles on AppPreferences {
-  Future<void> _saveProfiles(
-    List<({String url, String model, String key})> profiles,
+  void _activate(List<_AiProfile> profiles) {
+    _aiProfiles = profiles;
+    final active = profiles.firstOrNull;
+    _aiSubtitleApiBaseUrl = active?.url ?? 'https://api.deepseek.com/v1';
+    _aiSubtitleModel = active?.model ?? 'deepseek-chat';
+    _aiSubtitleApiKey = active == null
+        ? ''
+        : _profileKeys[active.keySlot] ?? _profileKeys[active.fallback] ?? '';
+  }
+
+  Future<void> _restoreProfiles(
+    Map<String, String?> values,
+    List<String> failures,
   ) async {
+    final raw = values[AppPreferences._aiProfilesKey];
+    final profiles = <_AiProfile>[];
+    bool migrate = false;
+    bool validEmpty = false;
+    try {
+      final keys = jsonDecode(values[_profileKeysKey] ?? '{}');
+      if (keys is! Map || !keys.values.every((v) => v is String)) {
+        throw const FormatException();
+      }
+      _profileKeys
+        ..clear()
+        ..addAll(keys.cast<String, String>());
+    } on FormatException {
+      failures.add(_profileKeysKey);
+    }
+    void legacy(String url, String model, String key) {
+      final p = _portableEndpoint(url)
+          ? _AiProfile.legacy(url, model)
+          : _AiProfile(_newProfileId(), url, model);
+      profiles.add(p);
+      _profileKeys[p.keySlot] = key;
+      if (key.isNotEmpty) _profileKeys.putIfAbsent(p.fallback, () => key);
+      migrate = true;
+    }
+
+    if (raw != null) {
+      try {
+        final rows = jsonDecode(raw);
+        if (rows is! List) throw const FormatException();
+        validEmpty = rows.isEmpty;
+        for (final row in rows) {
+          if (row case [String url, String model, String key]
+              when model.trim().isNotEmpty &&
+                  AiSubtitleEndpointPolicy.isValidApiBaseUrl(
+                    Uri.tryParse(url),
+                  )) {
+            legacy(url, model, key);
+          } else if (row case {
+            'id': String _,
+            'model': String _,
+            'url': String _,
+          }) {
+            profiles.add(_AiProfile.decode(row));
+          } else {
+            failures.add(AppPreferences._aiProfilesKey);
+          }
+        }
+      } on FormatException {
+        failures.add(AppPreferences._aiProfilesKey);
+      }
+    }
+    final key = values[AppPreferences._aiSubtitleApiKeyKey] ?? '';
+    final url = values[AppPreferences._aiSubtitleApiBaseUrlKey];
+    if (profiles.isEmpty && !validEmpty && (key.isNotEmpty || url != null)) {
+      legacy(
+        url ?? 'https://api.deepseek.com/v1',
+        values[AppPreferences._aiSubtitleModelKey] ?? 'deepseek-chat',
+        key,
+      );
+    }
+    _activate(profiles);
+    if (migrate &&
+        !failures.contains(_profileKeysKey) &&
+        !failures.contains(AppPreferences._aiProfilesKey)) {
+      try {
+        await _saveProfiles(profiles, keys: _profileKeys, notify: false);
+      } on Object {
+        failures.add(AppPreferences._aiProfilesKey);
+      }
+    }
+  }
+
+  Future<void> _saveProfiles(
+    List<_AiProfile> profiles, {
+    Map<String, String>? keys,
+    bool notify = true,
+  }) async {
     if (_savingProfiles) throw const FormatException('正在保存服务，请稍后重试');
     _savingProfiles = true;
     try {
+      if (keys != null) {
+        await _storage.write(key: _profileKeysKey, value: jsonEncode(keys));
+      }
       await _storage.write(
         key: AppPreferences._aiProfilesKey,
-        value: jsonEncode([
-          for (final p in profiles) [p.url, p.model, p.key],
-        ]),
+        value: jsonEncode(profiles),
       );
-      _aiProfiles = profiles;
-      _aiSubtitleApiBaseUrl = profiles.first.url;
-      _aiSubtitleModel = profiles.first.model;
-      _aiSubtitleApiKey = profiles.first.key;
-      notifyListeners();
-      await _storage.delete(key: AppPreferences._aiSubtitleApiKeyKey);
+      if (keys != null && !identical(keys, _profileKeys)) {
+        _profileKeys
+          ..clear()
+          ..addAll(keys);
+      }
+      _activate(profiles);
+      if (notify) notifyListeners();
+      if (keys != null) {
+        await _storage.delete(key: AppPreferences._aiSubtitleApiKeyKey);
+      }
     } finally {
       _savingProfiles = false;
     }
@@ -27,9 +153,17 @@ extension AppPreferencesProfiles on AppPreferences {
   Future<void> selectAiProfile(int index, {bool remove = false}) async {
     final next = [..._aiProfiles];
     final profile = next.removeAt(index);
-    if (!remove) next.insert(0, profile);
-    if (next.isEmpty) throw const FormatException('请至少保留一个服务');
-    await _saveProfiles(next);
+    if (!remove) return _saveProfiles([profile, ...next]);
+    final keys = {..._profileKeys}
+      ..remove(profile.keySlot)
+      ..remove(profile.fallback);
+    for (final other in next.where((p) => p.fallback == profile.fallback)) {
+      final key = keys[other.keySlot];
+      if (key != null && key.isNotEmpty) {
+        keys.putIfAbsent(other.fallback, () => key);
+      }
+    }
+    await _saveProfiles(next, keys: keys);
   }
 
   Future<void> setAiSubtitleTranslationService({
@@ -66,10 +200,12 @@ extension AppPreferencesProfiles on AppPreferences {
     )) {
       throw const FormatException('该地址和模型已保存，请直接切换');
     }
-    await _saveProfiles([
-      (url: normalizedUrl, model: normalizedModel, key: key),
-      ...others,
-    ]);
+    final id = add || _aiProfiles.isEmpty
+        ? _newProfileId()
+        : _aiProfiles.first.id;
+    final profile = _AiProfile(id, normalizedUrl, normalizedModel);
+    final keys = {..._profileKeys, profile.keySlot: key, profile.fallback: key};
+    await _saveProfiles([profile, ...others], keys: keys);
   }
 
   Future<void> setAiSubtitlePresentation({

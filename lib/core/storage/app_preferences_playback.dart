@@ -568,9 +568,6 @@ extension AppPreferencesPlayback on AppPreferences {
     await setPlayerUiPreferences(
       _playerUiPreferences.copyWith(longPressFastSpeed: value),
     );
-    _longPressSpeed = value;
-    notifyListeners();
-    await _writeDebounced(AppPreferences._longPressSpeedKey, value.toString());
   }
 
   Future<void> setSeekMode(SeekMode value) async {

@@ -93,29 +93,68 @@ void main() {
     expect(versions[0].compareTo(versions[1]), isNegative);
     expect(versions[1].compareTo(versions[2]), isNegative);
   });
-  test('正式版拒绝 dev，尝鲜版指针失效回退列表，每日版按指针', () async {
-    for (final channel in UpdateChannel.values) {
-      final check = GitHubReleaseUpdateChecker(
-        channel: channel,
-        client: MockClient((r) async {
-          final entry = {
-            'tag_name': 'v0.1.2-dev.42',
+  test('正式版拒绝 dev，尝鲜版优先按指针并在失效时回退列表', () async {
+    final stable = GitHubReleaseUpdateChecker(
+      channel: UpdateChannel.stable,
+      client: MockClient((r) async {
+        final entry = {
+          'tag_name': 'v0.1.2-dev.42',
+          'draft': false,
+          'prerelease': false,
+        };
+        return http.Response(jsonEncode(entry), 200);
+      }),
+    );
+    expect(
+      (await stable.check(currentVersion: '0.1.2-dev.41')).hasUpdate,
+      isFalse,
+    );
+
+    final previewPointer = GitHubReleaseUpdateChecker(
+      channel: UpdateChannel.preview,
+      client: MockClient((r) async {
+        if (r.url.host.startsWith('raw')) {
+          return http.Response('{"preview":"0.1.2-dev.43"}', 200);
+        }
+        return http.Response(
+          jsonEncode({
+            'tag_name': 'v0.1.2-dev.43',
             'draft': false,
-            'prerelease': false,
-          };
-          if (r.url.host.startsWith('raw'))
-            return http.Response('{"daily":"0.1.2-dev.42"}', 200);
-          return http.Response(
-            jsonEncode(r.url.hasQuery ? [entry] : entry),
-            200,
-          );
-        }),
-      );
-      expect(
-        (await check.check(currentVersion: '0.1.2-dev.41')).hasUpdate,
-        channel != UpdateChannel.stable,
-      );
-    }
+            'prerelease': true,
+          }),
+          200,
+        );
+      }),
+    );
+    final pointerResult = await previewPointer.check(
+      currentVersion: '0.1.2-dev.41',
+    );
+    expect(pointerResult.hasUpdate, isTrue);
+    expect(pointerResult.latestVersion.toString(), '0.1.2-dev.43');
+
+    final previewFallback = GitHubReleaseUpdateChecker(
+      channel: UpdateChannel.preview,
+      client: MockClient((r) async {
+        if (r.url.host.startsWith('raw')) {
+          return http.Response('not found', 404);
+        }
+        return http.Response(
+          jsonEncode([
+            {
+              'tag_name': 'v0.1.2-dev.42',
+              'draft': false,
+              'prerelease': true,
+            },
+          ]),
+          200,
+        );
+      }),
+    );
+    final fallbackResult = await previewFallback.check(
+      currentVersion: '0.1.2-dev.41',
+    );
+    expect(fallbackResult.hasUpdate, isTrue);
+    expect(fallbackResult.latestVersion.toString(), '0.1.2-dev.42');
   });
   test('按 ABI 选择手机 APK 和摘要', () {
     final names = [

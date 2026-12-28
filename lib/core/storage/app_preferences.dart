@@ -2,6 +2,7 @@ import '../update/release_update_checker.dart';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
@@ -23,6 +24,7 @@ import '../domain/mpv_custom_configuration.dart';
 import '../domain/cupertino_home_configuration.dart';
 import 'app_preferences_models.dart';
 import 'cove_secure_storage.dart';
+import 'canonical_json.dart';
 
 export '../domain/anime4k_policy.dart' show Anime4kMode;
 export '../domain/cupertino_home_configuration.dart';
@@ -519,7 +521,7 @@ class AppPreferences extends ChangeNotifier {
   static const maxPlaybackSelectionPreferences = 1024;
   static const maxDanmakuFilterRules = 64;
   static final _defaultSpeedValues = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0};
-  static final _longPressSpeedValues = {1.5, 2.0, 3.0, 4.0, 6.0, 8.0};
+  static final _longPressSpeedValues = {1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0};
   static const _controlOverlayDurationSecondsValues = {3, 4, 5, 8};
   static const _maxBitrateMbpsValues = {2, 5, 8, 12, 20, 40, 80, 120};
   static const _subtitleScaleMinimum = .5;
@@ -658,7 +660,7 @@ class AppPreferences extends ChangeNotifier {
   SegmentSkipPolicy _outroSkipPolicy = SegmentSkipPolicy.showButton;
   double _defaultSpeed = 1;
   bool _longPressSpeedEnabled = true;
-  double _longPressSpeed = 2;
+  double get _longPressSpeed => _playerUiPreferences.longPressFastSpeed;
   String _defaultResizeMode = 'fit';
   int _seekStepSeconds = 10;
   SeekMode _seekMode = SeekMode.precise;
@@ -1105,8 +1107,8 @@ class AppPreferences extends ChangeNotifier {
   bool get aiSpeechTranslateAfterRecognition =>
       _aiSpeechTranslateAfterRecognition;
 
-  // 第一项为当前服务。地址、模型和凭据一起写入安全存储，避免切换时串用密钥。
-  List<({String url, String model, String key})> _aiProfiles = [];
+  List<_AiProfile> _aiProfiles = [];
+  final _profileKeys = <String, String>{};
   List<String> get aiProfileLabels => [
     for (final profile in _aiProfiles)
       '${Uri.tryParse(profile.url)?.host ?? '未知服务'} · ${profile.model}',
@@ -1315,7 +1317,7 @@ class AppPreferences extends ChangeNotifier {
           ),
         )
         .onlyEnabled(
-          source: _rememberVideoSource && _rememberVideoQuality,
+          source: _rememberVideoSource,
           quality: _rememberVideoQuality,
           audio: _rememberAudioTrack,
           subtitle: _rememberSubtitleTrack,

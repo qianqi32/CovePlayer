@@ -290,7 +290,6 @@ extension _HomeSettingsCupertinoPlayer on _SettingsTabState {
                 ],
                 onSelected: (v) => preferences.setPlayerUiPreferences(
                   ui.copyWith(
-                    autoEngine: v != PlaybackFallbackEngine.off,
                     playbackFallbackEngine: v,
                   ),
                 ),

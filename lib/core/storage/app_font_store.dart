@@ -18,7 +18,16 @@ abstract final class AppFontStore {
     final path =
         '${directory.path}/ui-${DateTime.now().microsecondsSinceEpoch}.$ext';
     await file.saveTo(path);
-    await AppFontRuntime.load(path);
+    try {
+      await AppFontRuntime.load(path);
+    } on Object {
+      try {
+        await File(path).delete();
+      } on Object {
+        // Ignore cleanup failure for invalid imported font.
+      }
+      rethrow;
+    }
     return path;
   }
 }

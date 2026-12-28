@@ -11,6 +11,7 @@ import '../network/cove_http_client.dart';
 import '../network/server_http_error_message.dart';
 import 'app_preferences.dart';
 import 'cove_secure_storage.dart';
+import 'canonical_json.dart';
 import 'webdav_backup_service.dart';
 
 part 'webdav_sync_models.dart';
@@ -124,10 +125,7 @@ class WebDavSyncService {
     if (remote == null) {
       await _ensureSyncDirectories(configuration);
       final initialized = await _initializeRemote(configuration, local);
-      await _writeBaseline(remoteIdentity, initialized.state);
-      return _currentStateHash(preferences) == localHash
-          ? WebDavSyncResult._(WebDavSyncStatus.synchronized)
-          : WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
+      return _verifyLocalState(preferences, remoteIdentity, initialized);
     }
 
     final baseline = await _readBaseline(
@@ -140,6 +138,7 @@ class WebDavSyncService {
       }
       if (initialChoice == WebDavSyncInitialChoice.cloud) {
         return _acceptRemoteState(
+          configuration: configuration,
           preferences: preferences,
           capturedLocal: local,
           remoteIdentity: remoteIdentity,
@@ -154,10 +153,7 @@ class WebDavSyncService {
         remote,
         local,
       );
-      await _writeBaseline(remoteIdentity, published.state);
-      return _currentStateHash(preferences) == localHash
-          ? WebDavSyncResult._(WebDavSyncStatus.synchronized)
-          : WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
+      return _verifyLocalState(preferences, remoteIdentity, published);
     }
 
     final merge = _mergeStates(
@@ -180,9 +176,10 @@ class WebDavSyncService {
       }
     }
 
-    final desired = merge.state;
+    final desired = preferences.upgradeSyncState(merge.state);
     if (_stateHash(desired) == remote.stateHash) {
       return _acceptRemoteState(
+        configuration: configuration,
         preferences: preferences,
         capturedLocal: local,
         remoteIdentity: remoteIdentity,
@@ -201,11 +198,11 @@ class WebDavSyncService {
     if (!restored) {
       return WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
     }
-    await _writeBaseline(remoteIdentity, published.state);
-    return WebDavSyncResult._(WebDavSyncStatus.synchronized);
+    return _verifyLocalState(preferences, remoteIdentity, published);
   }
 
   Future<WebDavSyncResult> _acceptRemoteState({
+    required WebDavConfiguration configuration,
     required AppPreferences preferences,
     required Map<String, dynamic> capturedLocal,
     required String remoteIdentity,
@@ -213,12 +210,12 @@ class WebDavSyncService {
   }) async {
     final localHash = _stateHash(capturedLocal);
     if (localHash == remote.stateHash) {
-      if (_currentStateHash(preferences) != localHash) {
-        await _writeBaseline(remoteIdentity, remote.state);
-        return WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
-      }
-      await _writeBaseline(remoteIdentity, remote.state);
-      return WebDavSyncResult._(WebDavSyncStatus.unchanged);
+      return _verifyLocalState(
+        preferences,
+        remoteIdentity,
+        remote,
+        unchanged: true,
+      );
     }
     final restored = await preferences.restoreSyncJson(
       remote.state,
@@ -227,8 +224,37 @@ class WebDavSyncService {
     if (!restored) {
       return WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
     }
-    await _writeBaseline(remoteIdentity, remote.state);
-    return WebDavSyncResult._(WebDavSyncStatus.synchronized);
+    final upgraded = preferences.upgradeSyncState(remote.state);
+    if (_stateHash(upgraded) != remote.stateHash) {
+      await preferences.catalogs?.refresh();
+      if (_currentStateHash(preferences) != _stateHash(upgraded)) {
+        return WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
+      }
+      final published = await _publishMergedState(
+        configuration,
+        remote,
+        upgraded,
+      );
+      return _verifyLocalState(preferences, remoteIdentity, published);
+    }
+    return _verifyLocalState(preferences, remoteIdentity, remote);
+  }
+
+  Future<WebDavSyncResult> _verifyLocalState(
+    AppPreferences preferences,
+    String identity,
+    _RemoteSyncState remote, {
+    bool unchanged = false,
+  }) async {
+    await preferences.catalogs?.refresh();
+    final actual = _captureState(preferences);
+    if (_stateHash(actual) != remote.stateHash) {
+      return WebDavSyncResult._(WebDavSyncStatus.localChangesPreserved);
+    }
+    await _writeBaseline(identity, actual);
+    return WebDavSyncResult._(
+      unchanged ? WebDavSyncStatus.unchanged : WebDavSyncStatus.synchronized,
+    );
   }
 
   Future<_RemoteSyncState> _initializeRemote(

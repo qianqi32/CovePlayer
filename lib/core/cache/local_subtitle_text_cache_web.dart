@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'media_source.dart';
+import '../domain/media_source.dart';
 import 'subtitle_cue_parser.dart';
 import '../../player/subtitle_playback_policy.dart';
 

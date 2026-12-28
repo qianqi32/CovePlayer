@@ -238,18 +238,50 @@ extension AppPreferencesBackup on AppPreferences {
         () => _restoreBackupJsonImpl({...toBackupJson(), ...selected}),
       );
 
+  // 旧快照缺少服务 ID 或带有已失效的兼容开关。仅规范化这些已知字段。
+  Map<String, dynamic> upgradeSyncState(Map<String, dynamic> state) {
+    final next = {...state};
+    if (state['aiServices'] case final Map ai) {
+      next['aiServices'] = {
+        ...ai,
+        'profiles': [
+          for (final row in ai['profiles']) _AiProfile.decode(row).toJson(),
+        ],
+      };
+    }
+    final raw = state['playerUiPreferences'];
+    final ui = PlayerUiPreferences.fromJson(raw);
+    if (raw is Map && ui != null) {
+      next['playerUiPreferences'] = {
+        ...raw,
+        'autoEngine': ui.autoEngine,
+        'showSeekButtons': ui.showSeekButtons,
+        'leftLongPressSlowEnabled': ui.leftLongPressSlowEnabled,
+      };
+      if (raw.containsKey('longPressFastSpeed')) {
+        next['longPressSpeed'] = ui.longPressFastSpeed;
+      }
+    }
+    return next;
+  }
+
   Future<bool> restoreSyncJson(
     Map<String, dynamic> value, {
     Map<String, dynamic>? ifUnchangedFrom,
   }) {
     return _serializeRestoreOperation(() async {
+      await catalogs?.refresh();
       validateSyncJson(value);
       if (ifUnchangedFrom != null &&
-          jsonEncode(toSyncJson()) != jsonEncode(ifUnchangedFrom)) {
+          canonicalJson(toSyncJson()) != canonicalJson(ifUnchangedFrom)) {
         return false;
       }
       final merged = <String, dynamic>{...toBackupJson(), ...value};
-      await _restoreBackupJsonImpl(merged);
+      try {
+        await _restoreBackupJsonImpl(merged);
+      } on CatalogChangedDuringSync {
+        return false;
+      }
       return true;
     });
   }
@@ -556,13 +588,7 @@ extension AppPreferencesBackup on AppPreferences {
     }
     _longPressSpeedEnabled =
         value['longPressSpeedEnabled'] as bool? ?? _longPressSpeedEnabled;
-    final longPressSpeed = value['longPressSpeed'];
-    if (longPressSpeed is num &&
-        AppPreferences._longPressSpeedValues.contains(
-          longPressSpeed.toDouble(),
-        )) {
-      _longPressSpeed = longPressSpeed.toDouble();
-    }
+    final legacySpeed = (value['longPressSpeed'] as num?)?.toDouble();
     _defaultResizeMode =
         value['defaultResizeMode'] as String? ?? _defaultResizeMode;
     _seekStepSeconds = value['seekStepSeconds'] as int? ?? _seekStepSeconds;
@@ -687,12 +713,13 @@ extension AppPreferencesBackup on AppPreferences {
         PlayerUiPreferences.fromJson(switch (value['playerUiPreferences']) {
           final Map ui => {
             ...ui,
-            if (!ui.containsKey('longPressFastSpeed'))
-              'longPressFastSpeed': _longPressSpeed,
+            if (!ui.containsKey('longPressFastSpeed') &&
+                !ui.containsKey('longPressSpeed'))
+              'longPressFastSpeed': legacySpeed ?? _longPressSpeed,
           },
           _ => null,
         }) ??
-        _playerUiPreferences;
+        _playerUiPreferences.copyWith(longPressFastSpeed: legacySpeed);
     _bufferPreset =
         _bufferPresetFor(value['bufferPreset'] as String?) ?? _bufferPreset;
     _mpvBufferPreset =

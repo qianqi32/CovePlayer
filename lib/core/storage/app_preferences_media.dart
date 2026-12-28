@@ -242,7 +242,7 @@ extension AppPreferencesMedia on AppPreferences {
     );
     if (key.isEmpty) return Future<void>.value();
     final enabledValue = value.onlyEnabled(
-      source: _rememberVideoSource && _rememberVideoQuality,
+      source: _rememberVideoSource,
       quality: _rememberVideoQuality,
       audio: _rememberAudioTrack,
       subtitle: _rememberSubtitleTrack,

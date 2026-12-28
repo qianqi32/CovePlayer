@@ -19,7 +19,44 @@ const _configuration = WebDavConfiguration(
 
 const _headPath = '/files/CovePlayer/sync-v1/head.json';
 
+class _DelayedCatalog implements PortableCatalogs {
+  @override
+  final snapshot = <String, List<Object?>>{};
+  bool delayed = true;
+  @override
+  Future<void> refresh() async {}
+  @override
+  void validate(Map<String, dynamic> data) {}
+  @override
+  Future<void> apply(Map<String, dynamic> data) async {
+    if (!delayed) snapshot.addAll(data.cast<String, List<Object?>>());
+  }
+}
+
 void main() {
+  test('恢复报告成功但实际未应用时保留原基线，重试仍可拉取', () async {
+    final server = _MemoryWebDavClient();
+    final first = _Device(server);
+    final second = _Device(server);
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    await first.sync();
+    await second.sync(initialChoice: WebDavSyncInitialChoice.cloud);
+    final baseline = second.storage.values['webdav_sync_v1_baseline'];
+    expect(baseline, isNotNull);
+    final source = _DelayedCatalog();
+    final target = _DelayedCatalog();
+    first.preferences.catalogs = source;
+    second.preferences.catalogs = target;
+    source.snapshot['iconSubscriptions'] = ['https://example.org/icons'];
+    await first.sync();
+    final result = await second.sync();
+    target.delayed = false;
+    expect(result.status, WebDavSyncStatus.localChangesPreserved);
+    expect(second.storage.values['webdav_sync_v1_baseline'], baseline);
+    expect((await second.sync()).status, WebDavSyncStatus.synchronized);
+    expect(target.snapshot, source.snapshot);
+  });
   test(
     'sync projection is an exact allowlist and preserves excluded values',
     () async {

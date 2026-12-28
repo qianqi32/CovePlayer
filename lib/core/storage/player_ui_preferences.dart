@@ -25,7 +25,6 @@ class PlayerUiPreferences {
     this.topTools = defaultTop,
     this.bottomTools = defaultBottom,
     this.toolLabels = false,
-    this.autoEngine = true,
     this.longPressFastSpeed = 2,
     this.rightLongPressAction = LongPressAction.fast,
     this.leftLongPressAction = LongPressAction.fast,
@@ -59,11 +58,9 @@ class PlayerUiPreferences {
     this.swipeEpisodes = false,
     this.prefetchEpisode = false,
     this.showCenterPlayButton = true,
-    this.showSeekButtons = false,
     this.rewindSeconds = 10,
     this.forwardSeconds = 10,
     this.longPressSwipeSpeedEnabled = true,
-    this.leftLongPressSlowEnabled = false,
     this.leftLongPressSlowSpeed = .5,
     this.showClock = true,
     this.showNetworkSpeed = true,
@@ -91,7 +88,7 @@ class PlayerUiPreferences {
   final List<PlayerTool> topTools;
   final List<PlayerTool> bottomTools;
   final bool toolLabels;
-  final bool autoEngine;
+  bool get autoEngine => playbackFallbackEngine != PlaybackFallbackEngine.off;
   final double longPressFastSpeed;
   final LongPressAction rightLongPressAction;
   final LongPressAction leftLongPressAction;
@@ -154,11 +151,12 @@ class PlayerUiPreferences {
   final bool swipeEpisodes;
   final bool prefetchEpisode;
   final bool showCenterPlayButton;
-  final bool showSeekButtons;
+  bool get showSeekButtons => showSeekBackwardButton || showSeekForwardButton;
   final int rewindSeconds;
   final int forwardSeconds;
   final bool longPressSwipeSpeedEnabled;
-  final bool leftLongPressSlowEnabled;
+  bool get leftLongPressSlowEnabled =>
+      leftLongPressAction == LongPressAction.slow;
   final double leftLongPressSlowSpeed;
   final bool showClock;
   final bool showNetworkSpeed;
@@ -254,7 +252,6 @@ class PlayerUiPreferences {
     topTools: topTools ?? this.topTools,
     bottomTools: bottomTools ?? this.bottomTools,
     toolLabels: toolLabels ?? this.toolLabels,
-    autoEngine: autoEngine ?? this.autoEngine,
     longPressFastSpeed: longPressFastSpeed ?? this.longPressFastSpeed,
     rightLongPressAction: rightLongPressAction ?? this.rightLongPressAction,
     leftLongPressAction:
@@ -290,7 +287,12 @@ class PlayerUiPreferences {
     showPipButton: showPipButton ?? this.showPipButton,
     showDanmakuButton: showDanmakuButton ?? this.showDanmakuButton,
     playbackFallbackEngine:
-        playbackFallbackEngine ?? this.playbackFallbackEngine,
+        playbackFallbackEngine ??
+        switch (autoEngine) {
+          false => PlaybackFallbackEngine.off,
+          true when !this.autoEngine => PlaybackFallbackEngine.mpv,
+          _ => this.playbackFallbackEngine,
+        },
     episodePanelStyle: episodePanelStyle ?? this.episodePanelStyle,
     autoVersion: autoVersion ?? this.autoVersion,
     autoRoute: autoRoute ?? this.autoRoute,
@@ -305,13 +307,10 @@ class PlayerUiPreferences {
     swipeEpisodes: swipeEpisodes ?? this.swipeEpisodes,
     prefetchEpisode: prefetchEpisode ?? this.prefetchEpisode,
     showCenterPlayButton: showCenterPlayButton ?? this.showCenterPlayButton,
-    showSeekButtons: showSeekButtons ?? this.showSeekButtons,
     rewindSeconds: seekBackwardSeconds ?? rewindSeconds ?? this.rewindSeconds,
     forwardSeconds: seekForwardSeconds ?? forwardSeconds ?? this.forwardSeconds,
     longPressSwipeSpeedEnabled:
         longPressSwipeSpeedEnabled ?? this.longPressSwipeSpeedEnabled,
-    leftLongPressSlowEnabled:
-        leftLongPressSlowEnabled ?? this.leftLongPressSlowEnabled,
     leftLongPressSlowSpeed:
         longPressSlowSpeed ??
         leftLongPressSlowSpeed ??
@@ -474,7 +473,9 @@ class PlayerUiPreferences {
 
       longPressFastSpeed: switch (value['longPressFastSpeed'] ??
           value['longPressSpeed']) {
-        final num speed when speed >= 1.5 && speed <= 4 => speed.toDouble(),
+        final num speed
+            when (speed >= 1.5 && speed <= 4) || speed == 6 || speed == 8 =>
+          speed.toDouble(),
         _ => 2.0,
       },
       rightLongPressAction: choice(
@@ -485,7 +486,7 @@ class PlayerUiPreferences {
       leftLongPressAction: choice(
         LongPressAction.values,
         'leftLongPressAction',
-        base.leftLongPressSlowEnabled
+        readBool('leftLongPressSlowEnabled', false)
             ? LongPressAction.slow
             : LongPressAction.fast,
       ),
@@ -513,13 +514,13 @@ class PlayerUiPreferences {
       ),
       showSeekForwardButton: readBool(
         'showSeekForwardButton',
-        base.showSeekButtons,
+        readBool('showSeekButtons', false),
       ),
       showNextEpisodeButton: readBool('showNextEpisodeButton', true),
       showPreviousEpisodeButton: readBool('showPreviousEpisodeButton', true),
       showSeekBackwardButton: readBool(
         'showSeekBackwardButton',
-        base.showSeekButtons,
+        readBool('showSeekButtons', false),
       ),
       showScreenshotButton: readBool('showScreenshotButton', true),
       showPipButton: readBool('showPipButton', true),
@@ -537,7 +538,6 @@ class PlayerUiPreferences {
       topTools: top,
       bottomTools: bottom,
       toolLabels: readBool('toolLabels', false),
-      autoEngine: readBool('autoEngine', true),
       autoVersion: readBool('autoVersion', true),
       autoRoute: readBool('autoRoute', false),
       playerBadges: readBool('playerBadges', true),
@@ -561,14 +561,9 @@ class PlayerUiPreferences {
       swipeEpisodes: readBool('swipeEpisodes', false),
       prefetchEpisode: readBool('prefetchEpisode', false),
       showCenterPlayButton: readBool('showCenterPlayButton', true),
-      showSeekButtons: switch (value['toolbarVersion']) {
-        null || 1 || 2 || 3 => false,
-        _ => readBool('showSeekButtons', false),
-      },
       rewindSeconds: rewind,
       forwardSeconds: forward,
       longPressSwipeSpeedEnabled: readBool('longPressSwipeSpeedEnabled', true),
-      leftLongPressSlowEnabled: readBool('leftLongPressSlowEnabled', false),
       leftLongPressSlowSpeed: switch (value['leftLongPressSlowSpeed']) {
         final num speed when speed == .25 || speed == .5 || speed == .75 =>
           speed.toDouble(),
@@ -652,7 +647,6 @@ class PlayerUiPreferences {
           listEquals(topTools, other.topTools) &&
           listEquals(bottomTools, other.bottomTools) &&
           toolLabels == other.toolLabels &&
-          autoEngine == other.autoEngine &&
           longPressFastSpeed == other.longPressFastSpeed &&
           rightLongPressAction == other.rightLongPressAction &&
           leftLongPressAction == other.leftLongPressAction &&
@@ -687,11 +681,9 @@ class PlayerUiPreferences {
           swipeEpisodes == other.swipeEpisodes &&
           prefetchEpisode == other.prefetchEpisode &&
           showCenterPlayButton == other.showCenterPlayButton &&
-          showSeekButtons == other.showSeekButtons &&
           rewindSeconds == other.rewindSeconds &&
           forwardSeconds == other.forwardSeconds &&
           longPressSwipeSpeedEnabled == other.longPressSwipeSpeedEnabled &&
-          leftLongPressSlowEnabled == other.leftLongPressSlowEnabled &&
           leftLongPressSlowSpeed == other.leftLongPressSlowSpeed &&
           showClock == other.showClock &&
           showNetworkSpeed == other.showNetworkSpeed &&
@@ -720,7 +712,6 @@ class PlayerUiPreferences {
     Object.hashAll(topTools),
     Object.hashAll(bottomTools),
     toolLabels,
-    autoEngine,
     longPressFastSpeed,
     rightLongPressAction,
     leftLongPressAction,
@@ -754,11 +745,9 @@ class PlayerUiPreferences {
     swipeEpisodes,
     prefetchEpisode,
     showCenterPlayButton,
-    showSeekButtons,
     rewindSeconds,
     forwardSeconds,
     longPressSwipeSpeedEnabled,
-    leftLongPressSlowEnabled,
     leftLongPressSlowSpeed,
     showClock,
     showNetworkSpeed,

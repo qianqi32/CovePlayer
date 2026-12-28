@@ -30,6 +30,7 @@ extension _SettingsTabChoices on _SettingsTabState {
   List<CoveSettingsChoice<double>> _longPressSpeedChoices() => const [
     CoveSettingsChoice(value: 1.5, label: '1.5x'),
     CoveSettingsChoice(value: 2, label: '2x'),
+    CoveSettingsChoice(value: 2.5, label: '2.5x'),
     CoveSettingsChoice(value: 3, label: '3x'),
     CoveSettingsChoice(value: 4, label: '4x'),
     CoveSettingsChoice(value: 6, label: '6x'),

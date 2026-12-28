@@ -3,6 +3,36 @@ import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/player/video_quality_selector.dart';
 
 void main() {
+  test('独立按钮和左侧长按决定快捷设置，忽略冲突的旧字段', () {
+    const defaults = PlayerUiPreferences();
+    for (final ui in [
+      defaults.copyWith(showSeekBackwardButton: true),
+      defaults.copyWith(showSeekForwardButton: true),
+    ]) {
+      expect(ui.showSeekButtons, isTrue);
+      expect(ui.copyWith(showSeekButtons: false).showSeekButtons, isFalse);
+      final slow = ui.copyWith(leftLongPressAction: LongPressAction.slow);
+      expect(slow.leftLongPressSlowEnabled, isTrue);
+      expect(
+        slow
+            .copyWith(leftLongPressAction: LongPressAction.off)
+            .leftLongPressSlowEnabled,
+        isFalse,
+      );
+      expect(
+        PlayerUiPreferences.fromJson({
+          ...slow.toJson(),
+          'showSeekButtons': false,
+          'leftLongPressSlowEnabled': false,
+        }),
+        slow,
+      );
+    }
+    expect(
+      defaults.copyWith(leftLongPressSlowEnabled: true).leftLongPressAction,
+      LongPressAction.slow,
+    );
+  });
   test('左右操作和控制按钮独立保存', () {
     const defaults = PlayerUiPreferences();
     expect(defaults.showSeekForwardButton, false);

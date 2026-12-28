@@ -262,6 +262,17 @@ class ServerIconCatalog {
     return pack;
   }
 
+  Future<void> applySubscriptions(
+    Set<String> removed,
+    List<ServerIconPack> added,
+  ) => _update(
+    (items) => [
+      for (final item in items)
+        if (!removed.contains(item.sourceUrl)) item,
+      ...added,
+    ],
+  );
+
   Future<void> remove(String sourceUrl) async {
     final source = _validatedSource(sourceUrl);
     await _requests[source];

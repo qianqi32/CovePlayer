@@ -82,7 +82,6 @@ class _AboutPageState extends State<AboutPage> {
                 value: _channel,
                 choices: [
                   CoveSettingsChoice(value: UpdateChannel.stable, label: context.l10n.text('正式版')),
-                  CoveSettingsChoice(value: UpdateChannel.daily, label: context.l10n.text('每日版')),
                   CoveSettingsChoice(value: UpdateChannel.preview, label: context.l10n.text('尝鲜版')),
                 ],
                 onSelected: _setChannel,

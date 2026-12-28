@@ -1,7 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import '../core/network/cove_http_client.dart';
-import '../features/library/webdav_range_proxy.dart';
+import '../core/network/webdav_range_proxy.dart';
 import 'mpv_network_policy.dart';
 import 'mpv_online_cache.dart';
 

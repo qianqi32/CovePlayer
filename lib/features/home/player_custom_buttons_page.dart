@@ -85,7 +85,6 @@ extension _CustomButtons on _SettingsTabState {
                   ui.copyWith(
                     topTools: defaults.topTools,
                     bottomTools: defaults.bottomTools,
-                    showSeekButtons: false,
                     showDanmakuButton: defaults.showDanmakuButton,
                     showPipButton: defaults.showPipButton,
                     showScreenshotButton: defaults.showScreenshotButton,

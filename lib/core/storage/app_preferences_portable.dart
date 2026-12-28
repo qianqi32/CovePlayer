@@ -18,6 +18,8 @@ const _catalogKeys = {
   'iconSubscriptions',
 };
 
+class CatalogChangedDuringSync implements Exception {}
+
 abstract interface class PortableCatalogs {
   Map<String, List<Object?>> get snapshot;
   Future<void> refresh();
@@ -47,13 +49,7 @@ extension _PortablePreferences on AppPreferences {
       // 服务按默认优先排序；现有服务协议为 OpenAI 兼容接口。
       'profiles': [
         for (final profile in _aiProfiles)
-          if (_portableEndpoint(profile.url))
-            {
-              'url': profile.url,
-              'model': profile.model,
-              'name': Uri.parse(profile.url).host,
-              'type': 'openai',
-            },
+          if (_portableEndpoint(profile.url)) profile.toJson(),
       ],
     },
   };
@@ -101,9 +97,14 @@ extension _PortablePreferences on AppPreferences {
           ai['profiles'] is! List) {
         _invalidBackupValue('aiServices');
       }
+      final ids = <String>{};
       for (final row in ai['profiles']) {
         if (row is! Map ||
-            row.length != 4 ||
+            row.length != (row.containsKey('id') ? 5 : 4) ||
+            (row.containsKey('id') &&
+                (row['id'] is! String ||
+                    row['id'].isEmpty ||
+                    row['id'].length > 4096)) ||
             row['url'] is! String ||
             !_portableEndpoint(row['url']) ||
             row['model'] is! String ||
@@ -111,7 +112,8 @@ extension _PortablePreferences on AppPreferences {
             row['model'].length > 128 ||
             row['url'].length > 512 ||
             row['name'] != Uri.parse(row['url']).host ||
-            row['type'] != 'openai') {
+            row['type'] != 'openai' ||
+            !ids.add(_AiProfile.decode(row).id)) {
           _invalidBackupValue('aiServices');
         }
       }
@@ -145,7 +147,7 @@ extension _PortablePreferences on AppPreferences {
     final current = _portableJson();
     bool changed(String key) =>
         data.containsKey(key) &&
-        jsonEncode(data[key]) != jsonEncode(current[key]);
+        canonicalJson(data[key]) != canonicalJson(current[key]);
     if (_catalogKeys.any(changed)) {
       await catalogs?.apply({
         for (final key in _catalogKeys)
@@ -163,22 +165,11 @@ extension _PortablePreferences on AppPreferences {
     }
     if (changed('aiServices')) {
       final ai = data['aiServices'];
-      final profiles = [
-        for (final row in ai['profiles'] as List)
-          (
-            url: row['url'] as String,
-            model: row['model'] as String,
-            key:
-                _aiProfiles
-                    .where(
-                      (p) => p.url == row['url'] && p.model == row['model'],
-                    )
-                    .firstOrNull
-                    ?.key ??
-                '',
-          ),
-      ];
-      if (profiles.isNotEmpty) await _saveProfiles(profiles);
+      await _saveProfiles([
+        for (final row in ai['profiles'] as List) _AiProfile.decode(row),
+        for (final local in _aiProfiles)
+          if (!_portableEndpoint(local.url)) local,
+      ]);
       await setAiSubtitlePresentation(
         targetLanguage: ai['language'],
         bilingual: ai['bilingual'],

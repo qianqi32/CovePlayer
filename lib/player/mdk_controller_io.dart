@@ -15,7 +15,7 @@ import 'playback_video_state.dart';
 import 'player_engine.dart';
 import '../core/storage/app_preferences.dart';
 import '../core/network/cove_http_client.dart';
-import '../features/library/local_subtitle_text_cache.dart';
+import '../core/cache/local_subtitle_text_cache.dart';
 import 'subtitle_playback_policy.dart';
 
 MdkVideoController createMdkController() => _MdkController();
@@ -616,6 +616,184 @@ class _MdkController extends MdkVideoController {
     }
   }
 
+  @override
+  Future<void> play() async => _active.state = mdk.PlaybackState.playing;
+  @override
+  Future<void> pause() async => _active.state = mdk.PlaybackState.paused;
+  @override
+  Future<void> stop() async {
+    _ready = false;
+    _player?.state = mdk.PlaybackState.stopped;
+  }
+
+  @override
+  Future<void> setRate(double rate) async => _active.playbackRate = rate;
+  @override
+  Future<void> setVolume(double volume) async =>
+      _active.volume = volume.clamp(0, 100) / 100;
+  @override
+  Future<void> seek(Duration position) async {
+    final player = _active;
+    final generation = _generation;
+    final result = await player.seek(
+      position: position.inMilliseconds,
+      flags: mdk.SeekFlag(
+        mdk.SeekFlag.fromStart |
+            (_seekMode == SeekMode.fast ? mdk.SeekFlag.keyFrame : 0),
+      ),
+    );
+    if (!_owns(player, generation)) return;
+    if (result < 0) throw StateError('MDK seek failed ($result)');
+    debugPrint('CoveMDK: seeked to $result ms');
+    if (_endReported) {
+      _endReported = false;
+      player.state = mdk.PlaybackState.playing;
+    }
+    _publish(player);
+  }
+
+  @override
+  void setSeekMode(SeekMode mode) => _seekMode = mode;
+
+  @override
+  Future<void> frameStep({required bool backward}) async {
+    final player = _active;
+    if ((player.mediaInfo.video?.firstOrNull?.codec.frameRate ?? 0) <= 0) {
+      throw UnsupportedError('Frame rate is unavailable');
+    }
+    player.state = mdk.PlaybackState.paused;
+    final result = await player.seek(
+      position: backward ? -1 : 1,
+      flags: const mdk.SeekFlag(mdk.SeekFlag.fromNow | mdk.SeekFlag.frame),
+    );
+    if (result < 0) throw StateError('MDK frame step failed ($result)');
+  }
+
+  @override
+  Future<Uint8List?> screenshot() async {
+    final player = _active;
+    final codec = player.mediaInfo.video?.firstOrNull?.codec;
+    if (codec == null || codec.width <= 0 || codec.height <= 0) return null;
+    final bytes = await player
+        .snapshot(width: codec.width, height: codec.height)
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
+    if (bytes == null || bytes.length != codec.width * codec.height * 4) {
+      return null;
+    }
+    final image = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      bytes,
+      codec.width,
+      codec.height,
+      ui.PixelFormat.bgra8888,
+      image.complete,
+    );
+    final value = await image.future;
+    try {
+      final png = await value.toByteData(format: ui.ImageByteFormat.png);
+      return png?.buffer.asUint8List();
+    } finally {
+      value.dispose();
+    }
+  }
+
+  @override
+  Future<void> setSubtitleStyle({
+    required double scale,
+    bool bold = false,
+    double secondaryScale = 1,
+    int secondaryPosition = 0,
+    SubtitleAssOverride primaryAssOverride = SubtitleAssOverride.no,
+    SubtitleAssOverride secondaryAssOverride = SubtitleAssOverride.strip,
+    required double bottomPadding,
+    double topPadding = .05,
+    int backgroundColor = 0xFF000000,
+    double backgroundOpacity = 0,
+    required int delayMilliseconds,
+    required int color,
+    required double opacity,
+    required double outlineSize,
+    required double shadowOffset,
+    String? fontPath,
+    String? fontFamily,
+  }) async {
+    final player = _active;
+    player.setProperty('subtitle.scale', scale.toString());
+    final videoHeight = player.mediaInfo.video?.firstOrNull?.codec.height ?? 0;
+    player.setProperty(
+      'subtitle.margin.y',
+      (bottomPadding * videoHeight).round().toString(),
+    );
+    final rgba =
+        ((color & 0xffffff) << 8) | (opacity * 255).round().clamp(0, 255);
+    player.setProperty('subtitle.color', rgba.toString());
+    player.setProperty('subtitle.border', outlineSize.toString());
+    player.setProperty('subtitle.shadow', shadowOffset.toString());
+    if (fontFamily != null) player.setProperty('subtitle.font', fontFamily);
+    if (fontPath != null) player.setProperty('subtitle.fonts.file', fontPath);
+  }
+
+  @override
+  Future<void> release({Object? owner}) async {
+    if (owner != null && !identical(_owner, owner)) return;
+    _owner = null;
+    _generation++;
+    _subtitleSelectionRun++;
+    _activeExternalSubtitleCues = const [];
+    subtitleText.value = '';
+    await _releasePlayer();
+  }
+
+  Future<void> _releasePlayer() async {
+    _poll?.cancel();
+    _poll = null;
+    final relay = _relay;
+    _relay = null;
+    if (relay != null) unawaited(relay.dispose());
+    final player = _player;
+    _player = null;
+    _pendingDefaultSubtitleId = null;
+    final subtitleDirectory = _subtitleDirectory;
+    _subtitleDirectory = null;
+    _subtitleFiles.clear();
+    textureId.value = null;
+    if (player == null) {
+      await _releaseFuture;
+      if (subtitleDirectory != null) {
+        await subtitleDirectory.delete(recursive: true);
+      }
+      return;
+    }
+    player.onEvent(null);
+    player.onMediaStatus(null);
+    player.onStateChanged(null);
+    _ready = false;
+    player.state = mdk.PlaybackState.stopped;
+    _releaseFuture = Future.wait<void>([_releaseFuture, player.disposeAsync()])
+        .then((_) {});
+    await _releaseFuture;
+    if (subtitleDirectory != null) {
+      await subtitleDirectory.delete(recursive: true);
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await release();
+    textureId.dispose();
+    renderSize.dispose();
+    snapshot.dispose();
+    tracks.dispose();
+    firstFrame.dispose();
+    subtitleText.dispose();
+    await errors.close();
+    await ended.close();
+  }
+}
+
+extension _MdkExternalTracks on _MdkController {
   Future<void> _selectExternalSubtitle(
     String id, {
     required int selection,
@@ -839,181 +1017,5 @@ class _MdkController extends MdkVideoController {
     }
     final trackType = type == mdk.MediaType.subtitle ? 'subtitle' : 'audio';
     throw StateError('MDK could not load the external $trackType track');
-  }
-
-  @override
-  Future<void> play() async => _active.state = mdk.PlaybackState.playing;
-  @override
-  Future<void> pause() async => _active.state = mdk.PlaybackState.paused;
-  @override
-  Future<void> stop() async {
-    _ready = false;
-    _player?.state = mdk.PlaybackState.stopped;
-  }
-
-  @override
-  Future<void> setRate(double rate) async => _active.playbackRate = rate;
-  @override
-  Future<void> setVolume(double volume) async =>
-      _active.volume = volume.clamp(0, 100) / 100;
-  @override
-  Future<void> seek(Duration position) async {
-    final player = _active;
-    final generation = _generation;
-    final result = await player.seek(
-      position: position.inMilliseconds,
-      flags: mdk.SeekFlag(
-        mdk.SeekFlag.fromStart |
-            (_seekMode == SeekMode.fast ? mdk.SeekFlag.keyFrame : 0),
-      ),
-    );
-    if (!_owns(player, generation)) return;
-    if (result < 0) throw StateError('MDK seek failed ($result)');
-    debugPrint('CoveMDK: seeked to $result ms');
-    if (_endReported) {
-      _endReported = false;
-      player.state = mdk.PlaybackState.playing;
-    }
-    _publish(player);
-  }
-
-  @override
-  void setSeekMode(SeekMode mode) => _seekMode = mode;
-
-  @override
-  Future<void> frameStep({required bool backward}) async {
-    final player = _active;
-    if ((player.mediaInfo.video?.firstOrNull?.codec.frameRate ?? 0) <= 0) {
-      throw UnsupportedError('Frame rate is unavailable');
-    }
-    player.state = mdk.PlaybackState.paused;
-    final result = await player.seek(
-      position: backward ? -1 : 1,
-      flags: const mdk.SeekFlag(mdk.SeekFlag.fromNow | mdk.SeekFlag.frame),
-    );
-    if (result < 0) throw StateError('MDK frame step failed ($result)');
-  }
-
-  @override
-  Future<Uint8List?> screenshot() async {
-    final player = _active;
-    final codec = player.mediaInfo.video?.firstOrNull?.codec;
-    if (codec == null || codec.width <= 0 || codec.height <= 0) return null;
-    final bytes = await player
-        .snapshot(width: codec.width, height: codec.height)
-        .timeout(const Duration(seconds: 5), onTimeout: () => null);
-    if (bytes == null || bytes.length != codec.width * codec.height * 4) {
-      return null;
-    }
-    final image = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      bytes,
-      codec.width,
-      codec.height,
-      ui.PixelFormat.bgra8888,
-      image.complete,
-    );
-    final value = await image.future;
-    try {
-      final png = await value.toByteData(format: ui.ImageByteFormat.png);
-      return png?.buffer.asUint8List();
-    } finally {
-      value.dispose();
-    }
-  }
-
-  @override
-  Future<void> setSubtitleStyle({
-    required double scale,
-    bool bold = false,
-    double secondaryScale = 1,
-    int secondaryPosition = 0,
-    SubtitleAssOverride primaryAssOverride = SubtitleAssOverride.no,
-    SubtitleAssOverride secondaryAssOverride = SubtitleAssOverride.strip,
-    required double bottomPadding,
-    double topPadding = .05,
-    int backgroundColor = 0xFF000000,
-    double backgroundOpacity = 0,
-    required int delayMilliseconds,
-    required int color,
-    required double opacity,
-    required double outlineSize,
-    required double shadowOffset,
-    String? fontPath,
-    String? fontFamily,
-  }) async {
-    final player = _active;
-    player.setProperty('subtitle.scale', scale.toString());
-    final videoHeight = player.mediaInfo.video?.firstOrNull?.codec.height ?? 0;
-    player.setProperty(
-      'subtitle.margin.y',
-      (bottomPadding * videoHeight).round().toString(),
-    );
-    final rgba =
-        ((color & 0xffffff) << 8) | (opacity * 255).round().clamp(0, 255);
-    player.setProperty('subtitle.color', rgba.toString());
-    player.setProperty('subtitle.border', outlineSize.toString());
-    player.setProperty('subtitle.shadow', shadowOffset.toString());
-    if (fontFamily != null) player.setProperty('subtitle.font', fontFamily);
-    if (fontPath != null) player.setProperty('subtitle.fonts.file', fontPath);
-  }
-
-  @override
-  Future<void> release({Object? owner}) async {
-    if (owner != null && !identical(_owner, owner)) return;
-    _owner = null;
-    _generation++;
-    _subtitleSelectionRun++;
-    _activeExternalSubtitleCues = const [];
-    subtitleText.value = '';
-    await _releasePlayer();
-  }
-
-  Future<void> _releasePlayer() async {
-    _poll?.cancel();
-    _poll = null;
-    final relay = _relay;
-    _relay = null;
-    if (relay != null) unawaited(relay.dispose());
-    final player = _player;
-    _player = null;
-    _pendingDefaultSubtitleId = null;
-    final subtitleDirectory = _subtitleDirectory;
-    _subtitleDirectory = null;
-    _subtitleFiles.clear();
-    textureId.value = null;
-    if (player == null) {
-      await _releaseFuture;
-      if (subtitleDirectory != null) {
-        await subtitleDirectory.delete(recursive: true);
-      }
-      return;
-    }
-    player.onEvent(null);
-    player.onMediaStatus(null);
-    player.onStateChanged(null);
-    _ready = false;
-    player.state = mdk.PlaybackState.stopped;
-    _releaseFuture = Future.wait<void>([_releaseFuture, player.disposeAsync()])
-        .then((_) {});
-    await _releaseFuture;
-    if (subtitleDirectory != null) {
-      await subtitleDirectory.delete(recursive: true);
-    }
-  }
-
-  @override
-  Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
-    await release();
-    textureId.dispose();
-    renderSize.dispose();
-    snapshot.dispose();
-    tracks.dispose();
-    firstFrame.dispose();
-    subtitleText.dispose();
-    await errors.close();
-    await ended.close();
   }
 }

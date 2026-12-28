@@ -119,7 +119,6 @@ extension _GestureSections on _SettingsTabState {
             press,
             (v) => ui.copyWith(
               leftLongPressAction: v,
-              leftLongPressSlowEnabled: v == LongPressAction.slow,
             ),
           ),
           choice(
@@ -162,7 +161,7 @@ extension _GestureSections on _SettingsTabState {
           wheel(
             '倍速播放',
             ui.longPressFastSpeed,
-            const [1.5, 2.0, 2.5, 3.0, 4.0],
+            const [1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0],
             '×',
             (v) => ui.copyWith(longPressFastSpeed: v),
           ),

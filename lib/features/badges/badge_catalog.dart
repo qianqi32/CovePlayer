@@ -227,16 +227,11 @@ class BadgeCatalog extends ChangeNotifier {
     'enabled': enabled,
     'packs': {for (final p in packs.values) p.url: p.stored},
   });
-  Future<void> refresh(String url) async {
-    if (busy) return;
-    busy = true;
-    error = null;
-    notifyListeners();
+  Future<BadgePack> fetch(String url) async {
     final client = CoveNetworkSecurity.createClient(
       service: CoveNetworkService.iconCatalog,
       allowInvalidCertificates: false,
     );
-    final old = packs[url];
     try {
       final uri = Uri.parse(url);
       if (!{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) {
@@ -248,7 +243,34 @@ class BadgeCatalog extends ChangeNotifier {
       if (response.statusCode != 200) {
         throw FormatException('订阅请求失败（${response.statusCode}）');
       }
-      final pack = await _parse(url, utf8.decode(response.bodyBytes));
+      return await _parse(url, utf8.decode(response.bodyBytes));
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> applySubscriptions(
+    Set<String> removed,
+    List<BadgePack> added,
+  ) async {
+    if (busy) throw const FormatException('徽章包正在更新，请稍后重试');
+    await update(() {
+      packs.removeWhere((key, _) => removed.contains(key));
+      for (final pack in added) {
+        packs[pack.url] = pack;
+      }
+    });
+    if (error != null) throw FormatException(error!);
+  }
+
+  Future<void> refresh(String url) async {
+    if (busy) return;
+    busy = true;
+    error = null;
+    notifyListeners();
+    final old = packs[url];
+    try {
+      final pack = await fetch(url);
       if (old != null) {
         pack.customName = old.customName;
         pack.enabled = old.enabled;
@@ -268,7 +290,6 @@ class BadgeCatalog extends ChangeNotifier {
           ? e.message
           : '徽章包加载失败，请检查网络和订阅格式';
     } finally {
-      client.close();
       busy = false;
       _changed();
     }
