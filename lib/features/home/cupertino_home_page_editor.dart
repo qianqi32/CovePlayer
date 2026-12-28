@@ -24,6 +24,7 @@ import 'cupertino_home_component_preview.dart';
 import 'cupertino_home_content_controller.dart';
 import 'cupertino_home_page_management.dart';
 import 'cupertino_library_controller.dart';
+import 'recommended_home.dart';
 part 'home_editor_content.dart';
 part 'home_component_editor.dart';
 

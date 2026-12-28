@@ -266,7 +266,7 @@ Future<void> showListPlaza(
   CupertinoHomePageConfiguration initial,
   Future<void> Function(CupertinoHomePageConfiguration) save,
 ) async {
-  const lists = [
+  final lists = [
     ('全部', '本周热门', '近 7 天电影与剧集', CupertinoHomeTmdbQuery.trending, null),
     ('电影', '正在热映', '院线新片', CupertinoHomeTmdbQuery.nowPlaying, null),
     ('电影', '热门电影', '人气电影榜', CupertinoHomeTmdbQuery.movies, null),
@@ -274,10 +274,15 @@ Future<void> showListPlaza(
     ('剧集', '热门剧集', '人气剧集榜', CupertinoHomeTmdbQuery.series, null),
     ('动画', '热门动画', '动画剧集人气榜', CupertinoHomeTmdbQuery.animation, null),
     ('剧集', '高分剧集', 'TMDB 剧集 Top', CupertinoHomeTmdbQuery.topRated, null),
+    ('动画', '动画电影', '动画长片精选', CupertinoHomeTmdbQuery.genre, '16'),
+    for (final (name, id) in streamingProviders)
+      ('平台', name, '美国区平台电影', CupertinoHomeTmdbQuery.watchProvider, id),
+    for (final start in [1970, 1980, 1990, 2000, 2010])
+      ('年代', '$start 年代经典', '高分电影精选', CupertinoHomeTmdbQuery.decade, '$start'),
     ('合集', '科幻电影', '科幻类型精选', CupertinoHomeTmdbQuery.genre, '878'),
     ('合集', '悬疑电影', '悬疑类型精选', CupertinoHomeTmdbQuery.genre, '9648'),
   ];
-  const categories = ['全部', '电影', '剧集', '动画', '合集'];
+  const categories = ['全部', '电影', '剧集', '动画', '合集', '平台', '年代'];
   Color groupColor(String group) => switch (group) {
     '电影' => const Color(0xFF007AFF),
     '剧集' => const Color(0xFF5856D6),
@@ -357,13 +362,13 @@ Future<void> showListPlaza(
                           in filtered)
                         Builder(
                           builder: (context) {
-                            final tv = group == '剧集' || group == '动画';
+                            final tv = group == '剧集' || query == CupertinoHomeTmdbQuery.animation;
                             final topRatedSeries =
                                 group == '剧集' &&
                                 query == CupertinoHomeTmdbQuery.topRated;
                             final id =
                                 'tmdb_${query.name}${filter ?? (topRatedSeries ? "_tv" : "")}';
-                            final wide = group == '合集' || group == '剧集';
+                            final wide = group == '合集' || group == '剧集' || group == '平台' || group == '年代';
                             final added = page.components.any(
                               (item) => item.id == id,
                             );
@@ -451,6 +456,7 @@ Future<void> showListPlaza(
                                                     dataSource: CupertinoHomeDataSourceConfiguration.tmdb(
                                                       query,
                                                       filterId: filter,
+                                                      watchRegion: group == '平台' ? 'US' : 'CN',
                                                       tmdbMediaType: tv
                                                           ? CupertinoHomeTmdbMediaType
                                                                 .series

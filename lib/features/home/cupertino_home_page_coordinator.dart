@@ -12,6 +12,7 @@ import '../servers/session_controller.dart';
 import 'cupertino_home_page_editor.dart';
 import 'cupertino_home_page_management.dart';
 import 'cupertino_library_controller.dart';
+import 'recommended_home.dart';
 
 class CupertinoHomePageActivation {
   const CupertinoHomePageActivation(this.selection);
@@ -24,26 +25,31 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   required AppPreferences preferences,
   required SessionController session,
   CupertinoHomeManagerAction? directAction,
+  VoidCallback? onAdd,
+  VoidCallback? onLocal,
   required CupertinoLibraryController data,
 }) async {
+  final pages = preferences.availableHomePages(
+    session.servers.map((s) => s.id).toSet(),
+  );
   final selection = preferences.cupertinoHomePageSelection;
+  final activePage = selection?.type == CupertinoHomePageSelectionType.custom
+      ? pages.where((page) => page.id == selection?.id).firstOrNull?.id
+      : null;
+  final currentPage = activePage ??
+      (session.servers.isEmpty ? pages.firstOrNull?.id : null);
   final action =
       directAction ??
       await showCupertinoHomePageManager(
         context,
         canDiscover:
             preferences.tmdbReadAccessToken.trim().isNotEmpty &&
-            (selection?.type == CupertinoHomePageSelectionType.custom ||
-                data.server != null),
-        pages: preferences.availableHomePages(
-          session.servers.map((s) => s.id).toSet(),
-        ),
+            (currentPage != null || data.server != null),
+        showResources: onAdd != null && onLocal != null,
+        pages: pages,
         servers: data.sources,
         sourcePages: preferences.cupertinoSourceHomePages,
-        activeCustomPageId:
-            selection?.type == CupertinoHomePageSelectionType.custom
-            ? selection?.id
-            : null,
+        activeCustomPageId: currentPage,
         activeServerId: selection?.type == CupertinoHomePageSelectionType.server
             ? selection?.id
             : selection == null
@@ -98,6 +104,12 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   }
 
   switch (action.type) {
+    case CupertinoHomeManagerActionType.addServer:
+      onAdd?.call();
+      return null;
+    case CupertinoHomeManagerActionType.localFiles:
+      onLocal?.call();
+      return null;
     case CupertinoHomeManagerActionType.discover:
       final current = preferences.cupertinoHomePageSelection;
       final server = current?.type == CupertinoHomePageSelectionType.custom
@@ -105,7 +117,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
           : data.server;
       final page = server == null
           ? preferences.cupertinoHomePages
-                .where((p) => p.id == current?.id)
+                .where((p) => p.id == currentPage)
                 .firstOrNull
           : preferences.cupertinoSourceHomePages[server.id] ??
                 defaultCupertinoSourceHomePage(server);
@@ -299,31 +311,7 @@ CupertinoHomePageConfiguration _newCustomPage(_HomePageTemplate template) {
       carouselEnabled: false,
       components: const [],
     ),
-    _HomePageTemplate.tmdb => CupertinoHomePageConfiguration(
-      id: 'page_$timestamp',
-      name: 'TMDB 探索',
-      icon: CupertinoHomePageIcon.star,
-      iconArtwork: 'portrait_17',
-      carouselEnabled: true,
-      carouselSource: const CupertinoHomeDataSourceConfiguration.tmdb(
-        CupertinoHomeTmdbQuery.trending,
-      ),
-      components: [
-        for (final query in const [
-          CupertinoHomeTmdbQuery.nowPlaying,
-          CupertinoHomeTmdbQuery.movies,
-          CupertinoHomeTmdbQuery.series,
-          CupertinoHomeTmdbQuery.animation,
-        ])
-          CupertinoHomeComponentConfiguration(
-            id: 'component_${query.name}_$timestamp',
-            source: CupertinoHomeComponentSource.featured,
-            view: CupertinoHomeComponentView.poster,
-            showRating: false,
-            dataSource: CupertinoHomeDataSourceConfiguration.tmdb(query),
-          ),
-      ],
-    ),
+    _HomePageTemplate.tmdb => recommendedHomePage('page_$timestamp'),
   };
 }
 

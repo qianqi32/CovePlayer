@@ -164,6 +164,25 @@ extension AppPreferencesAppearance on AppPreferences {
     );
   }
 
+  // 空数组表示用户已删除页面，只有从未保存过布局时才初始化。
+  Future<void> initializeCupertinoHomePage(
+    CupertinoHomePageConfiguration page,
+  ) async {
+    final previous = _cupertinoHomePages;
+    if (previous.isNotEmpty) return;
+    final stored = await _storage.read(key: AppPreferences._cupertinoHomePagesKey);
+    if (stored != null || !identical(previous, _cupertinoHomePages)) return;
+    final pages = CupertinoHomePageConfiguration.listFromJson([page.toJson()]);
+    if (pages == null) throw const FormatException('Invalid Cupertino home page.');
+    await _storage.write(
+      key: AppPreferences._cupertinoHomePagesKey,
+      value: jsonEncode([pages.single.toJson()]),
+    );
+    if (!identical(previous, _cupertinoHomePages)) return;
+    _cupertinoHomePages = pages;
+    notifyListeners();
+  }
+
   Future<void> saveCupertinoHomeLayout(
     CupertinoHomePageConfiguration page, {
     String? sourceServerId,
