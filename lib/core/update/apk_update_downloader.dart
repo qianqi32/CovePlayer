@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../network/cove_http_client.dart';
+import '../storage/app_data_directory.dart';
 import 'release_update_checker.dart';
 
 const apkChannel = MethodChannel('com.coveplayer.app/apk_update');
@@ -22,11 +23,17 @@ Future<GitHubReleaseUpdateChecker> updateCheckerFor(
       abis = [];
     }
   }
-  return GitHubReleaseUpdateChecker(channel: channel, supportedAbis: abis);
+  return GitHubReleaseUpdateChecker(
+    channel: channel,
+    supportedAbis: abis,
+    windowsPortable: Platform.isWindows
+        ? AppDataDirectory.shared.portableRequested
+        : null,
+  );
 }
 
-class ApkUpdateDownloader {
-  ApkUpdateDownloader({http.Client? client})
+abstract class UpdateDownloader {
+  UpdateDownloader({http.Client? client})
     : _client =
           client ??
           CoveNetworkSecurity.createClient(
@@ -34,15 +41,14 @@ class ApkUpdateDownloader {
             allowInvalidCertificates: false,
           );
   final http.Client _client;
-  static const maxApkBytes = 200 * 1024 * 1024;
-  static bool _busy = false;
+  void close() => _client.close();
   final _abort = Completer<void>();
   void cancel() {
     if (!_abort.isCompleted) _abort.complete();
     _client.close();
   }
 
-  void _checkCancelled() {
+  void checkCancelled() {
     if (_abort.isCompleted) throw const HttpException('已取消');
   }
 
@@ -58,7 +64,7 @@ class ApkUpdateDownloader {
       }.contains(uri.host);
   Future<http.StreamedResponse> _open(Uri url, int offset) async {
     for (var i = 0; i <= 5; i++) {
-      _checkCancelled();
+      checkCancelled();
       if (!allowed(url)) throw const HttpException('下载地址不受信任');
       final request = http.AbortableRequest(
         'GET',
@@ -81,9 +87,9 @@ class ApkUpdateDownloader {
     throw const HttpException('重定向次数过多');
   }
 
-  Future<void> _transfer(
+  Future<void> transfer(
     File part,
-    ApkAsset asset,
+    ReleaseAsset asset,
     int offset,
     void Function(int, int) progress,
   ) async {
@@ -106,7 +112,8 @@ class ApkUpdateDownloader {
     if (response.contentLength != null &&
         response.contentLength != asset.size - offset) {
       await response.stream.listen(null).cancel();
-      if (response.contentLength! > asset.size - offset && await part.exists()) {
+      if (response.contentLength! > asset.size - offset &&
+          await part.exists()) {
         await part.delete();
       }
       throw const HttpException('安装包长度不符');
@@ -114,33 +121,39 @@ class ApkUpdateDownloader {
     var received = offset, last = offset;
     if (offset > 0) progress(offset, asset.size);
     final clock = Stopwatch()..start();
-    final sink = part.openWrite(
+    final sink = await part.open(
       mode: offset > 0 ? FileMode.append : FileMode.write,
     );
     try {
-      await sink.addStream(
-        response.stream.timeout(const Duration(seconds: 45)).map((chunk) {
-          _checkCancelled();
-          received += chunk.length;
-          if (received > asset.size) throw const HttpException('安装包超出预期大小');
-          if (received - last >= 128 * 1024 ||
-              clock.elapsedMilliseconds >= 100 ||
-              received == asset.size) {
-            progress(received, asset.size);
-            last = received;
-            clock.reset();
-          }
-          return chunk;
-        }),
-      );
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 45),
+      )) {
+        checkCancelled();
+        received += chunk.length;
+        if (received > asset.size) throw const HttpException('安装包超出预期大小');
+        await sink.writeFrom(chunk);
+        if (received - last >= 128 * 1024 ||
+            clock.elapsedMilliseconds >= 100 ||
+            received == asset.size) {
+          progress(received, asset.size);
+          last = received;
+          clock.reset();
+        }
+      }
       await sink.flush();
     } finally {
       await sink.close();
       if (received > asset.size) await part.delete();
     }
-    _checkCancelled();
+    checkCancelled();
     if (received != asset.size) throw const HttpException('下载中断，可继续下载');
   }
+}
+
+class ApkUpdateDownloader extends UpdateDownloader {
+  ApkUpdateDownloader({super.client});
+  static const maxApkBytes = 200 * 1024 * 1024;
+  static bool _busy = false;
 
   Future<String> download({
     required ApkAsset asset,
@@ -180,7 +193,7 @@ class ApkUpdateDownloader {
           await file.delete();
         }
       }
-      _checkCancelled();
+      checkCancelled();
       if (cached != null) {
         try {
           await apkChannel.invokeMethod('verifyApk', {'fileName': cached});
@@ -191,10 +204,12 @@ class ApkUpdateDownloader {
         return cached;
       }
       final offset = await part.exists() ? await part.length() : 0;
-      if (!allowed(asset.url)) throw const HttpException('下载地址不受信任');
+      if (!UpdateDownloader.allowed(asset.url)) {
+        throw const HttpException('下载地址不受信任');
+      }
       await marker.writeAsString(source);
-      if (offset < asset.size) await _transfer(part, asset, offset, progress);
-      _checkCancelled();
+      if (offset < asset.size) await transfer(part, asset, offset, progress);
+      checkCancelled();
       final digest = await sha256.bind(part.openRead()).single;
       if (await part.length() != asset.size ||
           asset.sha256 != null && digest.toString() != asset.sha256) {
@@ -202,7 +217,7 @@ class ApkUpdateDownloader {
         await marker.delete();
         throw const HttpException('安装包完整性校验失败');
       }
-      _checkCancelled();
+      checkCancelled();
       final name = '$digest.apk';
       final apk = await part.rename('${root.path}/$name');
       try {
@@ -211,10 +226,10 @@ class ApkUpdateDownloader {
         await apk.delete();
         rethrow;
       }
-      _checkCancelled();
+      checkCancelled();
       return name;
     } finally {
-      _client.close();
+      close();
       _busy = false;
     }
   }

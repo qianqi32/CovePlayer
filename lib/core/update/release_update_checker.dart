@@ -28,6 +28,7 @@ class ReleaseUpdateCheck {
     this.isPrerelease = false,
     this.notes = '',
     this.apk,
+    this.windows,
   });
 
   const ReleaseUpdateCheck.updateAvailable({
@@ -37,6 +38,7 @@ class ReleaseUpdateCheck {
     bool isPrerelease = false,
     String notes = '',
     ApkAsset? apk,
+    WindowsAsset? windows,
   }) : this._(
          ReleaseUpdateStatus.updateAvailable,
          currentVersion: currentVersion,
@@ -45,6 +47,7 @@ class ReleaseUpdateCheck {
          isPrerelease: isPrerelease,
          notes: notes,
          apk: apk,
+         windows: windows,
        );
 
   const ReleaseUpdateCheck.upToDate({
@@ -69,6 +72,7 @@ class ReleaseUpdateCheck {
   final bool isPrerelease;
   final String notes;
   final ApkAsset? apk;
+  final WindowsAsset? windows;
 
   bool get hasUpdate => status == ReleaseUpdateStatus.updateAvailable;
 }
@@ -130,6 +134,7 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
     bool includePrereleases = false,
     UpdateChannel? channel,
     this.supportedAbis = const [],
+    this.windowsPortable,
     this.timeout = const Duration(seconds: 8),
   }) : channel =
            channel ??
@@ -149,6 +154,7 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
 
   final UpdateChannel channel;
   final List<String> supportedAbis;
+  final bool? windowsPortable;
   bool get includePrereleases => channel != UpdateChannel.stable;
 
   final http.Client? client;
@@ -219,6 +225,12 @@ class GitHubReleaseUpdateChecker implements ReleaseUpdateChecker {
         isPrerelease: latest.isPrerelease,
         notes: cleanNotes(latest.entry['body']),
         apk: ApkAsset.select(latest.entry['assets'], supportedAbis),
+        windows: windowsPortable == null
+            ? null
+            : WindowsAsset.select(
+                latest.entry['assets'],
+                portable: windowsPortable!,
+              ),
         releasePage: Uri.https(
           'github.com',
           '/qianqi32/CovePlayer/releases/tag/v$release',
@@ -333,9 +345,61 @@ String cleanNotes(Object? body) {
       .trim();
 }
 
-class ApkAsset {
-  const ApkAsset(this.url, this.size, this.sha256);
+abstract interface class ReleaseAsset {
+  Uri get url;
+  int get size;
+}
+
+class WindowsAsset implements ReleaseAsset {
+  const WindowsAsset._(this.url, this.size, this.sha256, this.portable);
+  @override
   final Uri url;
+  @override
+  final int size;
+  final String sha256;
+  final bool portable;
+  String get fileName => '$sha256.${portable ? 'zip' : 'exe'}';
+
+  static WindowsAsset? select(Object? assets, {required bool portable}) {
+    if (assets is! List) return null;
+    final suffix = portable ? '_x64_portable.zip' : '_x64_installer.exe';
+    for (final entry in assets.whereType<Map>()) {
+      final name = entry['name'],
+          size = entry['size'],
+          digest = entry['digest'];
+      final raw = entry['browser_download_url'];
+      if (name is! String ||
+          !name.startsWith('CovePlayer_windows_') ||
+          !name.endsWith(suffix) ||
+          name.length <= 'CovePlayer_windows_'.length + suffix.length ||
+          size is! int ||
+          size <= 0 ||
+          size > 1024 * 1024 * 1024 ||
+          digest is! String ||
+          !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest) ||
+          raw is! String) {
+        continue;
+      }
+      final uri = Uri.tryParse(raw);
+      if (uri != null &&
+          uri.scheme == 'https' &&
+          uri.host == 'github.com' &&
+          uri.userInfo.isEmpty &&
+          uri.port == 443 &&
+          uri.path.startsWith('/qianqi32/CovePlayer/releases/download/') &&
+          uri.pathSegments.lastOrNull == name) {
+        return WindowsAsset._(uri, size, digest.substring(7), portable);
+      }
+    }
+    return null;
+  }
+}
+
+class ApkAsset implements ReleaseAsset {
+  const ApkAsset(this.url, this.size, this.sha256);
+  @override
+  final Uri url;
+  @override
   final int size;
   final String? sha256;
   static ApkAsset? select(Object? assets, List<String> abis) {

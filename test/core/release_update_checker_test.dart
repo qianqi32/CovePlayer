@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'package:cove_player/core/update/apk_update_downloader.dart';
+import 'package:cove_player/core/update/windows_update_downloader.dart';
 
 import 'package:cove_player/core/update/release_update_checker.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,126 @@ import 'package:http/testing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final bytes = [1, 2, 3, 4];
+  final digest = sha256.convert(bytes).toString();
+  Map<String, Object> windowsPackage(bool portable) {
+    final name =
+        'CovePlayer_windows_1.2.3_x64_${portable ? 'portable.zip' : 'installer.exe'}';
+    return {
+      'name': name,
+      'size': bytes.length,
+      'digest': 'sha256:$digest',
+      'browser_download_url':
+          'https://github.com/qianqi32/CovePlayer/releases/download/v1.2.3/$name',
+    };
+  }
+
+  for (final portable in [false, true]) {
+    test('Windows 按便携模式 $portable 选择资产并校验续传和缓存', () async {
+      final result = await GitHubReleaseUpdateChecker(
+        windowsPortable: portable,
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'tag_name': 'v1.2.3',
+              'draft': false,
+              'prerelease': false,
+              'assets': [windowsPackage(true), windowsPackage(false)],
+            }),
+            200,
+          ),
+        ),
+      ).check(currentVersion: '1.2.2');
+      final asset = result.windows!;
+      final extension = portable ? 'zip' : 'exe';
+      expect(asset.fileName, '$digest.$extension');
+      final cache = await Directory.systemTemp.createTemp();
+      addTearDown(() => cache.delete(recursive: true));
+      final part = File('${cache.path}/windows-updates/${asset.fileName}.part');
+      await part.parent.create();
+      await part.writeAsBytes(bytes.take(2).toList());
+      var calls = 0;
+      Future<File> download() => WindowsUpdateDownloader(
+        client: MockClient((request) async {
+          calls++;
+          expect(request.headers['Range'], 'bytes=2-');
+          return http.Response.bytes(
+            [3, 4],
+            206,
+            headers: {'content-range': 'bytes 2-3/4'},
+          );
+        }),
+      ).download(asset: asset, cache: cache, progress: (_, _) {});
+      final file = await download();
+      expect(await file.readAsBytes(), bytes);
+      expect(await part.exists(), isFalse);
+      expect((await download()).path, file.path);
+      expect(calls, 1);
+    });
+  }
+  test('Windows 拒绝无摘要、错误摘要及非白名单重定向', () async {
+    final data = windowsPackage(false);
+    expect(
+      WindowsAsset.select([Map.of(data)..remove('digest')], portable: false),
+      isNull,
+    );
+    expect(WindowsAsset.select([data], portable: true), isNull);
+    final asset = WindowsAsset.select([data], portable: false)!;
+    final cache = await Directory.systemTemp.createTemp();
+    addTearDown(() => cache.delete(recursive: true));
+    for (final response in [
+      http.Response.bytes([4, 3, 2, 1], 200),
+      http.Response(
+        '',
+        302,
+        headers: {'location': 'https://example.org/test.exe'},
+      ),
+    ]) {
+      final task = WindowsUpdateDownloader(
+        client: MockClient((_) async => response),
+      );
+      await expectLater(
+        task.download(asset: asset, cache: cache, progress: (_, _) {}),
+        throwsA(isA<HttpException>()),
+      );
+      expect(
+        await File('${cache.path}/windows-updates/${asset.fileName}').exists(),
+        isFalse,
+      );
+    }
+  });
+  test('Windows 取消后保留已写入的分块，不生成可执行文件', () async {
+    final cache = await Directory.systemTemp.createTemp();
+    addTearDown(() => cache.delete(recursive: true));
+    final chunk = List.filled(131072, 1);
+    final asset = WindowsAsset.select([
+      {
+        ...windowsPackage(false),
+        'size': chunk.length + 1,
+        'digest': 'sha256:${sha256.convert([...chunk, 2])}',
+      },
+    ], portable: false)!;
+    final task = WindowsUpdateDownloader(
+      client: MockClient.streaming(
+        (_, _) async => http.StreamedResponse(
+          Stream.fromIterable([chunk, [2]]),
+          200,
+        ),
+      ),
+    );
+    await expectLater(
+      task.download(
+        asset: asset,
+        cache: cache,
+        progress: (_, _) => task.cancel(),
+      ),
+      throwsA(isA<HttpException>()),
+    );
+    final target = '${cache.path}/windows-updates/${asset.fileName}';
+    expect(await File(target).exists(), isFalse);
+    expect(await File('$target.part').length(), chunk.length);
+  });
+
   for (final status in [206, 200, 416]) {
     test('取消保留分块后恢复 $status 并校验完整摘要', () async {
       final cache = await Directory.systemTemp.createTemp();

@@ -1,23 +1,32 @@
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as fluent;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/cove_modal.dart';
+import '../storage/app_data_directory.dart';
 import '../storage/app_preferences.dart';
 import 'apk_update_downloader.dart';
 import 'release_update_checker.dart';
+import 'windows_update_downloader.dart';
 
 Future<void> showUpdateSheet(
   BuildContext context,
   ReleaseUpdateCheck result,
   AppPreferences? preferences,
-) => showCoveAdaptiveSheet<void>(
-  context,
-  builder: (_) => _UpdateSheet(result, preferences),
-);
+) => Platform.isWindows
+    ? showCoveDialog<void>(
+        context,
+        builder: (_) => _UpdateSheet(result, preferences),
+      )
+    : showCoveAdaptiveSheet<void>(
+        context,
+        builder: (_) => _UpdateSheet(result, preferences),
+      );
 
 class _UpdateSheet extends StatefulWidget {
   const _UpdateSheet(this.result, this.preferences);
@@ -28,7 +37,7 @@ class _UpdateSheet extends StatefulWidget {
 }
 
 class _UpdateSheetState extends State<_UpdateSheet> {
-  ApkUpdateDownloader? task;
+  UpdateDownloader? task;
   int received = 0;
   String? file, message;
   bool busy = false;
@@ -91,8 +100,166 @@ class _UpdateSheetState extends State<_UpdateSheet> {
     }
   }
 
+  Future<void> _windowsAction(WindowsAsset asset) async {
+    if (busy) return;
+    final download = WindowsUpdateDownloader();
+    final launch = file != null;
+    setState(() {
+      busy = true;
+      task = download;
+      received = 0;
+      message = null;
+    });
+    try {
+      final root = await AppDataDirectory.shared.root();
+      if (!mounted || task == null) {
+        download.close();
+        return;
+      }
+      // 启动前重新校验磁盘文件，避免使用已经被替换的缓存。
+      final target = await download.download(
+        asset: asset,
+        cache: root.cacheDirectory,
+        progress: (n, _) {
+          if (mounted && task != null) setState(() => received = n);
+        },
+      );
+      if (!mounted || task == null) return;
+      file = target.path;
+      if (launch) {
+        await WindowsUpdateDownloader.open(target, asset);
+        message = asset.portable ? '请退出当前窗口后自行解压更新包。' : '安装程序已启动，请退出当前窗口以完成更新。';
+      } else {
+        message = '更新包已通过 SHA-256 校验';
+      }
+    } on Object catch (error) {
+      if (task != null) {
+        message = error is HttpException
+            ? error.message
+            : error is ProcessException
+            ? '无法打开更新包，请重试'
+            : '更新包下载或校验失败，请重试';
+      }
+    } finally {
+      download.close();
+      if (mounted) {
+        setState(() {
+          task = null;
+          busy = false;
+        });
+      }
+    }
+  }
+
+  Widget _windowsDialog() {
+    final result = widget.result, prefs = widget.preferences;
+    final asset = result.windows;
+    return fluent.ContentDialog(
+      title: Text(
+        '发现${result.isPrerelease ? '尝鲜版' : '正式版'} ${result.latestVersion}',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (asset != null)
+              Text(
+                '${asset.portable ? '便携版 ZIP' : '安装版 EXE'} · ${(asset.size / 1048576).toStringAsFixed(1)} MB',
+              )
+            else
+              const Text('此版本缺少匹配的 Windows x64 更新包或有效摘要。'),
+            if (result.notes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(result.notes),
+              ),
+            if (message != null) Text(message!),
+            if (busy && asset != null) ...[
+              fluent.ProgressBar(
+                value: received == 0 ? null : received * 100 / asset.size,
+              ),
+              Text(
+                received == asset.size || file != null
+                    ? '正在校验更新包…'
+                    : '${(received * 100 / asset.size).toStringAsFixed(1)}%',
+              ),
+            ],
+            if (!busy && prefs != null)
+              fluent.HyperlinkButton(
+                onPressed: () => _defer(prefs, true),
+                child: const Text('跳过此版本'),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        if (busy)
+          fluent.Button(
+            onPressed: () {
+              task?.cancel();
+              setState(() {
+                task = null;
+                message = '已取消，可继续下载';
+              });
+            },
+            child: const Text('取消'),
+          )
+        else ...[
+          fluent.Button(
+            onPressed: () =>
+                prefs == null ? Navigator.pop(context) : _defer(prefs, false),
+            child: const Text('稍后提醒'),
+          ),
+          if (asset != null)
+            fluent.FilledButton(
+              onPressed: () => _windowsAction(asset),
+              child: Text(
+                file == null
+                    ? '下载更新'
+                    : asset.portable
+                    ? '打开所在文件夹'
+                    : '立即安装',
+              ),
+            )
+          else
+            fluent.FilledButton(
+              onPressed: _releasePage,
+              child: const Text('查看发布页'),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _defer(AppPreferences prefs, bool skip) async {
+    try {
+      await prefs.deferUpdate(
+        skip ? widget.result.latestVersion.toString() : null,
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) setState(() => message = '提醒设置保存失败');
+    }
+  }
+
+  Future<void> _releasePage() async {
+    try {
+      if (await launchUrl(
+        widget.result.releasePage!,
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } on PlatformException {
+      // 与系统拒绝打开链接时使用相同提示。
+    }
+    if (mounted) setState(() => message = '无法打开发布页');
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (Platform.isWindows) return _windowsDialog();
     final result = widget.result, prefs = widget.preferences;
     final apk = result.apk;
     final theme = Theme.of(context);
@@ -137,15 +304,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 child: Text(file == null ? '下载并安装' : '立即安装'),
               ),
             CupertinoButton(
-              onPressed: () async {
-                if (!await launchUrl(
-                      result.releasePage!,
-                      mode: LaunchMode.externalApplication,
-                    ) &&
-                    mounted) {
-                  setState(() => message = '无法打开发布页');
-                }
-              },
+              onPressed: _releasePage,
               child: Text(Platform.isAndroid ? '浏览器打开发布页' : '查看发布页'),
             ),
             if (prefs != null && !busy)
@@ -154,16 +313,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 children: [
                   for (final skip in [false, true])
                     CupertinoButton(
-                      onPressed: () async {
-                        try {
-                          await prefs.deferUpdate(
-                            skip ? result.latestVersion.toString() : null,
-                          );
-                          if (context.mounted) Navigator.pop(context);
-                        } catch (_) {
-                          if (mounted) setState(() => message = '提醒设置保存失败');
-                        }
-                      },
+                      onPressed: () => _defer(prefs, skip),
                       child: Text(skip ? '跳过此版本' : '稍后提醒'),
                     ),
                 ],
