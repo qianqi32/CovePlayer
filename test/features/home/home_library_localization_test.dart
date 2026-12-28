@@ -1,6 +1,7 @@
 import 'package:cove_player/app/app_version.dart';
 import 'package:cove_player/app/cove_localizations.dart';
 import 'package:cove_player/features/home/about_page.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,7 @@ void main() {
         supportedLocales: CoveLocalizations.supportedLocales,
         localizationsDelegates: const [
           CoveLocalizations.delegate,
+          PrismLocalizationsDelegate(),
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
@@ -76,8 +78,10 @@ void main() {
 
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Version information'), findsOneWidget);
-    expect(find.text(CoveAppVersion.fallback), findsOneWidget);
     expect(find.text('Open-source acknowledgements'), findsOneWidget);
     expect(find.text('Open-source licenses'), findsNothing);
+    await tester.tap(find.byIcon(CupertinoIcons.info_circle).first);
+    await tester.pumpAndSettle();
+    expect(find.text(CoveAppVersion.fallback), findsOneWidget);
   });
 }
