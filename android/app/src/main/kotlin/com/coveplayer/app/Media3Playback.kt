@@ -138,6 +138,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val headers: Map<String, String>, val insecure: Boolean, val route: CoveMediaProxyRoute,
     )
     private var completedPreload: PreloadedRange? = null
+    private var preloadPolicy: NativeSubtitlePlaybackPolicy? = null
     private var pendingSource: NextMediaSource? = null
     private var playingSource: NextMediaSource? = null
     private var preloadCancellation: AtomicBoolean? = null
@@ -185,6 +186,15 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var networkRetryManager: ConnectivityManager? = null
     private var networkRetryCallback: ConnectivityManager.NetworkCallback? = null
     private var snapshotTask: Runnable? = null
+    private var volumeGain: VolumeGainProcessor? = null
+
+    fun setVolumeGain(sessionId: String?, db: Int): Boolean {
+        if (sessionId == null || sessionId != activeSession?.id) return false
+        val processor = volumeGain ?: return false
+        processor.setGain(db)
+        return true
+    }
+
     private var activeSession: PlayerSession? = null
     private var sessionGeneration = 0L
     private var videoDecoderName: String? = null
@@ -377,6 +387,11 @@ internal class Media3Player : EventChannel.StreamHandler {
         }
     }
 
+    private fun invalidatePreload() {
+        pendingSource?.release()
+        pendingSource = null
+    }
+
     fun cancelPreload(expectedSessionId: String? = null, expectedAttemptId: Long? = null) {
         completedPreload?.let {
             if ((expectedSessionId == null || it.session == expectedSessionId) &&
@@ -386,9 +401,8 @@ internal class Media3Player : EventChannel.StreamHandler {
             if ((expectedSessionId == null || pending.session == expectedSessionId) &&
                 (expectedAttemptId == null || pending.attempt == expectedAttemptId)
             ) {
-                pendingSource = null
+                invalidatePreload()
                 completedPreload = null
-                pending.release()
             }
         }
         val cancellation = preloadCancellation ?: return
@@ -507,10 +521,25 @@ internal class Media3Player : EventChannel.StreamHandler {
                     if (completed) {
                         completedPreload = PreloadedRange(cache, cacheKey, ranges, sessionId, attemptId,
                             CoveNetworkPolicy.withUserAgent(headers), ignoreInvalidCertificates, mediaProxyRoute)
-                        if (!adaptive) pendingSource = NextMediaSource(
-                            context.applicationContext, sessionId, attemptId, url, sourceMimeType,
-                            CoveNetworkPolicy.withUserAgent(headers), ignoreInvalidCertificates, mediaProxyRoute,
-                        ).also { it.prepare() }
+                        val policy = preloadPolicy
+                        if (policy != null) {
+                            runCatching {
+                                val factory = CacheDataSource.Factory().setCache(cache)
+                                    .setUpstreamDataSourceFactory(upstream)
+                                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                                    .setCacheKeyFactory { spec ->
+                                        if (adaptive) streamingCacheKey(cacheKey, spec.uri.toString()) else cacheKey
+                                    }
+                                val data = streamingCache.track(factory) { streamingCacheClearPending.get() }
+                                val next = NextMediaSource(
+                                    context.applicationContext, sessionId, attemptId, url, startPositionMs,
+                                    policy, libass != null, sourceMimeType, CoveNetworkPolicy.withUserAgent(headers),
+                                    ignoreInvalidCertificates, mediaProxyRoute,
+                                )
+                                pendingSource = next
+                                next.prepare(data, hls, upstream)
+                            }.onFailure { invalidatePreload() }
+                        }
                     }
                     emitCurrent(
                         mapOf(
@@ -665,6 +694,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val previousPreload = completedPreload
         completedPreload = null
         val candidate = pendingSource
+        val previousSession = activeSession?.id ?: previousPreload?.session
         pendingSource = null
         release()
         val hlsSource = isHlsSource(url, sourceMimeType)
@@ -801,7 +831,26 @@ internal class Media3Player : EventChannel.StreamHandler {
             dataSourceFactory,
             subtitlePolicy.maximumSubtitleBytes,
         )
-        val ass = if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
+        val mismatch = when {
+            candidate == null -> null
+            preloadedRange == null -> "cache_key_changed"
+            candidate.session != previousSession || candidate.session != preloadedRange.session ||
+                candidate.attempt != preloadedRange.attempt -> "session_changed"
+            onExtensionFailure == null -> "extension_fallback"
+            clearCacheAfterPlayback -> "cache_cleared_after_playback"
+            else -> candidate.mismatch(url, startPositionMs, subtitlePolicy, exoLibassEnabled, sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
+        }
+        val preparedSource = if (mismatch == null) {
+            runCatching { candidate?.take { onHlsSubtitleOffset(session.generation, it) } }.getOrNull()
+        } else null
+        if (preparedSource == null) candidate?.release() else playingSource = candidate
+        val takeover = when {
+            preparedSource != null -> "source_taken"
+            previousPreload != null -> mismatch ?: "source_unavailable"
+            else -> null
+        }
+        preloadPolicy = if (onExtensionFailure != null) subtitlePolicy else null
+        val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
         val extractors = if (onExtensionFailure != null) playbackExtractors(context, subtitleParserFactory, ass)
@@ -810,7 +859,12 @@ internal class Media3Player : EventChannel.StreamHandler {
             .setSubtitleParserFactory(subtitleParserFactory)
         val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
         val defaultRenderers = if (onExtensionFailure == null)
-            androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            DefaultRenderersFactory(context)
+                .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
+                .setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
+                    val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+                    if (MimeTypes.isVideo(mime)) videoCodecs(codecs, videoDecoderPreference) else codecs
+                })
         else renderersFactory(
             context,
             videoDecoderPreference,
@@ -819,22 +873,6 @@ internal class Media3Player : EventChannel.StreamHandler {
             boostDialogue && !isMusic,
             normalizeMovies && !isMusic,
         )
-        val mismatch = when {
-            candidate == null -> null
-            preloadedRange == null -> "cache_key_changed"
-            startPositionMs > 0 -> "resume_position"
-            clearCacheAfterPlayback -> "cache_cleared_after_playback"
-            else -> candidate.mismatch(sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
-        }
-        val preparedSource = if (mismatch == null) {
-            candidate?.take(subtitleDataSourceFactory, extractors)
-        } else null
-        if (preparedSource == null) candidate?.release() else playingSource = candidate
-        val takeover = when {
-            preparedSource != null -> "source_taken"
-            candidate != null -> mismatch ?: "source_unavailable"
-            else -> null
-        }
         val player = ExoPlayer.Builder(context)
             .apply { playingSource?.let { setPlaybackLooperProvider(it.loopers) } }
             .setRenderersFactory(ass?.renderersFactory(defaultRenderers) ?: defaultRenderers)
@@ -878,6 +916,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val normalize = normalizeMovies && !isMusic
         if (normalize) normalization.attach(player.audioSessionId, 2)
         player.addListener(object : Player.Listener {
+            private var retryPreparedSource = preparedSource != null
             private var renderedVideo = false
             private var runtimeRetryUsed = false
             private var rejectedProfile5 = false
@@ -981,6 +1020,14 @@ internal class Media3Player : EventChannel.StreamHandler {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (!isCurrentSession(player, session)) return
+                if (retryPreparedSource && !renderedVideo && error is ExoPlaybackException &&
+                    error.type == ExoPlaybackException.TYPE_SOURCE) {
+                    retryPreparedSource = false
+                    emit(player, session, mapOf("type" to "preload_takeover_fallback", "reason" to "source_error"))
+                    player.setMediaSource(playbackSourceBuilder!!.invoke(playbackMediaItem!!), startPositionMs)
+                    player.prepare()
+                    return
+                }
                 val playbackError = classifyError(error)
                 Log.e(
                     TAG,
@@ -1010,7 +1057,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     scheduleRetry(player, session)
                     return
                 }
-                if (!videoFailure && playbackError.stage == "decoder" &&
+                if ((videoFailure && videoDecoderPreference != "hardwareOnly" || !videoFailure && playbackError.stage == "decoder") &&
                     recoverFromDecoderFailure(context, player, session, error, excludedDecoders)
                 ) return
                 if (playbackError.retryable && retryAttempts < MAX_NETWORK_RETRIES) {
@@ -1247,8 +1294,13 @@ internal class Media3Player : EventChannel.StreamHandler {
             buildPlaybackSource(
                 mediaItem, mediaSourceFactory, subtitleDataSourceFactory, subtitleParserFactory,
                 session.generation, preparedSource,
+                localSubtitleFactory = SubtitleSizeLimitDataSourceFactory(FileDataSource.Factory(), subtitlePolicy.maximumSubtitleBytes),
             )
         }
+        if (takeover != null) emit(player, session, mapOf(
+            "type" to if (preparedSource != null) "preload_takeover_hit" else "preload_takeover_fallback",
+            "reason" to takeover,
+        ))
         player.setMediaSource(initialSource)
         player.prepare()
         Log.i(TAG, "prepare_called session=${session.id}")
@@ -1420,21 +1472,19 @@ internal class Media3Player : EventChannel.StreamHandler {
                 requiresSecureDecoder,
                 requiresTunnelingDecoder,
             ).filterNot { it.name in excludedDecoders }
-            val decoderPreference =
-                if (mimeType.startsWith("audio/", ignoreCase = true)) {
-                    audioDecoderPreference
-                } else {
-                    videoDecoderPreference
-                }
-            when (decoderPreference) {
+            if (MimeTypes.isVideo(mimeType)) return@MediaCodecSelector videoCodecs(candidates, videoDecoderPreference)
+            if (!MimeTypes.isAudio(mimeType)) return@MediaCodecSelector candidates
+            when (audioDecoderPreference) {
                 "preferHardware" -> candidates.sortedByDescending { it.hardwareAccelerated }
                 "preferSoftware" -> candidates.sortedBy { it.hardwareAccelerated }
                 else -> candidates
             }
         }
-        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies)
+        val gain = VolumeGainProcessor()
+        volumeGain = gain
+        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain)
             .setMediaCodecSelector(selector)
-            .setEnableDecoderFallback(true)
+            .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
     }
 
     @Volatile var mobileLimitBytes = 0
@@ -2048,6 +2098,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         frameExportCancellationListener?.invoke()
         thumbnailSession += 1
         activeSession = null
+        volumeGain = null
         cancelNetworkRetry()
         retryTask?.let(retryHandler::removeCallbacks)
         retryTask = null

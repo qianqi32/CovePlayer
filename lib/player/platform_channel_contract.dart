@@ -70,6 +70,7 @@ abstract final class CovePlatformChannels {
     'retry',
     'recoverAfterResume',
     'setSpeed',
+    'setVolumeGain',
     'setResizeMode',
     'setSubtitleStyle',
     'selectTrack',

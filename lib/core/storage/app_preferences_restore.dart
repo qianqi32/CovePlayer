@@ -59,6 +59,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._mpvGpuNextEnabledKey,
       AppPreferences._mpvFastDecodeEnabledKey,
       AppPreferences._mpvDolbyVisionFixEnabledKey,
+      AppPreferences._mpvReconnectKey,
       AppPreferences._mpvStretchImageSubtitlesEnabledKey,
       AppPreferences._audioLanguageKey,
       AppPreferences._subtitleLanguageKey,
@@ -407,8 +408,8 @@ extension AppPreferencesRestore on AppPreferences {
     _mpvGpuNextEnabled = values[AppPreferences._mpvGpuNextEnabledKey] == 'true';
     _mpvFastDecodeEnabled =
         values[AppPreferences._mpvFastDecodeEnabledKey] == 'true';
-    _mpvDolbyVisionFixEnabled =
-        values[AppPreferences._mpvDolbyVisionFixEnabledKey] != 'false';
+    _mpvDolbyVisionMode = MpvDolbyVisionMode.parse(values[AppPreferences._mpvDolbyVisionFixEnabledKey]);
+    _mpvReconnectEnabled = values[AppPreferences._mpvReconnectKey] != 'false';
     _mpvStretchImageSubtitlesEnabled =
         values[AppPreferences._mpvStretchImageSubtitlesEnabledKey] == 'true';
     _audioLanguage =

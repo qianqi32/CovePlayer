@@ -190,6 +190,7 @@ class AppPreferences extends ChangeNotifier {
   static const _mpvCustomConfigurationKey = 'mpv_custom_configuration';
   static const _mpvGpuNextEnabledKey = 'mpv_gpu_next_enabled';
   static const _mpvFastDecodeEnabledKey = 'mpv_fast_decode_enabled';
+  static const _mpvReconnectKey = 'mpv_http_reconnect';
   static const _mpvDolbyVisionFixEnabledKey = 'mpv_dolby_vision_fix_enabled';
   static const _mpvStretchImageSubtitlesEnabledKey =
       'mpv_stretch_image_subtitles_enabled';
@@ -398,6 +399,8 @@ class AppPreferences extends ChangeNotifier {
     'mpvGpuNextEnabled',
     'mpvFastDecodeEnabled',
     'mpvDolbyVisionFixEnabled',
+    'mpvDolbyVisionMode',
+    'mpvReconnectEnabled',
     'mpvStretchImageSubtitlesEnabled',
     'audioLanguage',
     'subtitleLanguage',
@@ -630,7 +633,8 @@ class AppPreferences extends ChangeNotifier {
   String _mpvCustomConfiguration = '';
   bool _mpvGpuNextEnabled = false;
   bool _mpvFastDecodeEnabled = false;
-  bool _mpvDolbyVisionFixEnabled = true;
+  MpvDolbyVisionMode _mpvDolbyVisionMode = MpvDolbyVisionMode.hardware;
+  bool _mpvReconnectEnabled = true;
   bool _mpvStretchImageSubtitlesEnabled = false;
   TrackLanguagePreference _audioLanguage = TrackLanguagePreference.system;
   TrackLanguagePreference _subtitleLanguage = TrackLanguagePreference.system;
@@ -888,7 +892,9 @@ class AppPreferences extends ChangeNotifier {
   String get mpvCustomConfiguration => _mpvCustomConfiguration;
   bool get mpvGpuNextEnabled => _mpvGpuNextEnabled;
   bool get mpvFastDecodeEnabled => _mpvFastDecodeEnabled;
-  bool get mpvDolbyVisionFixEnabled => _mpvDolbyVisionFixEnabled;
+  MpvDolbyVisionMode get mpvDolbyVisionMode => _mpvDolbyVisionMode;
+  bool get mpvDolbyVisionFixEnabled => _mpvDolbyVisionMode != MpvDolbyVisionMode.off;
+  bool get mpvReconnectEnabled => _mpvReconnectEnabled;
   bool get mpvStretchImageSubtitlesEnabled => _mpvStretchImageSubtitlesEnabled;
   TrackLanguagePreference get audioLanguage => _audioLanguage;
   TrackLanguagePreference get subtitleLanguage => _subtitleLanguage;
@@ -945,6 +951,9 @@ class AppPreferences extends ChangeNotifier {
       List<DanmuApiEndpoint>.unmodifiable(_danmuApiEndpoints);
   DecoderPreference get decoderPreference => _decoderPreference;
   DecoderPreference get mpvDecoderPreference => _mpvDecoderPreference;
+  ExoVideoDecodeMode get exoVideoDecodeMode => ExoVideoDecodeMode.from(_exoVideoDecoderPreference);
+  Future<void> setExoVideoDecodeMode(ExoVideoDecodeMode mode) =>
+      setExoVideoDecoderPreference(mode.preference);
   DecoderPreference get exoVideoDecoderPreference => _exoVideoDecoderPreference;
   DecoderPreference get exoAudioDecoderPreference => _exoAudioDecoderPreference;
   BufferTimeLimit get bufferTimeLimit => _bufferTimeLimit;
@@ -1414,7 +1423,7 @@ class AppPreferences extends ChangeNotifier {
     mpvCustomConfiguration: _mpvCustomConfiguration,
     mpvGpuNextEnabled: _mpvGpuNextEnabled,
     mpvFastDecodeEnabled: _mpvFastDecodeEnabled,
-    mpvDolbyVisionFixEnabled: _mpvDolbyVisionFixEnabled,
+    mpvDolbyVisionFixEnabled: mpvDolbyVisionFixEnabled,
     mpvStretchImageSubtitlesEnabled: _mpvStretchImageSubtitlesEnabled,
     audioLanguage: _audioLanguage,
     subtitleLanguage: _subtitleLanguage,
@@ -2754,13 +2763,23 @@ class AppPreferences extends ChangeNotifier {
     update: (next) => _mpvFastDecodeEnabled = next,
   );
 
-  Future<void> setMpvDolbyVisionFixEnabled(bool value) =>
-      _setMpvBooleanPreference(
-        value,
-        current: _mpvDolbyVisionFixEnabled,
-        key: _mpvDolbyVisionFixEnabledKey,
-        update: (next) => _mpvDolbyVisionFixEnabled = next,
-      );
+  Future<void> setMpvDolbyVisionFixEnabled(bool value) => setMpvDolbyVisionMode(
+    value ? MpvDolbyVisionMode.hardware : MpvDolbyVisionMode.off,
+  );
+
+  Future<void> setMpvDolbyVisionMode(MpvDolbyVisionMode value) async {
+    if (_mpvDolbyVisionMode == value) return;
+    await _storage.write(key: _mpvDolbyVisionFixEnabledKey, value: value.name);
+    _mpvDolbyVisionMode = value;
+    notifyListeners();
+  }
+
+  Future<void> setMpvReconnectEnabled(bool value) => _setMpvBooleanPreference(
+    value,
+    current: _mpvReconnectEnabled,
+    key: _mpvReconnectKey,
+    update: (next) => _mpvReconnectEnabled = next,
+  );
 
   Future<void> setMpvStretchImageSubtitlesEnabled(bool value) =>
       _setMpvBooleanPreference(

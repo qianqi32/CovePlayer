@@ -118,6 +118,7 @@ import '../../player/mpv_online_cache.dart';
 import '../../player/mpv_tls_relay.dart';
 import '../../player/mpv_native_options_result.dart';
 import '../../player/mpv_core_capabilities.dart';
+import '../../player/volume_gain.dart';
 import '../../player/mpv_video.dart';
 import '../../player/anime4k_apply_failure.dart';
 import '../../core/domain/anime4k_policy.dart';
@@ -714,7 +715,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _playbackFeedbackMessengerKey.currentContext ?? context;
 
   CoveFeedbackHandle? _playbackErrorFeedback;
-  ({String message, CoveFeedbackAction action})? _playbackRetry;
+  ({String message, CoveFeedbackAction action, bool decoderFailure})? _playbackRetry;
   var _windowsSideDrawerOpen = false;
   var _windowsSideDrawerTab = 0;
   var _windowsSideDrawerHoldingPanel = false;
@@ -943,7 +944,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _usesMdk || _runtime == PlaybackRuntime.webBrowser
       ? null
       : _usesMpv
-      ? (_requestDvCorrection && !_isAndroid
+      ? (_requestDvCorrection
             ? (_currentDecoder ==
                       DecoderPreference.hardwareCopy
                   ? 'hardwareCopy (DV)'
@@ -3092,6 +3093,32 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  int _gainDb = 0;
+  int _gainRequest = 0;
+
+  Future<void> _applyGain(int db) async {
+    final request = ++_gainRequest;
+    final run = _playbackRuns.run;
+    final value = VolumeGain.clamp(db);
+    var applied = false;
+    try {
+      applied = _usesMpv
+          ? await _mpvController.setVolumeGain(value)
+          : await Media3Video.control.invokeMethod<bool>('setVolumeGain', {
+              'sessionId': _media3SessionId, 'db': value,
+            }) == true;
+    } on Object {
+      applied = false;
+    }
+    if (!mounted || run != _playbackRuns.run || request != _gainRequest) return;
+    if (applied) {
+      _gainDb = value;
+    } else {
+      showCoveFeedback(context, '当前内核或音频输出不支持音量增强');
+    }
+    _trackPanelRevision.value++;
+  }
+
   void _onMpvCoreCapabilities(
     int playbackRun,
     MpvCoreCapabilities capabilities,
@@ -3102,6 +3129,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     _mpvCoreCapabilities = capabilities;
+    if (_gainDb > 0) unawaited(_applyGain(_gainDb));
     RuntimeDiagnosticLog.instance.record(
       level: RuntimeDiagnosticLevel.info,
       category: RuntimeDiagnosticCategory.playback,
@@ -6186,7 +6214,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }.contains(category);
     CoveFeedbackAction? action;
     if (_pendingDecoder != null && !recoveryDenied) {
-      final previous = _usesMpv ? _preferences.mpvDecoderPreference : _preferences.exoVideoDecoderPreference;
+      final previous = _requestDvCorrection ? widget.preferences.mpvDolbyVisionMode.decoder
+          : _usesMpv ? _preferences.mpvDecoderPreference : _preferences.exoVideoDecoderPreference;
       _pendingDecoder = null;
       action = CoveFeedbackAction(
         label: context.l10n.text('恢复原解码模式'),
@@ -6242,7 +6271,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final retryAction = action;
     if (retryAction != null) {
       _updatePlayerState(() {
-        _playbackRetry = (message: textMessage, action: retryAction);
+        _playbackRetry = (message: textMessage, action: retryAction, decoderFailure: category == 'decoder');
       });
       return;
     }

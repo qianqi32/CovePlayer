@@ -226,7 +226,7 @@ class _Media3VideoState extends State<Media3Video> {
         'bufferPreset': widget.bufferPreset.name,
         'startupBufferSeconds': widget.startupBufferSeconds,
         'hlsPrefetchEnabled': widget.hlsPrefetchEnabled,
-        'videoDecoderPreference': widget.videoDecoderPreference.name,
+        'videoDecoderPreference': ExoVideoDecodeMode.from(widget.videoDecoderPreference).name,
         'audioDecoderPreference': widget.audioDecoderPreference.name,
         'mediaSessionEnabled': widget.mediaSessionEnabled,
         'normalizeMovies': widget.normalizeMovies,

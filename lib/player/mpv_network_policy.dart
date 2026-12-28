@@ -27,6 +27,18 @@ class MpvNetworkPolicy {
 
   static String userAgentFor(Map<String, String> _) => defaultUserAgent;
 
+  static String? reconnectOptions(Uri source, String current, {required bool enabled}) {
+    if (!enabled || !const {'http', 'https'}.contains(source.scheme)) return null;
+    final keys = current.split(',').map((part) => part.split('=').first.trim()).toSet();
+    final additions = [
+      if (!keys.contains('reconnect')) 'reconnect=1',
+      if (!keys.contains('reconnect_streamed')) 'reconnect_streamed=1',
+      if (!keys.contains('reconnect_delay_max')) 'reconnect_delay_max=5',
+    ];
+    if (additions.isEmpty) return null;
+    return [if (current.isNotEmpty) current, ...additions].join(',');
+  }
+
   static Uri? proxyFor(Uri source) {
     final route = CoveNetworkSecurity.routeFor(CoveNetworkService.mediaServer);
     if (route.mode != CoveProxyMode.http ||

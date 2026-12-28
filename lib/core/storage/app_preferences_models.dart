@@ -665,6 +665,37 @@ enum StreamingCacheSize {
 /// Decoder choice is a request to the active backend, not a claim that a
 /// particular codec is available. The player diagnostics report the decoder
 /// that was actually initialized.
+enum MpvDolbyVisionMode {
+  off, hardware, software;
+
+  DecoderPreference get decoder => switch (this) {
+    off => DecoderPreference.automatic,
+    hardware => DecoderPreference.hardwareCopy,
+    software => DecoderPreference.preferSoftware,
+  };
+
+  static MpvDolbyVisionMode parse(String? raw) => switch (raw) {
+    'false' || 'off' => off,
+    'software' => software,
+    _ => hardware,
+  };
+}
+
+enum ExoVideoDecodeMode {
+  automatic(DecoderPreference.automatic),
+  hardwareOnly(DecoderPreference.preferHardware),
+  preferSoftware(DecoderPreference.preferSoftware);
+
+  const ExoVideoDecodeMode(this.preference);
+  final DecoderPreference preference;
+
+  static ExoVideoDecodeMode from(DecoderPreference value) => switch (value) {
+    DecoderPreference.preferSoftware => preferSoftware,
+    DecoderPreference.preferHardware || DecoderPreference.hardwareCopy => hardwareOnly,
+    DecoderPreference.automatic => automatic,
+  };
+}
+
 enum DecoderPreference {
   automatic,
   preferHardware,

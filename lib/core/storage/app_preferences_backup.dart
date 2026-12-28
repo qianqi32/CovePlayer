@@ -101,7 +101,9 @@ extension AppPreferencesBackup on AppPreferences {
     'anime4kMode': _anime4kMode.name,
     'mpvGpuNextEnabled': _mpvGpuNextEnabled,
     'mpvFastDecodeEnabled': _mpvFastDecodeEnabled,
-    'mpvDolbyVisionFixEnabled': _mpvDolbyVisionFixEnabled,
+    'mpvDolbyVisionFixEnabled': mpvDolbyVisionFixEnabled,
+    'mpvDolbyVisionMode': _mpvDolbyVisionMode.name,
+    'mpvReconnectEnabled': _mpvReconnectEnabled,
     'mpvStretchImageSubtitlesEnabled': _mpvStretchImageSubtitlesEnabled,
     'audioLanguage': _audioLanguage.name,
     'subtitleLanguage': _subtitleLanguage.name,
@@ -537,8 +539,10 @@ extension AppPreferencesBackup on AppPreferences {
         value['mpvGpuNextEnabled'] as bool? ?? _mpvGpuNextEnabled;
     _mpvFastDecodeEnabled =
         value['mpvFastDecodeEnabled'] as bool? ?? _mpvFastDecodeEnabled;
-    _mpvDolbyVisionFixEnabled =
-        value['mpvDolbyVisionFixEnabled'] as bool? ?? _mpvDolbyVisionFixEnabled;
+    _mpvDolbyVisionMode = MpvDolbyVisionMode.parse(
+      (value['mpvDolbyVisionMode'] ?? value['mpvDolbyVisionFixEnabled'] ?? _mpvDolbyVisionMode.name).toString(),
+    );
+    _mpvReconnectEnabled = value['mpvReconnectEnabled'] as bool? ?? _mpvReconnectEnabled;
     _mpvStretchImageSubtitlesEnabled =
         value['mpvStretchImageSubtitlesEnabled'] as bool? ??
         _mpvStretchImageSubtitlesEnabled;
@@ -1174,7 +1178,11 @@ extension AppPreferencesBackup on AppPreferences {
       ),
       _storage.write(
         key: AppPreferences._mpvDolbyVisionFixEnabledKey,
-        value: _mpvDolbyVisionFixEnabled.toString(),
+        value: _mpvDolbyVisionMode.name,
+      ),
+      _storage.write(
+        key: AppPreferences._mpvReconnectKey,
+        value: _mpvReconnectEnabled.toString(),
       ),
       _storage.write(
         key: AppPreferences._mpvStretchImageSubtitlesEnabledKey,

@@ -86,6 +86,9 @@ Future<void> applyMpvSubtitleStyle(
 Future<void> applyMpvNetworkRequestOptions(
   Player player, {
   required Map<String, String> headers,
+  Uri? source,
+  bool reconnect = true,
+  bool hdr = false,
 }) => Future.value();
 
 Future<bool> applyMpvMusicSound(

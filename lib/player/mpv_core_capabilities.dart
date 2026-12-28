@@ -15,6 +15,7 @@ enum MpvCoreCapability {
   imageSubtitleColorspace,
   audioSpdif,
   hwdecExtraFrames,
+  volumeGain,
 }
 
 class MpvCoreCapabilities {
@@ -67,6 +68,7 @@ class MpvCoreCapabilities {
           'secondary-sub-ass-override',
       MpvCoreCapability.imageSubtitleHdrPeak: 'image-subs-hdr-peak',
       MpvCoreCapability.imageSubtitleColorspace: 'image-subs-colorspace',
+      MpvCoreCapability.volumeGain: 'volume-gain',
       MpvCoreCapability.audioSpdif: 'audio-spdif',
       MpvCoreCapability.hwdecExtraFrames: 'hwdec-extra-frames',
     };

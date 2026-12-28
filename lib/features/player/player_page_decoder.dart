@@ -78,15 +78,24 @@ class _PlaybackStallWindow {
 }
 
 extension _PlayerDecoder on _PlayerPageState {
-  DecoderPreference get _currentDecoder =>
-      _pendingDecoder ??
-      (_usesMpv
-          ? _preferences.mpvDecoderPreference
-          : _preferences.exoVideoDecoderPreference);
+  MpvDolbyVisionMode get _dvMode {
+    if (!_requestDvCorrection || _pendingDecoder == null) {
+      return widget.preferences.mpvDolbyVisionMode;
+    }
+    return _pendingDecoder == DecoderPreference.hardwareCopy
+        ? MpvDolbyVisionMode.hardware : MpvDolbyVisionMode.software;
+  }
+
+  DecoderPreference get _currentDecoder => _pendingDecoder ??
+      (_requestDvCorrection ? _dvMode.decoder : _usesMpv
+          ? _preferences.mpvDecoderPreference : _preferences.exoVideoDecoderPreference);
 
   Future<void> _persistDecoder(DecoderPreference value, bool mpv) async {
     try {
-      if (mpv) {
+      if (mpv && _requestDvCorrection) {
+        await widget.preferences.setMpvDolbyVisionMode(value == DecoderPreference.hardwareCopy
+            ? MpvDolbyVisionMode.hardware : MpvDolbyVisionMode.software);
+      } else if (mpv) {
         await widget.preferences.setMpvDecoderPreference(value);
       } else {
         await widget.preferences.setExoVideoDecoderPreference(value);
@@ -121,7 +130,7 @@ extension _PlayerDecoder on _PlayerPageState {
     final labels = {
       if (!_requestDvCorrection) DecoderPreference.automatic: text.text('自动'),
       if (!_requestDvCorrection)
-        DecoderPreference.preferHardware: text.text('优先硬解'),
+        DecoderPreference.preferHardware: text.text(_usesMpv ? '优先硬解' : '仅硬件解码'),
       if (_usesMpv) DecoderPreference.hardwareCopy: text.text('硬解拷回'),
       DecoderPreference.preferSoftware: text.text('优先软解'),
     };

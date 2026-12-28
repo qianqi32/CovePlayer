@@ -109,6 +109,9 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       optionIssues.add(MpvNativeOptionIssue.replayGain);
     }
   }
+  if (dolbyVisionFixEnabled && !Platform.isWindows && !Platform.isAndroid) {
+    await _applyOptionalCommand(nativePlayer, const ['set', 'vo', 'gpu-next']);
+  }
   if (Platform.isWindows &&
       (gpuNextEnabled ||
           dolbyVisionFixEnabled ||
@@ -494,9 +497,29 @@ Future<bool> applyMpvTlsOptions(
 Future<void> applyMpvNetworkRequestOptions(
   Player player, {
   required Map<String, String> headers,
+  Uri? source,
+  bool reconnect = true,
+  bool hdr = false,
 }) async {
   final nativePlayer = player.platform;
   if (nativePlayer is! NativePlayer) return;
+  if (hdr) await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
+  if (source != null && reconnect && const {'http', 'https'}.contains(source.scheme)) {
+    try {
+      final current = await nativePlayer.getProperty('demuxer-lavf-o');
+      final options = MpvNetworkPolicy.reconnectOptions(source, current, enabled: reconnect);
+      if (options != null) {
+        await nativePlayer.command(['set', 'demuxer-lavf-o', options], throwOnError: true);
+      }
+    } on Object catch (error) {
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.network,
+        event: 'mpv_reconnect_unavailable',
+        fields: {'error_type': error.runtimeType.toString()},
+      );
+    }
+  }
   await _applyOptionalCommand(nativePlayer, [
     'set',
     'user-agent',

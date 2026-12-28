@@ -2462,14 +2462,23 @@ class _SettingsTabState extends State<_SettingsTab> {
       value: preferences.mpvFastDecodeEnabled,
       onChanged: preferences.setMpvFastDecodeEnabled,
     ),
-    CoveSettingsSwitchTile(
+    CoveSettingsChoiceTile<MpvDolbyVisionMode>(
       icon: Icons.hdr_on_outlined,
-      title: context.l10n.text('杜比视界自动修正'),
-      subtitle: defaultTargetPlatform == TargetPlatform.android
-          ? '启用 HDR 色调映射修正。解码器按码流 Profile 和设备能力选择'
-          : context.l10n.text('直放时默认软件修正，选择硬解回拷可请求硬件解码。P7 增强层合成尚未验证'),
-      value: preferences.mpvDolbyVisionFixEnabled,
-      onChanged: preferences.setMpvDolbyVisionFixEnabled,
+      title: context.l10n.text('杜比视界修正'),
+      value: preferences.mpvDolbyVisionMode,
+      choices: const [
+        CoveSettingsChoice(value: MpvDolbyVisionMode.off, label: '关闭'),
+        CoveSettingsChoice(value: MpvDolbyVisionMode.hardware, label: '硬件修正'),
+        CoveSettingsChoice(value: MpvDolbyVisionMode.software, label: '软件重映射（P5 偏色时尝试）'),
+      ],
+      onSelected: preferences.setMpvDolbyVisionMode,
+    ),
+    CoveSettingsSwitchTile(
+      icon: Icons.sync_rounded,
+      title: '弱网断流自动重连',
+      subtitle: '仅适用于 HTTP 和 HTTPS 视频流',
+      value: preferences.mpvReconnectEnabled,
+      onChanged: preferences.setMpvReconnectEnabled,
     ),
     CoveSettingsSwitchTile(
       icon: Icons.aspect_ratio_outlined,
@@ -2670,6 +2679,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       preferences.setMpvGpuNextEnabled(false),
       preferences.setMpvFastDecodeEnabled(false),
       preferences.setMpvDolbyVisionFixEnabled(true),
+      preferences.setMpvReconnectEnabled(true),
       preferences.setMpvStretchImageSubtitlesEnabled(false),
       preferences.setMpvDecoderPreference(DecoderPreference.automatic),
       preferences.setMpvBufferPreset(BufferPreset.balanced),
@@ -2788,26 +2798,18 @@ class _SettingsTabState extends State<_SettingsTab> {
       value: preferences.mediaSessionEnabled,
       onChanged: preferences.setMediaSessionEnabled,
     ),
-    CoveSettingsChoiceTile<DecoderPreference>(
-      icon: Icons.memory_outlined,
-      title: context.l10n.text('视频解码策略'),
-      value: preferences.exoVideoDecoderPreference,
-      choices: [
-        CoveSettingsChoice(
-          value: DecoderPreference.automatic,
-          label: context.l10n.text('自动'),
-        ),
-        CoveSettingsChoice(
-          value: DecoderPreference.preferHardware,
-          label: context.l10n.text('硬件解码器'),
-        ),
-        CoveSettingsChoice(
-          value: DecoderPreference.preferSoftware,
-          label: context.l10n.text('软件解码器'),
-        ),
-      ],
-      onSelected: preferences.setExoVideoDecoderPreference,
-    ),
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+      CoveSettingsChoiceTile<ExoVideoDecodeMode>(
+        icon: Icons.memory_outlined,
+        title: context.l10n.text('视频解码策略'),
+        value: preferences.exoVideoDecodeMode,
+        choices: const [
+          CoveSettingsChoice(value: ExoVideoDecodeMode.automatic, label: '自动（硬解失败回退软解）'),
+          CoveSettingsChoice(value: ExoVideoDecodeMode.hardwareOnly, label: '仅硬件解码'),
+          CoveSettingsChoice(value: ExoVideoDecodeMode.preferSoftware, label: '优先软件解码'),
+        ],
+        onSelected: preferences.setExoVideoDecodeMode,
+      ),
     CoveSettingsChoiceTile<DecoderPreference>(
       icon: Icons.audiotrack_outlined,
       title: context.l10n.text('音频解码策略'),

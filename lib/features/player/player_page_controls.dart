@@ -110,6 +110,8 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onResetSubtitleStyle,
     required this.supportsSubtitleDelay,
     required this.supportsSecondarySubtitleDelay,
+    required this.gainDb,
+    required this.onSetGain,
     required this.supportsAudioDelay,
     required this.audioDelayMilliseconds,
     required this.subtitleDelayMilliseconds,
@@ -303,6 +305,8 @@ class _PlayerControlLayer extends StatelessWidget {
   final Future<void> Function() onResetSubtitleStyle;
   final bool supportsSubtitleDelay;
   final bool supportsSecondarySubtitleDelay;
+  final int Function() gainDb;
+  final ValueChanged<int>? onSetGain;
   final bool supportsAudioDelay;
   final int Function() audioDelayMilliseconds;
   final int Function() subtitleDelayMilliseconds;

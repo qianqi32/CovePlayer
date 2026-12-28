@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.common.util.UnstableApi
 import java.util.ArrayList
 
@@ -29,15 +30,17 @@ internal class Media3FfmpegRenderersFactory(
     private val audioDecoderPreference: String,
     private val boostDialogue: Boolean,
     private val normalizeMovies: Boolean,
+    private val gain: VolumeGainProcessor,
 ) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink? {
-        if (!boostDialogue && !normalizeMovies) return super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
         val builder = DefaultAudioSink.Builder(context)
-        if (boostDialogue) builder.setAudioProcessors(arrayOf(dialogueMixer()))
+        if (boostDialogue) builder.setAudioProcessors(arrayOf(dialogueMixer(), gain))
+        else builder.setAudioProcessors(arrayOf(gain))
+        if (!boostDialogue && !normalizeMovies) return builder.build()
         return object : ForwardingAudioSink(builder.build()) {
             override fun supportsFormat(format: Format): Boolean =
                 format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
@@ -79,7 +82,7 @@ internal class Media3FfmpegRenderersFactory(
             context,
             EXTENSION_RENDERER_MODE_OFF,
             mediaCodecSelector,
-            enableDecoderFallback,
+            true,
             audioSink,
             eventHandler,
             eventListener,
@@ -90,4 +93,11 @@ internal class Media3FfmpegRenderersFactory(
             out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
         }
     }
+}
+
+@UnstableApi
+internal fun videoCodecs(codecs: List<MediaCodecInfo>, mode: String): List<MediaCodecInfo> = when (mode) {
+    "hardwareOnly" -> codecs.filterNot { it.softwareOnly }
+    "preferSoftware" -> codecs.sortedByDescending { it.softwareOnly }
+    else -> codecs.sortedByDescending { it.hardwareAccelerated }
 }

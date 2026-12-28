@@ -162,7 +162,12 @@ Future<bool> applyMpvMusicSound(
 Future<void> applyMpvNetworkRequestOptions(
   Player player, {
   required Map<String, String> headers,
-}) => implementation.applyMpvNetworkRequestOptions(player, headers: headers);
+  Uri? source,
+  bool reconnect = true,
+  bool hdr = false,
+}) => implementation.applyMpvNetworkRequestOptions(
+  player, headers: headers, source: source, reconnect: reconnect, hdr: hdr,
+);
 
 Future<void> runMpvCommand(
   Player player,

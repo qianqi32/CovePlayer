@@ -1420,6 +1420,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "retry" -> media3Player.retry().also { result.success(null) }
                     "recoverAfterResume" -> media3Player.recoverAfterResume()
                         .also { result.success(null) }
+                    "setVolumeGain" -> result.success(media3Player.setVolumeGain(
+                        call.argument<String>("sessionId"), call.argument<Int>("db") ?: 0,
+                    ))
                     "setSpeed" -> media3Player.setSpeed(
                         call.argument<Double>("speed") ?: 1.0,
                     ).also { result.success(null) }

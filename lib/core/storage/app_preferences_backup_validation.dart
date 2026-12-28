@@ -215,6 +215,8 @@ extension AppPreferencesBackupValidation on AppPreferences {
     _validateBool(value, 'mpvGpuNextEnabled');
     _validateBool(value, 'mpvFastDecodeEnabled');
     _validateBool(value, 'mpvDolbyVisionFixEnabled');
+    _validateEnum(value, 'mpvDolbyVisionMode', MpvDolbyVisionMode.values);
+    _validateBool(value, 'mpvReconnectEnabled');
     _validateBool(value, 'mpvStretchImageSubtitlesEnabled');
     _validateEnum(value, 'audioLanguage', TrackLanguagePreference.values);
     _validateEnum(value, 'subtitleLanguage', TrackLanguagePreference.values);

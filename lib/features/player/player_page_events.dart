@@ -180,6 +180,7 @@ extension _PlayerPageEvents on _PlayerPageState {
         }
       case 'firstFrame':
         if (!_primaryFirstFrameRendered) {
+          if (_gainDb > 0) unawaited(_applyGain(_gainDb));
           _inspectorSnapshot = _inspectorSnapshot.copyWith(
             preloadTakeover: event['preloadTakeover'] as String?,
           );
@@ -342,6 +343,14 @@ extension _PlayerPageEvents on _PlayerPageState {
             },
           );
         }
+      case 'preload_takeover_hit':
+      case 'preload_takeover_fallback':
+        RuntimeDiagnosticLog.instance.record(
+          level: RuntimeDiagnosticLevel.info,
+          category: RuntimeDiagnosticCategory.playback,
+          event: event['type'] as String,
+          fields: {'reason': event['reason']},
+        );
       case 'preload_range_reused':
         _inspectorSnapshot = _inspectorSnapshot.copyWith(preloadRangeReused: true);
         _playbackStatisticsRefresh.value++;

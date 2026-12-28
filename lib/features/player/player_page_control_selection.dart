@@ -234,6 +234,17 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                   ? text.text(allowNone ? '暂无可用字幕' : '暂无可用音轨')
                   : null,
               children: [
+                if ((!allowNone || includeAudio) && onSetGain != null)
+                  _PlayerOverlaySlider(
+                    icon: Icons.volume_up_rounded,
+                    label: '音量增强 · 建议逐步调高',
+                    detail: '+${gainDb()} dB',
+                    value: gainDb().toDouble(),
+                    min: 0,
+                    max: VolumeGain.maxDb.toDouble(),
+                    divisions: VolumeGain.maxDb,
+                    onChanged: (value) => onSetGain!(value.round()),
+                  ),
                 if (audios.isNotEmpty) ...[
                   _PlayerOverlayPanelAction(
                     icon: CupertinoIcons.speaker_2,

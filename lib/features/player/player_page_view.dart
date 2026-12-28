@@ -114,6 +114,10 @@ extension _PlayerPageView on _PlayerPageState {
                               fastDecodeEnabled:
                                   _preferences.mpvFastDecodeEnabled,
                               dolbyVisionFixEnabled: _requestDvCorrection,
+                              dolbyVisionMode: _dvMode,
+                              reconnect: widget.preferences.mpvReconnectEnabled,
+                              hdr: _inspectorUsesSourceVideoMetadata &&
+                                  (_target.videoHdrFormat?.isNotEmpty ?? false),
                               stretchImageSubtitlesEnabled:
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
@@ -1129,6 +1133,9 @@ extension _PlayerPageView on _PlayerPageState {
                                 !_usesMdk && (_usesMpv || _isAndroid),
                             supportsSecondarySubtitleDelay:
                                 !_usesMpv && _isAndroid,
+                            gainDb: () => _gainDb,
+                            onSetGain: _usesMpv || _runtime == PlaybackRuntime.androidMedia3
+                                ? _applyGain : null,
                             supportsAudioDelay: _usesMpv,
                             audioDelayMilliseconds: () =>
                                 _audioDelayMilliseconds,
@@ -1487,6 +1494,14 @@ extension _PlayerPageView on _PlayerPageState {
                                               label: context.l10n.text('切换版本'),
                                               primary: false,
                                               onPressed: _showOtherPlaybackSources,
+                                            ),
+                                          if (_runtime == PlaybackRuntime.androidMedia3 &&
+                                              _playbackRetry?.decoderFailure == true &&
+                                              _currentDecoder != DecoderPreference.preferSoftware)
+                                            _PlayerGlassPillButton(
+                                              label: context.l10n.text('尝试软件解码'),
+                                              primary: false,
+                                              onPressed: () => _changeDecoder(DecoderPreference.preferSoftware),
                                             ),
                                           if (_supportsInSessionEngineSwitch)
                                             _PlayerGlassPillButton(

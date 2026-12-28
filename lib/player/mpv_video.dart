@@ -18,6 +18,7 @@ import 'web_playback_policy.dart';
 import 'mpv_buffer_policy.dart';
 import 'bluray_stream_stub.dart' if (dart.library.io) 'bluray_stream_io.dart';
 import 'mpv_core_capabilities.dart';
+import 'volume_gain.dart';
 import 'mpv_anime4k_assets.dart';
 import 'mpv_native_options.dart';
 import 'mpv_network_policy.dart';
@@ -432,6 +433,14 @@ class MpvVideoController implements NativeVideoController {
   @override
   Future<void> setVolume(double volume) =>
       _player?.setVolume(volume.clamp(0.0, 100.0).toDouble()) ?? Future.value();
+
+  Future<bool> setVolumeGain(int db) async {
+    final player = _player;
+    final command = VolumeGain.mpvCommand(_coreCapabilities, db);
+    if (player == null || command == null) return false;
+    await runMpvCommand(player, command, throwOnError: true);
+    return true;
+  }
 
   Future<void> setAudioDelay(int milliseconds) {
     final player = _player;
@@ -859,6 +868,9 @@ class MpvVideo extends StatefulWidget {
     required this.hdrTargetPeakNits,
     required this.fastDecodeEnabled,
     required this.dolbyVisionFixEnabled,
+    this.dolbyVisionMode = MpvDolbyVisionMode.hardware,
+    this.reconnect = true,
+    this.hdr = false,
     required this.stretchImageSubtitlesEnabled,
     required this.bufferPreset,
     required this.decoderPreference,
@@ -924,6 +936,9 @@ class MpvVideo extends StatefulWidget {
   final int hdrTargetPeakNits;
   final bool fastDecodeEnabled;
   final bool dolbyVisionFixEnabled;
+  final MpvDolbyVisionMode dolbyVisionMode;
+  final bool reconnect;
+  final bool hdr;
   final bool stretchImageSubtitlesEnabled;
   final BufferPreset bufferPreset;
   final DecoderPreference decoderPreference;
@@ -1432,8 +1447,12 @@ class _MpvVideoState extends State<MpvVideo> {
           'source_kind': _diagnosticSourceKind(widget.source.url),
         },
       );
-      await applyMpvNetworkRequestOptions(_player, headers: requestHeaders);
       await _nativeOptionsUpdate;
+      if (_disposed) return;
+      await applyMpvNetworkRequestOptions(
+        _player, headers: requestHeaders, source: widget.source.url,
+        reconnect: widget.reconnect, hdr: widget.hdr || widget.dolbyVisionFixEnabled,
+      );
       if (_disposed) return;
       if (!kIsWeb &&
           !widget.ignoreInvalidCertificates &&
@@ -1632,6 +1651,7 @@ class _MpvVideoState extends State<MpvVideo> {
   // 在解封装完成、视频解码器创建前读取码流，避免依赖服务器的 DV 标签。
   Future<void> _routeDolbyVision(NativePlayer native) async {
     native.useAndroidGpuNext = false;
+    if (widget.dolbyVisionMode == MpvDolbyVisionMode.off) return;
     try {
       final count = int.tryParse(await native.getProperty('track-list/count')) ?? 0;
       for (var index = 0; index < count; index++) {
@@ -1645,24 +1665,20 @@ class _MpvVideoState extends State<MpvVideo> {
         final codecs = DeviceCapabilities.dvProfiles;
         final supported = codecs.contains('dv$profile');
         final convert = profile == 7 && !supported && codecs.contains('dv8');
-        final reshape = widget.decoderPreference == DecoderPreference.preferSoftware ||
-            (profile == 5 && !supported);
+        final reshape = widget.dolbyVisionMode == MpvDolbyVisionMode.software;
         final mode = convert ? 'convert' : supported ? 'native' : 'strip';
         final options = (await native.getProperty('vd-lavc-o')).split(',')
             .where((v) => v.isNotEmpty && !v.startsWith('dolby_vision=') && !v.startsWith('dv_p7_mode='));
         await native.setProperty('vd-lavc-o', [...options,
-          'dolby_vision=${supported || convert ? 1 : 0}', 'dv_p7_mode=$mode',
+          'dolby_vision=${reshape || supported || convert ? 1 : 0}', 'dv_p7_mode=${reshape ? 'native' : mode}',
         ].join(','), throwOnError: true);
-        if (reshape) {
-          await native.setProperty('hwdec', 'no', throwOnError: true);
-          native.useAndroidGpuNext = true;
-          final wid = int.tryParse(await native.getProperty('wid'));
-          if (wid != null && wid != 0 && wid != -1) {
-            await native.setProperty('vo', 'gpu-next', waitForInitialization: false, throwOnError: true);
-          }
-        } else if (supported || convert) {
-          await native.setProperty('hwdec', 'mediacodec-copy', throwOnError: true);
+        await native.setProperty('hwdec', reshape ? 'no' : 'mediacodec-copy', throwOnError: true);
+        native.useAndroidGpuNext = true;
+        final wid = int.tryParse(await native.getProperty('wid'));
+        if (wid != null && wid != 0 && wid != -1) {
+          await native.setProperty('vo', 'gpu-next', waitForInitialization: false, throwOnError: true);
         }
+        await native.setProperty('dither', 'fruit', throwOnError: false);
         _dvProfile = profile;
         _enhancementStatus = reshape ? '请求 gpu-next 软件重映射' : convert ? '请求 P7 → P8.1' : supported ? '请求原生 P$profile' : '使用兼容基础层';
         return;
