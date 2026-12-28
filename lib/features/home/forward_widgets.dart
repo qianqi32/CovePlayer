@@ -292,6 +292,28 @@ class ForwardWidgets extends ChangeNotifier {
     }
   }
 
+  Future<void> restoreSubscription(WidgetJson row) async {
+    await ready;
+    final String id = row['id'];
+    final String? url = row['url'];
+    if (!_entries.containsKey(id)) {
+      if (url == null) throw const FormatException('该设备无法加载内置组件');
+      await install(await download(url), url: url, updating: id);
+    }
+    await _serial(() async {
+      final entry = _entries[id];
+      if (entry == null || entry['url'] != url) {
+        throw const FormatException('组件来源不匹配');
+      }
+      await _save(id, {
+        ...entry,
+        'enabled': row['enabled'],
+        'globals': {...?entry['globals'] as Map?, ...row['globals'] as Map},
+        if (row['subscription'] != null) 'subscription': row['subscription'],
+      });
+    }, 'writes');
+  }
+
   Future<String> download(String url) async {
     final response = await widgetRequest({
       'url': url,

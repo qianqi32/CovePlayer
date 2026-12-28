@@ -1,4 +1,5 @@
 import 'watch_calendar.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,10 @@ import '../servers/session_controller.dart';
 import 'media_rail.dart';
 import 'cupertino_home_components.dart';
 import 'trakt_calendar_page.dart';
+part 'watching_statistics.dart';
+part 'watching_sources.dart';
+part 'watching_favorites.dart';
+part 'watching_history.dart';
 
 class WatchingPage extends StatefulWidget {
   const WatchingPage({
@@ -255,7 +260,11 @@ class CupertinoWatchingPage extends StatefulWidget {
 }
 
 class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
-  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
+  void _refreshView(VoidCallback change) => setState(change);
+
+  late final _repository = MediaServerRepository(
+    activityPreferences: widget.preferences,
+  );
   final _calendarKey = GlobalKey<TraktCalendarViewState>();
   var _section = _CupertinoWatchingSection.continueWatching;
   bool _openingResume = false;
@@ -287,7 +296,9 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       _statisticsDirty = true;
       _refreshAfterAction(change.server);
     });
-    _expandedServerIds.addAll(widget.session.servers.map((server) => server.id));
+    _expandedServerIds.addAll(
+      widget.session.servers.map((server) => server.id),
+    );
     _reload();
   }
 
@@ -295,7 +306,8 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   void didUpdateWidget(CupertinoWatchingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     final resumeChanged = oldWidget.resumeIdentity != widget.resumeIdentity;
-    final favoritesChanged = oldWidget.favoritesIdentity != widget.favoritesIdentity;
+    final favoritesChanged =
+        oldWidget.favoritesIdentity != widget.favoritesIdentity;
     if (!resumeChanged && !favoritesChanged) return;
 
     final servers = List<Server>.of(widget.session.servers);
@@ -353,7 +365,11 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
           final results = await Future.wait([
             _statisticsRequest(
               _repository
-                  .watchHistory(server, maxItems: 500, abortTrigger: abortTrigger)
+                  .watchHistory(
+                    server,
+                    maxItems: 500,
+                    abortTrigger: abortTrigger,
+                  )
                   .timeout(const Duration(seconds: 20)),
             ),
             _statisticsRequest(
@@ -436,44 +452,59 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     final activeServer = widget.session.activeServer;
     final servers = widget.session.servers;
     final title = episode.showTitle;
-    final result = await _repository.searchOtherPlaybackSources(
-      [
-        ?activeServer,
-        ...servers.where((server) => server.id != activeServer?.id),
-      ],
-      reference: MediaItem(
-        id: 'tmdb:$tmdbId:${episode.season}:${episode.number}',
-        name: episode.title,
-        type: 'Episode',
-        isFolder: false,
-        isVirtual: true,
-        seriesName: title,
-        parentIndexNumber: episode.season,
-        indexNumber: episode.number,
-      ),
-      titleTerms: {title},
-      seriesTmdbId: '$tmdbId',
-      requireSeriesTmdbMatch: true,
-    ).last;
+    final result = await _repository
+        .searchOtherPlaybackSources(
+          [
+            ?activeServer,
+            ...servers.where((server) => server.id != activeServer?.id),
+          ],
+          reference: MediaItem(
+            id: 'tmdb:$tmdbId:${episode.season}:${episode.number}',
+            name: episode.title,
+            type: 'Episode',
+            isFolder: false,
+            isVirtual: true,
+            seriesName: title,
+            parentIndexNumber: episode.season,
+            indexNumber: episode.number,
+          ),
+          titleTerms: {title},
+          seriesTmdbId: '$tmdbId',
+          requireSeriesTmdbMatch: true,
+        )
+        .last;
     if (!mounted ||
         !isCurrent() ||
         _section != _CupertinoWatchingSection.following ||
         ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
-    final match = result.entries.length <= 1 ? result.entries.firstOrNull :
-        await showCoveChoiceDialog<OtherPlaybackSource>(context,
-          title: context.l10n.text('选择播放来源'), value: null,
-          choices: [for (final row in result.entries) CoveChoiceOption(value: row,
-            label: row.server.label, description: row.item.title)],
-        );
-    if (!mounted || !isCurrent() || (match == null && result.entries.isNotEmpty)) return;
+    final match = result.entries.length <= 1
+        ? result.entries.firstOrNull
+        : await showCoveChoiceDialog<OtherPlaybackSource>(
+            context,
+            title: context.l10n.text('选择播放来源'),
+            value: null,
+            choices: [
+              for (final row in result.entries)
+                CoveChoiceOption(
+                  value: row,
+                  label: row.server.label,
+                  description: row.item.title,
+                ),
+            ],
+          );
+    if (!mounted ||
+        !isCurrent() ||
+        (match == null && result.entries.isNotEmpty)) {
+      return;
+    }
     if (match == null) {
       showCoveFeedback(
         context,
-        context.l10n.text(result.unavailableServers > 0
-            ? '部分媒体服务器不可用，暂未找到本集'
-            : '媒体库中未找到本集'),
+        context.l10n.text(
+          result.unavailableServers > 0 ? '部分媒体服务器不可用，暂未找到本集' : '媒体库中未找到本集',
+        ),
       );
       return;
     }
@@ -578,13 +609,24 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       ),
     });
     _futuresFor(section)[server.id] = future;
-    if (section == _CupertinoWatchingSection.continueWatching && !server.isPrivate &&
-        server.includeInAggregation && widget.session.servers.length > 1) {
-      _repository.recentCompletions(server, abortTrigger: abortTrigger).then((items) {
-        if (mounted && _continueWatching[server.id] == future) setState(() => _completedRows[key] = items);
-      }, onError: (Object _) {
-        if (mounted && _continueWatching[server.id] == future) setState(() => _completedRows.remove(key));
-      });
+    if (section == _CupertinoWatchingSection.continueWatching &&
+        !server.isPrivate &&
+        server.includeInAggregation &&
+        widget.session.servers.length > 1) {
+      _repository
+          .recentCompletions(server, abortTrigger: abortTrigger)
+          .then(
+            (items) {
+              if (mounted && _continueWatching[server.id] == future) {
+                setState(() => _completedRows[key] = items);
+              }
+            },
+            onError: (Object _) {
+              if (mounted && _continueWatching[server.id] == future) {
+                setState(() => _completedRows.remove(key));
+              }
+            },
+          );
     }
     _refreshingSources.add(key);
     _failedSources.remove(key);
@@ -656,50 +698,50 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       BuildContext sheetContext,
       ScrollController? scrollController,
     ) => CoveModalSheetContent(
-        title: '选择服务器',
-        showDragHandle: true,
-        scrollController: scrollController,
-        contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-        content: Column(
-          children: [
-            for (final (index, server) in servers.indexed)
-              CoveCupertinoGroupedRow(
-                first: index == 0,
-                last: index == servers.length - 1,
-                child: cupertino.CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  onPressed: () => Navigator.pop(sheetContext, server),
-                  child: Row(
-                    children: [
-                      _serverIcon(server, 26),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          server.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: CoveCupertinoColors.primaryText(sheetContext),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
+      title: '选择服务器',
+      showDragHandle: true,
+      scrollController: scrollController,
+      contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      content: Column(
+        children: [
+          for (final (index, server) in servers.indexed)
+            CoveCupertinoGroupedRow(
+              first: index == 0,
+              last: index == servers.length - 1,
+              child: cupertino.CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                onPressed: () => Navigator.pop(sheetContext, server),
+                child: Row(
+                  children: [
+                    _serverIcon(server, 26),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        server.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: CoveCupertinoColors.primaryText(sheetContext),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (server.id == _selectedServer?.id)
-                        Icon(
-                          cupertino.CupertinoIcons.check_mark,
-                          color: CoveCupertinoColors.selectionAccent(context),
-                        ),
-                    ],
-                  ),
+                    ),
+                    if (server.id == _selectedServer?.id)
+                      Icon(
+                        cupertino.CupertinoIcons.check_mark,
+                        color: CoveCupertinoColors.selectionAccent(context),
+                      ),
+                  ],
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+        ],
+      ),
+    );
     final selected = await showCoveAdaptiveSheet<Server>(
       context,
       barrierLabel: '关闭服务器选择',
@@ -711,13 +753,21 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     setState(() => _selectedServerId = selected.id);
   }
 
-  Future<void> _open(Server server, MediaItem item, {bool resume = false, Rect? origin}) async {
+  Future<void> _open(
+    Server server,
+    MediaItem item, {
+    bool resume = false,
+    Rect? origin,
+  }) async {
     if (resume && item.isPlayable) {
       if (_openingResume) return;
       _openingResume = true;
       try {
         await widget.onResume(server, item);
-        if (mounted && widget.session.servers.any(MediaChange(server, libraryChanged: false).matches)) {
+        if (mounted &&
+            widget.session.servers.any(
+              MediaChange(server, libraryChanged: false).matches,
+            )) {
           _startSourceLoad(_CupertinoWatchingSection.continueWatching, server);
         }
       } finally {
@@ -727,7 +777,11 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
     }
     await Navigator.of(context).pushNamed(
       AppRoutes.detail,
-      arguments: ServerMediaItemArguments(server: server, item: item, originRect: origin),
+      arguments: ServerMediaItemArguments(
+        server: server,
+        item: item,
+        originRect: origin,
+      ),
     );
   }
 
@@ -778,1975 +832,4 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
       ],
     );
   }
-
-  Widget _header(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: CoveCupertinoLayout.isAndroidPad(context) ? 0 : 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
-                  ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                child: _modeBar(context),
-              ),
-            ),
-          ),
-        ),
-        if (_section == _CupertinoWatchingSection.continueWatching) ...[
-          const SizedBox(width: 8),
-          if (CoveCupertinoLayout.isAndroidPad(context))
-            CoveCupertinoGlassIconButton(
-              icon: _padGrid ? cupertino.CupertinoIcons.list_bullet : cupertino.CupertinoIcons.square_grid_2x2,
-              label: context.l10n.text(_padGrid ? '列表' : '网格'),
-              onPressed: () => setState(() => _padGrid = !_padGrid),
-            )
-          else CoveCupertinoGlassIconButton(
-            icon: _grouped
-                ? cupertino.CupertinoIcons.list_bullet
-                : cupertino.CupertinoIcons.square_grid_2x2,
-            label: _grouped ? '合并为列表' : '按服务器分组',
-            onPressed: () => setState(() => _groupByServer = !_grouped),
-          ),
-        ] else if (_section == _CupertinoWatchingSection.favorites) ...[
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context)
-                ? CoveCupertinoLayout.headerSideWidth(context) : double.infinity),
-            child: _serverPickerButton(context),
-          ),
-        ],
-      ],
-    ),
-  );
-
-  Widget _modeBar(BuildContext context) {
-    const options = <(_CupertinoWatchingSection, IconData, String)>[
-      (
-        _CupertinoWatchingSection.continueWatching,
-        cupertino.CupertinoIcons.clock,
-        '继续观看',
-      ),
-      (
-        _CupertinoWatchingSection.favorites,
-        cupertino.CupertinoIcons.heart,
-        '收藏',
-      ),
-      (
-        _CupertinoWatchingSection.following,
-        cupertino.CupertinoIcons.arrow_clockwise,
-        '追更',
-      ),
-      (
-        _CupertinoWatchingSection.statistics,
-        cupertino.CupertinoIcons.chart_bar,
-        '统计',
-      ),
-    ];
-    final active = options.firstWhere((item) => item.$1 == _section);
-    final ink = CoveCupertinoColors.primaryText(context);
-    void selectSection(_CupertinoWatchingSection selected) {
-      setState(() {
-        _section = selected;
-        final abort = _requestAbort;
-        if (selected == _CupertinoWatchingSection.statistics &&
-            _statisticsDirty &&
-            abort != null) {
-          _statistics = _loadStatistics(
-            List<Server>.of(widget.session.servers),
-            abort.future,
-          );
-          _statisticsDirty = false;
-        }
-      });
-    }
-
-    if (CoveCupertinoLayout.isAndroidPad(context) && CoveCupertinoLayout.isTabletLandscape(context)) {
-      final available = CoveCupertinoLayout.headerSideWidth(context);
-      return CoveCupertinoFloatingSurface(
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final option in options)
-              Semantics(selected: option.$1 == _section, label: context.l10n.text(option.$3),
-                child: cupertino.CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(42, 42),
-                  onPressed: () => selectSection(option.$1),
-                  child: Container(
-                    height: 42,
-                    width: option.$1 == _section ? (available - 132).clamp(42.0, 120.0) : 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(21),
-                      color: option.$1 == _section ? ink.withValues(alpha: .11) : null,
-                    ),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(option.$2, size: 19, color: option.$1 == _section ? ink : Theme.of(context).colorScheme.onSurfaceVariant),
-                      if (option.$1 == _section && available >= 212) ...[
-                        const SizedBox(width: 5),
-                        Flexible(child: FittedBox(fit: BoxFit.scaleDown,
-                          child: Text(context.l10n.text(option.$3), style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w600)))),
-                      ],
-                    ]),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      );
-    }
-    Future<void> showSectionMenu(BuildContext anchorContext) async {
-      final selected =
-          await showCoveCupertinoAnchoredMenu<_CupertinoWatchingSection>(
-            context,
-            anchorContext: anchorContext,
-            barrierLabel: context.l10n.text('关闭选项'),
-            items: [
-              for (final item in options)
-                CoveCupertinoAnchoredMenuItem(
-                  value: item.$1,
-                  icon: item.$2,
-                  label: context.l10n.text(item.$3),
-                  selected: item.$1 == _section,
-                ),
-            ],
-          );
-      if (!mounted || selected == null) return;
-      selectSection(selected);
-    }
-
-    return CoveCupertinoMenuAnchor(
-      enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-      onPointerOpen: showSectionMenu,
-      builder: (anchorContext) => Semantics(
-        label: context.l10n.text('切换观看分类'),
-        value: context.l10n.text(active.$3),
-        child: CoveCupertinoFloatingSurface(
-          borderRadius: BorderRadius.circular(22),
-          child: cupertino.CupertinoButton(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            onPressed: () => showSectionMenu(anchorContext),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(active.$2, size: 20, color: ink),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.text(active.$3),
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(cupertino.CupertinoIcons.chevron_down, size: 14, color: ink),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _statisticsView(BuildContext context) =>
-      FutureBuilder<List<_WatchingStatisticsSource>>(
-        future: _statistics,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Padding(
-              padding: EdgeInsets.all(32),
-              child: cupertino.CupertinoActivityIndicator(),
-            );
-          }
-          if (snapshot.hasError) {
-            return CoveCupertinoStatus(
-              message: '暂时无法加载观看统计',
-              onRetry: () => setState(_reload),
-            );
-          }
-          final sources = (snapshot.data ?? const <_WatchingStatisticsSource>[]).where((entry)=>widget.session.servers.any((s)=>s.id==entry.server.id && s.userId==entry.server.userId)).toList();
-          if (sources.isEmpty) {
-            return const CoveCupertinoStatus(message: '添加媒体来源后，这里会显示观看统计');
-          }
-          final failedSources = sources.where((source) => source.failed).toList();
-          // Server history only exposes last-played timestamps, not elapsed
-          // playback time. Count only timestamped activity; never infer minutes
-          // from the media runtime metadata.
-          final entries = [
-            for (final source in sources)
-              for (final item in source.items)
-                if (item.lastPlayedAt != null)
-                  _WatchingHistoryEntry(server: source.server, item: item),
-          ]..sort(
-              (left, right) => right.item.lastPlayedAt!.compareTo(
-                left.item.lastPlayedAt!,
-              ),
-            );
-          if (entries.isEmpty) {
-            return Column(
-              children: [
-                if (failedSources.isNotEmpty)
-                  _statisticsFailureStatus(failedSources),
-                if (failedSources.length < sources.length)
-                  CoveCupertinoStatus(
-                    message: failedSources.isEmpty
-                        ? '暂无可统计的观看记录'
-                        : '已完整加载的来源暂无可统计的观看记录',
-                  ),
-              ],
-            );
-          }
-          final activeDays = entries
-              .map((entry) => entry.item.lastPlayedAt!.toLocal())
-              .map((value) => DateTime(value.year, value.month, value.day))
-              .toSet()
-              .length;
-          // Keep counts grouped by source and title; don't merge bare IDs or
-          // equal titles across servers into a single item identity.
-          final top = <(String, String), (String, int)>{};
-          for (final entry in entries) {
-            final item = entry.item;
-            final title = item.seriesName?.trim().isNotEmpty == true
-                ? item.seriesName!.trim()
-                : item.name;
-            final key = (entry.server.id, title);
-            final sourceTitle = '${entry.server.displayName} · $title';
-            top[key] = (sourceTitle, (top[key]?.$2 ?? 0) + 1);
-          }
-          final topEntries = top.values
-              .map((value) => MapEntry(value.$1, value.$2))
-              .toList()
-            ..sort((left, right) => right.value.compareTo(left.value));
-          final availableSources = sources
-              .where((source) => !source.failed)
-              .length;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (failedSources.isNotEmpty)
-                _statisticsFailureStatus(failedSources),
-              _statisticsOverview(
-                context,
-                entryCount: entries.length,
-                activeDays: activeDays,
-                availableSources: availableSources,
-                sourceCount: sources.length,
-              ),
-              CoveCupertinoSectionTitle('来源媒体条目计数'),
-              _topContentRanking(context, topEntries.take(5).toList()),
-              const SizedBox(height: 22),
-              _recentStatisticsList(context, entries, sources),
-            ],
-          );
-        },
-      );
-
-  Widget _statisticsFailureStatus(List<_WatchingStatisticsSource> sources) =>
-      CoveCupertinoStatus(
-        message:
-            '以下来源的观看记录部分或全部加载失败：${sources.map((source) => source.server.displayName).join('、')}',
-        onRetry: () => setState(_reload),
-      );
-
-  Widget _statisticsOverview(
-    BuildContext context, {
-    required int entryCount,
-    required int activeDays,
-    required int availableSources,
-    required int sourceCount,
-  }) => CoveCupertinoGroupedSurface(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: cupertino.CupertinoColors.tertiarySystemFill
-                      .resolveFrom(context),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  cupertino.CupertinoIcons.chart_bar,
-                  size: 19,
-                  color: cupertino.CupertinoColors.label.resolveFrom(context),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text('观看概览', style: CoveCupertinoTypography.body(context)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            '$entryCount',
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            softWrap: false,
-            style: TextStyle(
-              color: cupertino.CupertinoColors.label.resolveFrom(context),
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            '条近期媒体记录 · 基于服务器最近观看时间，不代表完整播放次数或实际时长',
-            style: CoveCupertinoTypography.metadata(context),
-          ),
-          const SizedBox(height: 22),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _statisticsMetric(context, '$entryCount', '记录条目'),
-              ),
-              _statisticsMetricDivider(context),
-              Expanded(
-                child: _statisticsMetric(context, '$activeDays', '活跃天数'),
-              ),
-              _statisticsMetricDivider(context),
-              Expanded(
-                child: _statisticsMetric(
-                  context,
-                  availableSources == sourceCount
-                      ? '$availableSources'
-                      : '$availableSources/$sourceCount',
-                  availableSources == sourceCount ? '统计来源' : '完整来源',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _statisticsMetric(BuildContext context, String value, String label) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            style: TextStyle(
-              color: cupertino.CupertinoColors.label.resolveFrom(context),
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(label, style: CoveCupertinoTypography.metadata(context)),
-        ],
-      );
-
-  Widget _statisticsMetricDivider(BuildContext context) => Container(
-    width: .5,
-    height: 38,
-    margin: const EdgeInsets.symmetric(horizontal: 12),
-    color: cupertino.CupertinoColors.separator.resolveFrom(context),
-  );
-
-  Widget _topContentRanking(
-    BuildContext context,
-    List<MapEntry<String, int>> entries,
-  ) {
-    final highest = entries.first.value;
-    return CoveCupertinoGroupedSurface(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-        child: Column(
-          children: [
-            for (var index = 0; index < entries.length; index++) ...[
-              if (index > 0) const SizedBox(height: 15),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 24,
-                    child: Text(
-                      '${index + 1}',
-                      style: TextStyle(
-                        color: index == 0
-                            ? CoveCupertinoColors.primaryText(context)
-                            : cupertino.CupertinoColors.secondaryLabel
-                                  .resolveFrom(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      entries[index].key,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: CoveCupertinoTypography.body(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${entries[index].value} 条',
-                    style: CoveCupertinoTypography.metadata(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              Padding(
-                padding: const EdgeInsets.only(left: 24),
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(3),
-                  child: SizedBox(
-                    height: 5,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ColoredBox(
-                          color: cupertino.CupertinoColors.systemGrey5
-                              .resolveFrom(context),
-                        ),
-                        FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: entries[index].value / highest,
-                          child: ColoredBox(
-                            color: CoveCupertinoColors.secondaryText(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _viewAllHistoryButton(
-    BuildContext context,
-    List<_WatchingStatisticsSource> sources,
-  ) => cupertino.CupertinoButton(
-    minimumSize: const Size(0, 32),
-    padding: const EdgeInsets.only(left: 8),
-    onPressed: () => Navigator.of(context).push(
-      cupertino.CupertinoPageRoute<void>(
-        builder: (_) => _WatchingHistoryBrowsePage(
-          entries: _historyEntries(sources),
-          failedSources: [
-            for (final source in sources)
-              if (source.failed) source.server.displayName,
-          ],
-        ),
-      ),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '查看全部',
-          style: TextStyle(
-            color: cupertino.CupertinoColors.label.resolveFrom(context),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0,
-          ),
-        ),
-        const SizedBox(width: 2),
-        Icon(
-          cupertino.CupertinoIcons.chevron_forward,
-          size: 13,
-          color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(context),
-        ),
-      ],
-    ),
-  );
-
-  List<_WatchingHistoryEntry> _historyEntries(
-    List<_WatchingStatisticsSource> sources,
-  ) {
-    final entries = [
-      for (final source in sources)
-        for (final item in source.items)
-          _WatchingHistoryEntry(server: source.server, item: item),
-    ];
-    entries.sort(
-      (left, right) => (right.item.lastPlayedAt ?? DateTime(0)).compareTo(
-        left.item.lastPlayedAt ?? DateTime(0),
-      ),
-    );
-    return entries;
-  }
-
-  Widget _recentStatisticsList(
-    BuildContext context,
-    List<_WatchingHistoryEntry> entries,
-    List<_WatchingStatisticsSource> sources,
-  ) => CoveCupertinoGroupedSurface(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '最近观看',
-                  style: CoveCupertinoTypography.body(context).copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              _viewAllHistoryButton(context, sources),
-            ],
-          ),
-          const SizedBox(height: 4),
-          for (final entry in entries.take(4))
-            _recentStatisticsItem(context, entry),
-        ],
-      ),
-    ),
-  );
-
-  Widget _recentStatisticsItem(
-    BuildContext context,
-    _WatchingHistoryEntry entry,
-  ) {
-    final item = entry.item;
-    final series = item.seriesName?.trim();
-    final title = series == null || series.isEmpty ? item.name : series;
-    final episode = _watchingEpisodeLabel(item);
-    return CupertinoMediaMenu(
-      server: entry.server,
-      item: item,
-      onChanged: () => _refreshAfterAction(entry.server),
-      onOtherPlatformLongPress: () => _showItemActions(entry.server, item),
-      child: cupertino.CupertinoButton(
-        minimumSize: Size.zero,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        alignment: Alignment.centerLeft,
-        onPressed: () => _open(entry.server, item),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 44,
-              height: 62,
-              child: CoveCupertinoMediaImage(
-                server: entry.server,
-                item: item,
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    [title, ?episode].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveCupertinoTypography.body(context).copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${entry.server.displayName} · ${_watchingHistoryDateLabel(item.lastPlayedAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CoveCupertinoTypography.metadata(context),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _serverPickerButton(BuildContext context) => cupertino.CupertinoButton(
-    minimumSize: const Size.square(CoveCupertinoTokens.controlSize),
-    padding: EdgeInsets.zero,
-    onPressed: _showServerPicker,
-    foregroundColor: CoveCupertinoColors.primaryText(context),
-    child: CoveCupertinoFloatingSurface(
-      shape: BoxShape.circle,
-      child: SizedBox.square(
-        dimension: CoveCupertinoTokens.controlSize,
-        child: Center(
-          child: _selectedServer == null
-              ? const Icon(cupertino.CupertinoIcons.cloud, size: 21)
-              : _serverIcon(_selectedServer!, 25),
-        ),
-      ),
-    ),
-  );
-
-  Widget _serverGroup(BuildContext context, Server server) =>
-      FutureBuilder<List<MediaItem>>(
-        key: _sourceViewKey(server),
-        future: _futureFor(server),
-        initialData: _cachedItems[_sourceKey(_section, server)],
-        builder: (context, snapshot) {
-          final key = _sourceKey(_section, server);
-          final hasCachedValue = _cachedItems.containsKey(key);
-          final items = hasCachedValue
-              ? _cachedItems[key]!
-              : snapshot.data ?? const <MediaItem>[];
-          final expanded = _expandedServerIds.contains(server.id);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _sourceHeading(
-                context,
-                server,
-                count: hasCachedValue ||
-                        (snapshot.connectionState == ConnectionState.done &&
-                            !snapshot.hasError)
-                    ? items.length
-                    : null,
-                expanded: expanded,
-                onPressed: () => setState(() {
-                  if (expanded) {
-                    _expandedServerIds.remove(server.id);
-                  } else {
-                    _expandedServerIds.add(server.id);
-                  }
-                }),
-              ),
-              if (expanded && hasCachedValue && _failedSources.contains(key))
-                _cachedSourceFailure(server),
-              if (expanded)
-                _serverContent(
-                  context,
-                  server,
-                  snapshot,
-                  hasCachedValue: hasCachedValue,
-                ),
-              const SizedBox(height: 6),
-            ],
-          );
-        },
-      );
-
-  Widget _selectedServerContent(BuildContext context) {
-    final server = _selectedServer;
-    if (server == null) {
-      return const CoveCupertinoStatus(message: '没有可用的媒体服务器');
-    }
-    return FutureBuilder<List<MediaItem>>(
-      key: _sourceViewKey(server),
-      future: _futureFor(server),
-      initialData: _cachedItems[_sourceKey(_section, server)],
-      builder: (context, snapshot) {
-        final key = _sourceKey(_section, server);
-        final hasCachedValue = _cachedItems.containsKey(key);
-        final items = hasCachedValue
-            ? _cachedItems[key]!
-            : snapshot.data ?? const <MediaItem>[];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _sourceHeading(context, server),
-            if (hasCachedValue && _failedSources.contains(key))
-              _cachedSourceFailure(server),
-            if (_section == _CupertinoWatchingSection.favorites &&
-                (snapshot.connectionState == ConnectionState.done ||
-                    hasCachedValue) &&
-                (!snapshot.hasError || hasCachedValue) &&
-                items.isNotEmpty)
-              _favoriteGroups(context, server, items)
-            else
-              _serverContent(
-                context,
-                server,
-                snapshot,
-                hasCachedValue: hasCachedValue,
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _mergedContinueWatching(List<Server> servers) {
-    final sources = <ResumeSource>[];
-    final completed = <ResumeSource>[];
-    final failedServers = <Server>[];
-    var loading = false;
-    for (final server in servers) {
-      if (server.isPrivate || !server.includeInAggregation) continue;
-      final key = _sourceKey(_CupertinoWatchingSection.continueWatching, server);
-      for (final item in _completedRows[key] ?? const <MediaItem>[]) {
-        completed.add((server: server, item: item));
-      }
-      loading = loading || _refreshingSources.contains(key);
-      if (_failedSources.contains(key)) failedServers.add(server);
-      final items = _cachedItems[key];
-      if (items != null) {
-        sources.addAll(items.map((item) => (server: server, item: item)));
-      }
-    }
-    final entries = groupResume(sources, completed: completed);
-    Widget row(List<ResumeSource> group, bool featured) {
-      final primary = group.first;
-      final card = _landscapeRow(primary.server, primary.item, featured: featured);
-      if (group.length == 1) return card;
-      return Column(children: [
-        card,
-        cupertino.CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () async {
-            final choice = await showCoveChoiceDialog<ResumeSource>(context,
-              title: context.l10n.text('选择播放来源'), value: primary,
-              choices: [
-                for (final source in group)
-                  CoveChoiceOption(value: source, label: [
-                    source.server.label,
-                    if ((source.item.resumeTicks ?? 0) > 0) _watchingDurationLabel(source.item.resumeTicks),
-                    if ((source.item.runtimeTicks ?? 0) > 0) '/ ${_watchingDurationLabel(source.item.runtimeTicks)}',
-                  ].join(' ')),
-              ],
-            );
-            if (!mounted || choice == null || !widget.session.servers.any(
-                MediaChange(choice.server,libraryChanged: false).matches)) {
-              return;
-            }
-            await _open(choice.server, choice.item, resume: true);
-          },
-          child: Text('${primary.server.displayName} · ${group.length} ↔', maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ]);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final server in failedServers) _mergedSourceFailureStatus(server),
-        if (CoveCupertinoLayout.isAndroidPad(context) && _padGrid)
-          LayoutBuilder(builder: (context, constraints) {
-            final count = (constraints.maxWidth / 280).round().clamp(2, 4);
-            final width = (constraints.maxWidth - (count - 1) * 16) / count;
-            return Wrap(spacing: 16, children: [
-              for (final entry in entries)
-                SizedBox(width: width, child: row(entry,true)),
-            ]);
-          })
-        else for (var i = 0; i < entries.length; i++)
-          row(entries[i], i == 0 && CoveCupertinoLayout.usesAndroidPhoneLayout(context)),
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: cupertino.CupertinoActivityIndicator()),
-          ),
-        if (entries.isEmpty && !loading && failedServers.isEmpty)
-          const CoveCupertinoStatus(message: '暂无继续观看内容'),
-      ],
-    );
-  }
-
-  Widget _cachedSourceFailure(Server server) => CoveCupertinoStatus(
-    message: '${server.displayName} 刷新失败，显示上次结果',
-    onRetry: () => _retrySource(server),
-  );
-
-  Widget _mergedSourceFailureStatus(Server server) {
-    final key = _sourceKey(_CupertinoWatchingSection.continueWatching, server);
-    final message = _cachedItems.containsKey(key)
-        ? context.l10n.text('加载失败，显示上次结果')
-        : context.l10n.text('加载失败');
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '${server.displayName} $message',
-            style: CoveCupertinoTypography.metadata(context),
-          ),
-        ),
-        cupertino.CupertinoButton(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          onPressed: () => _startSourceLoad(
-            _CupertinoWatchingSection.continueWatching,
-            server,
-          ),
-          child: Text(context.l10n.text('重试')),
-        ),
-      ],
-    );
-  }
-
-  Widget _sourceHeading(
-    BuildContext context,
-    Server server, {
-    int? count,
-    bool? expanded,
-    VoidCallback? onPressed,
-  }) {
-    final key = _sourceKey(_section, server);
-    final heading = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          _serverIcon(server, 30),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: server.displayName,
-                children: [
-                  if (count != null)
-                    TextSpan(
-                      text: '  ($count)',
-                      style: TextStyle(
-                        color: cupertino.CupertinoColors.secondaryLabel
-                            .resolveFrom(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: cupertino.CupertinoColors.label.resolveFrom(context),
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          if (_failedSources.contains(key))
-            Semantics(
-              label: '${server.displayName} 加载失败，重试',
-              button: true,
-              child: cupertino.CupertinoButton(
-                minimumSize: const Size.square(44),
-                padding: EdgeInsets.zero,
-                onPressed: () => _retrySource(server),
-                child: const Icon(cupertino.CupertinoIcons.refresh, size: 18),
-              ),
-            )
-          else if (_refreshingSources.contains(key))
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 7),
-              child: cupertino.CupertinoActivityIndicator(radius: 8),
-            )
-          else if (expanded != null)
-            Icon(
-              expanded
-                  ? cupertino.CupertinoIcons.chevron_down
-                  : cupertino.CupertinoIcons.chevron_forward,
-              size: 16,
-              color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(
-                context,
-              ),
-            ),
-        ],
-      ),
-    );
-    if (onPressed == null) return heading;
-    return cupertino.CupertinoButton(
-      minimumSize: const Size(0, 44),
-      padding: EdgeInsets.zero,
-      alignment: Alignment.centerLeft,
-      onPressed: onPressed,
-      child: heading,
-    );
-  }
-
-  Widget _serverIcon(Server server, double size) {
-    final icon = server.icon?.trim();
-    return ClipOval(
-      child: ColoredBox(
-        color: cupertino.CupertinoColors.systemGrey5.resolveFrom(context),
-        child: SizedBox.square(
-          dimension: size,
-          child: icon == null || icon.isEmpty
-              ? _defaultServerIcon(server, size)
-              : icon.startsWith('asset:')
-              ? Image.asset(
-                  icon.substring('asset:'.length),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _defaultServerIcon(server, size),
-                )
-              : CovePosterImage(
-                  imageUrl: icon,
-                  httpHeaders: ServerIconCache.headersFor(server, icon),
-                  cacheKey: ServerIconCache.keyFor(icon),
-                  cacheManager: CoveImageCacheManager.instance,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) => _defaultServerIcon(server, size),
-                  errorWidget: (_, _, _) => _defaultServerIcon(server, size),
-                ),
-        ),
-      ),
-    );
-  }
-
-  Widget _defaultServerIcon(Server server, double size) => Padding(
-    padding: EdgeInsets.all(size * .19),
-    child: ServerKindIcon(server.kind),
-  );
-
-  Widget _serverContent(
-    BuildContext context,
-    Server server,
-    AsyncSnapshot<List<MediaItem>> snapshot, {
-    required bool hasCachedValue,
-  }) {
-    if (snapshot.connectionState != ConnectionState.done && !hasCachedValue) {
-      return const SizedBox(
-        height: 116,
-        child: Center(child: cupertino.CupertinoActivityIndicator()),
-      );
-    }
-    if (snapshot.hasError && !hasCachedValue) {
-      return CoveCupertinoStatus(
-        message: '暂时无法加载此来源',
-        onRetry: () => _retrySource(server),
-      );
-    }
-    final items = hasCachedValue
-        ? _cachedItems[_sourceKey(_section, server)]!
-        : snapshot.data ?? const <MediaItem>[];
-    if (items.isEmpty) {
-      return CoveCupertinoStatus(
-        message: switch (_section) {
-          _CupertinoWatchingSection.continueWatching => '此来源暂无继续观看内容',
-          _CupertinoWatchingSection.following => '暂无追更内容',
-          _CupertinoWatchingSection.statistics => '暂无观看统计',
-          _CupertinoWatchingSection.favorites => '此来源暂无收藏内容',
-        },
-      );
-    }
-    return Column(
-      children: [for (final item in items) _landscapeRow(server, item)],
-    );
-  }
-
-  Widget _favoriteGroups(
-    BuildContext context,
-    Server server,
-    List<MediaItem> items,
-  ) {
-    const labels = {
-      'Movie': '电影',
-      'Series': '剧集',
-      'Episode': '节目',
-      'Video': '视频',
-    };
-    final groups = <String, List<MediaItem>>{};
-    for (final item in items) {
-      final label = labels[item.type] ?? '其他';
-      groups.putIfAbsent(label, () => []).add(item);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final entry in groups.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 10),
-            child: Row(
-              children: [
-                Icon(
-                  switch (entry.key) {
-                    '电影' => cupertino.CupertinoIcons.film,
-                    '剧集' => cupertino.CupertinoIcons.tv,
-                    '节目' || '视频' => cupertino.CupertinoIcons.play_rectangle_fill,
-                    _ => cupertino.CupertinoIcons.folder,
-                  },
-                  size: 18,
-                  color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(
-                    context,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  entry.key,
-                  style: CoveCupertinoLayout.usesAndroidStyle(context)
-                      ? CoveTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              color: CoveCupertinoColors.primaryText(context),
-                            )
-                      : TextStyle(
-                          color: cupertino.CupertinoColors.label.resolveFrom(
-                            context,
-                          ),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  '(${entry.value.length})',
-                  style: CoveCupertinoLayout.usesAndroidStyle(context)
-                      ? CoveCupertinoTypography.settingsDescription(context)
-                      : TextStyle(
-                          color: cupertino.CupertinoColors.secondaryLabel
-                              .resolveFrom(context),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                ),
-              ],
-            ),
-          ),
-          _posterGrid(server, entry.value),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-
-  Widget _posterGrid(Server server, List<MediaItem> items) => LayoutBuilder(
-    builder: (context, constraints) {
-      const spacing = 10.0;
-      final textScaler = MediaQuery.textScalerOf(context);
-      final scale = textScaler.scale(14) / 14;
-      final columns = ((constraints.maxWidth + spacing) / (108 * scale))
-          .floor()
-          .clamp(2, 7)
-          .toInt();
-      final itemWidth =
-          (constraints.maxWidth - (columns - 1) * spacing) / columns;
-      final captionHeight =
-          6 + textScaler.scale(14) * 1.2 + textScaler.scale(12) * 1.2;
-      final itemHeight = itemWidth * 1.5 + captionHeight;
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: items.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          crossAxisSpacing: spacing,
-          mainAxisSpacing: 14,
-          childAspectRatio: itemWidth / itemHeight,
-        ),
-        itemBuilder: (context, index) => _posterGridItem(server, items[index]),
-      );
-    },
-  );
-
-  Widget _posterGridItem(Server server, MediaItem item) => CupertinoMediaMenu(
-    server: server,
-    item: item,
-    resume: _section == _CupertinoWatchingSection.continueWatching &&
-        widget.preferences.syncContinueSource == 'mediaServer',
-    onPlay: _section == _CupertinoWatchingSection.continueWatching
-        ? () => _open(server, item, resume: true)
-        : null,
-    onChanged: () => _refreshAfterAction(server),
-    onOtherPlatformLongPress: () => _showItemActions(server, item),
-    child: cupertino.CupertinoButton(
-      padding: EdgeInsets.zero,
-      alignment: Alignment.topLeft,
-      onPressed: () => _open(server, item),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CoveCupertinoMediaImage(server: server, item: item),
-                if (_section == _CupertinoWatchingSection.continueWatching && item.isPlayable)
-                  CoveResumeTime(item: item, onResume: () => _open(server, item, resume: true)),
-                if (_section != _CupertinoWatchingSection.following &&
-                    item.hasResume &&
-                    (item.runtimeTicks ?? 0) > 0)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: LinearProgressIndicator(
-                      minHeight: 3,
-                      value: _watchingProgress(item),
-                      color: Theme.of(context).colorScheme.primary,
-                      backgroundColor: const Color(0x55000000),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            item.seriesName ?? item.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.sectionTitle(context)
-                : TextStyle(
-                    color: cupertino.CupertinoColors.label.resolveFrom(context),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-          ),
-          Text(
-            item.seriesName == null ? _itemMeta(item) : item.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.metadata(context)
-                : TextStyle(
-                    color: cupertino.CupertinoColors.secondaryLabel
-                        .resolveFrom(context),
-                    fontSize: 12,
-                  ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  String _itemMeta(MediaItem item) =>
-      [if (item.year != null) '${item.year}', item.type].join(' · ');
-
-  Widget _landscapeRow(
-    Server server,
-    MediaItem item, {
-    bool featured = false,
-  }) => CupertinoMediaMenu(
-    server: server,
-    item: item,
-    resume: _section == _CupertinoWatchingSection.continueWatching &&
-        widget.preferences.syncContinueSource == 'mediaServer',
-    onPlay: _section == _CupertinoWatchingSection.continueWatching
-        ? () => _open(server, item, resume: true)
-        : null,
-    onChanged: () => _refreshAfterAction(server),
-    child: Builder(builder: (cardContext) => _WatchingLandscapeRow(
-      featured: featured,
-      onLongPress: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? null : () => _showItemActions(server, item),
-      server: server,
-      item: item,
-      showResumePosition: _section == _CupertinoWatchingSection.continueWatching,
-      onResume: _section == _CupertinoWatchingSection.continueWatching && item.isPlayable
-          ? () => _open(server, item, resume: true)
-          : null,
-      onOpen: () {
-        final box = cardContext.findRenderObject();
-        final origin = box is RenderBox && box.hasSize
-            ? box.localToGlobal(Offset.zero) & box.size : null;
-        _open(server, item, origin: origin);
-      },
-    )),
-  );
-
-  void _refreshAfterAction(Server server) {
-    if (!mounted) return;
-    _startSourceLoad(_CupertinoWatchingSection.continueWatching, server);
-    _startSourceLoad(_CupertinoWatchingSection.favorites, server);
-    final abort = _requestAbort;
-    if (_section == _CupertinoWatchingSection.statistics && abort != null) {
-      setState(() {
-        _statistics = _loadStatistics(List<Server>.of(widget.session.servers), abort.future);
-        _statisticsDirty = false;
-      });
-    }
-  }
-
-  Future<void> _showItemActions(Server server, MediaItem item) async {
-    if (_section == _CupertinoWatchingSection.continueWatching && item.externalProgress) {
-      showCoveFeedback(context, '请在所选同步服务中管理这条续播记录');
-      return;
-    }
-    final action = await showCoveAdaptiveSheet<_WatchingItemAction>(
-      context,
-      barrierLabel: '关闭媒体操作',
-      builder: (sheetContext) => CoveModalSheetContent(
-        title: item.seriesName ?? item.name,
-        subtitle: item.seriesName == null ? null : item.name,
-        showDragHandle: true,
-        contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-        content: Column(
-          children: [
-            if (_section != _CupertinoWatchingSection.continueWatching)
-              _actionRow(
-                sheetContext,
-                icon: item.isFavorite
-                    ? cupertino.CupertinoIcons.heart_slash
-                    : cupertino.CupertinoIcons.heart,
-                label: item.isFavorite ? '取消收藏' : '收藏',
-                last: false,
-                onPressed: () =>
-                    Navigator.pop(sheetContext, _WatchingItemAction.favorite),
-              ),
-            if (_section != _CupertinoWatchingSection.continueWatching)
-              _actionRow(
-                sheetContext,
-                icon: item.isPlayed
-                    ? cupertino.CupertinoIcons.arrow_counterclockwise
-                    : cupertino.CupertinoIcons.check_mark_circled,
-                label: item.isPlayed ? '标为未看' : '标为已看',
-                first: false,
-                onPressed: () =>
-                    Navigator.pop(sheetContext, _WatchingItemAction.played),
-              ),
-            if (_section == _CupertinoWatchingSection.continueWatching)
-              _actionRow(
-                sheetContext,
-                icon: cupertino.CupertinoIcons.clear_circled,
-                label: '移出继续观看',
-                destructive: true,
-                onPressed: () => Navigator.pop(
-                  sheetContext,
-                  _WatchingItemAction.removeResume,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || action == null) return;
-    await _applyItemAction(server, item, action);
-  }
-
-  Widget _actionRow(
-    BuildContext context, {
-    bool first = true,
-    bool last = true,
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-    bool destructive = false,
-  }) {
-    final color = destructive
-        ? cupertino.CupertinoColors.systemRed.resolveFrom(context)
-        : Theme.of(context).colorScheme.primary;
-    return CoveCupertinoGroupedRow(
-      first: first,
-      last: last,
-      child: cupertino.CupertinoButton(
-        minimumSize: const Size(double.infinity, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        onPressed: onPressed,
-        child: Row(
-          children: [
-            Icon(icon, size: 21, color: color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: CoveCupertinoLayout.usesAndroidStyle(context)
-                    ? CoveTextStyle.subheadline
-                          .of(context, emphasized: true)
-                          .copyWith(color: color)
-                    : TextStyle(
-                        color: color,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _applyItemAction(
-    Server server,
-    MediaItem item,
-    _WatchingItemAction action,
-  ) async {
-    try {
-      final message = switch (action) {
-        _WatchingItemAction.favorite => item.isFavorite ? '已取消收藏' : '已收藏',
-        _WatchingItemAction.played => item.isPlayed ? '已标为未看' : '已标为已看',
-        _WatchingItemAction.removeResume => '已移出继续观看',
-      };
-      switch (action) {
-        case _WatchingItemAction.favorite:
-          await _repository.setFavorite(server, item.id, !item.isFavorite);
-        case _WatchingItemAction.played:
-          await _repository.setPlayed(server, item.id, !item.isPlayed);
-        case _WatchingItemAction.removeResume:
-          await _repository.hideFromResume(server, item.id);
-      }
-      if (!mounted) return;
-      showCoveFeedback(
-        context,
-        message,
-        severity: CoveFeedbackSeverity.success,
-      );
-      _refreshAfterAction(server);
-    } on MediaServerException catch (error) {
-      if (!mounted) return;
-      showCoveFeedback(
-        context,
-        error.message,
-        severity: CoveFeedbackSeverity.error,
-      );
-    } on Object {
-      if (!mounted) return;
-      showCoveFeedback(
-        context,
-        '操作失败，请稍后重试',
-        severity: CoveFeedbackSeverity.error,
-      );
-    }
-  }
-}
-
-class _WatchingLandscapeRow extends StatelessWidget {
-  const _WatchingLandscapeRow({
-    this.featured = false,
-    required this.server,
-    required this.item,
-    required this.showResumePosition,
-    this.onResume,
-    required this.onOpen,
-    this.showLastPlayed = false,
-    this.onLongPress,
-  });
-
-  final bool featured;
-  final Server server;
-  final MediaItem item;
-  final bool showResumePosition;
-  final VoidCallback? onResume;
-  final bool showLastPlayed;
-  final VoidCallback onOpen;
-  final VoidCallback? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final series = item.seriesName?.trim();
-    final title = series == null || series.isEmpty ? item.name : series;
-    if (featured) {
-      return GestureDetector(
-        onLongPress: onLongPress,
-        child: cupertino.CupertinoButton(
-          padding: const EdgeInsets.only(bottom: 20),
-          onPressed: onOpen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .38,
-                ),
-                child: AspectRatio(
-                  aspectRatio: CoveCupertinoTokens.landscapeAspectRatio,
-                  child: _artwork(context),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: CoveCupertinoTypography.sectionTitle(context),
-              ),
-              const SizedBox(height: 4),
-              _metadata(context),
-            ],
-          ),
-        ),
-      );
-    }
-    final summary = [
-      if (series != null &&
-          series.isNotEmpty &&
-          item.name.trim().isNotEmpty &&
-          item.name.trim() != series)
-        item.name.trim(),
-      if ((!showResumePosition || !CoveCupertinoLayout.usesAndroidPhoneLayout(context)) &&
-          item.overview?.trim().isNotEmpty == true)
-        item.overview!.trim(),
-    ].join(' · ');
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final imageWidth = (constraints.maxWidth * .38)
-            .clamp(0.0, CoveCupertinoLayout.isAndroidPad(context) ? 168.0 : CoveCupertinoTokens.landscapeCardWidth)
-            .toDouble();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onLongPress: onLongPress,
-            child: cupertino.CupertinoButton(
-              minimumSize: Size.zero,
-              padding: EdgeInsets.zero,
-              alignment: Alignment.topLeft,
-              onPressed: onOpen,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: imageWidth,
-                    height:
-                        imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
-                    child: _artwork(context),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoLayout.usesAndroidStyle(context)
-                              ? CoveTextStyle.subheadline
-                                    .of(context, emphasized: true)
-                                    .copyWith(
-                                      color: CoveCupertinoColors.primaryText(
-                                        context,
-                                      ),
-                                    )
-                              : TextStyle(
-                                  color: cupertino.CupertinoColors.label
-                                      .resolveFrom(context),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                ),
-                        ),
-                        const SizedBox(height: 4),
-                        _metadata(context),
-                        if (summary.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: CoveCupertinoLayout.isAndroidPad(context) ? 680 : double.infinity),
-                            child: Text(
-                            summary,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                                ? CoveCupertinoTypography.metadata(context)
-                                : TextStyle(
-                                    fontSize: 12,
-                                    height: 1.3,
-                                    color: cupertino.CupertinoColors
-                                        .secondaryLabel.resolveFrom(context),
-                                  ),
-                          )),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _metadata(BuildContext context) {
-    final spans = <InlineSpan>[];
-    void addText(String value) {
-      if (spans.isNotEmpty) spans.add(const TextSpan(text: ' · '));
-      spans.add(TextSpan(text: value));
-    }
-
-    final episode = _watchingEpisodeLabel(item);
-    if (episode != null) addText(episode);
-    final position = item.resumeTicks ?? 0;
-    final remaining = (item.runtimeTicks ?? 0) - position;
-    if (showResumePosition && position > 0 && remaining > 0 &&
-        CoveCupertinoLayout.usesAndroidStyle(context)) {
-      addText(context.l10n.format('剩余 {minutes} 分钟', {
-        'minutes': (remaining / 600000000).ceil(),
-      }));
-      return Text.rich(
-        TextSpan(children: spans),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: CoveCupertinoTypography.metadata(context),
-      );
-    }
-    if (showLastPlayed && item.lastPlayedAt != null) {
-      addText(_watchingHistoryDateLabel(item.lastPlayedAt));
-    }
-    if (item.year != null) addText('${item.year}');
-    if (item.rating != null && item.rating! > 0) {
-      spans.add(const TextSpan(text: ' · '));
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Icon(
-            cupertino.CupertinoIcons.star_fill,
-            size: 12,
-            color: cupertino.CupertinoColors.systemOrange.resolveFrom(context),
-          ),
-        ),
-      );
-      spans.add(TextSpan(text: ' ${item.rating!.toStringAsFixed(1)}'));
-    }
-    final duration = _watchingDurationLabel(item.runtimeTicks);
-    if (duration.isNotEmpty) {
-      spans.add(const TextSpan(text: ' · '));
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Icon(
-            cupertino.CupertinoIcons.clock,
-            size: 12,
-            color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(
-              context,
-            ),
-          ),
-        ),
-      );
-      spans.add(TextSpan(text: ' $duration'));
-    }
-    return Text.rich(
-      TextSpan(children: spans),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? CoveTextStyle.caption1.of(context).copyWith(
-              color: CoveCupertinoColors.primaryText(context),
-            )
-          : TextStyle(
-              color: cupertino.CupertinoColors.label.resolveFrom(context),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
-            ),
-    );
-  }
-
-  Widget _artwork(BuildContext context) {
-    final positionTicks = item.resumeTicks ?? 0;
-    final showPosition = showResumePosition && positionTicks > 0;
-    final hasDuration = (item.runtimeTicks ?? 0) > 0;
-    return ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(CoveCupertinoTokens.thumbnailRadius),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CoveCupertinoMediaImage(
-            server: server,
-            item: item,
-            landscape: true,
-            borderRadius: BorderRadius.zero,
-          ),
-          if (onResume != null || showPosition)
-            CoveResumeTime(item: item, onResume: onResume),
-          if (showPosition && hasDuration)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 6,
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    minHeight: 3,
-                    value: _watchingProgress(item),
-                    color: Theme.of(context).colorScheme.primary,
-                    backgroundColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .45),
-                  ),
-                ),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WatchingHistoryEntry {
-  const _WatchingHistoryEntry({required this.server, required this.item});
-
-  final Server server;
-  final MediaItem item;
-}
-
-enum _WatchingHistoryTypeFilter { all, movies, series }
-
-class _WatchingHistoryBrowsePage extends StatefulWidget {
-  const _WatchingHistoryBrowsePage({
-    required this.entries,
-    required this.failedSources,
-  });
-
-  final List<_WatchingHistoryEntry> entries;
-  final List<String> failedSources;
-
-  @override
-  State<_WatchingHistoryBrowsePage> createState() =>
-      _WatchingHistoryBrowsePageState();
-}
-
-class _WatchingHistoryBrowsePageState
-    extends State<_WatchingHistoryBrowsePage> {
-  var _type = _WatchingHistoryTypeFilter.all;
-  String? _serverId;
-
-  List<_WatchingHistoryEntry> get _filteredEntries => widget.entries
-      .where(
-        (entry) =>
-            (_serverId == null || entry.server.id == _serverId) &&
-            switch (_type) {
-              _WatchingHistoryTypeFilter.all => true,
-              _WatchingHistoryTypeFilter.movies => entry.item.type == 'Movie',
-              _WatchingHistoryTypeFilter.series =>
-                entry.item.type == 'Series' || entry.item.type == 'Episode',
-            },
-      )
-      .toList(growable: false);
-
-  List<Server> get _servers {
-    final values = <String, Server>{};
-    for (final entry in widget.entries) {
-      values[entry.server.id] = entry.server;
-    }
-    return values.values.toList(growable: false);
-  }
-
-  Future<void> _selectType(BuildContext anchorContext) async {
-    final selected = await showCoveCupertinoPicker<_WatchingHistoryTypeFilter>(
-      context,
-      title: '筛选内容类型',
-      options: const {
-        _WatchingHistoryTypeFilter.all: '全部内容',
-        _WatchingHistoryTypeFilter.movies: '电影',
-        _WatchingHistoryTypeFilter.series: '剧集',
-      },
-      selected: _type,
-      anchorContext: anchorContext,
-    );
-    if (!mounted || selected == null) return;
-    setState(() => _type = selected);
-  }
-
-  Future<void> _selectServer(BuildContext anchorContext) async {
-    final options = <String, String>{'': '全部服务器'};
-    for (final server in _servers) {
-      options[server.id] = server.displayName;
-    }
-    final selected = await showCoveCupertinoPicker<String>(
-      context,
-      title: '筛选服务器',
-      options: options,
-      selected: _serverId ?? '',
-      anchorContext: anchorContext,
-    );
-    if (!mounted || selected == null) return;
-    setState(() => _serverId = selected.isEmpty ? null : selected);
-  }
-
-  String get _typeLabel => switch (_type) {
-    _WatchingHistoryTypeFilter.all => '全部内容',
-    _WatchingHistoryTypeFilter.movies => '电影',
-    _WatchingHistoryTypeFilter.series => '剧集',
-  };
-
-  String get _serverLabel => _serverId == null
-      ? '全部服务器'
-      : _servers
-                .where((server) => server.id == _serverId)
-                .firstOrNull
-                ?.displayName ??
-            '全部服务器';
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = _filteredEntries;
-    return cupertino.CupertinoPageScaffold(
-      backgroundColor: CoveCupertinoColors.background(context),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const CoveCupertinoBackdrop(),
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(child: _header(context)),
-              SliverToBoxAdapter(child: _filters(context, entries.length)),
-              if (widget.failedSources.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: CoveCupertinoTokens.pageHorizontalInset,
-                    ),
-                    child: CoveCupertinoStatus(
-                      message:
-                          '部分来源记录加载失败，请返回统计重试：${widget.failedSources.join('、')}',
-                    ),
-                  ),
-                ),
-              if (entries.isEmpty)
-                const SliverToBoxAdapter(
-                  child: CoveCupertinoStatus(message: '没有符合筛选条件的观看记录'),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    8,
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    CoveCupertinoTokens.pageBottomInset +
-                        MediaQuery.paddingOf(context).bottom,
-                  ),
-                  sliver: SliverLayoutBuilder(
-                    builder: (context, constraints) {
-                      const spacing = 10.0;
-                      final columns =
-                          ((constraints.crossAxisExtent + spacing) /
-                                  (108 + spacing))
-                              .floor()
-                              .clamp(3, 7);
-                      final width =
-                          (constraints.crossAxisExtent -
-                              (columns - 1) * spacing) /
-                          columns;
-                      final height =
-                          width / CoveCupertinoTokens.posterAspectRatio +
-                          MediaQuery.textScalerOf(context).scale(20) * 2 +
-                          12;
-                      return SliverGrid.builder(
-                        itemCount: entries.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          crossAxisSpacing: spacing,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: width / height,
-                        ),
-                        itemBuilder: (context, index) {
-                          final entry = entries[index];
-                          return _WatchingHistoryCard(
-                            entry: entry,
-                            width: width,
-                            onOpen: () => Navigator.of(context).pushNamed(
-                              AppRoutes.detail,
-                              arguments: ServerMediaItemArguments(
-                                server: entry.server,
-                                item: entry.item,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) => SafeArea(
-    bottom: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        CoveCupertinoTokens.pageHorizontalInset,
-        CoveCupertinoTokens.pageTopInset,
-        CoveCupertinoTokens.pageHorizontalInset,
-        8,
-      ),
-      child: SizedBox(
-        height: CoveCupertinoTypography.navigationBarHeight(context),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 56),
-              child: Text(
-                '最近观看',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CoveCupertinoTypography.navigationTitle(context),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CoveCupertinoGlassIconButton(
-                icon: cupertino.CupertinoIcons.back,
-                label: '返回',
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _filters(BuildContext context, int count) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      CoveCupertinoTokens.pageHorizontalInset,
-      8,
-      CoveCupertinoTokens.pageHorizontalInset,
-      10,
-    ),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        CoveCupertinoMenuAnchor(
-          enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-          onPointerOpen: _selectType,
-          builder: (anchorContext) => _filterButton(
-            context,
-            icon: cupertino.CupertinoIcons.line_horizontal_3_decrease,
-            label: _typeLabel,
-            onPressed: () => _selectType(anchorContext),
-          ),
-        ),
-        CoveCupertinoMenuAnchor(
-          enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-          onPointerOpen: _servers.length <= 3 ? _selectServer : null,
-          builder: (anchorContext) => _filterButton(
-            context,
-            icon: cupertino.CupertinoIcons.cloud,
-            label: _serverLabel,
-            onPressed: () => _selectServer(anchorContext),
-          ),
-        ),
-        Text('$count 条', style: CoveCupertinoTypography.metadata(context)),
-      ],
-    ),
-  );
-
-  Widget _filterButton(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) => cupertino.CupertinoButton(
-    minimumSize: const Size(0, 36),
-    padding: const EdgeInsets.symmetric(horizontal: 11),
-    color: cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context),
-    foregroundColor: CoveCupertinoColors.primaryText(context),
-    borderRadius: BorderRadius.circular(18),
-    onPressed: onPressed,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16),
-        const SizedBox(width: 6),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 120),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.sectionTitle(context)
-                : CoveCupertinoTypography.body(context).copyWith(fontSize: 13),
-          ),
-        ),
-        const SizedBox(width: 4),
-        const Icon(cupertino.CupertinoIcons.chevron_down, size: 12),
-      ],
-    ),
-  );
-}
-
-class _WatchingHistoryCard extends StatelessWidget {
-  const _WatchingHistoryCard({
-    required this.entry,
-    required this.width,
-    required this.onOpen,
-  });
-
-  final _WatchingHistoryEntry entry;
-  final double width;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    child: cupertino.CupertinoButton(
-      minimumSize: Size.zero,
-      pressedOpacity: .72,
-      alignment: Alignment.topLeft,
-      padding: EdgeInsets.zero,
-      onPressed: onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: CoveCupertinoTokens.posterAspectRatio,
-            child: CoveCupertinoMediaImage(
-              server: entry.server,
-              item: entry.item,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            entry.item.seriesName ?? entry.item.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoLayout.usesAndroidStyle(context)
-                ? CoveCupertinoTypography.sectionTitle(context)
-                : CoveCupertinoTypography.body(context).copyWith(fontSize: 14),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            _watchingHistoryMetadata(entry.item),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoTypography.metadata(context),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-double _watchingProgress(MediaItem item) {
-  final duration = item.runtimeTicks ?? 0;
-  if (duration <= 0) return 0;
-  return ((item.resumeTicks ?? 0) / duration).clamp(0.0, 1.0);
-}
-
-String _watchingDurationLabel(int? ticks) {
-  if (ticks == null || ticks <= 0) return '';
-  final seconds = ticks ~/ 10000000;
-  if (seconds < 60) return seconds == 0 ? '<1s' : '${seconds}s';
-  final minutes = seconds ~/ 60;
-  final hours = minutes ~/ 60;
-  final remainder = minutes % 60;
-  if (hours == 0) return '${minutes}m';
-  return remainder == 0 ? '${hours}h' : '${hours}h ${remainder}m';
-}
-
-String? _watchingEpisodeLabel(MediaItem item) {
-  final episode = item.indexNumber;
-  if (item.type != 'Episode' || episode == null) return null;
-  final season = item.parentIndexNumber;
-  return '${season == null ? '' : 'S${season.toString().padLeft(2, '0')}'}E${episode.toString().padLeft(2, '0')}';
-}
-
-String _watchingHistoryMetadata(MediaItem item) {
-  final dateLabel = item.lastPlayedAt == null && (item.resumeTicks ?? 0) > 0
-      ? '继续观看'
-      : _watchingHistoryDateLabel(item.lastPlayedAt);
-  return [?_watchingEpisodeLabel(item), dateLabel].join(' · ');
-}
-
-String _watchingHistoryDateLabel(DateTime? value) {
-  if (value == null) return '时间未知';
-  final local = value.toLocal();
-  return '${local.month}月${local.day}日 ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }

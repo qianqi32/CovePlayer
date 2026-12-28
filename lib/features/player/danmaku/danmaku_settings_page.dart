@@ -9,6 +9,7 @@ import '../../../app/cove_design_system.dart';
 import '../../../app/cove_feedback.dart';
 import '../../../app/cove_settings.dart';
 import '../../../core/storage/app_preferences.dart';
+import '../../../core/domain/danmaku_models.dart';
 import 'danmu_api.dart';
 import 'danmaku_filter_rules_editor.dart';
 
@@ -72,16 +73,6 @@ class DanmakuSettingsContent extends StatelessWidget {
                   ),
                 ),
               ),
-            CoveSettingsSliderTile(
-              icon: Icons.format_size_outlined,
-              title: context.l10n.text('弹幕字号'),
-              value: preferences.danmakuFontSize,
-              min: 10,
-              max: 48,
-              divisions: 38,
-              valueLabel: '${preferences.danmakuFontSize.toStringAsFixed(0)}sp',
-              onChanged: (value) => preferences.setDanmakuFontSize(value),
-            ),
             CoveSettingsSliderTile(
               icon: Icons.vertical_align_top_outlined,
               title: context.l10n.text('垂直位置'),
@@ -287,11 +278,19 @@ class DanmakuSettingsContent extends StatelessWidget {
               value: preferences.playerUiPreferences.danmakuOrder,
               choices: [
                 for (final order in PlayerUiPreferences.danmakuOrderOptions)
-                  CoveSettingsChoice(value: order, label: order.split(',').map((id) => switch (id) {
-                    'local' => '本地',
-                    'server' => '服务器',
-                    _ => 'API',
-                  }).join(' → ')),
+                  CoveSettingsChoice(
+                    value: order,
+                    label: order
+                        .split(',')
+                        .map(
+                          (id) => switch (id) {
+                            'local' => '本地',
+                            'server' => '服务器',
+                            _ => 'API',
+                          },
+                        )
+                        .join(' → '),
+                  ),
               ],
               onSelected: (value) => preferences.setPlayerUiPreferences(
                 preferences.playerUiPreferences.copyWith(danmakuOrder: value),
@@ -302,11 +301,17 @@ class DanmakuSettingsContent extends StatelessWidget {
               title: '短视频跳过自动匹配',
               value: preferences.playerUiPreferences.danmakuSkipMinutes,
               choices: [
-                for (final minutes in PlayerUiPreferences.danmakuSkipMinutesOptions)
-                  CoveSettingsChoice(value: minutes, label: minutes == 0 ? '关闭' : '$minutes 分钟以下'),
+                for (final minutes
+                    in PlayerUiPreferences.danmakuSkipMinutesOptions)
+                  CoveSettingsChoice(
+                    value: minutes,
+                    label: minutes == 0 ? '关闭' : '$minutes 分钟以下',
+                  ),
               ],
               onSelected: (value) => preferences.setPlayerUiPreferences(
-                preferences.playerUiPreferences.copyWith(danmakuSkipMinutes: value),
+                preferences.playerUiPreferences.copyWith(
+                  danmakuSkipMinutes: value,
+                ),
               ),
             ),
             CoveSettingsSwitchTile(
@@ -320,12 +325,33 @@ class DanmakuSettingsContent extends StatelessWidget {
                 ),
               ),
             ),
-            CoveSettingsSwitchTile(
+            CoveSettingsTile(
               icon: Icons.translate_outlined,
-              title: context.l10n.text('繁体转简体'),
-              value: preferences.danmakuConvertToSimplified,
-              onChanged: preferences.setDanmakuConvertToSimplified,
+              title: '中文简繁转换',
+              value: preferences.danmakuConvertToSimplified ? '繁体转简体' : '关闭',
+              onTap: () async {
+                final enabled = await showCoveWheelPickerSheet(
+                  context,
+                  title: '中文简繁转换',
+                  value: preferences.danmakuConvertToSimplified,
+                  options: const {false: '关闭', true: '繁体转简体'},
+                );
+                if (enabled != null) {
+                  await preferences.setDanmakuConvertToSimplified(enabled);
+                }
+              },
             ),
+            CoveSettingsSliderTile(
+              icon: Icons.format_size_outlined,
+              title: context.l10n.text('弹幕字号'),
+              value: preferences.danmakuFontSize,
+              min: 10,
+              max: 48,
+              divisions: 38,
+              valueLabel: '${preferences.danmakuFontSize.toStringAsFixed(0)}sp',
+              onChanged: (value) => preferences.setDanmakuFontSize(value),
+            ),
+            _BlockedKeywords(preferences),
             CoveSettingsSwitchTile(
               icon: Icons.merge_type_outlined,
               title: context.l10n.text('合并重复弹幕'),
@@ -546,7 +572,9 @@ class _DanmuApiEndpointsPageState extends State<DanmuApiEndpointsPage> {
                               label: context.l10n.text('移除'),
                               child: CoveIconButton(
                                 onPressed: () => _removeEndpoint(index),
-                                icon: const Icon(cupertino.CupertinoIcons.delete),
+                                icon: const Icon(
+                                  cupertino.CupertinoIcons.delete,
+                                ),
                               ),
                             )
                           else
@@ -668,116 +696,116 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
   Widget build(BuildContext context) {
     final isCupertino =
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-    final help = context.l10n.text('兼容弹弹Play、LogVar 和 Misaka。基础地址可包含令牌路径，例如 https://host/api/v1/{token}。');
+    final help = context.l10n.text(
+      '兼容弹弹Play、LogVar 和 Misaka。基础地址可包含令牌路径，例如 https://host/api/v1/{token}。',
+    );
     final content = CoveModalSheetContent(
-        title: context.l10n.text(
-          widget.initial == null ? '添加弹幕 API' : '编辑弹幕 API',
-        ),
-        subtitle: isCupertino ? null : help,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isCupertino) ...[
-              Text(help, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 16),
-            ],
-            CoveTextField(
-              controller: _name,
-              label: context.l10n.text('名称（可选）'),
-              placeholder: context.l10n.text('例如：家庭弹幕服务'),
-              textInputAction: TextInputAction.next,
-            ),
+      title: context.l10n.text(
+        widget.initial == null ? '添加弹幕 API' : '编辑弹幕 API',
+      ),
+      subtitle: isCupertino ? null : help,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isCupertino) ...[
+            Text(help, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
-            CoveTextField(
-              controller: _url,
-              label: context.l10n.text('基础地址'),
-              placeholder: 'https://danmu.example/87654321',
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.next,
-              autocorrect: false,
-              enableSuggestions: false,
-            ),
-            const SizedBox(height: 12),
-            CoveTextField(
-              controller: _appId,
-              label: context.l10n.text('AppId（弹弹Play 可选）'),
-              placeholder: context.l10n.text('普通 danmu_api 可留空'),
-              textInputAction: TextInputAction.next,
-              autocorrect: false,
-              enableSuggestions: false,
-            ),
-            const SizedBox(height: 12),
-            CoveTextField(
-              controller: _appSecret,
-              label: context.l10n.text('AppSecret（弹弹Play 可选）'),
-              placeholder: context.l10n.text('普通 danmu_api 可留空'),
-              textInputAction: TextInputAction.done,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: Text(context.l10n.text('启用此地址'))),
-                CoveSwitch(
-                  value: _enabled,
-                  label: context.l10n.text('启用此地址'),
-                  onChanged: (value) => setState(() => _enabled = value),
-                ),
-              ],
-            ),
-            if (_testResult != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  context.l10n.text(_testResult!),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: _testResult == '连接成功'
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.error,
-                  ),
+          ],
+          CoveTextField(
+            controller: _name,
+            label: context.l10n.text('名称（可选）'),
+            placeholder: context.l10n.text('例如：家庭弹幕服务'),
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 16),
+          CoveTextField(
+            controller: _url,
+            label: context.l10n.text('基础地址'),
+            placeholder: 'https://danmu.example/87654321',
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.next,
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 12),
+          CoveTextField(
+            controller: _appId,
+            label: context.l10n.text('AppId（弹弹Play 可选）'),
+            placeholder: context.l10n.text('普通 danmu_api 可留空'),
+            textInputAction: TextInputAction.next,
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 12),
+          CoveTextField(
+            controller: _appSecret,
+            label: context.l10n.text('AppSecret（弹弹Play 可选）'),
+            placeholder: context.l10n.text('普通 danmu_api 可留空'),
+            textInputAction: TextInputAction.done,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: Text(context.l10n.text('启用此地址'))),
+              CoveSwitch(
+                value: _enabled,
+                label: context.l10n.text('启用此地址'),
+                onChanged: (value) => setState(() => _enabled = value),
+              ),
+            ],
+          ),
+          if (_testResult != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                context.l10n.text(_testResult!),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _testResult == '连接成功'
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.error,
                 ),
               ),
-          ],
-        ),
-        footer: Row(
-          children: [
-            CoveButton(
-              tone: CoveButtonTone.text,
-              onPressed: _testing ? null : _test,
-              child: _testing
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: isCupertino
-                          ? const cupertino.CupertinoActivityIndicator(
-                              radius: 9,
-                            )
-                          : const CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(context.l10n.text('测试')),
             ),
-            const Spacer(),
-            CoveButton(
-              tone: CoveButtonTone.text,
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(context.l10n.text('取消')),
-            ),
-            const SizedBox(width: 8),
-            CoveButton(
-              onPressed: () {
-                final endpoint = _endpoint;
-                if (endpoint == null) {
-                  _showTestResult('请输入有效的 http 或 https 基础地址');
-                  return;
-                }
-                Navigator.of(context).pop(endpoint);
-              },
-              child: Text(context.l10n.text('保存')),
-            ),
-          ],
-        ),
-      );
+        ],
+      ),
+      footer: Row(
+        children: [
+          CoveButton(
+            tone: CoveButtonTone.text,
+            onPressed: _testing ? null : _test,
+            child: _testing
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: isCupertino
+                        ? const cupertino.CupertinoActivityIndicator(radius: 9)
+                        : const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(context.l10n.text('测试')),
+          ),
+          const Spacer(),
+          CoveButton(
+            tone: CoveButtonTone.text,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(context.l10n.text('取消')),
+          ),
+          const SizedBox(width: 8),
+          CoveButton(
+            onPressed: () {
+              final endpoint = _endpoint;
+              if (endpoint == null) {
+                _showTestResult('请输入有效的 http 或 https 基础地址');
+                return;
+              }
+              Navigator.of(context).pop(endpoint);
+            },
+            child: Text(context.l10n.text('保存')),
+          ),
+        ],
+      ),
+    );
     if (isCupertino) return content;
     return Dialog(
       child: ConstrainedBox(
@@ -786,4 +814,55 @@ class _DanmuApiEndpointEditorState extends State<_DanmuApiEndpointEditor> {
       ),
     );
   }
+}
+
+class _BlockedKeywords extends StatefulWidget {
+  const _BlockedKeywords(this.preferences);
+  final AppPreferences preferences;
+  @override
+  State<_BlockedKeywords> createState() => _BlockedKeywordsState();
+}
+
+class _BlockedKeywordsState extends State<_BlockedKeywords> {
+  String get words => widget.preferences.danmakuFilterRules
+      .where((r) => r.type == DanmakuFilterRuleType.text)
+      .map((r) => r.pattern)
+      .join('\n');
+  late final controller = TextEditingController(text: words);
+  final focus = FocusNode();
+  @override
+  void didUpdateWidget(_BlockedKeywords oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!focus.hasFocus && controller.text != words) controller.text = words;
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(14),
+    child: cupertino.CupertinoTextField(
+      controller: controller,
+      focusNode: focus,
+      minLines: 3,
+      maxLines: 6,
+      placeholder: '屏蔽关键词，每行一个或用逗号分隔',
+      onChanged: (s) => widget.preferences.setDanmakuFilterRules([
+        for (final r in widget.preferences.danmakuFilterRules)
+          if (r.type != DanmakuFilterRuleType.text) r,
+        for (final word
+            in s
+                .split(RegExp(r'[\n,，]'))
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .toSet())
+          DanmakuFilterRule(pattern: word),
+      ]),
+    ),
+  );
 }

@@ -287,6 +287,43 @@ class ScrapedFolderRule {
   final int startEpisode;
   final int episodeOffset;
   final ScrapedKind workKind;
+  // 文件夹规则使用相对库根目录的位置跨设备传输，保留 WebDAV 目录末尾的斜杠。
+  Json? portable(ScrapedLibraryConfig config) {
+    final root = _root(config);
+    final prefix = root.isEmpty || root.endsWith('/') ? root : '$root/';
+    final path = folderPath == root
+        ? ''
+        : folderPath.startsWith(prefix)
+        ? folderPath.substring(prefix.length)
+        : null;
+    if (path == null ||
+        path.startsWith('/') ||
+        path.contains(':') ||
+        path.contains('\\') ||
+        path.split('/').contains('..')) {
+      return null;
+    }
+    return {...toJson(), 'folderPath': path};
+  }
+
+  static String _root(ScrapedLibraryConfig config) =>
+      config.sourceRoot == '' ||
+          config.sourceRoot == null &&
+              config.sourceKind == ScrapedSourceKind.local
+      ? ''
+      : config.rootPath;
+  factory ScrapedFolderRule.fromPortable(
+    Json data,
+    ScrapedLibraryConfig config,
+  ) {
+    final root = _root(config);
+    final String relative = data['folderPath'];
+    final prefix = root.isEmpty || root.endsWith('/') ? root : '$root/';
+    return ScrapedFolderRule.fromJson({
+      ...data,
+      'folderPath': relative.isEmpty ? root : '$prefix$relative',
+    });
+  }
   int? mapEpisode(int? number) {
     if (number == null) return null;
     final result = startEpisode + number - 1 + episodeOffset;

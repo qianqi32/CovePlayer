@@ -225,6 +225,21 @@ extension AppPreferencesRestore on AppPreferences {
     ];
     try {
       final stored = await _storage.readAll();
+      if (_changeRevision == revisionAtStart) {
+        _seasonRules.clear();
+        for (final entry in stored.entries.where(
+          (e) => _seasonKey.hasMatch(e.key),
+        )) {
+          try {
+            final decoded = jsonDecode(entry.value);
+            if (_validRule(decoded)) {
+              _seasonRules[entry.key] = Map<String, dynamic>.from(decoded);
+            }
+          } on FormatException {
+            failedKeys.add(entry.key);
+          }
+        }
+      }
       for (final key in keys) {
         values[key] = stored[key];
       }
@@ -243,13 +258,19 @@ extension AppPreferencesRestore on AppPreferences {
     _fontScale =
         _fontScaleFor(values[AppPreferences._fontScaleKey]) ??
         AppFontScale.standard;
-    _rememberLibraryTab = values[AppPreferences._rememberLibraryTabKey] == 'true';
-    _rememberLibraryPosition = values[AppPreferences._rememberLibraryPositionKey] == 'true';
-    _episodeStillBackground = values[AppPreferences._episodeStillBackgroundKey] == 'true';
+    _rememberLibraryTab =
+        values[AppPreferences._rememberLibraryTabKey] == 'true';
+    _rememberLibraryPosition =
+        values[AppPreferences._rememberLibraryPositionKey] == 'true';
+    _episodeStillBackground =
+        values[AppPreferences._episodeStillBackgroundKey] == 'true';
     _doubleBackToExit = values[AppPreferences._doubleBackToExitKey] == 'true';
-    _detailTitleStyle = AppPreferences._enumFor(
-      values[AppPreferences._detailTitleStyleKey], DetailTitleStyle.values,
-    ) ?? DetailTitleStyle.platform;
+    _detailTitleStyle =
+        AppPreferences._enumFor(
+          values[AppPreferences._detailTitleStyleKey],
+          DetailTitleStyle.values,
+        ) ??
+        DetailTitleStyle.platform;
     _posterSize =
         _posterSizeFor(values[AppPreferences._posterSizeKey]) ??
         PosterSize.standard;
@@ -266,7 +287,8 @@ extension AppPreferencesRestore on AppPreferences {
         _engineFor(values[AppPreferences._playerEngineKey]) ??
         PlayerEnginePreference.automatic;
     _autoPlayNext = values[AppPreferences._autoPlayNextKey] != 'false';
-    _downloadNextEpisode = values[AppPreferences._downloadNextEpisodeKey] == 'true';
+    _downloadNextEpisode =
+        values[AppPreferences._downloadNextEpisodeKey] == 'true';
     _rememberVideoSource =
         values[AppPreferences._rememberVideoSourceKey] != 'false';
     _rememberVideoQuality =
@@ -324,16 +346,20 @@ extension AppPreferencesRestore on AppPreferences {
           ])
         : const {};
     const syncSources = {'mediaServer', 'trakt', 'ducklog'};
-    _syncCalendarSource = syncSources.contains(values[AppPreferences._syncCalendarSourceKey])
+    _syncCalendarSource =
+        syncSources.contains(values[AppPreferences._syncCalendarSourceKey])
         ? values[AppPreferences._syncCalendarSourceKey]!
         : 'trakt';
-    _syncContinueSource = syncSources.contains(values[AppPreferences._syncContinueSourceKey])
+    _syncContinueSource =
+        syncSources.contains(values[AppPreferences._syncContinueSourceKey])
         ? values[AppPreferences._syncContinueSourceKey]!
         : 'mediaServer';
-    _syncFavoritesSource = syncSources.contains(values[AppPreferences._syncFavoritesSourceKey])
+    _syncFavoritesSource =
+        syncSources.contains(values[AppPreferences._syncFavoritesSourceKey])
         ? values[AppPreferences._syncFavoritesSourceKey]!
         : 'mediaServer';
-    _syncDetailHistorySource = syncSources.contains(values[AppPreferences._syncDetailHistorySourceKey])
+    _syncDetailHistorySource =
+        syncSources.contains(values[AppPreferences._syncDetailHistorySourceKey])
         ? values[AppPreferences._syncDetailHistorySourceKey]!
         : 'mediaServer';
     _backgroundPlaybackBehavior =
@@ -399,6 +425,12 @@ extension AppPreferencesRestore on AppPreferences {
         ? const PlayerUiPreferences()
         : PlayerUiPreferences.fromJson(jsonDecode(playerUiJson)) ??
               const PlayerUiPreferences();
+    if (playerUiJson == null ||
+        !playerUiJson.contains('"longPressFastSpeed"')) {
+      _playerUiPreferences = _playerUiPreferences.copyWith(
+        longPressFastSpeed: _longPressSpeed,
+      );
+    }
     _savedPlayerUiPreferences = _playerUiPreferences;
     _anime4kMode =
         _anime4kModeFor(values[AppPreferences._anime4kModeKey]) ??
@@ -408,7 +440,9 @@ extension AppPreferencesRestore on AppPreferences {
     _mpvGpuNextEnabled = values[AppPreferences._mpvGpuNextEnabledKey] == 'true';
     _mpvFastDecodeEnabled =
         values[AppPreferences._mpvFastDecodeEnabledKey] == 'true';
-    _mpvDolbyVisionMode = MpvDolbyVisionMode.parse(values[AppPreferences._mpvDolbyVisionFixEnabledKey]);
+    _mpvDolbyVisionMode = MpvDolbyVisionMode.parse(
+      values[AppPreferences._mpvDolbyVisionFixEnabledKey],
+    );
     _mpvReconnectEnabled = values[AppPreferences._mpvReconnectKey] != 'false';
     _mpvStretchImageSubtitlesEnabled =
         values[AppPreferences._mpvStretchImageSubtitlesEnabledKey] == 'true';
@@ -418,9 +452,13 @@ extension AppPreferencesRestore on AppPreferences {
     _subtitleLanguage =
         _trackLanguageFor(values[AppPreferences._subtitleLanguageKey]) ??
         TrackLanguagePreference.system;
-    _subtitleChineseConversion = SubtitleChineseConversionPreference.values
-            .where((entry) =>
-                entry.name == values[AppPreferences._subtitleChineseConversionKey])
+    _subtitleChineseConversion =
+        SubtitleChineseConversionPreference.values
+            .where(
+              (entry) =>
+                  entry.name ==
+                  values[AppPreferences._subtitleChineseConversionKey],
+            )
             .firstOrNull ??
         SubtitleChineseConversionPreference.off;
     _savedSubtitleChineseConversion = _subtitleChineseConversion;
@@ -585,11 +623,13 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._showServerUserNamesKey] == 'true';
     _showServerLastOpened =
         values[AppPreferences._showServerLastOpenedKey] != 'false';
-    _retentionReminders = values[AppPreferences._retentionRemindersKey] != 'false';
+    _retentionReminders =
+        values[AppPreferences._retentionRemindersKey] != 'false';
     _dismissedRetentionDay = values[AppPreferences._dismissedRetentionDayKey];
     _crowdSegments = values[AppPreferences._crowdSegmentsKey] != 'false';
     _pipSeek = values[AppPreferences._pipSeekKey] != 'false';
-    _matchDanmakuWithYear = values[AppPreferences._matchDanmakuWithYearKey] != 'false';
+    _matchDanmakuWithYear =
+        values[AppPreferences._matchDanmakuWithYearKey] != 'false';
     _remoteThumbnails = values[AppPreferences._remoteThumbnailsKey] == 'true';
     _cellularMb = switch (values[AppPreferences._cellularMbKey]) {
       '32' => 32,
@@ -783,13 +823,14 @@ extension AppPreferencesRestore on AppPreferences {
     _subtitleDelayMilliseconds = _subtitleDelayFor(
       values[AppPreferences._subtitleDelayKey],
     );
-    updateChannel = switch(values[AppPreferences._includePrereleasesKey]){
-      'true'||'preview'=>UpdateChannel.preview,
-      'daily'=>UpdateChannel.daily,
-      _=>UpdateChannel.stable,
+    updateChannel = switch (values[AppPreferences._includePrereleasesKey]) {
+      'true' || 'preview' => UpdateChannel.preview,
+      'daily' => UpdateChannel.daily,
+      _ => UpdateChannel.stable,
     };
-    skippedUpdateVersion=values['skippedUpdateVersion'];
-    updateRemindAfterEpochMs=int.tryParse(values['updateRemindAfterEpochMs']??'')??0;
+    skippedUpdateVersion = values['skippedUpdateVersion'];
+    updateRemindAfterEpochMs =
+        int.tryParse(values['updateRemindAfterEpochMs'] ?? '') ?? 0;
     _checkForUpdatesOnStartup =
         values[AppPreferences._checkForUpdatesOnStartupKey] == 'true';
     _ignoreInvalidCertificates =
@@ -883,7 +924,9 @@ extension AppPreferencesRestore on AppPreferences {
             for (final entry in profiles)
               if (entry case [String url, String model, String key]
                   when model.trim().isNotEmpty &&
-                      AiSubtitleEndpointPolicy.isValidApiBaseUrl(Uri.tryParse(url)))
+                      AiSubtitleEndpointPolicy.isValidApiBaseUrl(
+                        Uri.tryParse(url),
+                      ))
                 (url: url, model: model, key: key),
           ];
         }
@@ -897,7 +940,13 @@ extension AppPreferencesRestore on AppPreferences {
       _aiSubtitleApiKey = _aiProfiles.first.key;
     } else if (_aiSubtitleApiKey.isNotEmpty ||
         values[AppPreferences._aiSubtitleApiBaseUrlKey] != null) {
-      _aiProfiles = [(url: _aiSubtitleApiBaseUrl, model: _aiSubtitleModel, key: _aiSubtitleApiKey)];
+      _aiProfiles = [
+        (
+          url: _aiSubtitleApiBaseUrl,
+          model: _aiSubtitleModel,
+          key: _aiSubtitleApiKey,
+        ),
+      ];
     }
     _aiSubtitleTargetLanguage =
         values[AppPreferences._aiSubtitleTargetLanguageKey] ?? '简体中文';

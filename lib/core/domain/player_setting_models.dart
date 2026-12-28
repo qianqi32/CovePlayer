@@ -197,11 +197,37 @@ bool _sameIntMap(Map<String, int> left, Map<String, int> right) {
   return true;
 }
 
+enum PreferredVideoQuality {
+  none,
+  prefer4k,
+  prefer1080p,
+  preferHighBitrate,
+  preferHighFps,
+  preferLargeFile,
+  preferLowBitrate,
+  preferLowFps,
+  preferSmallFile;
+
+  PlaybackVersionPreference get version => this == none
+      ? PlaybackVersionPreference.serverOrder
+      : PlaybackVersionPreference.values.byName(name);
+  static PreferredVideoQuality of(PlaybackVersionPreference v) =>
+      values.where((q) => q.name == v.name).firstOrNull ?? none;
+}
+
 enum PlaybackVersionPreference {
   automatic,
   highestQuality,
   directPlay,
   serverOrder,
+  prefer4k,
+  prefer1080p,
+  preferHighBitrate,
+  preferHighFps,
+  preferLargeFile,
+  preferLowBitrate,
+  preferLowFps,
+  preferSmallFile,
 }
 
 enum LivePlaybackPreference { automatic, preferDirect, preferTranscode }
@@ -326,7 +352,9 @@ class PlaybackSourceFingerprint {
         score += 12;
         matchedCharacteristics++;
       } else {
-        final expectedReleaseTokens = _playbackSourceReleaseTokens(expectedLabel);
+        final expectedReleaseTokens = _playbackSourceReleaseTokens(
+          expectedLabel,
+        );
         final actualReleaseTokens = _playbackSourceReleaseTokens(actualLabel);
         final shared = expectedReleaseTokens
             .intersection(actualReleaseTokens)
@@ -1003,7 +1031,8 @@ class DanmakuSeasonOffset {
   final int mediaEpisode;
   final int providerEpisode;
 
-  DanmakuWorkEpisode? get workEpisode => DanmakuWorkEpisode.parse(anchorEpisodeUrl);
+  DanmakuWorkEpisode? get workEpisode =>
+      DanmakuWorkEpisode.parse(anchorEpisodeUrl);
   int get episodeOffset => providerEpisode - mediaEpisode;
 
   Map<String, Object?> toJson() => {

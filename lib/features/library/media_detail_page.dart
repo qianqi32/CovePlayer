@@ -1,5 +1,7 @@
 import '../home/home_page.dart' show SyncSettingsPage;
+
 import 'package:prism_ui/prism_ui.dart' as prism;
+
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -83,6 +85,17 @@ import 'tmdb_widgets.dart';
 import 'windows_dlna_cast_service.dart';
 
 part 'media_detail_widgets.dart';
+part 'media_detail_layout.dart';
+part 'media_detail_cupertino_scene.dart';
+part 'media_detail_cupertino_body.dart';
+part 'media_detail_primary_actions.dart';
+part 'media_detail_episodes.dart';
+part 'media_detail_sources.dart';
+part 'media_detail_artwork_rails.dart';
+part 'media_detail_technical.dart';
+part 'media_detail_fluent.dart';
+part 'media_detail_episode_search.dart';
+
 part 'media_detail_body.dart';
 part 'media_detail_context_sections.dart';
 part 'media_detail_metadata_sections.dart';

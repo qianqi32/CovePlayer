@@ -8,6 +8,7 @@ extension AppPreferencesBackupValidation on AppPreferences {
         !missingKeys.every(_optionalBackupKeys.contains)) {
       _invalidBackupValue('preferences');
     }
+    _validatePortable(value);
     _validateEnum(value, 'themeMode', ThemeMode.values);
     _validateBool(value, 'materialDynamicColorEnabled');
     _validateBool(value, 'miuixMonetEnabled');

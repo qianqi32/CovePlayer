@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
-import '../../features/scraped_library/scraped_schema.dart';
+import '../domain/scraped_schema.dart';
 
 /// 每个应用数据目录一个连接，便携版和安装版互相隔离。
 class MediaDatabase extends GeneratedDatabase {

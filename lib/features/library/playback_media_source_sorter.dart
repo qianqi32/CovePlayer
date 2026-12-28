@@ -1,4 +1,5 @@
 import 'playback_media_source.dart';
+import '../player/video_quality_selector.dart';
 import 'playback_release_identity.dart';
 import '../player/player_setting_models.dart';
 
@@ -12,6 +13,10 @@ abstract final class PlaybackMediaSourceSorter {
     Iterable<PlaybackMediaSource> values, {
     PlaybackVersionPreference preference = PlaybackVersionPreference.automatic,
   }) {
+    final quality = PreferredVideoQuality.of(preference);
+    if (quality != PreferredVideoQuality.none) {
+      return List.unmodifiable(VideoQualitySelector.order(values, quality));
+    }
     final sorted = List<PlaybackMediaSource>.of(values);
     if (preference != PlaybackVersionPreference.serverOrder) {
       sorted.sort(
@@ -88,6 +93,14 @@ abstract final class PlaybackMediaSourceSorter {
           ),
         )
         .toList(growable: false);
+    final quality = PreferredVideoQuality.of(preference);
+    if (quality != PreferredVideoQuality.none) {
+      final raw = {for (final item in indexed) item.source: item.raw};
+      return VideoQualitySelector.order(
+        raw.keys,
+        quality,
+      ).map((source) => raw[source]!).toList(growable: false);
+    }
     indexed.sort(
       (left, right) =>
           compareForPreference(left.source, right.source, preference),
@@ -146,7 +159,7 @@ abstract final class PlaybackMediaSourceSorter {
     final labels = source.specificationLabels;
     if (labels.contains('Dolby Vision')) return 3;
     if (labels.contains('HDR10+')) return 2;
-    return labels.any(const {'HDR10','HLG','HDR'}.contains) ? 1 : 0;
+    return labels.any(const {'HDR10', 'HLG', 'HDR'}.contains) ? 1 : 0;
   }
 
   static int _positive(int? value) => value != null && value > 0 ? value : 0;

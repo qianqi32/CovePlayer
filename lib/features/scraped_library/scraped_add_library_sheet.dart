@@ -52,10 +52,28 @@ Future<void> addScrapedLibrary(
       _ => null,
     },
   );
+  final store = await ScrapedLibraryStore.open();
+  final pending = (await store.libraries())
+      .where(
+        (v) =>
+            v.sourceRoot == '' &&
+            v.sourceKind == kind &&
+            (v.name == label || v.rootName == label),
+      )
+      .toList();
+  if (!context.mounted) return;
+  final selected = pending.length == 1
+      ? ScrapedLibraryConfig.fromJson({
+          ...pending.single.toJson(),
+          'sourceRoot': root,
+          'rootPath': config.rootPath,
+          'connectionId': config.connectionId,
+        })
+      : config;
   final saved = await openScrapedPage<ScrapedLibraryConfig>(
     context,
     prefs,
-    ScrapedAddLibrarySheet(config, prefs),
+    ScrapedAddLibrarySheet(selected, prefs),
   );
   if (context.mounted && saved != null) {
     await openScrapedPage<void>(
@@ -113,7 +131,15 @@ class _AddState extends State<ScrapedAddLibrarySheet> {
       if (job.running) throw StateError('请等待扫描结束');
       final prefs = widget.preferences;
       final refresh = widget.edit;
-      await store.save(config);
+      final previous = await store.library(config.id);
+      if (previous?.sourceRoot == '' && config.sourceRoot != '') {
+        await store.restoreDefinition(config, [
+          for (final rule in await store.rules(config.id))
+            ScrapedFolderRule.fromPortable(rule.toJson(), config),
+        ]);
+      } else {
+        await store.save(config);
+      }
       unawaited(job.start(config, prefs, refresh: refresh));
       if (mounted) Navigator.pop(context, config);
     } catch (e) {

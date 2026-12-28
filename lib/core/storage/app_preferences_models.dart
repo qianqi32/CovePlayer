@@ -4,6 +4,11 @@ import '../domain/danmaku_models.dart';
 import '../domain/player_setting_models.dart';
 import '../domain/anime4k_policy.dart';
 import '../domain/video_audio_processing.dart';
+part 'player_ui_preferences.dart';
+
+enum EpisodePanelStyle { bottom, side }
+
+enum PlaybackFallbackEngine { off, mpv, mdk }
 
 enum PlayerEnginePreference { automatic, exoPlayer, mpv, mdk }
 
@@ -18,6 +23,8 @@ enum CupertinoGlassIntensity { standard, extreme }
 enum CupertinoDetailTransition { standard, cardExpand }
 
 enum CupertinoBottomBarBehavior { alwaysVisible, collapse, hide }
+
+enum AppBackgroundMode { defaultColor, backdropImage, dynamicColor }
 
 enum CupertinoBackgroundStyle { defaultColor, artwork, dynamicColor }
 
@@ -151,499 +158,22 @@ enum SpeedCarryMode { currentItem, queue, always }
 enum MpvHdrToneMapping { automatic, bt2390, spline, hable }
 
 enum PlayerTool {
-  pip('画中画'), danmaku('弹幕'), rotate('转屏'),
-  speed('倍速'), next('下一集'), audio('音轨'), tracks('字幕'),
-  sources('画质'), engine('内核'), info('播放信息'), timer('定时关闭'),
-  skip('片头片尾'), queue('选集');
+  pip('画中画'),
+  danmaku('弹幕'),
+  rotate('转屏'),
+  speed('倍速'),
+  next('下一集'),
+  audio('音轨'),
+  tracks('字幕'),
+  sources('画质'),
+  engine('内核'),
+  info('播放信息'),
+  timer('定时关闭'),
+  skip('片头片尾'),
+  queue('选集');
 
   const PlayerTool(this.label);
   final String label;
-}
-
-class PlayerUiPreferences {
-  static const defaultTop = [PlayerTool.pip, PlayerTool.danmaku, PlayerTool.rotate];
-  static const defaultBottom = [PlayerTool.speed, PlayerTool.audio, PlayerTool.tracks, PlayerTool.queue];
-
-  const PlayerUiPreferences({
-    this.topTools = defaultTop,
-    this.bottomTools = defaultBottom,
-    this.toolLabels = false,
-    this.autoEngine = true,
-    this.autoVersion = true,
-    this.autoRoute = false,
-    this.playerBadges = true,
-    this.badgesFollowControls = false,
-    this.rollingDurationDigits = true,
-    this.interfaceScale = 100,
-    this.danmakuSkipMinutes = 0,
-    this.danmakuOrder = 'local,server,api',
-    this.discLaunchTransition = true,
-    this.resourceBadges = true,
-    this.swipeEpisodes = false,
-    this.prefetchEpisode = false,
-    this.showCenterPlayButton = true,
-    this.showSeekButtons = false,
-    this.rewindSeconds = 10,
-    this.forwardSeconds = 10,
-    this.longPressSwipeSpeedEnabled = true,
-    this.leftLongPressSlowEnabled = false,
-    this.leftLongPressSlowSpeed = .5,
-    this.showClock = true,
-    this.showNetworkSpeed = true,
-    this.showBattery = true,
-    this.ignoreSafeArea = false,
-    this.showSeekThumbnail = true,
-    this.chapterDisplayMode = PlayerChapterDisplayMode.full,
-    this.matchFrameRate = false,
-    this.normalizeMovies = false,
-    this.boostDialogue = false,
-    this.offlineLimitGb = 0,
-    this.forceHighestRefreshRate = false,
-    this.hdrSubtitleBrightnessEnabled = false,
-    this.hdrSubtitlePeakNits = 400,
-    this.mpvHdrToneMapping = MpvHdrToneMapping.automatic,
-    this.mpvHdrTargetPeakNits = 0,
-    this.videoAudioMode = VideoAudioMode.original,
-    this.danmakuHeatmapStyle = DanmakuHeatmapStyle.area,
-    this.danmakuRenderer = DanmakuRenderer.canvas,
-    this.rememberDanmakuSources = true,
-    this.speedCarryMode = SpeedCarryMode.queue,
-    this.lastManualSpeed,
-  });
-
-  final List<PlayerTool> topTools;
-  final List<PlayerTool> bottomTools;
-  final bool toolLabels;
-  final bool autoEngine;
-  final bool autoVersion;
-  final bool autoRoute;
-  final bool playerBadges;
-  final bool badgesFollowControls;
-  final bool rollingDurationDigits;
-  final int interfaceScale;
-  static const interfaceScaleOptions = [85, 90, 95, 100, 105, 110, 115, 120, 125];
-  final int danmakuSkipMinutes;
-  static const danmakuSkipMinutesOptions = [0, 1, 3, 5, 10];
-  Iterable<String> danmakuSourcesFor(Duration duration, {bool manual = false}) {
-    if (!manual && duration > Duration.zero &&
-        duration < Duration(minutes: danmakuSkipMinutes)) {
-      return const [];
-    }
-    return danmakuOrder.split(',');
-  }
-
-  final String danmakuOrder;
-  static const danmakuOrderOptions = ['local,server,api','local,api,server','server,local,api','server,api,local','api,server,local','api,local,server'];
-  final bool discLaunchTransition;
-  final bool resourceBadges;
-  final bool swipeEpisodes;
-  final bool prefetchEpisode;
-  final bool showCenterPlayButton;
-  final bool showSeekButtons;
-  final int rewindSeconds;
-  final int forwardSeconds;
-  final bool longPressSwipeSpeedEnabled;
-  final bool leftLongPressSlowEnabled;
-  final double leftLongPressSlowSpeed;
-  final bool showClock;
-  final bool showNetworkSpeed;
-  final bool showBattery;
-  final bool ignoreSafeArea;
-  final bool showSeekThumbnail;
-  final PlayerChapterDisplayMode chapterDisplayMode;
-  final bool matchFrameRate;
-  final bool normalizeMovies;
-  final bool boostDialogue;
-  final int offlineLimitGb;
-  final bool forceHighestRefreshRate;
-  final bool hdrSubtitleBrightnessEnabled;
-  final int hdrSubtitlePeakNits;
-  final MpvHdrToneMapping mpvHdrToneMapping;
-  final int mpvHdrTargetPeakNits;
-  final VideoAudioMode videoAudioMode;
-  final DanmakuHeatmapStyle danmakuHeatmapStyle;
-  final DanmakuRenderer danmakuRenderer;
-  final bool rememberDanmakuSources;
-  final SpeedCarryMode speedCarryMode;
-  final double? lastManualSpeed;
-
-  PlayerUiPreferences copyWith({
-    List<PlayerTool>? topTools,
-    List<PlayerTool>? bottomTools,
-    bool? toolLabels,
-    bool? autoEngine,
-    bool? autoVersion,
-    bool? autoRoute,
-    bool? playerBadges,
-    bool? badgesFollowControls,
-    bool? rollingDurationDigits,
-    int? interfaceScale,
-    int? danmakuSkipMinutes,
-    String? danmakuOrder,
-    bool? discLaunchTransition,
-    bool? resourceBadges,
-    bool? swipeEpisodes,
-    bool? prefetchEpisode,
-    bool? showCenterPlayButton,
-    bool? showSeekButtons,
-    int? rewindSeconds,
-    int? forwardSeconds,
-    bool? longPressSwipeSpeedEnabled,
-    bool? leftLongPressSlowEnabled,
-    double? leftLongPressSlowSpeed,
-    bool? showClock,
-    bool? showNetworkSpeed,
-    bool? showBattery,
-    bool? ignoreSafeArea,
-    bool? showSeekThumbnail,
-    PlayerChapterDisplayMode? chapterDisplayMode,
-    bool? matchFrameRate,
-    bool? normalizeMovies,
-    bool? boostDialogue,
-    int? offlineLimitGb,
-    bool? forceHighestRefreshRate,
-    bool? hdrSubtitleBrightnessEnabled,
-    int? hdrSubtitlePeakNits,
-    MpvHdrToneMapping? mpvHdrToneMapping,
-    int? mpvHdrTargetPeakNits,
-    VideoAudioMode? videoAudioMode,
-    DanmakuHeatmapStyle? danmakuHeatmapStyle,
-    DanmakuRenderer? danmakuRenderer,
-    bool? rememberDanmakuSources,
-    SpeedCarryMode? speedCarryMode,
-    double? lastManualSpeed,
-  }) => PlayerUiPreferences(
-    topTools: topTools ?? this.topTools,
-    bottomTools: bottomTools ?? this.bottomTools,
-    toolLabels: toolLabels ?? this.toolLabels,
-    autoEngine: autoEngine ?? this.autoEngine,
-    autoVersion: autoVersion ?? this.autoVersion,
-    autoRoute: autoRoute ?? this.autoRoute,
-    playerBadges: playerBadges ?? this.playerBadges,
-    badgesFollowControls: badgesFollowControls ?? this.badgesFollowControls,
-    rollingDurationDigits: rollingDurationDigits ?? this.rollingDurationDigits,
-    interfaceScale: interfaceScale ?? this.interfaceScale,
-    danmakuSkipMinutes: danmakuSkipMinutes ?? this.danmakuSkipMinutes,
-    danmakuOrder: danmakuOrder ?? this.danmakuOrder,
-    discLaunchTransition: discLaunchTransition ?? this.discLaunchTransition,
-    resourceBadges: resourceBadges ?? this.resourceBadges,
-    swipeEpisodes: swipeEpisodes ?? this.swipeEpisodes,
-    prefetchEpisode: prefetchEpisode ?? this.prefetchEpisode,
-    showCenterPlayButton: showCenterPlayButton ?? this.showCenterPlayButton,
-    showSeekButtons: showSeekButtons ?? this.showSeekButtons,
-    rewindSeconds: rewindSeconds ?? this.rewindSeconds,
-    forwardSeconds: forwardSeconds ?? this.forwardSeconds,
-    longPressSwipeSpeedEnabled:
-        longPressSwipeSpeedEnabled ?? this.longPressSwipeSpeedEnabled,
-    leftLongPressSlowEnabled:
-        leftLongPressSlowEnabled ?? this.leftLongPressSlowEnabled,
-    leftLongPressSlowSpeed:
-        leftLongPressSlowSpeed ?? this.leftLongPressSlowSpeed,
-    showClock: showClock ?? this.showClock,
-    showNetworkSpeed: showNetworkSpeed ?? this.showNetworkSpeed,
-    showBattery: showBattery ?? this.showBattery,
-    ignoreSafeArea: ignoreSafeArea ?? this.ignoreSafeArea,
-    showSeekThumbnail: showSeekThumbnail ?? this.showSeekThumbnail,
-    chapterDisplayMode: chapterDisplayMode ?? this.chapterDisplayMode,
-    matchFrameRate: matchFrameRate ?? this.matchFrameRate,
-    normalizeMovies: normalizeMovies ?? this.normalizeMovies,
-    boostDialogue: boostDialogue ?? this.boostDialogue,
-    offlineLimitGb: offlineLimitGb ?? this.offlineLimitGb,
-    forceHighestRefreshRate:
-        forceHighestRefreshRate ?? this.forceHighestRefreshRate,
-    hdrSubtitleBrightnessEnabled:
-        hdrSubtitleBrightnessEnabled ?? this.hdrSubtitleBrightnessEnabled,
-    hdrSubtitlePeakNits: hdrSubtitlePeakNits ?? this.hdrSubtitlePeakNits,
-    mpvHdrToneMapping: mpvHdrToneMapping ?? this.mpvHdrToneMapping,
-    mpvHdrTargetPeakNits: mpvHdrTargetPeakNits ?? this.mpvHdrTargetPeakNits,
-    videoAudioMode: videoAudioMode ?? this.videoAudioMode,
-    danmakuHeatmapStyle: danmakuHeatmapStyle ?? this.danmakuHeatmapStyle,
-    danmakuRenderer: danmakuRenderer ?? this.danmakuRenderer,
-    rememberDanmakuSources:
-        rememberDanmakuSources ?? this.rememberDanmakuSources,
-    speedCarryMode: speedCarryMode ?? this.speedCarryMode,
-    lastManualSpeed: lastManualSpeed ?? this.lastManualSpeed,
-  );
-
-  Map<String, Object?> toJson() => {
-    'toolbarVersion': 4,
-    'topTools': topTools.map((tool) => tool.name).toList(),
-    'bottomTools': bottomTools.map((tool) => tool.name).toList(),
-    'toolLabels': toolLabels,
-    'autoEngine': autoEngine,
-    'autoVersion': autoVersion,
-    'autoRoute': autoRoute,
-    'playerBadges': playerBadges,
-    'badgesFollowControls': badgesFollowControls,
-    'rollingDurationDigits': rollingDurationDigits,
-    'interfaceScale': interfaceScale,
-    'danmakuSkipMinutes': danmakuSkipMinutes,
-    'danmakuOrder': danmakuOrder,
-    'discLaunchTransition': discLaunchTransition,
-    'resourceBadges': resourceBadges,
-    'swipeEpisodes': swipeEpisodes,
-    'prefetchEpisode': prefetchEpisode,
-    'showCenterPlayButton': showCenterPlayButton,
-    'showSeekButtons': showSeekButtons,
-    'rewindSeconds': rewindSeconds,
-    'forwardSeconds': forwardSeconds,
-    'longPressSwipeSpeedEnabled': longPressSwipeSpeedEnabled,
-    'leftLongPressSlowEnabled': leftLongPressSlowEnabled,
-    'leftLongPressSlowSpeed': leftLongPressSlowSpeed,
-    'showClock': showClock,
-    'showNetworkSpeed': showNetworkSpeed,
-    'showBattery': showBattery,
-    'ignoreSafeArea': ignoreSafeArea,
-    'showSeekThumbnail': showSeekThumbnail,
-    'chapterDisplayMode': chapterDisplayMode.name,
-    'matchFrameRate': matchFrameRate,
-    'normalizeMovies': normalizeMovies,
-    'boostDialogue': boostDialogue,
-    'offlineLimitGb': offlineLimitGb,
-    'forceHighestRefreshRate': forceHighestRefreshRate,
-    'hdrSubtitleBrightnessEnabled': hdrSubtitleBrightnessEnabled,
-    'hdrSubtitlePeakNits': hdrSubtitlePeakNits,
-    'mpvHdrToneMapping': mpvHdrToneMapping.name,
-    'mpvHdrTargetPeakNits': mpvHdrTargetPeakNits,
-    'videoAudioMode': videoAudioMode.name,
-    'danmakuHeatmapStyle': danmakuHeatmapStyle.name,
-    'danmakuRenderer': danmakuRenderer.name,
-    'rememberDanmakuSources': rememberDanmakuSources,
-    'speedCarryMode': speedCarryMode.name,
-    'lastManualSpeed': lastManualSpeed,
-  };
-
-  static PlayerUiPreferences? fromJson(Object? value) {
-    if (value is! Map) return null;
-    final rewind = value['rewindSeconds'];
-    final forward = value['forwardSeconds'];
-    if (rewind is! int ||
-        forward is! int ||
-        rewind < 1 ||
-        rewind > 60 ||
-        forward < 1 ||
-        forward > 60) {
-      return null;
-    }
-    bool readBool(String key, bool fallback) =>
-        value[key] is bool ? value[key] as bool : fallback;
-    final used = <PlayerTool>{};
-    List<PlayerTool> tools(String key, List<PlayerTool> defaults) {
-      final names = value[key];
-      if (names is! List) return defaults.where(used.add).toList();
-      return [
-        for (final name in names)
-          for (final tool in PlayerTool.values)
-            if (tool.name == name && used.add(tool)) tool,
-      ];
-    }
-    final top = tools('topTools', defaultTop);
-    final bottom = tools('bottomTools', defaultBottom);
-    // 旧版也保存默认排列，只迁移整套旧默认布局，保留新版手动添加的下一集。
-    if ((value['toolbarVersion'], top, bottom) case (
-          null,
-          [PlayerTool.pip, PlayerTool.danmaku, PlayerTool.rotate],
-          [PlayerTool.speed, PlayerTool.next, PlayerTool.tracks, PlayerTool.queue],
-        )) {
-      bottom.remove(PlayerTool.next);
-    }
-    // 从第 3 版起，布局中缺少音轨表示用户主动隐藏。
-    if (value['toolbarVersion'] case null || 1 || 2) {
-      if (used.contains(PlayerTool.tracks) && !used.contains(PlayerTool.audio)) {
-        final row = top.contains(PlayerTool.tracks) ? top : bottom;
-        row.insert(row.indexOf(PlayerTool.tracks), PlayerTool.audio);
-      }
-    }
-    return PlayerUiPreferences(
-      topTools: top,
-      bottomTools: bottom,
-      toolLabels: readBool('toolLabels', false),
-      autoEngine: readBool('autoEngine', true),
-      autoVersion: readBool('autoVersion', true),
-      autoRoute: readBool('autoRoute', false),
-      playerBadges: readBool('playerBadges', true),
-      badgesFollowControls: readBool('badgesFollowControls', false),
-      rollingDurationDigits: readBool('rollingDurationDigits', true),
-      interfaceScale: value['interfaceScale'] is int && interfaceScaleOptions.contains(value['interfaceScale'])
-          ? value['interfaceScale'] as int : 100,
-      danmakuSkipMinutes: value['danmakuSkipMinutes'] is int && danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
-          ? value['danmakuSkipMinutes'] as int : 0,
-      danmakuOrder: danmakuOrderOptions.contains(value['danmakuOrder'])
-          ? value['danmakuOrder'] as String : 'local,server,api',
-      discLaunchTransition: readBool('discLaunchTransition', true),
-      resourceBadges: readBool('resourceBadges', true),
-      swipeEpisodes: readBool('swipeEpisodes', false),
-      prefetchEpisode: readBool('prefetchEpisode', false),
-      showCenterPlayButton: readBool('showCenterPlayButton', true),
-      showSeekButtons: switch (value['toolbarVersion']) {
-        null || 1 || 2 || 3 => false,
-        _ => readBool('showSeekButtons', false),
-      },
-      rewindSeconds: rewind,
-      forwardSeconds: forward,
-      longPressSwipeSpeedEnabled: readBool('longPressSwipeSpeedEnabled', true),
-      leftLongPressSlowEnabled: readBool('leftLongPressSlowEnabled', false),
-      leftLongPressSlowSpeed: switch (value['leftLongPressSlowSpeed']) {
-        final num speed when speed == .5 || speed == .75 => speed.toDouble(),
-        _ => .5,
-      },
-      showClock: readBool('showClock', true),
-      showNetworkSpeed: readBool('showNetworkSpeed', true),
-      showBattery: readBool('showBattery', true),
-      ignoreSafeArea: readBool('ignoreSafeArea', false),
-      showSeekThumbnail: readBool('showSeekThumbnail', true),
-      chapterDisplayMode:
-          PlayerChapterDisplayMode.values
-              .where((mode) => mode.name == value['chapterDisplayMode'])
-              .firstOrNull ??
-          PlayerChapterDisplayMode.full,
-      matchFrameRate: readBool('matchFrameRate', false),
-      normalizeMovies: readBool('normalizeMovies', false),
-      boostDialogue: readBool('boostDialogue', false),
-      offlineLimitGb: const [5, 10, 20, 50, 100].where((n) => n == value['offlineLimitGb']).firstOrNull ?? 0,
-      forceHighestRefreshRate: readBool('forceHighestRefreshRate', false),
-      hdrSubtitleBrightnessEnabled: readBool(
-        'hdrSubtitleBrightnessEnabled',
-        false,
-      ),
-      hdrSubtitlePeakNits: switch (value['hdrSubtitlePeakNits']) {
-        final int nits when const {203, 300, 400, 600, 1000}.contains(nits) =>
-          nits,
-        _ => 400,
-      },
-      mpvHdrToneMapping:
-          MpvHdrToneMapping.values
-              .where((mode) => mode.name == value['mpvHdrToneMapping'])
-              .firstOrNull ??
-          MpvHdrToneMapping.automatic,
-      mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {
-        final int nits
-            when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>
-          nits,
-        _ => 0,
-      },
-      videoAudioMode: VideoAudioMode.values
-          .where((mode) => mode.name == value['videoAudioMode'])
-          .firstOrNull ?? VideoAudioMode.original,
-      danmakuHeatmapStyle:
-          DanmakuHeatmapStyle.values
-              .where((style) => style.name == value['danmakuHeatmapStyle'])
-              .firstOrNull ??
-          DanmakuHeatmapStyle.area,
-      danmakuRenderer:
-          DanmakuRenderer.values
-              .where((renderer) => renderer.name == value['danmakuRenderer'])
-              .firstOrNull ??
-          DanmakuRenderer.canvas,
-      rememberDanmakuSources: readBool('rememberDanmakuSources', true),
-      speedCarryMode:
-          SpeedCarryMode.values
-              .where((mode) => mode.name == value['speedCarryMode'])
-              .firstOrNull ??
-          SpeedCarryMode.queue,
-      lastManualSpeed: switch (value['lastManualSpeed']) {
-        final num speed when speed >= .25 && speed <= 8 => speed.toDouble(),
-        _ => null,
-      },
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PlayerUiPreferences &&
-      listEquals(topTools, other.topTools) &&
-      listEquals(bottomTools, other.bottomTools) &&
-      toolLabels == other.toolLabels &&
-      autoEngine == other.autoEngine &&
-      autoVersion == other.autoVersion &&
-      autoRoute == other.autoRoute &&
-      playerBadges == other.playerBadges &&
-      badgesFollowControls == other.badgesFollowControls &&
-      rollingDurationDigits == other.rollingDurationDigits &&
-      interfaceScale == other.interfaceScale &&
-      danmakuSkipMinutes == other.danmakuSkipMinutes &&
-      danmakuOrder == other.danmakuOrder &&
-      discLaunchTransition == other.discLaunchTransition &&
-      resourceBadges == other.resourceBadges &&
-      swipeEpisodes == other.swipeEpisodes &&
-      prefetchEpisode == other.prefetchEpisode &&
-      showCenterPlayButton == other.showCenterPlayButton &&
-      showSeekButtons == other.showSeekButtons &&
-      rewindSeconds == other.rewindSeconds &&
-      forwardSeconds == other.forwardSeconds &&
-      longPressSwipeSpeedEnabled == other.longPressSwipeSpeedEnabled &&
-      leftLongPressSlowEnabled == other.leftLongPressSlowEnabled &&
-      leftLongPressSlowSpeed == other.leftLongPressSlowSpeed &&
-      showClock == other.showClock &&
-      showNetworkSpeed == other.showNetworkSpeed &&
-      showBattery == other.showBattery &&
-      ignoreSafeArea == other.ignoreSafeArea &&
-      showSeekThumbnail == other.showSeekThumbnail &&
-      chapterDisplayMode == other.chapterDisplayMode &&
-      matchFrameRate == other.matchFrameRate &&
-      normalizeMovies == other.normalizeMovies &&
-      boostDialogue == other.boostDialogue &&
-      offlineLimitGb == other.offlineLimitGb &&
-      forceHighestRefreshRate == other.forceHighestRefreshRate &&
-      hdrSubtitleBrightnessEnabled == other.hdrSubtitleBrightnessEnabled &&
-      hdrSubtitlePeakNits == other.hdrSubtitlePeakNits &&
-      mpvHdrToneMapping == other.mpvHdrToneMapping &&
-      mpvHdrTargetPeakNits == other.mpvHdrTargetPeakNits &&
-      videoAudioMode == other.videoAudioMode &&
-      danmakuHeatmapStyle == other.danmakuHeatmapStyle &&
-      danmakuRenderer == other.danmakuRenderer &&
-      rememberDanmakuSources == other.rememberDanmakuSources &&
-      speedCarryMode == other.speedCarryMode &&
-      lastManualSpeed == other.lastManualSpeed;
-
-  @override
-  int get hashCode => Object.hashAll([
-    Object.hashAll(topTools),
-    Object.hashAll(bottomTools),
-    toolLabels,
-    autoEngine,
-    autoVersion,
-    autoRoute,
-    playerBadges,
-    badgesFollowControls,
-    rollingDurationDigits,
-    interfaceScale,
-    danmakuSkipMinutes,
-    danmakuOrder,
-    discLaunchTransition,
-    resourceBadges,
-    swipeEpisodes,
-    prefetchEpisode,
-    showCenterPlayButton,
-    showSeekButtons,
-    rewindSeconds,
-    forwardSeconds,
-    longPressSwipeSpeedEnabled,
-    leftLongPressSlowEnabled,
-    leftLongPressSlowSpeed,
-    showClock,
-    showNetworkSpeed,
-    showBattery,
-    ignoreSafeArea,
-    showSeekThumbnail,
-    chapterDisplayMode,
-    matchFrameRate,
-    normalizeMovies,
-    boostDialogue,
-    offlineLimitGb,
-    forceHighestRefreshRate,
-    hdrSubtitleBrightnessEnabled,
-    hdrSubtitlePeakNits,
-    mpvHdrToneMapping,
-    mpvHdrTargetPeakNits,
-    videoAudioMode,
-    danmakuHeatmapStyle,
-    danmakuRenderer,
-    rememberDanmakuSources,
-    speedCarryMode,
-    lastManualSpeed,
-  ]);
 }
 
 /// Maximum size of the cache used for ordinary ExoPlayer streaming.
@@ -666,7 +196,9 @@ enum StreamingCacheSize {
 /// particular codec is available. The player diagnostics report the decoder
 /// that was actually initialized.
 enum MpvDolbyVisionMode {
-  off, hardware, software;
+  off,
+  hardware,
+  software;
 
   DecoderPreference get decoder => switch (this) {
     off => DecoderPreference.automatic,
@@ -691,7 +223,8 @@ enum ExoVideoDecodeMode {
 
   static ExoVideoDecodeMode from(DecoderPreference value) => switch (value) {
     DecoderPreference.preferSoftware => preferSoftware,
-    DecoderPreference.preferHardware || DecoderPreference.hardwareCopy => hardwareOnly,
+    DecoderPreference.preferHardware ||
+    DecoderPreference.hardwareCopy => hardwareOnly,
     DecoderPreference.automatic => automatic,
   };
 }

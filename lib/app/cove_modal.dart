@@ -21,6 +21,7 @@ import '../ui/apple_theme.dart';
 import '../ui/color.dart';
 import '../ui/typography.dart';
 
+export '../ui/cove_wheel_picker_sheet.dart';
 part 'cove_modal_surfaces.dart';
 part 'cove_modal_choices.dart';
 part 'cove_modal_confirmation.dart';

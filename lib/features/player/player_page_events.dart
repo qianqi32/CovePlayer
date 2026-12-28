@@ -42,13 +42,17 @@ extension _PlayerPageEvents on _PlayerPageState {
           final bufferedPosition = rawBufferedPosition < position
               ? position
               : rawBufferedPosition;
-          final canSeek = !_target.isLive && (event['canSeek'] as bool? ?? false);
+          final canSeek =
+              !_target.isLive && (event['canSeek'] as bool? ?? false);
           final isPlaying = event['isPlaying'] as bool? ?? false;
           final isBuffering = event['isBuffering'] as bool? ?? false;
-          if (isPlaying && event['videoFrameRate'] != null) _matchRefreshRate(_eventDouble(event['videoFrameRate']));
+          if (isPlaying && event['videoFrameRate'] != null) {
+            _matchRefreshRate(_eventDouble(event['videoFrameRate']));
+          }
           final rendered = _eventInt(event['renderedFrames']);
-          if (!_primaryFirstFrameRendered && ((rendered ?? 0) > 0 ||
-              (isPlaying && _isCurrentQueueItemAudio))) {
+          if (!_primaryFirstFrameRendered &&
+              ((rendered ?? 0) > 0 ||
+                  (isPlaying && _isCurrentQueueItemAudio))) {
             _markPrimaryFirstFrameRendered();
           }
           _updatePlayerState(() {
@@ -96,9 +100,17 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoHardwareAvailable: event['videoHardwareAvailable'] as bool?,
               renderedFrames: rendered,
               videoBitDepth: _eventInt(event['videoBitDepth']),
-              stallReason: _stallWindow.sample(_playbackRuns.run, position, bufferedPosition,
-                  isPlaying, isBuffering, _eventInt(event['droppedFrames']), null,
-                  _eventInt(event['inputBitrate']), _eventInt(event['videoBitrate']) ?? _target.videoBitrate),
+              stallReason: _stallWindow.sample(
+                _playbackRuns.run,
+                position,
+                bufferedPosition,
+                isPlaying,
+                isBuffering,
+                _eventInt(event['droppedFrames']),
+                null,
+                _eventInt(event['inputBitrate']),
+                _eventInt(event['videoBitrate']) ?? _target.videoBitrate,
+              ),
               droppedFrames: _eventInt(event['droppedFrames']),
               audioSampleRate: _eventInt(event['audioSampleRate']),
               audioChannels: _eventInt(event['audioChannels']),
@@ -121,8 +133,12 @@ extension _PlayerPageEvents on _PlayerPageState {
           _syncEmbeddedSecondarySubtitle();
           _recordRuntimeState(isPlaying: isPlaying, isBuffering: isBuffering);
           if (_nextPreloadAttemptId != null &&
-              (isBuffering || (_inspectorSnapshot.bufferAhead < const Duration(seconds: 2) &&
-                  (_duration <= Duration.zero || _duration - position > const Duration(seconds: 2))))) {
+              (isBuffering ||
+                  (_inspectorSnapshot.bufferAhead <
+                          const Duration(seconds: 2) &&
+                      (_duration <= Duration.zero ||
+                          _duration - position >
+                              const Duration(seconds: 2))))) {
             _cancelNextPreload(reason: 'current_buffer_low');
           } else if (_nextPreloadSession == null && isPlaying && !isBuffering) {
             unawaited(_preloadNextEpisode());
@@ -146,7 +162,8 @@ extension _PlayerPageEvents on _PlayerPageState {
             milliseconds: (event['positionMs'] as num).toInt(),
           );
           if (_shouldIgnoreSeekEvent(position.inMilliseconds)) return;
-          final canSeek = !_target.isLive && (event['canSeek'] as bool? ?? false);
+          final canSeek =
+              !_target.isLive && (event['canSeek'] as bool? ?? false);
           _updatePlayerState(() {
             _duration = duration;
             _position = position;
@@ -166,7 +183,9 @@ extension _PlayerPageEvents on _PlayerPageState {
       case 'playing':
         if (mounted) {
           final isPlaying = event['value'] as bool;
-          if (isPlaying && _isCurrentQueueItemAudio) _markPrimaryFirstFrameRendered();
+          if (isPlaying && _isCurrentQueueItemAudio) {
+            _markPrimaryFirstFrameRendered();
+          }
           _updatePlayerState(() {
             _playing = isPlaying;
             _syncPipActions();
@@ -215,7 +234,9 @@ extension _PlayerPageEvents on _PlayerPageState {
           if (state == 'ready') {
             _networkFailurePlaybackRun = null;
             _media3PrimaryMediaOpened = true;
-            if (_playing && _isCurrentQueueItemAudio) _markPrimaryFirstFrameRendered();
+            if (_playing && _isCurrentQueueItemAudio) {
+              _markPrimaryFirstFrameRendered();
+            }
             _loadDuration();
             unawaited(_preloadNextEpisode());
           }
@@ -352,7 +373,9 @@ extension _PlayerPageEvents on _PlayerPageState {
           fields: {'reason': event['reason']},
         );
       case 'preload_range_reused':
-        _inspectorSnapshot = _inspectorSnapshot.copyWith(preloadRangeReused: true);
+        _inspectorSnapshot = _inspectorSnapshot.copyWith(
+          preloadRangeReused: true,
+        );
         _playbackStatisticsRefresh.value++;
       case 'preload':
         if (_eventInt(event['attemptId']) != _nextPreloadAttemptId ||
@@ -366,8 +389,13 @@ extension _PlayerPageEvents on _PlayerPageState {
           clearPreloadDetails: true,
         );
         _playbackStatisticsRefresh.value++;
-        if (const {'completed', 'failed', 'skipped', 'canceled', 'cancel_requested'}
-            .contains(event['status'])) {
+        if (const {
+          'completed',
+          'failed',
+          'skipped',
+          'canceled',
+          'cancel_requested',
+        }.contains(event['status'])) {
           _nextPreloadAttemptId = null;
         }
         _sessionDiagnostics.recordPreload(
@@ -478,17 +506,8 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
         if (_fallbackRemoteDirectSource(failureCategory: category)) return;
-        if (category == 'decoder' && _pendingDecoder == null &&
-            widget.preferences.playerUiPreferences.autoEngine &&
-            _canRecoverMedia3WithMpv &&
-            !_usesMpv) {
-          RuntimeDiagnosticLog.instance.record(
-            level: RuntimeDiagnosticLevel.warning,
-            category: RuntimeDiagnosticCategory.playback,
-            event: 'playback_engine_fallback',
-            fields: {'reason': category, 'from': 'Media3', 'to': 'MPV'},
-          );
-          unawaited(_switchToMpv(reason: 'decoder'));
+        if ((category == 'decoder' || !_primaryMediaOpened) &&
+            _tryEngineFallback(category ?? 'startup')) {
           return;
         }
         void recover() {

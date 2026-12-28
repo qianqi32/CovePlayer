@@ -28,6 +28,7 @@ class ScrapedSource {
   ScrapedSource(this.media);
   final MediaSource media;
   static Future<ScrapedSource> open(ScrapedLibraryConfig config) async {
+    if (config.sourceRoot == '') throw StateError('请从资源页重新添加同名文件夹以关联媒体库');
     if (config.sourceKind == ScrapedSourceKind.local) {
       final root = config.sourceRoot ?? config.rootPath;
       final store = LocalMediaStateStore();

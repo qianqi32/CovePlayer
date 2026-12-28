@@ -220,7 +220,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
     final side = sideOf(point);
     final center = side == 0 && !_isInSystemGestureEdge(point);
+    final ui = widget.preferences.playerUiPreferences;
+    final action = side < 0 ? ui.leftDoubleTapAction : ui.rightDoubleTapAction;
+    final toggleSide = side != 0 && action == DoubleTapAction.toggle;
     final canJump =
+        action == DoubleTapAction.seek &&
         side != 0 &&
         _preferences.sideDoubleTapSeekEnabled &&
         _canSeek &&
@@ -237,7 +241,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _firstVideoTap = null;
     // 同侧连点以最后一次请求为基准，避免内核回报的旧位置覆盖累加值。
     if (canJump && (continuing || doubleTap)) {
-      final seconds = side * _preferences.seekStepSeconds;
+      final seconds =
+          side * (side < 0 ? ui.seekBackwardSeconds : ui.seekForwardSeconds);
       final start = continuing ? _seekBurstTargetMs : _position.inMilliseconds;
       _seekBurstTargetMs = (start + seconds * 1000).clamp(
         0,
@@ -256,11 +261,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
       return;
     }
     if (_seekBurstSeconds != 0) _updatePlayerState(_clearVideoTaps);
-    if (!canJump && !(center && _preferences.centerDoubleTapEnabled)) {
+    if (!toggleSide &&
+        !canJump &&
+        !(center && _preferences.centerDoubleTapEnabled)) {
       _toggleVideoControls();
       return;
     }
-    if (center && doubleTap) {
+    if ((toggleSide || center) && doubleTap) {
       _togglePlayback();
       return;
     }
@@ -279,7 +286,17 @@ extension _PlayerPageInteractions on _PlayerPageState {
       return;
     }
     if (!_preferences.sideDoubleTapSeekEnabled) return;
-    final offset = _preferences.seekStepSeconds * 1000;
+    final ui = widget.preferences.playerUiPreferences;
+    final action = fraction < .5
+        ? ui.leftDoubleTapAction
+        : ui.rightDoubleTapAction;
+    if (action == DoubleTapAction.off) return;
+    if (action == DoubleTapAction.toggle) {
+      _togglePlayback();
+      return;
+    }
+    final offset =
+        (fraction < .5 ? ui.seekBackwardSeconds : ui.seekForwardSeconds) * 1000;
     _hapticFeedback();
     _seekBy(fraction < .5 ? -offset : offset);
   }
@@ -314,8 +331,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
         widget.preferences.playerUiPreferences.showSeekThumbnail;
     final useLocalThumbnail =
         showThumbnail && _canLoadLocalSeekThumbnail(_target);
-    final useServerThumbnail = showThumbnail && _canLoadServerSeekThumbnail(_target);
-    final useNativeThumbnail = useLocalThumbnail ||
+    final useServerThumbnail =
+        showThumbnail && _canLoadServerSeekThumbnail(_target);
+    final useNativeThumbnail =
+        useLocalThumbnail ||
         useServerThumbnail ||
         (showThumbnail && _allowRemotePreview(_target));
     if (!useLocalThumbnail) _cancelSeekThumbnail();
@@ -598,9 +617,17 @@ extension _PlayerPageInteractions on _PlayerPageState {
         _localPlaybackCompleted = false;
         final item = _currentItem;
         if (!_privatePlayback && item != null) {
-          _weTrakr?.update(item, _playing, Duration(milliseconds: positionMs), _duration, seek: true);
+          _weTrakr?.update(
+            item,
+            _playing,
+            Duration(milliseconds: positionMs),
+            _duration,
+            seek: true,
+          );
         }
-        if (_source.offlineOnly) unawaited(_recordLocalProgress(explicitSeek: true));
+        if (_source.offlineOnly) {
+          unawaited(_recordLocalProgress(explicitSeek: true));
+        }
       }
     } on PlatformException {
       if (mounted &&
@@ -652,8 +679,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
       if (propagateFailure) rethrow;
       return;
     }
-    if (resumeAfterSeek && mounted && !_isLeaving &&
-        _playbackRuns.isCurrent(playbackContext) && seekGeneration == _seekGeneration) {
+    if (resumeAfterSeek &&
+        mounted &&
+        !_isLeaving &&
+        _playbackRuns.isCurrent(playbackContext) &&
+        seekGeneration == _seekGeneration) {
       await _control('play');
     }
   }
@@ -666,11 +696,18 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _endLongPressSpeed();
     _hideControlsTimer?.cancel();
     if (widget.preferences.playerUiPreferences.swipeEpisodes &&
-        _queue.length > 1 && !_target.isLive &&
+        _queue.length > 1 &&
+        !_target.isLive &&
         details.localPosition.dx > width / 3 &&
         details.localPosition.dx < width * 2 / 3) {
       _episodeSwipe = true;
       _verticalGestureDelta = 0;
+      return;
+    }
+    if (!widget
+        .preferences
+        .playerUiPreferences
+        .verticalSwipeBrightnessVolumeEnabled) {
       return;
     }
     final gesture = details.localPosition.dx < width / 2
@@ -745,163 +782,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _scheduleControlHide();
   }
 
-  void _setSpeed(double speed) {
-    final parsed = parsePlayerSpeed(speed.toString());
-    if (parsed == null) {
-      if (mounted) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('请输入 0.25 至 8.0 之间的数字'),
-          severity: CoveFeedbackSeverity.warning,
-        );
-      }
-      return;
-    }
-    _endLongPressSpeed();
-    final generation = ++_speedChangeGeneration;
-    _updatePlayerState(() => _speed = parsed);
-    if (_isWindows) {
-      _showWindowsPlayerOsd(
-        '${context.l10n.text('倍速')} ${_speedLabel(parsed)}',
-        duration: const Duration(milliseconds: 1400),
-      );
-    }
-    unawaited(_applyManualSpeed(parsed, generation));
-    _revealControls();
-  }
-
-  Future<void> _applyManualSpeed(double speed, int generation) async {
-    if (!await _dispatchSpeed(speed)) {
-      if (mounted && generation == _speedChangeGeneration && _speed == speed) {
-        _updatePlayerState(() => _speed = _lastAppliedManualSpeed);
-      }
-      return;
-    }
-    _lastAppliedManualSpeed = speed;
-    if (!mounted || generation != _speedChangeGeneration || _speed != speed) {
-      return;
-    }
-    final ui = widget.preferences.playerUiPreferences;
-    if (ui.speedCarryMode == SpeedCarryMode.always) {
-      try {
-        await widget.preferences.setPlayerUiPreferences(
-          ui.copyWith(lastManualSpeed: speed),
-        );
-      } on Object {
-        if (mounted && !_isLeaving && generation == _speedChangeGeneration) {
-          showCoveFeedback(
-            context,
-            context.l10n.text('倍速记忆保存失败'),
-            severity: CoveFeedbackSeverity.error,
-          );
-        }
-      }
-    }
-  }
-
-  void _setPlayerVolume(double value) {
-    if (!_isWindows || !_playerCapabilities.supportsVolume || _isLeaving) {
-      return;
-    }
-    final volume = value.clamp(0.0, 100.0).toDouble();
-    _updatePlayerState(() {
-      _volume = volume;
-      if (volume > 0) _lastAudibleVolume = volume;
-    });
-    unawaited(_dispatchPlayerVolume(volume));
-    _revealControls();
-  }
-
-  void _togglePlayerMute() {
-    _setPlayerVolume(_volume <= 0 ? _lastAudibleVolume : 0);
-  }
-
-  Future<void> _dispatchPlayerVolume(double volume) async {
-    try {
-      await _control('setVolume', {'volume': volume});
-    } on Object {
-      if (mounted && !_isLeaving) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('音量设置失败'),
-          severity: CoveFeedbackSeverity.warning,
-        );
-      }
-    }
-  }
-
-  Future<bool> _dispatchSpeed(double speed) async {
-    final request = ++_speedRequestGeneration;
-    final operation = _speedDispatchTail.then((_) async {
-      if (_isLeaving || request != _speedRequestGeneration) return false;
-      try {
-        await _control('setSpeed', {'speed': speed});
-        return true;
-      } on Object {
-        if (mounted && !_isLeaving && request == _speedRequestGeneration) {
-          showCoveFeedback(
-            context,
-            context.l10n.text('播放速度设置失败'),
-            severity: CoveFeedbackSeverity.warning,
-          );
-        }
-        return false;
-      }
-    });
-    _speedDispatchTail = operation.then<void>((_) {});
-    return operation;
-  }
-
-  Future<void> _selectPlaybackMediaSource(PlaybackMediaSource source) async {
-    if (_isLocalPlayback || source.id == _target.mediaSourceId) return;
-    final run = _playbackRuns.run;
-    final position = await _versionPosition(source.runtimeTicks);
-    if (!mounted || run != _playbackRuns.run || position == null) return;
-    final succeeded = await _refreshPlaybackTarget(
-      fromBeginning: position == Duration.zero,
-      mediaSourceIdOverride: source.id,
-      retryReason: '切换媒体源',
-      preserveCurrentOnFailure: true,
-    );
-    if (!succeeded || !mounted) return;
-    _mediaSourceLocked = true;
-    _attemptedMediaSourceIds
-      ..clear()
-      ..add(_target.mediaSourceId);
-    _preferredSourceFingerprint = _target.mediaSourceFingerprint;
-  }
-
-  Future<void> _selectPlaybackBitrate(int? maxMbps) async {
-    if (_isLocalPlayback || maxMbps == _sessionMaxStreamingBitrateMbps) {
-      return;
-    }
-    final succeeded = await _refreshPlaybackTarget(
-      maxStreamingBitrateMbps: maxMbps,
-      useNetworkBitrateLimit: maxMbps == null,
-      retryReason: '切换码率上限',
-      preserveCurrentOnFailure: true,
-    );
-    if (succeeded && _currentItem != null) {
-      await _rememberPlaybackSelection(
-        _currentItem!,
-        PlaybackSelectionPreference(maxStreamingBitrateMbps: maxMbps ?? 0),
-      );
-    }
-  }
-
-  Future<void> _selectSubtitleMode(PlaybackSubtitleMode mode) async {
-    if (_isLocalPlayback || mode == _subtitleMode) return;
-    if (mode == PlaybackSubtitleMode.burn && _target.subtitleStreams.isEmpty) {
-      showCoveFeedback(context, context.l10n.text('当前媒体没有可烧录的字幕'));
-      return;
-    }
-    await _refreshPlaybackTarget(
-      subtitleMode: mode,
-      retryReason: '切换字幕烧录',
-      preserveCurrentOnFailure: true,
-    );
-  }
-
   bool get _isWindowsMouseGesture =>
       _isWindows &&
       (_lastPlayerPointerKind == PointerDeviceKind.mouse ||
@@ -917,12 +797,15 @@ extension _PlayerPageInteractions on _PlayerPageState {
     }
     _clearVideoTaps();
     final ui = widget.preferences.playerUiPreferences;
-    final speed =
+    final action =
         !_isWindowsMouseGesture &&
-            ui.leftLongPressSlowEnabled &&
             details.localPosition.dx < MediaQuery.sizeOf(context).width / 2
-        ? ui.leftLongPressSlowSpeed
-        : preferences.longPressSpeed;
+        ? ui.leftLongPressAction
+        : ui.rightLongPressAction;
+    if (action == LongPressAction.off) return;
+    final speed = action == LongPressAction.slow
+        ? ui.longPressSlowSpeed
+        : ui.longPressFastSpeed;
     _updatePlayerState(() {
       _longPressSpeedActive = true;
       _showLongPressSpeedHint = true;
@@ -983,595 +866,4 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
   String _speedLabel(double speed) =>
       '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}x';
-
-  Future<bool> _setResizeMode(String mode) async {
-    final generation = ++_resizeModeChangeGeneration;
-    final playbackRun = _playbackRuns.run;
-    final serverId = _activeServer.id;
-    final itemId = _target.itemId;
-    try {
-      if (!_usesNativeVideo) {
-        await _control('setResizeMode', {'mode': mode});
-      }
-      if (!mounted ||
-          _isLeaving ||
-          playbackRun != _playbackRuns.run ||
-          generation != _resizeModeChangeGeneration) {
-        return false;
-      }
-      _updatePlayerState(() {
-        _resizeMode = mode;
-        _videoZoom = 1;
-      });
-      if (_isWindows && mounted) {
-        final modeLabel = switch (mode) {
-          'fill' => context.l10n.text('填充'),
-          'original' => context.l10n.text('原始比例'),
-          'stretch' => context.l10n.text('拉伸'),
-          _ => context.l10n.text('适应'),
-        };
-        _showWindowsPlayerOsd(
-          '${context.l10n.text('画面比例')}: $modeLabel',
-          duration: const Duration(milliseconds: 1400),
-        );
-      }
-    } on Object {
-      if (mounted && !_isLeaving && generation == _resizeModeChangeGeneration) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('画面比例设置失败'),
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-      return false;
-    }
-    final current = widget.preferences.mediaDisplayPreference(serverId, itemId);
-    try {
-      await widget.preferences.setMediaDisplayPreference(
-        serverId,
-        itemId,
-        current.copyWith(resizeMode: mode, clearVideoZoom: true),
-      );
-    } on Object {
-      if (mounted && !_isLeaving && playbackRun == _playbackRuns.run) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('画面比例已应用到本次播放，但保存失败'),
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    }
-    if (!mounted ||
-        _isLeaving ||
-        playbackRun != _playbackRuns.run ||
-        generation != _resizeModeChangeGeneration) {
-      return false;
-    }
-    _revealControls();
-    return true;
-  }
-
-  void _previewVideoZoom(double value) {
-    _updatePlayerState(() => _videoZoom = value.clamp(.5, 3.0).toDouble());
-  }
-
-  void _setVideoZoom(double value) {
-    final zoom = value.clamp(.5, 3.0).toDouble();
-    _previewVideoZoom(zoom);
-    final current = _mediaDisplayPreference;
-    unawaited(
-      widget.preferences
-          .setMediaDisplayPreference(
-            _activeServer.id,
-            _target.itemId,
-            current.copyWith(videoZoom: zoom, clearVideoZoom: zoom == 1),
-          )
-          .catchError((Object error) {
-            if (mounted && !_isLeaving) {
-              showCoveFeedback(
-                context,
-                context.l10n.text('缩放已应用到本次播放，但保存失败'),
-                severity: CoveFeedbackSeverity.error,
-              );
-            }
-          }),
-    );
-  }
-
-  void _setAudioDelay(int milliseconds) {
-    if (!_usesMpv || milliseconds < -10000 || milliseconds > 10000) return;
-    final generation = ++_audioDelayChangeGeneration;
-    final playbackRun = _playbackRuns.run;
-    final itemId = _target.itemId;
-    _audioDelayChange = _audioDelayChange.then((_) async {
-      if (!mounted ||
-          _isLeaving ||
-          !_usesMpv ||
-          playbackRun != _playbackRuns.run ||
-          generation != _audioDelayChangeGeneration) {
-        return;
-      }
-      try {
-        await _mpvController.setAudioDelay(milliseconds);
-        if (!mounted ||
-            _isLeaving ||
-            !_usesMpv ||
-            playbackRun != _playbackRuns.run ||
-            generation != _audioDelayChangeGeneration) {
-          return;
-        }
-        final current = widget.preferences.mediaDisplayPreference(
-          _activeServer.id,
-          itemId,
-        );
-        await widget.preferences.setMediaDisplayPreference(
-          _activeServer.id,
-          itemId,
-          current.copyWith(audioDelayMilliseconds: milliseconds),
-        );
-      } on Object {
-        if (mounted &&
-            !_isLeaving &&
-            generation == _audioDelayChangeGeneration) {
-          showCoveFeedback(
-            context,
-            context.l10n.text('音频延迟设置失败'),
-            severity: CoveFeedbackSeverity.error,
-          );
-        }
-      }
-    });
-  }
-
-  void _setSubtitleDelay(int milliseconds) {
-    if (milliseconds < -10000 || milliseconds > 10000) return;
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(subtitleDelayMilliseconds: milliseconds),
-      ),
-    );
-  }
-
-  void _setSecondarySubtitleDelay(int milliseconds) {
-    if (milliseconds < -10000 || milliseconds > 10000 || _usesMpv) return;
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: _secondarySubtitleScale,
-          secondarySubtitlePosition: _secondarySubtitlePosition,
-          secondarySubtitleBold: _secondarySubtitleBold,
-          secondarySubtitleColor: _secondarySubtitleColor,
-          secondarySubtitleDelayMilliseconds: milliseconds,
-        ),
-      ),
-    );
-    _syncEmbeddedSecondarySubtitle(force: true);
-  }
-
-  void _setPrimarySubtitleInheritance(bool inherit) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          subtitleScale: inherit ? null : _subtitleScale,
-          subtitleBottomPadding: inherit ? null : _subtitleBottomPadding,
-          subtitleBold: inherit ? null : _subtitleBold,
-          subtitleDelayMilliseconds: inherit
-              ? null
-              : _subtitleDelayMilliseconds,
-          clearSubtitleScale: inherit,
-          clearSubtitleBottomPadding: inherit,
-          clearSubtitleBold: inherit,
-          clearSubtitleDelay: inherit,
-        ),
-      ),
-    );
-  }
-
-  void _setSecondarySubtitleInheritance(bool inherit) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: inherit ? null : _secondarySubtitleScale,
-          secondarySubtitlePosition: inherit
-              ? null
-              : _secondarySubtitlePosition,
-          secondarySubtitleBold: _usesMpv
-              ? current.secondarySubtitleBold
-              : inherit
-              ? null
-              : _secondarySubtitleBold,
-          secondarySubtitleColor: _usesMpv
-              ? current.secondarySubtitleColor
-              : inherit
-              ? null
-              : _secondarySubtitleColor,
-          secondarySubtitleDelayMilliseconds: _usesMpv
-              ? current.secondarySubtitleDelayMilliseconds
-              : inherit
-              ? null
-              : _secondarySubtitleDelayMilliseconds,
-          clearSecondarySubtitleScale: inherit,
-          clearSecondarySubtitlePosition: inherit,
-          clearSecondarySubtitleBold: inherit && !_usesMpv,
-          clearSecondarySubtitleColor: inherit && !_usesMpv,
-          clearSecondarySubtitleDelay: inherit && !_usesMpv,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSubtitleScale(double scale) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          subtitleScale: scale,
-          subtitleBottomPadding: _subtitleBottomPadding,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSecondarySubtitleScale(double scale) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: scale,
-          secondarySubtitlePosition: _secondarySubtitlePosition,
-          secondarySubtitleBold: _usesMpv
-              ? current.secondarySubtitleBold
-              : _secondarySubtitleBold,
-          secondarySubtitleColor: _usesMpv
-              ? current.secondarySubtitleColor
-              : _secondarySubtitleColor,
-          secondarySubtitleDelayMilliseconds: _usesMpv
-              ? current.secondarySubtitleDelayMilliseconds
-              : _secondarySubtitleDelayMilliseconds,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSecondarySubtitlePosition(int position) {
-    if (position < 0 || position > 150) return;
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: _secondarySubtitleScale,
-          secondarySubtitlePosition: position,
-          secondarySubtitleBold: _usesMpv
-              ? current.secondarySubtitleBold
-              : _secondarySubtitleBold,
-          secondarySubtitleColor: _usesMpv
-              ? current.secondarySubtitleColor
-              : _secondarySubtitleColor,
-          secondarySubtitleDelayMilliseconds: _usesMpv
-              ? current.secondarySubtitleDelayMilliseconds
-              : _secondarySubtitleDelayMilliseconds,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSecondarySubtitleBold(bool bold) {
-    if (_usesMpv) return;
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: _secondarySubtitleScale,
-          secondarySubtitlePosition: _secondarySubtitlePosition,
-          secondarySubtitleDelayMilliseconds:
-              _secondarySubtitleDelayMilliseconds,
-          secondarySubtitleBold: bold,
-          secondarySubtitleColor: _secondarySubtitleColor,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSecondarySubtitleColor(int color) {
-    if (_usesMpv) return;
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          secondarySubtitleScale: _secondarySubtitleScale,
-          secondarySubtitlePosition: _secondarySubtitlePosition,
-          secondarySubtitleDelayMilliseconds:
-              _secondarySubtitleDelayMilliseconds,
-          secondarySubtitleBold: _secondarySubtitleBold,
-          secondarySubtitleColor: color,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSubtitleBottomPadding(double padding) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(
-          subtitleScale: _subtitleScale,
-          subtitleBottomPadding: padding,
-        ),
-      ),
-    );
-  }
-
-  void _setMediaSubtitleBold(bool bold) {
-    final current = _mediaDisplayPreference;
-    _saveMediaDisplayPreference(
-      widget.preferences.setMediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-        current.copyWith(subtitleBold: bold),
-      ),
-    );
-  }
-
-  Future<void> _resetPlaybackSubtitleStyle() async {
-    final current = _mediaDisplayPreference;
-    await widget.preferences.setMediaDisplayPreference(
-      _activeServer.id,
-      _target.itemId,
-      current.copyWith(
-        clearSubtitleScale: true,
-        clearSecondarySubtitleScale: true,
-        clearSecondarySubtitlePosition: true,
-        clearSecondarySubtitleBold: true,
-        clearSecondarySubtitleColor: true,
-        clearSecondarySubtitleDelay: true,
-        clearSubtitleBottomPadding: true,
-        clearSubtitleBold: true,
-        clearSubtitleDelay: true,
-      ),
-    );
-  }
-
-  void _onPinchZoomStart(ScaleStartDetails details) {
-    if (!_canUseTouchGestures) return;
-    _endLongPressSpeed();
-    _hideControlsTimer?.cancel();
-    _pinchZoomStart = _videoZoom;
-    _pinchZoomActive = false;
-  }
-
-  void _onPinchZoomUpdate(ScaleUpdateDetails details) {
-    if (!_canUseTouchGestures) return;
-    if (details.pointerCount < 2) return;
-    final start = _pinchZoomStart;
-    if (start == null) return;
-    final zoom = (start * details.scale).clamp(.5, 3.0).toDouble();
-    if ((zoom - _videoZoom).abs() < .005) return;
-    _updatePlayerState(() {
-      _videoZoom = zoom;
-      _pinchZoomActive = true;
-    });
-  }
-
-  void _onPinchZoomEnd(ScaleEndDetails details) {
-    if (!_canUseTouchGestures) return;
-    final changed = _pinchZoomActive;
-    _pinchZoomStart = null;
-    _pinchZoomActive = false;
-    if (changed) {
-      final current = widget.preferences.mediaDisplayPreference(
-        _activeServer.id,
-        _target.itemId,
-      );
-      _saveMediaDisplayPreference(
-        widget.preferences.setMediaDisplayPreference(
-          _activeServer.id,
-          _target.itemId,
-          current.copyWith(videoZoom: _videoZoom),
-        ),
-      );
-      _hapticFeedback();
-    }
-    _scheduleControlHide();
-  }
-
-  void _onUnifiedScaleStart(ScaleStartDetails details) {
-    final isWindowsMouse = _isWindowsMouseGesture;
-    if (!_canUseTouchGestures || (!_isTouchGestureInput && !isWindowsMouse)) {
-      return;
-    }
-    _singlePointerGesture = null;
-    _singlePointerMovement = Offset.zero;
-    if (!_isAndroid || details.kind != PointerDeviceKind.touch) {
-      _singlePointerStart = details.localFocalPoint;
-    }
-    if (_isAndroid && (_firstVideoTap != null || _seekBurstSeconds != 0)) {
-      _updatePlayerState(_clearVideoTaps);
-    }
-    if (isWindowsMouse) return;
-    if (details.kind != PointerDeviceKind.touch) {
-      _gestureStartedInSystemEdge = _isInSystemGestureEdge(
-        details.localFocalPoint,
-      );
-    }
-    if (_gestureStartedInSystemEdge) return;
-    _onPinchZoomStart(details);
-  }
-
-  void _onUnifiedScaleUpdate(ScaleUpdateDetails details) {
-    final isWindowsMouse = _isWindowsMouseGesture;
-    if (!_canUseTouchGestures || (!_isTouchGestureInput && !isWindowsMouse)) {
-      return;
-    }
-    if (_gestureStartedInSystemEdge) return;
-    if (isWindowsMouse) {
-      if (details.pointerCount > 1 || _longPressSpeedActive) return;
-      var gesture = _singlePointerGesture;
-      var delta = details.focalPointDelta;
-      if (gesture == null) {
-        _singlePointerMovement += delta;
-        final movement = _singlePointerMovement;
-        if (movement.dx.abs() < 12 ||
-            movement.dx.abs() < movement.dy.abs() * 1.4 ||
-            !_preferences.horizontalSeekGestureEnabled) {
-          return;
-        }
-        gesture = _SinglePointerGesture.seek;
-        _onGestureSeekStart();
-        _singlePointerGesture = gesture;
-        delta = movement;
-      }
-      _onGestureSeekUpdate(delta.dx, MediaQuery.sizeOf(context).width);
-      return;
-    }
-    if (details.pointerCount >= 2) {
-      final gesture = _singlePointerGesture;
-      if (gesture == _SinglePointerGesture.seek) {
-        _clearSeekPreview();
-      } else if (gesture == _SinglePointerGesture.vertical) {
-        _onVerticalGestureEnd();
-      }
-      _singlePointerGesture = null;
-      _onPinchZoomUpdate(details);
-      return;
-    }
-    if (_gestureHadMultiplePointers) return;
-
-    var gesture = _singlePointerGesture;
-    var delta = details.focalPointDelta;
-    if (gesture == null) {
-      _singlePointerMovement += delta;
-      final movement = _singlePointerMovement;
-      final horizontal = movement.dx.abs() >= movement.dy.abs();
-      final major = horizontal ? movement.dx.abs() : movement.dy.abs();
-      final minor = horizontal ? movement.dy.abs() : movement.dx.abs();
-      if (movement.distance < 8 ||
-          (major < minor * 1.25 && movement.distance < 32)) {
-        return;
-      }
-      final preferences = _preferences;
-      if (horizontal && preferences.horizontalSeekGestureEnabled) {
-        gesture = _SinglePointerGesture.seek;
-        _onGestureSeekStart();
-      } else if (!horizontal &&
-          !_isWindows &&
-          (preferences.brightnessGestureEnabled ||
-              preferences.volumeGestureEnabled ||
-              widget.preferences.playerUiPreferences.swipeEpisodes)) {
-        gesture = _SinglePointerGesture.vertical;
-        unawaited(
-          _onVerticalGestureStart(
-            DragStartDetails(localPosition: _singlePointerStart),
-            MediaQuery.sizeOf(context).width,
-          ),
-        );
-      } else {
-        return;
-      }
-      _singlePointerGesture = gesture;
-      delta = movement;
-    }
-
-    switch (gesture) {
-      case _SinglePointerGesture.seek:
-        _cancelHorizontalSeek = _isAndroid &&
-            _singlePointerStart.dy - details.localFocalPoint.dy > 55;
-        _onGestureSeekUpdate(
-          delta.dx,
-          MediaQuery.sizeOf(context).width,
-        );
-      case _SinglePointerGesture.vertical:
-        _onVerticalGestureUpdate(
-          delta.dy,
-          MediaQuery.sizeOf(context).height,
-        );
-    }
-  }
-
-  Future<void> _onUnifiedScaleEnd(ScaleEndDetails details) async {
-    final isWindowsMouse = _isWindowsMouseGesture;
-    if (!_isTouchGestureInput && !isWindowsMouse) return;
-    if (isWindowsMouse) {
-      final gesture = _singlePointerGesture;
-      _singlePointerGesture = null;
-      _singlePointerMovement = Offset.zero;
-      if (gesture == _SinglePointerGesture.seek) {
-        if (_gestureCancelled) {
-          _clearSeekPreview();
-        } else {
-          await _onGestureSeekEnd();
-        }
-      }
-      return;
-    }
-    final excluded = _gestureStartedInSystemEdge;
-    if (details.pointerCount == 0) _gestureStartedInSystemEdge = false;
-    if (excluded) return;
-    final gesture = _singlePointerGesture;
-    _singlePointerGesture = null;
-    _singlePointerMovement = Offset.zero;
-    switch (gesture) {
-      case _SinglePointerGesture.seek:
-        if (_gestureCancelled ||
-            _gestureHadMultiplePointers ||
-            details.pointerCount > 0) {
-          _clearSeekPreview();
-        } else {
-          _onPinchZoomEnd(details);
-          await _onGestureSeekEnd();
-          return;
-        }
-      case _SinglePointerGesture.vertical:
-        final changeEpisode = _episodeSwipe && !_gestureCancelled &&
-            !_gestureHadMultiplePointers && details.pointerCount == 0 &&
-            _canUseTouchGestures && !_switchingItem;
-        final distance = _verticalGestureDelta;
-        _onVerticalGestureEnd();
-        if (changeEpisode && distance <= -72 && _hasNext) {
-          unawaited(_playNext());
-        } else if (changeEpisode && distance >= 72 && _hasPrevious) {
-          unawaited(_playPrevious());
-        }
-      case null:
-        break;
-    }
-    _onPinchZoomEnd(details);
-  }
-
-  bool _isInSystemGestureEdge(Offset position) {
-    final media = MediaQuery.of(context);
-    final insets = media.systemGestureInsets;
-    final size = media.size;
-    final left = insets.left.clamp(24.0, 48.0);
-    final right = insets.right.clamp(24.0, 48.0);
-    final top = insets.top.clamp(16.0, 32.0);
-    final bottom = insets.bottom.clamp(24.0, 48.0);
-    return position.dx <= left ||
-        position.dx >= size.width - right ||
-        position.dy <= top ||
-        position.dy >= size.height - bottom;
-  }
 }

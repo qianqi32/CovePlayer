@@ -17,492 +17,6 @@ const _referenceSpeedPresets = <double>[
 ];
 
 extension _PlayerControlLayerOptions on _PlayerControlLayer {
-  Future<void> _showTouchSkipMenu(
-    BuildContext anchorContext,
-  ) => _withControlPanel(() async {
-    final anchor = _playerMenuPosition(anchorContext);
-    if (anchor == null) return;
-    final choice = _isCupertinoAndroidPlayer(anchorContext)
-        ? await _showCupertinoTouchSkipMenu(anchorContext, anchor)
-        : await showCoveCupertinoGlassMenu<String>(
-            context: anchorContext,
-            position: anchor,
-            constraints: BoxConstraints(
-              minWidth: 150,
-              maxWidth: 170,
-              maxHeight: MediaQuery.sizeOf(anchorContext).height * .8,
-            ),
-            builder: (menuContext) => SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CoveCupertinoGlassMenuRow(
-                    onPressed: () => Navigator.of(menuContext).pop('policies'),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '片头/片尾跳过方式',
-                              style: TextStyle(color: Colors.white, fontSize: 12),
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: Colors.white70,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const CoveCupertinoMenuDivider(),
-                  CoveCupertinoGlassMenuRow(
-                    enabled: maximum > 0 && position >= 0 && position < maximum,
-                    onPressed: () => Navigator.of(menuContext).pop('introStart'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            menuContext.l10n.text('标记片头起点'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _introStartDetail(menuContext.l10n),
-                            style: const TextStyle(
-                              color: Colors.white60,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  CoveCupertinoGlassMenuRow(
-                    enabled:
-                        manualIntroEnd != null ||
-                        position > 0 && position < maximum,
-                    onPressed: () => Navigator.of(menuContext).pop('introEnd'),
-                    onLongPress: manualIntroEnd == null
-                        ? null
-                        : () => Navigator.of(menuContext).pop('clearIntro'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            menuContext.l10n.text('标记片头结束'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _introEndDetail(menuContext.l10n),
-                            style: const TextStyle(
-                              color: Colors.white60,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (manualIntroDraftStart != null)
-                    CoveCupertinoGlassMenuRow(
-                      onPressed: () =>
-                          Navigator.of(menuContext).pop('cancelIntroDraft'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Text(
-                          menuContext.l10n.text('取消片头起点'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  CoveCupertinoGlassMenuRow(
-                    enabled:
-                        manualOutroStart != null ||
-                        position > 0 && position < maximum,
-                    onPressed: () => Navigator.of(menuContext).pop('outro'),
-                    onLongPress: manualOutroStart == null
-                        ? null
-                        : () => Navigator.of(menuContext).pop('clearOutro'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '标记片尾',
-                            style: TextStyle(color: Colors.white, fontSize: 12),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            manualOutroStart == null
-                                ? '将当前时间标记为片尾开始'
-                                : '标记于 ${clock(manualOutroStart!)} · 长按清除片尾标记',
-                            style: const TextStyle(
-                              color: Colors.white60,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (onSeasonMarkers != null) ..._seasonActions(menuContext),
-                  if (chapters.isNotEmpty) ...[
-                    const CoveCupertinoMenuDivider(),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '章节',
-                          style: TextStyle(color: Colors.white60, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                    CoveCupertinoGlassMenuRow(
-                      onPressed: () => Navigator.of(menuContext).pop('chapters'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '章节 (${chapters.length})',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-    if (!anchorContext.mounted) return;
-    switch (choice) {
-      case 'policies':
-        await _showTouchSkipPolicies(anchorContext);
-      case 'introStart':
-        await onMarkIntroStart();
-      case 'introEnd':
-        await onMarkIntro();
-      case 'cancelIntroDraft':
-        await onCancelIntroDraft();
-      case 'outro':
-        await onMarkOutro();
-      case 'season':
-        await onSeasonMarkers?.call(false);
-      case 'clearSeason':
-        await onSeasonMarkers?.call(true);
-      case 'clearIntro':
-        await onClearIntro();
-      case 'clearOutro':
-        await onClearOutro();
-      case 'chapters':
-        await onShowChapters();
-    }
-  });
-
-  List<Widget> _seasonActions(BuildContext menuContext) => [
-    for (final action in [
-      if (manualIntroEnd != null || manualOutroStart != null) ('season', '按当前时间应用到本季'),
-      if (hasSeasonMarkers) ('clearSeason', '移除本季跳过规则'),
-    ])
-      CoveCupertinoGlassMenuRow(
-        onPressed: () => Navigator.of(menuContext).pop(action.$1),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Text(action.$2, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        ),
-      ),
-  ];
-
-  Future<String?> _showCupertinoTouchSkipMenu(
-    BuildContext anchorContext,
-    RelativeRect anchor,
-  ) {
-    final text = anchorContext.l10n;
-    final viewport = MediaQuery.sizeOf(anchorContext);
-    final width = _playerTouchMenuWidth(anchorContext);
-    final center = (anchor.left + viewport.width - anchor.right) / 2;
-    final left = (center - width / 2)
-        .clamp(12.0, math.max(12.0, viewport.width - width - 12))
-        .toDouble();
-    final menuPosition = RelativeRect.fromLTRB(
-      left,
-      anchor.top,
-      viewport.width - left - width,
-      anchor.bottom,
-    );
-    String policyLabel(SegmentSkipPolicy policy) => text.text(switch (policy) {
-      SegmentSkipPolicy.off => '关闭',
-      SegmentSkipPolicy.showButton => '显示跳过按钮',
-      SegmentSkipPolicy.automatic => '自动跳过',
-    });
-
-    return _showPlayerTouchMenu<String>(
-      context: anchorContext,
-      position: menuPosition,
-      constraints: BoxConstraints(
-        minWidth: width,
-        maxWidth: width,
-        maxHeight: viewport.height * .76,
-      ),
-      builder: (menuContext) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: Text(
-                text.text('跳过片头/片尾'),
-                style: CoveTextStyle.footnote
-                    .of(menuContext, emphasized: true)
-                    .copyWith(color: Colors.white70),
-              ),
-            ),
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop('policies'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            text.text('片头/片尾跳过方式'),
-                            style: _playerTouchMenuLabel(menuContext),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${text.text('片头')} · ${policyLabel(preferences.introSkipPolicy)}\n'
-                            '${text.text('片尾')} · ${policyLabel(preferences.outroSkipPolicy)}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: CoveTextStyle.footnote
-                                .of(menuContext)
-                                .copyWith(color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.white60,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const CoveCupertinoMenuDivider(inset: 16),
-            _cupertinoSkipMarkerRow(
-              menuContext,
-              label: text.text('标记片头起点'),
-              detail: _introStartDetail(text),
-              enabled: maximum > 0 && position >= 0 && position < maximum,
-              choice: 'introStart',
-              clearChoice: null,
-            ),
-            _cupertinoSkipMarkerRow(
-              menuContext,
-              label: text.text('标记片头结束'),
-              detail: _introEndDetail(text),
-              enabled: manualIntroEnd != null || _positionIsMarkable,
-              choice: 'introEnd',
-              clearChoice: manualIntroEnd == null ? null : 'clearIntro',
-            ),
-            if (manualIntroDraftStart != null)
-              _cupertinoSkipMarkerRow(
-                menuContext,
-                label: text.text('取消片头起点'),
-                detail: text.text('放弃待完成的起点，保留已保存的片头标记'),
-                enabled: true,
-                choice: 'cancelIntroDraft',
-                clearChoice: null,
-              ),
-            _cupertinoSkipMarkerRow(
-              menuContext,
-              label: text.text('标记片尾'),
-              detail: manualOutroStart == null
-                  ? text.text('将当前时间标记为片尾开始')
-                  : '${clock(manualOutroStart!)} · ${text.text('长按清除片尾标记')}',
-              enabled: manualOutroStart != null || _positionIsMarkable,
-              choice: 'outro',
-              clearChoice: manualOutroStart == null ? null : 'clearOutro',
-            ),
-            if (onSeasonMarkers != null) ..._seasonActions(menuContext),
-            if (chapters.isNotEmpty) ...[
-              const CoveCupertinoMenuDivider(inset: 16),
-              CoveCupertinoGlassMenuRow(
-                onPressed: () => Navigator.of(menuContext).pop('chapters'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Text(
-                    '${text.text('章节')} (${chapters.length})',
-                    style: _playerTouchMenuLabel(menuContext),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  bool get _positionIsMarkable => position > 0 && position < maximum;
-
-  String _introStartDetail(CoveLocalizations text) {
-    final draft = manualIntroDraftStart;
-    if (draft != null) {
-      return text.format('起点 {time} · 等待标记结束', {'time': clock(draft)});
-    }
-    return text.text('将当前时间设为片头起点');
-  }
-
-  String _introEndDetail(CoveLocalizations text) {
-    if (manualIntroDraftStart != null) return text.text('将当前时间设为片头结束');
-    final end = manualIntroEnd;
-    if (end == null) return text.text('未设置起点时从 00:00 开始');
-    return text.format('片头 {start}–{end} · 长按清除', {
-      'start': clock(manualIntroStart ?? Duration.zero),
-      'end': clock(end),
-    });
-  }
-
-  Widget _cupertinoSkipMarkerRow(
-    BuildContext context, {
-    required String label,
-    required String detail,
-    required bool enabled,
-    required String choice,
-    required String? clearChoice,
-  }) => CoveCupertinoGlassMenuRow(
-    enabled: enabled,
-    onPressed: () => Navigator.of(context).pop(choice),
-    onLongPress: clearChoice == null
-        ? null
-        : () => Navigator.of(context).pop(clearChoice),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: _playerTouchMenuLabel(context),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            detail,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: CoveTextStyle.footnote
-                .of(context)
-                .copyWith(color: Colors.white70),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _showTouchSkipPolicies(BuildContext context) =>
-      _withControlPanel(
-        () => _showPlayerPanel<void>(
-          context,
-          builder: (panelContext) => AnimatedBuilder(
-            animation: preferences,
-            builder: (panelContext, _) => _PlayerOverlayPanel(
-              title: panelContext.l10n.text('片头/片尾跳过方式'),
-              children: [
-                for (final intro in [true, false]) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        panelContext.l10n.text(intro ? '片头' : '片尾'),
-                        style: const TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                  ),
-                  for (final policy in SegmentSkipPolicy.values)
-                    _PlayerOverlayPanelAction(
-                      label: panelContext.l10n.text(switch (policy) {
-                        SegmentSkipPolicy.off => '关闭',
-                        SegmentSkipPolicy.showButton => '显示跳过按钮',
-                        SegmentSkipPolicy.automatic => '自动跳过',
-                      }),
-                      selected:
-                          (intro
-                              ? preferences.introSkipPolicy
-                              : preferences.outroSkipPolicy) ==
-                          policy,
-                      onTap: () => unawaited(() async {
-                        try {
-                          if (intro) {
-                            await preferences.setIntroSkipPolicy(policy);
-                          } else {
-                            await preferences.setOutroSkipPolicy(policy);
-                          }
-                        } on Object {
-                          if (panelContext.mounted) {
-                            showCoveFeedback(
-                              panelContext,
-                              panelContext.l10n.text('跳过方式保存失败'),
-                              severity: CoveFeedbackSeverity.error,
-                            );
-                          }
-                        }
-                      }()),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-
   Future<void> _showTouchPlaybackMenu(
     BuildContext anchorContext, {
     bool includeMediaActions = false,
@@ -526,16 +40,25 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           children: [
             if (includeMediaActions)
               for (final action in [
-                if (!isLocalPlayback && mediaSources.length > 1)
+                if (!isLocalPlayback &&
+                    (preferences.playerUiPreferences.showQualityVersionButton &&
+                        mediaSources.length > 1))
                   ('versions', CupertinoIcons.square_stack_3d_up, '播放版本'),
-                if (!isLocalPlayback && supportsOtherSources)
+                if (!isLocalPlayback &&
+                    (preferences
+                            .playerUiPreferences
+                            .showCrossServerSourceButton &&
+                        supportsOtherSources))
                   ('sources', CupertinoIcons.globe, '其他服务器版本'),
                 ('skip', CupertinoIcons.forward_end, '跳过片头/片尾'),
               ])
                 CoveCupertinoGlassMenuRow(
                   onPressed: () => Navigator.of(menuContext).pop(action.$1),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         Icon(action.$2, color: Colors.white, size: 20),
@@ -961,7 +484,9 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
       includeSpeed: false,
       includeResizeMode: false,
       includeControlsLock: false,
-      includeFrameExport: supportsFrameExport,
+      includeFrameExport:
+          (preferences.playerUiPreferences.showScreenshotButton &&
+          supportsFrameExport),
       includeOrientationLock: true,
       supportsCast: supportsCast,
       onCast: onCast,
@@ -999,8 +524,13 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                   child: Row(
                     children: [
                       if (action.icon != null) ...[
-                        if (appleTouch && action.icon == Icons.photo_camera_outlined)
-                          const CovePlayerIcon(CovePlayerGlyph.camera, color: Colors.white, size: 20)
+                        if (appleTouch &&
+                            action.icon == Icons.photo_camera_outlined)
+                          const CovePlayerIcon(
+                            CovePlayerGlyph.camera,
+                            color: Colors.white,
+                            size: 20,
+                          )
                         else
                           Icon(
                             action.icon,
@@ -1031,525 +561,6 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
     );
     if (context.mounted) selected?.onPressed?.call();
   }
-
-  Future<void> _showTouchSpeedMenu(BuildContext anchorContext) =>
-      CoveCupertinoLayout.usesAndroidPhoneLayout(anchorContext) &&
-          _isCupertinoAndroidPlayer(anchorContext)
-      ? _showSpeedPicker(anchorContext, presets: _referenceSpeedPresets)
-      : _withControlPanel(() async {
-        final position = _playerMenuPosition(anchorContext);
-        if (position == null) return;
-        final appleTouch = _isCupertinoAndroidPlayer(anchorContext);
-        final selected = await _showPlayerTouchMenu<String>(
-          context: anchorContext,
-          position: position,
-          constraints: BoxConstraints(
-            minWidth: 156,
-            maxWidth: 200,
-            maxHeight: MediaQuery.sizeOf(anchorContext).height * .68,
-          ),
-          builder: (menuContext) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final value in _referenceSpeedPresets)
-                  CoveCupertinoGlassMenuRow(
-                    onPressed: () =>
-                        Navigator.of(menuContext).pop(value.toString()),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _speedLabel(value),
-                              style: appleTouch
-                                  ? _playerTouchMenuLabel(menuContext)
-                                  : TextStyle(
-                                      color: value == speed
-                                          ? const Color(0xFF53A4FF)
-                                          : Colors.white,
-                                    ),
-                            ),
-                          ),
-                          if (value == speed)
-                            const Icon(
-                              Icons.check_rounded,
-                              color: Color(0xFF53A4FF),
-                              size: 20,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const CoveCupertinoMenuDivider(),
-                CoveCupertinoGlassMenuRow(
-                  onPressed: () => Navigator.of(menuContext).pop('precise'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        anchorContext.l10n.text('精确输入'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        if (selected == null || !anchorContext.mounted) return;
-        if (selected == 'precise') {
-          await _showPlayerPanel<void>(
-            anchorContext,
-            builder: (context) =>
-                _PreciseSpeedEditor(initialSpeed: speed, onSaved: onSetSpeed),
-          );
-        } else {
-          onSetSpeed(double.parse(selected));
-        }
-      });
-
-  Future<void> _showSpeedPicker(
-    BuildContext context, {
-    List<double> presets = playerSpeedPresets,
-  }) => _withControlPanel(
-    () => _showPlayerPanel<void>(
-      context,
-      builder: (sheetContext) => _PlayerOverlayPanel(
-        title: sheetContext.l10n.text('播放速度'),
-        children: [
-          for (final value in presets)
-            _PlayerOverlayPanelAction(
-              label: _speedLabel(value),
-              selected: value == speed,
-              onTap: () {
-                onSetSpeed(value);
-                _popPlayerPanel(sheetContext);
-              },
-            ),
-          _PlayerOverlayPanelAction(
-            icon: Icons.tune_rounded,
-            label: sheetContext.l10n.text('精确输入'),
-            detail: _speedLabel(speed),
-            onTap: () {
-              final nested =
-                  _PlayerPanelNavigatorScope.maybeOf(sheetContext) != null;
-              if (!nested) _popPlayerPanel(sheetContext);
-              unawaited(
-                _withControlPanel(
-                  () => _showPlayerPanel<void>(
-                    nested ? sheetContext : context,
-                    builder: (context) => _PreciseSpeedEditor(
-                      initialSpeed: speed,
-                      onSaved: onSetSpeed,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _showResizeModePicker(BuildContext context) {
-    final text = context.l10n;
-    return _withControlPanel(
-      () => _showPlayerPanel<void>(
-        context,
-        builder: (context) => _PlayerOverlayPanel(
-          title: text.text('画面比例'),
-          children: [
-            for (final mode in const ['fit', 'fill', 'stretch', 'original'])
-              _PlayerOverlayPanelAction(
-                label: switch (mode) {
-                  'fill' => text.text('填充'),
-                  'original' => text.text('原始比例'),
-                  'stretch' => text.text('拉伸'),
-                  _ => text.text('适应'),
-                },
-                selected: mode == resizeMode,
-                onTap: () {
-                  unawaited(onSetResizeMode(mode).then((_) {}));
-                  _popPlayerPanel(context);
-                },
-              ),
-            if (supportsDynamicBlackBarCrop &&
-                onToggleDynamicBlackBarCrop != null)
-              _PlayerOverlayPanelAction(
-                label: text.text('动态去黑边（兼容硬解）'),
-                detail: text.text(
-                  dynamicBlackBarCropEnabled
-                      ? '已启用，自动裁切上下或左右黑边'
-                      : '自动检测并裁切黑边',
-                ),
-                selected: dynamicBlackBarCropEnabled,
-                onTap: () {
-                  unawaited(onToggleDynamicBlackBarCrop!());
-                  _popPlayerPanel(context);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showTouchAspectOverlay(BuildContext context) async {
-    if (MediaQuery.orientationOf(context) != Orientation.landscape) {
-      return _showResizeModePicker(context);
-    }
-    double zoomForSlider(double progress) =>
-        progress <= 1 / 3 ? .5 + progress * 1.5 : 1 + (progress - 1 / 3) * 3;
-
-    var selectedMode = resizeMode;
-    var selectedZoom = videoZoom;
-    final accent = _isCupertinoAndroidPlayer(context)
-        ? _playerDarkColorScheme(context).primary
-        : const Color(0xFF2995F5);
-    await _withControlPanel(
-      () => showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        barrierLabel: context.l10n.text('关闭'),
-        barrierColor: Colors.transparent,
-        transitionDuration: const Duration(milliseconds: 160),
-        pageBuilder: (overlayContext, _, _) => Stack(
-          children: [
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Colors.transparent, Color(0xB9000000)],
-                      stops: [.35, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 20),
-                child: SizedBox(
-                  width: (MediaQuery.sizeOf(overlayContext).width * .36).clamp(
-                    220.0,
-                    480.0,
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: StatefulBuilder(
-                      builder: (overlayContext, update) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              for (final mode in const [
-                                'fit',
-                                'fill',
-                                'stretch',
-                              ])
-                                TextButton(
-                                  onPressed: () async {
-                                    final applied = await onSetResizeMode(mode);
-                                    if (!overlayContext.mounted || !applied) {
-                                      return;
-                                    }
-                                    update(() {
-                                      selectedMode = mode;
-                                      selectedZoom = 1;
-                                    });
-                                  },
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: selectedMode == mode
-                                        ? accent
-                                        : Colors.white,
-                                  ),
-                                  child: Text(switch (mode) {
-                                    'fill' => overlayContext.l10n.text('填充'),
-                                    'stretch' => overlayContext.l10n.text('拉伸'),
-                                    _ => overlayContext.l10n.text('适应'),
-                                  }),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Text(
-                                overlayContext.l10n.text('画面比例'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '${selectedZoom.toStringAsFixed(2)}x',
-                                style: TextStyle(color: accent),
-                              ),
-                              TextButton(
-                                onPressed: () async {
-                                  final applied = await onSetResizeMode('fit');
-                                  if (!overlayContext.mounted || !applied) {
-                                    return;
-                                  }
-                                  update(() {
-                                    selectedMode = 'fit';
-                                    selectedZoom = 1;
-                                  });
-                                },
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                ),
-                                child: Text(overlayContext.l10n.text('重置为默认')),
-                              ),
-                            ],
-                          ),
-                          SliderTheme(
-                            data: SliderTheme.of(overlayContext).copyWith(
-                              trackHeight: 12,
-                              activeTrackColor: accent,
-                              inactiveTrackColor: Colors.white38,
-                              thumbColor: accent,
-                              thumbShape: const _PlayerAspectSliderThumb(),
-                              overlayShape: SliderComponentShape.noOverlay,
-                            ),
-                            child: Slider(
-                              value: selectedZoom <= 1
-                                  ? (selectedZoom - .5) / 1.5
-                                  : 1 / 3 + (selectedZoom - 1) / 3,
-                              min: 0,
-                              max: 1,
-                              onChanged: (value) {
-                                final zoom =
-                                    (zoomForSlider(value) * 100).round() / 100;
-                                onPreviewVideoZoom(zoom);
-                                update(() => selectedZoom = zoom);
-                              },
-                              onChangeEnd: (value) => onSetVideoZoom(
-                                (zoomForSlider(value) * 100).round() / 100,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showMediaSourcePicker(BuildContext context) =>
-      _withControlPanel(
-        () => _showPlayerPanel<void>(
-          context,
-          builder: (sheetContext) => _PlayerOverlayPanel(
-            title: context.l10n.text('媒体源'),
-            subtitle: context.l10n.text('只显示本次协商返回的版本'),
-            children: [
-              for (final source in mediaSources)
-                KeyedSubtree(
-                  key: ValueKey('player-media-source-${source.id}'),
-                  child: _PlayerOverlayPanelAction(
-                    icon: source.id == selectedMediaSourceId
-                        ? Icons.check_circle_outline
-                        : Icons.video_library_outlined,
-                    label: source.versionMenuLabel.title,
-                    detail: source.versionMenuLabel.detail,
-                    selected: source.id == selectedMediaSourceId,
-                    onTap: () {
-                      _popPlayerPanel(sheetContext);
-                      onSelectMediaSource(source);
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-
-  Future<void> _showTouchMediaSources(BuildContext anchor) =>
-      _withControlPanel(() async {
-        final sources = currentMediaSources();
-        final selected = await showPlaybackVersionMenu(
-          anchor,
-          sources,
-          currentSelectedMediaSourceId(),
-          onMedia: true,
-        );
-        if (anchor.mounted && selected != null &&
-            currentMediaSources().contains(selected) &&
-            selected.id != currentSelectedMediaSourceId()) {
-          onSelectMediaSource(selected);
-        }
-      });
-
-  Future<void> _showBitratePicker(BuildContext context) => _withControlPanel(
-    () => _showPlayerPanel<void>(
-      context,
-      builder: (sheetContext) {
-        final choices = <({int? value, String label})>[
-          (value: null, label: context.l10n.text('自动')),
-          (value: 2, label: '2 Mbps'),
-          (value: 5, label: '5 Mbps'),
-          (value: 10, label: '10 Mbps'),
-          (value: 20, label: '20 Mbps'),
-          (value: 40, label: '40 Mbps'),
-          (value: 80, label: '80 Mbps'),
-          (value: 120, label: '120 Mbps'),
-        ];
-        return _PlayerOverlayPanel(
-          title: context.l10n.text('码率上限'),
-          subtitle: context.l10n.text('可在播放设置中启用画质记忆'),
-          children: [
-            for (final choice in choices)
-              KeyedSubtree(
-                key: ValueKey(
-                  'player-bitrate-choice-${choice.value ?? 'auto'}',
-                ),
-                child: _PlayerOverlayPanelAction(
-                  icon: Icons.speed_outlined,
-                  label: choice.label,
-                  selected: choice.value == sessionMaxStreamingBitrateMbps,
-                  onTap: () {
-                    _popPlayerPanel(sheetContext);
-                    onSelectBitrate(choice.value);
-                  },
-                ),
-              ),
-          ],
-        );
-      },
-    ),
-  );
-
-  Future<void> _showSubtitleModePicker(
-    BuildContext context,
-  ) => _withControlPanel(
-    () => _showPlayerPanel<void>(
-      context,
-      builder: (sheetContext) => _PlayerOverlayPanel(
-        title: context.l10n.text('字幕烧录'),
-        subtitle: context.l10n.text('切换会重新协商媒体流'),
-        children: [
-          for (final mode in PlaybackSubtitleMode.values)
-            _PlayerOverlayPanelAction(
-              icon: switch (mode) {
-                PlaybackSubtitleMode.automatic => Icons.auto_awesome_outlined,
-                PlaybackSubtitleMode.external => Icons.subtitles_outlined,
-                PlaybackSubtitleMode.burn =>
-                  Icons.local_fire_department_outlined,
-              },
-              label: switch (mode) {
-                PlaybackSubtitleMode.automatic => context.l10n.text('自动'),
-                PlaybackSubtitleMode.external => context.l10n.text('外挂字幕'),
-                PlaybackSubtitleMode.burn => context.l10n.text('烧录到视频'),
-              },
-              detail: switch (mode) {
-                PlaybackSubtitleMode.automatic => context.l10n.text(
-                  '由服务器和内核协商',
-                ),
-                PlaybackSubtitleMode.external => context.l10n.text(
-                  '字幕作为独立轨道传递',
-                ),
-                PlaybackSubtitleMode.burn => context.l10n.text('需要服务器提供转码目标'),
-              },
-              selected: mode == subtitleMode,
-              onTap: () {
-                _popPlayerPanel(sheetContext);
-                onSelectSubtitleMode(mode);
-              },
-            ),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _showRuntimeAnime4kPicker(BuildContext context) =>
-      _withControlPanel(
-        () => _showPlayerPanel<void>(
-          context,
-          builder: (panelContext) {
-            final localizations = panelContext.l10n;
-            final modeName = anime4kPlan?.effectiveMode.name ?? '未知';
-            return _PlayerOverlayPanel(
-              title: localizations.text('画质增强'),
-              subtitle: localizations.format(
-                '当前有效：{mode}；仅修改当前 MPV 会话，不切换视频渲染后端',
-                {'mode': modeName},
-              ),
-              children: [
-                for (final mode in {
-                  Anime4kMode.off,
-                  Anime4kMode.adaptiveSharpen,
-                  Anime4kMode.fsr1,
-                  Anime4kMode.balanced,
-                  ...Anime4kMode.values,
-                })
-                  _PlayerOverlayPanelAction(
-                    label: _anime4kModeLabel(panelContext, mode),
-                    selected: anime4kPlan?.effectiveMode == mode,
-                    detail: anime4kPlan?.fallbackReason?.name,
-                    onTap: onApplyAnime4kPlan == null
-                        ? null
-                        : () async {
-                            try {
-                              await onApplyAnime4kPlan!(
-                                Anime4kPolicy.resolve(mode),
-                              );
-                              if (panelContext.mounted) {
-                                _popPlayerPanel(panelContext);
-                              }
-                            } on Object {
-                              if (context.mounted) {
-                                onRuntimeAnime4kFailure?.call();
-                              }
-                            }
-                          },
-                  ),
-              ],
-            );
-          },
-        ),
-      );
-
-  String _anime4kModeLabel(BuildContext context, Anime4kMode mode) =>
-      switch (mode) {
-        Anime4kMode.off => context.l10n.text('关闭'),
-        Anime4kMode.adaptiveSharpen => context.l10n.text('轻度锐化'),
-        Anime4kMode.fsr1 => '通用超分（FSR1）',
-        Anime4kMode.artCnn => 'ArtCNN · 真人影视超分',
-        Anime4kMode.nvScaler => 'NVScaler · 轻量缩放锐化',
-        Anime4kMode.fast => context.l10n.text('快速（高光钳制）'),
-        Anime4kMode.balanced => context.l10n.text('动漫增强（Anime4K 均衡）'),
-        Anime4kMode.highQuality => context.l10n.text('高质量'),
-        Anime4kMode.modeA => context.l10n.text('Anime4K 模式 A（标准）'),
-        Anime4kMode.modeAHq => context.l10n.text('Anime4K 模式 A+A（高画质）'),
-        Anime4kMode.modeB => context.l10n.text('Anime4K 模式 B（柔化）'),
-        Anime4kMode.modeBHq => context.l10n.text('Anime4K 模式 B+B（高画质柔化）'),
-        Anime4kMode.modeCHq => context.l10n.text('Anime4K 模式 C+A（原盘超分）'),
-      };
 
   List<CoveMenuAction> _moreActions(
     BuildContext context, {
@@ -1628,7 +639,9 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
             onSelect: onSelectAudio,
           ),
         ),
-      if (!isLocalPlayback && mediaSources.length > 1)
+      if (!isLocalPlayback &&
+          (preferences.playerUiPreferences.showQualityVersionButton &&
+              mediaSources.length > 1))
         CoveMenuAction(
           label: selectedSource == null
               ? text.text('播放版本')
@@ -1640,7 +653,8 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                 : _showTouchMediaSources(context),
           ),
         ),
-      if (supportsOtherSources)
+      if ((preferences.playerUiPreferences.showCrossServerSourceButton &&
+          supportsOtherSources))
         CoveMenuAction(
           label: text.text('其他服务器版本'),
           icon: Icons.video_library_outlined,
@@ -1718,7 +732,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
         },
         onPressed: () => unawaited(_showCompletionPicker(context)),
       ),
-      if (includeControlsLock)
+      if (includeControlsLock && preferences.playerUiPreferences.showLockButton)
         CoveMenuAction(
           label: text.text('锁定触控'),
           icon: controlsLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
@@ -1733,7 +747,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           separatorBefore: true,
           onPressed: () => unawaited(onCast()),
         ),
-      if (supportsPip)
+      if ((preferences.playerUiPreferences.showPipButton && supportsPip))
         CoveMenuAction(
           label: text.text('画中画'),
           icon: Icons.picture_in_picture_alt_outlined,
@@ -1756,7 +770,8 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           selected: dimSecondaryDisplays,
           onPressed: () => unawaited(onToggleDimSecondaryDisplays!()),
         ),
-      if (supportsOrientationLock)
+      if ((preferences.playerUiPreferences.showRotationButton &&
+          supportsOrientationLock))
         CoveMenuAction(
           label: text.text(isLandscape ? '切换竖屏' : '切换横屏'),
           icon: isLandscape
@@ -1768,7 +783,9 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                 : PlayerScreenOrientation.landscape,
           ),
         ),
-      if (includeOrientationLock && supportsOrientationLock)
+      if (includeOrientationLock &&
+          (preferences.playerUiPreferences.showRotationButton &&
+              supportsOrientationLock))
         CoveMenuAction(
           label: text.text('锁定横屏'),
           icon: orientationLocked
@@ -1795,7 +812,9 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
         selected: playbackStatisticsVisible,
         onPressed: onTogglePlaybackStatistics,
       ),
-      if (includeFrameExport && supportsFrameExport)
+      if (includeFrameExport &&
+          (preferences.playerUiPreferences.showScreenshotButton &&
+              supportsFrameExport))
         CoveMenuAction(
           label: text.text('导出当前帧'),
           icon: Icons.photo_camera_outlined,
@@ -1808,8 +827,11 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           onPressed: () => unawaited(onContinueInExternalMpv()),
         ),
       if (onWatchTogether case final open?)
-        CoveMenuAction(label: '一起看', icon: Icons.groups_outlined,
-          onPressed: () => unawaited(open())),
+        CoveMenuAction(
+          label: '一起看',
+          icon: Icons.groups_outlined,
+          onPressed: () => unawaited(open()),
+        ),
       CoveMenuAction(
         label: text.text('睡眠定时'),
         icon: Icons.timer_outlined,

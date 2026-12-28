@@ -169,6 +169,7 @@ class ServerIconCatalog {
         prefetchIcon ?? ((url) => ServerIconCache.prefetch(url, _client));
   }
 
+  static final revision = ValueNotifier(0);
   static const _packsKey = 'server_icon_packs_v1';
   static const _prefetchIconLimit = 12;
   static const recommendedPacks = [
@@ -220,9 +221,10 @@ class ServerIconCatalog {
   Future<void> _update(
     List<ServerIconPack> Function(List<ServerIconPack>) change,
   ) {
-    final write = _writes.then(
-      (_) async => _writePacks(change(await _packs())),
-    );
+    final write = _writes.then((_) async {
+      await _writePacks(change(await _packs()));
+      revision.value++;
+    });
     _writes = write.catchError((Object _) {});
     return write;
   }
@@ -254,7 +256,9 @@ class ServerIconCatalog {
         if (!items.any((item) => item.sourceUrl == source)) pack,
       ],
     );
-    if (!recommendedPacks.any((item) => item.url == source)) unawaited(_prefetchPacks([pack]));
+    if (!recommendedPacks.any((item) => item.url == source)) {
+      unawaited(_prefetchPacks([pack]));
+    }
     return pack;
   }
 

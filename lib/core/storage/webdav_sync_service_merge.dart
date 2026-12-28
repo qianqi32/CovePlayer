@@ -11,6 +11,10 @@ extension _WebDavMerge on WebDavSyncService {
     final result = <String, dynamic>{};
     final conflicts = <String>{};
     for (final key in keys) {
+      if (!remote.containsKey(key)) {
+        result[key] = local[key];
+        continue;
+      }
       final baseValue = base[key];
       final localValue = local[key];
       final remoteValue = remote[key];

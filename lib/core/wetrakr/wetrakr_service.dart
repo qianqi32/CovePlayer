@@ -32,6 +32,8 @@ class WeTrakrService extends ChangeNotifier {
       _customId.isEmpty ? config.wetrakrClientId.trim() : _customId;
   Map<String, dynamic>? _account;
   bool get connected => _account != null && _account!['client_id'] == clientId;
+  bool _preferredSync = true;
+  bool get preferredSync => connected ? syncEnabled : _preferredSync;
   bool get syncEnabled => connected && _account!['enabled'] == true;
   bool get playbackSyncEnabled =>
       !_disposed && isPrivate?.call() != true && syncEnabled;
@@ -56,6 +58,8 @@ class WeTrakrService extends ChangeNotifier {
     throw e;
   });
   Future<void> _load() async {
+    _preferredSync =
+        await coveSecureStorage.read(key: 'wetrakr_sync_enabled') != 'false';
     _customId = await coveSecureStorage.read(key: _custom) ?? '';
     final raw = await coveSecureStorage.read(key: _key);
     if (raw != null) {
@@ -119,7 +123,7 @@ class WeTrakrService extends ChangeNotifier {
       'client_id': clientId,
       'access_token': access,
       'refresh_token': next,
-      'enabled': refresh ? _account!['enabled'] : true,
+      'enabled': refresh ? _account!['enabled'] : _preferredSync,
     });
   }
 
@@ -218,7 +222,15 @@ class WeTrakrService extends ChangeNotifier {
     }
   });
   Future<void> setSync(bool enabled) => _serial(() async {
-    if (!connected) return;
+    await coveSecureStorage.write(
+      key: 'wetrakr_sync_enabled',
+      value: enabled.toString(),
+    );
+    _preferredSync = enabled;
+    if (!connected) {
+      _changed();
+      return;
+    }
     _revision++;
     await _save({..._account!, 'enabled': enabled});
     if (!enabled) {

@@ -142,7 +142,7 @@ extension _WebDavDocuments on WebDavSyncService {
     final keys = AppPreferences.syncPreferenceKeys.toList()..sort();
     final operations = <Map<String, dynamic>>[];
     for (final key in keys) {
-      if (!_jsonEquals(base[key], result[key])) {
+      if (!base.containsKey(key) || !_jsonEquals(base[key], result[key])) {
         operations.add(<String, dynamic>{'key': key, 'value': result[key]});
       }
     }

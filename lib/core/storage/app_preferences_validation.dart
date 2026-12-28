@@ -239,7 +239,6 @@ extension AppPreferencesValidation on AppPreferences {
   ThemeMode? _themeModeFor(String? name) =>
       AppPreferences._enumFor(name, ThemeMode.values);
 
-
   AppPaletteStyle? _paletteStyleFor(String? name) =>
       AppPreferences._enumFor(name, AppPaletteStyle.values);
 
@@ -341,5 +340,5 @@ extension AppPreferencesValidation on AppPreferences {
 
   PlaybackVersionPreference _playbackVersionPreferenceFor(String? name) =>
       AppPreferences._enumFor(name, PlaybackVersionPreference.values) ??
-      PlaybackVersionPreference.automatic;
+      PlaybackVersionPreference.serverOrder;
 }

@@ -17,6 +17,7 @@ import '../domain/server.dart';
 import '../trakt/trakt_service.dart';
 import 'app_preferences.dart';
 import 'cove_secure_storage.dart';
+part 'webdav_backup_codec.dart';
 
 class WebDavConfiguration {
   static const defaultRemoteDirectoryName = 'CovePlayer';
@@ -346,6 +347,7 @@ class WebDavBackupService {
     required List<Server> servers,
     required bool includeLoginSessions,
     Set<WebDavBackupSection>? sections,
+    bool forEncryption = false,
     Map<String, Object?>? serverPlaybackHistory,
     Map<String, Object?>? traktAccount,
   }) {
@@ -380,7 +382,8 @@ class WebDavBackupService {
       'serverPlaybackHistory': serverPlaybackHistory,
       if (sections?.contains(WebDavBackupSection.networkProxy) == true)
         'networkProxyRoutes': preferences.exportProxyRoutesBackupJson(),
-      if (sections?.contains(WebDavBackupSection.aiSubtitleService) == true)
+      if (forEncryption &&
+          sections?.contains(WebDavBackupSection.aiSubtitleService) == true)
         'aiSubtitleService': preferences.exportAiSubtitleBackupJson(),
       'traktAccount': ?traktAccount,
     };
@@ -390,116 +393,6 @@ class WebDavBackupService {
     return jsonEncode(json);
   }
 
-  Future<String> encryptBackup(String backup, String passphrase) async {
-    if (passphrase.isEmpty) {
-      throw const WebDavBackupException('请先配置 WebDAV 密码，无法加密备份');
-    }
-    final random = Random.secure();
-    final salt = List<int>.generate(16, (_) => random.nextInt(256));
-    final nonce = List<int>.generate(12, (_) => random.nextInt(256));
-    final key = await Pbkdf2.hmacSha256(
-      iterations: _kdfIterations,
-      bits: 256,
-    ).deriveKeyFromPassword(password: passphrase, nonce: salt);
-    final box = await AesGcm.with256bits().encrypt(
-      utf8.encode(backup),
-      secretKey: key,
-      nonce: nonce,
-      aad: _backupAad,
-    );
-    return jsonEncode({
-      'format': encryptedBackupFormat,
-      'version': _encryptedBackupVersion,
-      'kdf': _kdfName,
-      'iterations': _kdfIterations,
-      'salt': base64Encode(salt),
-      'cipher': _cipherName,
-      'nonce': base64Encode(box.nonce),
-      'ciphertext': base64Encode(box.cipherText),
-      'mac': base64Encode(box.mac.bytes),
-    });
-  }
-
-  bool isEncryptedBackup(Map<String, dynamic> backup) =>
-      backup['format'] == encryptedBackupFormat;
-
-  Future<Map<String, dynamic>> decodeBackup(
-    Map<String, dynamic> backup, {
-    required String passphrase,
-  }) async {
-    if (!isEncryptedBackup(backup)) {
-      throw const WebDavBackupException('仅支持加密的 WebDAV 备份');
-    }
-    if (passphrase.isEmpty) {
-      throw const WebDavBackupException('请输入备份口令');
-    }
-    try {
-      final parts = _encryptedParts(backup);
-      final key = await Pbkdf2.hmacSha256(
-        iterations: _kdfIterations,
-        bits: 256,
-      ).deriveKeyFromPassword(password: passphrase, nonce: parts.salt);
-      final plain = await AesGcm.with256bits().decrypt(
-        SecretBox(parts.ciphertext, nonce: parts.nonce, mac: Mac(parts.mac)),
-        secretKey: key,
-        aad: _backupAad,
-      );
-      return _normalizeBackupDocument(
-        _jsonObject(jsonDecode(utf8.decode(plain))),
-      );
-    } on SecretBoxAuthenticationError {
-      throw const WebDavBackupAuthenticationException('备份密码不匹配或文件已损坏');
-    } on FormatException {
-      throw const WebDavBackupException('加密备份文件格式不受支持');
-    }
-  }
-
-  List<int> get _backupAad => utf8.encode(
-    '$encryptedBackupFormat:$_encryptedBackupVersion:$_kdfName:$_kdfIterations:$_cipherName',
-  );
-
-  ({List<int> salt, List<int> nonce, List<int> ciphertext, List<int> mac})
-  _encryptedParts(Map<String, dynamic> backup) {
-    if (!isEncryptedBackup(backup) ||
-        !_hasOnlyKeys(backup, const {
-          'format',
-          'version',
-          'kdf',
-          'iterations',
-          'salt',
-          'cipher',
-          'nonce',
-          'ciphertext',
-          'mac',
-        }) ||
-        backup['version'] != _encryptedBackupVersion ||
-        backup['kdf'] != _kdfName ||
-        backup['iterations'] != _kdfIterations ||
-        backup['cipher'] != _cipherName) {
-      throw const FormatException();
-    }
-    List<int> field(String key) {
-      final value = backup[key];
-      if (value is! String) throw const FormatException();
-      return base64Decode(value);
-    }
-
-    final salt = field('salt');
-    final nonce = field('nonce');
-    final ciphertext = field('ciphertext');
-    final mac = field('mac');
-    if (salt.length != 16 || nonce.length != 12 || mac.length != 16) {
-      throw const FormatException();
-    }
-    return (salt: salt, nonce: nonce, ciphertext: ciphertext, mac: mac);
-  }
-
-  /// Builds a portable preference-only document without server sessions.
-  ///
-  /// This has a dedicated envelope rather than reusing the WebDAV schema, so
-  /// a local import cannot accidentally be interpreted as a session backup.
-  /// Portable configuration export remains preference-only and unencrypted;
-  /// encrypted WebDAV session backups use a separate format.
   String buildLocalConfigurationExport({required AppPreferences preferences}) {
     return jsonEncode({
       'format': localConfigurationFormat,

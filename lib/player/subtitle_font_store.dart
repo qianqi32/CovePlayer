@@ -112,33 +112,6 @@ class SubtitleFontStore {
   }
 }
 
-abstract final class AppFontRuntime {
-  static String get family => _family;
-  static String _family = 'Cove Custom App';
-  static int _nextFamily = 0;
-  static int _loadGeneration = 0;
-  static String? _loadedPath;
-
-  static Future<void> load(String path) async {
-    final generation = ++_loadGeneration;
-    if (path.isEmpty || _loadedPath == path) return;
-    final bytes = await File(path).readAsBytes();
-    final nextFamily = 'Cove Custom App ${++_nextFamily}';
-    final loader = FontLoader(nextFamily)
-      ..addFont(Future.value(ByteData.sublistView(bytes)));
-    await loader.load();
-    if (generation != _loadGeneration) return;
-    _loadedPath = path;
-    _family = nextFamily;
-  }
-
-  static void restore(String path, String family) {
-    _loadGeneration++;
-    _loadedPath = path.isEmpty ? null : path;
-    _family = family;
-  }
-}
-
 abstract final class SubtitleFontRuntime {
   static String get family => _family;
   static String _family = 'Cove Custom Subtitle';

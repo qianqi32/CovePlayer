@@ -60,6 +60,33 @@ class ScrapedLibraryStore {
     [id],
     ScrapedFolderRule.fromJson,
   );
+  Future<void> restoreDefinition(
+    ScrapedLibraryConfig config,
+    List<ScrapedFolderRule> rules,
+  ) async {
+    await db.transaction(() async {
+      final current = await library(config.id);
+      if (current != null && current.sourceKind != config.sourceKind) {
+        throw const FormatException('媒体库来源冲突');
+      }
+      await db.customStatement(
+        'INSERT INTO scraped_libraries VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',
+        [config.id, jsonEncode(config)],
+      );
+      await db.customStatement(
+        'DELETE FROM scraped_folder_rules WHERE library_id=?',
+        [config.id],
+      );
+      for (final rule in rules) {
+        await db.customStatement(
+          'INSERT INTO scraped_folder_rules VALUES (?,?,?)',
+          [config.id, rule.folderPath, jsonEncode(rule)],
+        );
+      }
+    });
+    revision.value++;
+  }
+
   Future<void> save(ScrapedLibraryConfig config) async {
     await db.customStatement(
       'INSERT INTO scraped_libraries VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',

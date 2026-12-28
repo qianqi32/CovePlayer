@@ -15,7 +15,7 @@ import '../../app/cove_settings.dart';
 import '../../core/storage/app_preferences.dart';
 import 'appearance_settings_page.dart';
 import '../../ui/apple_material.dart';
-import '../../player/subtitle_font_store.dart';
+import '../../core/storage/app_font_store.dart';
 import '../../player/platform_channel_contract.dart';
 
 List<Widget> androidPlaybackPlatformSettings(
@@ -217,14 +217,13 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
     try {
       final source = await openFile(
         acceptedTypeGroups: [
-          const XTypeGroup(label: '字体', extensions: ['ttf', 'otf']),
+          const XTypeGroup(label: '字体', extensions: ['ttf', 'otf', 'ttc']),
         ],
       );
       if (source == null) return;
-      final imported = await const SubtitleFontStore().import(source);
-      await AppFontRuntime.load(imported.path);
+      final path = await AppFontStore.import(source);
       activated = true;
-      await preferences.setCupertinoFont(imported.path, imported.fileName);
+      await preferences.setCupertinoFont(path, source.name);
     } on Object catch (error) {
       if (activated) AppFontRuntime.restore(previousPath, previousFamily);
       if (context.mounted) {
@@ -253,8 +252,8 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
           value: 'current',
           label: preferences.cupertinoFontName,
         ),
-        CoveChoiceOption(value: 'system', label: context.l10n.text('系统默认')),
-        CoveChoiceOption(value: 'import', label: context.l10n.text('导入其他字体')),
+        CoveChoiceOption(value: 'system', label: context.l10n.text('恢复默认')),
+        CoveChoiceOption(value: 'import', label: context.l10n.text('选择字体文件')),
       ],
     );
     if (!context.mounted) return;
@@ -386,16 +385,36 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
                   : preferences.cupertinoFontName,
               onTap: () => _selectFont(context),
             ),
-            _choice(
-              context,
+            CoveSettingsTile(
+              icon: CupertinoIcons.photo,
               title: '背景',
-              value: preferences.cupertinoBackgroundStyle,
-              options: const {
-                CupertinoBackgroundStyle.defaultColor: '默认颜色',
-                CupertinoBackgroundStyle.artwork: '背景图',
-                CupertinoBackgroundStyle.dynamicColor: '动态颜色',
+              value: const [
+                '默认颜色',
+                '背景图',
+                '动态颜色',
+              ][preferences.appBackgroundMode.index],
+              onTap: () async {
+                final mode = await showCoveChoiceDialog<AppBackgroundMode>(
+                  context,
+                  title: '背景',
+                  value: preferences.appBackgroundMode,
+                  choices: [
+                    CoveChoiceOption(
+                      value: AppBackgroundMode.defaultColor,
+                      label: '默认颜色 · 纯净中性底色',
+                    ),
+                    CoveChoiceOption(
+                      value: AppBackgroundMode.backdropImage,
+                      label: '背景图 · 柔化影片背景',
+                    ),
+                    CoveChoiceOption(
+                      value: AppBackgroundMode.dynamicColor,
+                      label: '动态颜色 · 顶部随海报取色',
+                    ),
+                  ],
+                );
+                if (mode != null) await preferences.setAppBackgroundMode(mode);
               },
-              onSelected: preferences.setCupertinoBackgroundStyle,
             ),
           ],
         ),

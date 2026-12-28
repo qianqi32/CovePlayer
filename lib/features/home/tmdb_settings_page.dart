@@ -29,12 +29,16 @@ Future<void> editTmdbAddress(
         width: 480,
         child: CoveTextField(
           controller: input,
-          label: 'HTTPS 地址',
+          label: image ? '海报与背景图前缀（HTTPS）' : '影片搜索与元数据接口（HTTPS）',
           autocorrect: false,
           enableSuggestions: false,
         ),
       ),
       actions: [
+        CoveDialogAction(
+          label: '重置为默认',
+          onPressed: () => Navigator.pop(dialogContext, ''),
+        ),
         CoveDialogAction(
           label: '取消',
           onPressed: () => Navigator.pop(dialogContext),

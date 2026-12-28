@@ -3,13 +3,18 @@ part of 'app_preferences.dart';
 extension AppPreferencesCupertinoGeneral on AppPreferences {
   bool get cupertinoLandscapeMenuBottom => _cupertinoLandscapeMenuBottom;
   CupertinoGlassStyle get cupertinoGlassStyle => _cupertinoGlassStyle;
-  CupertinoGlassIntensity get cupertinoGlassIntensity => _cupertinoGlassIntensity;
+  CupertinoGlassIntensity get cupertinoGlassIntensity =>
+      _cupertinoGlassIntensity;
   bool get hasCupertinoGlassStylePreference =>
       _hasCupertinoGlassStylePreference;
   CupertinoDetailTransition get cupertinoDetailTransition =>
       _cupertinoDetailTransition;
   CupertinoBottomBarBehavior get cupertinoBottomBarBehavior =>
       _cupertinoBottomBarBehavior;
+  AppBackgroundMode get appBackgroundMode =>
+      AppBackgroundMode.values[_cupertinoBackgroundStyle.index];
+  Future<void> setAppBackgroundMode(AppBackgroundMode mode) =>
+      setCupertinoBackgroundStyle(CupertinoBackgroundStyle.values[mode.index]);
   CupertinoBackgroundStyle get cupertinoBackgroundStyle =>
       _cupertinoBackgroundStyle;
   String get cupertinoFontPath => _cupertinoFontPath;

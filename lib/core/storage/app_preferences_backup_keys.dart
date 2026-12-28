@@ -1,6 +1,7 @@
 part of 'app_preferences.dart';
 
 const _optionalBackupKeys = <String>{
+  ..._portableKeys,
   'downloadNextEpisode',
   'rememberLibraryTab',
   'rememberLibraryPosition',
@@ -91,6 +92,7 @@ const _optionalBackupKeys = <String>{
 };
 
 const _localConfigurationKeys = <String>{
+  ..._portableKeys,
   'cupertinoLandscapeMenuBottom',
   'cupertinoGlassStyle',
   'cupertinoGlassIntensity',

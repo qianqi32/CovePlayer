@@ -115,6 +115,7 @@ class WebDavSyncService {
     required WebDavSyncInitialChoice? initialChoice,
     required Map<String, WebDavSyncConflictChoice>? conflictChoices,
   }) async {
+    await preferences.catalogs?.refresh();
     final local = _captureState(preferences);
     final localHash = _stateHash(local);
     final remoteIdentity = _configurationIdentity(configuration);

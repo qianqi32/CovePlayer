@@ -1,0 +1,216 @@
+part of 'player_page.dart';
+
+extension _PlayerPageNetworkMetadata on _PlayerPageState {
+  int? get _mobileMb => _cellular ? widget.preferences.cellularMb : null;
+
+  void _networkChanged(List<ConnectivityResult> types) {
+    if (!mounted || _isLeaving) return;
+    final cellular = types.contains(ConnectivityResult.mobile);
+    final wifi = !cellular && types.contains(ConnectivityResult.wifi);
+    if (_cellular != cellular || _wifi != wifi) {
+      _cancelSeekThumbnail();
+      _refreshView(() {
+        _cellular = cellular;
+        _wifi = wifi;
+      });
+    }
+    _applyNetworkLimit();
+  }
+
+  void _applyNetworkLimit() {
+    if (_isAndroid && _PlayerPageState._actionOwner == _media3OwnerId) {
+      unawaited(
+        _PlayerPageState._actions.invokeMethod<void>(
+          'mobileLimit',
+          (_mobileMb ?? 0) * 1024 * 1024,
+        ),
+      );
+    }
+  }
+
+  void _syncPipActions({bool force = false}) {
+    if (!_isAndroid ||
+        _PlayerPageState._actionOwner != _media3OwnerId ||
+        (!force && _playing == _pipPlaying)) {
+      return;
+    }
+    _pipPlaying = _playing;
+    unawaited(
+      _PlayerPageState._actions.invokeMethod<void>('pip', {
+        'playing': _playing,
+        'seek': widget.preferences.pipSeek && !_target.isLive,
+      }),
+    );
+  }
+
+  Future<void> _startNetworkMonitor() async {
+    if (!_isAndroid && !_isWindows) return;
+    try {
+      final monitor = Connectivity();
+      final types = await monitor.checkConnectivity();
+      if (!mounted || _isLeaving) return;
+      _networkChanged(types);
+      _connections = monitor.onConnectivityChanged.listen(_networkChanged);
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  void _loadPlaybackMetadata(PlaybackTarget target) {
+    _syncPipActions(force: true);
+    _crowdSegments = const [];
+    final generation = ++_playbackMetadataGeneration;
+    if (!_isServerPlayback) return;
+    final server = _serverForTarget(target);
+    unawaited(() async {
+      try {
+        final metadata = await _repository.playbackMetadata(
+          server,
+          target.itemId,
+          mediaSourceId: target.mediaSourceId,
+          duration: _segmentInferenceDuration(target),
+        );
+        if (!mounted ||
+            _isLeaving ||
+            generation != _playbackMetadataGeneration ||
+            !identical(_target, target)) {
+          return;
+        }
+        final resolvedTrickplay = target.trickplay == null
+            ? TrickplayInfo.fromJson(
+                metadata.trickplayJson,
+                mediaSourceId: target.mediaSourceId,
+              )
+            : null;
+        if (metadata.mediaSegments.isEmpty &&
+            metadata.chapters.isEmpty &&
+            resolvedTrickplay == null) {
+          return;
+        }
+        final mediaSegments = metadata.mediaSegments.isNotEmpty
+            ? metadata.mediaSegments
+            : target.mediaSegments.isNotEmpty
+            ? target.mediaSegments
+            : inferMediaSegmentsFromChapters(
+                metadata.chapters,
+                duration: _segmentInferenceDuration(target),
+              );
+        _refreshView(() {
+          _target = _target.copyWith(
+            mediaSegments: mediaSegments,
+            chapters: metadata.chapters,
+            trickplay: resolvedTrickplay ?? _target.trickplay,
+          );
+        });
+        _autoSkipSegmentAtPosition();
+      } on Object {
+        // Optional playback metadata must never surface as a playback error.
+      } finally {
+        unawaited(_lookupCrowd(generation, server));
+      }
+    }());
+  }
+
+  bool _canLoadServerSeekThumbnail(PlaybackTarget target) =>
+      _isServerPlayback &&
+      (target.trickplay != null ||
+          _serverForTarget(target).kind == ServerKind.emby);
+
+  bool _canLoadLocalSeekThumbnail(PlaybackTarget target) {
+    if (_source.offlineOnly) {
+      return _isAndroid && _source.offlineCacheKey != null;
+    }
+    if (target.source.scheme == 'content') return _isAndroid;
+    return target.source.scheme == 'file' && (_isAndroid || _isWindows);
+  }
+
+  bool _allowRemotePreview(PlaybackTarget target) =>
+      !_source.offlineOnly &&
+      !_target.isLive &&
+      (_isAndroid || _isWindows) &&
+      _wifi &&
+      widget.preferences.remoteThumbnails &&
+      (target.source.scheme == 'http' || target.source.scheme == 'https');
+
+  Future<Uint8List?> _loadSeekThumbnailForTarget(
+    PlaybackTarget target,
+    Duration position, {
+    required bool Function() isCurrent,
+    Stopwatch? dragTimer,
+  }) async {
+    if (!widget.preferences.playerUiPreferences.showSeekThumbnail ||
+        !isCurrent()) {
+      return null;
+    }
+    if (_canLoadServerSeekThumbnail(target)) {
+      final server = _serverForTarget(target);
+      if (target.trickplay != null) {
+        final bytes = await _trickplayLoader.load(
+          server: server,
+          target: target,
+          position: position,
+        );
+        if (bytes != null || !isCurrent()) return bytes;
+      }
+      if (server.kind == ServerKind.emby) {
+        final bytes = await _embyBifLoader.load(
+          server: server,
+          target: target,
+          position: position,
+        );
+        if (bytes != null || !isCurrent()) return bytes;
+      }
+    }
+    final local = _canLoadLocalSeekThumbnail(target);
+    if (!local) {
+      if (!_allowRemotePreview(target)) return null;
+      final remaining =
+          _PlayerPageState._remotePreviewDelay -
+          (dragTimer?.elapsed ?? Duration.zero);
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+      if (!isCurrent() || !_allowRemotePreview(target)) return null;
+    }
+    final latest = _duration - const Duration(milliseconds: 250);
+    final source = _source.offlineOnly
+        ? Uri(
+            scheme: 'offline',
+            queryParameters: {'id': _source.offlineCacheKey!},
+          )
+        : target.source;
+    final bytes = await _localSeekThumbnail.load(
+      source,
+      latest > Duration.zero && position > latest ? latest : position,
+      headers: _source.requestHeaders,
+      ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
+      isCurrent: () => isCurrent() && (local || _allowRemotePreview(target)),
+    );
+    if (bytes == null &&
+        local &&
+        !_usesNativeVideo &&
+        !_source.offlineOnly &&
+        isCurrent()) {
+      return Media3Video.control.invokeMethod<Uint8List>('thumbnail', {
+        'positionMs': position.inMilliseconds,
+      });
+    }
+    return bytes;
+  }
+
+  Future<void> _setKeepScreenOn(bool enabled) async {
+    if (!_isAndroid) return;
+    try {
+      await Media3Video.control.invokeMethod<void>('setKeepScreenOn', {
+        'enabled': enabled,
+      });
+    } on Object {
+      // Older platform builds may not expose this optional player command.
+    }
+  }
+
+  Future<void> _setAutoPictureInPicture(bool enabled) async {
+    if (!_isAndroid) return;
+    await Media3Video.control.invokeMethod<void>('setAutoPictureInPicture', {
+      'enabled': enabled,
+    });
+  }
+}

@@ -1,7 +1,10 @@
 import '../core/update/apk_update_downloader.dart';
 import '../core/update/update_sheet.dart';
+
 import 'dart:ui' as ui;
 import 'dart:async';
+
+import 'portable_catalog_sync.dart';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -41,7 +44,7 @@ import 'device_capabilities.dart';
 import 'platform_interactions.dart';
 import 'router.dart';
 import 'theme.dart';
-import '../player/subtitle_font_store.dart';
+import '../core/storage/app_font_store.dart';
 import '../ui/apple_theme.dart';
 
 class CovePlayerApp extends StatefulWidget {
@@ -63,6 +66,7 @@ class CovePlayerApp extends StatefulWidget {
 class _CovePlayerAppState extends State<CovePlayerApp>
     with WidgetsBindingObserver {
   late final AppPreferences _preferences;
+  late final PortableCatalogSync _catalogSync;
   late final Future<void> _preferencesRestoreFuture;
   late final _AppRootPreferences _rootPreferences;
   final _cupertinoArtwork = ValueNotifier(
@@ -83,6 +87,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   void initState() {
     super.initState();
     _preferences = widget.preferences ?? AppPreferences(config: widget.config);
+    _catalogSync = PortableCatalogSync(_preferences);
     _webDavAutoSync = WebDavAutoSyncCoordinator(preferences: _preferences);
     CoveNetworkSecurity.setIgnoreInvalidCertificates(
       _preferences.ignoreInvalidCertificates,
@@ -104,18 +109,21 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _sessionController = SessionController(
       SessionStore(),
       ServerAuthenticator(),
-      deviceLockSupported: !kIsWeb && defaultTargetPlatform==TargetPlatform.android,
+      deviceLockSupported:
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
     );
     _mediaEvents = connectMediaEvents(_sessionController);
-    _offlineProgressConnectivity = Connectivity().onConnectivityChanged.listen(
-      (connections) {
-        if (connections.any((result) => result != ConnectivityResult.none)) {
-          _syncOfflineProgress();
-          _retryActivitySync();
-          if (OfflineDownloads.isSupported) unawaited(SeriesDownloads.shared.refresh());
+    _offlineProgressConnectivity = Connectivity().onConnectivityChanged.listen((
+      connections,
+    ) {
+      if (connections.any((result) => result != ConnectivityResult.none)) {
+        _syncOfflineProgress();
+        _retryActivitySync();
+        if (OfflineDownloads.isSupported) {
+          unawaited(SeriesDownloads.shared.refresh());
         }
-      },
-    );
+      }
+    });
     if (OfflineDownloads.isSupported) {
       _sessionController.addListener(_syncOfflineProgress);
       _offlineProgressRetry = Timer.periodic(
@@ -137,13 +145,28 @@ class _CovePlayerAppState extends State<CovePlayerApp>
             .then((_) async {
               if (mounted) _syncOfflineDownloadPreferences();
               if (_preferences.cupertinoFontPath.isNotEmpty) {
-                await AppFontRuntime.load(_preferences.cupertinoFontPath);
+                unawaited(_restoreFont(_preferences.cupertinoFontPath));
               }
             });
     unawaited(_restorePreferencesAndCheckForUpdates());
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _windowsMediaOpenCoordinator.initialize(),
     );
+  }
+
+  Future<void> _restoreFont(String path) async {
+    try {
+      await AppFontRuntime.load(path);
+      if (mounted && _preferences.cupertinoFontPath == path) setState(() {});
+    } on Object {
+      if (mounted && _preferences.cupertinoFontPath == path) {
+        try {
+          await _preferences.setCupertinoFont('', '');
+        } on Object {
+          debugPrint('无法清除失效的应用字体配置');
+        }
+      }
+    }
   }
 
   @override
@@ -165,6 +188,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _rootPreferences.dispose();
     _cupertinoArtwork.dispose();
     _webDavAutoSync.dispose();
+    _catalogSync.dispose();
     _preferences.dispose();
     _spaceTimer?.cancel();
     _sessionController.dispose();
@@ -222,8 +246,12 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   }
 
   void _retryActivitySync() {
-    if (_preferences.simkl.pendingCount > 0) unawaited(_preferences.simkl.retryPending());
-    if (_preferences.wetrakr.pendingCount > 0) unawaited(_preferences.wetrakr.retryPending());
+    if (_preferences.simkl.pendingCount > 0) {
+      unawaited(_preferences.simkl.retryPending());
+    }
+    if (_preferences.wetrakr.pendingCount > 0) {
+      unawaited(_preferences.wetrakr.retryPending());
+    }
     for (final service in [_preferences.trakt, _preferences.ducklog]) {
       if (service.pendingCount > 0) unawaited(service.retryPending());
     }
@@ -284,7 +312,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
   }
 
   void _syncOfflineDownloadPreferences() {
-    if (!_preferences.hasRestoredFromStorage || _preferences.hasRestoreFailure) {
+    if (!_preferences.hasRestoredFromStorage ||
+        _preferences.hasRestoreFailure) {
       return;
     }
     unawaited(
@@ -334,13 +363,18 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     unawaited(_preferences.simkl.retryPending());
     unawaited(_preferences.wetrakr.retryPending());
     for (final service in [_preferences.trakt, _preferences.ducklog]) {
-      unawaited(service.load().then<void>((_) async {
-        if (mounted && service.pendingCount > 0) {
-          await service.retryPending();
-        }
-      }).catchError((Object error) {
-        if (mounted) service.reportSyncError(error);
-      }));
+      unawaited(
+        service
+            .load()
+            .then<void>((_) async {
+              if (mounted && service.pendingCount > 0) {
+                await service.retryPending();
+              }
+            })
+            .catchError((Object error) {
+              if (mounted) service.reportSyncError(error);
+            }),
+      );
     }
     try {
       await _preferencesRestoreFuture;
@@ -356,8 +390,10 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     // Server sessions use their own store and run independently from the
     // platform preference backend.
     await sessionRestore;
-    if (mounted && !_sessionController.hasRestoreFailure &&
-        _preferences.hasRestoredFromStorage && !_preferences.hasRestoreFailure) {
+    if (mounted &&
+        !_sessionController.hasRestoreFailure &&
+        _preferences.hasRestoredFromStorage &&
+        !_preferences.hasRestoreFailure) {
       try {
         await _preferences.reconcileHomeReferences(
           _sessionController.storedServerIds,
@@ -371,8 +407,10 @@ class _CovePlayerAppState extends State<CovePlayerApp>
         );
       }
     }
-    if (mounted && OfflineDownloads.isSupported &&
-        _preferences.hasRestoredFromStorage && !_preferences.hasRestoreFailure) {
+    if (mounted &&
+        OfflineDownloads.isSupported &&
+        _preferences.hasRestoredFromStorage &&
+        !_preferences.hasRestoreFailure) {
       SeriesDownloads.shared.start(_sessionController, _preferences);
     }
 
@@ -397,10 +435,14 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       if (!mounted || !result.hasUpdate || result.releasePage == null) return;
       await WidgetsBinding.instance.endOfFrame;
       final context = _navigatorKey.currentState?.overlay?.context;
-      if (context == null || !context.mounted || !_preferences.checkForUpdatesOnStartup ||
+      if (context == null ||
+          !context.mounted ||
+          !_preferences.checkForUpdatesOnStartup ||
           _preferences.updateChannel != channel ||
-          _preferences.skippedUpdateVersion == result.latestVersion.toString() ||
-          _preferences.updateRemindAfterEpochMs > DateTime.now().millisecondsSinceEpoch) {
+          _preferences.skippedUpdateVersion ==
+              result.latestVersion.toString() ||
+          _preferences.updateRemindAfterEpochMs >
+              DateTime.now().millisecondsSinceEpoch) {
         return;
       }
       await showUpdateSheet(context, result, _preferences);
@@ -431,7 +473,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
           // tree for shared Flutter primitives, while Fluent tokens are
           // provided at the application boundary for every reachable page.
           final useWindowsFluent = isWindowsDesktop;
-          final useCupertino = _preferences.visualStyle == AppVisualStyle.cupertino;
+          final useCupertino =
+              _preferences.visualStyle == AppVisualStyle.cupertino;
           final visualStyle = _preferences.visualStyle;
           final interfaceStyle = useWindowsFluent
               ? CoveInterfaceStyle.fluent
@@ -502,10 +545,12 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                   factor: fontScaleFactor(_preferences.fontScale),
                   child: CoveMotionScope(
                     preference: _preferences.motionPreference,
-                    pageTransition: useCupertino &&
+                    pageTransition:
+                        useCupertino &&
                             !kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.android &&
-                            _preferences.pageTransition == AppPageTransition.system
+                            _preferences.pageTransition ==
+                                AppPageTransition.system
                         ? AppPageTransition.cupertino
                         : _preferences.pageTransition,
                     child: CoveCupertinoGeneralScope(
@@ -523,8 +568,9 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                             _preferences.showSearchTechnicalTags,
                         child: Theme(
                           data:
-                              useCupertino &&
-                                  _preferences.cupertinoFontPath.isNotEmpty
+                              AppFontRuntime.loaded(
+                                _preferences.cupertinoFontPath,
+                              )
                               ? Theme.of(context).copyWith(
                                   textTheme: Theme.of(context).textTheme
                                       .apply(fontFamily: AppFontRuntime.family),
@@ -543,37 +589,71 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                                     child: Builder(
                                       builder: (context) => CupertinoTheme(
                                         data: CupertinoThemeData(
-                                          brightness: Theme.of(context).brightness,
-                                          primaryColor: Theme.of(context).colorScheme.primary,
-                                          primaryContrastingColor: Theme.of(context).colorScheme.onPrimary,
+                                          brightness: Theme.of(context)
+                                              .brightness,
+                                          primaryColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          primaryContrastingColor: Theme.of(
+                                            context,
+                                          ).colorScheme.onPrimary,
                                           textTheme:
-                                              _preferences
-                                                  .cupertinoFontPath
-                                                  .isNotEmpty
+                                              AppFontRuntime.loaded(
+                                                _preferences.cupertinoFontPath,
+                                              )
                                               ? _cupertinoAppTextTheme(context)
                                               : null,
                                         ),
                                         child: Builder(
                                           builder: (context) {
-                                            final liquid = _preferences.cupertinoGlassStyle == CupertinoGlassStyle.liquid &&
-                                                !kIsWeb && ui.ImageFilter.isShaderFilterSupported &&
-                                                !DeviceCapabilities.prefersReducedEffects &&
-                                                !MediaQuery.highContrastOf(context) &&
-                                                !MediaQuery.disableAnimationsOf(context);
+                                            final liquid =
+                                                _preferences
+                                                        .cupertinoGlassStyle ==
+                                                    CupertinoGlassStyle
+                                                        .liquid &&
+                                                !kIsWeb &&
+                                                ui
+                                                    .ImageFilter
+                                                    .isShaderFilterSupported &&
+                                                !DeviceCapabilities
+                                                    .prefersReducedEffects &&
+                                                !MediaQuery.highContrastOf(
+                                                  context,
+                                                ) &&
+                                                !MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                );
                                             return prism.ViewScope(
                                               size: MediaQuery.sizeOf(context),
-                                              isMobile: !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS),
+                                              isMobile:
+                                                  !kIsWeb &&
+                                                  (defaultTargetPlatform ==
+                                                          TargetPlatform
+                                                              .android ||
+                                                      defaultTargetPlatform ==
+                                                          TargetPlatform.iOS),
                                               child: prism.LiquidGlassScope(
                                                 enabled: liquid,
-                                                quality: _preferences.cupertinoGlassIntensity == CupertinoGlassIntensity.extreme
-                                                    ? prism.LiquidGlassQuality.ultra
-                                                    : prism.LiquidGlassQuality.standard,
+                                                quality:
+                                                    _preferences
+                                                            .cupertinoGlassIntensity ==
+                                                        CupertinoGlassIntensity
+                                                            .extreme
+                                                    ? prism
+                                                          .LiquidGlassQuality
+                                                          .ultra
+                                                    : prism
+                                                          .LiquidGlassQuality
+                                                          .standard,
                                                 child: prism.LiquidGlassHost(
                                                   enabled: liquid,
                                                   child: DefaultTextStyle(
-                                                    style: CupertinoTheme.of(context).textTheme.textStyle,
+                                                    style: CupertinoTheme.of(
+                                                      context,
+                                                    ).textTheme.textStyle,
                                                     child: IconTheme(
-                                                      data: Theme.of(context).iconTheme,
+                                                      data: Theme.of(context)
+                                                          .iconTheme,
                                                       child: child!,
                                                     ),
                                                   ),
@@ -611,7 +691,11 @@ class _CovePlayerAppState extends State<CovePlayerApp>
 typedef CoveScaledChild = _CoveScaledChild;
 
 class _CoveScaledChild extends StatelessWidget {
-  const _CoveScaledChild({required this.scale, required this.factor, required this.child});
+  const _CoveScaledChild({
+    required this.scale,
+    required this.factor,
+    required this.child,
+  });
 
   final double scale;
 
@@ -622,7 +706,9 @@ class _CoveScaledChild extends StatelessWidget {
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
     final scale = this.scale.clamp(0.85, 1.25);
-    final textScaler = TextScaler.linear(mediaQuery.textScaler.scale(1) * factor);
+    final textScaler = TextScaler.linear(
+      mediaQuery.textScaler.scale(1) * factor,
+    );
     if ((scale - 1.0).abs() < 0.001 || mediaQuery.size.isEmpty) {
       return MediaQuery(
         data: mediaQuery.copyWith(textScaler: textScaler),

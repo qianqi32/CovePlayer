@@ -5,25 +5,42 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     final run = _playbackRuns.snapshot();
     final server = _activeServer;
     final id = OfflineDownloads.idFor(server.id, next.id);
-    bool stillWanted() => mounted && !_isLeaving && !_switchingItem &&
-        _playbackRuns.isCurrent(run) && widget.preferences.downloadNextEpisode &&
-        SeriesDownloads.shared.rule(SeriesDownloads.shared.key(server, next.seriesId!)) == null &&
-        widget.sessionController?.servers.any((current) =>
-            current.id == server.id && current.userId == server.userId &&
-            current.token == server.token) == true;
+    bool stillWanted() =>
+        mounted &&
+        !_isLeaving &&
+        !_switchingItem &&
+        _playbackRuns.isCurrent(run) &&
+        widget.preferences.downloadNextEpisode &&
+        SeriesDownloads.shared.rule(
+              SeriesDownloads.shared.key(server, next.seriesId!),
+            ) ==
+            null &&
+        widget.sessionController?.servers.any(
+              (current) =>
+                  current.id == server.id &&
+                  current.userId == server.userId &&
+                  current.token == server.token,
+            ) ==
+            true;
     try {
       if (!stillWanted() ||
-          (await OfflineDownloads.status(id)).state != OfflineDownloadState.none) {
+          (await OfflineDownloads.status(id)).state !=
+              OfflineDownloadState.none) {
         return;
       }
       final target = await _repository.downloadTarget(
-        server, next.id, itemCanDownload: next.canDownload,
+        server,
+        next.id,
+        itemCanDownload: next.canDownload,
       );
       if (!mounted || !stillWanted()) return;
       await OfflineDownloads.enqueueMedia(
         server: server,
         entry: OfflineDownloadManifestEntry(
-          downloadId: id, serverId: server.id, userId: server.userId, item: next,
+          downloadId: id,
+          serverId: server.id,
+          userId: server.userId,
+          item: next,
         ),
         source: target.source,
         headers: target.headers,
@@ -33,8 +50,12 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     } on Object catch (error) {
       if (!mounted || !stillWanted()) return;
       OfflinePlaybackProgress.logFailure('next_episode_download_failed', error);
-      showCoveFeedback(context, error is OfflineDownloadStorageException
-          ? '剩余空间不足，无法下载下一集' : '下一集自动下载失败，请在详情页重试');
+      showCoveFeedback(
+        context,
+        error is OfflineDownloadStorageException
+            ? '剩余空间不足，无法下载下一集'
+            : '下一集自动下载失败，请在详情页重试',
+      );
     }
   }
 
@@ -77,9 +98,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                       .where((route) => route.url == url)
                       .firstOrNull
                       ?.name ??
-                  (url == server.url
-                      ? server.routeName
-                      : Uri.parse(url).host),
+                  (url == server.url ? server.routeName : Uri.parse(url).host),
             ),
             description: Uri.parse(url).origin,
           ),
@@ -102,11 +121,12 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playNext() => _switchTo(_nextQueueIndex);
 
   bool get _nextPreloadAvailable => _usesMpv
-      ? !kIsWeb && _preferences.mpvPreloadNextEpisode &&
-          _preferences.mpvStreamingCacheSize != StreamingCacheSize.off
+      ? !kIsWeb &&
+            _preferences.mpvPreloadNextEpisode &&
+            _preferences.mpvStreamingCacheSize != StreamingCacheSize.off
       : _preferences.exoPreloadNextEpisode &&
-      _preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
-      !_preferences.exoClearCacheAfterPlayback;
+            _preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
+            !_preferences.exoClearCacheAfterPlayback;
 
   void _cancelNextPreload({
     bool keepPreparedSource = false,
@@ -126,7 +146,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       _nextPreloadResolving = false;
       _recordNextPreload('cancel_requested', reason: reason);
     }
-    if (!_usesMpv && _isAndroid && session != null &&
+    if (!_usesMpv &&
+        _isAndroid &&
+        session != null &&
         (attemptId != null || !keepPreparedSource)) {
       unawaited(Media3Video.cancelPreload(session, attemptId: attemptId));
     }
@@ -143,27 +165,40 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     }
     final sessionId = _media3SessionId;
     if (_nextPreloadSession == sessionId) return;
-    if (!_usesMdk && _nextPreloadAvailable && _isServerPlayback &&
-        !_target.isLive && _nextQueueIndex < _queue.length) {
-      final bufferedToEnd = _duration > Duration.zero &&
+    if (!_usesMdk &&
+        _nextPreloadAvailable &&
+        _isServerPlayback &&
+        !_target.isLive &&
+        _nextQueueIndex < _queue.length) {
+      final bufferedToEnd =
+          _duration > Duration.zero &&
           _bufferedPosition >= _duration - const Duration(milliseconds: 500);
-      if (!_primaryFirstFrameRendered || !_playing || _buffering ||
+      if (!_primaryFirstFrameRendered ||
+          !_playing ||
+          _buffering ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-          (!bufferedToEnd && _inspectorSnapshot.bufferAhead < const Duration(seconds: 5))) {
+          (!bufferedToEnd &&
+              _inspectorSnapshot.bufferAhead < const Duration(seconds: 5))) {
         return;
       }
     }
     _nextPreloadSession = sessionId;
     final generation = ++_nextPreloadGeneration;
     String? reason;
-    if ((!_isAndroid && !_usesMpv) || kIsWeb ||
+    if ((!_isAndroid && !_usesMpv) ||
+        kIsWeb ||
         _usesMdk ||
         !_isServerPlayback ||
         _target.isLive) {
       reason = 'unsupported_playback';
-    } else if (_usesMpv ? !_preferences.mpvPreloadNextEpisode : !_preferences.exoPreloadNextEpisode) {
+    } else if (_usesMpv
+        ? !_preferences.mpvPreloadNextEpisode
+        : !_preferences.exoPreloadNextEpisode) {
       reason = 'disabled';
-    } else if ((_usesMpv ? _preferences.mpvStreamingCacheSize : _preferences.exoStreamingCacheSize) == StreamingCacheSize.off) {
+    } else if ((_usesMpv
+            ? _preferences.mpvStreamingCacheSize
+            : _preferences.exoStreamingCacheSize) ==
+        StreamingCacheSize.off) {
       reason = 'cache_disabled';
     } else if (!_usesMpv && _preferences.exoClearCacheAfterPlayback) {
       reason = 'cache_cleared_after_playback';
@@ -244,20 +279,37 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         '/videos/${RegExp.escape(next.id.toLowerCase())}/stream(?:\\.[a-z0-9]+)?\$',
       );
       final adaptive = target.sourceMimeType != null;
-      final remoteManifest = adaptive && target.isRemoteDirectSource &&
-          (url.scheme == 'https' || url.scheme == 'http') && url.userInfo.isEmpty &&
-          !RegExp(r'/videos/[^/]+/master\.m3u8$', caseSensitive: false).hasMatch(url.path) &&
-          !query.containsKey('playsessionid') && target.mediaSourceId.isNotEmpty;
+      final remoteManifest =
+          adaptive &&
+          target.isRemoteDirectSource &&
+          (url.scheme == 'https' || url.scheme == 'http') &&
+          url.userInfo.isEmpty &&
+          !RegExp(
+            r'/videos/[^/]+/master\.m3u8$',
+            caseSensitive: false,
+          ).hasMatch(url.path) &&
+          !query.containsKey('playsessionid') &&
+          target.mediaSourceId.isNotEmpty;
       // 服务端也可能把协商返回的固定 stream 地址标记为 DirectStream。
       // 仍须通过下方同源、静态标记、版本和查询参数校验。
-      final negotiatedFile = target.playMethod == 'DirectStream' &&
-          !target.isRemoteDirectSource && !adaptive;
+      final negotiatedFile =
+          target.playMethod == 'DirectStream' &&
+          !target.isRemoteDirectSource &&
+          !adaptive;
       // Emya 的静态 STRM 重定向在协商结果中标为 DirectStream。
-      final manifestRedirect = remoteManifest && target.playMethod == 'DirectStream' &&
-          serverUrl != null && url.scheme == serverUrl.scheme &&
-          url.host == serverUrl.host && url.port == serverUrl.port &&
-          url.path.toLowerCase().endsWith('/videos/${next.id.toLowerCase()}/original.strm');
-      if (target.playMethod != 'DirectPlay' && !negotiatedFile && !manifestRedirect) {
+      final manifestRedirect =
+          remoteManifest &&
+          target.playMethod == 'DirectStream' &&
+          serverUrl != null &&
+          url.scheme == serverUrl.scheme &&
+          url.host == serverUrl.host &&
+          url.port == serverUrl.port &&
+          url.path.toLowerCase().endsWith(
+            '/videos/${next.id.toLowerCase()}/original.strm',
+          );
+      if (target.playMethod != 'DirectPlay' &&
+          !negotiatedFile &&
+          !manifestRedirect) {
         reason = 'unsupported_play_method';
       } else if (adaptive && _usesMpv) {
         reason = 'unsupported_stream';
@@ -304,15 +356,23 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           _recordNextPreload('skipped', reason: 'resume_offset');
           return;
         }
-        final relay = MpvTlsRelay(url, MpvNetworkPolicy.requestHeadersFor(
-          target.mediaHeaders.isEmpty ? target.headers : target.mediaHeaders,
-        ), cache: MpvOnlineCache(_media3CacheScope(_activeServer, next.id, target.mediaSourceId),
-            _preferences.mpvStreamingCacheSize.bytes));
+        final relay = MpvTlsRelay(
+          url,
+          MpvNetworkPolicy.requestHeadersFor(
+            target.mediaHeaders.isEmpty ? target.headers : target.mediaHeaders,
+          ),
+          cache: MpvOnlineCache(
+            _media3CacheScope(_activeServer, next.id, target.mediaSourceId),
+            _preferences.mpvStreamingCacheSize.bytes,
+          ),
+        );
         _mpvPreloadRelay = relay;
         _recordNextPreload('started');
         try {
           final bytes = await relay.preload(
-            8 * 1024 * 1024, target.resumePosition, duration,
+            8 * 1024 * 1024,
+            target.resumePosition,
+            duration,
           );
           if (generation == _nextPreloadGeneration && mounted && !_isLeaving) {
             _nextPreloadAttemptId = null;
@@ -342,7 +402,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
       );
       if (generation == _nextPreloadGeneration &&
-          (status != 'started' || _inspectorSnapshot.preloadStatus == 'resolving')) {
+          (status != 'started' ||
+              _inspectorSnapshot.preloadStatus == 'resolving')) {
         _recordNextPreload(
           status == 'started' ? status : 'skipped',
           reason: status == 'started' ? null : status,
@@ -380,12 +441,17 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       preloadStatus: status,
       preloadReason: reason,
       preloadBytes: bytes,
-      resetPreloadTiming: status == 'resolving' ||
+      resetPreloadTiming:
+          status == 'resolving' ||
           (status == 'skipped' && _nextPreloadAbort == null),
       clearPreloadDetails: true,
     );
     if (mounted && !_isLeaving) _playbackStatisticsRefresh.value++;
-    _sessionDiagnostics.recordPreload(status: status, reason: reason, bytes: bytes);
+    _sessionDiagnostics.recordPreload(
+      status: status,
+      reason: reason,
+      bytes: bytes,
+    );
     RuntimeDiagnosticLog.instance.record(
       level: status == 'failed'
           ? RuntimeDiagnosticLevel.warning
@@ -414,10 +480,17 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
 
   Future<bool> _confirmOriginalBitrate(PlaybackBitrateLimitException error) {
     final text = context.l10n;
-    return showCoveConfirmationDialog(context,
+    return showCoveConfirmationDialog(
+      context,
       title: text.text('以原码率播放？'),
-      message: text.text('媒体码率约 {source} Mbps，超过当前 {limit} Mbps 上限。服务器没有提供转码流；继续播放可能增加移动流量消耗。')
-          .replaceAll('{source}', (error.sourceBitrate / 1000000).toStringAsFixed(1))
+      message: text
+          .text(
+            '媒体码率约 {source} Mbps，超过当前 {limit} Mbps 上限。服务器没有提供转码流；继续播放可能增加移动流量消耗。',
+          )
+          .replaceAll(
+            '{source}',
+            (error.sourceBitrate / 1000000).toStringAsFixed(1),
+          )
           .replaceAll('{limit}', (error.limit / 1000000).toStringAsFixed(0)),
       confirmLabel: text.text('仅本次直流播放'),
     );
@@ -435,22 +508,31 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     final keepPaused = keepPresentation && !_playing && !_buffering;
     final nextQueue = queue ?? _queue;
     final targetServer = server ?? _activeServer;
-    final switchingServer = targetServer.id != _activeServer.id ||
+    final switchingServer =
+        targetServer.id != _activeServer.id ||
         targetServer.userId != _activeServer.userId;
-    if (_switchingItem || _switchingEngine || _refreshingStream ||
+    if (_switchingItem ||
+        _switchingEngine ||
+        _refreshingStream ||
         _isLeaving ||
         index < 0 ||
         index >= nextQueue.length ||
         (queue != null && !identical(queue, _queue) && _isLocalPlayback)) {
       return;
     }
-    final switchTimer = switchingServer || nextQueue[index].id != _currentItem?.id
+    final switchTimer =
+        switchingServer || nextQueue[index].id != _currentItem?.id
         ? (Stopwatch()..start())
         : null;
     _stopAiTranslation();
-    final switchingToNext = !switchingServer && identical(nextQueue, _queue) &&
-        index == _nextQueueIndex && _nextPreloadAvailable;
-    final preferPreloadedFile = switchingToNext && mediaSourceId == null &&
+    final switchingToNext =
+        !switchingServer &&
+        identical(nextQueue, _queue) &&
+        index == _nextQueueIndex &&
+        _nextPreloadAvailable;
+    final preferPreloadedFile =
+        switchingToNext &&
+        mediaSourceId == null &&
         _nextPreloadSession == _media3SessionId &&
         _inspectorSnapshot.preloadStatus == 'completed';
     _cancelNextPreload(keepPreparedSource: switchingToNext);
@@ -697,12 +779,18 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       if (_completedDuringItemSwitch) _recordCurrentTraktCompletion();
       if (switchingServer || item.id != _currentItem?.id) {
         if (!_privatePlayback) {
-          _weTrakr?.stop(position: previousPosition, duration: previousDuration, completed: _completedDuringItemSwitch);
-          unawaited(_traktPlaybackReporter.flushStop(
-          item: _currentItem,
-          position: previousPosition,
-          duration: previousDuration,
-        ));
+          _weTrakr?.stop(
+            position: previousPosition,
+            duration: previousDuration,
+            completed: _completedDuringItemSwitch,
+          );
+          unawaited(
+            _traktPlaybackReporter.flushStop(
+              item: _currentItem,
+              position: previousPosition,
+              duration: previousDuration,
+            ),
+          );
         }
         _completedHistoryAccounts.clear();
         _historyAttempts.clear();
@@ -742,17 +830,39 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         ..clear()
         ..add(target.mediaSourceId);
       if (keepPresentation) {
-        _preferredAudioStreamIndex = _matchingMediaStream(target.audioStreams,
-            _preferredMediaStream(_audioTracks,_target.audioStreams,_preferredAudioStreamIndex))?.index ?? preferredAudioStreamIndex;
-        _preferredSubtitleStreamIndex = _matchingMediaStream(target.subtitleStreams,
-            _preferredMediaStream(_subtitleTracks,_target.subtitleStreams,_preferredSubtitleStreamIndex))?.index ?? preferredSubtitleStreamIndex;
-        _preferredSecondarySubtitleStreamIndex = _matchingMediaStream(target.subtitleStreams,
-            _target.subtitleStreams.where((s) => s.index == _preferredSecondarySubtitleStreamIndex).firstOrNull)?.index;
+        _preferredAudioStreamIndex =
+            _matchingMediaStream(
+              target.audioStreams,
+              _preferredMediaStream(
+                _audioTracks,
+                _target.audioStreams,
+                _preferredAudioStreamIndex,
+              ),
+            )?.index ??
+            preferredAudioStreamIndex;
+        _preferredSubtitleStreamIndex =
+            _matchingMediaStream(
+              target.subtitleStreams,
+              _preferredMediaStream(
+                _subtitleTracks,
+                _target.subtitleStreams,
+                _preferredSubtitleStreamIndex,
+              ),
+            )?.index ??
+            preferredSubtitleStreamIndex;
+        _preferredSecondarySubtitleStreamIndex = _matchingMediaStream(
+          target.subtitleStreams,
+          _target.subtitleStreams
+              .where((s) => s.index == _preferredSecondarySubtitleStreamIndex)
+              .firstOrNull,
+        )?.index;
       } else {
         _preferredAudioStreamIndex = preferredAudioStreamIndex;
         _preferredSubtitleStreamIndex = preferredSubtitleStreamIndex;
-        _preferredSecondarySubtitleStreamIndex = preferredSecondarySubtitleStreamIndex;
-        _secondarySubtitleSelectionDisabled = savedSelection.secondarySubtitleDisabled == true;
+        _preferredSecondarySubtitleStreamIndex =
+            preferredSecondarySubtitleStreamIndex;
+        _secondarySubtitleSelectionDisabled =
+            savedSelection.secondarySubtitleDisabled == true;
         _subtitleSelectionDisabled = savedSelection.subtitlesDisabled == true;
       }
       _updatePlayerState(() {
@@ -791,10 +901,16 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                         (subtitle.url.scheme == 'file' ||
                             subtitle.url.scheme == 'content') &&
                         (item.id == _target.itemId ||
-                            !(subtitle.url.pathSegments.contains('translated_subtitles') ||
-                                subtitle.url.pathSegments.contains('converted_subtitles') ||
+                            !(subtitle.url.pathSegments.contains(
+                                  'translated_subtitles',
+                                ) ||
+                                subtitle.url.pathSegments.contains(
+                                  'converted_subtitles',
+                                ) ||
                                 _automaticSubtitleBindings.values.any(
-                                  (binding) => binding.converted.url == subtitle.url))),
+                                  (binding) =>
+                                      binding.converted.url == subtitle.url,
+                                ))),
                   ),
           ),
           externalAudioFailures: const [],
@@ -813,9 +929,11 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _queue = nextQueue;
         _queueIndex = index;
         if (!keepPresentation) {
-          _resizeMode = displayPreference.resizeMode ?? _preferences.defaultResizeMode;
+          _resizeMode =
+              displayPreference.resizeMode ?? _preferences.defaultResizeMode;
           _videoZoom = displayPreference.videoZoom ?? 1;
-          if (widget.preferences.playerUiPreferences.speedCarryMode == SpeedCarryMode.currentItem) {
+          if (widget.preferences.playerUiPreferences.speedCarryMode ==
+              SpeedCarryMode.currentItem) {
             _speed = _preferences.defaultSpeed;
           }
         }
@@ -831,7 +949,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _danmakuLoadState = _DanmakuLoadState.empty;
         _danmakuLoadError = null;
         if (!keepPresentation) {
-          _sessionDanmakuEnabled = widget.initialDanmakuEnabled ?? _preferences.danmakuEnabled;
+          _sessionDanmakuEnabled =
+              widget.initialDanmakuEnabled ?? _preferences.danmakuEnabled;
         }
         _loadingDanmakuFromApi = false;
         _danmakuLoadGeneration += 1;
@@ -910,428 +1029,6 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             }
           }
         }
-      }
-    }
-  }
-
-  Future<void> _switchToMpv({required String reason}) =>
-      _switchPlaybackEngine(PlayerEnginePreference.mpv, reason: reason);
-
-  Future<void> _togglePlaybackEngine([BuildContext? anchorContext]) async {
-    if (!_supportsInSessionEngineSwitch || _switchingEngine) return;
-    String choiceLabel(PlayerEnginePreference choice) => switch (choice) {
-      PlayerEnginePreference.exoPlayer => _playerEngineDisplayName('Media3'),
-      PlayerEnginePreference.mdk => 'MDK',
-      PlayerEnginePreference.mpv => 'MPV',
-      PlayerEnginePreference.automatic => context.l10n.text('自动'),
-    };
-
-    final position = _isAndroid &&
-            anchorContext != null &&
-            anchorContext.mounted
-        ? _playerMenuPosition(anchorContext)
-        : null;
-    if (position != null && anchorContext != null) {
-      final menuWidth = _playerTouchMenuWidth(anchorContext);
-      final selected = await showCoveCupertinoGlassMenu<PlayerEnginePreference>(
-        context: anchorContext,
-        position: position,
-        constraints: BoxConstraints(
-          minWidth: menuWidth,
-          maxWidth: menuWidth,
-          maxHeight: MediaQuery.sizeOf(anchorContext).height * .68,
-        ),
-        fallbackColor: const Color(0xFF1D1D20),
-        borderColor: Colors.transparent,
-        radius: 16,
-        fitToContent: true,
-        builder: (menuContext) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final choice in [
-                PlayerEnginePreference.exoPlayer,
-                PlayerEnginePreference.mdk,
-                PlayerEnginePreference.mpv,
-              ])
-                CoveCupertinoGlassMenuRow(
-                  minHeight: 48,
-                  onPressed: () => Navigator.of(menuContext).pop(choice),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            choiceLabel(choice),
-                            style: TextStyle(
-                              color: choice == _engine
-                                  ? const Color(0xFF53A4FF)
-                                  : Colors.white,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        if (choice == _engine)
-                          const Icon(
-                            Icons.check_rounded,
-                            color: Color(0xFF53A4FF),
-                            size: 20,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-      if (mounted && selected != null) await _switchPlaybackEngine(selected);
-      return;
-    }
-    final selected = _isWindows
-        ? await fluent.showDialog<PlayerEnginePreference>(
-            context: context,
-            barrierDismissible: true,
-            builder: (dialogContext) => Theme(
-              data: ThemeData.dark(useMaterial3: true),
-              child: CoveWindowsFluentTheme(
-                child: Builder(
-                  builder: (context) {
-                    final fluentTheme = fluent.FluentTheme.of(context);
-                    return fluent.ContentDialog(
-                      title: Text(context.l10n.text('播放内核')),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final choice in const [
-                            PlayerEnginePreference.mdk,
-                            PlayerEnginePreference.mpv,
-                          ])
-                            fluent.ListTile.selectable(
-                              title: Text(choiceLabel(choice)),
-                              subtitle: Text(
-                                choice == PlayerEnginePreference.mdk
-                                    ? context.l10n.text('硬解优先 · 低延迟响应')
-                                    : context.l10n.text('强兼容 · 支持动漫滤镜与精准音画'),
-                                style: fluentTheme.typography.caption?.copyWith(
-                                  color: fluentTheme
-                                      .resources
-                                      .textFillColorSecondary,
-                                ),
-                              ),
-                              selected: choice == _engine,
-                              trailing: choice == _engine
-                                  ? const Icon(Icons.check_rounded, size: 16)
-                                  : null,
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(choice),
-                            ),
-                        ],
-                      ),
-                      actions: [
-                        fluent.Button(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          child: Text(context.l10n.text('取消')),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          )
-        : await showCoveAdaptiveSheet<PlayerEnginePreference>(
-            _playerModalContext,
-            interfaceStyle: _playerModalStyle(context),
-            builder: (sheetContext) => _PlayerOverlayPanel(
-              title: context.l10n.text('播放内核'),
-              children: [
-                for (final choice in [
-                  if (_isAndroid) PlayerEnginePreference.exoPlayer,
-                  PlayerEnginePreference.mpv,
-                  PlayerEnginePreference.mdk,
-                ])
-                  _PlayerOverlayPanelAction(
-                    icon: Icons.play_circle_outline,
-                    label: choiceLabel(choice),
-                    selected: choice == _engine,
-                    onTap: () => Navigator.of(sheetContext).pop(choice),
-                  ),
-              ],
-            ),
-          );
-    if (mounted && selected != null) await _switchPlaybackEngine(selected);
-  }
-
-  Future<void> _switchPlaybackEngine(
-    PlayerEnginePreference targetEngine, {
-    String reason = 'manual',
-    DecoderPreference? decoder,
-  }) async {
-    final keepPaused = !_playing && !_buffering;
-    if (_isBlurayIso && targetEngine != PlayerEnginePreference.mpv) {
-      if (mounted) showCoveFeedback(context, '蓝光 ISO 需要使用 MPV 播放');
-      return;
-    }
-    final switchingToNative =
-        targetEngine == PlayerEnginePreference.mpv ||
-        targetEngine == PlayerEnginePreference.mdk;
-    final canSwitch = targetEngine == PlayerEnginePreference.mpv
-        ? _canRecoverMedia3WithMpv
-        : _supportsInSessionEngineSwitch;
-    if (_switchingEngine || _switchingItem || _refreshingStream ||
-        _isLeaving ||
-        (decoder == null && (!canSwitch || targetEngine == _engine))) {
-      return;
-    }
-    _stopAiTranslation();
-    _cancelNextPreload();
-    _dismissPlaybackErrorFeedback();
-    _networkFailurePlaybackRun = null;
-    _sleepTimer.cancelForPlaybackReplacement();
-    _cancelTransientPlayerInteractions();
-    _switchingEngine = true;
-    final replacement = _playbackRuns.beginReplacement();
-    final previousEngine = _engineLabel;
-    final position = _isLocalPlayback && !_primaryMediaOpened
-        ? _target.resumePosition
-        : _position;
-    final itemId = _target.itemId;
-    final mediaSourceId = _target.mediaSourceId;
-    final runtime = resolveCurrentPlaybackRuntime(targetEngine).runtime;
-    final selectedAudioStream = _preferredMediaStream(
-      _audioTracks,
-      _target.audioStreams,
-      _preferredAudioStreamIndex,
-    );
-    final selectedSubtitleStream = _preferredMediaStream(
-      _subtitleTracks,
-      _target.subtitleStreams,
-      _preferredSubtitleStreamIndex,
-    );
-    final selectedSecondarySubtitleStream = _target.subtitleStreams
-        .where(
-          (stream) => stream.index == _preferredSecondarySubtitleStreamIndex,
-        )
-        .firstOrNull;
-    int? switchedRun;
-    try {
-      if (!_ownsPlaybackReplacement(replacement)) return;
-      final stopped = await _endCurrentPlaybackForReplacement(
-        replacement,
-        position,
-        retainLocalPlayback: true,
-      );
-      if (!stopped || !_ownsPlaybackReplacement(replacement)) return;
-      final target = (_isLocalPlayback || _source.offlineOnly)
-          ? _target
-          : await _repository.playbackTarget(
-              _activeServer,
-              itemId,
-              routeUrl: _playbackRouteUrl,
-              preferences: _preferences,
-              runtime: runtime,
-              mediaSourceId: mediaSourceId.isEmpty ? null : mediaSourceId,
-              mediaSourceFingerprint: _preferredSourceFingerprint,
-              audioStreamIndex: selectedAudioStream?.index,
-              subtitleStreamIndex: selectedSubtitleStream?.index,
-              startPosition: position,
-              enableDirectPlay: !_remoteDirectFallbackAttempted,
-            );
-      if (!_ownsPlaybackReplacement(replacement)) return;
-      final switchedTarget = target.copyWith(resumePosition: position);
-      if (!_playbackRuns.commit(replacement)) return;
-      _pendingDecoder = decoder;
-      _pauseOnFrameRun = keepPaused ? _playbackRuns.run : null;
-      _preferredSourceFingerprint =
-          target.mediaSourceFingerprint ?? _preferredSourceFingerprint;
-      _preferredAudioStreamIndex = _matchingMediaStream(
-        target.audioStreams,
-        selectedAudioStream,
-      )?.index;
-      _preferredSubtitleStreamIndex = _matchingMediaStream(
-        target.subtitleStreams,
-        selectedSubtitleStream,
-      )?.index;
-      _preferredSecondarySubtitleStreamIndex = _matchingMediaStream(
-        target.subtitleStreams,
-        selectedSecondarySubtitleStream,
-      )?.index;
-      _updatePlayerState(() {
-        _cancelEmbyDanmakuLoad();
-        _runtime = runtime;
-        _clearNonMpvSecondarySubtitle();
-        _engine = targetEngine;
-        _target = switchedTarget;
-        _source = PlayerSource(
-          url: target.source,
-          title: _source.title,
-          subtitle: _source.subtitle,
-          artworkUri: _artworkForTarget(target, _currentItem),
-          headers: target.headers,
-          mediaHeaders: target.mediaHeaders,
-          offlineCacheKey: _source.offlineCacheKey,
-          offlineOnly: _source.offlineOnly,
-          danmakuComments: _source.danmakuComments,
-          danmakuProvider: _source.danmakuProvider,
-          danmakuTracks: _danmakuTracks,
-          externalAudioTracks: _source.externalAudioTracks,
-          externalAudioFailures: _source.externalAudioFailures,
-          externalSubtitles: _mergePlayerSubtitles(
-            _externalSubtitlesForTarget(
-              target,
-              primarySubtitleStreamIndex: _preferredSubtitleStreamIndex,
-              secondarySubtitleStreamIndex:
-                  _preferredSecondarySubtitleStreamIndex,
-              burnedSubtitleStreamIndex: target.burnedSubtitleStreamIndex(
-                _preferredSubtitleStreamIndex,
-                _subtitleMode,
-                subtitlesDisabled: _subtitleSelectionDisabled,
-              ),
-              subtitlesDisabled: _subtitleSelectionDisabled,
-            ),
-            _source.externalSubtitles
-                .where(
-                  (subtitle) =>
-                      subtitle.url.scheme == 'file' ||
-                      subtitle.url.scheme == 'content',
-                )
-                .map(
-                  (subtitle) => PlayerSubtitle(
-                    url: subtitle.url,
-                    label: subtitle.label,
-                    codec: subtitle.codec,
-                    selectedByDefault:
-                        !_subtitleSelectionDisabled &&
-                        subtitle.selectedByDefault,
-                    cues: subtitle.cues,
-                  ),
-                ),
-          ),
-        );
-        _externalAudioFailures = _source.externalAudioFailures;
-        _position = position;
-        _duration = _knownPlaybackDuration();
-        _buffering = true;
-        _audioTracks = const [];
-        _subtitleTracks = const [];
-        _mpvCoreCapabilities = const MpvCoreCapabilities.unknown();
-        _mpvAnime4kPlan = null;
-        _dynamicBlackBarCropEnabled = false;
-        _nativePrimaryMediaOpened = false;
-        _media3PrimaryMediaOpened = false;
-        _primaryFirstFrameRendered = false;
-        _startupTimeoutRetryUsed = reason == 'first_frame_timeout';
-        _appliedAudioLanguage = false;
-        _appliedSubtitleLanguage = false;
-        _appliedSecondarySubtitleLanguage = false;
-        _appliedInitialAudioSelection = false;
-        _appliedInitialSubtitleSelection = false;
-        _refreshedCurrentStream = false;
-        _resetInspectorSnapshot();
-        _inspectorSnapshot = _inspectorSnapshot.copyWith(engineReason: reason);
-      });
-      switchedRun = _playbackRuns.run;
-      _armPrimaryMediaStartupTimeout();
-      CrashReporter.instance.setPlaybackContext(
-        engine: _engineLabel,
-        playMethod: _target.playMethod,
-      );
-      _sessionDiagnostics.recordEngineSwitch(
-        fromEngine: previousEngine,
-        toEngine: _engineLabel,
-        reason: reason,
-      );
-      if (switchingToNative) {
-        await _cancelMedia3Events();
-        if (!mounted || _isLeaving || switchedRun != _playbackRuns.run) return;
-        if (_isServerPlayback) {
-          _nativeReporter = _createNativeReporter(switchedTarget);
-        }
-      } else {
-        await _listenToMedia3Events();
-        if (!mounted || _isLeaving || switchedRun != _playbackRuns.run) return;
-        Media3Video.control.invokeMethod<void>('requestNotifications');
-        _control('setSpeed', {'speed': _speed});
-        _control('setResizeMode', {'mode': _resizeMode});
-        _control('setSeekMode', {'mode': _preferences.seekMode.name});
-        _loadDuration();
-      }
-      _loadPlaybackMetadata(switchedTarget);
-      if (mounted) {
-        showCoveFeedback(
-          context,
-          context.l10n.format('正在切换至 {engine} 播放器', {
-            'engine': _playerEngineDisplayName(_engineLabel),
-          }),
-          severity: CoveFeedbackSeverity.info,
-        );
-      }
-    } on http.RequestAbortedException {
-      if (!_ownsPlaybackReplacement(replacement)) return;
-      if (!await _finishFailedPlaybackReplacement(
-        replacement,
-        position,
-        alreadyStopped: true,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-      final diagnostic = _recordPlaybackDiagnostic(
-        '播放请求已取消，请重试。',
-        category: 'engine-switch',
-      );
-      _showPlaybackError(diagnostic.message, category: 'engine-switch');
-    } on MediaServerException catch (error) {
-      if (!_ownsPlaybackReplacement(replacement)) return;
-      if (!await _finishFailedPlaybackReplacement(
-        replacement,
-        position,
-        alreadyStopped: true,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-      final diagnostic = _recordPlaybackDiagnostic(
-        error.message,
-        category: 'engine-switch',
-      );
-      _showPlaybackError(
-        context.l10n.format('{reason}失败：{error}', {
-          'reason': context.l10n.text('切换播放内核'),
-          'error': context.l10n.text(diagnostic.message),
-        }),
-        category: 'engine-switch',
-      );
-    } on PlaybackException catch (error) {
-      if (!_ownsPlaybackReplacement(replacement)) return;
-      if (!await _finishFailedPlaybackReplacement(
-        replacement,
-        position,
-        alreadyStopped: true,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-      final diagnostic = _recordPlaybackDiagnostic(
-        error.message,
-        category: 'engine-switch',
-      );
-      _showPlaybackError(
-        context.l10n.format('{reason}失败：{error}', {
-          'reason': context.l10n.text('切换播放内核'),
-          'error': context.l10n.text(diagnostic.message),
-        }),
-        category: 'engine-switch',
-      );
-    } finally {
-      _switchingEngine = false;
-      if (switchedRun != null &&
-          switchedRun == _playbackRuns.run &&
-          _media3PrimaryMediaOpened) {
-        unawaited(_preloadNextEpisode());
       }
     }
   }
