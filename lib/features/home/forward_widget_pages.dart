@@ -51,7 +51,8 @@ String _description(WidgetJson meta) =>
         .join(' · ');
 
 bool get forwardWidgetsAvailable =>
-    defaultTargetPlatform == TargetPlatform.android;
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.windows;
 
 class ForwardWidgetCenter extends StatefulWidget {
   const ForwardWidgetCenter({

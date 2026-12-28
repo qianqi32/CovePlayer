@@ -355,7 +355,10 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
       _wrapWindowsHighlightTarget(
         context,
         _SettingsDestination.sync,
-        _buildWideDestinationContent(context, _SettingsDestination.sync),
+        Column(children: [
+          _buildWideDestinationContent(context, _SettingsDestination.sync),
+          SyncSettingsPage(preferences: preferences, embedded: true),
+        ]),
       ),
     ],
     'about' => [

@@ -186,12 +186,14 @@ class ScrapedLibraryPage extends StatefulWidget {
     this.prefs, {
     this.term = '',
     this.scanOnOpen = true,
+    this.showLibraries = false,
     super.key,
   });
   final ScrapedLibraryConfig? config;
   final AppPreferences prefs;
   final String term;
   final bool scanOnOpen;
+  final bool showLibraries;
   @override
   State<ScrapedLibraryPage> createState() => _WallState();
 }
@@ -287,6 +289,11 @@ class _WallState extends State<ScrapedLibraryPage> {
               ),
             ),
       children: [
+        if (widget.showLibraries)
+          ScrapedLibrariesSection(
+            widget.prefs,
+            empty: const LibraryNotice('在本地媒体或远程媒体中选择文件夹，点击“加入媒体库”开始刮削。'),
+          ),
         CupertinoSearchTextField(
           controller: query,
           placeholder: '搜索影片',

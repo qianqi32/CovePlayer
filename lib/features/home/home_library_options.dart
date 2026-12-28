@@ -54,7 +54,7 @@ enum _LibraryMenuAction {
 
 enum _MediaSourceType { emby, jellyfin, plex, fnos, localMedia, remoteMedia }
 
-enum _WindowsMediaWorkspace { local, remote }
+enum _WindowsMediaWorkspace { local, remote, scraped, widgets }
 
 class _MediaSourceOption extends StatelessWidget {
   const _MediaSourceOption({

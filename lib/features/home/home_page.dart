@@ -55,6 +55,7 @@ import 'about_page.dart';
 import 'aggregate_home_page.dart';
 import 'cupertino_home_shell.dart';
 import 'forward_widget_pages.dart';
+import '../scraped_library/scraped_library_pages.dart';
 import 'cupertino_home_components.dart';
 import 'cupertino_home_page_coordinator.dart';
 import 'cupertino_library_controller.dart';
@@ -1214,7 +1215,8 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     void search(String query) {
-      final currentServerScope = server != null && selectedTab <= 1;
+      final currentServerScope = mediaCategory == CoveWindowsMediaCategory.online &&
+          server != null && selectedTab <= 1;
       _contentNavigator(context).push(
         covePageRoute<void>(
           preferences: widget.preferences,
@@ -1225,6 +1227,7 @@ class _HomePageState extends State<HomePage> {
                   initialQuery: query,
                 )
               : AggregateSearchPage(
+                  preferences: widget.preferences,
                   servers: widget.sessionController.servers,
                   initialQuery: query,
                   searchHistoryEnabled: widget.preferences.searchHistoryEnabled,
@@ -1255,6 +1258,38 @@ class _HomePageState extends State<HomePage> {
             _ => null,
           }
         : selectedTab;
+    final mediaSources = [
+      for (final (workspace, label, icon) in [
+        (_WindowsMediaWorkspace.scraped, '刮削海报墙', Icons.movie_filter_outlined),
+        (_WindowsMediaWorkspace.widgets, 'Forward 组件中心', Icons.widgets_outlined),
+      ])
+        CoveWindowsMediaSourceDestination(
+          id: workspace.name,
+          label: label,
+          icon: icon,
+          selected: mediaCategory == CoveWindowsMediaCategory.files &&
+              mediaWorkspace == workspace,
+          onSelected: () => _selectWindowsMediaWorkspace(workspace),
+        ),
+      CoveWindowsMediaSourceDestination(
+        id: 'local',
+        label: context.l10n.text('本地媒体'),
+        icon: Icons.folder_outlined,
+        selected:
+            mediaCategory == CoveWindowsMediaCategory.files &&
+            mediaWorkspace == _WindowsMediaWorkspace.local,
+        onSelected: () => unawaited(_openLocalMedia()),
+      ),
+      CoveWindowsMediaSourceDestination(
+        id: 'remote',
+        label: context.l10n.text('远程媒体'),
+        icon: Icons.cloud_outlined,
+        selected:
+            mediaCategory == CoveWindowsMediaCategory.files &&
+            mediaWorkspace == _WindowsMediaWorkspace.remote,
+        onSelected: () => unawaited(_openRemoteMedia()),
+      ),
+    ];
     return CoveWindowsNavigationView(
       selectedIndex: fluentSelectedIndex,
       onSelected: hasActiveServerSection
@@ -1327,26 +1362,7 @@ class _HomePageState extends State<HomePage> {
                   ),
             ],
       mediaSourceSectionLabel: context.l10n.text('服务列表'),
-      mediaSourceDestinations: [
-        CoveWindowsMediaSourceDestination(
-          id: 'local',
-          label: context.l10n.text('本地媒体'),
-          icon: Icons.folder_outlined,
-          selected:
-              mediaCategory == CoveWindowsMediaCategory.files &&
-              mediaWorkspace == _WindowsMediaWorkspace.local,
-          onSelected: () => unawaited(_openLocalMedia()),
-        ),
-        CoveWindowsMediaSourceDestination(
-          id: 'remote',
-          label: context.l10n.text('远程媒体'),
-          icon: Icons.cloud_outlined,
-          selected:
-              mediaCategory == CoveWindowsMediaCategory.files &&
-              mediaWorkspace == _WindowsMediaWorkspace.remote,
-          onSelected: () => unawaited(_openRemoteMedia()),
-        ),
-      ],
+      mediaSourceDestinations: mediaSources,
       onlineMediaActions: [
         CoveMenuAction(
           label: 'Emby',
@@ -1406,17 +1422,23 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
       ],
-      onSearch: mediaCategory == CoveWindowsMediaCategory.online
-          ? search
-          : null,
+      onSearch: search,
       searchPlaceholder: mediaCategory == CoveWindowsMediaCategory.online
           ? server != null && selectedTab <= 1
                 ? context.l10n.format('搜索 {server}', {
                     'server': server.displayName,
                   })
                 : context.l10n.text('搜索全部服务器')
-          : null,
+          : '搜索服务器与本地媒体库',
       commandActions: [
+        for (final source in mediaSources)
+          CoveWindowsCommandAction(
+            id: 'media-${source.id}',
+            label: source.label,
+            subtitle: '本地与 NAS',
+            icon: source.icon,
+            onSelected: source.onSelected,
+          ),
         CoveWindowsCommandAction(
           id: 'toggle-theme',
           label: context.l10n.text(
@@ -1725,6 +1747,12 @@ class _HomePageState extends State<HomePage> {
             isWindowsDesktop &&
                 _windowsMediaCategory == CoveWindowsMediaCategory.files
             ? switch (_windowsMediaWorkspace) {
+                _WindowsMediaWorkspace.scraped => ScrapedLibraryPage(
+                  null, widget.preferences, showLibraries: true,
+                ),
+                _WindowsMediaWorkspace.widgets => ForwardWidgetCenter(
+                  preferences: widget.preferences,
+                ),
                 _WindowsMediaWorkspace.local => LocalMediaPage(
                   key: ValueKey('windows-local-media-$_localMediaRevision'),
                   preferences: widget.preferences,

@@ -10,6 +10,8 @@ import '../../app/cove_navigation.dart';
 import '../../app/display_layout.dart';
 import '../../app/router.dart';
 import '../../core/storage/search_history_store.dart';
+import '../../core/storage/app_preferences.dart' show AppPreferences;
+import '../scraped_library/scraped_library_pages.dart';
 import '../home/cupertino_home_components.dart';
 import '../home/cupertino_search_components.dart';
 import '../home/media_rail.dart';
@@ -22,11 +24,13 @@ class AggregateSearchPage extends StatefulWidget {
   const AggregateSearchPage({
     super.key,
     required this.servers,
+    this.preferences,
     this.initialQuery = '',
     this.searchHistoryEnabled = true,
   });
 
   final List<Server> servers;
+  final AppPreferences? preferences;
   final String initialQuery;
   final bool searchHistoryEnabled;
 
@@ -309,6 +313,8 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
             ),
           ),
         ),
+        if (widget.preferences case final preferences?)
+          ScrapedLibrariesSection(preferences, query: _query),
         if (widget.servers.length > 1)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),

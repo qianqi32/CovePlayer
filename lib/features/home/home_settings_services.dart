@@ -24,7 +24,8 @@ extension _HomeSettingsServices on _SettingsTabState {
       subtitle: '资料服务密钥与连接',
       onTap: () => _openTmdbSettings(context),
     ),
-    CoveSettingsTile(
+    if (!isWindowsDesktop)
+      CoveSettingsTile(
       icon: Icons.sync_alt_outlined,
       title: '同步',
       onTap: () => Navigator.of(context).push(

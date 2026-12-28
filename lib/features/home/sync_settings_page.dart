@@ -1,7 +1,8 @@
 part of 'home_page.dart';
 
 class SyncSettingsPage extends StatefulWidget {
-  const SyncSettingsPage({super.key, required this.preferences});
+  const SyncSettingsPage({super.key, required this.preferences, this.embedded = false});
+  final bool embedded;
   final AppPreferences preferences;
   @override
   State<SyncSettingsPage> createState() => _SyncSettingsPageState();
@@ -425,6 +426,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
         children: sections,
       );
     }
+    if (widget.embedded) return Column(children: sections);
     return Scaffold(
       appBar: AppBar(title: const Text('同步')),
       body: ListView(padding: const EdgeInsets.all(16), children: sections),

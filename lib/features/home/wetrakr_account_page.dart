@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as fluent;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -211,24 +213,43 @@ class _AccountState extends State<WeTrakrAccountPage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: CupertinoTextField(
-                    controller: keyField,
-                    enabled: !busy,
-                    obscureText: !revealKey,
-                    suffix: IconButton(
-                      tooltip: revealKey ? '隐藏' : '显示',
-                      onPressed: () => setState(() => revealKey = !revealKey),
-                      icon: Icon(
-                        revealKey
-                            ? CupertinoIcons.eye_slash
-                            : CupertinoIcons.eye,
-                      ),
-                    ),
-                    autocorrect: false,
-                    placeholder: service.clientId.isEmpty
-                        ? '请填写 WeTrakr API Key'
-                        : '留空使用内置配置',
-                  ),
+                  child: Platform.isWindows
+                      ? fluent.TextBox(
+                          controller: keyField,
+                          enabled: !busy,
+                          obscureText: !revealKey,
+                          placeholder: service.clientId.isEmpty
+                              ? '请填写 WeTrakr API Key'
+                              : '留空使用内置配置',
+                          suffix: fluent.IconButton(
+                            icon: Icon(
+                              revealKey
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () =>
+                                setState(() => revealKey = !revealKey),
+                          ),
+                        )
+                      : CupertinoTextField(
+                          controller: keyField,
+                          enabled: !busy,
+                          obscureText: !revealKey,
+                          suffix: IconButton(
+                            tooltip: revealKey ? '隐藏' : '显示',
+                            onPressed: () =>
+                                setState(() => revealKey = !revealKey),
+                            icon: Icon(
+                              revealKey
+                                  ? CupertinoIcons.eye_slash
+                                  : CupertinoIcons.eye,
+                            ),
+                          ),
+                          autocorrect: false,
+                          placeholder: service.clientId.isEmpty
+                              ? '请填写 WeTrakr API Key'
+                              : '留空使用内置配置',
+                        ),
                 ),
                 CoveSettingsTile(
                   icon: CupertinoIcons.check_mark,
@@ -253,12 +274,30 @@ class _AccountState extends State<WeTrakrAccountPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CupertinoButton.filled(
-                    onPressed: busy || service.clientId.isEmpty
-                        ? null
-                        : () => _run(_device),
-                    child: const Text('设备码授权登录'),
-                  ),
+                  if (Platform.isWindows)
+                    fluent.FilledButton(
+                      onPressed: busy || service.clientId.isEmpty
+                          ? null
+                          : () => _run(_device),
+                      child: const Text('设备码授权登录'),
+                    )
+                  else
+                    CupertinoButton.filled(
+                      onPressed: busy || service.clientId.isEmpty
+                          ? null
+                          : () => _run(_device),
+                      child: const Text('设备码授权登录'),
+                    ),
+                  if (Platform.isWindows)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: fluent.Button(
+                        onPressed: busy || service.clientId.isEmpty
+                            ? null
+                            : () => _run(_browser),
+                        child: const Text('浏览器一键授权（PKCE）'),
+                      ),
+                    ),
                   if (Platform.isAndroid)
                     CupertinoButton(
                       onPressed: busy || service.clientId.isEmpty

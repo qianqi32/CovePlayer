@@ -32,7 +32,8 @@ class _SimklAccountPageState extends State<SimklAccountPage> {
 
   bool get _canAuthorize =>
       !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android;
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   @override
   void initState() {

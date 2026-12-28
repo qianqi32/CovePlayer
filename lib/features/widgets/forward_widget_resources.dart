@@ -73,7 +73,8 @@ class _State extends State<ForwardResourceCards> {
 
   @override
   Widget build(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.android ||
+    if ((defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.windows) ||
         widget.item.ids.isEmpty && widget.item.link.isEmpty) {
       return const SizedBox.shrink();
     }
