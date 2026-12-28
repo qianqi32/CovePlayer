@@ -193,6 +193,8 @@ class CupertinoHomeContentController extends ChangeNotifier {
       final server = _serverFor(value.serverId);
       return [
         value.toJson()..remove('filterName'),
+        if (value.tmdbQuery == CupertinoHomeTmdbQuery.animationDay)
+          animationAirDate(int.parse(value.filterId!)),
         if (value.provider == CupertinoHomeDataProvider.server) ...[
           if (server != null) _identity(server),
           if (value.serverSource == CupertinoHomeComponentSource.resume)
@@ -673,6 +675,9 @@ class CupertinoHomeContentController extends ChangeNotifier {
     final category = switch (source.tmdbQuery) {
       CupertinoHomeTmdbQuery.trending => TmdbDiscoveryCategory.trending,
       CupertinoHomeTmdbQuery.nowPlaying => TmdbDiscoveryCategory.nowPlaying,
+      CupertinoHomeTmdbQuery.animationDay => TmdbDiscoveryCategory.animation,
+      CupertinoHomeTmdbQuery.weeklyTrend ||
+      CupertinoHomeTmdbQuery.decade ||
       CupertinoHomeTmdbQuery.topRated =>
         source.tmdbMediaType == CupertinoHomeTmdbMediaType.series
             ? TmdbDiscoveryCategory.series
@@ -697,6 +702,12 @@ class CupertinoHomeContentController extends ChangeNotifier {
         category,
         language: source.language,
         page: page,
+        region: source.watchRegion,
+        weeklyTrend: source.tmdbQuery == CupertinoHomeTmdbQuery.weeklyTrend,
+        animationWeekday: source.tmdbQuery == CupertinoHomeTmdbQuery.animationDay
+            ? int.parse(source.filterId!) : null,
+        decade: source.tmdbQuery == CupertinoHomeTmdbQuery.decade
+            ? int.parse(source.filterId!) : null,
         topRated: source.tmdbQuery == CupertinoHomeTmdbQuery.topRated,
         genreId: source.tmdbQuery == CupertinoHomeTmdbQuery.genre
             ? source.filterId

@@ -21,6 +21,8 @@ enum CupertinoHomeManagerActionType {
   selectServer,
   addBlank,
   addRecommended,
+  addServer,
+  localFiles,
   discover,
   importFile,
   importClipboard,
@@ -140,7 +142,10 @@ String cupertinoHomeTmdbQueryLabel(CupertinoHomeTmdbQuery query) =>
     switch (query) {
       CupertinoHomeTmdbQuery.trending => '趋势',
       CupertinoHomeTmdbQuery.nowPlaying => '热映',
-      CupertinoHomeTmdbQuery.topRated => '高分电影',
+      CupertinoHomeTmdbQuery.topRated => '高分榜',
+      CupertinoHomeTmdbQuery.weeklyTrend => '本周趋势',
+      CupertinoHomeTmdbQuery.animationDay => '追番日历',
+      CupertinoHomeTmdbQuery.decade => '经典年代',
       CupertinoHomeTmdbQuery.movies => '热门电影',
       CupertinoHomeTmdbQuery.series => '热门剧集',
       CupertinoHomeTmdbQuery.animation => '动画',
@@ -241,6 +246,7 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
   required List<CupertinoHomePageConfiguration> pages,
   required List<Server> servers,
   bool canDiscover = false,
+  bool showResources = false,
   required Map<String, CupertinoHomePageConfiguration> sourcePages,
   required String? activeCustomPageId,
   required String? activeServerId,
@@ -257,6 +263,7 @@ Future<CupertinoHomeManagerAction?> showCupertinoHomePageManager(
     onReorder: onReorder,
     onDelete: onDelete,
     canDiscover: canDiscover,
+    showResources: showResources,
   );
   return showCoveAdaptiveSheet<CupertinoHomeManagerAction>(
     context,
@@ -275,6 +282,7 @@ class _CupertinoHomePageManagerSheet extends StatefulWidget {
     required this.onReorder,
     required this.onDelete,
     required this.canDiscover,
+    required this.showResources,
   });
 
   final List<CupertinoHomePageConfiguration> pages;
@@ -285,6 +293,7 @@ class _CupertinoHomePageManagerSheet extends StatefulWidget {
   final Future<void> Function(List<CupertinoHomePageConfiguration>) onReorder;
   final Future<void> Function(CupertinoHomePageConfiguration) onDelete;
   final bool canDiscover;
+  final bool showResources;
 
   @override
   State<_CupertinoHomePageManagerSheet> createState() =>
@@ -514,6 +523,31 @@ class _CupertinoHomePageManagerSheetState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.showResources) ...[
+                _managerRow(
+                  context,
+                  icon: CupertinoIcons.plus,
+                  title: '添加服务器',
+                  subtitle: null,
+                  last: false,
+                  selected: false,
+                  onTap: () => _finish(
+                    const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.addServer),
+                  ),
+                ),
+                _managerRow(
+                  context,
+                  icon: CupertinoIcons.folder,
+                  title: '本地文件',
+                  subtitle: null,
+                  first: false,
+                  selected: false,
+                  onTap: () => _finish(
+                    const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.localFiles),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (widget.canDiscover) ...[
                 _managerRow(
                   context,

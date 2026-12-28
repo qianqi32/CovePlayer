@@ -116,11 +116,15 @@ class TmdbClient {
     String? companyId,
     String region = 'CN',
     bool topRated = false,
+    bool weeklyTrend = false,
+    int? animationWeekday,
+    int? decade,
   }) async {
     if (page < 1 || page > 500) {
       throw const TmdbApiException(null, 'TMDB 页码无效');
     }
-    final path = switch (category) {
+    final mediaType = category == TmdbDiscoveryCategory.series ? 'tv' : 'movie';
+    final path = weeklyTrend ? '/3/trending/$mediaType/week' : switch (category) {
       TmdbDiscoveryCategory.trending => '/3/trending/all/week',
       TmdbDiscoveryCategory.movies =>
         topRated ? '/3/movie/top_rated' : '/3/movie/popular',
@@ -131,6 +135,7 @@ class TmdbClient {
     };
     final isDiscover =
         category == TmdbDiscoveryCategory.animation ||
+        decade != null ||
         genreId != null ||
         watchProviderId != null ||
         companyId != null;
@@ -147,6 +152,17 @@ class TmdbClient {
       query: {
         'page': '$page',
         if (category == TmdbDiscoveryCategory.animation) 'with_genres': '16',
+        if (animationWeekday != null) ...{
+          'air_date.gte': animationAirDate(animationWeekday),
+          'air_date.lte': animationAirDate(animationWeekday),
+          'timezone': 'Asia/Shanghai',
+        },
+        if (decade != null) ...{
+          'primary_release_date.gte': '$decade-01-01',
+          'primary_release_date.lte': '${decade + 9}-12-31',
+          'sort_by': 'vote_average.desc',
+          'vote_count.gte': '500',
+        },
         if (genreId != null && genreId.trim().isNotEmpty)
           'with_genres': genreId.trim(),
         if (watchProviderId != null && watchProviderId.trim().isNotEmpty) ...{
@@ -600,6 +616,12 @@ class TmdbLocalizedText {
 
   final String? title;
   final String? overview;
+}
+
+String animationAirDate(int weekday, {DateTime? now}) {
+  final today = now ?? DateTime.now().toUtc().add(const Duration(hours: 8));
+  return DateTime.utc(today.year, today.month, today.day + weekday - today.weekday)
+      .toIso8601String().split('T').first;
 }
 
 enum TmdbDiscoveryCategory { trending, movies, series, animation, nowPlaying }

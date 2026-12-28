@@ -50,6 +50,9 @@ enum CupertinoHomeTmdbQuery {
   company,
   nowPlaying,
   topRated,
+  weeklyTrend,
+  animationDay,
+  decade,
 }
 
 enum CupertinoHomeComponentView {
@@ -92,6 +95,7 @@ class CupertinoHomeDataSourceConfiguration {
     this.serverId,
     this.filterId,
     this.filterName,
+    this.watchRegion = 'CN',
     this.language = 'zh-CN',
     this.page = 1,
     this.itemCount = 20,
@@ -114,6 +118,7 @@ class CupertinoHomeDataSourceConfiguration {
     CupertinoHomeTmdbQuery query, {
     String? filterId,
     String? filterName,
+    String watchRegion = 'CN',
     String language = 'zh-CN',
     int page = 1,
     CupertinoHomeTmdbMediaType tmdbMediaType = CupertinoHomeTmdbMediaType.movie,
@@ -123,6 +128,7 @@ class CupertinoHomeDataSourceConfiguration {
          tmdbQuery: query,
          filterId: filterId,
          filterName: filterName,
+         watchRegion: watchRegion,
          language: language,
          page: page,
          tmdbMediaType: tmdbMediaType,
@@ -139,6 +145,7 @@ class CupertinoHomeDataSourceConfiguration {
   final String? serverId;
   final String? filterId;
   final String? filterName;
+  final String watchRegion;
   final String language;
   final int page;
   final int itemCount;
@@ -168,6 +175,7 @@ class CupertinoHomeDataSourceConfiguration {
     serverId: clearServerId ? null : serverId ?? this.serverId,
     filterId: clearFilterId ? null : filterId ?? this.filterId,
     filterName: clearFilterName ? null : filterName ?? this.filterName,
+    watchRegion: watchRegion,
     language: language ?? this.language,
     page: page ?? this.page,
     itemCount: itemCount ?? this.itemCount,
@@ -183,6 +191,7 @@ class CupertinoHomeDataSourceConfiguration {
     'serverSource': serverSource.name,
     'tmdbQuery': tmdbQuery.name,
     'tmdbMediaType': tmdbMediaType.name,
+    if (watchRegion != 'CN') 'watchRegion': watchRegion,
     'language': language,
     'page': page,
     'itemCount': itemCount,
@@ -212,6 +221,15 @@ class CupertinoHomeDataSourceConfiguration {
     final serverId = _optionalText(value['serverId'], 128);
     final filterId = _optionalText(value['filterId'], 128);
     final filterName = _optionalText(value['filterName'], 80);
+    final watchRegion = value['watchRegion'] ?? 'CN';
+    if (tmdbQuery == CupertinoHomeTmdbQuery.animationDay &&
+        (filterId is! String || !RegExp(r'^[1-7]$').hasMatch(filterId))) {
+      return null;
+    }
+    if (tmdbQuery == CupertinoHomeTmdbQuery.decade &&
+        (filterId is! String || !RegExp(r'^[0-9]{3}0$').hasMatch(filterId))) {
+      return null;
+    }
     final language = value['language'];
     final page = value['page'];
     final itemCount = value['itemCount'] ?? 20;
@@ -225,6 +243,8 @@ class CupertinoHomeDataSourceConfiguration {
         serverId == _invalidText ||
         filterId == _invalidText ||
         filterName == _invalidText ||
+        watchRegion is! String ||
+        !RegExp(r'^[A-Z]{2}$').hasMatch(watchRegion) ||
         language is! String ||
         language.trim().isEmpty ||
         language.length > 20 ||
@@ -249,6 +269,7 @@ class CupertinoHomeDataSourceConfiguration {
           ? value['parameters']
           : const {},
       serverSource: serverSource,
+      watchRegion: watchRegion,
       tmdbQuery: tmdbQuery,
       tmdbMediaType: tmdbMediaType,
       serverId: serverId as String?,
