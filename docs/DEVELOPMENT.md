@@ -1,6 +1,6 @@
 # CovePlayer 开发指南
 
-本文集中记录本地开发、构建、验证和发布。模块边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+本文集中记录本地开发、构建、验证和发布。模块边界见 [ARCHITECTURE.md](ARCHITECTURE.md)，版本号与构建号递增铁律见 [VERSIONING.md](VERSIONING.md)。
 
 ## 环境与启动
 
@@ -150,4 +150,4 @@ Android versionCode 和尝鲜序号使用 Release 工作流运行编号加 6（�
 
 首个正式版从 `0.1.0` 开始，不迁移测试版数据。Android 同包名换签名需要卸载测试版再安装，卸载会删除应用本地数据。后续发布沿用正式签名，并确保构建号递增。
 
-关于 → 更新渠道默认稳定版，仅保存在本机。所有渠道都接收正式版。尝鲜版跟随最新完整预发布；每日版以北京时间 04:00 为截止时间，选取此前已发布、Android 和 Windows 产物完整且对应 Verify 成功的尝鲜版，不重复打包。首次部署可手动运行 Update channels 初始化 channels 分支。客户端只打开经 GitHub 标签核验的发布页，不自动安装或降级。
+关于 → 更新渠道默认正式版，仅保存在本机。客户端更新渠道仅保留**正式版（`stable`）**与**尝鲜版（`preview`）**，不再使用「每日版」。所有渠道都会接收更高的正式版；尝鲜版同时跟随最新尝鲜版预发布。每次更新构建与发布前，必须按 [VERSIONING.md](VERSIONING.md) 同步修改 `pubspec.yaml` 与 `lib/app/app_version.dart`，确保版本号与构建号严格递增。
