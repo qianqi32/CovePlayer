@@ -80,6 +80,7 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   assets:
+    - assets/scripts/forward.js
     - LICENSE
     - THIRD_PARTY_NOTICES.md
     - assets/licenses/MDK-SDK-NOTICE.txt

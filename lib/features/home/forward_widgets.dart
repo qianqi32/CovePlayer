@@ -198,7 +198,10 @@ class ForwardWidgets extends ChangeNotifier {
         }
       }
     }
-    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.windows) {
+      return;
+    }
     await Future.wait(['tmdb', 'douban', 'bangumi'].map(_openBuiltin));
   }
 

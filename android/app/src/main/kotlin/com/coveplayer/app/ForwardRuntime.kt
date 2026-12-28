@@ -16,7 +16,7 @@ import org.json.JSONObject
 class ForwardRuntime(private val context: Context, messenger: BinaryMessenger, name: String) {
     private val channel = MethodChannel(messenger, name)
     private val handler = Handler(Looper.getMainLooper())
-    private val host by lazy { context.assets.open("forward.js").bufferedReader().use { it.readText() } }
+    private val host by lazy { context.assets.open("flutter_assets/assets/scripts/forward.js").bufferedReader().use { it.readText() } }
     private var running: Job? = null
 
     init {

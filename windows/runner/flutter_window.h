@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "win32_window.h"
+#include "forward_runtime.h"
 
 struct ITaskbarList3;
 
@@ -78,6 +79,7 @@ class FlutterWindow : public Win32Window {
       player_device_status_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       crash_diagnostics_channel_;
+  std::vector<std::unique_ptr<ForwardRuntime>> forward_runtimes_;
   bool fullscreen_ = false;
   bool system_media_command_enabled_ = false;
   enum class PlayerWindowMode { kMain, kDetached, kPictureInPicture };

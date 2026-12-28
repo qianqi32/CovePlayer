@@ -877,6 +877,13 @@ bool FlutterWindow::OnCreate() {
                          kFlutterViewSubclassId, 0)) {
     return false;
   }
+  for (auto channel : {"cove/forward/builtin", "cove/forward/external",
+                       "cove/forward/tmdb", "cove/forward/douban",
+                       "cove/forward/bangumi", "cove/forward/stream0",
+                       "cove/forward/stream1", "cove/forward/stream2"}) {
+    forward_runtimes_.push_back(std::make_unique<ForwardRuntime>(
+        flutter_controller_->engine()->messenger(), channel));
+  }
   window_control_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "cove_player/window_control",
@@ -1077,6 +1084,7 @@ void FlutterWindow::OnDestroy() {
       flutter_controller_->view() && GetHandle() != nullptr) {
     SetChildContent(flutter_controller_->view()->GetNativeWindow());
   }
+  forward_runtimes_.clear();
   window_control_channel_.reset();
   player_device_status_channel_.reset();
   crash_diagnostics_channel_.reset();
