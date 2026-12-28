@@ -1,15 +1,15 @@
 import '../subscriptions/moviepilot_settings_page.dart';
 import '../../app/cove_motion.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
-import 'package:flutter/services.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../ui/color.dart';
+import '../library/media_detail_info_builder.dart';
 import '../../ui/cove_poster_image.dart';
 import '../../app/artwork_average_color.dart';
 import '../../app/cove_cupertino_design.dart';
@@ -30,14 +30,13 @@ import '../library/tmdb_api.dart';
 import '../widgets/forward_widget_protocol.dart';
 import '../widgets/forward_widget_resources.dart';
 import '../servers/session_controller.dart';
-import '../../ui/shape.dart';
-import '../../ui/typography.dart';
 import 'cupertino_home_components.dart';
-import 'cupertino_search_components.dart';
+
 import 'cupertino_search_page.dart' show CupertinoPublicPersonDetail;
 import 'cupertino_public_home.dart' show CupertinoPublicImage;
 
 part 'cupertino_public_detail_sections.dart';
+part 'cupertino_public_detail_episodes.dart';
 
 class CupertinoPublicDetail extends StatefulWidget {
   const CupertinoPublicDetail({
@@ -77,6 +76,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
   int _episodeGroupIndex = 0;
   int? _selectedEpisodeNumber;
   bool _episodeGrid = false;
+  void _updateEpisode(VoidCallback update) => setState(update);
   // The detail owns its artwork instead of publishing it into the root scope.
   // Nested pages and a later return to the home page cannot inherit stale art.
   final ValueNotifier<CoveCupertinoArtwork> _artwork = ValueNotifier(
@@ -142,8 +142,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
 
   void _handleScroll() {
     if (!_scrollController.hasClients) return;
-    final pastArtwork =
-        _scrollController.titleProgress >= .5;
+    final pastArtwork = _scrollController.titleProgress >= .5;
     if (pastArtwork != _scrolledPastArtwork) {
       setState(() => _scrolledPastArtwork = pastArtwork);
     }
@@ -232,20 +231,35 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final revision = _revision;
     final show = widget.item.id.toString();
     final text = context.l10n;
-    final servers = widget.session.servers.where((server) => server.token.isNotEmpty).toList();
+    final servers = widget.session.servers
+        .where((server) => server.token.isNotEmpty)
+        .toList();
     if (servers.isEmpty) return;
     setState(() => _mappingEpisode = true);
     try {
-      final server = servers.length == 1 ? servers.first : await showCoveChoiceDialog(context,
-        title: text.text('选择播放来源'), value: null,
-        choices: [for (final server in servers) CoveChoiceOption(value: server, label: server.label)],
-      );
+      final server = servers.length == 1
+          ? servers.first
+          : await showCoveChoiceDialog(
+              context,
+              title: text.text('选择播放来源'),
+              value: null,
+              choices: [
+                for (final server in servers)
+                  CoveChoiceOption(value: server, label: server.label),
+              ],
+            );
       if (server == null || !mounted || revision != _revision) return;
       final shows = <String, MediaItem>{};
       for (final term in _sourceTitles) {
-        final results = await _repository.search(server, term, includeItemTypes: 'Series');
+        final results = await _repository.search(
+          server,
+          term,
+          includeItemTypes: 'Series',
+        );
         for (final result in results) {
-          if (result.isSeries && result.tmdbId == show) shows[result.id] = result;
+          if (result.isSeries && result.tmdbId == show) {
+            shows[result.id] = result;
+          }
         }
         if (shows.isNotEmpty) break;
       }
@@ -254,28 +268,60 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         showCoveFeedback(context, text.text('媒体库中未找到本集'));
         return;
       }
-      final series = shows.length == 1 ? shows.values.single : await showCoveChoiceDialog<MediaItem>(context,
-        title: text.text('选择剧集'), value: null,
-        choices: [for (final row in shows.values) CoveChoiceOption(value: row, label: row.title, description: row.year?.toString())],
-      );
+      final series = shows.length == 1
+          ? shows.values.single
+          : await showCoveChoiceDialog<MediaItem>(
+              context,
+              title: text.text('选择剧集'),
+              value: null,
+              choices: [
+                for (final row in shows.values)
+                  CoveChoiceOption(
+                    value: row,
+                    label: row.title,
+                    description: row.year?.toString(),
+                  ),
+              ],
+            );
       if (series == null || !mounted || revision != _revision) return;
       final items = await _repository.playableEpisodesFor(server, series);
       if (!mounted || revision != _revision) return;
-      final choice = await showCoveChoiceDialog<String>(context,
-        title: '${text.text('重新匹配分集')} · S$season E$number', value: null,
+      final choice = await showCoveChoiceDialog<String>(
+        context,
+        title: '${text.text('重新匹配分集')} · S$season E$number',
+        value: null,
         choices: [
           CoveChoiceOption(value: '', label: text.text('恢复自动匹配')),
-          for (final item in items) if (item.isPlayable && item.seriesId == series.id)
-            CoveChoiceOption(value: item.id, label: item.title,
-              description: [if (item.numbering.season != null) 'S${item.numbering.season}',
-                if (item.numbering.episode != null) 'E${item.numbering.episode}', ?item.premiereDate].join(' · ')),
+          for (final item in items)
+            if (item.isPlayable && item.seriesId == series.id)
+              CoveChoiceOption(
+                value: item.id,
+                label: item.title,
+                description: [
+                  if (item.numbering.season != null)
+                    'S${item.numbering.season}',
+                  if (item.numbering.episode != null)
+                    'E${item.numbering.episode}',
+                  ?item.premiereDate,
+                ].join(' · '),
+              ),
         ],
       );
-      if (choice == null || !mounted || revision != _revision || !widget.session.servers.contains(server)) return;
-      await EpisodeMapping(server, show).confirm(season, number, choice.isEmpty ? null : choice);
+      if (choice == null ||
+          !mounted ||
+          revision != _revision ||
+          !widget.session.servers.contains(server)) {
+        return;
+      }
+      await EpisodeMapping(
+        server,
+        show,
+      ).confirm(season, number, choice.isEmpty ? null : choice);
       if (mounted && revision == _revision) _loadSources();
     } on Object {
-      if (mounted && revision == _revision) showCoveFeedback(context, text.text('分集匹配失败'));
+      if (mounted && revision == _revision) {
+        showCoveFeedback(context, text.text('分集匹配失败'));
+      }
     } finally {
       if (mounted) setState(() => _mappingEpisode = false);
     }
@@ -400,28 +446,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
   Widget build(BuildContext context) {
     final preferences =
         widget.preferences ?? CoveCupertinoGeneralScope.maybeOf(context);
-    final cinema = CoveCupertinoLayout.usesAndroidStyle(context) &&
-        (preferences?.cupertinoBackgroundStyle ?? CupertinoBackgroundStyle.defaultColor) ==
-            CupertinoBackgroundStyle.defaultColor;
-    Widget scene = Builder(builder: _buildScene);
-    if (cinema) {
-      final outer = material.Theme.of(context);
-      final scheme = coveColorScheme(
-        seedColor: outer.colorScheme.primary,
-        brightness: Brightness.dark,
-      ).copyWith(surface: const Color(0xFF17181A));
-      scene = material.Theme(
-        data: outer.copyWith(brightness: Brightness.dark, colorScheme: scheme),
-        child: CupertinoTheme(
-          data: CupertinoTheme.of(context).copyWith(
-            brightness: Brightness.dark,
-            primaryColor: scheme.primary,
-            primaryContrastingColor: scheme.onPrimary,
-          ),
-          child: scene,
-        ),
-      );
-    }
+    final scene = Builder(builder: _buildScene);
     if (preferences == null) return scene;
     return CoveCupertinoGeneralScope(
       preferences: preferences,
@@ -436,345 +461,126 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final overview = _detail?.overview?.trim().isNotEmpty == true
         ? _detail!.overview!.trim()
         : item.overview.trim();
-    final playButton = _primaryPlayButton(context);
-    final background = CoveCupertinoColors.background(context);
-    final page = CoveCupertinoImmersivePage(
-      scrollController: _scrollController,
-      overlays: [
-        CupertinoDetailNavigation(
-          controller: _scrollController,
-          title: _detail?.title.trim().isNotEmpty == true
-              ? _detail!.title.trim()
-              : item.title,
-          background: background,
-        ),
-        Positioned(
-          left: 14,
-          top: MediaQuery.paddingOf(context).top + 8,
-          child: CoveCupertinoGlassIconButton(
-            icon: CupertinoIcons.back,
-            label: '返回',
-            onPressed: () => Navigator.maybePop(context),
-          ),
-        ),
-        Positioned(
-          right: 14,
-          top: MediaQuery.paddingOf(context).top + 8,
-          child: CoveCupertinoMenuAnchor(
-            enabled: CoveCupertinoLayout.usesAndroidStyle(context),
-            onPointerOpen: _showMoreMenu,
-            builder: (anchorContext) => CoveCupertinoGlassIconButton(
-              icon: CupertinoIcons.ellipsis,
-              label: '更多操作',
-              onPressed: () => _showMoreMenu(anchorContext),
+
+    final title = _detail?.title.trim().isNotEmpty == true
+        ? _detail!.title.trim()
+        : item.title;
+    final paths = _heroImagePaths;
+    final artwork =
+        CoveCupertinoGeneralScope.artworkOf(context) ?? _artwork.value;
+    return CupertinoDetailShell(
+      controller: _scrollController,
+      title: title,
+      hasImage: artwork.image != null,
+      pastArtwork: _scrolledPastArtwork,
+      image: artwork.image,
+      surface: artwork.color,
+      cinemaColor: artwork.color,
+      onMenu: _showMoreMenu,
+      artwork: paths.isEmpty || _heroFailed
+          ? null
+          : _heroImage(context, paths, 0, _heroIdentity(context)),
+      identity: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          cupertinoMediaIdentity(
+            context,
+            controller: _scrollController,
+            displayTitle: title,
+            logo: tmdbImageUrl(
+              _detail?.logoPath,
+              preferences: widget.preferences,
             ),
+            year: (_detail?.releaseDate ?? item.date)?.split('-').first,
+            duration: _detail?.runtimeMinutes == null
+                ? null
+                : '${_detail!.runtimeMinutes} 分钟',
+            officialRating: _sources.firstOrNull?.item.officialRating,
+            genres: _detail?.genres ?? const [],
           ),
-        ),
-      ],
-      slivers: [
-        SliverToBoxAdapter(child: _buildHero(context, playButton)),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            CoveCupertinoLayout.pageHorizontalInset(context),
-            12,
-            CoveCupertinoLayout.pageHorizontalInset(context),
-            CoveCupertinoTokens.rootNavigationClearance +
-                MediaQuery.paddingOf(context).bottom,
-          ),
-          sliver: SliverList.list(
-            children: [
-              if (overview.isNotEmpty)
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: CupertinoDetailOverview(overview: overview),
-                  ),
-                ),
-              if (rating != null && rating > 0) ...[
-                const SizedBox(height: 12),
-                CupertinoDetailRatingsRow(badges: [
-                  CupertinoDetailRatingBadge(
-                    source: CupertinoRatingSource.tmdb,
-                    value: rating.toStringAsFixed(1),
-                  ),
-                ]),
-              ],
-              if (_detailLoading && _detail == null)
-                const CoveCupertinoStatus(message: '正在加载详细资料')
-              else if (_detailFailure)
-                CoveCupertinoStatus(
-                  message: _client.isConfigured
-                      ? '详细资料暂时无法加载'
-                      : 'TMDB 未配置，无法加载详细资料',
-                  onRetry: () {
-                    setState(() {
-                      _detailFailure = false;
-                      _detailLoading = true;
-                    });
-                    unawaited(_loadDetail());
-                  },
-                ),
-              if (_detail?.seasons.isNotEmpty == true) ...[
-                const SizedBox(height: 26),
-                _episodeSection(context),
-              ] else if (_detail != null && !item.isMovie) ...[
-                const SizedBox(height: 18),
-                const CoveCupertinoSectionTitle('剧集'),
-                const CoveCupertinoStatus(message: '暂无分集'),
-              ],
-              const SizedBox(height: 26),
-              if (item.id > 0 &&
-                  item.hasKnownMediaType &&
-                  (item.isMovie || _seasonNumber != null))
-                MoviePilotButton(
-                  key: ValueKey((item.id, item.isMovie, _seasonNumber)),
-                  item: item,
-                  season: item.isMovie ? null : _seasonNumber,
-                ),
-              CoveCupertinoSectionTitle(
-                '资源',
-                trailing: _sources.isEmpty
-                    ? null
-                    : CoveCupertinoGlassIconButton(
-                        icon: CupertinoIcons.refresh,
-                        label: '刷新资源',
-                        onPressed: _searching || _startingPlayback
-                            ? null
-                            : _loadSources,
-                      ),
-              ),
-              if (widget.preferences case final prefs?)
-                ForwardResourceCards(
-                  item is ForwardDiscovery ? item.media : ForwardMediaItem({
-                    'title': item.title, 'tmdbId': item.id,
-                    'mediaType': item.isMovie ? 'movie' : 'tv',
-                  }), prefs, season: _seasonNumber, episode: _selectedEpisodeNumber,
-                ),
-              if (!widget.item.isMovie && _selectedEpisodeNumber != null)
-                CupertinoButton(
-                  onPressed: _mappingEpisode || _startingPlayback ? null : _rematchEpisode,
-                  child: Text(context.l10n.text('重新匹配分集')),
-                ),
-              if (_sources.isNotEmpty)
-                SizedBox(
-                  height:
-                      124 * (MediaQuery.textScalerOf(context).scale(14) / 14),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _sources.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) =>
-                        _sourceCard(context, _sources[index]),
-                  ),
-                )
-              else if (_searching)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CupertinoActivityIndicator()),
-                )
-              else if (_sourceFailure)
-                CoveCupertinoStatus(message: '资源查找失败', onRetry: _loadSources)
-              else
-                CoveCupertinoStatus(
-                  message:
-                      widget.session.servers.any(
-                        (server) => server.token.trim().isNotEmpty,
-                      )
-                      ? item.isMovie || _selectedEpisodeNumber != null
-                            ? '未找到入库资源'
-                            : '暂无可查询的分集'
-                      : '尚未连接可用的服务器',
-                ),
-              if (_searching && _sources.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: CupertinoActivityIndicator(radius: 8),
-                ),
-              if (!_searching && _sourceFailure && _sources.isNotEmpty)
-                CoveCupertinoStatus(message: '部分来源查找失败', onRetry: _loadSources),
-              ..._additionalSections(context),
-              if (_detail?.genres.isNotEmpty == true) ...[
-                const SizedBox(height: 26),
-                const CoveCupertinoSectionTitle('分类'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 9,
-                  children: [
-                    for (final genre in _detail!.genres)
-                      CoveCupertinoLiquidSurface(
-                        radius: 18,
-                        elevated: false,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 8,
-                          ),
-                          child: Text(genre),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-    final onImage = !_scrolledPastArtwork && _artwork.value.image != null;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value:
-          (onImage || background.computeLuminance() <= .35
-                  ? SystemUiOverlayStyle.light
-                  : SystemUiOverlayStyle.dark)
-              .copyWith(statusBarColor: const Color(0x00000000)),
-      child: page,
+          if (_heroFailed)
+            CupertinoButton(
+              onPressed: () => setState(_invalidateArtwork),
+              child: const Text('图片加载失败，重试'),
+            ),
+        ],
+      ),
+      body: (context) => _body(context, overview, rating),
     );
   }
 
-  Widget _buildHero(BuildContext context, Widget? primaryButton) {
+  Widget _body(BuildContext context, String overview, num? rating) {
     final item = widget.item;
-    final paths = _heroImagePaths;
-    final hasArtwork = paths.isNotEmpty && !_heroFailed;
-    final size = MediaQuery.sizeOf(context);
-    final portrait = size.height >= size.width;
-    final useSenPlayerLayout =
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android;
-    final imageHeight = hasArtwork
-        ? (portrait
-                  ? (size.width * 1.10).clamp(300.0, 560.0)
-                  : CoveCupertinoLayout.isAndroidPad(context)
-                  ? CoveCupertinoLayout.heroHeight(context, detail: true)
-                  : (size.height * .72).clamp(200.0, 440.0))
-              .toDouble()
-        : MediaQuery.paddingOf(context).top + 76;
-    final logo = tmdbImageUrl(_detail?.logoPath, preferences: widget.preferences);
-    final titleStyle = widget.preferences?.detailTitleStyle;
-    final title = _detail?.title.trim().isNotEmpty == true ? _detail!.title.trim() : item.title;
-    return Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasArtwork)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: imageHeight,
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0, .64, .95, 1],
-                colors: [
-                  CupertinoColors.white,
-                  CupertinoColors.white,
-                  Color(0x00000000),
-                  Color(0x00000000),
-                ],
-              ).createShader(bounds),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _heroImage(context, paths, 0, _heroIdentity(context)),
-                  if (_artwork.value.image != null)
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0, .30, .55],
-                          colors: [
-                            Color(0xA6000000),
-                            Color(0x00000000),
-                            Color(0x00000000),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            CoveCupertinoLayout.pageHorizontalInset(context),
-            imageHeight -
-                (hasArtwork ? (portrait ? imageHeight * .18 : 44) : 0),
-            CoveCupertinoLayout.pageHorizontalInset(context),
-            8,
-          ),
-          child: Center(
+        if (_primaryPlayButton(context) case final playButton?) ...[
+          playButton,
+          const SizedBox(height: 12),
+        ],
+        if (overview.isNotEmpty)
+          Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CupertinoDetailIdentity(
-                    key: _scrollController.identityKey,
-                    titleStyle: CoveCupertinoLayout.usesAndroidStyle(context)
-                        ? null
-                        : TextStyle(
-                            fontSize: 28,
-                            height: 1.12,
-                            fontWeight: FontWeight.w700,
-                            color: CupertinoColors.label.resolveFrom(context),
-                          ),
-                    titleMetadataSpacing: useSenPlayerLayout ? 16 : 38,
-                    metadataGenreSpacing: useSenPlayerLayout ? 8 : 12,
-                    metadataStyle: CoveCupertinoLayout.usesAndroidStyle(context)
-                        ? null
-                        : TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: CupertinoColors.label.resolveFrom(context),
-                          ),
-                    genreStyle: CoveCupertinoLayout.usesAndroidStyle(context)
-                        ? null
-                        : TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: CupertinoColors.label.resolveFrom(context),
-                          ),
-                    title: title,
-                    titleWidget: logo == null || titleStyle == DetailTitleStyle.textOnly ? null : Column(
-                      children: [
-                        CovePosterImage(
-                          imageUrl: logo,
-                          height: 72,
-                          fit: BoxFit.contain,
-                          placeholder: (_, _) => Text(title),
-                          errorWidget: (_, _, _) => titleStyle == DetailTitleStyle.textAndLogo ? const SizedBox.shrink() : Text(title),
-                        ),
-                        if (titleStyle == DetailTitleStyle.textAndLogo) Text(title),
-                      ],
-                    ),
-                    year: (_detail?.releaseDate ?? item.date)?.split('-').first,
-                    duration: _detail?.runtimeMinutes == null
-                        ? null
-                        : '${_detail!.runtimeMinutes} 分钟',
-                    officialRating: _sources.isEmpty
-                        ? null
-                        : _sources.first.item.officialRating,
-                    genres: _detail?.genres ?? const [],
-                  ),
-                  if (_heroFailed)
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => setState(_invalidateArtwork),
-                      child: Text(
-                        '图片加载失败，重试',
-                        style: CoveCupertinoTypography.metadata(context),
-                      ),
-                    ),
-                  if (primaryButton != null) ...[
-                    const SizedBox(height: 18),
-                    primaryButton,
-                  ],
-                ],
-              ),
+              child: CupertinoDetailOverview(overview: overview),
             ),
           ),
-        ),
+        if (rating != null && rating > 0) ...[
+          const SizedBox(height: 12),
+          CupertinoDetailRatingsRow(
+            badges: [
+              CupertinoDetailRatingBadge(
+                source: CupertinoRatingSource.tmdb,
+                value: rating.toStringAsFixed(1),
+              ),
+            ],
+          ),
+        ],
+        if (_detailLoading && _detail == null)
+          const CoveCupertinoStatus(message: '正在加载详细资料')
+        else if (_detailFailure)
+          CoveCupertinoStatus(
+            message: _client.isConfigured ? '详细资料暂时无法加载' : 'TMDB 未配置，无法加载详细资料',
+            onRetry: () {
+              setState(() {
+                _detailFailure = false;
+                _detailLoading = true;
+              });
+              unawaited(_loadDetail());
+            },
+          ),
+        if (_detail?.seasons.isNotEmpty == true) ...[
+          const SizedBox(height: 26),
+          _episodeSection(context),
+        ] else if (_detail != null && !item.isMovie) ...[
+          const SizedBox(height: 18),
+          const CoveCupertinoSectionTitle('剧集'),
+          const CoveCupertinoStatus(message: '暂无分集'),
+        ],
+        ..._resources(context),
+        ..._additionalSections(context),
+        if (_detail?.genres.isNotEmpty == true) ...[
+          const SizedBox(height: 26),
+          const CoveCupertinoSectionTitle('分类'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 9,
+            children: [
+              for (final genre in _detail!.genres)
+                CoveCupertinoLiquidSurface(
+                  radius: 18,
+                  elevated: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 8,
+                    ),
+                    child: Text(genre),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -822,7 +628,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
   }
 
   ({OtherPlaybackSource entry, PlaybackMediaSource mediaSource})?
-      get _directPlaybackSource {
+  get _directPlaybackSource {
     final result = _sourceResult;
     if (result == null || !result.isComplete || result.unavailableServers > 0) {
       return null;
@@ -836,7 +642,9 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     return (entry: entry, mediaSource: version);
   }
 
-  Future<void> _playSelectedSource() async {
+  Future<void> _playSelectedSource([
+    ({OtherPlaybackSource entry, PlaybackMediaSource mediaSource})? requested,
+  ]) async {
     final result = _sourceResult;
     if (_startingPlayback || result == null || result.entries.isEmpty) return;
     final revision = _revision;
@@ -846,9 +654,14 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     });
     try {
       final selection =
+          requested ??
           _directPlaybackSource ??
-          await chooseCupertinoPlaybackSource(context, result,
-              showBadges: widget.preferences?.playerUiPreferences.resourceBadges ?? true);
+          await chooseCupertinoPlaybackSource(
+            context,
+            result,
+            showBadges:
+                widget.preferences?.playerUiPreferences.resourceBadges ?? true,
+          );
       if (selection == null || !mounted || revision != _revision) return;
       final entry = selection.entry;
       final preferences = widget.preferences;
@@ -888,465 +701,36 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     if (_sources.isEmpty) return null;
     final directSource = _directPlaybackSource;
     final resume =
-        widget.preferences != null && directSource?.entry.item.hasResume == true;
+        widget.preferences != null &&
+        directSource?.entry.item.hasResume == true;
     final action = resume ? '继续播放' : '播放';
-    final label = widget.item.isMovie
-        ? action
-        : '$action S$_seasonNumber E$_selectedEpisodeNumber';
-    final button = _primaryButton(
-      context,
-      _startingPlayback ? '正在打开播放器…' : label,
-      _startingPlayback ? null : () => unawaited(_playSelectedSource()),
+    final button = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: CoveCupertinoLayout.isTablet(context)
+              ? 400
+              : MediaQuery.sizeOf(context).width * .76,
+        ),
+        child: cupertinoDetailPlayButton(
+          context,
+          label: action,
+          target: widget.item.isMovie
+              ? null
+              : 'S$_seasonNumber E$_selectedEpisodeNumber',
+          loading: _startingPlayback,
+          onPressed: () => unawaited(_playSelectedSource()),
+        ),
+      ),
     );
     final error = _playbackError;
     if (error == null) return button;
     return Column(
       children: [
         button,
-        Semantics(
-          liveRegion: true,
-          child: CoveCupertinoStatus(message: error),
-        ),
+        Semantics(liveRegion: true, child: CoveCupertinoStatus(message: error)),
       ],
     );
   }
-
-  Widget _primaryButton(
-    BuildContext context,
-    String label,
-    VoidCallback? onPressed,
-  ) {
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final darkButton = dark && !CoveCupertinoLayout.usesAndroidStyle(context);
-    final foreground = darkButton ? CupertinoColors.white : CupertinoColors.black;
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: CoveCupertinoLayout.isTablet(context)
-              ? 400
-              : MediaQuery.sizeOf(context).width * .74,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: double.infinity,
-            minHeight: 54,
-          ),
-          child: material.FilledButton.icon(
-            onPressed: onPressed,
-            style: material.FilledButton.styleFrom(
-              backgroundColor: darkButton
-                  ? const Color(0xFF303034)
-                  : CupertinoColors.white,
-              foregroundColor: foreground,
-              disabledBackgroundColor: darkButton
-                  ? const Color(0xFF303034)
-                  : CupertinoColors.white,
-              disabledForegroundColor: foreground.withValues(alpha: .45),
-              shape: CoveShape.full,
-            ),
-            icon: const Icon(CupertinoIcons.play_fill, size: 20),
-            label: Text(label, textAlign: TextAlign.center),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _episodeSection(BuildContext context) {
-    final seasons = _detail!.seasons;
-    final selected =
-        seasons.where((season) => season.number == _seasonNumber).firstOrNull ??
-        seasons.first;
-    final episodes = _episodes ?? const <TmdbEpisode>[];
-    return CupertinoEpisodeBrowser(
-      title: selected.name.trim().isEmpty
-          ? '第 ${selected.number} 季'
-          : selected.name,
-      seasons: {
-        for (final season in seasons)
-          '${season.number}': season.name.trim().isEmpty
-              ? '第 ${season.number} 季'
-              : season.name,
-      },
-      selectedSeasonId: '${selected.number}',
-      onSelectSeason: (number) => unawaited(_loadSeason(int.parse(number))),
-      episodeCount: episodes.length,
-      groupIndex: _episodeGroupIndex,
-      onGroupChanged: (index) => setState(() => _episodeGroupIndex = index),
-      loading: _episodes == null && !_episodeFailure,
-      failed: _episodeFailure,
-      onRetry: () => unawaited(_loadSeason(selected.number)),
-      onViewAll: () => unawaited(_openAllEpisodes(selected, episodes)),
-      itemBuilder: (context, index, width) => _episodeCard(
-        context,
-        episodes[index],
-        width: width,
-        onPressed: () => _selectEpisode(episodes[index]),
-      ),
-    );
-  }
-
-  void _selectEpisode(TmdbEpisode episode) {
-    if (_startingPlayback || episode.number == _selectedEpisodeNumber) return;
-    setState(() => _selectedEpisodeNumber = episode.number);
-    _loadSources();
-  }
-
-  Widget _episodeCard(
-    BuildContext context,
-    TmdbEpisode episode, {
-    required double width,
-    required VoidCallback onPressed,
-    bool compact = false,
-  }) {
-    final selected = episode.number == _selectedEpisodeNumber;
-    final imageWidth = compact
-        ? (width * .44).clamp(0.0, 420.0).toDouble()
-        : width;
-    final imageInner = ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(
-        selected ? 14 : CoveCupertinoTokens.thumbnailRadius,
-      ),
-      child: _publicImage(episode.stillPath, 'w500'),
-    );
-    final artwork = SizedBox(
-      width: imageWidth,
-      height: imageWidth / CoveCupertinoTokens.landscapeAspectRatio,
-      child: selected
-          ? DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(
-                    color: CoveCupertinoColors.primaryText(context),
-                    width: 2,
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2.5),
-                child: imageInner,
-              ),
-            )
-          : imageInner,
-    );
-    final name = episode.name.trim();
-    final metadata = [
-      if (episode.runtimeMinutes != null && episode.runtimeMinutes! > 0)
-        '${episode.runtimeMinutes} 分钟',
-      if (episode.airDate?.trim().isNotEmpty == true) episode.airDate!.trim(),
-    ].join(' · ');
-    final overview = episode.overview?.trim();
-    final information = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          name.isEmpty ? 'E${episode.number}' : 'E${episode.number}. $name',
-          maxLines: compact ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-          style: CoveCupertinoTypography.body(context),
-        ),
-        if (metadata.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            metadata,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoTypography.metadata(context),
-          ),
-        ],
-        if (overview?.isNotEmpty == true) ...[
-          const SizedBox(height: 6),
-          Text(
-            overview!,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: CoveCupertinoTypography.metadata(context)
-                .copyWith(height: 1.35),
-          ),
-        ],
-      ],
-    );
-    final content = compact
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              artwork,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: information,
-                ),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [artwork, const SizedBox(height: 8), information],
-          );
-    return SizedBox(
-      width: width,
-      child: Semantics(
-        selected: selected,
-        child: CupertinoButton(
-          minimumSize: Size.zero,
-          padding: EdgeInsets.zero,
-          alignment: Alignment.topLeft,
-          onPressed: onPressed,
-          child: content,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openAllEpisodes(
-    TmdbSeason season,
-    List<TmdbEpisode> episodes,
-  ) async {
-    final artwork = _artwork.value;
-    final preferences =
-        widget.preferences ?? CoveCupertinoGeneralScope.maybeOf(context);
-    final seriesOverview = _detail?.overview?.trim().isNotEmpty == true
-        ? _detail!.overview!.trim()
-        : widget.item.overview.trim();
-    final selected = await Navigator.of(context).push<TmdbEpisode>(
-      coveCupertinoPageRoute<TmdbEpisode>(context,
-        builder: (routeContext) => _scopeSeasonPage(
-          preferences,
-          artwork,
-          CupertinoSeasonEpisodesPage(
-            title: season.name.trim().isEmpty
-                ? '第 ${season.number} 季'
-                : season.name,
-            initialGrid: _episodeGrid,
-            onLayoutChanged: (grid) {
-              if (mounted) setState(() => _episodeGrid = grid);
-            },
-            summary: CupertinoSeasonSummary(
-              title: season.name.trim().isEmpty
-                  ? '第 ${season.number} 季'
-                  : season.name,
-              episodeCount: episodes.length,
-              subtitle: _detail?.title.trim().isNotEmpty == true
-                  ? _detail!.title.trim()
-                  : widget.item.title,
-              image: _publicImage(_heroImagePaths.firstOrNull, 'w780'),
-              overview: seriesOverview.isEmpty
-                  ? null
-                  : '${context.l10n.text('剧集简介')}：$seriesOverview',
-            ),
-            collectionBuilder: (context, grid) {
-              if (grid) {
-                final layout = AppDisplayLayoutScope.of(context);
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final spacing = layout.gridCrossAxisSpacing;
-                    final numberStyle = CoveCupertinoTypography.body(context);
-                    final minCellExtent = math.max(
-                      44.0,
-                      MediaQuery.textScalerOf(context)
-                                  .scale(numberStyle.fontSize ?? 15) *
-                              (numberStyle.height ?? 1) +
-                          16,
-                    );
-                    final columns =
-                        ((constraints.maxWidth + spacing) /
-                                (minCellExtent + spacing))
-                            .floor()
-                            .clamp(1, 6);
-                    final cellWidth =
-                        (constraints.maxWidth - (columns - 1) * spacing) /
-                        columns;
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: spacing,
-                        mainAxisSpacing: layout.gridMainAxisSpacing,
-                        mainAxisExtent: math.max(minCellExtent, cellWidth),
-                      ),
-                      itemCount: episodes.length,
-                      itemBuilder: (context, index) {
-                        final isSelected =
-                            episodes[index].number == _selectedEpisodeNumber;
-                        return Semantics(
-                          selected: isSelected,
-                          child: CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            onPressed: () =>
-                                Navigator.of(routeContext).pop(episodes[index]),
-                            child: SizedBox.expand(
-                              child: CoveCupertinoLiquidSurface(
-                                radius: 12,
-                                elevated: false,
-                                borderColor: isSelected
-                                    ? CoveCupertinoColors.selectionAccent(
-                                        context,
-                                      )
-                                    : null,
-                                child: Center(
-                                  child: Text(
-                                    '${episodes[index].number}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: isSelected
-                                        ? numberStyle.copyWith(
-                                            color:
-                                                CoveCupertinoColors.selectionAccent(
-                                                  context,
-                                                ),
-                                          )
-                                        : numberStyle,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              }
-              return LayoutBuilder(
-                builder: (context, constraints) => Column(
-                  children: [
-                    for (var index = 0; index < episodes.length; index++) ...[
-                      if (index > 0) const SizedBox(height: 16),
-                      _episodeCard(
-                        context,
-                        episodes[index],
-                        width: constraints.maxWidth,
-                        compact: true,
-                        onPressed: () =>
-                            Navigator.of(routeContext).pop(episodes[index]),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    if (!mounted || selected == null || _seasonNumber != season.number) return;
-    final index = episodes.indexOf(selected);
-    if (index < 0) return;
-    _episodeGroupIndex = index ~/ cupertinoEpisodeGroupSize;
-    _selectEpisode(selected);
-  }
-
-  Widget _scopeSeasonPage(
-    AppPreferences? preferences,
-    CoveCupertinoArtwork artwork,
-    Widget child,
-  ) => preferences == null
-      ? child
-      : _PublicSeasonArtworkScope(
-          preferences: preferences,
-          artwork: artwork,
-          child: child,
-        );
-
-  Widget _sourceCard(BuildContext context, OtherPlaybackSource source) {
-    final version = source.mediaSources.singleOrNull;
-    final size = version?.sizeBytes;
-    final bitrate = version?.bitrate;
-    final metrics = [
-      if (version?.height case final int height when height > 0) '${height}p',
-      if (version?.videoRangeType ?? version?.videoRange
-          case final String range)
-        range,
-      if (size != null && size > 0)
-        '${(size / (size >= 1073741824 ? 1073741824 : 1048576)).toStringAsFixed(1)} ${size >= 1073741824 ? 'GB' : 'MB'}',
-      if (bitrate != null && bitrate > 0)
-        '${(bitrate / 1000000).toStringAsFixed(1)} Mbps',
-      if (version == null) '${source.mediaSources.length} 个版本',
-    ];
-    return SizedBox(
-      width: (MediaQuery.sizeOf(context).width * .50).clamp(178.0, 238.0),
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: () => Navigator.of(context).pushNamed(
-          AppRoutes.detail,
-          arguments: ServerMediaItemArguments(
-            server: source.server,
-            item: source.item,
-          ),
-        ),
-        child: CoveCupertinoLiquidSurface(
-          radius: CoveCupertinoTokens.groupRadius,
-          elevated: false,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CoveCupertinoServerIcon(server: source.server, size: 24),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        source.server.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.body(context)
-                            .copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    if (source.server.routeName.trim().isNotEmpty)
-                      Flexible(
-                        child: _sourceBadge(
-                          context,
-                          source.server.routeName.trim(),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  source.item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: CoveCupertinoTypography.metadata(context),
-                ),
-                const Spacer(),
-                Text(
-                  metrics.join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: CoveCupertinoTypography.metadata(context),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 线路徽章：Capy 来源卡的“徽章”语义，用服务器已有线路名表达。
-  Widget _sourceBadge(BuildContext context, String label) => ClipRSuperellipse(
-    borderRadius: CoveRadius.full,
-    child: ColoredBox(
-      color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: CoveCupertinoTypography.metadata(context)
-              .copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-    ),
-  );
 
   Future<void> _showMoreMenu(BuildContext anchorContext) async {
     final action = await showCoveCupertinoAnchoredMenu<int>(

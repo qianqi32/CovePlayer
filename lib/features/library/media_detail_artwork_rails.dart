@@ -5,99 +5,36 @@ extension _MediaDetailArtworkRails on _DetailContentState {
     final people = detail.people
         .where((person) => person.name.trim().isNotEmpty)
         .toList(growable: false);
-    final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _cupertinoDetailSectionTitle(context, '演职人员'),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 84 + 46 * textScale.clamp(1.0, 1.8),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: people.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final person = people[index];
-              final image = !person.hasId || person.primaryImageTag == null
-                  ? null
-                  : MediaImageRequest.primaryForId(
-                      server,
-                      itemId: person.id!,
-                      primaryImageTag: person.primaryImageTag,
-                      imageBaseUrl: person.imageBaseUrl,
-                      role: MediaImageRole.poster,
-                      quality: AppDisplayLayoutScope.imageQualityOf(context),
-                      maxHeight: 240,
-                    );
-              final subtitle = person.role?.trim().isNotEmpty == true
-                  ? person.role!.trim()
-                  : _creditTypeLabel(context, person.type);
-              return SizedBox(
-                width: 82,
-                child: cupertino.CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: onOpenPerson == null || !person.hasId
-                      ? null
-                      : () => onOpenPerson!(person),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        width: 78,
-                        height: 78,
-                        child: ClipOval(
-                          child: image == null
-                              ? ColoredBox(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  child: Icon(
-                                    cupertino.CupertinoIcons.person_fill,
-                                    size: 28,
-                                    color: CoveCupertinoColors.secondaryText(
-                                      context,
-                                    ),
-                                  ),
-                                )
-                              : _cupertinoRemoteImage(context, image),
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        person.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: CoveTextStyle.caption1
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: CoveCupertinoColors.primaryText(context),
-                            ),
-                      ),
-                      if (subtitle != null && subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: CoveTextStyle.caption2
-                              .of(context)
-                              .copyWith(
-                                color: CoveCupertinoColors.secondaryText(
-                                  context,
-                                ),
-                              ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+    return CupertinoDetailRail(
+      title: '演职人员',
+      height: CupertinoDetailRail.peopleHeight(context),
+      count: people.length,
+      builder: (context, index) {
+        final person = people[index];
+        final image = !person.hasId || person.primaryImageTag == null
+            ? null
+            : MediaImageRequest.primaryForId(
+                server,
+                itemId: person.id!,
+                primaryImageTag: person.primaryImageTag,
+                imageBaseUrl: person.imageBaseUrl,
+                role: MediaImageRole.poster,
+                quality: AppDisplayLayoutScope.imageQualityOf(context),
+                maxHeight: 240,
               );
-            },
-          ),
-        ),
-      ],
+        final subtitle = person.role?.trim().isNotEmpty == true
+            ? person.role!.trim()
+            : _creditTypeLabel(context, person.type);
+        return cupertinoCredit(
+          context,
+          name: person.name,
+          subtitle: subtitle,
+          image: image == null ? null : _cupertinoRemoteImage(context, image),
+          onPressed: onOpenPerson == null || !person.hasId
+              ? null
+              : () => onOpenPerson!(person),
+        );
+      },
     );
   }
 
@@ -145,38 +82,10 @@ extension _MediaDetailArtworkRails on _DetailContentState {
           )
         : null;
     if (backdrop == null && poster == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _cupertinoDetailSectionTitle(context, '艺术图'),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: (MediaQuery.sizeOf(context).width * .46).clamp(160.0, 240.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (backdrop != null)
-                Expanded(
-                  flex: 5,
-                  child: ClipRSuperellipse(
-                    borderRadius: BorderRadius.circular(14),
-                    child: _cupertinoRemoteImage(context, backdrop),
-                  ),
-                ),
-              if (poster != null) ...[
-                if (backdrop != null) const SizedBox(width: 12),
-                Expanded(
-                  flex: backdrop == null ? 5 : 2,
-                  child: ClipRSuperellipse(
-                    borderRadius: BorderRadius.circular(14),
-                    child: _cupertinoRemoteImage(context, poster),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+    final images = [?backdrop, ?poster];
+    return cupertinoArtworkRail(
+      images.length,
+      (context, index) => _cupertinoRemoteImage(context, images[index]),
     );
   }
 
@@ -220,29 +129,15 @@ extension _MediaDetailArtworkRails on _DetailContentState {
     required String title,
     required List<MediaItem> items,
     required ValueChanged<MediaItem> onOpen,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _cupertinoDetailSectionTitle(context, title),
-      const SizedBox(height: 12),
-      SizedBox(
-        height: _DetailContentState._railHeight,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: items.length,
-          separatorBuilder: (_, _) =>
-              const SizedBox(width: CoveCupertinoTokens.posterCardSpacing),
-          itemBuilder: (context, index) => _cupertinoMediaCard(
-            context,
-            items[index],
-            onTap: () => onOpen(items[index]),
-          ),
-        ),
-      ),
-    ],
+  }) => CupertinoDetailRail(
+    title: title,
+    count: items.length,
+    builder: (context, index) => _cupertinoMediaCard(
+      context,
+      items[index],
+      onTap: () => onOpen(items[index]),
+    ),
   );
-
   Widget _cupertinoMediaCard(
     BuildContext context,
     MediaItem item, {

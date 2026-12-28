@@ -1,3 +1,7 @@
+import '../../ui/surface.dart';
+
+import 'package:flutter/material.dart' show Theme;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
@@ -24,7 +28,9 @@ class CupertinoDetailScrollController extends ScrollController {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!hasClients) return;
       final identity = identityKey.currentContext?.findRenderObject();
-      if (identity is! RenderBox || !identity.attached || !identity.hasSize) return;
+      if (identity is! RenderBox || !identity.attached || !identity.hasSize) {
+        return;
+      }
       final viewport = RenderAbstractViewport.of(identity);
       final start = viewport.getOffsetToReveal(identity, 0).offset - barBottom;
       if (_fadeStart == start) return;
@@ -60,10 +66,8 @@ class CupertinoDetailNavigation extends StatelessWidget {
       child: IgnorePointer(
         child: ListenableBuilder(
           listenable: controller,
-          builder: (context, child) => Opacity(
-            opacity: controller.titleProgress,
-            child: child,
-          ),
+          builder: (context, child) =>
+              Opacity(opacity: controller.titleProgress, child: child),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -74,14 +78,23 @@ class CupertinoDetailNavigation extends StatelessWidget {
                     child: ColoredBox(
                       color: background.withValues(alpha: .86),
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(CoveCupertinoLayout.isAndroidPad(context) ? 80 : 68, top, trailingInset, 0),
+                        padding: EdgeInsets.fromLTRB(
+                          CoveCupertinoLayout.isAndroidPad(context) ? 80 : 68,
+                          top,
+                          trailingInset,
+                          0,
+                        ),
                         child: Align(
-                          alignment: CoveCupertinoLayout.isAndroidPad(context) ? Alignment.centerLeft : Alignment.center,
+                          alignment: CoveCupertinoLayout.isAndroidPad(context)
+                              ? Alignment.centerLeft
+                              : Alignment.center,
                           child: Text(
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: CoveCupertinoTypography.navigationTitle(context),
+                            style: CoveCupertinoTypography.navigationTitle(
+                              context,
+                            ),
                           ),
                         ),
                       ),
@@ -202,8 +215,7 @@ class CupertinoDetailIdentity extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             );
     final hasFirstRow =
-        metadata.isNotEmpty ||
-        officialRating?.trim().isNotEmpty == true;
+        metadata.isNotEmpty || officialRating?.trim().isNotEmpty == true;
     final hasSecondRow =
         techBadges.isNotEmpty || secondaryMetadata?.isNotEmpty == true;
 
@@ -288,7 +300,9 @@ class CupertinoDetailIdentity extends StatelessWidget {
                                 decoration: ShapeDecoration(
                                   color: primaryColor.withValues(alpha: .14),
                                   shape: const RoundedSuperellipseBorder(
-                                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(8),
+                                    ),
                                   ),
                                 ),
                                 child: Padding(
@@ -358,14 +372,19 @@ class CupertinoDetailOverview extends StatelessWidget {
     Widget summary(BuildContext context, {required bool preview}) {
       final foreground = CoveCupertinoColors.primaryText(context);
       return Text.rich(
-        TextSpan(children: [
-          if (prefix != null && prefix.isNotEmpty)
-            TextSpan(
-              text: '$prefix ',
-              style: TextStyle(fontWeight: FontWeight.w600, color: foreground),
-            ),
-          TextSpan(text: overview),
-        ]),
+        TextSpan(
+          children: [
+            if (prefix != null && prefix.isNotEmpty)
+              TextSpan(
+                text: '$prefix ',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            TextSpan(text: overview),
+          ],
+        ),
         style: (preview ? CoveTextStyle.footnote : CoveTextStyle.body)
             .of(context)
             .copyWith(height: 1.5, color: foreground.withValues(alpha: .9)),
@@ -388,7 +407,10 @@ class CupertinoDetailOverview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (quote != null && quote.isNotEmpty) ...[
-                  Text('“$quote”', style: CoveTextStyle.footnote.of(sheetContext)),
+                  Text(
+                    '“$quote”',
+                    style: CoveTextStyle.footnote.of(sheetContext),
+                  ),
                   const SizedBox(height: 10),
                 ],
                 summary(sheetContext, preview: false),
@@ -473,4 +495,240 @@ class _RatingBadgeItem extends StatelessWidget {
     };
     return MediaBrandIcon(providerKey: providerKey, size: 16);
   }
+}
+
+class CupertinoResourceEmpty extends StatelessWidget {
+  const CupertinoResourceEmpty({super.key, required this.connected});
+  final bool connected;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+      borderRadius: BorderRadius.circular(CoveCupertinoTokens.groupRadius),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.tray,
+            color: CoveCupertinoColors.secondaryText(context),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.l10n.text('暂无可播放资源'),
+                  style: CoveCupertinoTypography.body(context),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.l10n.text(connected ? '未找到其他版本' : '连接服务器后可自动匹配可播源'),
+                  style: CoveCupertinoTypography.metadata(context),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CupertinoDetailRail extends StatelessWidget {
+  const CupertinoDetailRail({
+    super.key,
+    required this.title,
+    required this.count,
+    required this.builder,
+    this.height,
+  });
+  final String title;
+  final int count;
+  final IndexedWidgetBuilder builder;
+  final double? height;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        context.l10n.text(title),
+        style: CoveCupertinoTypography.sectionTitle(context),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height:
+            height ??
+            CoveCupertinoTokens.posterCardWidth /
+                    CoveCupertinoTokens.posterAspectRatio +
+                48,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: count,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: builder,
+        ),
+      ),
+    ],
+  );
+  static double peopleHeight(BuildContext context) =>
+      84 +
+      46 * (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.8);
+}
+
+Widget cupertinoCredit(
+  BuildContext context, {
+  required String name,
+  required String? subtitle,
+  required Widget? image,
+  required VoidCallback? onPressed,
+}) {
+  return SizedBox(
+    width: 82,
+    child: CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      child: Column(
+        children: [
+          SizedBox(
+            width: 78,
+            height: 78,
+            child: ClipOval(
+              child:
+                  image ??
+                  ColoredBox(
+                    color: CupertinoColors.white.withValues(alpha: 0.08),
+                    child: Icon(
+                      CupertinoIcons.person_fill,
+                      size: 28,
+                      color: CoveCupertinoColors.secondaryText(context),
+                    ),
+                  ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: CoveTextStyle.caption1
+                .of(context, emphasized: true)
+                .copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: CoveCupertinoColors.primaryText(context),
+                ),
+          ),
+          if (subtitle != null && subtitle.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: CoveTextStyle.caption2
+                  .of(context)
+                  .copyWith(color: CoveCupertinoColors.secondaryText(context)),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+Widget cupertinoArtworkRail(int count, IndexedWidgetBuilder builder) =>
+    CupertinoDetailRail(
+      title: '艺术图',
+      height: 120,
+      count: count,
+      builder: (context, index) => AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ClipRSuperellipse(
+          borderRadius: BorderRadius.circular(14),
+          child: builder(context, index),
+        ),
+      ),
+    );
+Widget cupertinoRelatedPoster(
+  BuildContext context, {
+  required String title,
+  required Widget image,
+  required VoidCallback onTap,
+  String? year,
+}) => SizedBox(
+  width: CoveCupertinoTokens.posterCardWidth,
+  child: CupertinoButton(
+    padding: EdgeInsets.zero,
+    onPressed: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AspectRatio(
+          aspectRatio: 2 / 3,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(12),
+            child: image,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: CoveTextStyle.caption1
+              .of(context, emphasized: true)
+              .copyWith(color: CoveCupertinoColors.primaryText(context)),
+        ),
+        if (year != null)
+          Text(year, style: CoveCupertinoTypography.metadata(context)),
+      ],
+    ),
+  ),
+);
+
+Widget cupertinoResourceCard(
+  BuildContext context, {
+  required Widget child,
+  required VoidCallback? onPressed,
+  bool selected = false,
+  bool compact = false,
+  String? label,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final card = DecoratedBox(
+    decoration: ShapeDecoration(
+      color: CoveSurfaceLevel.card.colorOf(scheme),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: selected
+            ? BorderSide(
+                color: CoveCupertinoColors.primaryText(context),
+                width: 1.8,
+              )
+            : BorderSide.none,
+      ),
+    ),
+    child: Padding(padding: const EdgeInsets.all(10), child: child),
+  );
+  return Semantics(
+    selected: selected,
+    label: label,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: compact ? 10 : 0),
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        alignment: Alignment.topLeft,
+        onPressed: onPressed,
+        child: SizedBox(
+          width: double.infinity,
+          height: compact ? null : double.infinity,
+          child: card,
+        ),
+      ),
+    ),
+  );
 }

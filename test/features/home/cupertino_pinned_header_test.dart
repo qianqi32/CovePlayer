@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 
 import 'package:cove_player/app/cove_cupertino_design.dart';
-import 'package:cove_player/app/cove_cupertino_scope.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

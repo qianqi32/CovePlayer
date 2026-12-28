@@ -44,149 +44,202 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
     );
   }
 
+  List<Widget> _resources(BuildContext context) {
+    final item = widget.item;
+    final empty = _sources.isEmpty && !_searching && !_sourceFailure
+        ? CupertinoResourceEmpty(
+            connected: widget.session.servers.any(
+              (server) => server.token.trim().isNotEmpty,
+            ),
+          )
+        : const SizedBox.shrink();
+    return [
+      const SizedBox(height: 26),
+      if (item.id > 0 &&
+          item.hasKnownMediaType &&
+          (item.isMovie || _seasonNumber != null))
+        MoviePilotButton(
+          key: ValueKey((item.id, item.isMovie, _seasonNumber)),
+          item: item,
+          season: item.isMovie ? null : _seasonNumber,
+        ),
+      CoveCupertinoSectionTitle(
+        '资源',
+        trailing: _sources.isEmpty
+            ? null
+            : CoveCupertinoGlassIconButton(
+                icon: CupertinoIcons.refresh,
+                label: '刷新资源',
+                onPressed: _searching || _startingPlayback
+                    ? null
+                    : _loadSources,
+              ),
+      ),
+      if (widget.preferences case final prefs?)
+        ForwardResourceCards(
+          item is ForwardDiscovery
+              ? item.media
+              : ForwardMediaItem({
+                  'title': item.title,
+                  'tmdbId': item.id,
+                  'mediaType': item.isMovie ? 'movie' : 'tv',
+                }),
+          prefs,
+          season: _seasonNumber,
+          episode: _selectedEpisodeNumber,
+          empty: empty,
+        )
+      else
+        empty,
+      if (!widget.item.isMovie && _selectedEpisodeNumber != null)
+        CupertinoButton(
+          onPressed: _mappingEpisode || _startingPlayback
+              ? null
+              : _rematchEpisode,
+          child: Text(context.l10n.text('重新匹配分集')),
+        ),
+      if (_sources.isNotEmpty)
+        _sourceRail(context)
+      else if (_searching)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CupertinoActivityIndicator()),
+        )
+      else if (_sourceFailure)
+        CoveCupertinoStatus(message: '资源查找失败', onRetry: _loadSources),
+      if (_searching && _sources.isNotEmpty)
+        const Padding(
+          padding: EdgeInsets.all(8),
+          child: CupertinoActivityIndicator(radius: 8),
+        ),
+      if (!_searching && _sourceFailure && _sources.isNotEmpty)
+        CoveCupertinoStatus(message: '部分来源查找失败', onRetry: _loadSources),
+    ];
+  }
+
+  Widget _sourceRail(BuildContext context) {
+    final versions = [
+      for (final entry in _sources)
+        for (final mediaSource in entry.mediaSources)
+          (entry: entry, mediaSource: mediaSource),
+    ];
+    final best = findBestPlaybackSourceIndex([
+      for (final version in versions) version.mediaSource,
+    ]);
+    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    return SizedBox(
+      height: 126 * math.max(1.0, scale),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: versions.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final version = versions[index];
+          return SizedBox(
+            width:
+                (MediaQuery.sizeOf(context).width * .50).clamp(178.0, 236.0) *
+                math.max(1.0, scale),
+            child: cupertinoSourceCard(
+              context,
+              version.mediaSource,
+              resolvedServer: version.entry.server,
+              resourceBadges:
+                  widget.preferences?.playerUiPreferences.resourceBadges ??
+                  true,
+              selected: false,
+              isBest: index == best,
+              onPressed: _startingPlayback
+                  ? null
+                  : () => _playSelectedSource(version),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   List<Widget> _additionalSections(BuildContext context) {
     final detail = _detail;
     if (detail == null) return const [];
-    final useSenPlayerLayout =
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android;
     return [
       if (detail.cast.isNotEmpty) ...[
         const SizedBox(height: 26),
-        const CoveCupertinoSectionTitle('演职员'),
-        SizedBox(
-          height: math.max(
-            132,
-            94 +
-                MediaQuery.textScalerOf(context)
-                        .scale(CoveTextStyle.caption1.size) *
-                    CoveTextStyle.caption1.leading /
-                    CoveTextStyle.caption1.size +
-                MediaQuery.textScalerOf(context)
-                        .scale(CoveTextStyle.caption2.size) *
-                    CoveTextStyle.caption2.leading /
-                    CoveTextStyle.caption2.size,
-          ),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: detail.cast.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final person = detail.cast[index];
-              return SizedBox(
-                width: useSenPlayerLayout ? 72 : 74,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => Navigator.of(context).push(
-                    coveCupertinoPageRoute<void>(context,
-                      builder: (_) => CupertinoPublicPersonDetail(
-                        person: TmdbPersonSearchItem(
-                          id: person.id,
-                          name: person.name,
-                          profilePath: person.profilePath,
-                          knownFor: [widget.item.title],
-                        ),
-                        tmdbToken: widget.tmdbToken,
-                        preferences: widget.preferences,
-                        creditRole: person.role,
-                      ),
+        CupertinoDetailRail(
+          title: '演职人员',
+          height: CupertinoDetailRail.peopleHeight(context),
+          count: detail.cast.length,
+          builder: (context, index) {
+            final person = detail.cast[index];
+            return cupertinoCredit(
+              context,
+              name: person.name,
+              subtitle: person.role,
+              image: _publicImage(
+                person.profilePath,
+                'w185',
+                placeholderIcon: CupertinoIcons.person_fill,
+              ),
+              onPressed: () => Navigator.of(context).push(
+                coveCupertinoPageRoute<void>(
+                  context,
+                  builder: (_) => CupertinoPublicPersonDetail(
+                    person: TmdbPersonSearchItem(
+                      id: person.id,
+                      name: person.name,
+                      profilePath: person.profilePath,
+                      knownFor: [widget.item.title],
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      ClipOval(
-                        child: SizedBox.square(
-                          dimension: useSenPlayerLayout ? 72 : 68,
-                          child: _publicImage(
-                            person.profilePath,
-                            'w185',
-                            placeholderIcon: CupertinoIcons.person_fill,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        person.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveTextStyle.caption1
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              color: CoveCupertinoColors.primaryText(context),
-                            ),
-                      ),
-                      if (person.role?.isNotEmpty == true)
-                        Text(
-                          person.role!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveTextStyle.caption2
-                              .of(context)
-                              .copyWith(
-                                color: CoveCupertinoColors.secondaryText(
-                                  context,
-                                ),
-                              ),
-                        ),
-                    ],
+                    tmdbToken: widget.tmdbToken,
+                    preferences: widget.preferences,
+                    creditRole: person.role,
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ],
       if (detail.artwork.isNotEmpty) ...[
         const SizedBox(height: 26),
-        const CoveCupertinoSectionTitle('图片'),
-        SizedBox(
-          height: 120,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: detail.artwork.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => _openArtwork(index),
-              child: ClipRSuperellipse(
-                borderRadius: BorderRadius.circular(
-                  CoveCupertinoTokens.thumbnailRadius,
-                ),
-                child: SizedBox(
-                  width: 194,
-                  height: 120,
-                  child: _publicImage(detail.artwork[index], 'w500'),
-                ),
-              ),
-            ),
+        cupertinoArtworkRail(
+          detail.artwork.length,
+          (context, index) => CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: () => _openArtwork(index),
+            child: _publicImage(detail.artwork[index], 'w500'),
           ),
         ),
       ],
       if (detail.recommendations.isNotEmpty) ...[
         const SizedBox(height: 26),
-        const CoveCupertinoSectionTitle('类似作品'),
-        CoveCupertinoContentRail(
+        CupertinoDetailRail(
+          title: '类似作品',
           count: detail.recommendations.length,
-          titleAt: (index) => detail.recommendations[index].title,
-          metadataAt: (index) =>
-              detail.recommendations[index].date?.split('-').first ?? '',
-          imageAt: (index) => CupertinoPublicImage(
-            item: detail.recommendations[index],
-            preferences: widget.preferences,
-          ),
-          onOpen: (index) => Navigator.of(context).push(
-            coveCupertinoPageRoute<void>(context,
-              builder: (_) => CupertinoPublicDetail(
-                item: detail.recommendations[index],
-                session: widget.session,
-                tmdbToken: widget.tmdbToken,
+          builder: (context, index) {
+            final item = detail.recommendations[index];
+            return cupertinoRelatedPoster(
+              context,
+              title: item.title,
+              year: item.date?.split('-').first,
+              image: CupertinoPublicImage(
+                item: item,
                 preferences: widget.preferences,
               ),
-            ),
-          ),
+              onTap: () => Navigator.of(context).push(
+                coveCupertinoPageRoute<void>(
+                  context,
+                  builder: (_) => CupertinoPublicDetail(
+                    item: item,
+                    session: widget.session,
+                    tmdbToken: widget.tmdbToken,
+                    preferences: widget.preferences,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
-      ],
-      // PC5 媒体信息规格表：取首个匹配服务器条目的 MediaStreams 摘要
+      ], // PC5 媒体信息规格表：取首个匹配服务器条目的 MediaStreams 摘要
       // （MediaItem.technicalTags），无数据的行与整节一并省略；
       // 码率不在摘要字段内，不伪造。
       if (_mediaSpecRows.isNotEmpty) ...[
@@ -369,7 +422,8 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
     final controller = PageController(initialPage: initialIndex);
     Navigator.of(context)
         .push(
-          coveCupertinoPageRoute<void>(context,
+          coveCupertinoPageRoute<void>(
+            context,
             builder: (_) => StatefulBuilder(
               builder: (context, update) => CupertinoPageScaffold(
                 navigationBar: CoveCupertinoNavigationBar(

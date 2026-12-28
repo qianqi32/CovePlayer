@@ -1,40 +1,6 @@
 part of 'media_detail_page.dart';
 
 extension _MediaDetailPrimaryActions on _DetailContentState {
-  Widget _cupertinoNavigationAction(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required bool onMedia,
-    required VoidCallback? onPressed,
-  }) {
-    final foreground = onMedia
-        ? cupertino.CupertinoColors.white
-        : cupertino.CupertinoColors.label.resolveFrom(context);
-    return CoveCupertinoFloatingSurface(
-      shape: BoxShape.circle,
-      style: onMedia
-          ? CoveCupertinoFloatingSurfaceStyle.onMedia
-          : CoveCupertinoFloatingSurfaceStyle.neutral,
-      child: SizedBox.square(
-        dimension: CoveCupertinoTokens.controlSize,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: IconButton(
-            tooltip: label,
-            onPressed: onPressed,
-            padding: EdgeInsets.zero,
-            color: foreground,
-            disabledColor: foreground.withValues(alpha: .35),
-            icon: Icon(icon, size: 19),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _cupertinoDetailIdentity(
     BuildContext context,
     MediaItem detail, {
@@ -46,7 +12,6 @@ extension _MediaDetailPrimaryActions on _DetailContentState {
         ? server
         : server.copyWith(url: detail.imageBaseUrl);
     final style = CoveCupertinoGeneralScope.maybeOf(context)?.detailTitleStyle;
-    final both = style == DetailTitleStyle.textAndLogo;
     final logo =
         style == DetailTitleStyle.textOnly ||
             detail.logoImageTag?.trim().isNotEmpty != true
@@ -60,93 +25,30 @@ extension _MediaDetailPrimaryActions on _DetailContentState {
         detail.type == 'Episode' && fallbackTitle?.trim().isNotEmpty == true
         ? fallbackTitle!.trim()
         : detail.name;
-    final foreground = CoveCupertinoColors.primaryText(context);
-    final titleStyle = CoveTextStyle.pageTitle
-        .of(context, emphasized: true)
-        .copyWith(color: foreground);
-    Widget title() => Semantics(
-      header: true,
-      child: Text(
-        displayTitle,
-        maxLines: 2,
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-        style: titleStyle,
-      ),
-    );
-
     final durationTarget = activeItem ?? detail;
     final dateStr = detail.premiereDate ?? activeItem?.premiereDate;
     final releaseDate = DateTime.tryParse(dateStr ?? '');
 
-    final secondaryText = CoveCupertinoColors.secondaryText(context);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    return CupertinoDetailIdentity(
-      key: _cupertinoScrollController.identityKey,
-      title: displayTitle,
-      titleStyle: titleStyle,
-      metadataStyle: CoveTextStyle.footnote
-          .of(context, emphasized: true)
-          .copyWith(
-            color: foreground.withValues(alpha: .92),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-      genreStyle: CoveTextStyle.footnote
-          .of(context, emphasized: true)
-          .copyWith(color: secondaryText),
+    return cupertinoMediaIdentity(
+      context,
+      controller: _cupertinoScrollController,
+      displayTitle: displayTitle,
+      logo: logo?.uri.toString(),
+      headers: logo?.headers,
+      cacheKey: logo?.cacheKey,
+      showTitleWhileLogoLoads: showTitleWhileLogoLoads,
       year: (detail.year ?? releaseDate?.year ?? activeItem?.year)?.toString(),
       duration:
           _mediaDurationLabel(durationTarget) ?? _mediaDurationLabel(detail),
       officialRating: detail.officialRating,
       genres: detail.genres.where((genre) => genre.trim().isNotEmpty).toList(),
-      titleWidget: logo == null
-          ? title()
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: !both,
-                  label: both ? null : displayTitle,
-                  child: ExcludeSemantics(
-                    child: SizedBox(
-                      height: 86,
-                      width: (screenWidth * 0.78).clamp(220.0, 340.0),
-                      child: CovePosterImage(
-                        imageUrl: logo.uri.toString(),
-                        httpHeaders: logo.headers,
-                        cacheKey: logo.cacheKey,
-                        cacheManager: CoveImageCacheManager.instance,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.center,
-                        fadeOutDuration: Duration.zero,
-                        placeholder: (context, url) =>
-                            !both && showTitleWhileLogoLoads
-                            ? Center(child: title())
-                            : const SizedBox.shrink(),
-                        errorWidget: (context, url, error) => both
-                            ? const SizedBox.shrink()
-                            : Center(child: title()),
-                      ),
-                    ),
-                  ),
-                ),
-                if (both) title(),
-              ],
-            ),
     );
   }
 
   Color _cupertinoCinemaBackground(
     BuildContext context,
     CupertinoBackgroundStyle style,
-  ) {
-    if (CoveCupertinoLayout.usesAndroidStyle(context) &&
-        style == CupertinoBackgroundStyle.defaultColor) {
-      return const Color(0xFF17181A);
-    }
-    return _cinemaSurfaceColor ?? const Color(0xFF15181E);
-  }
-
+  ) => detailCinemaColor(context, style, _cinemaSurfaceColor);
   Widget _cupertinoPlaybackButton(
     BuildContext context, {
     required MediaItem playableItem,
@@ -155,9 +57,6 @@ extension _MediaDetailPrimaryActions on _DetailContentState {
     required VoidCallback? onPressed,
   }) {
     final label = hasResume ? '继续播放' : '播放';
-    // Always preserve the crisp pure-white cinema Play pill.
-    const buttonColor = Colors.white;
-    const foreground = Colors.black;
     final progress =
         hasResume &&
             (playableItem.resumeTicks ?? 0) > 0 &&
@@ -189,114 +88,13 @@ extension _MediaDetailPrimaryActions on _DetailContentState {
               : (resumeClock ?? episodeCode))
         : (episodeCode != null && !isDefaultFirstEpisode ? episodeCode : null);
 
-    return Semantics(
-      button: true,
-      label: context.l10n.text(label),
-      child: CovePressable(
-        enabled: !loading && onPressed != null,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(26),
-            ),
-            shadows: const [
-              BoxShadow(
-                color: Color(0x26000000),
-                blurRadius: 16,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Material(
-            color: buttonColor,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(26),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              enableFeedback: false,
-              onTap: loading || onPressed == null
-                  ? null
-                  : () {
-                      CoveHaptics.light();
-                      onPressed();
-                    },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (progress != null)
-                      Positioned.fill(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: FractionallySizedBox(
-                            widthFactor: progress,
-                            heightFactor: 1,
-                            child: const ColoredBox(color: Color(0x16000000)),
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 11,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (loading)
-                            const cupertino.CupertinoActivityIndicator(
-                              color: foreground,
-                            )
-                          else
-                            const Icon(
-                              cupertino.CupertinoIcons.play_fill,
-                              size: 20,
-                              color: foreground,
-                            ),
-                          const SizedBox(width: 9),
-                          Flexible(
-                            child: Text(
-                              context.l10n.text(label),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: foreground,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                          if (target != null) ...[
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                target,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: foreground.withValues(alpha: 0.65),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return cupertinoDetailPlayButton(
+      context,
+      label: label,
+      target: target,
+      progress: progress,
+      loading: loading,
+      onPressed: onPressed,
     );
   }
 
@@ -523,4 +321,211 @@ extension _MediaDetailPrimaryActions on _DetailContentState {
       ),
     );
   }
+}
+
+Widget cupertinoMediaIdentity(
+  BuildContext context, {
+  required CupertinoDetailScrollController controller,
+  required String displayTitle,
+  String? logo,
+  Map<String, String>? headers,
+  String? cacheKey,
+  bool showTitleWhileLogoLoads = true,
+  String? year,
+  String? duration,
+  String? officialRating,
+  List<String> genres = const [],
+}) {
+  final style = CoveCupertinoGeneralScope.maybeOf(context)?.detailTitleStyle;
+  final both = style == DetailTitleStyle.textAndLogo;
+  final foreground = CoveCupertinoColors.primaryText(context);
+  final titleStyle = CoveTextStyle.pageTitle
+      .of(context, emphasized: true)
+      .copyWith(color: foreground);
+  Widget title() => Semantics(
+    header: true,
+    child: Text(
+      displayTitle,
+      maxLines: 2,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
+    ),
+  );
+
+  final secondaryText = CoveCupertinoColors.secondaryText(context);
+  final screenWidth = MediaQuery.sizeOf(context).width;
+  return CupertinoDetailIdentity(
+    key: controller.identityKey,
+    title: displayTitle,
+    titleStyle: titleStyle,
+    metadataStyle: CoveTextStyle.footnote
+        .of(context, emphasized: true)
+        .copyWith(
+          color: foreground.withValues(alpha: .92),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+    genreStyle: CoveTextStyle.footnote
+        .of(context, emphasized: true)
+        .copyWith(color: secondaryText),
+    year: year,
+    duration: duration,
+    officialRating: officialRating,
+    genres: genres,
+    titleWidget: logo == null || style == DetailTitleStyle.textOnly
+        ? title()
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: !both,
+                label: both ? null : displayTitle,
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    height: 86,
+                    width: (screenWidth * 0.78).clamp(220.0, 340.0),
+                    child: CovePosterImage(
+                      imageUrl: logo,
+                      httpHeaders: headers,
+                      cacheKey: cacheKey,
+                      cacheManager: CoveImageCacheManager.instance,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
+                      fadeOutDuration: Duration.zero,
+                      placeholder: (context, url) =>
+                          !both && showTitleWhileLogoLoads
+                          ? Center(child: title())
+                          : const SizedBox.shrink(),
+                      errorWidget: (context, url, error) => both
+                          ? const SizedBox.shrink()
+                          : Center(child: title()),
+                    ),
+                  ),
+                ),
+              ),
+              if (both) title(),
+            ],
+          ),
+  );
+}
+
+Widget cupertinoDetailPlayButton(
+  BuildContext context, {
+  required String label,
+  required bool loading,
+  required VoidCallback? onPressed,
+  String? target,
+  double? progress,
+}) {
+  const buttonColor = Colors.white;
+  const foreground = Colors.black;
+  return Semantics(
+    button: true,
+    label: context.l10n.text(label),
+    child: CovePressable(
+      enabled: !loading && onPressed != null,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          shadows: const [
+            BoxShadow(
+              color: Color(0x26000000),
+              blurRadius: 16,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: buttonColor,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            enableFeedback: false,
+            onTap: loading || onPressed == null
+                ? null
+                : () {
+                    CoveHaptics.light();
+                    onPressed();
+                  },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (progress != null)
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: progress,
+                          heightFactor: 1,
+                          child: const ColoredBox(color: Color(0x16000000)),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (loading)
+                          const cupertino.CupertinoActivityIndicator(
+                            color: foreground,
+                          )
+                        else
+                          const Icon(
+                            cupertino.CupertinoIcons.play_fill,
+                            size: 20,
+                            color: foreground,
+                          ),
+                        const SizedBox(width: 9),
+                        Flexible(
+                          child: Text(
+                            context.l10n.text(label),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: foreground,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                        if (target != null) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              target,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w500,
+                                color: foreground.withValues(alpha: 0.65),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

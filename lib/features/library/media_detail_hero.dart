@@ -31,7 +31,9 @@ class _PlaybackPlaceholder extends StatelessWidget {
     child: Container(
       margin: const EdgeInsets.only(top: 6),
       height: 44,
-      width: CoveCupertinoLayout.isTablet(context) ? 400 : MediaQuery.sizeOf(context).width * .76,
+      width: CoveCupertinoLayout.isTablet(context)
+          ? 400
+          : MediaQuery.sizeOf(context).width * .76,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(26),
@@ -177,8 +179,10 @@ class _DetailHeroState extends State<_DetailHero> {
         : widget.server.copyWith(url: widget.detail.imageBaseUrl);
     final logoDetail = widget.logoDetail ?? widget.detail;
     final preferences = CoveCupertinoGeneralScope.maybeOf(context);
-    final logo = widget.showLogo &&
-        preferences?.detailTitleStyle != DetailTitleStyle.textOnly && logoDetail.logoImageTag?.trim().isNotEmpty == true
+    final logo =
+        widget.showLogo &&
+            preferences?.detailTitleStyle != DetailTitleStyle.textOnly &&
+            logoDetail.logoImageTag?.trim().isNotEmpty == true
         ? MediaImageRequest.logo(
             widget.server,
             logoDetail,
@@ -186,11 +190,15 @@ class _DetailHeroState extends State<_DetailHero> {
           )
         : null;
     final quality = AppDisplayLayoutScope.imageQualityOf(context);
-    final image = preferences?.episodeStillBackground == true &&
+    final image =
+        preferences?.episodeStillBackground == true &&
             widget.detail.type == 'Episode' &&
             widget.detail.primaryImageTag?.trim().isNotEmpty == true
         ? MediaImageRequest.primary(
-            imageServer, widget.detail, role: MediaImageRole.detailHero, quality: quality,
+            imageServer,
+            widget.detail,
+            role: MediaImageRole.detailHero,
+            quality: quality,
           )
         : MediaImageRequest.bestAvailable(
             imageServer,
@@ -302,7 +310,9 @@ class _DetailHeroState extends State<_DetailHero> {
                   placeholder: (_, _) => const SizedBox.shrink(),
                   errorWidget: (_, _, _) =>
                       preferences?.detailTitleStyle == DetailTitleStyle.logoOnly
-                      ? Text(logoDetail.name, maxLines: 2,
+                      ? Text(
+                          logoDetail.name,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineSmall,
                         )
@@ -508,49 +518,33 @@ class _CupertinoDetailHeroState extends State<_CupertinoDetailHero> {
         reduced: const Duration(milliseconds: 80),
       ),
       curve: Curves.easeOut,
-      // Fade to transparency, not to a guessed solid color. The pixels under
-      // the fade are the very same backdrop used by the rest of this page.
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, .48, .82, 1],
-          colors: [
-            Colors.white,
-            Colors.white,
-            Color(0x3DFFFFFF),
-            Colors.transparent,
-          ],
-        ).createShader(bounds),
-        child: CovePosterImage(
-          key: ValueKey(request.cacheKey),
-          imageUrl: request.uri.toString(),
-          httpHeaders: request.headers,
-          cacheKey: request.cacheKey,
-          cacheManager: CoveImageCacheManager.instance,
-          fit: BoxFit.cover,
-          fadeInDuration: Duration.zero,
-          imageBuilder: (_, provider) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _imageReady(index, provider);
-            });
-            return Image(
-              image: provider,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              filterQuality: FilterQuality.high,
-              excludeFromSemantics: true,
-            );
-          },
-          placeholder: (_, _) => const SizedBox.expand(),
-          errorWidget: (_, _, _) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _imageFailed(index);
-            });
-            return const SizedBox.expand();
-          },
-        ),
+      child: CovePosterImage(
+        key: ValueKey(request.cacheKey),
+        imageUrl: request.uri.toString(),
+        httpHeaders: request.headers,
+        cacheKey: request.cacheKey,
+        cacheManager: CoveImageCacheManager.instance,
+        fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        imageBuilder: (_, provider) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _imageReady(index, provider);
+          });
+          return Image(
+            image: provider,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            filterQuality: FilterQuality.high,
+            excludeFromSemantics: true,
+          );
+        },
+        placeholder: (_, _) => const SizedBox.expand(),
+        errorWidget: (_, _, _) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _imageFailed(index);
+          });
+          return const SizedBox.expand();
+        },
       ),
     );
   }
@@ -629,21 +623,22 @@ class _DetailHeroActions extends StatelessWidget {
                         : Icons.check_circle_outline_rounded,
                   ),
           ),
-        if (supportsFavorite) _HeroActionButton(
-          key: const ValueKey('hero-favorite-action'),
-          tooltip: context.l10n.text(isFavorite ? '取消收藏' : '收藏'),
-          label: context.l10n.text(isFavorite ? '已收藏' : '收藏'),
-          selected: isFavorite,
-          onPressed: isUpdatingFavorite
-              ? null
-              : () => unawaited(onToggleFavorite()),
-          icon: isUpdatingFavorite
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
-        ),
+        if (supportsFavorite)
+          _HeroActionButton(
+            key: const ValueKey('hero-favorite-action'),
+            tooltip: context.l10n.text(isFavorite ? '取消收藏' : '收藏'),
+            label: context.l10n.text(isFavorite ? '已收藏' : '收藏'),
+            selected: isFavorite,
+            onPressed: isUpdatingFavorite
+                ? null
+                : () => unawaited(onToggleFavorite()),
+            icon: isUpdatingFavorite
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
+          ),
         if (hasMoreActions)
           _HeroMoreActionsButton(
             trackingLabel: trackingLabel,

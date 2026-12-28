@@ -1,6 +1,8 @@
+import '../library/cupertino_detail_components.dart';
+import '../library/media_detail_page.dart';
+
 import 'package:flutter/cupertino.dart';
 
-import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_motion.dart';
 import '../../core/storage/app_preferences.dart';
@@ -64,6 +66,13 @@ class ForwardWidgetDetailPage extends StatefulWidget {
 }
 
 class _PageState extends State<ForwardWidgetDetailPage> {
+  final controller = CupertinoDetailScrollController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
   late final prefs = widget.prefs;
   late var future = load();
   ForwardSeason? season;
@@ -137,28 +146,6 @@ class _PageState extends State<ForwardWidgetDetailPage> {
           ),
         ),
       );
-  Widget card(String title, String path, VoidCallback? tap) => CupertinoButton(
-    padding: EdgeInsets.zero,
-    onPressed: tap,
-    child: SizedBox(
-      width: 106,
-      child: Column(
-        children: [
-          image(path, 106, 148),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              color: CupertinoColors.label.resolveFrom(context),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
   void person(ForwardCredit c) {
     Navigator.of(context).push(
       covePageRoute<void>(
@@ -185,128 +172,183 @@ class _PageState extends State<ForwardWidgetDetailPage> {
       final detail = snapshot.data;
       final item = detail?.item ?? widget.item;
       final selected = episode?.item ?? item;
-      return CoveCupertinoPage(
-        title: item.title,
-        role: CoveCupertinoPageRole.standard,
-        children: [
-          if (item.backdrop.isNotEmpty)
-            image(item.backdrop, double.infinity, 200),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(
-              children: [
-                if (item.poster.isNotEmpty) ...[
-                  image(item.poster, 110, 158),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        [
-                          if (item.date.isNotEmpty) item.date,
-                          if (item.rating != null) '★ ${item.rating}',
-                          ...?detail?.tags,
-                        ].join(' · '),
-                      ),
-                    ],
-                  ),
+      final path = item.backdrop.isEmpty ? item.poster : item.backdrop;
+      final url = tmdbImageUrl(path, preferences: prefs);
+      final artwork = url == null || widgetVideoUri(url) == null
+          ? null
+          : NetworkImage(url);
+      return ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => CupertinoDetailShell(
+          controller: controller,
+          title: item.title,
+          hasImage: artwork != null,
+          pastArtwork: controller.titleProgress >= .5,
+          image: artwork,
+          artwork: artwork == null
+              ? null
+              : Image(
+                  image: artwork,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+          onMenu: (context) => showCupertinoModalPopup<void>(
+            context: context,
+            builder: (context) => CupertinoActionSheet(
+              actions: [
+                CupertinoActionSheetAction(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    setState(() => future = load(force: true));
+                  },
+                  child: const Text('刷新详情'),
                 ),
               ],
             ),
           ),
-          if (item.overview.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Text(item.overview),
-            ),
-          if (snapshot.hasError)
-            CupertinoButton(
-              onPressed: () => setState(() => future = load(force: true)),
-              child: const Text('详情加载失败，点击重试'),
-            )
-          else if (detail == null)
-            const CupertinoActivityIndicator()
-          else ...[
-            if (season != null) ...[
-              rail([
-                for (final s in detail.seasons)
-                  choice(
-                    s.title,
-                    season == s,
-                    () => setState(() {
-                      season = s;
-                      episode = s.episodes.first;
-                    }),
-                  ),
-              ]),
-              const SizedBox(height: 10),
-              rail([
-                for (final e in season!.episodes)
-                  choice(
-                    e.item.title,
-                    e == episode,
-                    () => setState(() => episode = e),
-                  ),
-              ]),
-              const SizedBox(height: 16),
-            ],
-            if (selected.sources.isNotEmpty || hasStream)
-              CupertinoButton.filled(
-                onPressed: () => playForward(
-                  context,
-                  prefs,
-                  item,
-                  season: season,
-                  episode: episode,
-                ),
-                child: Text(selected.sources.length > 1 ? '选择线路播放' : '播放'),
-              ),
-            ForwardResourceCards(
-              item,
-              prefs,
-              season: season?.number,
-              episode: episode?.number,
-              link: selected.link,
-            ),
-            if (detail.credits.isNotEmpty) ...[
-              const CoveCupertinoSectionTitle('演职人员'),
-              rail([
-                for (final c in detail.credits)
-                  card(c.name, c.profile, c.canOpen ? () => person(c) : null),
-              ]),
-            ],
-            for (final group in [
-              ('相关推荐', detail.recommendations),
-              ('相关视频', detail.videos),
-            ])
-              if (group.$2.isNotEmpty) ...[
-                CoveCupertinoSectionTitle(group.$1),
-                rail([
-                  for (final m in group.$2)
-                    card(
-                      m.title,
-                      m.poster.isEmpty ? m.backdrop : m.poster,
-                      () => openForwardItem(
-                        context,
-                        m,
-                        prefs,
-                        widget.session,
-                        preferLink: group.$1 == '相关推荐',
-                      ),
+          identity: (context) => cupertinoMediaIdentity(
+            context,
+            controller: controller,
+            displayTitle: item.title,
+            year: item.date.split('-').first,
+            genres: detail?.tags ?? const [],
+          ),
+          body: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (item.overview.isNotEmpty)
+                CupertinoDetailOverview(overview: item.overview),
+              if (item.rating case final rating? when rating > 0) ...[
+                const SizedBox(height: 12),
+                CupertinoDetailRatingsRow(
+                  badges: [
+                    CupertinoDetailRatingBadge(
+                      source: CupertinoRatingSource.tmdb,
+                      value: rating.toStringAsFixed(1),
                     ),
-                ]),
+                  ],
+                ),
               ],
-          ],
-        ],
+              const SizedBox(height: 24),
+              if (snapshot.hasError)
+                CupertinoButton(
+                  onPressed: () => setState(() => future = load(force: true)),
+                  child: const Text('详情加载失败，点击重试'),
+                )
+              else if (detail == null)
+                const CupertinoActivityIndicator()
+              else ...[
+                if (season != null) ...[
+                  rail([
+                    for (final s in detail.seasons)
+                      choice(
+                        s.title,
+                        season == s,
+                        () => setState(() {
+                          season = s;
+                          episode = s.episodes.first;
+                        }),
+                      ),
+                  ]),
+                  const SizedBox(height: 10),
+                  rail([
+                    for (final e in season!.episodes)
+                      choice(
+                        e.item.title,
+                        e == episode,
+                        () => setState(() => episode = e),
+                      ),
+                  ]),
+                  const SizedBox(height: 16),
+                ],
+                const CoveCupertinoSectionTitle('资源'),
+                if (selected.sources.isNotEmpty || hasStream)
+                  CupertinoButton.filled(
+                    onPressed: () => playForward(
+                      context,
+                      prefs,
+                      item,
+                      season: season,
+                      episode: episode,
+                    ),
+                    child: Text(selected.sources.length > 1 ? '选择线路播放' : '播放'),
+                  ),
+                ForwardResourceCards(
+                  item,
+                  prefs,
+                  season: season?.number,
+                  episode: episode?.number,
+                  link: selected.link,
+                  empty: selected.sources.isEmpty && !hasStream
+                      ? CupertinoResourceEmpty(
+                          connected: widget.session.servers.isNotEmpty,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                if (detail.credits.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  CupertinoDetailRail(
+                    title: '演职人员',
+                    height: CupertinoDetailRail.peopleHeight(context),
+                    count: detail.credits.length,
+                    builder: (context, index) {
+                      final credit = detail.credits[index];
+                      return cupertinoCredit(
+                        context,
+                        name: credit.name,
+                        subtitle: credit.character.isEmpty
+                            ? credit.role
+                            : credit.character,
+                        image: image(credit.profile, 78, 78),
+                        onPressed: credit.canOpen ? () => person(credit) : null,
+                      );
+                    },
+                  ),
+                ],
+                if (item.backdrop.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  cupertinoArtworkRail(
+                    1,
+                    (_, _) => image(item.backdrop, double.infinity, 120),
+                  ),
+                ],
+                for (final group in [
+                  ('类似作品', detail.recommendations),
+                  ('相关视频', detail.videos),
+                ])
+                  if (group.$2.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    CupertinoDetailRail(
+                      title: group.$1,
+                      count: group.$2.length,
+                      builder: (context, index) {
+                        final media = group.$2[index];
+                        return cupertinoRelatedPoster(
+                          context,
+                          title: media.title,
+                          image: image(
+                            media.poster.isEmpty
+                                ? media.backdrop
+                                : media.poster,
+                            double.infinity,
+                            double.infinity,
+                          ),
+                          onTap: () => openForwardItem(
+                            context,
+                            media,
+                            prefs,
+                            widget.session,
+                            preferLink: group.$1 == '类似作品',
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+              ],
+            ],
+          ),
+        ),
       );
     },
   );

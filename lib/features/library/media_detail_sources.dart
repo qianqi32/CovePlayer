@@ -133,10 +133,11 @@ extension _MediaDetailSources on _DetailContentState {
                     final otherSource = card.otherSource;
                     return SizedBox(
                       width: cardWidth,
-                      child: _cupertinoSourceCard(
+                      child: cupertinoSourceCard(
                         context,
                         source,
-                        sourceServer: otherSource?.server,
+                        resolvedServer: otherSource?.server ?? server,
+                        resourceBadges: widget.resourceBadges,
                         isBest: bestIndex == index,
                         selected: card.selected,
                         onPressed: isCurrentServer
@@ -175,191 +176,8 @@ extension _MediaDetailSources on _DetailContentState {
           const SizedBox(height: 10),
           Text('暂时无法查找其他来源', style: CoveCupertinoTypography.metadata(context)),
         ],
-        if (selectedSource == null && !searching)
-          const CoveCupertinoStatus(message: '当前版本暂无资源信息'),
+        const CoveCupertinoStatus(message: '当前版本暂无资源信息'),
       ],
-    );
-  }
-
-  Widget _cupertinoSourceCard(
-    BuildContext context,
-    PlaybackMediaSource source, {
-    required bool selected,
-    required VoidCallback? onPressed,
-    Server? sourceServer,
-    bool isBest = false,
-    bool compact = false,
-  }) {
-    final resolvedServer = sourceServer ?? server;
-    final scheme = Theme.of(context).colorScheme;
-    final primaryText = CoveCupertinoColors.primaryText(context);
-    final secondaryText = CoveCupertinoColors.secondaryText(context);
-
-    final microTags = source.specificationLabels;
-    if (source.audioTracks.firstOrNull?.codec?.trim().isNotEmpty != true &&
-        source.container?.trim().isNotEmpty == true) {
-      microTags.add(source.container!.trim().toUpperCase());
-    }
-
-    final sizeLabel = (source.sizeBytes ?? 0) > 0
-        ? _mediaSourceSizeLabel(source.sizeBytes!)
-        : null;
-    final bitrateLabel = (source.bitrate ?? 0) > 0
-        ? _technicalBitrateLabel(source.bitrate!)
-        : null;
-    final fpsLabel = source.videoFrameRate != null && source.videoFrameRate! > 0
-        ? _DetailContentState._compactFpsLabel(source.videoFrameRate!)
-        : null;
-
-    final card = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: CoveSurfaceLevel.card.colorOf(scheme),
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: selected
-              ? BorderSide(
-                  color: CoveCupertinoColors.primaryText(context),
-                  width: 1.8,
-                )
-              : BorderSide.none,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
-          children: [
-            Row(
-              children: [
-                _OtherSourceServerIcon(server: resolvedServer, size: 24),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    resolvedServer.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: primaryText,
-                    ),
-                  ),
-                ),
-                if (isBest) ...[
-                  const SizedBox(width: 6),
-                  DecoratedBox(
-                    decoration: const ShapeDecoration(
-                      color: Color(0x2EFFC857),
-                      shape: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
-                      ),
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 6.5,
-                        vertical: 2.5,
-                      ),
-                      child: Text(
-                        '★ 最佳',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          height: 1.1,
-                          color: Color(0xFFFFD166),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 9),
-            MediaBadgeStrip(
-              source: source,
-              enabled: widget.resourceBadges,
-              fadeTrailing: true,
-              fallback: Text(
-                [
-                  if (microTags.isEmpty && source.label.trim().isNotEmpty)
-                    source.label.trim(),
-                  ...microTags,
-                  ?fpsLabel,
-                ].join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.caption2
-                    .of(context)
-                    .copyWith(color: primaryText),
-              ),
-            ),
-            if (!compact) const Spacer(),
-            if (compact) const SizedBox(height: 8),
-            if (sizeLabel != null || bitrateLabel != null)
-              Row(
-                children: [
-                  if (sizeLabel != null) ...[
-                    Icon(
-                      cupertino.CupertinoIcons.archivebox,
-                      size: 12.5,
-                      color: secondaryText,
-                    ),
-                    const SizedBox(width: 3.5),
-                    Text(
-                      sizeLabel,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: secondaryText,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                  if (sizeLabel != null && bitrateLabel != null)
-                    const SizedBox(width: 10),
-                  if (bitrateLabel != null) ...[
-                    Icon(
-                      cupertino.CupertinoIcons.waveform,
-                      size: 12.5,
-                      color: secondaryText,
-                    ),
-                    const SizedBox(width: 3.5),
-                    Flexible(
-                      child: Text(
-                        bitrateLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: secondaryText,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-    return Semantics(
-      selected: selected,
-      label: microTags.isNotEmpty ? source.label : null,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: compact ? 10 : 0),
-        child: cupertino.CupertinoButton(
-          padding: EdgeInsets.zero,
-          alignment: Alignment.topLeft,
-          onPressed: onPressed,
-          child: SizedBox(
-            width: double.infinity,
-            height: compact ? null : double.infinity,
-            child: card,
-          ),
-        ),
-      ),
     );
   }
 
@@ -538,4 +356,155 @@ extension _MediaDetailSources on _DetailContentState {
           : tracks.where((track) => track.index == selected).firstOrNull,
     );
   }
+}
+
+Widget cupertinoSourceCard(
+  BuildContext context,
+  PlaybackMediaSource source, {
+  required bool selected,
+  required VoidCallback? onPressed,
+  required Server resolvedServer,
+  required bool resourceBadges,
+  bool isBest = false,
+  bool compact = false,
+}) {
+  final primaryText = CoveCupertinoColors.primaryText(context);
+  final secondaryText = CoveCupertinoColors.secondaryText(context);
+
+  final microTags = source.specificationLabels;
+  if (source.audioTracks.firstOrNull?.codec?.trim().isNotEmpty != true &&
+      source.container?.trim().isNotEmpty == true) {
+    microTags.add(source.container!.trim().toUpperCase());
+  }
+
+  final sizeLabel = (source.sizeBytes ?? 0) > 0
+      ? _mediaSourceSizeLabel(source.sizeBytes!)
+      : null;
+  final bitrateLabel = (source.bitrate ?? 0) > 0
+      ? _technicalBitrateLabel(source.bitrate!)
+      : null;
+  final fpsLabel = source.videoFrameRate != null && source.videoFrameRate! > 0
+      ? _DetailContentState._compactFpsLabel(source.videoFrameRate!)
+      : null;
+
+  return cupertinoResourceCard(
+    context,
+    selected: selected,
+    compact: compact,
+    onPressed: onPressed,
+    label: microTags.isNotEmpty ? source.label : null,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        Row(
+          children: [
+            _OtherSourceServerIcon(server: resolvedServer, size: 24),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                resolvedServer.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: primaryText,
+                ),
+              ),
+            ),
+            if (isBest) ...[
+              const SizedBox(width: 6),
+              DecoratedBox(
+                decoration: const ShapeDecoration(
+                  color: Color(0x2EFFC857),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
+                  child: Text(
+                    '★ 最佳',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      color: Color(0xFFFFD166),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 9),
+        MediaBadgeStrip(
+          source: source,
+          enabled: resourceBadges,
+          fadeTrailing: true,
+          fallback: Text(
+            [
+              if (microTags.isEmpty && source.label.trim().isNotEmpty)
+                source.label.trim(),
+              ...microTags,
+              ?fpsLabel,
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: CoveTextStyle.caption2
+                .of(context)
+                .copyWith(color: primaryText),
+          ),
+        ),
+        if (!compact) const Spacer(),
+        if (compact) const SizedBox(height: 8),
+        if (sizeLabel != null || bitrateLabel != null)
+          Row(
+            children: [
+              if (sizeLabel != null) ...[
+                Icon(
+                  cupertino.CupertinoIcons.archivebox,
+                  size: 12.5,
+                  color: secondaryText,
+                ),
+                const SizedBox(width: 3.5),
+                Text(
+                  sizeLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: secondaryText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+              if (sizeLabel != null && bitrateLabel != null)
+                const SizedBox(width: 10),
+              if (bitrateLabel != null) ...[
+                Icon(
+                  cupertino.CupertinoIcons.waveform,
+                  size: 12.5,
+                  color: secondaryText,
+                ),
+                const SizedBox(width: 3.5),
+                Flexible(
+                  child: Text(
+                    bitrateLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: secondaryText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+      ],
+    ),
+  );
 }

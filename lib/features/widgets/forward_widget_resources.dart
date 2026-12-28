@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/storage/app_preferences.dart';
 import '../library/media_item.dart';
+import '../library/cupertino_detail_components.dart';
 import 'forward_widget_playback.dart';
 import 'forward_widget_protocol.dart';
 
@@ -13,17 +14,20 @@ class ForwardResourceCards extends StatefulWidget {
     this.season,
     this.episode,
     this.link,
+    this.empty = const SizedBox.shrink(),
     super.key,
   });
   final ForwardMediaItem item;
   final AppPreferences preferences;
   final int? season, episode;
   final String? link;
+  final Widget empty;
   static Widget server(
     AppPreferences prefs,
     MediaItem detail,
-    MediaItem selected,
-  ) {
+    MediaItem selected, {
+    Widget empty = const SizedBox.shrink(),
+  }) {
     final tv = detail.isSeries || detail.isSeason || selected.type == 'Episode';
     if (!tv && detail.type != 'Movie') return const SizedBox.shrink();
     final ids = {
@@ -40,6 +44,7 @@ class ForwardResourceCards extends StatefulWidget {
         for (final name in ['tmdb', 'imdb', 'tvdb']) '${name}Id': ids[name],
       }),
       prefs,
+      empty: empty,
       season: tv ? selected.parentIndexNumber : null,
       episode: tv ? selected.indexNumber : null,
     );
@@ -76,7 +81,7 @@ class _State extends State<ForwardResourceCards> {
     if ((defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.windows) ||
         widget.item.ids.isEmpty && widget.item.link.isEmpty) {
-      return const SizedBox.shrink();
+      return widget.empty;
     }
     return FutureBuilder(
       key: ObjectKey(future),
@@ -89,53 +94,58 @@ class _State extends State<ForwardResourceCards> {
           );
         }
         final rows = s.data ?? [];
-        if (rows.isEmpty) return const SizedBox.shrink();
+        if (rows.isEmpty) {
+          return s.connectionState == ConnectionState.done
+              ? widget.empty
+              : const SizedBox.shrink();
+        }
         return SizedBox(
-          height: 96,
+          height:
+              126 *
+              (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
+                1.0,
+                double.infinity,
+              ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemCount: rows.length,
             itemBuilder: (context, index) {
               final row = rows[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: CupertinoButton(
-                  color: CupertinoColors.secondarySystemGroupedBackground
-                      .resolveFrom(context),
+              return SizedBox(
+                width: 190,
+                child: cupertinoResourceCard(
+                  context,
                   onPressed: () => playForward(
                     context,
                     widget.preferences,
                     widget.item,
                     line: row.source,
                   ),
-                  child: SizedBox(
-                    width: 144,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          row.source.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: CupertinoColors.label.resolveFrom(context),
-                            fontWeight: FontWeight.w600,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        row.source.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: CupertinoColors.label.resolveFrom(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        row.name,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: CupertinoColors.secondaryLabel.resolveFrom(
+                            context,
                           ),
                         ),
-                        Text(
-                          row.name,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: CupertinoColors.secondaryLabel.resolveFrom(
-                              context,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );

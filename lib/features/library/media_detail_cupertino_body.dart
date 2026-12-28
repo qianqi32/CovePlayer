@@ -180,6 +180,14 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
         ForwardResourceCards.server(
           widget.preferences,
           stageDetail,
+          empty:
+              !playbackSelectionPending &&
+                  playbackDetail.mediaVersions.isEmpty &&
+                  !otherSourceSearchInProgress &&
+                  !otherSourceSearchFailed &&
+                  (otherSourceSearchResult?.entries.isEmpty ?? true)
+              ? const CupertinoResourceEmpty(connected: true)
+              : const SizedBox.shrink(),
           playableItem,
         ),
         if (!contextDetail.isSeason &&
@@ -188,6 +196,18 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
             )) ...[
           const SizedBox(height: 24),
           _cupertinoPeopleSection(context, stageDetail),
+        ],
+        if (widget.showDetailArtwork &&
+            (stageDetail.backdropImageTag?.trim().isNotEmpty == true ||
+                (stageDetail.parentBackdropItemId?.trim().isNotEmpty == true &&
+                    stageDetail.parentBackdropImageTag?.trim().isNotEmpty ==
+                        true) ||
+                stageDetail.primaryImageTag?.trim().isNotEmpty == true ||
+                (stageDetail.seriesId?.trim().isNotEmpty == true &&
+                    stageDetail.seriesPrimaryImageTag?.trim().isNotEmpty ==
+                        true))) ...[
+          const SizedBox(height: 24),
+          _cupertinoArtworkSection(context, stageDetail),
         ],
         if (localExtras != null && onOpenChild != null)
           FutureBuilder<List<MediaItem>>(
@@ -247,18 +267,6 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
               );
             },
           ),
-        if (widget.showDetailArtwork &&
-            (stageDetail.backdropImageTag?.trim().isNotEmpty == true ||
-                (stageDetail.parentBackdropItemId?.trim().isNotEmpty == true &&
-                    stageDetail.parentBackdropImageTag?.trim().isNotEmpty ==
-                        true) ||
-                stageDetail.primaryImageTag?.trim().isNotEmpty == true ||
-                (stageDetail.seriesId?.trim().isNotEmpty == true &&
-                    stageDetail.seriesPrimaryImageTag?.trim().isNotEmpty ==
-                        true))) ...[
-          const SizedBox(height: 24),
-          _cupertinoArtworkSection(context, stageDetail),
-        ],
         if (buildMediaDetailLinks(stageDetail, playbackDetail: playbackDetail)
             case final detailLinks when detailLinks.isNotEmpty) ...[
           const SizedBox(height: 24),
