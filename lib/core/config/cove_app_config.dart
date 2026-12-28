@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+
 /// Build-time application service configuration.
 ///
 /// The local JSON file is consumed by the release tooling and is never added
@@ -54,7 +58,28 @@ class CoveAppConfig {
     sentryDsn: String.fromEnvironment('COVE_SENTRY_DSN'),
   );
 
-  static Future<CoveAppConfig> load() async => _compiled;
+  static Future<CoveAppConfig> load() async {
+    const payload = String.fromEnvironment('COVE_SERVICE_BUNDLE');
+    const key = String.fromEnvironment('COVE_SERVICE_KEY');
+    if (payload.isEmpty && key.isEmpty) return _compiled;
+    if (payload.isEmpty || key.isEmpty) {
+      throw const FormatException('构建中的服务配置不完整');
+    }
+
+    final cipher = AesGcm.with256bits();
+    final box = SecretBox.fromConcatenation(
+      base64Decode(payload),
+      nonceLength: cipher.nonceLength,
+      macLength: cipher.macAlgorithm.macLength,
+    );
+    final bytes = await cipher.decrypt(
+      box,
+      secretKey: SecretKey(base64Decode(key)),
+    );
+    final services = jsonDecode(utf8.decode(bytes));
+    if (services is! Map) throw const FormatException('构建中的服务配置无效');
+    return fromJson(services);
+  }
 
   static CoveAppConfig fromJson(Object? value) {
     if (value is! Map) return const CoveAppConfig();
