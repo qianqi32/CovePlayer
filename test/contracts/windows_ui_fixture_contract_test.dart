@@ -109,16 +109,10 @@ void main() {
 
       expect(find.byKey(const ValueKey('windows-active-server-pill')),findsOneWidget);
       expect(find.text('示例主媒体库'),findsWidgets);
-      final serverFavorites = find.byKey(
-        const ValueKey('windows-server-section-favorites'),
-      );
-      expect(serverFavorites, findsOneWidget);
-
-      await tester.tap(serverFavorites);
-      await tester.pumpAndSettle();
-      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 1);
-      expect(find.text('示例主媒体库 · 我的收藏'), findsOneWidget);
-      expect(find.text('收藏媒体'), findsOneWidget);
+for(int i=0;i<4;i++){expect(find.byKey(ValueKey('windows-dock-$i')),findsOneWidget);}
+await tester.tap(find.byKey(const ValueKey('windows-dock-1')));
+await tester.pumpAndSettle();
+expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index,2);
       expect(tester.takeException(), isNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;

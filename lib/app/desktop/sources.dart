@@ -1,122 +1,28 @@
 part of '../cove_navigation.dart';
 
 extension _Sources on _CoveWindowsNavigationViewState {
-  void _sources() {
-    showGeneralDialog<void>(
-      context: context,
-      barrierLabel: '关闭',
-      barrierDismissible: true,
-      barrierColor: Colors.black26,
-      pageBuilder: (ctx, _, _) {
-        VoidCallback choose(VoidCallback action) => () {
-          Navigator.pop(ctx);
-          action();
-        };
-        return CoveWindowsFluentTheme(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 66, 14, 16),
-              child: SizedBox(
-                width: 342,
-                child: CoveDesktopGlassPill(
-                  strong: true,
-                  radius: 22,
-                  padding: const EdgeInsets.all(12),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final type in CoveWindowsMediaCategory.values) ...[
-                        ListTile(
-                          key: ValueKey('windows-media-category-${type.name}'),
-                          title: Text(
-                            type == CoveWindowsMediaCategory.online
-                                ? '服务器'
-                                : '文件服务',
-                          ),
-                          onTap: choose(
-                            () => widget.onMediaCategoryChanged?.call(type),
-                          ),
-                        ),
-                        if (type == CoveWindowsMediaCategory.online) ...[
-                          for (final server in widget.servers)
-                            DragTarget<CoveWindowsServerDestination>(
-                              key: ValueKey(server.id),
-                              onWillAcceptWithDetails: (details) =>
-                                  server.onMoveBeforeOrAfter != null &&
-                                  details.data.id != server.id,
-                              onAcceptWithDetails: (details) =>
-                                  server.onMoveBeforeOrAfter!(details.data.id),
-                              builder: (context, hovering, rejected) =>
-                                  Draggable<CoveWindowsServerDestination>(
-                                    data: server,
-                                    maxSimultaneousDrags:
-                                        server.onMoveBeforeOrAfter == null
-                                        ? 0
-                                        : 1,
-                                    feedback: Material(
-                                      elevation: 5,
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 10,
-                                        ),
-                                        child: Text(server.label),
-                                      ),
-                                    ),
-                                    child: _CinemaSidebarServerTile(
-                                      server: server,
-                                      compact: false,
-                                      active:
-                                          server.selected ||
-                                          hovering.isNotEmpty,
-                                    ),
-                                  ),
-                            ),
-
-                          for (final section
-                              in widget.serverSectionDestinations)
-                            ListTile(
-                              leading: Icon(section.icon),
-                              title: Text(section.label),
-                              onTap: choose(section.onSelected),
-                            ),
-                          for (var i = 0; i < widget.destinations.length; i++)
-                            ListTile(
-                              leading: Icon(widget.destinations[i].icon),
-                              title: Text(widget.destinations[i].label),
-                              onTap: choose(() => widget.onSelected(i)),
-                            ),
-                        ] else
-                          for (final source in widget.mediaSourceDestinations)
-                            ListTile(
-                              leading: Icon(source.icon),
-                              title: Text(source.label),
-                              onTap: choose(source.onSelected),
-                            ),
-                        for (final action
-                            in type == CoveWindowsMediaCategory.online
-                                ? widget.onlineMediaActions
-                                : widget.fileServiceActions)
-                          ListTile(
-                            leading: Icon(action.icon),
-                            title: Text(action.label),
-                            onTap: action.onPressed == null
-                                ? null
-                                : choose(action.onPressed!),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  VoidCallback? get _addResource =>
+      widget.onlineMediaActions.firstOrNull?.onPressed;
+  void _sources(BuildContext anchor) => showCoveDesktopPopoverMenu(anchor, [
+    for (final server in widget.servers)
+      CoveWindowsMenuItem(
+        label: server.label,
+        selected: server.selected,
+        onPressed: server.onSelected,
+        icon: Icons.dns_outlined,
+      ),
+    CoveWindowsMenuItem(
+      label: '管理资源库',
+      icon: Icons.storage_rounded,
+      separatorBefore: widget.servers.isNotEmpty,
+      onPressed: () => widget.onSelected(2),
+    ),
+    CoveWindowsMenuItem(
+      label: '添加资源',
+      icon: Icons.add,
+      onPressed: _addResource,
+    ),
+  ]);
 }
 
 class _CinemaSidebarServerTile extends StatefulWidget {
@@ -252,7 +158,6 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
                           actions: server.menuActions,
                           minimumWidth: 220,
                           builder: (context, onPressed, _) => IconButton(
-
                             onPressed: onPressed,
                             icon: const Icon(
                               Icons.more_horiz_rounded,
@@ -267,10 +172,7 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
       ),
     );
 
-    content = Tooltip(
-      message: server.tooltip ?? server.label,
-      child: content,
-    );
+    content = Tooltip(message: server.tooltip ?? server.label, child: content);
     if (server.menuActions.isNotEmpty) {
       content = CoveWindowsContextFlyout(
         items: [

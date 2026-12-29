@@ -61,7 +61,7 @@ void main() {
       expect(home, isNot(contains('CoveWindowsImmersiveNavigationView')));
       expect(home, contains('CoveWindowsNavigationView('));
       expect(home, contains('CoveWindowsServerSectionDestination('));
-      expect(home, contains("context.l10n.text('我的收藏')"));
+      expect(home, contains("context.l10n.text('聚合视界')"));
       expect(navigation, contains('serverSectionDestinations'));
       expect(navigation, contains('section.onSelected'));
       expect(navigation, contains('windows-active-server-pill'));

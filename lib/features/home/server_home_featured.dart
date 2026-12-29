@@ -213,6 +213,12 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
           !_pageController.hasClients) {
         return;
       }
+      if (widget.fluentWindows &&
+          (ModalRoute.of(context)?.isCurrent == false ||
+              !TickerMode.valuesOf(context).enabled)) {
+        _restartAutoAdvance();
+        return;
+      }
       _goToPage((_currentPage + 1) % widget.items.length);
     });
   }
@@ -535,7 +541,7 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
   Widget _buildWindowsCinemaSpotlight(BuildContext context, Size viewportSize) {
     return SizedBox(
       key: const ValueKey('windows-spotlight-hero'),
-      height: viewportSize.height * .65,
+      height: (viewportSize.height - 64).clamp(540.0, 600.0),
       child: MouseRegion(
         onEnter: (_) => _setHovered(true),
         onExit: (_) => _setHovered(false),
@@ -583,9 +589,8 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
             ),
             if (widget.items.length > 1)
               Positioned(
-                left: 92,
-                right: 310,
-                bottom: 14,
+                right: 28,
+                bottom: 34,
                 child: AnimatedBuilder(
                   animation: _pageController,
                   builder: (context, _) {
@@ -593,8 +598,14 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
                     final dots = _indicatorIndexes(currentPage);
                     return Row(
                       key: const ValueKey('windows-spotlight-dots'),
-                      mainAxisAlignment: MainAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          onPressed: () => _goToPage(
+                            (_currentPage - 1) % widget.items.length,
+                          ),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
                         for (final index in dots)
                           MouseRegion(
                             cursor: SystemMouseCursors.click,
@@ -608,10 +619,10 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
                                 ),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 180),
-                                  width: index == currentPage ? 8 : 6,
-                                  height: index == currentPage ? 8 : 6,
+                                  width: index == currentPage ? 22 : 6,
+                                  height: 6,
                                   decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
+                                    borderRadius: BorderRadius.circular(9),
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onSurface
@@ -623,6 +634,12 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
                               ),
                             ),
                           ),
+                        IconButton(
+                          onPressed: () => _goToPage(
+                            (_currentPage + 1) % widget.items.length,
+                          ),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
                       ],
                     );
                   },
@@ -680,8 +697,8 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
   }
 
   Widget _actions() => Positioned(
-    right: 26,
-    bottom: 24,
+    left: 92,
+    bottom: 32,
     child: CoveDesktopGlassPill(
       key: const ValueKey('windows-spotlight-islands'),
       onMedia: true,
@@ -698,38 +715,25 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                 foregroundColor: Colors.black,
               ),
               icon: const Icon(Icons.play_arrow),
-              label: const Text('播放'),
+              label: const Text('立即播放'),
             ),
-          ValueListenableBuilder(
-            valueListenable: CoveWindowsWindowControls.sessionMuted,
-            builder: (_, muted, _) => CinemaButton(
-              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
-              muted ? '取消应用静音' : '应用静音',
-              () async {
-                try {
-                  await CoveWindowsWindowControls.toggleSessionMute();
-                } on PlatformException {
-                  if (mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('无法切换应用静音')));
-                  }
-                }
-              },
-            ),
-          ),
-          CinemaButton(
-            (_favorite ?? widget.item.isFavorite)
-                ? Icons.favorite
-                : Icons.favorite_outline,
-            '收藏',
-            _toggleFavorite,
-          ),
-          CinemaButton(
-            Icons.info_outline,
-            '详情',
-            widget.onTap,
+          TextButton.icon(
             key: const ValueKey('windows-spotlight-detail'),
+            onPressed: widget.onTap,
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            icon: const Icon(Icons.info_outline, size: 18),
+            label: const Text('查看详情'),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: _toggleFavorite,
+            icon: Icon(
+              (_favorite ?? widget.item.isFavorite)
+                  ? Icons.favorite
+                  : Icons.favorite_outline,
+              size: 18,
+            ),
+            label: const Text('收藏'),
           ),
         ],
       ),
@@ -931,7 +935,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 42,
+                                  fontSize: 48,
                                   fontWeight: FontWeight.w700,
                                   height: 1.15,
                                   shadows: [
@@ -952,7 +956,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 42,
+                            fontSize: 48,
                             fontWeight: FontWeight.w700,
                             height: 1.15,
                             shadows: [

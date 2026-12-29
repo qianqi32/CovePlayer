@@ -5,12 +5,6 @@ extension _Islands on _CoveWindowsNavigationViewState {
       widget.serverSectionDestinations.where((s) => s.id == id).firstOrNull;
   VoidCallback? _command(String id) =>
       widget.commandActions.where((c) => c.id == id).firstOrNull?.onSelected;
-  Widget get _toggle => CinemaButton(
-    Icons.view_sidebar_outlined,
-    '切换导航',
-    () => _switch(DesktopNavigation.values[(_mode.index + 1) % 3]),
-    key: const ValueKey('windows-navigation-pane-toggle'),
-  );
   Widget get _theme => CinemaButton(
     Theme.of(context).brightness == Brightness.dark
         ? Icons.light_mode_outlined
@@ -21,32 +15,69 @@ extension _Islands on _CoveWindowsNavigationViewState {
   Widget get _search => InkWell(
     key: const ValueKey('windows-title-bar-command-trigger'),
     onTap: _openCommandPalette,
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 12),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [Icon(Icons.search), SizedBox(width: 10), Text('Ctrl K')],
+        children: [
+          Builder(
+            builder: (context) => CoveDockIcon.search(
+              color: IconTheme.of(context).color!,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Text('搜索  Ctrl K'),
+        ],
       ),
     ),
   );
   String get _source =>
       widget.servers.where((s) => s.selected).firstOrNull?.label ??
       widget.title;
-  String get _page =>
-      widget.mediaSourceDestinations
-          .where((s) => s.selected)
-          .firstOrNull
-          ?.label ??
-      widget.serverSectionDestinations
-          .where((s) => s.selected)
-          .firstOrNull
-          ?.label ??
-      (widget.selectedIndex == null
-          ? '首页'
-          : widget.destinations[widget.selectedIndex!].label);
+  static const _titles = ['首页', '聚合视界', '资源库', '设置'];
+  Widget _dock(int index, {bool rail = false}) {
+    final selected = widget.selectedIndex == index;
+    final ink = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    final fill = rail ? Colors.black : ink;
+    final color = selected
+        ? (fill == Colors.black ? Colors.white : Colors.black)
+        : ink;
+    final label = widget.destinations.length == 3
+        ? widget.destinations[index].label
+        : _titles[index];
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: selected ? fill : Colors.transparent,
+        borderRadius: BorderRadius.circular(rail ? 12 : 24),
+        child: InkWell(
+          key: ValueKey('windows-dock-$index'),
+          borderRadius: BorderRadius.circular(rail ? 12 : 24),
+          onTap: () => widget.onSelected(index),
+          child: Row(
+            mainAxisSize: rail ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: 42,
+                child: Center(child: CoveDockIcon(index, color: color)),
+              ),
+              if (rail)
+                Text(
+                  label,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _header(BuildContext context, bool back, bool media) {
     final sidebar = _mode == DesktopNavigation.sidebar;
-    final islands = _mode == DesktopNavigation.islands;
     return [
       if (!sidebar || back)
         Positioned(
@@ -54,64 +85,49 @@ extension _Islands on _CoveWindowsNavigationViewState {
           left: sidebar ? 234 : 14,
           child: CoveDesktopGlassPill(
             onMedia: media,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (back)
-                  CinemaButton(
-                    Icons.arrow_back_ios_new,
-                    '返回',
-                    widget.onNavigateBack,
-                    key: const ValueKey('windows-title-bar-back'),
-                  ),
-                if (islands)
-                  InkWell(
-                    key: const ValueKey('windows-active-server-pill'),
-                    onTap: _sources,
-                    child: Container(
-                      height: 36,
-                      constraints: BoxConstraints(
-                        maxWidth: math.max(
-                          110,
-                          MediaQuery.sizeOf(context).width - 530,
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'C  ',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              _source,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right),
-                          Flexible(
-                            child: Text(
-                              _page,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const Icon(Icons.expand_more),
-                        ],
-                      ),
+            child: Builder(
+              builder: (anchor) => InkWell(
+                key: ValueKey(
+                  back
+                      ? 'windows-title-bar-back'
+                      : 'windows-active-server-pill',
+                ),
+                onTap: back ? widget.onNavigateBack : () => _sources(anchor),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  height: 36,
+                  constraints: BoxConstraints(
+                    maxWidth: math.max(
+                      110,
+                      MediaQuery.widthOf(context) - (sidebar ? 620 : 420),
                     ),
-                  )
-                else if (!sidebar) ...[
-                  _toggle,
-                  _search,
-                ],
-              ],
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: back
+                        ? const [Icon(Icons.arrow_back_rounded), Text('返回')]
+                        : [
+                            const Text(
+                              'C',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18,
+                              ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                _source,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const Icon(Icons.expand_more),
+                          ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -121,30 +137,11 @@ extension _Islands on _CoveWindowsNavigationViewState {
         child: Row(
           spacing: 8,
           children: [
-            if (islands)
-              CoveDesktopGlassPill(
-                onMedia: media,
-                child: SizedBox(height: 36, child: _search),
-              ),
+            CoveDesktopGlassPill(
+              onMedia: media,
+              child: SizedBox(height: 36, child: _search),
+            ),
             if (!sidebar) CoveDesktopGlassPill(onMedia: media, child: _theme),
-            if (islands)
-              CoveDesktopGlassPill(
-                onMedia: media,
-                child: CinemaButton(
-                  Icons.person_outline,
-                  '追剧同步',
-                  _command('setting-trakt-sync') ?? _openCommandPalette,
-                ),
-              ),
-            if (!sidebar && !islands)
-              CoveDesktopGlassPill(
-                onMedia: media,
-                child: CinemaButton(
-                  Icons.apps,
-                  '恢复浮岛',
-                  () => _switch(DesktopNavigation.islands),
-                ),
-              ),
             CoveDesktopWindowPill(onMedia: media),
           ],
         ),
@@ -152,97 +149,31 @@ extension _Islands on _CoveWindowsNavigationViewState {
     ];
   }
 
-  List<Widget> _islands() {
-    final home = _section('home');
-    final favorite = _section('favorites');
-    final library = widget.serverSectionDestinations.any(
-      (s) => s.id.startsWith('library-') && s.selected,
-    );
-    return [
-      Positioned(
-        left: 14,
-        top: 60,
-        bottom: 148,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              CoveDesktopGlassPill(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    CinemaButton(
-                      Icons.home_outlined,
-                      '首页',
-                      home?.onSelected ?? () => widget.onSelected(0),
-                      selected: home?.selected ?? widget.selectedIndex == 0,
-                    ),
-                    CinemaButton(
-                      home == null
-                          ? Icons.explore_outlined
-                          : Icons.video_library_outlined,
-                      home == null ? '发现' : '媒体库',
-                      home == null && widget.destinations.length > 1
-                          ? () => widget.onSelected(1)
-                          : _sources,
-                      selected: library,
-                    ),
-                    for (final source in widget.mediaSourceDestinations.where(
-                      (s) => s.id == 'scraped' || s.id == 'widgets',
-                    ))
-                      CinemaButton(
-                        source.icon,
-                        source.label,
-                        source.onSelected,
-                        selected: source.selected,
-                      ),
-                  ],
-                ),
-              ),
-              CoveDesktopGlassPill(
-                child: CinemaButton(
-                  Icons.favorite_outline,
-                  '追剧 / 收藏',
-                  favorite?.onSelected ??
-                      _command('setting-trakt-sync') ??
-                      _sources,
-                  key: const ValueKey('windows-server-section-favorites'),
-                  selected: favorite?.selected ?? false,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      Positioned(
-        left: 14,
-        bottom: 14,
+  List<Widget> _islands() => [
+    Positioned(
+      left: 14,
+      top: 68,
+      bottom: 68,
+      child: Center(
         child: CoveDesktopGlassPill(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            spacing: 4,
             children: [
-              _toggle,
-              CinemaButton(
-                Icons.refresh,
-                '刷新',
-                widget.onRefresh ??
-                    home?.onSelected ??
-                    () => widget.onSelected(0),
-              ),
-              if (widget.footerDestination != null)
-                CinemaButton(
-                  Icons.settings_outlined,
-                  '设置',
-                  () => widget.onSelected(widget.destinations.length - 1),
-                ),
+              for (int i = 0; i < math.min(3, widget.destinations.length); i++)
+                _dock(i),
             ],
           ),
         ),
       ),
-    ];
-  }
+    ),
+    if (widget.destinations.length >= 4)
+      Positioned(
+        left: 14,
+        bottom: 14,
+        child: CoveDesktopGlassPill(child: _dock(3)),
+      ),
+  ];
 }
 
 /// 只由当前路由的实际海报区标记顶栏材质，返回栈深度无法区分详情和普通列表。

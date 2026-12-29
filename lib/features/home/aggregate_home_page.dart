@@ -24,9 +24,14 @@ import '../servers/session_controller.dart';
 import '../servers/session_restore_failure.dart';
 import 'library_section.dart';
 import 'media_rail.dart';
-
+import '../servers/server_kind_icon.dart';
+import 'trakt_calendar_page.dart';
+import 'watch_calendar.dart';
+part 'desktop_aggregate_page.dart';
 class AggregateHomePage extends StatefulWidget {
-  const AggregateHomePage({super.key, required this.sessionController, this.preferences});
+const AggregateHomePage({super.key, required this.sessionController, this.preferences,this.onServer,this.onSync});
+final ValueChanged<Server>? onServer;
+final VoidCallback? onSync;
 
   final SessionController sessionController;
   final AppPreferences? preferences;
@@ -96,7 +101,10 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
   late final StreamSubscription<MediaChange> _changes;
   Completer<void>? _requestAbort;
   var _section = _AggregateSection.continueWatching;
-  String? _selectedServerId;
+String? _selectedServerId;
+int _desktopTab=0;
+bool _mixed=false;
+void _updateDesktop(VoidCallback change)=>setState(change);
 
   @override
   void initState() {
@@ -345,15 +353,14 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
       button: true,
       label: context.l10n.format('打开 {server}', {'server': server.displayName}),
       child: InkWell(
-        onTap: () =>
-            Navigator.of(context)
-                .pushNamed(AppRoutes.serverHome, arguments: server),
+onTap:()=>widget.onServer!=null?widget.onServer!(server):Navigator.of(context).pushNamed(AppRoutes.serverHome,arguments:server),
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+if(isWindowsDesktop)...[ServerKindIcon(server.kind,size:25),const SizedBox(width:10)],
               Text(
                 server.displayName,
                 maxLines: 1,
@@ -508,6 +515,7 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
             onRetry: widget.sessionController.restore,
           );
         }
+if(fluentWindows && widget.preferences!=null)return _desktopAggregate(allServers,widget.preferences!);
         if (servers.isEmpty) {
           return MediaContentState(
             icon: Icons.dashboard_outlined,

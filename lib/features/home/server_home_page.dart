@@ -13,7 +13,6 @@ import '../../app/cove_artwork_toolbar.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
-import '../../app/windows_window_controls.dart';
 import '../../app/cove_interactive.dart';
 import '../../app/device_layout.dart';
 import '../../app/cove_modal.dart';
@@ -1144,17 +1143,17 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
                           landscape: true,
                           horizontalPadding: gutter,
                         ),
+                        LibrarySections(
+                          server: widget.server,
+                          publishWindowsLibraries: true,
+                          horizontalPadding: gutter,
+                        ),
                         _DesktopRecommendations(
                           server: widget.server,
                           recommended: _recommended,
                           episodes: _nextUp,
                           onOpen: widget.onOpen,
                           gutter: gutter,
-                        ),
-                        LibrarySections(
-                          server: widget.server,
-                          publishWindowsLibraries: true,
-                          horizontalPadding: gutter,
                         ),
                         MediaRailSection(
                           title: context.l10n.text('播放列表与合集'),

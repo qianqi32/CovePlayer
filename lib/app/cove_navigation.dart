@@ -17,6 +17,7 @@ import 'cove_windows_command_palette.dart';
 import 'windows_window_controls.dart';
 
 import 'app_version.dart';
+import '../ui/cove_cupertino_icons.dart';
 part 'cove_navigation_models.dart';
 part 'cove_navigation_windows.dart';
 part 'desktop/islands.dart';

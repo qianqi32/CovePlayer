@@ -31,26 +31,38 @@ extension _Sidebar on _CoveWindowsNavigationViewState {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
-              Row(children: [_toggle, const Spacer(), _search]),
-              const SizedBox(height: 18),
               Expanded(
                 child: ListView(
                   children: [
-                    for (final s in widget.serverSectionDestinations)
+                    for (
+                      int i = 0;
+                      i < math.min(3, widget.destinations.length);
+                      i++
+                    )
+                      _dock(i, rail: true),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(10, 22, 0, 8),
+                      child: Text('当前服分区'),
+                    ),
+                    for (final s in widget.serverSectionDestinations.where(
+                      (s) => s.id.startsWith('library-'),
+                    ))
                       tile(s.icon, s.label, s.selected, s.onSelected),
-                    for (var i = 0; i < widget.destinations.length; i++)
-                      if (widget.destinations[i] != widget.footerDestination)
-                        tile(
-                          widget.destinations[i].icon,
-                          widget.destinations[i].label,
-                          widget.selectedIndex == i,
-                          () => widget.onSelected(i),
+                    Row(
+                      children: [
+                        const Expanded(child: Text('  服务器')),
+                        IconButton(
+                          onPressed: _addResource,
+                          icon: const Icon(Icons.add, size: 18),
                         ),
-                    for (final s in widget.mediaSourceDestinations)
-                      tile(s.icon, s.label, s.selected, s.onSelected),
-                    const SizedBox(height: 20),
-                    const Text('  服务器'),
-                    tile(Icons.dns_outlined, _source, false, _sources),
+                      ],
+                    ),
+                    for (final server in widget.servers)
+                      _CinemaSidebarServerTile(
+                        server: server,
+                        compact: false,
+                        active: server.selected,
+                      ),
                   ],
                 ),
               ),
@@ -60,12 +72,7 @@ extension _Sidebar on _CoveWindowsNavigationViewState {
                     child: Text('CovePlayer\n${CoveAppVersion.releaseVersion}'),
                   ),
                   _theme,
-                  if (widget.footerDestination != null)
-                    CinemaButton(
-                      Icons.settings_outlined,
-                      '设置',
-                      () => widget.onSelected(widget.destinations.length - 1),
-                    ),
+                  if (widget.destinations.length >= 4) _dock(3),
                 ],
               ),
             ],

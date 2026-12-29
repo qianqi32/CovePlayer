@@ -102,7 +102,7 @@ void main() {
             builder: (context, setState) => CoveWindowsNavigationView(
               selectedIndex: 0,
               onSelected: (_) {},
-              destinations: const [
+              destinations: const [CoveNavigationDestination(icon:Icons.home,selectedIcon:Icons.home,label:'首页'),CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'资源库'),
                 CoveNavigationDestination(
                   icon: Icons.dashboard_outlined,
                   selectedIcon: Icons.dashboard,
@@ -152,23 +152,15 @@ void main() {
       );
       await tester.pump();
 
-      final toggle = find.byKey(const ValueKey('windows-navigation-pane-toggle'));
-      final sidebar = find.byKey(const ValueKey('windows-cinema-sidebar'));
-      expect(sidebar, findsNothing);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(sidebar, findsNothing);
-      expect(tester.getCenter(find.text('Stage Body')).dx, tester.view.physicalSize.width / tester.view.devicePixelRatio / 2);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(sidebar).width, CoveWindowsFluentTokens.paneOpenWidth);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')),findsNothing);
+expect(find.byKey(const ValueKey('windows-active-server-pill')),findsNothing);
+expect(find.byKey(const ValueKey('windows-dock-3')),findsOneWidget);
       // Dynamic back button is visible and invokes callback.
       final backBtn = find.byKey(const ValueKey('windows-title-bar-back'));
       expect(backBtn, findsOneWidget);
       await tester.tap(backBtn);
       await tester.pump();
+canPop.value=false;await tester.pumpAndSettle();
       expect(backPressed, isTrue);
 
       // Top-bar Active Server switcher pill opens flyout & switches servers.
@@ -180,14 +172,8 @@ void main() {
       await tester.tap(serverPill);
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('windows-media-category-online')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('windows-media-category-files')),
-        findsOneWidget,
-      );
+expect(find.byType(CoveDesktopPopoverMenu),findsOneWidget);
+expect(find.text('管理资源库'),findsOneWidget);expect(find.text('添加资源'),findsOneWidget);
       await tester.tap(find.text('Vault Beta').last);
       await tester.pumpAndSettle();
       expect(selectedServerId, 'srv-b');
@@ -524,7 +510,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('立即播放'), findsNothing);
-        expect(find.text('查看详情'), findsNothing);
+        expect(find.text('查看详情'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey('windows-spotlight-slide-hero-1')),

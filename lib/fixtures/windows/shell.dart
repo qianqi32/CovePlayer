@@ -116,15 +116,8 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
         fit: BoxFit.cover,
       ),
     );
-    final fluentDestinations = <CoveNavigationDestination>[
-      destinations[2],
-      destinations.last,
-    ];
-    final fluentSelectedIndex = switch (_selectedIndex) {
-      2 => 0,
-      3 => 1,
-      _ => null,
-    };
+final fluentDestinations = [destinations.first,destinations[2],const CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'资源库'),destinations.last];
+final fluentSelectedIndex=[0,2,1,3][_selectedIndex];
     return CoveWindowsNavigationView(
       preferences: _cinemaPreferences,
       commandActions: [
@@ -142,7 +135,7 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
       ],
       selectedIndex: fluentSelectedIndex,
       onSelected: (index) => setState(() {
-        _selectedIndex = index == 0 ? 2 : 3;
+_selectedIndex=[0,2,1,3][index];
         _mediaCategory = CoveWindowsMediaCategory.online;
       }),
       destinations: fluentDestinations,
