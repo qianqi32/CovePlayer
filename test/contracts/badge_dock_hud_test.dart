@@ -26,7 +26,7 @@ void main() {
     expect(pack.name, 'a.json');
   });
   test('HUD 只为匹配到的图标留位，规格只在底栏显示', () {
-    final controls = File('lib/features/player/player_page_controls.dart')
+    final controls = File('lib/features/player/player_page_touch_chrome.dart')
         .readAsStringSync();
     expect(
       controls,

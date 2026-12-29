@@ -78,6 +78,13 @@ extension _PlayerPageTransport on _PlayerControlLayer {
       playbackVideoCodec(snapshot.videoCodec) ??
           playbackVideoCodec(source?.videoCodec),
       if (range != 'SDR') range,
+      if (isWindowsDesktop) ...[
+        snapshot.audioCodec?.toUpperCase(),
+        if (snapshot.videoBitrate case final bitrate? when bitrate > 0)
+          _formatBitrate(bitrate),
+        if (snapshot.videoFrameRate case final fps? when fps > 0)
+          '${fps.toStringAsFixed(fps == fps.roundToDouble() ? 0 : 2)} fps',
+      ],
       if (transcoding) text.text('转码'),
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
   }
@@ -269,7 +276,16 @@ extension _PlayerPageTransport on _PlayerControlLayer {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (supportsVolume && inlineVolume) ...[
+        if (windows && supportsVolume) ...[
+          _VolumePill(volume: volume, onSet: onSetVolume, mute: onToggleMute),
+          if (onSetGain != null)
+            CinemaButton(
+              Icons.graphic_eq,
+              'MPV 增益 +${gainDb()} dB',
+              () => onSetGain!(gainDb() > 0 ? 0 : 6),
+              selected: gainDb() > 0,
+            ),
+        ] else if (supportsVolume && inlineVolume) ...[
           _PlayerOverlayIconButton(
             tooltip: text.text(volume <= 0 ? '取消静音' : '静音'),
             icon: volume <= 0
@@ -374,7 +390,8 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           _PlayerOverlayIconButton(
             tooltip: text.text('选集'),
             icon: Icons.playlist_play_rounded,
-            onPressed: windows &&
+            onPressed:
+                windows &&
                     preferences.episodePanelStyle != EpisodePanelStyle.bottom &&
                     onOpenWindowsQueueDrawer != null
                 ? onOpenWindowsQueueDrawer
@@ -389,15 +406,6 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             statisticsVisible: () => playbackStatisticsVisible,
             onToggleStatisticsOverlay: onTogglePlaybackStatistics,
             onOpenChanged: onPanelVisibilityChanged,
-          ),
-        if (windows &&
-            (preferences.playerUiPreferences.showPipButton && supportsPip))
-          _PlayerOverlayIconButton(
-            key: const ValueKey('windows-player-pip-button'),
-            tooltip: text.text(desktopPictureInPicture ? '退出画中画' : '小窗播放'),
-            icon: Icons.picture_in_picture_alt_outlined,
-            selected: desktopPictureInPicture,
-            onPressed: onPip,
           ),
         if (wide && !windows)
           _PlayerOverlayIconButton(
@@ -430,14 +438,6 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             touchLayout: false,
             touchSideRails: false,
             icon: Icons.more_vert_rounded,
-          ),
-        if (windows && supportsWindowFullscreen)
-          _PlayerOverlayIconButton(
-            tooltip: text.text(windowFullscreen ? '退出全屏' : '全屏'),
-            icon: windowFullscreen
-                ? Icons.fullscreen_exit_rounded
-                : Icons.fullscreen_rounded,
-            onPressed: onToggleWindowFullscreen,
           ),
       ],
     );

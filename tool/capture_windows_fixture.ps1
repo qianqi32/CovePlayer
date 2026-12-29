@@ -5,6 +5,8 @@ param(
   [int]$Height = 720,
   [int]$OriginX = -1,
   [int]$OriginY = -1,
+  [ValidateSet("islands", "sidebar", "frameless", "legacy")]
+  [string]$Navigation = "legacy",
   [string]$Page = "home",
   [string]$State = "online",
   [string]$Theme = "light",
@@ -123,11 +125,14 @@ $processEnvironment = @{
   COVE_WINDOWS_FIXTURE_PROBE_PATH = $probePath
   COVE_WINDOWS_FIXTURE_CAPTURE_REQUEST_PATH = $captureRequestPath
 }
+if ($Navigation -ne 'legacy') {
+  $processEnvironment['COVE_FIXTURE_NAVIGATION'] = $Navigation
+}
 if ($EnableSoftwareRendering) {
   $processEnvironment['FLUTTER_ENGINE_SWITCHES'] = '1'
   $processEnvironment['FLUTTER_ENGINE_SWITCH_1'] = 'enable-software-rendering=true'
 }
-$process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal -Environment $processEnvironment
+$process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal -RedirectStandardOutput (Join-Path $OutputDirectory "shell.out.log") -RedirectStandardError (Join-Path $OutputDirectory "shell.err.log") -Environment $processEnvironment
 try {
   $handle = [IntPtr]::Zero
   for ($attempt = 0; $attempt -lt 80 -and $handle -eq [IntPtr]::Zero; $attempt++) {
@@ -186,6 +191,10 @@ try {
   }
   $scrollSuffix = if ($ScrollTicks -eq 0) { "" } else { "_scroll${ScrollTicks}" }
   $name = "fluent_${Page}_${State}_${Theme}_${Width}x${Height}${scrollSuffix}.png"
+  if ($Navigation -ne 'legacy') {
+    Start-Sleep -Milliseconds 3400
+    $name = "cinema_${Navigation}_${Page}_${Theme}_${Width}x${Height}${scrollSuffix}.png"
+  }
   $path = Join-Path $OutputDirectory $name
   $capturedPath = Request-FlutterFrameCapture $captureRequestPath $path
   Write-Output $capturedPath

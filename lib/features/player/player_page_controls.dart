@@ -14,7 +14,7 @@ String _playerEngineDisplayName(String engine) => switch (engine) {
 class _PlayerControlLayer extends StatelessWidget {
   const _PlayerControlLayer({
     required this.visible,
-    required this.title,
+    required this.title,this.mediaPath,
     required this.server,
     required this.currentItem,
     required this.currentProgramItem,
@@ -209,7 +209,7 @@ class _PlayerControlLayer extends StatelessWidget {
   });
 
   final bool visible;
-  final String title;
+  final String title;final String? mediaPath;
   final Server server;
   final MediaItem? currentItem;
   final MediaItem? Function() currentProgramItem;

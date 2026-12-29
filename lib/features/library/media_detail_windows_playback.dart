@@ -239,6 +239,28 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
                 isStartingPlayback ? null : () => onPlay?.call(true),
               ),
               ?actions,
+              CoveMenuButton(
+                maximumHeight: menuMaximumHeight,
+                actions: [
+                  for (final option in sources)
+                    CoveMenuAction(
+                      label: [
+                        option.versionMenuLabel.title,
+                        ?option.versionMenuLabel.detail,
+                      ].join(' · '),
+                      selected: option.id == source?.id,
+                      onPressed: onSelectSource == null
+                          ? null
+                          : () => onSelectSource!(option),
+                    ),
+                ],
+                builder: (context, open, active) => CinemaButton(
+                  Icons.playlist_play_rounded,
+                  '播放版本清单',
+                  sources.isEmpty ? null : open,
+                  selected: active,
+                ),
+              ),
               CinemaButton(Icons.manage_search, '匹配其他播放源', match),
             ],
           ),

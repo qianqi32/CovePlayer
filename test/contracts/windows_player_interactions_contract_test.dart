@@ -16,7 +16,7 @@ void main() {
       expect(source, contains('WindowsPlayerChrome('));
       expect(source, contains('windowedChrome'));
       expect(source, contains('PointerScrollEvent'));
-      expect(source, contains("delta > 0 ? -step : step"));
+      expect(source, contains("delta > 0 ? -ui.rewindSeconds : ui.forwardSeconds"));
     },
   );
 
@@ -35,7 +35,7 @@ void main() {
     expect(source, contains('onFocusChange: onFocusChange'));
     expect(source, contains('canRequestFocus: false'));
     expect(source, contains('skipTraversal: true'));
-    expect(source, contains('color: const Color(0xB8202124)'));
+    expect(source, contains('0xEB000000'));
     expect(source, contains("label: text.text('播放进度')"));
     expect(source, contains('borderRadius: BorderRadius.circular(8)'));
   });
@@ -43,7 +43,7 @@ void main() {
   test(
     'Windows keeps touch-only gestures disabled while pointer controls remain',
     () {
-      expect(source, contains('!supportsDesktopPointerInteractions'));
+      expect(source, contains('!_isTouchGestureInput && !_isWindowsMouseGesture'));
       expect(source, contains('supportsWindowFullscreen: _isWindows'));
       expect(source, contains('_desktopContextMenu'));
     },
@@ -162,15 +162,11 @@ void main() {
   });
 
   test('Windows chrome exposes stable semantic names for icon buttons', () {
-    final chrome = File(
-      'lib/features/player/windows_player_window.dart',
-    ).readAsStringSync();
-    final navigation = File('lib/app/cove_navigation.dart').readAsStringSync();
-
-    expect(chrome, contains('Semantics('));
-    expect(chrome, contains('label: label'));
-    expect(navigation, contains('statusLabel'));
-    expect(navigation, contains('container: true'));
+    final chrome = File('lib/app/desktop/cinema.dart').readAsStringSync();
+    final sources = File('lib/app/desktop/sources.dart').readAsStringSync();
+    expect(chrome, contains('Tooltip('));
+    expect(chrome, contains('message: label'));
+    expect(sources, contains('message: server.tooltip ?? server.label'));
   });
 
   test('player completion actions clear the bottom control surface', () {

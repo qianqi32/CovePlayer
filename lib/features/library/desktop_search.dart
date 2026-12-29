@@ -14,11 +14,13 @@ extension _DesktopSearch on _AggregateSearchPageState {
               controller: _query,
               autofocus: true,
               onSubmitted: (_) => _search(recordHistory: true),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
+                fillColor: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: .07),
                 filled: true,
                 hintText: '搜索影片、剧集',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(
                   borderSide: BorderSide.none,
                   borderRadius: BorderRadius.all(Radius.circular(32)),
                 ),

@@ -66,7 +66,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final sidebarFinder = find.byKey(
-        const ValueKey('windows-cinema-sidebar'),
+        const ValueKey('windows-active-server-pill'),
       );
       expect(sidebarFinder, findsOneWidget);
       final navigationElement = tester.element(sidebarFinder);
@@ -78,7 +78,11 @@ void main() {
         Theme.of(navigationElement).textTheme.bodyMedium?.fontFamily,
         coveWindowsFontFamily,
       );
-      expect(find.byTooltip('high-dpi-server.fixture.invalid'), findsOneWidget);
+      await tester.tap(sidebarFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('A long server name that must remain inside the pane'), findsOneWidget);
+      await tester.tapAt(const Offset(800,400));
+      await tester.pumpAndSettle();
     }
 
     debugDefaultTargetPlatformOverride = null;

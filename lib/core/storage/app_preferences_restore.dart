@@ -429,7 +429,7 @@ extension AppPreferencesRestore on AppPreferences {
     );
     final playerUiJson = values[AppPreferences._playerUiPreferencesKey];
     _playerUiPreferences = playerUiJson == null
-        ? const PlayerUiPreferences()
+        ? PlayerUiPreferences(showSeekBackwardButton:defaultTargetPlatform==TargetPlatform.windows,showSeekForwardButton:defaultTargetPlatform==TargetPlatform.windows)
         : PlayerUiPreferences.fromJson(jsonDecode(playerUiJson)) ??
               const PlayerUiPreferences();
     if (playerUiJson == null ||

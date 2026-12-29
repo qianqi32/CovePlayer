@@ -111,6 +111,7 @@ void main() {
       expect(find.text('弹幕内容 1'), findsNothing);
       expect(tester.takeException(), isNull);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets(

@@ -91,7 +91,7 @@ extension _HomeSettingsLibrary on _SettingsTabState {
       ],
       onSelected: preferences.setAggregateMaxRows,
     ),
-    _scaleTile(),
+    if (!isWindowsDesktop) _scaleTile(),
     CoveSettingsChoiceTile<PosterSize>(
       icon: Icons.photo_size_select_large_outlined,
       title: context.l10n.text('海报大小'),

@@ -32,7 +32,11 @@ extension _PlayerPageTimeline on _PlayerControlLayer {
     return Row(
       children: [
         SizedBox(
-          width: referenceTouch ? 32 : 50,
+          width: referenceTouch
+              ? 32
+              : windows
+              ? 76
+              : 50,
           child: _timeLabel(currentLabel, timeStyle),
         ),
         Expanded(
@@ -135,8 +139,24 @@ extension _PlayerPageTimeline on _PlayerControlLayer {
                 ),
         ),
         SizedBox(
-          width: referenceTouch ? 32 : 50,
-          child: _timeLabel(totalLabel, timeStyle, end: true),
+          width: referenceTouch
+              ? 32
+              : windows
+              ? 76
+              : 50,
+          child: windows && maximum > 0
+              ? _RemainingTime(
+                  total: totalLabel,
+                  remaining: clock(
+                    Duration(
+                      milliseconds: (maximum - position)
+                          .clamp(0, maximum)
+                          .round(),
+                    ),
+                  ),
+                  style: timeStyle,
+                )
+              : _timeLabel(totalLabel, timeStyle, end: true),
         ),
       ],
     );

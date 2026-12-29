@@ -5,6 +5,8 @@ param(
   [int]$Width = 1280,
   [int]$Height = 720,
   [switch]$AllViewports,
+  [switch]$Cinema,
+  [string]$DarkMediaPath = "",
   [int]$OriginX = 20,
   [int]$OriginY = 20,
   [int]$ExpectedDpi = 0,
@@ -116,7 +118,28 @@ $shellCases = @(
   @{ Name = "fluent-server-icons-light"; Page = "serverIcons"; State = "online"; Theme = "light" }
 )
 
+if ($Cinema) {
+  if (-not (Test-Path -LiteralPath $DarkMediaPath -PathType Leaf)) { throw 'Cinema requires -DarkMediaPath' }
+  $viewports = @([pscustomobject]@{ Label='desktop'; Width=$Width; Height=$Height },
+                 [pscustomobject]@{ Label='narrow'; Width=980; Height=680 })
+}
 foreach ($viewport in $viewports) {
+  if ($Cinema) {
+    $narrow = $viewport.Label -eq 'narrow'
+    $out = Join-Path $OutputDirectory $viewport.Label
+    foreach ($theme in 'light','dark') {
+      $pages = if ($narrow) { 'home','settings','detail' } else { 'home','library','search','detail','settings' }
+      foreach ($page in $pages) {
+        $modes = if ($page -eq 'home' -and -not $narrow) { 'islands','frameless','sidebar' } else { 'islands' }
+        foreach ($mode in $modes) {
+          Invoke-MatrixCase -Name "$mode/$page/$theme" -Helper $shellCapture -CaseOutput $out -ExecutablePath $ShellExecutablePath -CaseWidth $viewport.Width -CaseHeight $viewport.Height -ExtraArguments @('-Navigation',$mode,'-Page',$page,'-Theme',$theme)
+        }
+      }
+      $clip = if ($theme -eq 'light') { $MediaPath } else { $DarkMediaPath }
+      Invoke-MatrixCase -Name "hud/$theme" -Helper $playerCapture -CaseOutput (Join-Path $out $theme) -ExecutablePath $PlayerExecutablePath -CaseWidth $viewport.Width -CaseHeight $viewport.Height -ExtraArguments @('-CinemaHud','-MediaPath',$clip,'-Theme',$theme)
+    }
+    continue
+  }
   foreach ($case in $shellCases) {
     $caseOutput = Join-Path $OutputDirectory ("shell_{0}_{1}" -f $viewport.Label, $case.Name)
     Invoke-MatrixCase `

@@ -268,6 +268,13 @@ class CoveWindowsFluentTheme extends StatelessWidget {
             ? Colors.white
             : const Color(0xFF111114),
         onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
+        secondary: brightness == Brightness.dark ? Colors.white : Colors.black,
+        secondaryContainer: brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black,
+        onSecondaryContainer: brightness == Brightness.dark
+            ? Colors.black
+            : Colors.white,
         surface: pageBackground,
         surfaceContainerLowest: micaBackground,
         surfaceContainerLow: contentSurface,

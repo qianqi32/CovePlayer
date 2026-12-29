@@ -420,8 +420,10 @@ void main() {
         contains('class _PlayerOverlayIconButton extends StatefulWidget'),
       );
       expect(playerPage, contains('canRequestFocus: widget.onPressed != null'));
-      expect(playerPage, contains('LogicalKeyboardKey.enter'));
-      expect(playerPage, contains('LogicalKeyboardKey.space'));
+      expect(playerPage, contains('if (isCoveActivationKey(event))'));
+      final shortcuts = File('lib/app/cove_activation_shortcuts.dart').readAsStringSync();
+      expect(shortcuts, contains('event.logicalKey == LogicalKeyboardKey.enter'));
+      expect(shortcuts, contains('event.logicalKey == LogicalKeyboardKey.space'));
       expect(playerPage, contains('Colors.transparent'));
     },
   );

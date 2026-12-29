@@ -126,6 +126,20 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
       _ => null,
     };
     return CoveWindowsNavigationView(
+      preferences: _cinemaPreferences,
+      commandActions: [
+        if (_cinemaPreferences case final prefs?)
+          CoveWindowsCommandAction(
+            id: 'toggle-theme',
+            label: '切换主题',
+            icon: Icons.light_mode,
+            onSelected: () => prefs.setThemeMode(
+              prefs.themeMode == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark,
+            ),
+          ),
+      ],
       selectedIndex: fluentSelectedIndex,
       onSelected: (index) => setState(() {
         _selectedIndex = index == 0 ? 2 : 3;
@@ -174,6 +188,17 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
       ],
       mediaSourceSectionLabel: '服务列表',
       mediaSourceDestinations: [
+        if (_cinemaPreferences != null)
+          for (final (id, label, icon) in [
+            ('scraped', '刮削海报墙', Icons.movie_filter_outlined),
+            ('widgets', 'Forward 组件中心', Icons.widgets_outlined),
+          ])
+            CoveWindowsMediaSourceDestination(
+              id: id,
+              label: label,
+              icon: icon,
+              onSelected: () => _showFixtureMessage(context, label),
+            ),
         CoveWindowsMediaSourceDestination(
           id: 'local',
           label: '本地媒体',
@@ -343,6 +368,13 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
   }
 
   Widget _buildPage() {
+    if (_cinemaPreferences case final preferences?) {
+      return _cinemaPage(preferences);
+    }
+    return _legacyPage();
+  }
+
+  Widget _legacyPage() {
     if (_mediaCategory == CoveWindowsMediaCategory.files) {
       return _FixtureMediaSourcePage(source: _selectedMediaSource);
     }
@@ -430,9 +462,8 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
       );
 
   void _showFixtureMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

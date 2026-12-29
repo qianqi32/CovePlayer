@@ -106,15 +106,8 @@ void main() {
       await tester.pumpWidget(const WindowsUiFixtureApp());
       await tester.pumpAndSettle();
 
-      expect(
-        tester
-            .widget<fluent.NavigationView>(find.byType(fluent.NavigationView))
-            .pane!
-            .displayMode,
-        fluent.PaneDisplayMode.expanded,
-      );
-      expect(find.text('示例主媒体库 分区'), findsOneWidget);
-      expect(find.text('聚合视界'), findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-active-server-pill')),findsOneWidget);
+      expect(find.text('示例主媒体库'),findsWidgets);
       final serverFavorites = find.byKey(
         const ValueKey('windows-server-section-favorites'),
       );
@@ -339,7 +332,7 @@ void main() {
   });
 
   test('Windows shell fixture scripts validate their startup entry', () {
-    final fixture = File('lib/main_windows_fixture.dart').readAsStringSync();
+    final fixture = [File('lib/main_windows_fixture.dart').readAsStringSync(),for(final part in ['shell','capture','cinema'])File('lib/fixtures/windows/$part.dart').readAsStringSync()].join('\n');
     final capture = File('tool/capture_windows_fixture.ps1').readAsStringSync();
     final interactions = File(
       'tool/verify_windows_fixture_interactions.ps1',

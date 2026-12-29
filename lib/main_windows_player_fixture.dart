@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'app/cove_design_system.dart';
 import 'app/cove_fluent.dart';
@@ -19,6 +20,9 @@ import 'core/storage/app_preferences.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // 隔离实拍与用户本机的播放偏好。
+  // ignore: invalid_use_of_visible_for_testing_member
+  FlutterSecureStorage.setMockInitialValues({});
   final probePath = Platform.environment['COVE_PLAYER_FIXTURE_PROBE_PATH'];
   if (probePath != null && probePath.trim().isNotEmpty) {
     // The capture script uses this marker to reject an accidentally launched

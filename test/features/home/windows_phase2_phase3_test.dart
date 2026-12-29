@@ -25,6 +25,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../../contracts/player_library_source.dart';
+
 const _server = Server(
   id: 'srv-win',
   kind: ServerKind.emby,
@@ -536,19 +538,13 @@ void main() {
   });
 
   test('Phase 3 Windows player flyouts, hold-speed, drag-seek, and dynamic crop contracts exist', () {
-    final surfaces = File(
-      'lib/features/player/player_page_control_surfaces.dart',
-    ).readAsStringSync();
-    final controls = File(
-      'lib/features/player/player_page_controls.dart',
-    ).readAsStringSync();
+    final surfaces = readPlayerLibrary();
+    final controls = File('lib/features/player/player_page_transport.dart').readAsStringSync();
     final interactions = File(
       'lib/features/player/player_page_interactions.dart',
     ).readAsStringSync();
-    final playerPage = File(
-      'lib/features/player/player_page.dart',
-    ).readAsStringSync();
-    final mpvVideo = File('lib/player/mpv_video.dart').readAsStringSync();
+    final playerPage = surfaces;
+    final mpvVideo = readDartLibrary('lib/player/mpv_video.dart');
 
     expect(surfaces, contains('_WindowsPlayerSpeedButton'));
     expect(surfaces, contains('_WindowsPlayerTracksButton'));

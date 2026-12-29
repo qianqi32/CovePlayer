@@ -82,6 +82,7 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
       );
     }
     final initialQuery = widget.initialQuery.trim();
+    _lastObservedQuery = initialQuery;
     if (initialQuery.isNotEmpty) _query.text = initialQuery;
     _query.addListener(_onQueryControllerChanged);
     if (widget.searchHistoryEnabled) _loadHistory();
@@ -164,22 +165,22 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     }
     if (_public) {
       _cancelSearch();
-      setState(
-        () => _titles = _tmdb!.isConfigured ? _tmdb!.search(term) : null,
-      );
+      setState(() {
+        _titles = _tmdb!.isConfigured ? _tmdb!.search(term) : null;
+      });
       return;
     }
     final includeItemTypes = _includeItemTypes;
     _cancelSearch();
     final searchAbort = Completer<void>();
     _searchAbort = searchAbort;
-    setState(
-      () => _results = _searchAll(
+    setState(() {
+      _results = _searchAll(
         term,
         includeItemTypes,
         abortTrigger: searchAbort.future,
-      ),
-    );
+      );
+    });
     if (recordHistory && widget.searchHistoryEnabled) {
       unawaited(_recordHistory(term));
     }
@@ -489,6 +490,7 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     );
     if (isWindowsDesktop) {
       return Material(
+        type: MaterialType.transparency,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(72, 62, 12, 0),
           child: body,

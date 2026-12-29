@@ -217,7 +217,7 @@ void main() {
             find.byKey(const ValueKey('windows-player-side-drawer-button')),
           );
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump(const Duration(milliseconds: 320));
 
           expect(
             find.byKey(const ValueKey('windows-drawer-tab-subtitle')),

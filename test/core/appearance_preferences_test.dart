@@ -6,6 +6,7 @@ import 'package:cove_player/app/cove_modal.dart';
 import 'package:cove_player/app/cove_settings.dart';
 import 'package:cove_player/app/device_layout.dart';
 import 'package:cove_player/app/theme.dart';
+import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/core/storage/session_store.dart';
 import 'package:cove_player/features/home/appearance_settings_page.dart';
@@ -670,7 +671,7 @@ void main() {
     expect(preferences.visualStyle, AppVisualStyle.cupertino);
   });
 
-  testWidgets('Windows settings keeps search and horizontal categories fixed', (
+  testWidgets('Windows settings keeps search and sidebar categories fixed', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -695,7 +696,11 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: HomePage(sessionController: session, preferences: preferences),
+        home: AppDisplayLayoutScope(
+          media: MediaBrowseLayout.fromPreferences(preferences),
+          imageQuality: ImageQuality.standard,
+          child: HomePage(sessionController: session, preferences: preferences),
+        ),
       ),
     );
     await tester.pump();
@@ -703,7 +708,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pump(const Duration(milliseconds: 150));
 
-    expect(find.byType(fluent.NavigationView), findsOneWidget);
+    bool selected(Finder category) => tester.widget<Semantics>(find.descendant(of: category, matching: find.byType(Semantics)).first).properties.selected == true;
     expect(
       find.byKey(const ValueKey('windows-settings-search')),
       findsOneWidget,
@@ -720,9 +725,7 @@ void main() {
       find.byKey(const ValueKey('windows-settings-category-player')),
       findsOneWidget,
     );
-    expect(find.byType(fluent.HoverButton), findsWidgets);
-    expect(find.byType(fluent.Card), findsWidgets);
-    expect(find.byType(fluent.DropDownButton), findsNothing);
+    expect(find.byType(TextField), findsWidgets);
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('ExoPlayer'), findsNothing);
     expect(find.text('移动网络最大码率'), findsNothing);
@@ -743,7 +746,7 @@ void main() {
       const Offset(0, -10000),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<fluent.ToggleButton>(aboutCategory).checked, isTrue);
+    expect(selected(aboutCategory), isFalse);
 
     final appearanceCategory = find.byKey(
       const ValueKey('windows-settings-category-appearance'),
@@ -751,29 +754,26 @@ void main() {
     await tester.tap(appearanceCategory);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<fluent.ToggleButton>(appearanceCategory).checked,
+      selected(appearanceCategory),
       isTrue,
     );
 
     await tester.tap(aboutCategory);
     await tester.pumpAndSettle();
-    expect(tester.widget<fluent.ToggleButton>(aboutCategory).checked, isTrue);
-    final diagnosticsIcon = find.descendant(
+    expect(selected(aboutCategory), isTrue);
+    final diagnosticsTile = find.descendant(
       of: find.byKey(const ValueKey('windows-settings-content')),
-      matching: find.byIcon(Icons.bug_report_outlined),
+      matching: find.text('连接诊断'),
     );
-    expect(diagnosticsIcon, findsOneWidget);
-    final aboutRect = tester.getRect(diagnosticsIcon);
+    expect(diagnosticsTile, findsOneWidget);
+    final aboutRect = tester.getRect(diagnosticsTile);
     expect(aboutRect.top, greaterThanOrEqualTo(140));
     expect(aboutRect.bottom, lessThanOrEqualTo(800));
 
     await tester.tap(find.byKey(const ValueKey('windows-settings-search')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.descendant(
-        of: find.byType(CoveDialog),
-        matching: find.byType(fluent.TextBox),
-      ),
+      find.byKey(const ValueKey('windows-settings-search')),
       'ExoPlayer',
     );
     await tester.pump();

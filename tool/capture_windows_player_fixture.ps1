@@ -9,6 +9,7 @@ param(
   [string]$Theme = "dark",
   [int]$OriginX = 20,
   [int]$OriginY = 20,
+  [switch]$CinemaHud,
   [switch]$CompletionOnly,
   [switch]$ErrorOnly,
   [switch]$FocusOnly,
@@ -99,6 +100,20 @@ public static class CovePlayerFixtureWindow {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int Size; public RECT Monitor; public RECT Work; public uint Flags; }
 
+  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint msg,UIntPtr param,IntPtr position);
+  [DllImport("kernel32.dll")] public static extern void Sleep(uint milliseconds);
+  public static void Pointer(IntPtr hwnd,int x,int y,bool click) {
+    var target = GetWindow(hwnd, 5);
+    if(target==IntPtr.Zero) throw new InvalidOperationException("No Flutter view");
+    var point = (IntPtr)((y<<16)|x);
+    SendMessage(target,0x200,UIntPtr.Zero,point);
+    if (click) {
+      PostMessage(target,0x201,(UIntPtr)1,point);
+      Sleep(105);
+      PostMessage(target,0x202,UIntPtr.Zero,point);
+    }
+  }
   public static void WindowKey(IntPtr hWnd, byte key) {
     SendMessage(hWnd, 0x0100, (UIntPtr)key, IntPtr.Zero);
     SendMessage(hWnd, 0x0101, (UIntPtr)key, IntPtr.Zero);
@@ -285,7 +300,7 @@ $processArguments = if ($EnableSoftwareRendering) {
 } else {
   @()
 }
-$process = Start-Process -FilePath $exe -ArgumentList $processArguments -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal -Environment @{
+$process = Start-Process -FilePath $exe -ArgumentList $processArguments -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal -RedirectStandardOutput (Join-Path $OutputDirectory "player.out.log") -RedirectStandardError (Join-Path $OutputDirectory "player.err.log") -Environment @{
   COVE_PLAYER_FIXTURE_MEDIA = (Resolve-Path $MediaPath).Path
   COVE_PLAYER_FIXTURE_SUBTITLE = (Resolve-Path $SubtitlePath).Path
   COVE_PLAYER_FIXTURE_DANMAKU = if ($DanmakuOnly) { "true" } else { "false" }
@@ -328,6 +343,30 @@ try {
   if ($ExpectedMonitorCount -gt 0 -and
       $activeMonitorCount -ne $ExpectedMonitorCount) {
     throw "Expected $ExpectedMonitorCount active monitor(s) but observed $activeMonitorCount"
+  }
+  if ($CinemaHud) {
+    $scale = $windowDpi / 96.0
+    $centerY = $OriginY + [int]($Height / 2)
+    [CovePlayerFixtureWindow]::SetCursorPos($OriginX + 350, $centerY) | Out-Null
+    Start-Sleep -Milliseconds 650
+    function Save-Hud([string]$Name) {
+      $imagePath = Join-Path $OutputDirectory "hud_$Name.png"
+      [CovePlayerFixtureWindow]::Capture($handle, $imagePath)
+      if (-not [CovePlayerFixtureWindow]::HasVisiblePixels($imagePath)) { throw "HUD capture was blank: $Name" }
+      Write-Output $imagePath
+    }
+    [CovePlayerFixtureWindow]::Pointer($handle, 388, 290, $false)
+    Start-Sleep -Milliseconds 800
+    Save-Hud 'controls'
+    [CovePlayerFixtureWindow]::Pointer($handle, [int](38*$scale), [int]($Height/2 - 58*$scale), $true)
+    Start-Sleep -Milliseconds 700
+    Save-Hud 'information'
+    [CovePlayerFixtureWindow]::Pointer($handle, $Width - 182, [int]($Height/2), $true)
+    Start-Sleep -Milliseconds 400
+    [CovePlayerFixtureWindow]::Pointer($handle, $Width - [int](82*$scale), $Height - [int](48*$scale), $true)
+    Start-Sleep -Milliseconds 750
+    Save-Hud 'drawer'
+    return
   }
   $renderProbePath = Join-Path $OutputDirectory "player_render_probe.png"
   if (-not (Wait-ForRenderedWindow $handle $renderProbePath)) {

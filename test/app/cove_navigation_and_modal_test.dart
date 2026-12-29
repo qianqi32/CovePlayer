@@ -118,6 +118,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(serverSection, 'favorites');
 
+    await tester.tap(find.byKey(const ValueKey('windows-active-server-pill')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(selected, 1);
@@ -158,37 +160,21 @@ void main() {
       ),
     );
 
-    final search = find.byType(fluent.TextBox);
-    expect(search, findsOneWidget);
-    await tester.tap(search);
-    await tester.pump();
-    final editableText = find.descendant(
-      of: search,
-      matching: find.byType(EditableText),
-    );
-    expect(
-      tester.widget<EditableText>(editableText).focusNode.hasFocus,
-      isTrue,
-    );
-    await tester.enterText(search, 'blue harbor');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump();
-    expect(submitted, 'blue harbor');
-
-    submitted = null;
-    await tester.enterText(search, 'night train');
-    await tester.tap(
-      find.byKey(const ValueKey('windows-title-bar-search-submit')),
-    );
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(submitted, 'night train');
-
-    submitted = null;
-    await tester.enterText(search, 'keyboard query');
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(submitted, 'keyboard query');
+    for(final query in ['blue harbor','night train','keyboard query']){
+      if(query=='keyboard query'){
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }else{await tester.tap(find.byKey(const ValueKey('windows-title-bar-command-trigger')));}
+      await tester.pumpAndSettle();
+      final search=find.byKey(const ValueKey('windows-command-palette-input'));
+      expect(tester.widget<EditableText>(find.descendant(of:search,matching:find.byType(EditableText))).focusNode.hasFocus,isTrue);
+      await tester.enterText(search,query);
+      await tester.pump();
+      if(query=='night train'){await tester.tap(find.byKey(const ValueKey('windows-command-search-media-query')));}else{await tester.sendKeyEvent(LogicalKeyboardKey.enter);}
+      await tester.pumpAndSettle();
+      expect(submitted,query);
+    }
     debugDefaultTargetPlatformOverride = null;
   });
 

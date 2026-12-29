@@ -40,11 +40,13 @@ class WindowsPlayerChrome extends StatelessWidget {
   const WindowsPlayerChrome({
     super.key,
     required this.title,
+    this.onFullscreen,
     this.leading,
     this.trailing = const [],
   });
 
   final String title;
+  final VoidCallback? onFullscreen;
   final Widget? leading;
   final List<Widget> trailing;
 
@@ -54,67 +56,56 @@ class WindowsPlayerChrome extends StatelessWidget {
     final titleText = title.trim().isEmpty
         ? text.text('CovePlayer')
         : title.trim();
-    return SizedBox(
-      height: 44,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Row(
+        spacing: 10,
         children: [
-          ?leading,
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onDoubleTap: CoveWindowsWindowControls.toggleMaximize,
               onPanStart: (_) => CoveWindowsWindowControls.startDrag(),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8, end: 12),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: fluent.Tooltip(
-                    message: titleText,
-                    child: Text(
-                      titleText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: CoveDesktopGlassPill(
+                  onMedia: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?leading,
+                      Flexible(
+                        child: fluent.Tooltip(
+                          message: titleText,
+                          child: Text(
+                            titleText,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 14),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-          ...trailing,
-          CoveWindowsWindowButton(
-            icon: Icons.remove_rounded,
-            label: text.text('最小化'),
-            onPressed: CoveWindowsWindowControls.minimize,
-            height: 44,
-            darkSurface: true,
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: CoveWindowsWindowControls.maximizedState,
-            builder: (context, maximized, _) => CoveWindowsWindowButton(
-              icon: maximized
-                  ? Icons.filter_none_rounded
-                  : Icons.crop_square_rounded,
-              iconSize: maximized ? 12 : 14,
-              label: text.text(maximized ? '还原' : '最大化'),
-              onPressed: CoveWindowsWindowControls.toggleMaximize,
-              height: 44,
-              darkSurface: true,
+          if (trailing.isNotEmpty)
+            Flexible(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: CoveDesktopGlassPill(
+                  onMedia: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: trailing,
+                  ),
+                ),
+              ),
             ),
-          ),
-          CoveWindowsWindowButton(
-            icon: Icons.close_rounded,
-            iconSize: 16,
-            label: text.text('关闭'),
-            onPressed: CoveWindowsWindowControls.close,
-            height: 44,
-            destructive: true,
-            darkSurface: true,
-          ),
+          CoveDesktopWindowPill(onMedia: true, onFullscreen: onFullscreen),
         ],
       ),
     );

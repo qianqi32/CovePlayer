@@ -11,15 +11,10 @@ class CoveDesktopSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double radius;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: CoveWindowsFluentTokens.contentSurface(
-        Theme.of(context).brightness,
-      ),
-      borderRadius: BorderRadius.circular(radius),
-    ),
-    child: child,
+  Widget build(BuildContext context) => Material(
+    color: CoveWindowsFluentTokens.contentSurface(Theme.of(context).brightness),
+    borderRadius: BorderRadius.circular(radius),
+    child: Padding(padding: padding, child: child),
   );
 }
 

@@ -204,10 +204,11 @@ extension _Islands on _CoveWindowsNavigationViewState {
               CoveDesktopGlassPill(
                 child: CinemaButton(
                   Icons.favorite_outline,
-                  '追剧与收藏',
+                  '追剧 / 收藏',
                   favorite?.onSelected ??
                       _command('setting-trakt-sync') ??
                       _sources,
+                  key: const ValueKey('windows-server-section-favorites'),
                   selected: favorite?.selected ?? false,
                 ),
               ),

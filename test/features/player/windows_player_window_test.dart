@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contracts/player_library_source.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('cove_player/window_control');
@@ -70,9 +72,7 @@ void main() {
   test('runner reuses one Flutter view and returns the session on close', () {
     final runner = File('windows/runner/flutter_window.cpp').readAsStringSync();
     final header = File('windows/runner/flutter_window.h').readAsStringSync();
-    final player = File(
-      'lib/features/player/player_page.dart',
-    ).readAsStringSync();
+    final player = readPlayerLibrary();
 
     expect(runner, contains('class PlayerHostWindow : public Win32Window'));
     expect(runner, contains('flutter_controller_->view()->GetNativeWindow()'));
@@ -88,6 +88,7 @@ void main() {
     );
     expect(header, contains('WINDOWPLACEMENT detached_placement_'));
     expect(player, contains('_onWindowsPlayerWindowCloseRequested'));
+    expect(player, contains('if (mounted && !_isLeaving) unawaited(_leavePlayer())'));
     expect(player, contains('await _endCurrentPlayback(_position)'));
     expect(
       RegExp(

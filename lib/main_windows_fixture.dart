@@ -1,4 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'app/cove_windows_command_palette.dart';
+import 'app/display_layout.dart';
+import 'core/storage/app_preferences.dart';
+import 'core/cache/media_snapshot_store.dart';
+import 'features/home/server_home_page.dart';
+import 'features/home/home_page.dart';
+import 'features/library/media_detail_page.dart';
+import 'features/library/library_page.dart';
+import 'features/library/aggregate_search_page.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -23,6 +38,7 @@ import 'features/servers/session_controller.dart';
 
 part 'fixtures/windows/capture.dart';
 part 'fixtures/windows/shell.dart';
+part 'fixtures/windows/cinema.dart';
 part 'fixtures/windows/dialogs.dart';
 part 'fixtures/windows/pages.dart';
 part 'fixtures/windows/pages_settings.dart';
@@ -35,6 +51,9 @@ Future<void> main() async {
     // Capture scripts use this marker to reject an accidentally launched
     // production executable before recording shell evidence.
     File(probePath).writeAsStringSync('CovePlayer Windows UI Fixture');
+  }
+  if (Platform.environment['COVE_FIXTURE_NAVIGATION'] != null) {
+    await _startCinemaFixture();
   }
   await loadCoveFontWeights();
   runApp(const WindowsUiFixtureApp());
@@ -54,28 +73,36 @@ class WindowsUiFixtureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Platform.environment['COVE_FIXTURE_THEME'] == 'dark';
-    return MaterialApp(
-      title: 'CovePlayer Windows Fixture',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('zh'),
-      supportedLocales: CoveLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        CoveLocalizations.delegate,
-        fluent.FluentLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-      builder: (context, child) => CoveDesignSystemScope(
-        style: CoveInterfaceStyle.fluent,
-        child: CoveWindowsFluentTheme(
-          child: _WindowsFixtureCaptureBoundary(child: child!),
-        ),
-      ),
-      home: _WindowsUiFixtureShell(page: page, state: state),
-    );
+    if (_cinemaPreferences case final preferences?) {
+      return ListenableBuilder(
+        listenable: preferences,
+        builder: (_, _) => _app(preferences.themeMode),
+      );
+    }
+    return _app(dark ? ThemeMode.dark : ThemeMode.light);
   }
+
+  Widget _app(ThemeMode mode) => MaterialApp(
+    title: 'CovePlayer Windows Fixture',
+    debugShowCheckedModeBanner: false,
+    locale: const Locale('zh'),
+    supportedLocales: CoveLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      CoveLocalizations.delegate,
+      fluent.FluentLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    theme: AppTheme.light(),
+    darkTheme: AppTheme.dark(),
+    themeMode: mode,
+    builder: (context, child) => CoveDesignSystemScope(
+      style: CoveInterfaceStyle.fluent,
+      child: CoveWindowsFluentTheme(
+        child: _WindowsFixtureCaptureBoundary(child: child!),
+      ),
+    ),
+    home: _WindowsUiFixtureShell(page: page, state: state),
+  );
 }

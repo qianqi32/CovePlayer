@@ -11,6 +11,7 @@ void main() {
   ].join('\n');
   final router = File('lib/app/router.dart').readAsStringSync();
   final home = [
+    File('lib/features/home/home_settings_windows_cards.dart').readAsStringSync(),
     File('lib/features/home/home_page.dart').readAsStringSync(),
     File('lib/features/home/home_settings.dart').readAsStringSync(),
     File(

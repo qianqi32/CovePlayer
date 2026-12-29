@@ -125,12 +125,21 @@ class _MediaRailState extends State<MediaRail> {
         ? layout.posterWidth * landscapeScale
         : layout.posterWidth;
     final imageHeight = widget.landscape ? cardWidth * 9 / 16 : cardWidth * 1.5;
-    final railHeight = fluentWindows && widget.landscape && widget.onQuickPlay != null
-        && widget.items.every((item) => item.isPlayable) ? imageHeight.ceilToDouble() + 2
+    final collections =
+        fluentWindows &&
+        !widget.landscape &&
+        widget.items.every((item) => item.isBoxSet || item.isPlaylist);
+    final railHeight = collections
+        ? 88.0
+        : fluentWindows &&
+              widget.landscape &&
+              widget.onQuickPlay != null &&
+              widget.items.every((item) => item.isPlayable)
+        ? imageHeight.ceilToDouble() + 2
         : imageHeight +
-        (fluentWindows && !widget.landscape
-            ? 4.0
-            : mediaPosterCardTextHeight(context));
+              (fluentWindows && !widget.landscape
+                  ? 4.0
+                  : mediaPosterCardTextHeight(context));
     final rail = SizedBox(
       height: railHeight,
       child: ListView.separated(
@@ -142,30 +151,37 @@ class _MediaRailState extends State<MediaRail> {
         separatorBuilder: (_, _) => SizedBox(width: layout.railSpacing),
         itemBuilder: (context, index) {
           final item = widget.items[index];
-          final card = MediaPosterCard(
-              server: widget.server,
-              item: item,
-              showProgress: widget.showProgress,
-              showMediaType: widget.showMediaType,
-              gallery:fluentWindows&&!widget.landscape,showTechnicalTags: fluentWindows||widget.showTechnicalTags,
-              showRemainingTime: widget.showRemainingTime,
-              centerText: widget.centerText,
-              landscape: widget.landscape,
-              width: cardWidth,
-              showFocus: usePaging,
-              onTap: () => widget.onOpen(item),
-              onQuickPlay: widget.onQuickPlay != null && item.isPlayable
-                  ? () => widget.onQuickPlay!(item)
-                  : null,
-              quickPlayTooltip: context.l10n.text(
-                widget.showProgress ? '继续播放' : '立即播放',
-              ),
-              onLongPress:
-                  widget.onLongPress == null ||
-                      supportsDesktopPointerInteractions
-                  ? null
-                  : () => widget.onLongPress!(item),
-          );
+          final card = collections
+              ? _CollectionPill(
+                  server: widget.server,
+                  item: item,
+                  onOpen: widget.onOpen,
+                )
+              : MediaPosterCard(
+                  server: widget.server,
+                  item: item,
+                  showProgress: widget.showProgress,
+                  showMediaType: widget.showMediaType,
+                  gallery: fluentWindows && !widget.landscape,
+                  showTechnicalTags: fluentWindows || widget.showTechnicalTags,
+                  showRemainingTime: widget.showRemainingTime,
+                  centerText: widget.centerText,
+                  landscape: widget.landscape,
+                  width: cardWidth,
+                  showFocus: usePaging,
+                  onTap: () => widget.onOpen(item),
+                  onQuickPlay: widget.onQuickPlay != null && item.isPlayable
+                      ? () => widget.onQuickPlay!(item)
+                      : null,
+                  quickPlayTooltip: context.l10n.text(
+                    widget.showProgress ? '继续播放' : '立即播放',
+                  ),
+                  onLongPress:
+                      widget.onLongPress == null ||
+                          supportsDesktopPointerInteractions
+                      ? null
+                      : () => widget.onLongPress!(item),
+                );
           if (!isWindowsDesktop) return card;
           return CoveWindowsContextFlyout(
             items: [
@@ -234,9 +250,7 @@ class _MediaRailState extends State<MediaRail> {
                                   widget.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
+                                  style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
                                         fontSize: 19,
                                         fontWeight: FontWeight.w600,
@@ -248,9 +262,9 @@ class _MediaRailState extends State<MediaRail> {
                               Icon(
                                 Icons.chevron_right_rounded,
                                 size: 20,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ],
                           ),
@@ -263,11 +277,12 @@ class _MediaRailState extends State<MediaRail> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: fluentWindows
-                              ? Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
-                                )
+                              ? Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.2,
+                                    )
                               : Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
@@ -292,19 +307,24 @@ class _MediaRailState extends State<MediaRail> {
                         onPressed: widget.onViewAll,
                         child: Text(context.l10n.text('查看全部')),
                       ),
-                    if (usePaging && (!fluentWindows || _canGoBack || _canGoForward))
+                    if (usePaging &&
+                        (!fluentWindows || _canGoBack || _canGoForward))
                       fluentWindows
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 _WindowsRailCirclePageButton(
-                                  onPressed: _canGoBack ? () => _page(-1) : null,
+                                  onPressed: _canGoBack
+                                      ? () => _page(-1)
+                                      : null,
                                   icon: Icons.arrow_left_rounded,
                                   tooltip: context.l10n.text('向左翻页'),
                                 ),
                                 const SizedBox(width: 8),
                                 _WindowsRailCirclePageButton(
-                                  onPressed: _canGoForward ? () => _page(1) : null,
+                                  onPressed: _canGoForward
+                                      ? () => _page(1)
+                                      : null,
                                   icon: Icons.arrow_right_rounded,
                                   tooltip: context.l10n.text('向右翻页'),
                                 ),
@@ -318,7 +338,9 @@ class _MediaRailState extends State<MediaRail> {
                                 children: [
                                   CoveIconButton(
                                     onPressed: () => _page(-1),
-                                    icon: const Icon(Icons.chevron_left_rounded),
+                                    icon: const Icon(
+                                      Icons.chevron_left_rounded,
+                                    ),
                                     tooltip: context.l10n.text('向左翻页'),
                                   ),
                                   CoveIconButton(
@@ -445,8 +467,7 @@ class MediaRailSection extends StatelessWidget {
     );
   }
 
-  Widget _failure(BuildContext context, VoidCallback retry) =>
-      compactFailure
+  Widget _failure(BuildContext context, VoidCallback retry) => compactFailure
       ? Padding(
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: Row(
@@ -462,11 +483,11 @@ class MediaRailSection extends StatelessWidget {
           ),
         )
       : MediaContentState(
-        title: title,
-        icon: Icons.cloud_off_outlined,
-        message: context.l10n.text('暂时无法加载'),
-        onRetry: retry,
-      );
+          title: title,
+          icon: Icons.cloud_off_outlined,
+          message: context.l10n.text('暂时无法加载'),
+          onRetry: retry,
+        );
 
   Widget _rail(
     BuildContext context,
@@ -583,7 +604,9 @@ class _WindowsRailCirclePageButtonState
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
-        cursor: widget.onPressed == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        cursor: widget.onPressed == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
@@ -609,6 +632,96 @@ class _WindowsRailCirclePageButtonState
                   ? Theme.of(context).disabledColor
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CollectionPill extends StatelessWidget {
+  const _CollectionPill({
+    required this.server,
+    required this.item,
+    required this.onOpen,
+  });
+  final Server server;
+  final MediaItem item;
+  final ValueChanged<MediaItem> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = MediaImageRequest.bestAvailable(
+      server,
+      item,
+      landscape: false,
+      role: MediaImageRole.poster,
+      quality: AppDisplayLayoutScope.imageQualityOf(context),
+    );
+    return CoveDesktopSurface(
+      radius: 44,
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(44),
+        onTap: () => onOpen(item),
+        child: SizedBox(
+          width: 246,
+          child: Row(
+            children: [
+              const SizedBox(width: 20),
+              SizedBox(
+                width: 68,
+                height: 66,
+                child: Stack(
+                  children: [
+                    for (final offset in [14.0, 7.0, 0.0])
+                      Positioned(
+                        left: offset,
+                        top: offset / 2,
+                        bottom: offset / 2,
+                        width: 44,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: offset > 0
+                              ? ColoredBox(
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: .13),
+                                )
+                              : CovePosterImage(
+                                  imageUrl: cover.uri.toString(),
+                                  httpHeaders: cover.headers,
+                                  cacheKey: cover.cacheKey,
+                                  cacheManager: CoveImageCacheManager.instance,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, _, _) => const Icon(
+                                    Icons.collections_bookmark_outlined,
+                                  ),
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (item.recursiveItemCount case final count?)
+                      Text(
+                        '$count 部',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+            ],
           ),
         ),
       ),

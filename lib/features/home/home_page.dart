@@ -128,6 +128,8 @@ part 'home_settings_support.dart';
 part 'home_settings_search.dart';
 
 part 'home_settings_windows_workspace.dart';
+part 'home_settings_windows_cards.dart';
+part 'home_settings_windows_appearance.dart';
 part 'home_settings_windows_player.dart';
 part 'home_media_libraries.dart';
 part 'home_source_cards.dart';

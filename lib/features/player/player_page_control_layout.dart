@@ -105,6 +105,8 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                             : referenceTouch
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .28 : .19)
+                            : isWindowsDesktop
+                            ? 168
                             : 112,
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -117,7 +119,11 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                         )
                                       : referenceTouch
                                       ? const Color(0x80000000)
-                                      : const Color(0xB3000000),
+                                      : Color(
+                                          isWindowsDesktop
+                                              ? 0xEB000000
+                                              : 0xB3000000,
+                                        ),
                                   Colors.transparent,
                                 ],
                                 begin: Alignment.topCenter,
@@ -136,6 +142,8 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                             : referenceTouch
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .43 : .31)
+                            : isWindowsDesktop
+                            ? 292
                             : 224,
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -149,7 +157,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                         )
                                       : referenceTouch
                                       ? const Color(0xB3000000)
-                                      : const Color(0xE6000000),
+                                      : const Color(0xF5000000),
                                 ],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -174,9 +182,12 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                             : cupertinoTouch && !playerUi.ignoreSafeArea
                             ? math.max(8.0, systemPadding.right)
                             : 8,
-                        child: windowedChrome
+                        child: isWindowsDesktop
                             ? WindowsPlayerChrome(
-                                title: title,
+                                onFullscreen: onToggleWindowFullscreen,
+                                title: isLocalPlayback
+                                    ? title
+                                    : '$title · ${server.displayName}',
                                 leading: Padding(
                                   padding: const EdgeInsets.only(left: 4),
                                   child: _PlayerOverlayIconButton(
@@ -188,11 +199,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                   ),
                                 ),
                                 trailing: [
-                                  if (!isLocalPlayback)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: _PlayerSourceBadge(server: server),
-                                    ),
                                   if (wide)
                                     _PlayerDeviceStatusStrip(
                                       status: deviceStatus,
@@ -227,6 +233,31 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                     surface: false,
                                     onPressed: onTogglePlayerWindowAlwaysOnTop,
                                   ),
+                                  _PlayerOverlayIconButton(
+                                    tooltip: '画面比例',
+                                    icon: Icons.aspect_ratio,
+                                    onPressed: () =>
+                                        _showResizeModePicker(context),
+                                  ),
+                                  if (isWindowsDesktop &&
+                                      (preferences
+                                              .playerUiPreferences
+                                              .showPipButton &&
+                                          supportsPip))
+                                    _PlayerOverlayIconButton(
+                                      key: const ValueKey(
+                                        'windows-player-pip-button',
+                                      ),
+                                      tooltip: text.text(
+                                        desktopPictureInPicture
+                                            ? '退出画中画'
+                                            : '小窗播放',
+                                      ),
+                                      icon:
+                                          Icons.picture_in_picture_alt_outlined,
+                                      selected: desktopPictureInPicture,
+                                      onPressed: onPip,
+                                    ),
                                 ],
                               )
                             : touchLayout
@@ -323,6 +354,34 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                 ),
                               ),
                       ),
+                      if (isWindowsDesktop)
+                        Positioned(
+                          left: 16,
+                          top: 80,
+                          bottom: 160,
+                          child: Center(
+                            child: CoveDesktopGlassPill(
+                              onMedia: true,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CinemaButton(
+                                    Icons.info_outline,
+                                    '媒体信息',
+                                    () => _showMediaDrawer(context),
+                                  ),
+                                  if (playerUi.showScreenshotButton &&
+                                      supportsFrameExport)
+                                    CinemaButton(
+                                      Icons.photo_camera_outlined,
+                                      '导出当前帧',
+                                      onExportFrame,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       // 服务器来源只在顶部标题区域展示一次。
                       if (cupertinoReferenceTouch && playerUi.showLockButton)
                         Positioned(
@@ -624,7 +683,29 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                   ],
                                 ),
                               ],
-                            ] else if (isWindowsDesktop)
+                            ] else if (isWindowsDesktop) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: CoveDesktopGlassPill(
+                                  onMedia: true,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    technicalSummary.isEmpty
+                                        ? engineLabel
+                                        : technicalSummary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              _buildTimeline(context),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 4,
@@ -637,46 +718,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                         : Axis.horizontal,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      if (roomy)
-                                        Expanded(
-                                          child: Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: ConstrainedBox(
-                                              constraints: BoxConstraints(
-                                                maxWidth:
-                                                    (constraints.maxWidth *
-                                                            0.30)
-                                                        .clamp(210.0, 324.0),
-                                              ),
-                                              child: _WindowsPlayerBottomInfoCard(
-                                                title: item?.title ?? title,
-                                                subtitle:
-                                                    technicalSummary.isNotEmpty
-                                                    ? technicalSummary
-                                                    : (item?.overview
-                                                                  ?.trim()
-                                                                  .isNotEmpty ==
-                                                              true
-                                                          ? item!.overview!
-                                                                .trim()
-                                                          : (engineLabel.isEmpty
-                                                                ? ''
-                                                                : '${text.text('播放内核')}: $engineLabel')),
-                                                currentSnapshot:
-                                                    currentInspectorSnapshot ??
-                                                    () => inspectorSnapshot,
-                                                currentSpeed: () => speed,
-                                                clock: clock,
-                                                statisticsVisible: () =>
-                                                    playbackStatisticsVisible,
-                                                onToggleStatisticsOverlay:
-                                                    onTogglePlaybackStatistics,
-                                                onOpenChanged:
-                                                    onPanelVisibilityChanged,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
                                       _buildTransportControls(context),
                                       Expanded(
                                         child: Align(
@@ -701,8 +742,8 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                     ],
                                   ),
                                 ),
-                              )
-                            else
+                              ),
+                            ] else
                               SizedBox(
                                 height: 64,
                                 child: Stack(
@@ -750,7 +791,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                   ],
                                 ),
                               ),
-                            if (!touchLayout) ...[
+                            if (!touchLayout && !isWindowsDesktop) ...[
                               const SizedBox(height: 2),
                               _buildTimeline(context),
                             ],

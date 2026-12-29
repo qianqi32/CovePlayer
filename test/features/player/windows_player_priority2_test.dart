@@ -96,23 +96,23 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 250));
 
-        // Playback error should use the unified dark glass OSD pill on Windows.
-        expect(
-          find.byKey(const ValueKey('windows-player-osd-pill')),
-          findsOneWidget,
-        );
-
         // Open right-side frosted drawer and switch tabs.
         await tester.tap(
           find.byKey(const ValueKey('windows-player-side-drawer-button')),
         );
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 320));
         expect(
           find.byKey(const ValueKey('windows-player-side-drawer')),
           findsOneWidget,
         );
 
+        await tester.tap(find.text('1.5x'));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('windows-player-osd-pill')),
+          findsOneWidget,
+        );
         await tester.tap(
           find.byKey(const ValueKey('windows-drawer-tab-subtitle')),
         );

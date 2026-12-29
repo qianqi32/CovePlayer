@@ -3,6 +3,9 @@ part of 'player_page.dart';
 class _WindowsPlayerSideDrawer extends StatelessWidget {
   const _WindowsPlayerSideDrawer({
     required this.activeTab,
+    required this.translate,
+    required this.translateAll,
+    required this.translating,
     required this.onSelectTab,
     required this.onClose,
     required this.supportsEngineSwitch,
@@ -53,6 +56,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   });
 
   final int activeTab;
+  final VoidCallback translate, translateAll;
+  final bool translating;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onClose;
   final bool supportsEngineSwitch;
@@ -109,8 +114,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
 
     return CoveWindowsGlassSurface(
       key: const ValueKey('windows-player-side-drawer'),
-      color: const Color(0xE018181B),
-      borderColor: Colors.white.withValues(alpha: 0.14),
+      color: const Color(0xD9111216),
+      borderColor: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       blur: 22,
       shadows: const [
@@ -134,15 +139,17 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                       child: Row(
                         children: [
                           _DrawerTabPill(
-                            key: const ValueKey('windows-drawer-tab-audio-video'),
-                            label: l10n.text('音画'),
+                            key: const ValueKey(
+                              'windows-drawer-tab-audio-video',
+                            ),
+                            label: '音画与内核',
                             selected: resolvedTab == 0,
                             onTap: () => onSelectTab(0),
                           ),
                           const SizedBox(width: 6),
                           _DrawerTabPill(
                             key: const ValueKey('windows-drawer-tab-subtitle'),
-                            label: l10n.text('字幕'),
+                            label: '字幕与 AI',
                             selected: resolvedTab == 1,
                             onTap: () => onSelectTab(1),
                           ),
@@ -206,6 +213,9 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                   onSelectAudio: onSelectAudio,
                 ),
                 1 => _SubtitleDrawerTab(
+                  translate: translate,
+                  translateAll: translateAll,
+                  translating: translating,
                   subtitleTracks: subtitleTracks,
                   onSelectSubtitle: onSelectSubtitle,
                   supportsSecondarySubtitle: supportsSecondarySubtitle,
@@ -359,486 +369,6 @@ class _DrawerChoicePill extends StatelessWidget {
   );
 }
 
-class _AudioVideoDrawerTab extends StatelessWidget {
-  const _AudioVideoDrawerTab({
-    required this.supportsEngineSwitch,
-    required this.decoderChoices,
-    required this.currentEngine,
-    required this.onSelectEngine,
-    required this.speed,
-    required this.onSetSpeed,
-    required this.resizeMode,
-    required this.onSetResizeMode,
-    required this.supportsDynamicBlackBarCrop,
-    required this.dynamicBlackBarCropEnabled,
-    required this.onToggleDynamicBlackBarCrop,
-    required this.supportsAnime4k,
-    required this.anime4kPlan,
-    required this.onApplyAnime4kMode,
-    required this.audioTracks,
-    required this.onSelectAudio,
-  });
-
-  final bool supportsEngineSwitch;
-  final Widget? decoderChoices;
-  final PlayerEnginePreference currentEngine;
-  final ValueChanged<PlayerEnginePreference> onSelectEngine;
-  final double speed;
-  final ValueChanged<double> onSetSpeed;
-  final String resizeMode;
-  final ValueChanged<String> onSetResizeMode;
-  final bool supportsDynamicBlackBarCrop;
-  final bool dynamicBlackBarCropEnabled;
-  final VoidCallback onToggleDynamicBlackBarCrop;
-  final bool supportsAnime4k;
-  final Anime4kPlan? anime4kPlan;
-  final ValueChanged<Anime4kMode> onApplyAnime4kMode;
-  final List<_Track> audioTracks;
-  final ValueChanged<_Track?> onSelectAudio;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
-    const resizeModes = [
-      ('fit', '适应'),
-      ('fill', '填充'),
-      ('stretch', '拉伸'),
-      ('original', '原始比例'),
-    ];
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        if (supportsEngineSwitch) ...[
-          _DrawerSectionHeader(l10n.text('播放内核')),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _DrawerChoicePill(
-                label: 'MDK',
-                selected: currentEngine == PlayerEnginePreference.mdk,
-                onTap: () => onSelectEngine(PlayerEnginePreference.mdk),
-              ),
-              _DrawerChoicePill(
-                label: 'MPV',
-                selected: currentEngine == PlayerEnginePreference.mpv,
-                onTap: () => onSelectEngine(PlayerEnginePreference.mpv),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (decoderChoices != null) ...[
-          _DrawerSectionHeader(l10n.text('解码模式')),
-          decoderChoices!,
-          const SizedBox(height: 16),
-        ],
-        _DrawerSectionHeader(l10n.text('播放速度')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final preset in speeds)
-              _DrawerChoicePill(
-                label: '${preset == preset.roundToDouble() ? preset.toStringAsFixed(0) : preset}x',
-                selected: (speed - preset).abs() < 0.01,
-                onTap: () => onSetSpeed(preset),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _DrawerSectionHeader(l10n.text('画面比例')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final entry in resizeModes)
-              _DrawerChoicePill(
-                label: l10n.text(entry.$2),
-                selected: resizeMode == entry.$1,
-                onTap: () => onSetResizeMode(entry.$1),
-              ),
-          ],
-        ),
-        if (supportsDynamicBlackBarCrop) ...[
-          const SizedBox(height: 14),
-          _DrawerToggleRow(
-            label: l10n.text('动态去黑边'),
-            value: dynamicBlackBarCropEnabled,
-            onTap: onToggleDynamicBlackBarCrop,
-          ),
-        ],
-        if (supportsAnime4k) ...[
-          const SizedBox(height: 16),
-          _DrawerSectionHeader(l10n.text('Anime4K 会话预设')),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final mode in const [
-                Anime4kMode.off,
-                Anime4kMode.adaptiveSharpen,
-                Anime4kMode.artCnn,
-                Anime4kMode.fsr1,
-                Anime4kMode.nvScaler,
-                Anime4kMode.fast,
-                Anime4kMode.balanced,
-                Anime4kMode.highQuality,
-                Anime4kMode.modeA,
-                Anime4kMode.modeB,
-              ])
-                _DrawerChoicePill(
-                  label: switch (mode) {
-                    Anime4kMode.off => l10n.text('关闭'),
-                    Anime4kMode.adaptiveSharpen => l10n.text('锐化'),
-                    Anime4kMode.artCnn => 'ArtCNN',
-                    Anime4kMode.fsr1 => 'FSR1',
-                    Anime4kMode.nvScaler => 'NVScaler',
-                    Anime4kMode.fast => l10n.text('快速'),
-                    Anime4kMode.balanced => l10n.text('均衡'),
-                    Anime4kMode.highQuality => l10n.text('高画质'),
-                    Anime4kMode.modeA => 'Mode A',
-                    Anime4kMode.modeB => 'Mode B',
-                    _ => mode.name,
-                  },
-                  selected: anime4kPlan?.effectiveMode == mode,
-                  onTap: () => onApplyAnime4kMode(mode),
-                ),
-            ],
-          ),
-        ],
-        if (audioTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _DrawerSectionHeader(l10n.text('音轨')),
-          for (final track in audioTracks)
-            _DrawerTrackRow(
-              label: track.label,
-              subtitle: track.language,
-              selected: track.selected,
-              onTap: () => onSelectAudio(track),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _SubtitleDrawerTab extends StatelessWidget {
-  const _SubtitleDrawerTab({
-    required this.subtitleTracks,
-    required this.onSelectSubtitle,
-    required this.supportsSecondarySubtitle,
-    required this.onSelectSecondarySubtitle,
-    required this.subtitleScale,
-    required this.onSetSubtitleScale,
-    required this.supportsSubtitleDelay,
-    required this.subtitleDelayMs,
-    required this.onSetSubtitleDelay,
-    required this.hasDanmakuControls,
-    required this.danmakuVisible,
-    required this.onToggleDanmaku,
-  });
-
-  final List<_Track> subtitleTracks;
-  final ValueChanged<_Track?> onSelectSubtitle;
-  final bool supportsSecondarySubtitle;
-  final ValueChanged<_Track?> onSelectSecondarySubtitle;
-  final double subtitleScale;
-  final ValueChanged<double> onSetSubtitleScale;
-  final bool supportsSubtitleDelay;
-  final int subtitleDelayMs;
-  final ValueChanged<int> onSetSubtitleDelay;
-  final bool hasDanmakuControls;
-  final bool danmakuVisible;
-  final VoidCallback onToggleDanmaku;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final anySubtitleSelected = subtitleTracks.any((track) => track.selected);
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        _DrawerSectionHeader(l10n.text('字幕字号')),
-        _DrawerStepperRow(
-          valueLabel: '${(subtitleScale * 100).round()}%',
-          onDecrease: () =>
-              onSetSubtitleScale((subtitleScale - 0.1).clamp(0.5, 2.5)),
-          onIncrease: () =>
-              onSetSubtitleScale((subtitleScale + 0.1).clamp(0.5, 2.5)),
-          onReset: () => onSetSubtitleScale(1.0),
-        ),
-        if (supportsSubtitleDelay) ...[
-          const SizedBox(height: 14),
-          _DrawerSectionHeader(l10n.text('字幕延迟')),
-          _DrawerStepperRow(
-            valueLabel: '${subtitleDelayMs}ms',
-            onDecrease: () => onSetSubtitleDelay(subtitleDelayMs - 500),
-            onIncrease: () => onSetSubtitleDelay(subtitleDelayMs + 500),
-            onReset: () => onSetSubtitleDelay(0),
-          ),
-        ],
-        if (hasDanmakuControls) ...[
-          const SizedBox(height: 14),
-          _DrawerToggleRow(
-            label: l10n.text('弹幕'),
-            value: danmakuVisible,
-            onTap: onToggleDanmaku,
-          ),
-        ],
-        const SizedBox(height: 16),
-        _DrawerSectionHeader(l10n.text('主字幕')),
-        _DrawerTrackRow(
-          label: l10n.text('关闭'),
-          selected: !anySubtitleSelected,
-          onTap: () => onSelectSubtitle(null),
-        ),
-        for (final track in subtitleTracks)
-          _DrawerTrackRow(
-            label: track.label,
-            subtitle: track.language,
-            selected: track.selected,
-            onTap: () => onSelectSubtitle(track),
-          ),
-        if (supportsSecondarySubtitle && subtitleTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _DrawerSectionHeader(l10n.text('副字幕')),
-          _DrawerTrackRow(
-            label: l10n.text('关闭'),
-            selected: !subtitleTracks.any((t) => t.secondarySelected),
-            onTap: () => onSelectSecondarySubtitle(null),
-          ),
-          for (final track in subtitleTracks)
-            _DrawerTrackRow(
-              label: track.label,
-              subtitle: track.language,
-              selected: track.secondarySelected,
-              onTap: () => onSelectSecondarySubtitle(track),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _DanmakuDrawerTab extends StatelessWidget {
-  const _DanmakuDrawerTab({
-    required this.danmakuVisible,
-    required this.danmakuStatus,
-    required this.danmakuTracks,
-    required this.hasDanmuApiEndpoints,
-    required this.canRematchDanmaku,
-    required this.canLoadEmbyDanmaku,
-    required this.onToggleDanmaku,
-    required this.onManualSearchDanmaku,
-    required this.onRematchDanmaku,
-    required this.onLoadEmbyDanmaku,
-    required this.onImportDanmaku,
-    required this.onToggleDanmakuTrack,
-    required this.onSetDanmakuTrackOffset,
-    required this.onRemoveDanmakuTrack,
-    required this.onEditDanmakuFilterRules,
-    required this.onOpenDanmakuApiSettings,
-  });
-
-  final bool danmakuVisible;
-  final String? danmakuStatus;
-  final List<DanmakuTrack> danmakuTracks;
-  final bool hasDanmuApiEndpoints;
-  final bool canRematchDanmaku;
-  final bool canLoadEmbyDanmaku;
-  final VoidCallback onToggleDanmaku;
-  final Future<void> Function() onManualSearchDanmaku;
-  final Future<void> Function() onRematchDanmaku;
-  final Future<void> Function() onLoadEmbyDanmaku;
-  final Future<void> Function() onImportDanmaku;
-  final ValueChanged<String> onToggleDanmakuTrack;
-  final Future<void> Function(DanmakuTrack) onSetDanmakuTrackOffset;
-  final Future<void> Function(String) onRemoveDanmakuTrack;
-  final Future<void> Function() onEditDanmakuFilterRules;
-  final Future<void> Function() onOpenDanmakuApiSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        _DrawerToggleRow(
-          label: l10n.text('启用弹幕'),
-          value: danmakuVisible,
-          onTap: onToggleDanmaku,
-        ),
-        if (danmakuStatus != null && danmakuStatus!.trim().isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            danmakuStatus!,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.65),
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        _DrawerSectionHeader(l10n.text('弹幕操作')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (hasDanmuApiEndpoints)
-              _DrawerChoicePill(
-                key: const ValueKey('windows-danmaku-manual-search'),
-                label: l10n.text('关键词搜索'),
-                selected: false,
-                onTap: () => unawaited(onManualSearchDanmaku()),
-              ),
-            if (canRematchDanmaku)
-              _DrawerChoicePill(
-                label: l10n.text('重新匹配'),
-                selected: false,
-                onTap: () => unawaited(onRematchDanmaku()),
-              ),
-            if (canLoadEmbyDanmaku)
-              _DrawerChoicePill(
-                label: l10n.text('服务器弹幕'),
-                selected: false,
-                onTap: () => unawaited(onLoadEmbyDanmaku()),
-              ),
-            _DrawerChoicePill(
-              key: const ValueKey('windows-danmaku-import-xml'),
-              label: l10n.text('导入本地 XML'),
-              selected: false,
-              onTap: () => unawaited(onImportDanmaku()),
-            ),
-            _DrawerChoicePill(
-              label: l10n.text('屏蔽规则'),
-              selected: false,
-              onTap: () => unawaited(onEditDanmakuFilterRules()),
-            ),
-            _DrawerChoicePill(
-              label: l10n.text('弹幕 API'),
-              selected: false,
-              onTap: () => unawaited(onOpenDanmakuApiSettings()),
-            ),
-          ],
-        ),
-        if (danmakuTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _DrawerSectionHeader(l10n.text('已载入轨道')),
-          for (final track in danmakuTracks)
-            Row(
-              children: [
-                Expanded(
-                  child: _DrawerTrackRow(
-                    label: track.label,
-                    subtitle: '${track.commentCount}',
-                    selected: track.enabled,
-                    onTap: () => onToggleDanmakuTrack(track.id),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.text('校准时间'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => unawaited(onSetDanmakuTrackOffset(track)),
-                  icon: const Icon(
-                    Icons.av_timer_outlined,
-                    size: 16,
-                    color: Colors.white70,
-                  ),
-                ),
-                if (track.removable)
-                  IconButton(
-                    tooltip: l10n.text('移除'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => unawaited(onRemoveDanmakuTrack(track.id)),
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      size: 16,
-                      color: Colors.white70,
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _QueueDrawerTab extends StatelessWidget {
-  const _QueueDrawerTab({
-    required this.queue,
-    required this.queueIndex,
-    required this.onSelectQueueIndex,
-  });
-
-  final List<MediaItem> queue;
-  final int queueIndex;
-  final ValueChanged<int> onSelectQueueIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      key: PageStorageKey('windows-queue-${queue.first.id}'),
-      padding: const EdgeInsets.all(10),
-      itemCount: queue.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 4),
-      itemBuilder: (context, index) {
-        final item = queue[index];
-        final active = index == queueIndex;
-        return Material(
-          color: active
-              ? Colors.white.withValues(alpha: 0.14)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => onSelectQueueIndex(index),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 28,
-                    child: Text(
-                      '${item.indexNumber ?? index + 1}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: active ? Colors.white : Colors.white54,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        color: active ? Colors.white : Colors.white70,
-                      ),
-                    ),
-                  ),
-                  if (active)
-                    const Icon(
-                      Icons.equalizer_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _DrawerToggleRow extends StatelessWidget {
   const _DrawerToggleRow({
     required this.label,
@@ -871,10 +401,7 @@ class _DrawerToggleRow extends StatelessWidget {
                 ),
               ),
             ),
-            fluent.ToggleSwitch(
-              checked: value,
-              onChanged: (_) => onTap(),
-            ),
+            fluent.ToggleSwitch(checked: value, onChanged: (_) => onTap()),
           ],
         ),
       ),
@@ -950,7 +477,11 @@ class _DrawerTrackRow extends StatelessWidget {
             SizedBox(
               width: 18,
               child: selected
-                  ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: Colors.white,
+                    )
                   : null,
             ),
             const SizedBox(width: 6),
