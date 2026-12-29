@@ -41,21 +41,53 @@ Future<void> _startCinemaFixture() async {
     } else {
       response.headers.contentType = ContentType.json;
       final empty =
-          path.endsWith('/Resume') ||
           path.endsWith('/NextUp') ||
           [
             'Playlist',
             'BoxSet',
           ].contains(request.uri.queryParameters['IncludeItemTypes']);
-      final items = empty ? [] : [for (var i = 0; i < 10; i++) _movie(i)];
+      final items = empty
+          ? []
+          : [
+              for (var i = 0; i < 10; i++)
+                if (path.endsWith('/Resume'))
+                  {
+                    ..._movie(i),
+                    'UserData': {
+                      'PlaybackPositionTicks': 5000000000 * (i + 1),
+                      'Played': false,
+                      'LastPlayedDate': DateTime.utc(
+                        2026,
+                        1,
+                        i + 1,
+                      ).toIso8601String(),
+                    },
+                  }
+                else
+                  _movie(i),
+            ];
       response.write(
         jsonEncode(
           path.endsWith('/film-$index')
               ? _movie(index)
               : path.endsWith('/PlaybackInfo')
               ? {'MediaSources': _movie(index)['MediaSources']}
-              : path.endsWith('/Views')
-              ? {'Items': []}
+              : path.endsWith('/Counts')
+              ? {'MovieCount': 10, 'SeriesCount': 0, 'EpisodeCount': 0}
+              : path.endsWith('/Views') || path.endsWith('/UserViews')
+              ? {
+                  'Items': [
+                    for (final (index, title) in ['电影', '剧集', '动漫'].indexed)
+                      {
+                        'Id': 'library-$index',
+                        'Name': title,
+                        'IsFolder': true,
+                        'Type': 'CollectionFolder',
+                        'CollectionType': index == 0 ? 'movies' : 'tvshows',
+                        'ImageTags': {'Primary': 'cover$index'},
+                      },
+                  ],
+                }
               : {'Items': items, 'TotalRecordCount': items.length},
         ),
       );

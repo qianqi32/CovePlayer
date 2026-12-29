@@ -254,6 +254,8 @@ void main() {
       );
 
       expect(find.byType(CoveDesktopDialog), findsOneWidget);
+      final source=find.byKey(const ValueKey('desktop-source-emby'));
+      expect(tester.getRect(source).right,lessThan(tester.getRect(find.text('服务器地址')).left));
       for (final label in [
         '服务器地址',
         '协议',

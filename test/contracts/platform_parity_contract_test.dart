@@ -20,7 +20,9 @@ void main() {
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
   test('文件服务、命令面板、搜索和详情共用业务入口', () {
-    requires('$home/home_page.dart', [
+    requires('$home/desktop_resources_page.dart',['ServerLibrarySummaryController(', 'EmbyDomainRoutesRepository(', 'DesktopBackupAction.exportLocal','DesktopBackupAction.importLocal']);
+requires('$home/desktop_aggregate_page.dart',['继续播放','聚合收藏','追剧日历','按时间混排','TraktCalendarView(']);
+requires('$home/home_page.dart', [
       'mediaSourceDestinations: mediaSources',
       'for (final source in mediaSources)',
       '_WindowsMediaWorkspace.scraped => ScrapedLibraryPage(',

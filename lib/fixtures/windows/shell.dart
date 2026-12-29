@@ -16,6 +16,7 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
   String? _submittedSearchQuery;
   bool _submittedSearchUsesServerScope = false;
   late bool _settingsSearchVisible;
+  final _back = ValueNotifier(false);
   late int _selectedIndex;
   late int _selectedServerIndex;
   late CoveWindowsMediaCategory _mediaCategory;
@@ -31,6 +32,9 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
     _settingsSearchVisible = _page == 'settingsSearch';
     _selectedServerIndex = 0;
     _fixtureSessionController = _FixtureSessionController();
+    _back.value =
+        _cinemaPreferences != null &&
+        const {'library', 'detail', 'search'}.contains(_page);
     _selectedIndex = switch (_page) {
       'favorites' => 1,
       'aggregate' || 'search' => 2,
@@ -49,6 +53,7 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
 
   @override
   void dispose() {
+    _back.dispose();
     _fixtureSessionController.dispose();
     super.dispose();
   }
@@ -80,6 +85,22 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
   @override
   Widget build(BuildContext context) {
     _scheduleStartupDialog(context);
+    if (_cinemaPreferences case final prefs?) {
+if (!_back.value && _page != 'settings') {
+        return AppDisplayLayoutScope(
+          media: MediaBrowseLayout.fromPreferences(prefs),
+          imageQuality: ImageQuality.standard,
+          child: HomePage(
+            preferences: prefs,
+            sessionController: _fixtureSessionController,
+            initialTab: switch (_page) {
+              'aggregate' => 1,
+              'resources' || 'add' || 'toast' || 'menu' => 2,
+              _ => 0,
+            },
+          ),
+);}
+    }
     final destinations = <CoveNavigationDestination>[
       const CoveNavigationDestination(
         icon: Icons.home_outlined,
@@ -116,9 +137,20 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
         fit: BoxFit.cover,
       ),
     );
-final fluentDestinations = [destinations.first,destinations[2],const CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'资源库'),destinations.last];
-final fluentSelectedIndex=[0,2,1,3][_selectedIndex];
+    final fluentDestinations = [
+      destinations.first,
+      destinations[2],
+      const CoveNavigationDestination(
+        icon: Icons.storage,
+        selectedIcon: Icons.storage,
+        label: '资源库',
+      ),
+      destinations.last,
+    ];
+    final fluentSelectedIndex = [0, 2, 1, 3][_selectedIndex];
     return CoveWindowsNavigationView(
+      canNavigateBack: _back,
+      onNavigateBack: () => setState(() => _back.value = false),
       preferences: _cinemaPreferences,
       commandActions: [
         if (_cinemaPreferences case final prefs?)
@@ -135,7 +167,7 @@ final fluentSelectedIndex=[0,2,1,3][_selectedIndex];
       ],
       selectedIndex: fluentSelectedIndex,
       onSelected: (index) => setState(() {
-_selectedIndex=[0,2,1,3][index];
+        _selectedIndex = [0, 2, 1, 3][index];
         _mediaCategory = CoveWindowsMediaCategory.online;
       }),
       destinations: fluentDestinations,
@@ -412,6 +444,41 @@ _selectedIndex=[0,2,1,3][index];
   });
 
   void _scheduleStartupDialog(BuildContext context) {
+    if (!_startupDialogScheduled &&
+        _cinemaPreferences != null &&
+        const {'toast', 'menu', 'add'}.contains(_page)) {
+      _startupDialogScheduled = true;
+      Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        if (_page == 'toast') {
+          showCoveFeedback(
+            context,
+            '资源状态已刷新',
+            duration: const Duration(seconds: 12),
+            severity: CoveFeedbackSeverity.success,
+          );
+          return;
+        }
+        final key = ValueKey(
+          _page == 'menu'
+              ? 'windows-active-server-pill'
+              : 'desktop-add-resource',
+        );
+        void visit(Element element) {
+          final target = element.widget;
+          if (target.key == key) {
+            if (target is InkWell) target.onTap?.call();
+            if (target is CinemaButton) target.action?.call();
+            return;
+          }
+          element.visitChildren(visit);
+        }
+
+        context.visitChildElements(visit);
+      });
+      return;
+    }
+
     if (_startupDialogScheduled ||
         !const {'serverEdit', 'serverRoutes', 'serverIcons'}.contains(_page)) {
       return;
@@ -462,6 +529,19 @@ _selectedIndex=[0,2,1,3][index];
 
 class _FixtureSessionController extends SessionController {
   _FixtureSessionController() : super(SessionStore(), ServerAuthenticator());
+  late final _demo = [
+    _cinemaServer,
+    windowsUiFixtureServers.last.copyWith(
+      url: _cinemaServer.url,
+      originUrl: _cinemaServer.url,
+    ),
+  ];
+  @override
+  List<Server> get servers =>
+      _cinemaPreferences == null ? super.servers : _demo;
+  @override
+  Server? get activeServer =>
+      _cinemaPreferences == null ? super.activeServer : _demo.first;
 
   @override
   Future<Server> testConnection({

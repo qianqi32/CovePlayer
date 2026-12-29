@@ -49,9 +49,6 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
     final server = widget.server;
     final fluentTheme = fluent.FluentTheme.of(context);
     final brightness = fluentTheme.brightness;
-    final indicatorColor = CoveWindowsFluentTokens.selectedIndicatorColor(
-      brightness,
-    );
     final bg = widget.active
         ? CoveWindowsFluentTokens.selectedPillSurface(brightness)
         : _hovered
@@ -108,17 +105,7 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
                 )
               : Row(
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      width: 3,
-                      height: widget.active ? 16 : 0,
-                      decoration: BoxDecoration(
-                        color: indicatorColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    SizedBox(width: widget.active ? 7 : 8),
+const SizedBox(width:10),
                     SizedBox.square(
                       dimension: 18,
                       child:

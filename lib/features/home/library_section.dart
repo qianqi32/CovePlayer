@@ -581,7 +581,7 @@ class _LibraryRailState extends State<_LibraryRail> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
+if(!fluentWindows)Padding(
             padding: EdgeInsets.fromLTRB(
               widget.horizontalPadding,
               fluentWindows ? 20 : 22,
@@ -590,26 +590,10 @@ class _LibraryRailState extends State<_LibraryRail> {
             ),
             child: Row(
               children: [
-                if (fluentWindows)
-                  Container(
-                    width: 3.5,
-                    height: 18,
-                    margin: const EdgeInsetsDirectional.only(end: 9),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
                 Expanded(
                   child: Text(
                     widget.library.title,
-                    style: fluentWindows
-                        ? Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          )
-                        : Theme.of(context).textTheme.titleLarge,
+style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 if (_items.refreshError != null)
@@ -628,10 +612,10 @@ class _LibraryRailState extends State<_LibraryRail> {
             ),
           ),
           MediaRail(
-            title: '',
+title: fluentWindows?widget.library.title:'',onViewAll:fluentWindows?()=>_openLibraryRoute(context,widget.server,widget.library):null,onRefresh:_items.refreshError==null?null:_items.refresh,
             server: widget.server,
             items: items,
-            showHeader: false,
+showHeader:fluentWindows,
             horizontalPadding: widget.horizontalPadding,
             landscape: widget.landscape,
             onOpen: (item) => Navigator.of(context).pushNamed(

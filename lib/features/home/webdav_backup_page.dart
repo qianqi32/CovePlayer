@@ -34,15 +34,16 @@ const _localConfigurationTypeGroup = XTypeGroup(
   webWildCards: ['.json', 'application/json'],
 );
 
+enum DesktopBackupAction {exportLocal,importLocal,webDav}
 class WebDavBackupPage extends StatefulWidget {
   const WebDavBackupPage({
     super.key,
     required this.preferences,
-    required this.sessionController,
+required this.sessionController,this.initialAction,
   });
 
   final AppPreferences preferences;
-  final SessionController sessionController;
+final SessionController sessionController; final DesktopBackupAction? initialAction;
 
   @override
   State<WebDavBackupPage> createState() => _WebDavBackupPageState();
@@ -72,7 +73,9 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+_load();
+if(widget.initialAction==DesktopBackupAction.webDav)_mode=_BackupMode.webDav;
+WidgetsBinding.instance.addPostFrameCallback((_){if(!mounted)return;if(widget.initialAction==DesktopBackupAction.exportLocal)_exportLocalPreferences();if(widget.initialAction==DesktopBackupAction.importLocal)_restoreLocalPreferencesFromFile();});
   }
 
   Future<void> _load() async {

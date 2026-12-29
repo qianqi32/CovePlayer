@@ -55,6 +55,8 @@ import 'about_page.dart';
 import 'aggregate_home_page.dart';
 import 'cupertino_home_shell.dart';
 import 'forward_widget_pages.dart';
+import '../servers/emby_domain_routes_repository.dart';
+import '../scraped_library/scraped_library_store.dart';
 import '../scraped_library/scraped_library_pages.dart';
 import 'cupertino_home_components.dart';
 import 'cupertino_home_page_coordinator.dart';
@@ -131,6 +133,8 @@ part 'home_settings_windows_workspace.dart';
 part 'home_settings_windows_cards.dart';
 part 'home_settings_windows_appearance.dart';
 part 'home_settings_windows_player.dart';
+part 'desktop_resources_page.dart';
+part 'desktop_resource_cards.dart';
 part 'home_server_actions.dart';
 part 'home_media_libraries.dart';
 part 'home_source_cards.dart';
@@ -529,7 +533,7 @@ class _HomePageState extends State<HomePage> {
     );
     void search(String query) {
       final currentServerScope = mediaCategory == CoveWindowsMediaCategory.online &&
-          server != null && selectedTab <= 1;
+          server != null && selectedTab == 0;
       _contentNavigator(context).push(
         covePageRoute<void>(
           preferences: widget.preferences,
@@ -708,7 +712,7 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
       ],
       onSearch: search,
       searchPlaceholder: mediaCategory == CoveWindowsMediaCategory.online
-          ? server != null && selectedTab <= 1
+          ? server != null && selectedTab == 0
                 ? context.l10n.format('搜索 {server}', {
                     'server': server.displayName,
                   })
@@ -883,7 +887,7 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
 sessionController:widget.sessionController,onServer:_openServer,onSync:()=>_contentNavigator(context).push(MaterialPageRoute<void>(builder:(_)=>SyncSettingsPage(preferences:widget.preferences))),
                   preferences: widget.preferences,
                 ),
-mediaLibrariesPage,
+_DesktopResourcesPage(session:widget.sessionController,preferences:widget.preferences,onAdd:()=>_showAddServer(ServerKind.emby),onBatch:_showBatchImport,onOpen:_openServer,onLocal:_openLocalMedia,onRemote:_openRemoteMedia,onScraped:()=>_selectWindowsMediaWorkspace(_WindowsMediaWorkspace.scraped),onWidgets:()=>_selectWindowsMediaWorkspace(_WindowsMediaWorkspace.widgets),onServerAction:_handleWindowsServerAction),
                 _SettingsTab(
                   key: _windowsSettingsKey,
                   preferences: widget.preferences,

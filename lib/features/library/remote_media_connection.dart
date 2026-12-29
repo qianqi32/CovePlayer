@@ -221,19 +221,19 @@ class RemoteMediaConnection {
 }
 
 class RemoteMediaConnectionStore {
-  RemoteMediaConnectionStore({FlutterSecureStorage? storage})
+  RemoteMediaConnectionStore({FlutterSecureStorage? storage,this.desktop=false})
     : _storage = storage ?? coveSecureStorage;
 
   static const storageKey = 'cove_remote_media_connections_v1';
   static const _maximumConnections = 16;
 
-  final FlutterSecureStorage _storage;
+  final bool desktop; final FlutterSecureStorage _storage;
   static Future<void> _pendingWrites = Future<void>.value();
 
   Future<List<RemoteMediaConnection>> read() async {
     await _pendingWrites;
     final values = await _read();
-    return List.unmodifiable(values.where((entry) => entry.protocol.supported));
+    return List.unmodifiable(values.where((entry) => desktop||entry.protocol.supported));
   }
 
   Future<List<RemoteMediaConnection>> _read() async {
@@ -255,7 +255,7 @@ class RemoteMediaConnectionStore {
   }
 
   Future<void> upsert(RemoteMediaConnection connection) => _mutate(() async {
-    if (!connection.protocol.supported) {
+    if (!desktop && !connection.protocol.supported) {
       throw UnsupportedError(connection.protocol.name);
     }
     final values = (await _read()).where((entry) => entry.id != connection.id);

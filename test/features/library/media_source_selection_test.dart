@@ -1048,8 +1048,7 @@ void main() {
       findsOneWidget,
     );
 
-    final splitRect = tester.getRect(split);
-    await tester.tapAt(Offset(splitRect.right - 18, splitRect.center.dy));
+    await tester.tap(find.byKey(const ValueKey('windows-playback-options')));
     await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const ValueKey('playback-source-choice-source-2')),

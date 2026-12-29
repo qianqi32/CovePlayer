@@ -21,7 +21,13 @@ import 'media_source.dart';
 import 'remote_media_connection.dart';
 import 'smb_media_source.dart';
 import 'webdav_media_source.dart';
+import 'cloud115_media_source.dart';
+import 'alist_media_source.dart';
+import 'cloud115_auth_dialog.dart';
 import '../home/media_rail.dart';
+
+part 'remote_connection_dialog.dart';
+part 'remote_connection_cupertino.dart';
 
 typedef RemoteMediaSourceBuilder = MediaSource Function(
   RemoteMediaConnection connection,
@@ -55,7 +61,9 @@ class _RemoteMediaPageState extends State<RemoteMediaPage> {
   @override
   void initState() {
     super.initState();
-    _store = widget.connectionStore ?? RemoteMediaConnectionStore();
+    _store =
+        widget.connectionStore ??
+        RemoteMediaConnectionStore(desktop: isWindowsDesktop);
     unawaited(_load());
     _scheduleInitialAdd(widget.initialAddProtocol);
   }
@@ -117,6 +125,20 @@ class _RemoteMediaPageState extends State<RemoteMediaPage> {
                   subtitle: Text(context.l10n.text('连接标准 445 端口的 SMB 共享')),
                 ),
               ),
+            if (isWindowsDesktop)
+              for (final protocol in [
+                RemoteMediaProtocol.cloud115,
+                RemoteMediaProtocol.alist,
+              ])
+                ListTile(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: Text(
+                    protocol == RemoteMediaProtocol.cloud115
+                        ? '115 网盘'
+                        : 'AList',
+                  ),
+                  onTap: () => Navigator.pop(context, protocol),
+                ),
           ],
         ),
       ),
@@ -322,7 +344,7 @@ class _RemoteMediaPageState extends State<RemoteMediaPage> {
     return CovePageScaffold(
       title: context.l10n.text('远程媒体'),
       body: body,
-      onPrimaryAction: isWindowsDesktop ? null : _chooseProtocol,
+      onPrimaryAction: isWindowsDesktop && _connections.isEmpty ? null : _chooseProtocol,
       primaryActionIcon: Icons.add_rounded,
       primaryActionTooltip: context.l10n.text('添加远程媒体'),
     );
@@ -336,7 +358,8 @@ String _connectionLabel(RemoteMediaConnection connection) =>
       RemoteMediaProtocol.webDav => connection.webDavRoot.toString(),
       RemoteMediaProtocol.smb =>
         '//${connection.endpoint}${connection.normalizedSmbRoot}',
-      _ => throw UnsupportedError(connection.protocol.name),
+      RemoteMediaProtocol.cloud115 => '115 网盘',
+      RemoteMediaProtocol.alist => 'AList',
     };
 
 class _RemoteMediaEmpty extends StatelessWidget {
@@ -354,7 +377,9 @@ class _RemoteMediaEmpty extends StatelessWidget {
           Icon(
             Icons.cloud_outlined,
             size: 56,
-            color: CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino
+            color:
+                CoveDesignSystemScope.of(context) ==
+                    CoveInterfaceStyle.cupertino
                 ? CupertinoColors.tertiaryLabel.resolveFrom(context)
                 : Theme.of(context).colorScheme.primary,
           ),
@@ -364,11 +389,8 @@ class _RemoteMediaEmpty extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          Text(
-            context.l10n.text('远程连接凭据保存在此设备'),
-            textAlign: TextAlign.center,
-          ),
-          if (!isWindowsDesktop) ...[
+          Text(context.l10n.text('远程连接凭据保存在此设备'), textAlign: TextAlign.center),
+          ...[
             const SizedBox(height: 20),
             CoveButton(
               onPressed: onAdd,
@@ -379,198 +401,6 @@ class _RemoteMediaEmpty extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-class _RemoteConnectionDialog extends StatefulWidget {
-  const _RemoteConnectionDialog({required this.protocol, this.initialValue});
-
-  final RemoteMediaProtocol protocol;
-  final RemoteMediaConnection? initialValue;
-
-  @override
-  State<_RemoteConnectionDialog> createState() =>
-      _RemoteConnectionDialogState();
-}
-
-class _RemoteConnectionDialogState extends State<_RemoteConnectionDialog> {
-  late final TextEditingController _name;
-  late final TextEditingController _endpoint;
-  late final TextEditingController _username;
-  late final TextEditingController _password;
-  late final TextEditingController _domain;
-  late final TextEditingController _root;
-  var _showPassword = false;
-  String? _error;
-
-  bool get _isWebDav => widget.protocol == RemoteMediaProtocol.webDav;
-  bool get _isSmb => widget.protocol == RemoteMediaProtocol.smb;
-
-  @override
-  void initState() {
-    super.initState();
-    final value = widget.initialValue;
-    _name = TextEditingController(text: value?.name ?? '');
-    _endpoint = TextEditingController(text: value?.endpoint ?? '');
-    _username = TextEditingController(text: value?.username ?? '');
-    _password = TextEditingController(text: value?.password ?? '');
-    _domain = TextEditingController(text: value?.domain ?? '');
-    _root = TextEditingController(text: value?.rootPath ?? '/');
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _endpoint.dispose();
-    _username.dispose();
-    _password.dispose();
-    _domain.dispose();
-    _root.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    late RemoteMediaConnection connection;
-    try {
-      connection = RemoteMediaConnection(
-        id: widget.initialValue?.id,
-        protocol: widget.protocol,
-        name: _name.text,
-        endpoint: _endpoint.text,
-        username: _username.text.trim(),
-        password: _password.text,
-        domain: _isSmb ? _domain.text.trim() : '',
-        port: 445,
-        rootPath: _isWebDav ? '/' : _root.text,
-      );
-      if (_isSmb) connection.normalizedSmbRoot;
-    } on Object {
-      setState(
-        () => _error = context.l10n.text(
-          _isWebDav
-              ? '请输入有效的 HTTP(S) WebDAV 根地址和名称'
-              : '请输入有效的 SMB 主机、共享根目录和名称',
-        ),
-      );
-      return;
-    }
-    if (mounted) Navigator.of(context).pop(connection);
-  }
-
-  @override
-  Widget build(BuildContext context) => CoveDialog(
-    title: Text(
-      context.l10n.text(
-        '${widget.initialValue == null ? '添加' : '编辑'} '
-        '${_isWebDav ? 'WebDAV' : 'SMB'}',
-      ),
-    ),
-    constraints: const BoxConstraints(maxWidth: 520),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 520),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CoveTextField(
-              controller: _name,
-              label: context.l10n.text('名称'),
-              placeholder: context.l10n.text('家庭媒体库'),
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            CoveTextField(
-              controller: _endpoint,
-              label: context.l10n.text(_isWebDav ? 'WebDAV 根地址' : 'SMB 主机'),
-              placeholder: _isWebDav ? 'https://dav.example.com/media/' : 'nas.local',
-              keyboardType: _isSmb ? TextInputType.text : TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-            ),
-            if (!_isWebDav) ...[
-              const SizedBox(height: 12),
-              CoveTextField(
-                controller: _root,
-                label: context.l10n.text('共享根目录'),
-                placeholder: '/media',
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.next,
-              ),
-            ],
-            if (_isSmb) ...[
-              const SizedBox(height: 12),
-              CoveTextField(
-                controller: _domain,
-                label: context.l10n.text('域（可选）'),
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.next,
-              ),
-            ],
-            const SizedBox(height: 12),
-            CoveTextField(
-              controller: _username,
-              label: context.l10n.text('用户名（可选）'),
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            CoveTextField(
-              controller: _password,
-              label: context.l10n.text('密码（可选）'),
-              obscureText: !_showPassword,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _save(),
-              suffix: IconButton(
-                tooltip: context.l10n.text(_showPassword ? '隐藏密码' : '显示密码'),
-                onPressed: () => setState(() => _showPassword = !_showPassword),
-                icon: Icon(
-                  _showPassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                ),
-              ),
-            ),
-            if (_isSmb) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  context.l10n.text('SMB 当前固定使用标准端口 445'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      CoveDialogAction(
-        label: context.l10n.text('取消'),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      CoveDialogAction(
-        label: context.l10n.text('保存'),
-        onPressed: _save,
-        tone: CoveButtonTone.filled,
-      ),
-    ],
   );
 }
 
@@ -800,9 +630,13 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
         CoveIconButton(
           tooltip: '加入媒体库',
           icon: const Icon(Icons.create_new_folder_outlined),
-          onPressed: () => addScrapedLibrary(context, widget.preferences,
-              widget.source, folder: _directoryPath.lastOrNull?.ref,
-              name: _directoryPath.lastOrNull?.title),
+          onPressed: () => addScrapedLibrary(
+            context,
+            widget.preferences,
+            widget.source,
+            folder: _directoryPath.lastOrNull?.ref,
+            name: _directoryPath.lastOrNull?.title,
+          ),
         ),
       CoveIconButton(
         tooltip: context.l10n.text('刷新'),
@@ -947,8 +781,13 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
               resource: resource,
               onTap: () => _open(resource),
               onAddLibrary: resource.isContainer && canScrape(widget.source)
-                  ? () => addScrapedLibrary(context, widget.preferences,
-                      widget.source, folder: resource.ref, name: resource.title)
+                  ? () => addScrapedLibrary(
+                      context,
+                      widget.preferences,
+                      widget.source,
+                      folder: resource.ref,
+                      name: resource.title,
+                    )
                   : null,
               onToggleFavorite: () => _toggleFavorite(resource),
               onTogglePlayed: widget.source is MediaPlayedStateSource
@@ -1116,7 +955,11 @@ MediaSource _sourceFor(RemoteMediaConnection connection) =>
     switch (connection.protocol) {
       RemoteMediaProtocol.webDav => WebDavMediaSource(connection: connection),
       RemoteMediaProtocol.smb => SmbMediaSource(connection: connection),
-      _ => throw UnsupportedError(connection.protocol.name),
+      RemoteMediaProtocol.alist => AlistMediaSource(connection: connection),
+      RemoteMediaProtocol.cloud115 => Cloud115MediaSource(
+        connection: connection,
+        store: RemoteMediaConnectionStore(desktop: true),
+      ),
     };
 
 Future<void> openRemoteMediaConnection(
@@ -1131,10 +974,8 @@ Future<void> openRemoteMediaConnection(
       CoveRoute<void>(
         preference: preferences.motionPreference,
         pageTransition: preferences.pageTransition,
-        builder: (_) => _RemoteMediaBrowserPage(
-          source: source!,
-          preferences: preferences,
-        ),
+        builder: (_) =>
+            _RemoteMediaBrowserPage(source: source!, preferences: preferences),
       ),
     );
   } on Object {
@@ -1158,7 +999,12 @@ Future<RemoteMediaConnection?> showRemoteConnectionEditor(
   required AppPreferences preferences,
   RemoteMediaConnection? initialValue,
 }) {
-  if (!protocol.supported) throw UnsupportedError(protocol.name);
+  if (isWindowsDesktop && protocol == RemoteMediaProtocol.cloud115) {
+    return _authorize115(context, initialValue);
+  }
+  if (!isWindowsDesktop && !protocol.supported) {
+    throw UnsupportedError(protocol.name);
+  }
   if (!isWindowsDesktop &&
       CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
     return Navigator.of(context).push<RemoteMediaConnection>(
@@ -1179,353 +1025,31 @@ Future<RemoteMediaConnection?> showRemoteConnectionEditor(
   );
 }
 
-class _CupertinoRemoteConnectionPage extends StatefulWidget {
-  const _CupertinoRemoteConnectionPage({
-    required this.protocol,
-    this.initialValue,
-  });
-
-  final RemoteMediaProtocol protocol;
-  final RemoteMediaConnection? initialValue;
-
-  @override
-  State<_CupertinoRemoteConnectionPage> createState() =>
-      _CupertinoRemoteConnectionPageState();
-}
-
-class _CupertinoRemoteConnectionPageState
-    extends State<_CupertinoRemoteConnectionPage> {
-  late final TextEditingController _name;
-  late final TextEditingController _endpoint;
-  late final TextEditingController _username;
-  late final TextEditingController _password;
-  late final TextEditingController _domain;
-  late final TextEditingController _root;
-  var _showPassword = false;
-
-  bool get _isWebDav => widget.protocol == RemoteMediaProtocol.webDav;
-  bool get _isSmb => widget.protocol == RemoteMediaProtocol.smb;
-
-  String get _protocolTitle => switch (widget.protocol) {
-    RemoteMediaProtocol.webDav => 'WebDAV',
-    RemoteMediaProtocol.smb => 'SMB',
-    _ => throw UnsupportedError(widget.protocol.name),
-  };
-
-  Color get _protocolTint => switch (widget.protocol) {
-    RemoteMediaProtocol.webDav => CupertinoColors.systemGreen,
-    RemoteMediaProtocol.smb => CupertinoColors.systemPink,
-    _ => throw UnsupportedError(widget.protocol.name),
-  };
-
-  IconData get _protocolIcon => switch (widget.protocol) {
-    RemoteMediaProtocol.webDav => CupertinoIcons.globe,
-    RemoteMediaProtocol.smb => CupertinoIcons.desktopcomputer,
-    _ => throw UnsupportedError(widget.protocol.name),
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    final value = widget.initialValue;
-    _name = TextEditingController(text: value?.name ?? '');
-    _endpoint = TextEditingController(text: value?.endpoint ?? '');
-    _username = TextEditingController(text: value?.username ?? '');
-    _password = TextEditingController(text: value?.password ?? '');
-    _domain = TextEditingController(text: value?.domain ?? '');
-    _root = TextEditingController(text: value?.rootPath ?? '/');
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _endpoint.dispose();
-    _username.dispose();
-    _password.dispose();
-    _domain.dispose();
-    _root.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    late RemoteMediaConnection connection;
-    try {
-      connection = RemoteMediaConnection(
-        id: widget.initialValue?.id,
-        protocol: widget.protocol,
-        name: _name.text,
-        endpoint: _endpoint.text,
-        username: _username.text.trim(),
-        password: _password.text,
-        domain: _isSmb ? _domain.text.trim() : '',
-        port: 445,
-        rootPath: _isWebDav ? '/' : _root.text,
-      );
-      if (_isSmb) connection.normalizedSmbRoot;
-    } on Object {
-      showCoveFeedback(
-        context,
-        context.l10n.text(
-          _isWebDav
-              ? '请输入有效的 HTTP(S) WebDAV 根地址和名称'
-              : '请输入有效的 SMB 主机、共享根目录和名称',
-        ),
-        severity: CoveFeedbackSeverity.error,
-      );
-      return;
-    }
-    if (mounted) Navigator.of(context).pop(connection);
-  }
-
-  Widget _textRow({
-    required String label,
-    required TextEditingController controller,
-    String? placeholder,
-    TextInputType? keyboardType,
-    bool obscureText = false,
-    TextInputAction textInputAction = TextInputAction.next,
-    Widget? suffix,
-    ValueChanged<String>? onSubmitted,
-  }) => CoveCupertinoInsetFieldRow(
-    label: label,
-    child: CupertinoTextField(
-      controller: controller,
-      cursorOpacityAnimates: false,
-      placeholder: placeholder,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
-      autocorrect: false,
-      enableSuggestions: false,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: null,
-      style: CoveCupertinoTypography.settingsTitle(context),
-      placeholderStyle: CoveCupertinoInsetFieldRow.placeholderStyle(context),
-      suffix: suffix,
-    ),
-  );
-
-  Widget _divider(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 16),
-    child: Container(
-      height: .5,
-      color: CoveCupertinoColors.hairline(context),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final text = context.l10n;
-    final title = '${widget.initialValue == null ? '添加' : '编辑'} $_protocolTitle';
-    final tint = CupertinoDynamicColor.resolve(_protocolTint, context);
-    final accent = CoveCupertinoColors.controlAccent(context);
-    return CupertinoPageScaffold(
-      backgroundColor: CoveCupertinoColors.background(context),
-      child: DefaultTextStyle(
-        style: CupertinoTheme.of(context).textTheme.textStyle
-            .copyWith(decoration: TextDecoration.none),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  CoveCupertinoTokens.pageHorizontalInset,
-                  CoveCupertinoTokens.pageTopInset,
-                  CoveCupertinoTokens.pageHorizontalInset,
-                  8,
-                ),
-                child: SizedBox(
-                  height: CoveCupertinoTokens.controlSize,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Text(
-                        text.text(title),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.navigationTitle(context),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: CupertinoButton(
-                          minimumSize: const Size.square(
-                            CoveCupertinoTokens.controlSize,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () => Navigator.of(context).pop(),
-                          foregroundColor: CoveCupertinoColors.primaryText(context),
-                          child: const CoveCupertinoFloatingSurface(
-                            shape: BoxShape.circle,
-                            child: SizedBox.square(
-                              dimension: CoveCupertinoTokens.controlSize,
-                              child: Center(
-                                child: Icon(
-                                  CupertinoIcons.back,
-                                  size: CoveCupertinoTokens.controlIconSize,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: CupertinoButton(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          color: accent,
-                          borderRadius: BorderRadius.circular(999),
-                          onPressed: _save,
-                          child: Text(
-                            text.text('保存'),
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    10,
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    MediaQuery.viewInsetsOf(context).bottom +
-                        MediaQuery.paddingOf(context).bottom +
-                        28,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 54,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                color: tint.withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Icon(_protocolIcon, color: tint, size: 28),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _protocolTitle,
-                              style: CoveCupertinoTypography.sectionTitle(
-                                context,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      CoveCupertinoGroupedSurface(
-                        child: Column(
-                          children: [
-                            _textRow(
-                              label: text.text('名称'),
-                              controller: _name,
-                              placeholder: text.text('家庭媒体库'),
-                            ),
-                            _divider(context),
-                            _textRow(
-                              label: text.text(_isWebDav ? '根地址' : '主机'),
-                              controller: _endpoint,
-                              placeholder: _isWebDav
-                                  ? 'https://dav.example.com/media/'
-                                  : 'nas.local',
-                              keyboardType: _isSmb
-                                  ? TextInputType.text
-                                  : TextInputType.url,
-                            ),
-                            if (!_isWebDav) ...[
-                              _divider(context),
-                              _textRow(
-                                label: text.text(
-                                  '共享目录',
-                                ),
-                                controller: _root,
-                                placeholder: '/media',
-                              ),
-                            ],
-                            if (_isSmb) ...[
-                              _divider(context),
-                              _textRow(
-                                label: text.text('域'),
-                                controller: _domain,
-                                placeholder: text.text('可选'),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      CoveCupertinoGroupedSurface(
-                        child: Column(
-                          children: [
-                            _textRow(
-                              label: text.text('用户名'),
-                              controller: _username,
-                              placeholder: text.text('可选'),
-                            ),
-                            _divider(context),
-                            _textRow(
-                              label: text.text('密码'),
-                              controller: _password,
-                              placeholder: text.text('可选'),
-                              obscureText: !_showPassword,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _save(),
-                              suffix: CupertinoButton(
-                                minimumSize: const Size.square(32),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => setState(
-                                  () => _showPassword = !_showPassword,
-                                ),
-                                child: Icon(
-                                  _showPassword
-                                      ? CupertinoIcons.eye_slash
-                                      : CupertinoIcons.eye,
-                                  size: 19,
-                                  color: CupertinoColors.secondaryLabel
-                                      .resolveFrom(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_isSmb) ...[
-                        const SizedBox(height: 10),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text(
-                            text.text('SMB 当前固定使用标准端口 445'),
-                            style: CoveCupertinoTypography.metadata(context),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+Future<RemoteMediaConnection?> _authorize115(
+  BuildContext context,
+  RemoteMediaConnection? existing,
+) async {
+  String id = '';
+  final value = await showCoveDialog<String>(
+    context,
+    builder: (ctx) => CoveDialog(
+      title: const Text('115 网盘'),
+      content: CoveTextField(
+        label: '应用 Client ID',
+        onChanged: (v) => id = v.trim(),
       ),
-    );
-  }
+      actions: [
+        CoveDialogAction(label: '取消', onPressed: () => Navigator.pop(ctx)),
+        CoveDialogAction(
+          label: '扫码授权',
+          onPressed: () => Navigator.pop(ctx, id),
+        ),
+      ],
+    ),
+  );
+  if (value == null || !context.mounted) return null;
+  return showCoveDialog<RemoteMediaConnection>(
+    context,
+    builder: (_) => Cloud115AuthDialog(clientId: value, connection: existing),
+  );
 }

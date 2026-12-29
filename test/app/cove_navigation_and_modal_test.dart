@@ -25,7 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 void _ignoreFeedbackAction() {}
 
 void main() {
-  testWidgets('Windows root shell uses Fluent navigation and preserves tabs', (
+  testWidgets('Windows root shell uses the cinema dock and preserves tabs', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -36,7 +36,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     var selected = 0;
     var serverSection = 'home';
-    const destinations = [
+    const destinations=[CoveNavigationDestination(icon:Icons.home,selectedIcon:Icons.home,label:'首页'),CoveNavigationDestination(icon:Icons.history,selectedIcon:Icons.history,label:'聚合视界'),
       CoveNavigationDestination(
         icon: Icons.video_library_outlined,
         selectedIcon: Icons.video_library,
@@ -105,24 +105,15 @@ void main() {
       ),
     );
 
-    expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')), findsNothing);
     expect(find.text('Desktop content'), findsOneWidget);
     expect(find.byType(CoveMenuButton), findsOneWidget);
     expect(find.byType(CoveDesktopSwitch), findsOneWidget);
-    final serverFavorites = find.byKey(
-      const ValueKey('windows-server-section-favorites'),
-    );
-    expect(serverFavorites, findsOneWidget);
-
-    await tester.tap(serverFavorites);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(serverSection, 'favorites');
-
-    await tester.tap(find.byKey(const ValueKey('windows-active-server-pill')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(selected, 1);
+for(int index=0;index<4;index++){
+ await tester.tap(find.byKey(ValueKey('windows-dock-$index')));await tester.pump();expect(selected,index);
+ }
+ await tester.tap(find.byKey(const ValueKey('windows-active-server-pill')));await tester.pumpAndSettle();
+ await tester.tap(find.text('管理资源库'));await tester.pumpAndSettle();expect(selected,2);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -353,7 +344,7 @@ void main() {
 
     expect(find.byType(CoveDesktopDialog), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.descendant(of:find.byType(CoveDesktopDialog),matching:find.byType(FilledButton)), findsOneWidget);
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();

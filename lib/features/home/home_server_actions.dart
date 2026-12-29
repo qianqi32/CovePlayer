@@ -149,7 +149,7 @@ extension _HomeServerActions on _HomePageState {
           return LoginPage(
             sessionController: widget.sessionController,
             windowsDialog: true,
-            initialKind: kind,
+initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=='本地文件夹'){unawaited(_addLocalMedia());}else{unawaited(_openRemoteMedia(addProtocol:source=='SMB'?RemoteMediaProtocol.smb:RemoteMediaProtocol.webDav));}},
           );
         }
         return Dialog(
@@ -328,7 +328,7 @@ extension _HomeServerActions on _HomePageState {
         if (isWindowsDesktop) {
           return LoginPage(
             sessionController: widget.sessionController,
-            windowsDialog: true,
+windowsDialog:true,preferences:widget.preferences,
             initialServer: server,
             reauthenticate: reauthenticate,
             initialSavedPassword: savedPassword,

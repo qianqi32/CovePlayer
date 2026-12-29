@@ -10,7 +10,8 @@ import 'scraped_library_models.dart';
 class ScrapedLibraryStore {
   ScrapedLibraryStore(this.db);
   final MediaDatabase db;
-  static final revision = ValueNotifier(0);
+  Future<int> workCount()async => (await db.customSelect('SELECT COUNT(*) AS total FROM scraped_works').getSingle()).read<int>('total');
+static final revision = ValueNotifier(0);
   static Future<ScrapedLibraryStore> open() async => ScrapedLibraryStore(
     await MediaDatabase.open(
       await AppDataDirectory.shared.applicationSupportDirectory(),

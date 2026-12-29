@@ -79,3 +79,23 @@ extension _CatalogAccess on MediaServerRepository {
         imageBaseUrl: _resolvedImageBases[server.id] ?? server.url,
       );
 }
+
+extension CollectionCounts on MediaServerRepository {
+  Future<int> desktopCollectionCount(Server server) async {
+    if (server.kind == ServerKind.plex) {
+      return (await collections(server))
+          .where((item) => item.type == 'BoxSet')
+          .length;
+    }
+    final data = await _getUserItems(server, {
+      'Recursive': 'true',
+      'IncludeItemTypes': 'BoxSet',
+      'Limit': '1',
+      'EnableTotalRecordCount': 'true',
+    });
+    if (data['TotalRecordCount'] is! int) {
+      throw const FormatException('服务器未返回合集总数');
+    }
+    return data['TotalRecordCount'] as int;
+  }
+}

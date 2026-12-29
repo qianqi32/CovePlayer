@@ -16,6 +16,15 @@ import 'server_authenticator.dart';
 import 'server_routes_page.dart';
 import 'session_controller.dart';
 
+import 'server_kind_icon.dart';
+import '../../app/cove_fluent.dart';
+import '../../core/storage/app_preferences.dart';
+import '../../core/network/cove_http_client.dart';
+part 'login_cupertino_page.dart';
+part 'login_cupertino_controls.dart';
+part 'login_cupertino_sheet.dart';
+part 'desktop_add_resource_dialog.dart';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
@@ -25,6 +34,8 @@ class LoginPage extends StatefulWidget {
     this.cupertinoSheet = false,
     this.cupertinoPage = false,
     this.initialKind = ServerKind.emby,
+    this.preferences,
+    this.onFileSource,
     this.initialServer,
     this.initialSavedPassword,
     this.savedPasswordLoaded = false,
@@ -37,6 +48,8 @@ class LoginPage extends StatefulWidget {
   final bool cupertinoSheet;
   final bool cupertinoPage;
   final ServerKind initialKind;
+  final AppPreferences? preferences;
+  final ValueChanged<String>? onFileSource;
   final Server? initialServer;
   final String? initialSavedPassword;
   final bool savedPasswordLoaded;
@@ -83,7 +96,21 @@ class _LoginPageState extends State<LoginPage> {
           !widget.embedded &&
           !widget.windowsDialog &&
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino);
-  ServerKind get _kind => widget.initialServer?.kind ?? widget.initialKind;
+  ServerKind? _pickedKind;
+  ServerKind get _kind =>
+      widget.initialServer?.kind ?? _pickedKind ?? widget.initialKind;
+  void _pickKind(ServerKind kind) {
+    if (_busy || _editing || _kind == kind) return;
+    setState(() {
+      _pickedKind = kind;
+      _scheme = kind == ServerKind.fnos ? 'http' : 'https';
+      _portController.text = kind == ServerKind.fnos
+          ? '8005'
+          : _defaultPortFor(_scheme).toString();
+      _passwordController.clear();
+      _passwordVisible = false;
+    });
+  }
 
   @override
   void initState() {
@@ -92,7 +119,9 @@ class _LoginPageState extends State<LoginPage> {
     if (_kind == ServerKind.fnos) _scheme = 'http';
     final server = widget.initialServer;
     if (server == null) {
-      _portController.text = _kind == ServerKind.fnos ? '8005' : _defaultPortFor(_scheme).toString();
+      _portController.text = _kind == ServerKind.fnos
+          ? '8005'
+          : _defaultPortFor(_scheme).toString();
       return;
     }
     _editingServer = server;
@@ -270,7 +299,11 @@ class _LoginPageState extends State<LoginPage> {
         ],
         CoveButton(
           tone: CoveButtonTone.text,
-          onPressed: waiting ? _cancelQuickConnect : _busy ? null : () => _submit(quick: true),
+          onPressed: waiting
+              ? _cancelQuickConnect
+              : _busy
+              ? null
+              : () => _submit(quick: true),
           child: Text(waiting ? '取消快速连接' : 'Jellyfin 快速连接'),
         ),
       ],
@@ -283,7 +316,8 @@ class _LoginPageState extends State<LoginPage> {
       final port = _portController.text.trim();
       final portNumber = int.tryParse(port);
       if (_parseHostInput(_hostController.text) == null ||
-          (port.isNotEmpty && (portNumber == null || portNumber < 1 || portNumber > 65535))) {
+          (port.isNotEmpty &&
+              (portNumber == null || portNumber < 1 || portNumber > 65535))) {
         _showError('请输入有效的服务器地址和端口');
         return;
       }
@@ -368,9 +402,9 @@ class _LoginPageState extends State<LoginPage> {
       }
       if (mounted) Navigator.of(context).pop();
     } on ServerAuthenticationException catch (error) {
-      if (mounted && _quickCancel?.isCompleted != true) _showError(context.l10n.text(error.message));
+if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text(error.message));}
     } on Object {
-      if (mounted && _quickCancel?.isCompleted != true) _showError(context.l10n.text('网络异常，无法连接服务器'));
+if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('网络异常，无法连接服务器'));}
     } finally {
       if (mounted) {
         setState(() {
@@ -443,50 +477,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Widget _cupertinoRouteManagement(BuildContext context) => CupertinoButton(
-    padding: const EdgeInsets.symmetric(
-      horizontal: CoveCupertinoTokens.groupContentInset,
-      vertical: 11,
-    ),
-    color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-      context,
-    ),
-    borderRadius: BorderRadius.circular(CoveCupertinoTokens.groupRadius),
-    onPressed: _busy ? null : _openRoutes,
-    child: Row(
-      children: [
-        const Icon(
-          CupertinoIcons.arrow_2_squarepath,
-          size: CoveCupertinoTokens.controlIconSize,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.l10n.text('线路管理'),
-                style: CoveCupertinoTypography.body(context),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${(_editingServer ?? widget.initialServer!).routeName} · 自动发现备用线路',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CoveCupertinoTypography.metadata(context),
-              ),
-            ],
-          ),
-        ),
-        Icon(
-          CupertinoIcons.chevron_forward,
-          size: 16,
-          color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-        ),
-      ],
-    ),
-  );
-
   Future<void> _testConnection() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _testingConnection = true);
@@ -529,86 +519,12 @@ class _LoginPageState extends State<LoginPage> {
       context,
       message,
       severity: severity,
-      cupertinoTopInset: CoveCupertinoTokens.pageTopInset + CoveCupertinoTokens.controlSize,
+      cupertinoTopInset:
+          CoveCupertinoTokens.pageTopInset + CoveCupertinoTokens.controlSize,
     );
   }
 
-  Widget _cupertinoField({
-    required String label,
-    required TextEditingController controller,
-    String? placeholder,
-    TextInputType? keyboardType,
-    bool obscureText = false,
-    bool enableSuggestions = true,
-    bool autocorrect = true,
-    int? maxLength,
-    Widget? suffix,
-    ValueChanged<String>? onChanged,
-    ValueChanged<String>? onSubmitted,
-    String? Function(String?)? validator,
-  }) => CoveCupertinoFormField(
-    label: label,
-    controller: controller,
-    placeholder: placeholder,
-    keyboardType: keyboardType,
-    obscureText: obscureText,
-    enableSuggestions: enableSuggestions,
-    autocorrect: autocorrect,
-    enabled: !_busy,
-    maxLength: maxLength,
-    suffix: suffix,
-    onChanged: onChanged,
-    onSubmitted: onSubmitted,
-    validator: validator,
-  );
-
-  Widget _cupertinoEditToggle({
-    required String label,
-    required bool value,
-    required ValueChanged<bool>? onChanged,
-  }) => Padding(
-    padding: EdgeInsets.zero,
-    child: ConstrainedBox(
-      constraints: CoveCupertinoLayout.usesAndroidStyle(context)
-          ? const BoxConstraints(minHeight: 48)
-          : const BoxConstraints.tightFor(height: 42),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: CoveCupertinoTypography.body(context)),
-          ),
-          CoveCupertinoSwitch(
-            value: value,
-            onChanged: _busy ? null : onChanged,
-            label: label,
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _cupertinoCircleAction({
-    required String label,
-    required Widget child,
-    required VoidCallback? onPressed,
-  }) => Semantics(
-    button: true,
-    label: label,
-    child: CupertinoButton(
-      foregroundColor: CoveCupertinoColors.primaryText(context),
-      minimumSize: const Size.square(CoveCupertinoTokens.controlSize),
-      padding: EdgeInsets.zero,
-      onPressed: onPressed,
-      child: CoveCupertinoFloatingSurface(
-        shape: BoxShape.circle,
-        child: SizedBox.square(
-          dimension: CoveCupertinoTokens.controlSize,
-          child: Center(child: child),
-        ),
-      ),
-    ),
-  );
-
+  void _updateForm(VoidCallback change) => setState(change);
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData('text/plain');
     final raw = data?.text?.trim() ?? '';
@@ -676,696 +592,18 @@ class _LoginPageState extends State<LoginPage> {
     await _submit();
   }
 
-  Widget _insetTextField(
-    BuildContext context, {
-    required String label,
-    required TextEditingController controller,
-    String? placeholder,
-    TextInputType? keyboardType,
-    bool obscureText = false,
-    bool enableSuggestions = false,
-    bool autocorrect = false,
-    int? maxLength,
-    TextInputAction textInputAction = TextInputAction.next,
-    Widget? suffix,
-    ValueChanged<String>? onChanged,
-    ValueChanged<String>? onSubmitted,
-  }) => CoveCupertinoInsetFieldRow(
-    label: label,
-    child: CupertinoTextField(
-      controller: controller,
-      cursorOpacityAnimates: false,
-      placeholder: placeholder,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
-      enableIMEPersonalizedLearning: false,
-      enableSuggestions: enableSuggestions && autocorrect && !obscureText,
-      autocorrect: autocorrect && !obscureText,
-      enabled: !_busy,
-      maxLength: maxLength,
-      textInputAction: textInputAction,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: null,
-      style: CoveCupertinoTypography.settingsTitle(context),
-      placeholderStyle: CoveCupertinoInsetFieldRow.placeholderStyle(context),
-      suffix: suffix,
-    ),
-  );
-
-  Widget _insetDivider(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 16),
-    child: Container(
-      height: .5,
-      color: CoveCupertinoColors.hairline(context),
-    ),
-  );
-
-  Widget _buildCupertinoPage(BuildContext context) {
-    final text = context.l10n;
-    final currentServer = _editingServer ?? widget.initialServer;
-    final productKey = _kind.name;
-    final productLabel = _kind.label;
-    final accent = CoveCupertinoColors.controlAccent(context);
-
-    return CupertinoPageScaffold(
-      backgroundColor: CoveCupertinoColors.background(context),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: DefaultTextStyle(
-          style: CupertinoTheme.of(context).textTheme.textStyle
-              .copyWith(decoration: TextDecoration.none),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    CoveCupertinoTokens.pageTopInset,
-                    CoveCupertinoTokens.pageHorizontalInset,
-                    8,
-                  ),
-                  child: SizedBox(
-                    height: CoveCupertinoLayout.usesAndroidStyle(context)
-                        ? CoveCupertinoTypography.navigationBarHeight(context)
-                        : CoveCupertinoTokens.controlSize,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Text(
-                          text.text(_editing ? '编辑资源' : '添加资源'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoTypography.navigationTitle(
-                            context,
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: _cupertinoCircleAction(
-                            label: text.text('返回'),
-                            onPressed: _busy
-                                ? null
-                                : () => Navigator.of(context).pop(),
-                            child: const Icon(
-                              CupertinoIcons.back,
-                              size: CoveCupertinoTokens.controlIconSize,
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _cupertinoCircleAction(
-                                label: text.text('从剪贴板识别'),
-                                onPressed: _busy ? null : _pasteFromClipboard,
-                                child: const Icon(
-                                  CupertinoIcons.doc_on_clipboard,
-                                  size: 18,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              CupertinoButton(
-                                minimumSize: const Size(0, 36),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                color: accent,
-                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                                borderRadius: BorderRadius.circular(999),
-                                onPressed: _busy ? null : _submitCupertino,
-                                child: _submitting
-                                    ? const CupertinoActivityIndicator(
-                                        radius: 9,
-                                      )
-                                    : Text(
-                                        text.text('保存'),
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Form(
-                    key: _formKey,
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        CoveCupertinoTokens.pageHorizontalInset,
-                        10,
-                        CoveCupertinoTokens.pageHorizontalInset,
-                        CoveCupertinoTokens.pageBottomInset +
-                            MediaQuery.paddingOf(context).bottom,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Column(
-                              children: [
-                                SizedBox.square(
-                                  dimension: 52,
-                                  child: Image.asset(
-                                    'assets/images/servers/$productKey.png',
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  productLabel,
-                                  style: CoveCupertinoTypography.sectionTitle(
-                                    context,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          CoveCupertinoGroupedSurface(
-                            child: Column(
-                              children: [
-                                _insetTextField(
-                                  context,
-                                  label: text.text('名称'),
-                                  controller: _displayNameController,
-                                  placeholder:
-                                      currentServer?.displayName ??
-                                      '可选，如：家庭媒体库',
-                                  maxLength: 48,
-                                ),
-                                _insetDivider(context),
-                                _insetTextField(
-                                  context,
-                                  label: text.text('主机'),
-                                  controller: _hostController,
-                                  placeholder: 'emby.example.com',
-                                  keyboardType: TextInputType.url,
-                                  onChanged: _handleHostChanged,
-                                  onSubmitted: (_) {
-                                    _normalizeHostInput();
-                                    _usernameFocus.requestFocus();
-                                  },
-                                ),
-                                _insetDivider(context),
-                                _insetTextField(
-                                  context,
-                                  label: text.text('路径'),
-                                  controller: _pathController,
-                                  placeholder: 'emby（可选）',
-                                ),
-                                _insetDivider(context),
-                                _insetTextField(
-                                  context,
-                                  label: text.text('端口'),
-                                  controller: _portController,
-                                  placeholder: _scheme == 'https'
-                                      ? '443'
-                                      : '80',
-                                  keyboardType: TextInputType.number,
-                                ),
-                                _insetDivider(context),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 3,
-                                  ),
-                                  child: _cupertinoEditToggle(
-                                    label: text.text('使用 HTTPS'),
-                                    value: _scheme == 'https',
-                                    onChanged: (value) =>
-                                        _setScheme(value ? 'https' : 'http'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          CoveCupertinoGroupedSurface(
-                            child: Column(
-                              children: [
-                                _insetTextField(
-                                  context,
-                                  label: text.text('用户'),
-                                  controller: _usernameController,
-                                  placeholder: text.text('请输入用户名'),
-                                ),
-                                _insetDivider(context),
-                                _insetTextField(
-                                  context,
-                                  label: text.text('密码'),
-                                  controller: _passwordController,
-                                  obscureText: !_passwordVisible,
-                                  placeholder: _passwordController.text.isEmpty
-                                      ? (_savedPasswordMask ?? text.text('可选'))
-                                      : null,
-                                  textInputAction: TextInputAction.done,
-                                  onChanged: (_) {
-                                    if (!_passwordEdited) {
-                                      setState(() => _passwordEdited = true);
-                                    }
-                                  },
-                                  onSubmitted: (_) =>
-                                      _busy ? null : _submitCupertino(),
-                                  suffix: CupertinoButton(
-                                    minimumSize: const Size.square(32),
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _busy
-                                        ? null
-                                        : _togglePasswordVisibility,
-                                    child: Icon(
-                                      _passwordVisible
-                                          ? CupertinoIcons.eye_slash
-                                          : CupertinoIcons.eye,
-                                      size: 19,
-                                      color: CupertinoColors.secondaryLabel
-                                          .resolveFrom(context),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          CoveCupertinoGroupedSurface(
-                            child: Column(
-                              children: [
-                                if (_kind == ServerKind.emby) ...[
-                                  CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
-                                    ),
-                                    onPressed: _busy ? null : _openRoutes,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            text.text('线路管理'),
-                                            style: CoveCupertinoTypography.body(
-                                              context,
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          _editing
-                                              ? (currentServer?.routeName ??
-                                                    '主线路')
-                                              : _draftManualRoutes.isEmpty
-                                              ? text.text('主线路')
-                                              : '${1 + _draftManualRoutes.length} ${text.text('条线路')}',
-                                          style:
-                                              CoveCupertinoTypography.settingsValue(
-                                                context,
-                                              ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Icon(
-                                          CupertinoIcons.chevron_forward,
-                                          size: 16,
-                                          color: CupertinoColors.tertiaryLabel
-                                              .resolveFrom(context),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  _insetDivider(context),
-                                ],
-                                CupertinoButton(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
-                                  ),
-                                  onPressed: () => setState(
-                                    () => _advancedSettingsExpanded =
-                                        !_advancedSettingsExpanded,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          text.text('高级设置'),
-                                          style: CoveCupertinoTypography.body(
-                                            context,
-                                          ),
-                                        ),
-                                      ),
-                                      Icon(
-                                        _advancedSettingsExpanded
-                                            ? CupertinoIcons.chevron_down
-                                            : CupertinoIcons.chevron_forward,
-                                        size: 16,
-                                        color: CupertinoColors.tertiaryLabel
-                                            .resolveFrom(context),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (_advancedSettingsExpanded) ...[
-                                  _insetDivider(context),
-                                  _insetTextField(
-                                    context,
-                                    label: text.text('备注'),
-                                    controller: _noteController,
-                                    placeholder: text.text('输入备注信息（可选）'),
-                                    maxLength: 24,
-                                    textInputAction: TextInputAction.done,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          if (_showQuickConnect) _quickConnectButton(),
-                          CupertinoButton(
-                            color: CupertinoColors
-                                .secondarySystemGroupedBackground
-                                .resolveFrom(context),
-                            borderRadius: BorderRadius.circular(14),
-                            onPressed: _busy ? null : _testConnection,
-                            child: _testingConnection
-                                ? const CupertinoActivityIndicator(radius: 9)
-                                : Text(
-                                    text.text('测试连接'),
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: accent,
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCupertinoSheet(BuildContext context, String title) {
-    final text = context.l10n;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final availableHeight = MediaQuery.sizeOf(context).height - bottomInset;
-    final labelColor = CupertinoColors.label.resolveFrom(context);
-    final secondaryBackground = CupertinoColors.systemGroupedBackground
-        .resolveFrom(context);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: DefaultTextStyle(
-        style: CupertinoTheme.of(context).textTheme.textStyle
-            .copyWith(decoration: TextDecoration.none),
-        child: Container(
-          constraints: BoxConstraints(maxHeight: availableHeight * .92),
-          decoration: BoxDecoration(
-            color: secondaryBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  width: 38,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: CupertinoColors.systemGrey3.resolveFrom(context),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 16, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: labelColor,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _editing
-                                  ? '修改${_kind.label}连接与资源信息'
-                                  : '连接${_kind.label}媒体服务器',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: CupertinoColors.secondaryLabel
-                                    .resolveFrom(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      CupertinoButton(
-                        minimumSize: const Size.square(42),
-                        padding: EdgeInsets.zero,
-                        color: CupertinoColors.secondarySystemGroupedBackground
-                            .resolveFrom(context),
-                        borderRadius: BorderRadius.circular(21),
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        child: Icon(
-                          CupertinoIcons.xmark,
-                          size: 18,
-                          color: CupertinoColors.secondaryLabel.resolveFrom(
-                            context,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Form(
-                    key: _formKey,
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _cupertinoField(
-                            label: text.text('服务器地址'),
-                            controller: _hostController,
-                            placeholder: 'emby.example.com',
-                            keyboardType: TextInputType.url,
-                            autocorrect: false,
-                            onChanged: _handleHostChanged,
-                            onSubmitted: (_) {
-                              _normalizeHostInput();
-                              _usernameFocus.requestFocus();
-                            },
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return text.text('请输入服务器地址');
-                              }
-                              return _parseHostInput(value) == null
-                                  ? text.text('请输入有效的服务器地址')
-                                  : null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        left: 4,
-                                        bottom: 7,
-                                      ),
-                                      child: Text(
-                                        text.text('协议'),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: CupertinoColors.secondaryLabel
-                                              .resolveFrom(context),
-                                        ),
-                                      ),
-                                    ),
-                                    CoveSegmentedControl<String>(
-                                      value: _scheme,
-                                      items: const [
-                                        CoveSegmentedItem(
-                                          value: 'https',
-                                          label: 'HTTPS',
-                                        ),
-                                        CoveSegmentedItem(
-                                          value: 'http',
-                                          label: 'HTTP',
-                                        ),
-                                      ],
-                                      onChanged: _busy ? null : _setScheme,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _cupertinoField(
-                                  label: text.text('端口'),
-                                  controller: _portController,
-                                  placeholder: _scheme == 'https'
-                                      ? '443'
-                                      : '80',
-                                  keyboardType: TextInputType.number,
-                                  validator: (value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return null;
-                                    }
-                                    final port = int.tryParse(value.trim());
-                                    return port == null ||
-                                            port < 1 ||
-                                            port > 65535
-                                        ? text.text('请输入有效端口')
-                                        : null;
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          _cupertinoField(
-                            label: text.text('路径（可选）'),
-                            controller: _pathController,
-                            placeholder: 'emby',
-                            autocorrect: false,
-                          ),
-                          const SizedBox(height: 14),
-                          _cupertinoField(
-                            label: text.text('显示名称（可选）'),
-                            controller: _displayNameController,
-                            autocorrect: false,
-                            maxLength: 48,
-                          ),
-                          if (_editing) ...[
-                            const SizedBox(height: 14),
-                            _cupertinoField(
-                              label: text.text('备注（可选）'),
-                              controller: _noteController,
-                              maxLength: 24,
-                            ),
-                            if (_kind == ServerKind.emby) ...[
-                              const SizedBox(height: 14),
-                              _cupertinoRouteManagement(context),
-                            ],
-                          ],
-                          const SizedBox(height: 14),
-                          _cupertinoField(
-                            label: text.text('用户名'),
-                            controller: _usernameController,
-                            autocorrect: false,
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                ? text.text('请输入用户名')
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
-                          _cupertinoField(
-                            label: text.text('密码'),
-                            controller: _passwordController,
-                            obscureText: !_passwordVisible,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            placeholder: _passwordController.text.isEmpty
-                                ? _savedPasswordMask
-                                : null,
-                            suffix: CupertinoButton(
-                              minimumSize: const Size.square(36),
-                              padding: EdgeInsets.zero,
-                              onPressed: _busy
-                                  ? null
-                                  : _togglePasswordVisibility,
-                              child: Icon(
-                                _passwordVisible
-                                    ? CupertinoIcons.eye_slash
-                                    : CupertinoIcons.eye,
-                                size: 20,
-                              ),
-                            ),
-                            onChanged: (_) {
-                              if (!_passwordEdited) {
-                                setState(() => _passwordEdited = true);
-                              }
-                            },
-                            onSubmitted: (_) => _busy ? null : _submit(),
-                          ),
-                          if (_showQuickConnect) _quickConnectButton(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: CoveButton(
-                          tone: CoveButtonTone.outlined,
-                          onPressed: _busy
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          child: Text(text.text('取消')),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: CoveButton(
-                          tone: CoveButtonTone.filled,
-                          onPressed: _busy ? null : _submit,
-                          child: _submitting
-                              ? CupertinoActivityIndicator(
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                )
-                              : Text(text.text(_editing ? '保存' : '连接')),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+if (_kind == ServerKind.plex && widget.windowsDialog) {
+      return _desktopDialog(
+        title: '连接 Plex',
+        body: PlexLogin(
+          session: widget.sessionController,
+          existing: widget.initialServer,
+          page: false,
+          dialog: false,
+        ),
+);}
     if (_kind == ServerKind.plex) {
       return PlexLogin(
         session: widget.sessionController,
@@ -1471,75 +709,57 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     if (widget.windowsDialog) {
-      final contentHeight = (MediaQuery.sizeOf(context).height - 190)
-          .clamp(320.0, 430.0)
-          .toDouble();
-      return CoveDialog(
-        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 680),
-        title: Text(title),
-        content: SizedBox(
-          width: 620,
-          height: contentHeight,
-          child: Form(
-            key: _formKey,
-            child: Scrollbar(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(right: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      return _desktopDialog(
+        title: title,
+        body: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _group([displayNameField]),
+              _group([
+                Row(
+                  spacing: 6,
                   children: [
-                    hostField,
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: 150, child: schemeField),
-                        const SizedBox(width: 12),
-                        SizedBox(width: 130, child: portField),
-                        const SizedBox(width: 12),
-                        Expanded(child: pathField),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: displayNameField),
-                        const SizedBox(width: 12),
-                        Expanded(child: usernameField),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    passwordField,
-                    if (_showQuickConnect) _quickConnectButton(),
+                    const Text('协议'),
+                    for (final protocol in ['https', 'http'])
+                      CoveDesktopPill(
+                        selected: protocol == _scheme,
+                        onPressed: _busy ? null : () => _setScheme(protocol),
+                        child: Text(protocol.toUpperCase()),
+                      ),
                   ],
                 ),
-              ),
-            ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    Expanded(child: hostField),
+                    SizedBox(width: 82, child: portField),
+                    SizedBox(width: 108, child: pathField),
+                  ],
+                ),
+              ]),
+              _group([
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    Expanded(child: usernameField),
+                    Expanded(child: passwordField),
+                  ],
+                ),
+                if (_showQuickConnect) _quickConnectButton(),
+              ]),
+              if (widget.preferences case final prefs?)
+                _DesktopServerProxy(preferences: prefs),
+            ],
           ),
         ),
-        actions: [
-          CoveDialogAction(
-            label: text.text('取消'),
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          ),
-          CoveDialogAction(
-            label: text.text(_testingConnection ? '正在测试...' : '测试连接'),
-            onPressed: _busy ? null : _testConnection,
-          ),
-          CoveDialogAction(
-            label: text.text(
-              _submitting
-                  ? (_editing ? '正在保存...' : '正在连接...')
-                  : (_editing ? '保存' : '连接'),
-            ),
-            tone: CoveButtonTone.filled,
-            onPressed: _busy ? null : _submit,
-          ),
-        ],
       );
     }
-
     final form = Form(
       key: _formKey,
       child: ListView(

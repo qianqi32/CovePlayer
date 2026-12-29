@@ -27,6 +27,7 @@ import 'app/cove_fluent.dart';
 import 'app/cove_localizations.dart';
 import 'app/cove_modal.dart';
 import 'app/cove_navigation.dart';
+import 'app/cove_feedback.dart';
 import 'app/theme.dart';
 import 'app/windows_ui_fixture.dart';
 import 'core/storage/session_store.dart';
