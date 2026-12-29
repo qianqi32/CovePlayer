@@ -107,8 +107,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')), findsOneWidget);
     expect(find.text('Desktop content'), findsOneWidget);
-    expect(find.byType(fluent.ComboBox<String>), findsOneWidget);
-    expect(find.byType(fluent.ToggleSwitch), findsOneWidget);
+    expect(find.byType(CoveMenuButton), findsOneWidget);
+    expect(find.byType(CoveDesktopSwitch), findsOneWidget);
     final serverFavorites = find.byKey(
       const ValueKey('windows-server-section-favorites'),
     );
@@ -247,8 +247,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(fluent.Card), findsOneWidget);
-    expect(find.byType(fluent.Button), findsOneWidget);
-    expect(find.byType(fluent.FilledButton), findsOneWidget);
+    expect(find.byType(CoveDesktopPill), findsNWidgets(2));
+    expect(tester.widgetList<CoveDesktopPill>(find.byType(CoveDesktopPill)).where((pill)=>pill.selected),hasLength(1));
 
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();

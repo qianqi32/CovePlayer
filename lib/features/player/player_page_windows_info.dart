@@ -246,7 +246,7 @@ class _WindowsMediaInfoFlyoutBodyState
               ),
             ),
           const SizedBox(height: 10),
-          fluent.Button(
+          CoveDesktopPill(
             onPressed: widget.onToggleStatisticsOverlay,
             child: Text(
               text.text(widget.statisticsVisible() ? '隐藏常驻播放信息' : '固定显示播放信息'),

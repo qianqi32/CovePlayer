@@ -1,5 +1,5 @@
 import 'package:cove_player/app/cove_design_system.dart';
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import 'package:cove_player/app/cove_fluent.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,7 +49,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(fluent.Button), findsOneWidget);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(CoveDesktopPill), findsOneWidget);
+    expect(find.byType(TextButton), findsOneWidget);
   });
 }

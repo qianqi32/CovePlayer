@@ -12,6 +12,7 @@ import '../player/subtitle_playback_policy.dart';
 import 'windows_window_controls.dart';
 
 part 'desktop/cinema.dart';
+part 'desktop/controls.dart';
 
 const coveWindowsFontFamily = SubtitlePlaybackPolicy.fallbackFontFamily;
 
@@ -36,11 +37,11 @@ abstract final class CoveWindowsFluentTokens {
   static const double pageMaxWidth = 1520;
   static const double pageGutter = 24;
   static const double compactPageGutter = 18;
-  static const double sectionRadius = 10;
+  static const double sectionRadius = 20;
   static const double cardRadius = 14;
   static const double heroRadius = 10;
   static const double popoverRadius = 12;
-  static const double controlRadius = 6;
+  static const double controlRadius = 999;
   static const double pillRadius = 999;
   static const BorderRadius sectionBorderRadius = BorderRadius.all(
     Radius.circular(sectionRadius),

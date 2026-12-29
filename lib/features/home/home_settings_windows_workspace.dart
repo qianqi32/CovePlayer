@@ -97,9 +97,6 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
           final fluentTheme = fluent.FluentTheme.of(context);
           final brightness = fluentTheme.brightness;
           final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
-          final cardSurface = CoveWindowsFluentTokens.contentSurface(
-            brightness,
-          );
 
           final selectedId = _resolveWindowsWorkspaceCategoryId(
             _selectedWindowsSettingsGroup,
@@ -225,61 +222,76 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
                           width: 204,
                           margin: const EdgeInsets.fromLTRB(20, 4, 0, 20),
                           padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: cardSurface,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Autocomplete<_SettingsSearchEntry>(
-                                displayStringForOption: (entry) => entry.title,
-                                optionsBuilder: (value) =>
-                                    value.text.trim().isEmpty
-                                    ? const <_SettingsSearchEntry>[]
-                                    : _matchingSettings(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Autocomplete<_SettingsSearchEntry>(
+                                  displayStringForOption: (entry) =>
+                                      entry.title,
+                                  optionsBuilder: (value) =>
+                                      value.text.trim().isEmpty
+                                      ? const <_SettingsSearchEntry>[]
+                                      : _matchingSettings(
+                                          context,
+                                          value.text.trim().toLowerCase(),
+                                        ),
+                                  onSelected: (entry) =>
+                                      _openSearchResult(context, entry),
+                                  fieldViewBuilder:
+                                      (
                                         context,
-                                        value.text.trim().toLowerCase(),
-                                      ),
-                                onSelected: (entry) =>
-                                    _openSearchResult(context, entry),
-                                fieldViewBuilder:
-                                    (context, controller, focus, submit) =>
-                                        TextField(
-                                          key: const ValueKey(
-                                            'windows-settings-search',
-                                          ),
-                                          focusNode: focus,
-                                          controller: controller,
-                                          onSubmitted: (_) => submit(),
-                                          decoration: const InputDecoration(
-                                            isDense: true,
-                                            hintText: '搜索设置',
-                                            filled: false,
-                                            border: InputBorder.none,
-                                            prefixIcon: Icon(
-                                              Icons.search,
-                                              size: 18,
+                                        controller,
+                                        focus,
+                                        submit,
+                                      ) => TextField(
+                                        key: const ValueKey(
+                                          'windows-settings-search',
+                                        ),
+                                        focusNode: focus,
+                                        controller: controller,
+                                        onSubmitted: (_) => submit(),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          hintText: '搜索设置',
+                                          focusedBorder:
+                                              const OutlineInputBorder(
+                                                borderSide: BorderSide.none,
+                                                borderRadius: BorderRadius.all(
+                                                  Radius.circular(999),
+                                                ),
+                                              ),
+                                          filled: true,
+                                          fillColor: desktopSoftFill(context),
+                                          border: OutlineInputBorder(
+                                            borderSide: BorderSide.none,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
                                             ),
                                           ),
+                                          prefixIcon: const Icon(
+                                            Icons.search,
+                                            size: 18,
+                                          ),
                                         ),
-                              ),
-                              for (final cat in _categories)
-                                _WindowsWorkspaceCategoryButton(
-                                  key: ValueKey(
-                                    'windows-settings-category-${cat.id}',
-                                  ),
-                                  category: cat,
-                                  selected: selectedId == cat.id,
-                                  onPressed: () =>
-                                      _scrollToWindowsSettingsGroup(cat.id),
+                                      ),
                                 ),
-                            ],
+                                for (final cat in _categories)
+                                  _WindowsWorkspaceCategoryButton(
+                                    key: ValueKey(
+                                      'windows-settings-category-${cat.id}',
+                                    ),
+                                    category: cat,
+                                    selected: selectedId == cat.id,
+                                    onPressed: () =>
+                                        _scrollToWindowsSettingsGroup(cat.id),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       );
-
                       final body = Expanded(
                         child: Scrollbar(
                           controller: _windowsSettingsScrollController,
@@ -287,11 +299,20 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
                             key: const ValueKey('windows-settings-content'),
                             controller: _windowsSettingsScrollController,
                             padding: const EdgeInsets.fromLTRB(22, 4, 24, 40),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: _buildWindowsWorkspaceBody(
-                                context,
-                                selectedId,
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 760,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: _buildWindowsWorkspaceBody(
+                                    context,
+                                    selectedId,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -415,11 +436,6 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
 
   Widget _buildWindowsFavoritesHome(BuildContext context) {
     final l10n = context.l10n;
-    final themeLabel = switch (preferences.themeMode) {
-      ThemeMode.system => l10n.text('跟随系统'),
-      ThemeMode.light => l10n.text('浅色'),
-      ThemeMode.dark => l10n.text('深色'),
-    };
     final engineLabel = switch (preferences.playerEngine) {
       PlayerEnginePreference.automatic => l10n.text('自动'),
       PlayerEnginePreference.mdk => 'MDK',
@@ -428,30 +444,12 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
     };
 
     final cards = <Widget>[
-      _WindowsFavoriteSettingCard(
-        key: const ValueKey('windows-favorite-theme'),
-        icon: Icons.dark_mode_outlined,
-        title: l10n.text('外观模式'),
-        description: l10n.text('在影院深色、浅色与系统模式间快速切换'),
-        action: _FavoriteCycleButton(
-          label: themeLabel,
-          onPressed: () {
-            final next = switch (preferences.themeMode) {
-              ThemeMode.system => ThemeMode.dark,
-              ThemeMode.dark => ThemeMode.light,
-              ThemeMode.light => ThemeMode.system,
-            };
-            unawaited(preferences.setThemeMode(next));
-          },
-        ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('appearance'),
-      ),
-      _WindowsFavoriteSettingCard(
+      CoveSettingsTile(
         key: const ValueKey('windows-favorite-engine'),
         icon: Icons.memory_rounded,
         title: l10n.text('播放内核'),
         description: l10n.text('选择默认桌面硬解引擎（MDK 或 MPV）'),
-        action: _FavoriteCycleButton(
+        trailing: _FavoriteCycleButton(
           label: engineLabel,
           onPressed: () {
             final next = switch (preferences.playerEngine) {
@@ -462,90 +460,63 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
             unawaited(preferences.setPlayerEngine(next));
           },
         ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('player'),
+        onTap: () => _scrollToWindowsSettingsGroup('player'),
       ),
-      _WindowsFavoriteSettingCard(
+      CoveSettingsTile(
         key: const ValueKey('windows-favorite-autoplay'),
         icon: Icons.skip_next_rounded,
         title: l10n.text('自动连播下一集'),
         description: l10n.text('当前集播放完毕后自动无缝衔接下一集'),
-        action: fluent.ToggleSwitch(
+        trailing: CoveDesktopSwitch(
           checked: preferences.autoPlayNext,
           onChanged: preferences.setAutoPlayNext,
         ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('player'),
+        onTap: () => _scrollToWindowsSettingsGroup('player'),
       ),
-      _WindowsFavoriteSettingCard(
+      CoveSettingsTile(
         key: const ValueKey('windows-favorite-danmaku'),
         icon: Icons.comment_outlined,
         title: l10n.text('默认开启弹幕'),
         description: l10n.text('起播时自动匹配并显示实时弹幕轨道'),
-        action: fluent.ToggleSwitch(
+        trailing: CoveDesktopSwitch(
           checked: preferences.danmakuEnabled,
           onChanged: preferences.setDanmakuEnabled,
         ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('danmaku'),
+        onTap: () => _scrollToWindowsSettingsGroup('danmaku'),
       ),
-      _WindowsFavoriteSettingCard(
+      CoveSettingsTile(
         key: const ValueKey('windows-favorite-spotlight'),
         icon: Icons.view_carousel_outlined,
         title: l10n.text('首页 Spotlight 推荐'),
         description: l10n.text('展示全宽影院轮播海报与右下预览岛'),
-        action: fluent.ToggleSwitch(
+        trailing: CoveDesktopSwitch(
           checked: preferences.showFeaturedCarousel,
           onChanged: preferences.setShowFeaturedCarousel,
         ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('library'),
+        onTap: () => _scrollToWindowsSettingsGroup('library'),
       ),
-      _WindowsFavoriteSettingCard(
+      CoveSettingsTile(
         key: const ValueKey('windows-favorite-shortcuts'),
         icon: Icons.keyboard_alt_outlined,
         title: l10n.text('快捷键速查'),
         description: l10n.text('查看桌面播放控制、倍速与搜索键位映射'),
-        action: fluent.Button(
+        trailing: CoveDesktopPill(
           onPressed: () => _scrollToWindowsSettingsGroup('interaction'),
           child: Text(l10n.text('查看')),
         ),
-        onOpenCategory: () => _scrollToWindowsSettingsGroup('interaction'),
+        onTap: () => _scrollToWindowsSettingsGroup('interaction'),
       ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(
-            l10n.text('常用设置'),
-            style: fluent.FluentTheme.of(context).typography.bodyStrong
-                ?.copyWith(fontSize: 14.5),
-          ),
+        KeyedSubtree(
+          key: const ValueKey('windows-favorite-theme'),
+          child: _desktopAppearance(context, compact: true),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final twoColumns = constraints.maxWidth >= 560;
-            if (!twoColumns) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final card in cards) ...[
-                    card,
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              );
-            }
-            final cardWidth = (constraints.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final card in cards)
-                  SizedBox(width: cardWidth, child: card),
-              ],
-            );
-          },
-        ),
+        const SizedBox(height: 20),
+        CoveSettingsSection(title: l10n.text('常用设置'), children: cards),
         const SizedBox(height: 22),
         CoveSettingsSection(
           title: l10n.text('缓存与快速跳转'),

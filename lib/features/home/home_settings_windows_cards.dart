@@ -1,6 +1,6 @@
 part of 'home_page.dart';
 
-class _WindowsWorkspaceCategoryButton extends StatefulWidget {
+class _WindowsWorkspaceCategoryButton extends StatelessWidget {
   const _WindowsWorkspaceCategoryButton({
     super.key,
     required this.category,
@@ -15,205 +15,46 @@ class _WindowsWorkspaceCategoryButton extends StatefulWidget {
   final bool compactHorizontal;
 
   @override
-  State<_WindowsWorkspaceCategoryButton> createState() =>
-      _WindowsWorkspaceCategoryButtonState();
-}
-
-class _WindowsWorkspaceCategoryButtonState
-    extends State<_WindowsWorkspaceCategoryButton> {
-  var _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final fluentTheme = fluent.FluentTheme.of(context);
-    final brightness = fluentTheme.brightness;
-    final indicator = CoveWindowsFluentTokens.selectedIndicatorColor(
-      brightness,
-    );
-    final bg = widget.selected
-        ? Colors.black
-        : _hovered
-        ? (brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.black.withValues(alpha: 0.04))
-        : Colors.transparent;
-    final fg = widget.selected
-        ? Colors.white
-        : _hovered
-        ? fluentTheme.resources.textFillColorPrimary
-        : fluentTheme.resources.textFillColorSecondary;
-
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : Colors.black;
+    final fg = selected
+        ? (dark ? Colors.black : Colors.white)
+        : Theme.of(context).colorScheme.onSurface;
     return Semantics(
       button: true,
-      selected: widget.selected,
-      label: context.l10n.text(widget.category.title),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onPressed,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            height: widget.compactHorizontal ? 32 : 35,
-            margin: widget.compactHorizontal
-                ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(vertical: 1.5),
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.compactHorizontal ? 12 : 8,
-            ),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(
-                CoveWindowsFluentTokens.controlRadius,
+      selected: selected,
+      label: context.l10n.text(category.title),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Material(
+          color: selected ? ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onPressed,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: compactHorizontal ? 6 : 10,
               ),
-            ),
-            child: Row(
-              mainAxisSize: widget.compactHorizontal
-                  ? MainAxisSize.min
-                  : MainAxisSize.max,
-              children: [
-                if (!widget.compactHorizontal) ...[
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    width: 3,
-                    height: widget.selected ? 16 : 0,
-                    decoration: BoxDecoration(
-                      color: indicator,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  SizedBox(width: widget.selected ? 8 : 9),
-                ],
-                Icon(widget.category.icon, size: 16, color: fg),
-                const SizedBox(width: 9),
-                if (widget.compactHorizontal)
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(category.icon, size: 17, color: fg),
+                  const SizedBox(width: 10),
                   Text(
-                    context.l10n.text(widget.category.title),
-                    style: fluentTheme.typography.body?.copyWith(
-                      fontSize: 13,
-                      fontWeight: widget.selected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                    context.l10n.text(category.title),
+                    style: TextStyle(
                       color: fg,
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: Text(
-                      context.l10n.text(widget.category.title),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: fluentTheme.typography.body?.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: widget.selected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: fg,
-                      ),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WindowsFavoriteSettingCard extends StatefulWidget {
-  const _WindowsFavoriteSettingCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.action,
-    required this.onOpenCategory,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final Widget action;
-  final VoidCallback onOpenCategory;
-
-  @override
-  State<_WindowsFavoriteSettingCard> createState() =>
-      _WindowsFavoriteSettingCardState();
-}
-
-class _WindowsFavoriteSettingCardState
-    extends State<_WindowsFavoriteSettingCard> {
-  var _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final fluentTheme = fluent.FluentTheme.of(context);
-    final brightness = fluentTheme.brightness;
-    final isDark = brightness == Brightness.dark;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: _hovered
-              ? (isDark ? const Color(0xFF313131) : const Color(0xFFFFFFFF))
-              : (isDark ? const Color(0xFF2B2B2B) : const Color(0xFFFDFDFD)),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpenCategory,
-              child: Row(
-                children: [
-                  Icon(
-                    widget.icon,
-                    size: 17,
-                    color: fluentTheme.resources.textFillColorPrimary,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: fluentTheme.typography.bodyStrong?.copyWith(
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: fluentTheme.typography.caption?.copyWith(
-                      fontSize: 12,
-                      color: fluentTheme.resources.textFillColorSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                widget.action,
-              ],
-            ),
-          ],
         ),
       ),
     );
@@ -227,7 +68,7 @@ class _FavoriteCycleButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => fluent.Button(
+  Widget build(BuildContext context) => CoveDesktopPill(
     onPressed: onPressed,
     child: Text(
       label,
@@ -260,10 +101,7 @@ class _WindowsShortcutKeycapSection extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: CoveWindowsFluentTokens.contentSurface(brightness),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: CoveWindowsFluentTokens.subtleBorder(brightness),
-        ),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

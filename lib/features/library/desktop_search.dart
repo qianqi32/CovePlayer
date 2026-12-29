@@ -29,16 +29,10 @@ extension _DesktopSearch on _AggregateSearchPageState {
           ),
         ),
         if (_tmdb != null)
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: true, label: Text('TMDB')),
-              ButtonSegment(value: false, label: Text('服务器')),
-            ],
-            selected: {_public},
-            onSelectionChanged: (values) {
-              _selectPublic(values.single);
-            },
+          CoveDesktopSegments(
+            options: const {true: 'TMDB', false: '服务器'},
+            selected: _public,
+            onChanged: _selectPublic,
           ),
       ],
     ),

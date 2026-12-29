@@ -1104,73 +1104,76 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
               else
                 const SliverToBoxAdapter(child: SizedBox(height: 74)),
               SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: CoveWindowsFluentTokens.pageMaxWidth,
+                child: _DesktopHomeFeed(
+                  canvas: pageBg,
+                  fadeFromHero: widget.showFeaturedCarousel,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left:
+                          widget.preferences.desktopNavigation ==
+                              DesktopNavigation.islands
+                          ? 56
+                          : 0,
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left:
-                            widget.preferences.desktopNavigation ==
-                                DesktopNavigation.islands
-                            ? 56
-                            : 0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          MediaRailSection(
-                            title: context.l10n.text('继续观看'),
-                            server: widget.server,
-                            controller: _resume,
-                            onOpen: widget.onOpen,
-                            onQuickPlay: widget.onQuickPlay,
-                            onLongPress: _hideFromResume,
-                            onViewAll: () =>
-                                widget.onOpenWatching(WatchingSection.history),
-                            showProgress: true,
-                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
-                            landscape: true,
-                            horizontalPadding: gutter,
-                          ),
-                          MediaRailSection(
-                            title: context.l10n.text('下一集'),
-                            server: widget.server,
-                            controller: _nextUp,
-                            onOpen: widget.onOpen,
-                            onQuickPlay: widget.onQuickPlay,
-                            onViewAll: () =>
-                                widget.onOpenWatching(WatchingSection.nextUp),
-                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
-                            landscape: true,
-                            horizontalPadding: gutter,
-                          ),
-                          _DesktopRecommendations(server:widget.server,recommended:_recommended,episodes:_nextUp,onOpen:widget.onOpen,gutter:gutter),
-                          LibrarySections(
-                            server: widget.server,
-                            publishWindowsLibraries: true,
-                            horizontalPadding: gutter,
-                          ),
-                          MediaRailSection(
-                            title: context.l10n.text('播放列表与合集'),
-                            server: widget.server,
-                            controller: _collections,
-                            onOpen: widget.onOpen,
-                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
-                            horizontalPadding: gutter,
-                          ),
-                          MediaRailSection(
-                            title: context.l10n.text('最近添加'),
-                            server: widget.server,
-                            controller: _latest,
-                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
-                            onOpen: widget.onOpen,
-                            horizontalPadding: gutter,
-                          ),
-                          const SizedBox(height: 36),
-                        ],
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MediaRailSection(
+                          title: context.l10n.text('继续观看'),
+                          server: widget.server,
+                          controller: _resume,
+                          onOpen: widget.onOpen,
+                          onQuickPlay: widget.onQuickPlay,
+                          onLongPress: _hideFromResume,
+                          onViewAll: () =>
+                              widget.onOpenWatching(WatchingSection.history),
+                          showProgress: true,
+                          hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                          landscape: true,
+                          horizontalPadding: gutter,
+                        ),
+                        MediaRailSection(
+                          title: context.l10n.text('下一集'),
+                          server: widget.server,
+                          controller: _nextUp,
+                          onOpen: widget.onOpen,
+                          onQuickPlay: widget.onQuickPlay,
+                          onViewAll: () =>
+                              widget.onOpenWatching(WatchingSection.nextUp),
+                          hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                          landscape: true,
+                          horizontalPadding: gutter,
+                        ),
+                        _DesktopRecommendations(
+                          server: widget.server,
+                          recommended: _recommended,
+                          episodes: _nextUp,
+                          onOpen: widget.onOpen,
+                          gutter: gutter,
+                        ),
+                        LibrarySections(
+                          server: widget.server,
+                          publishWindowsLibraries: true,
+                          horizontalPadding: gutter,
+                        ),
+                        MediaRailSection(
+                          title: context.l10n.text('播放列表与合集'),
+                          server: widget.server,
+                          controller: _collections,
+                          onOpen: widget.onOpen,
+                          hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                          horizontalPadding: gutter,
+                        ),
+                        MediaRailSection(
+                          title: context.l10n.text('最近添加'),
+                          server: widget.server,
+                          controller: _latest,
+                          hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                          onOpen: widget.onOpen,
+                          horizontalPadding: gutter,
+                        ),
+                        const SizedBox(height: 36),
+                      ],
                     ),
                   ),
                 ),

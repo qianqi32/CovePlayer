@@ -120,7 +120,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                         ],
                       ),
                       actions: [
-                        fluent.Button(
+                        CoveDesktopPill(
                           onPressed: () => Navigator.of(dialogContext).pop(),
                           child: Text(context.l10n.text('取消')),
                         ),

@@ -133,6 +133,10 @@ foreach ($viewport in $viewports) {
         $modes = if ($page -eq 'home' -and -not $narrow) { 'islands','frameless','sidebar' } else { 'islands' }
         foreach ($mode in $modes) {
           Invoke-MatrixCase -Name "$mode/$page/$theme" -Helper $shellCapture -CaseOutput $out -ExecutablePath $ShellExecutablePath -CaseWidth $viewport.Width -CaseHeight $viewport.Height -ExtraArguments @('-Navigation',$mode,'-Page',$page,'-Theme',$theme)
+          if (-not $narrow -and $mode -eq 'islands' -and $page -in 'home','detail') {
+            $ticks = if ($page -eq 'detail') { 13 } else { 9 }
+            Invoke-MatrixCase -Name "$mode/$page/$theme/scroll" -Helper $shellCapture -CaseOutput $out -ExecutablePath $ShellExecutablePath -CaseWidth $viewport.Width -CaseHeight $viewport.Height -ExtraArguments @('-Navigation',$mode,'-Page',$page,'-Theme',$theme,'-ScrollTicks',$ticks)
+          }
         }
       }
       $clip = if ($theme -eq 'light') { $MediaPath } else { $DarkMediaPath }

@@ -314,34 +314,44 @@ class _WindowsSeasonEpisodeBrowserState
                 ),
               ),
             if (!widget.isSingleSeason && widget.seasons.isNotEmpty)
-              fluent.ComboBox<String>(
+              CoveMenuButton(
                 key: const ValueKey('windows-season-dropdown'),
-                value: _selectedSeasonId,
-                items: [
+                actions: [
                   for (final season in widget.seasons)
-                    fluent.ComboBoxItem<String>(
-                      value: season.id,
-                      child: Text(_seasonLabel(context, season)),
+                    CoveMenuAction(
+                      label: _seasonLabel(context, season),
+                      selected: season.id == _selectedSeasonId,
+                      onPressed: () {
+                        if (season.id == _selectedSeasonId) return;
+                        if (_seasonCache.containsKey(season.id)) {
+                          setState(() {
+                            _selectedSeasonId = season.id;
+                            _seasonError = null;
+                          });
+                        } else {
+                          unawaited(_loadSeason(season));
+                        }
+                      },
                     ),
                 ],
-                onChanged: (seasonId) {
-                  if (seasonId == null || seasonId == _selectedSeasonId) return;
-                  final target = widget.seasons
-                      .where((s) => s.id == seasonId)
-                      .firstOrNull;
-                  if (target == null) return;
-                  if (_seasonCache.containsKey(seasonId)) {
-                    setState(() {
-                      _selectedSeasonId = seasonId;
-                      _seasonError = null;
-                    });
-                  } else {
-                    unawaited(_loadSeason(target));
-                  }
-                },
+                builder: (_, open, _) => CoveDesktopPill(
+                  onPressed: open,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _seasonLabel(
+                          context,
+                          _activeSeason ?? widget.seasons.first,
+                        ),
+                      ),
+                      const Icon(Icons.expand_more, size: 16),
+                    ],
+                  ),
+                ),
               ),
             if (episodes.length > 1)
-              fluent.Button(
+              CoveDesktopPill(
                 key: const ValueKey('windows-season-quick-jump'),
                 onPressed: () => unawaited(_jumpToEpisode(displayEpisodes)),
                 child: Row(
@@ -354,7 +364,7 @@ class _WindowsSeasonEpisodeBrowserState
                 ),
               ),
             if (widget.onBatchSetPlayed != null && episodes.isNotEmpty)
-              fluent.Button(
+              CoveDesktopPill(
                 key: const ValueKey('windows-season-batch-played'),
                 onPressed: _batchUpdating
                     ? null
@@ -385,7 +395,7 @@ class _WindowsSeasonEpisodeBrowserState
             if (displayEpisodes.isNotEmpty)
               fluent.Tooltip(
                 message: text.text(_immersiveCards ? '切换为紧凑列表' : '切换为剧照卡片'),
-                child: fluent.Button(
+                child: CoveDesktopPill(
                   key: const ValueKey('windows-season-density-toggle'),
                   onPressed: () =>
                       setState(() => _immersiveCards = !_immersiveCards),
@@ -410,7 +420,7 @@ class _WindowsSeasonEpisodeBrowserState
             children: [
               Text(text.text(_seasonError!)),
               const SizedBox(width: 10),
-              fluent.Button(
+              CoveDesktopPill(
                 onPressed: _activeSeason == null
                     ? null
                     : () => unawaited(_loadSeason(_activeSeason!)),
@@ -631,7 +641,7 @@ class _WindowsImmersiveEpisodeCardState
                             ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.68),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: Colors.white.withValues(alpha: 0.14),
                               ),
@@ -676,7 +686,7 @@ class _WindowsImmersiveEpisodeCardState
                             ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.64),
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               durationText,

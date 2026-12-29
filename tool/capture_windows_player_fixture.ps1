@@ -79,6 +79,8 @@ public static class CovePlayerFixtureWindow {
   public const int AppCommandMediaStop = 13;
   public const int AppCommandMediaPlayPause = 14;
 
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
@@ -345,27 +347,58 @@ try {
     throw "Expected $ExpectedMonitorCount active monitor(s) but observed $activeMonitorCount"
   }
   if ($CinemaHud) {
+    function Restore-HudViewport {
+      if ([CovePlayerFixtureWindow]::IsIconic($handle)) {
+        [CovePlayerFixtureWindow]::ShowWindow($handle, [CovePlayerFixtureWindow]::SwRestore) | Out-Null
+        Start-Sleep -Milliseconds 300
+      }
+      $rect = New-Object CovePlayerFixtureWindow+RECT
+      if (-not [CovePlayerFixtureWindow]::GetClientRect($handle, [ref]$rect)) { throw 'HUD client rectangle unavailable' }
+      if ($rect.Right -ne $Width -or $rect.Bottom -ne $Height) {
+        [CovePlayerFixtureWindow]::MoveWindow($handle, $OriginX, $OriginY, $Width, $Height, $true) | Out-Null
+        Start-Sleep -Milliseconds 400
+      }
+    }
+    Restore-HudViewport
     $scale = $windowDpi / 96.0
     $centerY = $OriginY + [int]($Height / 2)
     [CovePlayerFixtureWindow]::SetCursorPos($OriginX + 350, $centerY) | Out-Null
     Start-Sleep -Milliseconds 650
     function Save-Hud([string]$Name) {
+      Restore-HudViewport
       $imagePath = Join-Path $OutputDirectory "hud_$Name.png"
       [CovePlayerFixtureWindow]::Capture($handle, $imagePath)
       if (-not [CovePlayerFixtureWindow]::HasVisiblePixels($imagePath)) { throw "HUD capture was blank: $Name" }
+      $frame = [System.Drawing.Image]::FromFile((Resolve-Path -LiteralPath $imagePath).Path)
+      try {
+        if ($frame.Width -ne $Width -or $frame.Height -ne $Height) { throw "HUD viewport mismatch: $Name" }
+      } finally { $frame.Dispose() }
       Write-Output $imagePath
+    }
+    function Open-HudPanel([string]$Name, [int]$X, [int]$Y) {
+      $before = Join-Path $OutputDirectory 'hud_controls.png'
+      for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        Restore-HudViewport
+        [CovePlayerFixtureWindow]::SetForegroundWindow($handle) | Out-Null
+        [CovePlayerFixtureWindow]::Pointer($handle, $X, $Y, $false)
+        Start-Sleep -Milliseconds 180
+        [CovePlayerFixtureWindow]::Pointer($handle, $X, $Y, $true)
+        Start-Sleep -Milliseconds 720
+        $after = Save-Hud $Name
+        if ([CovePlayerFixtureWindow]::ChangedPixels($before, $after) -gt 500) {
+          Write-Output $after
+          return
+        }
+      }
+      throw "HUD panel did not open: $Name"
     }
     [CovePlayerFixtureWindow]::Pointer($handle, 388, 290, $false)
     Start-Sleep -Milliseconds 800
     Save-Hud 'controls'
-    [CovePlayerFixtureWindow]::Pointer($handle, [int](38*$scale), [int]($Height/2 - 58*$scale), $true)
-    Start-Sleep -Milliseconds 700
-    Save-Hud 'information'
+    Open-HudPanel 'information' ([int](38*$scale)) ([int]($Height/2 - 58*$scale))
     [CovePlayerFixtureWindow]::Pointer($handle, $Width - 182, [int]($Height/2), $true)
     Start-Sleep -Milliseconds 400
-    [CovePlayerFixtureWindow]::Pointer($handle, $Width - [int](82*$scale), $Height - [int](48*$scale), $true)
-    Start-Sleep -Milliseconds 750
-    Save-Hud 'drawer'
+    Open-HudPanel 'drawer' ($Width - [int](82*$scale)) ($Height - [int](48*$scale))
     return
   }
   $renderProbePath = Join-Path $OutputDirectory "player_render_probe.png"

@@ -751,11 +751,7 @@ if(isWindowsDesktop){return Tooltip(message:tooltip,child:IconButton(onPressed:o
         message: tooltip,
         child: SizedBox(
           height: 40,
-          child: fluent.ToggleButton(
-            checked: selected,
-            semanticLabel: tooltip,
-            onChanged: onPressed == null ? null : (_) => onPressed!(),
-            child: Row(
+          child:CoveDesktopPill(selected:selected,label:tooltip,onPressed:onPressed,child:Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconTheme.merge(

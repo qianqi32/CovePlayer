@@ -263,7 +263,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('windows-favorite-engine')),
-          matching: find.byType(fluent.Button),
+          matching: find.byType(TextButton),
         ),
       );
       await tester.pump();
@@ -379,6 +379,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('精选影视'), findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-library-type-movies')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('windows-library-filter-pill')));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('windows-library-type-movies')),
         findsOneWidget,

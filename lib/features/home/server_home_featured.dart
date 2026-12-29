@@ -581,39 +581,6 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
               ),
             ),
             if (widget.items.length > 1)
-              Positioned.fill(
-                child: AnimatedOpacity(
-                  opacity: _isHovered ? 1 : 0,
-                  duration: const Duration(milliseconds: 160),
-                  child: IgnorePointer(
-                    ignoring: !_isHovered,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _SpotlightNavArrowButton(
-                            tooltip: context.l10n.text('上一项推荐'),
-                            icon: Icons.chevron_left_rounded,
-                            onPressed: () => _goToPage(
-                              (_currentPage - 1 + widget.items.length) %
-                                  widget.items.length,
-                            ),
-                          ),
-                          _SpotlightNavArrowButton(
-                            tooltip: context.l10n.text('下一项推荐'),
-                            icon: Icons.chevron_right_rounded,
-                            onPressed: () => _goToPage(
-                              (_currentPage + 1) % widget.items.length,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (widget.items.length > 1)
               Positioned(
                 left: 92,
                 right: 310,
@@ -644,9 +611,12 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
                                   height: index == currentPage ? 8 : 6,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: index == currentPage
-                                        ? Colors.white
-                                        : Colors.white.withValues(alpha: 0.42),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(
+                                          alpha: index == currentPage ? 1 : .4,
+                                        ),
                                   ),
                                 ),
                               ),
@@ -662,35 +632,6 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
       ),
     );
   }
-}
-
-class _SpotlightNavArrowButton extends StatelessWidget {
-  const _SpotlightNavArrowButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => CoveWindowsGlassSurface(
-    borderRadius: BorderRadius.circular(999),
-    color: const Color(0x8A0D1018),
-    borderColor: Colors.white.withValues(alpha: 0.18),
-    blur: 14,
-    child: SizedBox.square(
-      dimension: 34,
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon, color: Colors.white, size: 20),
-      ),
-    ),
-  );
 }
 
 class _WindowsSpotlightSlide extends StatefulWidget {
@@ -815,6 +756,9 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
 
   @override
   Widget build(BuildContext context) {
+    final canvas = CoveWindowsFluentTokens.pageBackground(
+      Theme.of(context).brightness,
+    );
     final overview = widget.item.overview?.trim();
     final image = widget.item.backdropImageTag == null
         ? MediaImageRequest.primary(
@@ -898,32 +842,44 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                 ),
               ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.12, 1.0],
-                  colors: [Color(0x00000000), Color(0xED000000)],
+                  stops: const [0, .46, .68, .83, 1],
+                  colors: Theme.of(context).brightness == Brightness.light
+                      ? [
+                          Colors.transparent,
+                          Colors.transparent,
+                          canvas.withValues(alpha: .14),
+                          canvas.withValues(alpha: .48),
+                          canvas,
+                        ]
+                      : [
+                          Colors.transparent,
+                          Colors.black26,
+                          Colors.black54,
+                          canvas.withValues(alpha: .85),
+                          canvas,
+                        ],
                 ),
               ),
             ),
-            if (widget.item.rating != null)
-              PositionedDirectional(
-                top: 78,
-                end: 18,
-                child: _SpotlightMetaBadge(
-                  key: ValueKey('windows-spotlight-rating-${widget.item.id}'),
-                  icon: Icons.star_rounded,
-                  iconColor: const Color(0xFFFFC145),
-                  label: widget.item.rating!.toStringAsFixed(1),
-                  strong: true,
+            if (Theme.of(context).brightness == Brightness.light)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(-.58, .37),
+                    radius: .31,
+                    colors: [Colors.black54, Colors.transparent],
+                  ),
                 ),
               ),
             PositionedDirectional(
               start: 92,
               end: 290,
-              bottom: 46,
+              bottom: 92,
               child: Align(
                 alignment: AlignmentDirectional.bottomStart,
                 child: ConstrainedBox(
@@ -932,31 +888,23 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (widget.item.year != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.18),
-                            ),
-                          ),
-                          child: Text(
-                            '${widget.item.year}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
+                      Text(
+                        [
+                          ?widget.item.year?.toString(),
+                          widget.item.isSeries ? '剧集' : '电影',
+                          if (widget.item.rating case final rating?)
+                            '★ ${rating.toStringAsFixed(1)}',
+                        ].join(' · '),
+                        key: ValueKey(
+                          'windows-spotlight-rating-${widget.item.id}',
                         ),
-                        const SizedBox(height: 10),
-                      ],
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          shadows: [Shadow(color: Colors.black, blurRadius: 8)],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       if (logoRequest != null)
                         ConstrainedBox(
                           constraints: const BoxConstraints(
@@ -982,7 +930,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 28,
+                                  fontSize: 42,
                                   fontWeight: FontWeight.w700,
                                   height: 1.15,
                                   shadows: [
@@ -1003,7 +951,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 28,
+                            fontSize: 42,
                             fontWeight: FontWeight.w700,
                             height: 1.15,
                             shadows: [
@@ -1038,49 +986,6 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
       ),
     );
   }
-}
-
-class _SpotlightMetaBadge extends StatelessWidget {
-  const _SpotlightMetaBadge({
-    super.key,
-    required this.label,
-    this.icon,
-    this.iconColor,
-    this.strong = false,
-  });
-
-  final String label;
-  final IconData? icon;
-  final Color? iconColor;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.44),
-      borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 13, color: iconColor ?? Colors.white),
-          const SizedBox(width: 4),
-        ],
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.92),
-            fontSize: 11.5,
-            fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 @visibleForTesting

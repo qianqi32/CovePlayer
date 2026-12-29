@@ -75,13 +75,10 @@ class _WindowsResourcesState extends State<_WindowsResources> {
           children: [
             Text('资源', style: Theme.of(context).textTheme.titleLarge),
             for (final value in [null, ...qualities])
-              ChoiceChip(
-                label: Text(value ?? '全部'),
-                showCheckmark: false,
-                side: BorderSide.none,
-                shape: const StadiumBorder(),
+              CoveDesktopPill(
                 selected: filter == value,
-                onSelected: (_) => setState(() => _resolution = value),
+                onPressed: () => setState(() => _resolution = value),
+                child: Text(value ?? '全部'),
               ),
             if (widget.searching)
               const SizedBox.square(
@@ -117,6 +114,19 @@ class _WindowsResourcesState extends State<_WindowsResources> {
               runSpacing: 8,
               children: [
                 Text('当前版本 · ${source.label}'),
+                if (widget.detail.genres.isNotEmpty)
+                  Text(widget.detail.genres.join(' / ')),
+                if (widget.detail.officialRating case final rating?
+                    when rating.isNotEmpty)
+                  Text(rating),
+                Wrap(
+                  key: const ValueKey('windows-detail-tech-badges'),
+                  spacing: 8,
+                  children: [
+                    for (final badge in _sourceTechnicalBadges(source))
+                      Text(badge),
+                  ],
+                ),
                 Text(
                   '音轨 · ${_track(source.selectableAudioTracks, widget.audio)}',
                 ),

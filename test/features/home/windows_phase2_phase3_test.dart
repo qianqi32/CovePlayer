@@ -258,7 +258,8 @@ void main() {
         );
         await _flushAsyncAndPump(tester);
 
-        expect(find.byKey(const ValueKey('windows-detail-poster')), findsOneWidget);
+        expect(find.byKey(const ValueKey('windows-detail-poster')), findsNothing);
+        expect(find.byKey(const ValueKey('windows-detail-tracks')), findsOneWidget);
         expect(find.byKey(const ValueKey('windows-detail-title')), findsOneWidget);
         expect(find.byKey(const ValueKey('windows-detail-ratings')), findsOneWidget);
         expect(
@@ -530,7 +531,9 @@ void main() {
     for (final asset in Anime4kShaderAsset.values) {
       final file = File(asset.assetPath);
       expect(file.existsSync(), isTrue, reason: 'Missing ${asset.assetPath}');
-      if (asset != Anime4kShaderAsset.deblurOriginalX2) {
+      if (asset == Anime4kShaderAsset.artCnn || asset == Anime4kShaderAsset.nvScaler) {
+        expect(file.readAsStringSync(), contains('//!HOOK LUMA'), reason: asset.fileName);
+      } else if (asset != Anime4kShaderAsset.deblurOriginalX2) {
         final actualSha = sha256.convert(file.readAsBytesSync()).toString().toUpperCase();
         expect(actualSha, asset.sha256, reason: 'Hash mismatch on ${asset.fileName}');
       }

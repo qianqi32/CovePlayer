@@ -216,6 +216,9 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
+        final filter = find.byKey(const ValueKey('windows-library-filter-pill'));
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
         final unwatched = find.byKey(
           const ValueKey('windows-library-quick-unplayed'),
         );
@@ -232,6 +235,8 @@ void main() {
           client.requests.any((req) => req.contains('Filters=IsUnplayed')),
           isTrue,
         );
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('windows-library-quick-reset')),
           findsOneWidget,

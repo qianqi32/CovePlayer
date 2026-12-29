@@ -34,49 +34,99 @@ class _DesktopRecommendations extends StatelessWidget {
             if (ranked.isNotEmpty) ...[
               _heading(context, '推荐口碑榜'),
               SizedBox(
-                height: 192,
+                height: 168,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: ranked.length.clamp(0, 10),
                   separatorBuilder: (_, _) => const SizedBox(width: 20),
                   itemBuilder: (_, index) {
                     final item = ranked[index];
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          (index + 1).toString().padLeft(2, '0'),
-                          style: TextStyle(
-                            fontSize: 68,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                            color: Theme.of(context).colorScheme.onSurface
-                                .withValues(alpha: .24),
-                          ),
-                        ),
-                        Stack(
+                    final image = MediaImageRequest.bestAvailable(
+                      server,
+                      item,
+                      landscape: false,
+                      role: MediaImageRole.poster,
+                      quality: AppDisplayLayoutScope.imageQualityOf(context),
+                    );
+                    return InkWell(
+                      onTap: () => onOpen(item),
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        width: 292,
+                        child: Row(
+                          spacing: 16,
                           children: [
-                            MediaPosterCard(
-                              server: server,
-                              item: item,
-                              width: 126,
-                              gallery: true,
-                              showProgress: false,
-                              onTap: () => onOpen(item),
-                            ),
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: CoveDesktopGlassPill(
-                                onMedia: true,
-                                child: Text(
-                                  ' ★ ${item.rating!.toStringAsFixed(1)} ',
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: SizedBox(
+                                width: 112,
+                                height: 168,
+                                child: CovePosterImage(
+                                  imageUrl: image.uri.toString(),
+                                  httpHeaders: image.headers,
+                                  cacheKey: image.cacheKey,
+                                  cacheManager: CoveImageCacheManager.instance,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, _, _) =>
+                                      const Icon(Icons.movie_outlined),
                                 ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                spacing: 6,
+                                children: [
+                                  Text(
+                                    (index + 1).toString().padLeft(2, '0'),
+                                    style: TextStyle(
+                                      fontSize: 50,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      height: 1,
+                                      fontWeight: FontWeight.w900,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: .24),
+                                    ),
+                                  ),
+                                  Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    '★ ${item.rating!.toStringAsFixed(1)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    [
+                                      ?item.year?.toString(),
+                                      item.genres.firstOrNull ??
+                                          (item.isSeries ? '剧集' : '电影'),
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     );
                   },
                 ),
@@ -175,4 +225,46 @@ class _DesktopRecommendations extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DesktopHomeFeed extends StatelessWidget {
+  const _DesktopHomeFeed({
+    required this.canvas,
+    required this.fadeFromHero,
+    required this.child,
+  });
+  final Color canvas;
+  final bool fadeFromHero;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      if (fadeFromHero)
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 120,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [canvas, canvas.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: CoveWindowsFluentTokens.pageMaxWidth,
+          ),
+          child: child,
+        ),
+      ),
+    ],
+  );
 }

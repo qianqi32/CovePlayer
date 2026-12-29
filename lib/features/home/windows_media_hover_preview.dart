@@ -420,7 +420,7 @@ class _WindowsMediaHoverPreviewCard extends StatelessWidget {
                         children: [
                           if (canPlay) ...[
                             Expanded(
-                              child: fluent.FilledButton(
+                              child: CoveDesktopPill(selected:true,
                                 onPressed: onQuickPlay,
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -444,7 +444,7 @@ class _WindowsMediaHoverPreviewCard extends StatelessWidget {
                             const SizedBox(width: 8),
                           ],
                           Expanded(
-                            child: fluent.Button(
+                            child: CoveDesktopPill(
                               onPressed: onOpenDetail,
                               child: Text(
                                 l10n?.text('查看详情') ?? '详情',

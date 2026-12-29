@@ -52,28 +52,23 @@ class _AudioVideoDrawerTab extends StatelessWidget {
       children: [
         if (supportsEngineSwitch) ...[
           _DrawerSectionHeader(l10n.text('播放内核')),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _DrawerChoicePill(
-                label: 'MDK',
-                selected: currentEngine == PlayerEnginePreference.mdk,
-                onTap: () => onSelectEngine(PlayerEnginePreference.mdk),
-              ),
-              _DrawerChoicePill(
-                label: 'MPV',
-                selected: currentEngine == PlayerEnginePreference.mpv,
-                onTap: () => onSelectEngine(PlayerEnginePreference.mpv),
-              ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CoveDesktopSegments(
+              options: const {
+                PlayerEnginePreference.mdk: 'MDK',
+                PlayerEnginePreference.mpv: 'MPV',
+              },
+              selected: currentEngine,
+              onChanged: onSelectEngine,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
         ],
         if (decoderChoices != null) ...[
           _DrawerSectionHeader(l10n.text('解码模式')),
           decoderChoices!,
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
         ],
         _DrawerSectionHeader(l10n.text('播放速度')),
         Wrap(
@@ -89,7 +84,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         _DrawerSectionHeader(l10n.text('画面比例')),
         Wrap(
           spacing: 6,
@@ -112,7 +107,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
           ),
         ],
         if (supportsAnime4k) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _DrawerSectionHeader(l10n.text('Anime4K 会话预设')),
           Wrap(
             spacing: 6,
@@ -151,7 +146,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
           ),
         ],
         if (audioTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _DrawerSectionHeader(l10n.text('音轨')),
           for (final track in audioTracks)
             _DrawerTrackRow(
@@ -243,7 +238,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
             onTap: onToggleDanmaku,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         _DrawerSectionHeader(l10n.text('主字幕')),
         _DrawerTrackRow(
           label: l10n.text('关闭'),
@@ -258,7 +253,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
             onTap: () => onSelectSubtitle(track),
           ),
         if (supportsSecondarySubtitle && subtitleTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _DrawerSectionHeader(l10n.text('副字幕')),
           _DrawerTrackRow(
             label: l10n.text('关闭'),
@@ -336,7 +331,7 @@ class _DanmakuDrawerTab extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         _DrawerSectionHeader(l10n.text('弹幕操作')),
         Wrap(
           spacing: 8,
@@ -380,7 +375,7 @@ class _DanmakuDrawerTab extends StatelessWidget {
           ],
         ),
         if (danmakuTracks.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _DrawerSectionHeader(l10n.text('已载入轨道')),
           for (final track in danmakuTracks)
             Row(
@@ -447,9 +442,9 @@ class _QueueDrawerTab extends StatelessWidget {
           color: active
               ? Colors.white.withValues(alpha: 0.14)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             onTap: () => onSelectQueueIndex(index),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),

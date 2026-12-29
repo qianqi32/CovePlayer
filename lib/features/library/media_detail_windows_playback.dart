@@ -269,99 +269,115 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _WindowsPlaybackSelector(
-                  selectorKey: const ValueKey('playback-audio-choice'),
-                  icon: Icons.headphones_rounded,
-                  label: audio?.label ?? text.text('服务端默认'),
-                  detail: audio?.description ?? text.text('音轨'),
-                  enabled: audioTracks.isNotEmpty,
-                  menuMaximumHeight: menuMaximumHeight,
-                  actions: [
-                    CoveMenuAction(
-                      label: text.text('服务端默认'),
-                      selected: selectedAudioStreamIndex == null,
-                      onPressed: () => onSelectAudioTrack(null),
-                    ),
-                    for (final option in audioTracks)
-                      CoveMenuAction(
-                        key: ValueKey('playback-audio-choice-${option.index}'),
-                        label: option.label,
-                        selected: option.index == selectedAudioStreamIndex,
-                        onPressed: () => onSelectAudioTrack(option),
-                      ),
-                  ],
+            CoveMenuButton(
+              key: const ValueKey('windows-detail-tracks'),
+              minimumWidth: 260,
+              maximumHeight: menuMaximumHeight,
+              actions: [
+                CoveMenuAction(
+                  label: '音轨 · 服务端默认',
+                  selected: selectedAudioStreamIndex == null,
+                  onPressed: () => onSelectAudioTrack(null),
                 ),
-                _WindowsPlaybackSelector(
-                  selectorKey: const ValueKey('playback-subtitle-choice'),
-                  icon: Icons.closed_caption_outlined,
-                  label: subtitleSelectionDisabled
-                      ? text.text('关闭')
-                      : subtitle?.label ??
-                            (subtitleTracks.isEmpty
-                                ? text.text('无字幕')
-                                : text.text('服务端默认')),
-                  detail: subtitle?.description ?? text.text('字幕'),
-                  enabled: subtitleTracks.isNotEmpty,
-                  menuMaximumHeight: menuMaximumHeight,
-                  actions: [
-                    CoveMenuAction(
-                      label: text.text('服务端默认'),
-                      selected:
-                          !subtitleSelectionDisabled &&
-                          selectedSubtitleStreamIndex == null,
-                      onPressed: onUseServerDefaultSubtitle,
-                    ),
-                    CoveMenuAction(
-                      label: text.text('关闭'),
-                      selected: subtitleSelectionDisabled,
-                      onPressed: onDisableSubtitle,
-                    ),
-                    for (final option in subtitleTracks)
-                      CoveMenuAction(
-                        key: ValueKey(
-                          'playback-subtitle-choice-${option.index}',
-                        ),
-                        label: option.label,
-                        selected: option.index == selectedSubtitleStreamIndex,
-                        onPressed: () => onSelectSubtitleTrack(option),
-                      ),
-                  ],
-                ),
-                if (hasSecondarySubtitle)
-                  _WindowsPlaybackSelector(
-                    selectorKey: const ValueKey(
-                      'playback-secondary-subtitle-choice',
-                    ),
-                    icon: Icons.subtitles_outlined,
-                    label: secondarySubtitle?.label ?? text.text('不启用副字幕'),
-                    detail: text.text('副字幕'),
-                    enabled: true,
-                    menuMaximumHeight: menuMaximumHeight,
-                    actions: [
-                      CoveMenuAction(
-                        label: text.text('不启用副字幕'),
-                        selected: selectedSecondarySubtitleStreamIndex == null,
-                        onPressed: () => onSelectSecondarySubtitleTrack(null),
-                      ),
-                      for (final option in subtitleTracks)
-                        CoveMenuAction(
-                          key: ValueKey(
-                            'playback-secondary-subtitle-choice-${option.index}',
-                          ),
-                          label: option.label,
-                          selected:
-                              option.index ==
-                              selectedSecondarySubtitleStreamIndex,
-                          onPressed: option.index == subtitle?.index
-                              ? null
-                              : () => onSelectSecondarySubtitleTrack(option),
-                        ),
-                    ],
+                for (final option in audioTracks)
+                  CoveMenuAction(
+                    key: ValueKey('playback-audio-choice-${option.index}'),
+                    label: option.label,
+                    selected: option.index == selectedAudioStreamIndex,
+                    onPressed: () => onSelectAudioTrack(option),
                   ),
+                CoveMenuAction(
+                  separatorBefore: true,
+                  label: '字幕 · 服务端默认',
+                  selected:
+                      !subtitleSelectionDisabled &&
+                      selectedSubtitleStreamIndex == null,
+                  onPressed: onUseServerDefaultSubtitle,
+                ),
+                CoveMenuAction(
+                  label: text.text('关闭'),
+                  selected: subtitleSelectionDisabled,
+                  onPressed: onDisableSubtitle,
+                ),
+                for (final option in subtitleTracks)
+                  CoveMenuAction(
+                    key: ValueKey('playback-subtitle-choice-${option.index}'),
+                    label: option.label,
+                    selected: option.index == selectedSubtitleStreamIndex,
+                    onPressed: () => onSelectSubtitleTrack(option),
+                  ),
+                if (hasSecondarySubtitle) ...[
+                  CoveMenuAction(
+                    separatorBefore: true,
+                    label: '副字幕 · 关闭',
+                    selected: selectedSecondarySubtitleStreamIndex == null,
+                    onPressed: () => onSelectSecondarySubtitleTrack(null),
+                  ),
+                  for (final option in subtitleTracks)
+                    CoveMenuAction(
+                      key: ValueKey(
+                        'playback-secondary-subtitle-choice-${option.index}',
+                      ),
+                      label: option.label,
+                      selected:
+                          option.index == selectedSecondarySubtitleStreamIndex,
+                      onPressed: option.index == subtitle?.index
+                          ? null
+                          : () => onSelectSecondarySubtitleTrack(option),
+                    ),
+                ],
               ],
+              builder: (context, open, active) => Material(
+                color: desktopSoftFill(context),
+                borderRadius: BorderRadius.circular(28),
+                child: InkWell(
+                  onTap: open,
+                  borderRadius: BorderRadius.circular(28),
+                  child: SizedBox(
+                    width: 208,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 3,
+                              children: [
+                                _trackSummary(
+                                  'playback-audio-choice',
+                                  Icons.headphones_rounded,
+                                  audio?.label ?? text.text('服务端默认'),
+                                ),
+                                _trackSummary(
+                                  'playback-subtitle-choice',
+                                  Icons.closed_caption_outlined,
+                                  subtitleSelectionDisabled
+                                      ? text.text('关闭')
+                                      : [
+                                          subtitle?.label ??
+                                              text.text(
+                                                subtitleTracks.isEmpty
+                                                    ? '无字幕'
+                                                    : '服务端默认',
+                                              ),
+                                          ?secondarySubtitle?.label,
+                                        ].join(' + '),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.expand_more, size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
             CinemaButton(
               Icons.info_outline,
@@ -383,65 +399,20 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
       ],
     );
   }
-}
 
-class _WindowsPlaybackSelector extends StatelessWidget {
-  const _WindowsPlaybackSelector({
-    required this.selectorKey,
-    required this.icon,
-    required this.label,
-    required this.detail,
-    required this.enabled,
-    required this.menuMaximumHeight,
-    required this.actions,
-  });
-
-  final Key selectorKey;
-  final IconData icon;
-  final String label;
-  final String detail;
-  final bool enabled;
-  final double menuMaximumHeight;
-  final List<CoveMenuAction> actions;
-
-  @override
-  Widget build(BuildContext context) => CoveMenuButton(
-    key: selectorKey,
-    minimumWidth: 280,
-    maximumHeight: menuMaximumHeight,
-    actions: actions,
-    builder: (context, open, active) => Tooltip(
-      message: detail,
-      child: InkWell(
-        onTap: enabled ? open : null,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          width: 208,
-          height: 34,
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: CoveWindowsFluentTokens.glassSurface(
-              Theme.of(context).brightness,
-            ),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            spacing: 8,
-            children: [
-              Icon(icon, size: 16),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (enabled) const Icon(Icons.expand_more, size: 16),
-            ],
-          ),
+  Widget _trackSummary(String key, IconData icon, String label) => Row(
+    key: ValueKey(key),
+    children: [
+      Icon(icon, size: 14),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12),
         ),
       ),
-    ),
+    ],
   );
 }

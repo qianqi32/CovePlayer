@@ -14,7 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('CoveWindowsFluentTokens exposes layered surfaces and rounded radii', () {
-    expect(CoveWindowsFluentTokens.sectionRadius, 10);
+    expect(CoveWindowsFluentTokens.sectionRadius, 20);
+    expect(CoveWindowsFluentTokens.controlRadius, 999);
     expect(CoveWindowsFluentTokens.cardRadius, 14);
 
     for (final brightness in Brightness.values) {

@@ -20,8 +20,7 @@ class _PlayerControlSurface extends StatelessWidget {
     if (cupertino && !platformViewBackdrop) {
       return CoveCupertinoMaterialSurface(
         borderRadius: BorderRadius.circular(radius),
-        fallbackColor:
-            surfaceColor ?? const Color(0xCC202124),
+        fallbackColor: surfaceColor ?? const Color(0xCC202124),
         borderColor: Colors.white.withValues(alpha: .14),
         liquid: true,
         frostedFallback: true,
@@ -133,7 +132,10 @@ class _WindowsPlayerVolumeButtonState
                 borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
               ),
-              constraints: const BoxConstraints.tightFor(width: 276, height: 54),
+              constraints: const BoxConstraints.tightFor(
+                width: 276,
+                height: 54,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: ValueListenableBuilder<double>(
                 valueListenable: _volume,
@@ -215,16 +217,7 @@ class _WindowsPlayerSpeedButton extends StatefulWidget {
 }
 
 class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
-  static const _presets = <double>[
-    0.5,
-    0.75,
-    1.0,
-    1.25,
-    1.5,
-    2.0,
-    2.5,
-    3.0,
-  ];
+  static const _presets = <double>[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0];
 
   final _controller = fluent.FlyoutController();
   late final ValueNotifier<double> _speed = ValueNotifier(widget.speed);
@@ -260,8 +253,10 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
       '${value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×';
 
   void _applySpeed(double next) {
-    final clamped = (next.clamp(playerMinimumSpeed, playerMaximumSpeed))
-        .toDouble();
+    final clamped = (next.clamp(
+      playerMinimumSpeed,
+      playerMaximumSpeed,
+    )).toDouble();
     final rounded = (clamped * 100).round() / 100;
     _speed.value = rounded;
     widget.onChanged(rounded);
@@ -283,95 +278,95 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
                 final fluentTheme = fluent.FluentTheme.of(context);
                 final text = context.l10n;
                 return fluent.FlyoutContent(
-                color: const Color(0xEB222222),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-                ),
-                constraints: const BoxConstraints(maxWidth: 314),
-                padding: const EdgeInsets.all(14),
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _speed,
-                  builder: (context, currentSpeed, _) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            text.text('播放速度'),
-                            style: fluentTheme.typography.bodyStrong,
-                          ),
-                          const Spacer(),
-                          Text(
-                            _formatSpeed(currentSpeed),
-                            style: fluentTheme.typography.bodyStrong?.copyWith(
-                              color: fluentTheme.accentColor.defaultBrushFor(
-                                fluentTheme.brightness,
-                              ),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final preset in _presets)
-                            (currentSpeed - preset).abs() < 0.01
-                                ? fluent.FilledButton(
-                                    onPressed: () => _applySpeed(preset),
-                                    child: Text(_formatSpeed(preset)),
-                                  )
-                                : fluent.Button(
-                                    onPressed: () => _applySpeed(preset),
-                                    child: Text(_formatSpeed(preset)),
-                                  ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      fluent.Slider(
-                        min: playerMinimumSpeed,
-                        max: playerMaximumSpeed,
-                        value: currentSpeed.clamp(
-                          playerMinimumSpeed,
-                          playerMaximumSpeed,
-                        ),
-                        onChanged: _applySpeed,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          fluent.Button(
-                            onPressed: () => _applySpeed(currentSpeed - 0.1),
-                            child: const Text('-0.1×'),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: fluent.Button(
-                              onPressed: () => _applySpeed(1.0),
-                              child: Text(text.text('重置 1×')),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          fluent.Button(
-                            onPressed: () => _applySpeed(currentSpeed + 0.1),
-                            child: const Text('+0.1×'),
-                          ),
-                        ],
-                      ),
-                    ],
+                  color: const Color(0xEB222222),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
                   ),
-                ),
-              );
-            },
+                  constraints: const BoxConstraints(maxWidth: 314),
+                  padding: const EdgeInsets.all(14),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _speed,
+                    builder: (context, currentSpeed, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              text.text('播放速度'),
+                              style: fluentTheme.typography.bodyStrong,
+                            ),
+                            const Spacer(),
+                            Text(
+                              _formatSpeed(currentSpeed),
+                              style: fluentTheme.typography.bodyStrong
+                                  ?.copyWith(
+                                    color: fluentTheme.accentColor
+                                        .defaultBrushFor(
+                                          fluentTheme.brightness,
+                                        ),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final preset in _presets)
+                              CoveDesktopPill(
+                                selected: (currentSpeed - preset).abs() < .01,
+                                onPressed: () => _applySpeed(preset),
+                                child: Text(_formatSpeed(preset)),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        fluent.Slider(
+                          min: playerMinimumSpeed,
+                          max: playerMaximumSpeed,
+                          value: currentSpeed.clamp(
+                            playerMinimumSpeed,
+                            playerMaximumSpeed,
+                          ),
+                          onChanged: _applySpeed,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            CoveDesktopPill(
+                              onPressed: () => _applySpeed(currentSpeed - 0.1),
+                              child: const Text('-0.1×'),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: CoveDesktopPill(
+                                onPressed: () => _applySpeed(1.0),
+                                child: Text(text.text('重置 1×')),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            CoveDesktopPill(
+                              onPressed: () => _applySpeed(currentSpeed + 0.1),
+                              child: const Text('+0.1×'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -462,82 +457,84 @@ class _WindowsPlayerTracksButtonState
                 final fluentTheme = fluent.FluentTheme.of(context);
                 final text = context.l10n;
                 return fluent.FlyoutContent(
-                color: const Color(0xEB222222),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-                ),
-                constraints: const BoxConstraints(
-                  maxWidth: 344,
-                  maxHeight: 420,
-                ),
-                padding: const EdgeInsets.all(12),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: widget.trackRevision,
-                  builder: (context, _, _) {
-                    final audios = widget.currentAudioTracks();
-                    final subtitles = widget.currentSubtitleTracks();
-                    final anySubSelected = subtitles.any((t) => t.selected);
-                    return SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (audios.isNotEmpty) ...[
+                  color: const Color(0xEB222222),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                  constraints: const BoxConstraints(
+                    maxWidth: 344,
+                    maxHeight: 420,
+                  ),
+                  padding: const EdgeInsets.all(12),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: widget.trackRevision,
+                    builder: (context, _, _) {
+                      final audios = widget.currentAudioTracks();
+                      final subtitles = widget.currentSubtitleTracks();
+                      final anySubSelected = subtitles.any((t) => t.selected);
+                      return SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (audios.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+                                child: Text(
+                                  text.text('音轨'),
+                                  style: fluentTheme.typography.bodyStrong,
+                                ),
+                              ),
+                              for (final track in audios)
+                                _WindowsFlyoutTrackRow(
+                                  label: track.label,
+                                  subtitle: track.language,
+                                  selected: track.selected,
+                                  onPressed: () => widget.onSelectAudio(track),
+                                ),
+                              const SizedBox(height: 10),
+                            ],
                             Padding(
                               padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
                               child: Text(
-                                text.text('音轨'),
+                                text.text('字幕'),
                                 style: fluentTheme.typography.bodyStrong,
                               ),
                             ),
-                            for (final track in audios)
+                            _WindowsFlyoutTrackRow(
+                              label: text.text('关闭字幕'),
+                              subtitle: null,
+                              selected: !anySubSelected,
+                              onPressed: () => widget.onSelectSubtitle(null),
+                            ),
+                            for (final track in subtitles)
                               _WindowsFlyoutTrackRow(
                                 label: track.label,
                                 subtitle: track.language,
                                 selected: track.selected,
-                                onPressed: () => widget.onSelectAudio(track),
+                                onPressed: () => widget.onSelectSubtitle(track),
                               ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
+                            CoveDesktopPill(
+                              onPressed: () {
+                                _controller.close();
+                                widget.onOpenFullSubtitleSettings();
+                              },
+                              child: Text(text.text('更多字幕与双语设置')),
+                            ),
                           ],
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                            child: Text(
-                              text.text('字幕'),
-                              style: fluentTheme.typography.bodyStrong,
-                            ),
-                          ),
-                          _WindowsFlyoutTrackRow(
-                            label: text.text('关闭字幕'),
-                            subtitle: null,
-                            selected: !anySubSelected,
-                            onPressed: () => widget.onSelectSubtitle(null),
-                          ),
-                          for (final track in subtitles)
-                            _WindowsFlyoutTrackRow(
-                              label: track.label,
-                              subtitle: track.language,
-                              selected: track.selected,
-                              onPressed: () => widget.onSelectSubtitle(track),
-                            ),
-                          const SizedBox(height: 8),
-                          fluent.Button(
-                            onPressed: () {
-                              _controller.close();
-                              widget.onOpenFullSubtitleSettings();
-                            },
-                            child: Text(text.text('更多字幕与双语设置')),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -732,10 +729,7 @@ class _WindowsPlayerOsdPill extends StatelessWidget {
         Icons.check_circle_outline_rounded,
         const Color(0xFF51CF66),
       ),
-      CoveFeedbackSeverity.info => (
-        Icons.info_outline_rounded,
-        Colors.white,
-      ),
+      CoveFeedbackSeverity.info => (Icons.info_outline_rounded, Colors.white),
     };
     return CoveWindowsGlassSurface(
       key: const ValueKey('windows-player-osd-pill'),
@@ -772,18 +766,14 @@ class _WindowsPlayerOsdPill extends StatelessWidget {
             ),
             if (action != null) ...[
               const SizedBox(width: 10),
-              fluent.Button(
+              CoveDesktopPill(
                 onPressed: () {
                   onDismiss();
                   action!.onPressed();
                 },
-                style: fluent.ButtonStyle(
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  ),
-                  backgroundColor: WidgetStatePropertyAll(
-                    Colors.white.withValues(alpha: 0.14),
-                  ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
                 ),
                 child: Text(
                   action!.label,

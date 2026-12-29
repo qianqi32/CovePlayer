@@ -1,3 +1,4 @@
+import '../../app/cove_fluent.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -275,7 +276,7 @@ class _AccountState extends State<WeTrakrAccountPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (Platform.isWindows)
-                    fluent.FilledButton(
+                    CoveDesktopPill(selected:true,
                       onPressed: busy || service.clientId.isEmpty
                           ? null
                           : () => _run(_device),
@@ -291,7 +292,7 @@ class _AccountState extends State<WeTrakrAccountPage> {
                   if (Platform.isWindows)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: fluent.Button(
+                      child: CoveDesktopPill(
                         onPressed: busy || service.clientId.isEmpty
                             ? null
                             : () => _run(_browser),

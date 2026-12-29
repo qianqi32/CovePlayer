@@ -204,7 +204,7 @@ class _DetailBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         activityPanel,
-        if (!compactMaterialLayout && ancestors != null)
+        if (!isWindowsDesktop && !compactMaterialLayout && ancestors != null)
           FutureBuilder<List<MediaItem>>(
             future: ancestors,
             builder: (context, snapshot) {

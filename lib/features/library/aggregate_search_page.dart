@@ -7,6 +7,7 @@ import '../../app/cove_cupertino_design.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_navigation.dart';
+import '../../app/cove_fluent.dart';
 import '../../app/display_layout.dart';
 import '../../app/router.dart';
 import '../../core/storage/search_history_store.dart';

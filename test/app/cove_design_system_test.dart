@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cove_player/app/cove_design_system.dart';
+import 'package:cove_player/app/cove_fluent.dart';
 import 'package:cove_player/app/cove_navigation.dart';
 import 'package:cove_player/app/cove_settings.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
@@ -134,10 +135,10 @@ void main() {
       ),
     );
 
-    expect(find.byType(fluent.FilledButton), findsOneWidget);
+    expect(find.byType(CoveDesktopPill), findsNWidgets(2));
     expect(find.byType(fluent.TextBox), findsOneWidget);
-    expect(find.byType(fluent.ComboBox<String>), findsOneWidget);
-    expect(find.byType(fluent.ToggleSwitch), findsOneWidget);
+    expect(find.byType(CoveMenuButton), findsOneWidget);
+    expect(find.byType(CoveDesktopSwitch), findsOneWidget);
   });
 
   testWidgets('Cupertino backend exposes Cupertino controls', (tester) async {
@@ -248,7 +249,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(fluent.ToggleButton), findsNWidgets(2));
+    expect(find.byType(CoveDesktopPill), findsNWidgets(2));
     await tester.tap(find.text('电影'));
     await tester.pumpAndSettle();
     expect(selected, 'movie');
@@ -291,7 +292,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(fluent.ToggleButton), findsOneWidget);
+    expect(find.byType(CoveDesktopPill), findsOneWidget);
 
     await tester.pumpWidget(
       _host(
@@ -321,7 +322,7 @@ void main() {
         child: const CoveActionChip(label: '最近搜索', onPressed: null),
       ),
     );
-    expect(find.byType(fluent.Button), findsOneWidget);
+    expect(find.byType(CoveDesktopPill), findsOneWidget);
 
     await tester.pumpWidget(
       _host(

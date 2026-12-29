@@ -23,7 +23,6 @@ extension _MediaDetailFluent on _DetailContentState {
             !isResumeHidden &&
             (resolvedDetail.hasResume ||
                 resolvedDetail.playableItem?.hasResume == true);
-        final compactHero = MediaQuery.heightOf(context) < 760;
         final heroHeight = (MediaQuery.heightOf(context) * .57)
             .clamp(380.0, 540.0)
             .toDouble();
@@ -258,39 +257,35 @@ extension _MediaDetailFluent on _DetailContentState {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _WindowsDetailMetadata(
-                                    detail: resolvedDetail,
-                                    selectedSource: effectiveSource,
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        [
+                                          ?resolvedDetail.year?.toString(),
+                                          ?_mediaDurationLabel(resolvedDetail),
+                                          if (ratingBadges.isEmpty &&
+                                              resolvedDetail.rating != null)
+                                            '★ ${resolvedDetail.rating!.toStringAsFixed(1)}',
+                                        ].join(' · '),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium,
+                                      ),
+                                      if (ratingBadges.isNotEmpty)
+                                        _WindowsDetailRatingsRow(
+                                          badges: ratingBadges,
+                                        ),
+                                    ],
                                   ),
-                                  if (ratingBadges.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    _WindowsDetailRatingsRow(
-                                      badges: ratingBadges,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
                                   _WindowsDetailLogoOrTitle(
                                     server: server,
                                     detail: resolvedDetail,
                                   ),
-                                  if (!compactHero &&
-                                      resolvedDetail.studios.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${context.l10n.text('工作室')} · '
-                                      '${resolvedDetail.studios.take(4).join(' · ')}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: fluent.FluentTheme.of(context)
-                                          .typography
-                                          .caption
-                                          ?.copyWith(
-                                            color: fluent.FluentTheme.of(
-                                              context,
-                                            ).resources.textFillColorSecondary,
-                                          ),
-                                    ),
-                                  ],
                                   if (overview != null &&
                                       overview.isNotEmpty) ...[
                                     const SizedBox(height: 8),
@@ -352,11 +347,6 @@ extension _MediaDetailFluent on _DetailContentState {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 spacing: 20,
                                 children: [
-                                  if (constraints.maxWidth > 960)
-                                    _WindowsDetailPosterCard(
-                                      server: server,
-                                      detail: resolvedDetail,
-                                    ),
                                   Expanded(child: detailsColumn),
                                   if (controls != null)
                                     SizedBox(width: 264, child: controls),

@@ -283,9 +283,7 @@ class _DrawerTabPill extends StatelessWidget {
         duration: const Duration(milliseconds: 140),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? Colors.white.withValues(alpha: 0.92)
-              : Colors.white.withValues(alpha: 0.08),
+          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
@@ -334,38 +332,10 @@ class _DrawerChoicePill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? Colors.white.withValues(alpha: 0.90)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: selected
-                ? Colors.white
-                : Colors.white.withValues(alpha: 0.10),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected
-                ? const Color(0xFF141414)
-                : Colors.white.withValues(alpha: 0.88),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => CoveDesktopPill(
+    selected: selected,
+    onPressed: onTap,
+    child: Text(label, style: const TextStyle(fontSize: 12)),
   );
 }
 
@@ -383,9 +353,9 @@ class _DrawerToggleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white.withValues(alpha: 0.06),
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(12),
     child: InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -401,7 +371,7 @@ class _DrawerToggleRow extends StatelessWidget {
                 ),
               ),
             ),
-            fluent.ToggleSwitch(checked: value, onChanged: (_) => onTap()),
+            CoveDesktopSwitch(checked: value, onChanged: (_) => onTap()),
           ],
         ),
       ),
@@ -465,10 +435,10 @@ class _DrawerTrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? Colors.white.withValues(alpha: 0.12) : Colors.transparent,
-    borderRadius: BorderRadius.circular(7),
+    color: selected ? Colors.white : Colors.white.withValues(alpha: .08),
+    borderRadius: BorderRadius.circular(12),
     child: InkWell(
-      borderRadius: BorderRadius.circular(7),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -480,7 +450,7 @@ class _DrawerTrackRow extends StatelessWidget {
                   ? const Icon(
                       Icons.check_rounded,
                       size: 15,
-                      color: Colors.white,
+                      color: Colors.black,
                     )
                   : null,
             ),
@@ -493,7 +463,7 @@ class _DrawerTrackRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? Colors.white : Colors.white70,
+                  color: selected ? Colors.black : Colors.white70,
                 ),
               ),
             ),
@@ -503,7 +473,7 @@ class _DrawerTrackRow extends StatelessWidget {
                 subtitle!,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.50),
+                  color: selected ? Colors.black54 : Colors.white54,
                 ),
               ),
             ],

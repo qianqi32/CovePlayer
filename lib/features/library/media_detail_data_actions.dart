@@ -86,9 +86,11 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
           );
         }
       }
-      _ancestors ??= _repository
+      if (!isWindowsDesktop) {
+_ancestors ??= _repository
           .ancestors(ancestorServer, _activeItem.id)
           .catchError((_) => const <MediaItem>[]);
+}
       if (_localExtras == null &&
           (detail.type == 'Movie' ||
               detail.type == 'Series' ||

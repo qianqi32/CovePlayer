@@ -96,7 +96,7 @@ void main() {
       source,
       '_WindowsDetailPlaybackControls',
     );
-    final windowsMetadata = _classBody(source, '_WindowsDetailMetadata');
+    final windowsMetadata = _classBody(source, '_WindowsResourcesState');
 
     expect(hero, contains('logoDetail.logoImageTag?.trim().isNotEmpty == true'));
     expect(hero, contains('MediaImageRequest.logo('));
@@ -124,6 +124,7 @@ void main() {
     );
     expect(windowsControls, contains("'playback-audio-choice'"));
     expect(windowsControls, contains("'playback-subtitle-choice'"));
+    expect(windowsControls, contains('windows-detail-tracks'));
     expect(windowsMetadata, contains('detail.officialRating'));
     expect(windowsMetadata, contains('detail.genres'));
     expect(source, contains("'windows-detail-title'"));

@@ -848,7 +848,6 @@ extension _LibraryBody on _LibraryPageState {
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _WindowsLibraryStickyHeaderDelegate(
-                    hasActiveChips: _activeOptionCount > 0,
                     builder: (context) => _WindowsLibraryStickyToolbar(
                       title: widget.library.name,
                       view: _view,
