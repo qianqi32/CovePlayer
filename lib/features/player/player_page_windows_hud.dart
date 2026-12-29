@@ -58,6 +58,7 @@ extension _WindowsHud on _PlayerControlLayer {
                             ),
                           ),
                           _WindowsMediaInfoFlyoutBody(
+                            mediaPath: mediaPath,
                             currentSnapshot:
                                 currentInspectorSnapshot ??
                                 () => inspectorSnapshot,
@@ -67,13 +68,6 @@ extension _WindowsHud on _PlayerControlLayer {
                             onToggleStatisticsOverlay:
                                 onTogglePlaybackStatistics,
                           ),
-                          if (mediaPath case final path?)
-                            Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: SelectableText(
-                                '封装 · ${path.split('.').last.toUpperCase()}\n文件路径 · $path',
-                              ),
-                            ),
                         ],
                       ),
                     ),

@@ -1,6 +1,10 @@
 import 'dart:io';
 
+import 'package:cove_player/app/cove_fluent.dart';
 import 'package:cove_player/app/windows_window_controls.dart';
+import 'package:cove_player/features/player/windows_player_window.dart';
+import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +15,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('cove_player/window_control');
 
+  testWidgets('播放器窗控在宽窗和窄窗均贴紧右缘', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final size in [const Size(1280, 720), const Size(980, 680)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [fluent.FluentLocalizations.delegate],
+          home: CoveWindowsFluentTheme(
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: WindowsPlayerChrome(
+                  title: '长片名' * 48,
+                  trailing: const [Text('49 KB/s'), Text('MPV')],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final pill = tester.getRect(find.byType(CoveDesktopWindowPill));
+      expect(size.width - pill.right, closeTo(14, .01));
+      expect(
+        tester.getTopLeft(find.text('MPV')).dx -
+            tester.getTopRight(find.text('49 KB/s')).dx,
+        inInclusiveRange(6, 8),
+      );
+    }
+  });
   test(
     'Flutter sends structured detached-window commands to the runner',
     () async {
@@ -88,12 +123,14 @@ void main() {
     );
     expect(header, contains('WINDOWPLACEMENT detached_placement_'));
     expect(player, contains('_onWindowsPlayerWindowCloseRequested'));
-    expect(player, contains('if (mounted && !_isLeaving) unawaited(_leavePlayer())'));
+    expect(
+      player,
+      contains('if (mounted && !_isLeaving) unawaited(_leavePlayer())'),
+    );
     expect(player, contains('await _endCurrentPlayback(_position)'));
     expect(
-      RegExp(
-        r'std::make_unique<flutter::FlutterViewController>\(',
-      ).allMatches(runner),
+      RegExp(r'std::make_unique<flutter::FlutterViewController>\(')
+          .allMatches(runner),
       hasLength(1),
     );
   });

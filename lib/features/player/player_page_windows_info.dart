@@ -104,6 +104,7 @@ class _WindowsPlayerMediaInfoButtonState
 
 class _WindowsMediaInfoFlyoutBody extends StatefulWidget {
   const _WindowsMediaInfoFlyoutBody({
+    this.mediaPath,
     required this.currentSnapshot,
     required this.currentSpeed,
     required this.clock,
@@ -116,7 +117,7 @@ class _WindowsMediaInfoFlyoutBody extends StatefulWidget {
   final String Function(Duration) clock;
   final bool Function() statisticsVisible;
   final VoidCallback onToggleStatisticsOverlay;
-
+  final String? mediaPath;
   @override
   State<_WindowsMediaInfoFlyoutBody> createState() =>
       _WindowsMediaInfoFlyoutBodyState();
@@ -145,6 +146,17 @@ class _WindowsMediaInfoFlyoutBodyState
     final fluentTheme = fluent.FluentTheme.of(context);
     final text = context.l10n;
     final snap = widget.currentSnapshot();
+    final path = widget.mediaPath;
+    final filename = path?.split(RegExp(r'[\\/]')).last ?? '';
+    final extension = filename.lastIndexOf('.');
+    final valueStyle = fluentTheme.typography.caption?.copyWith(
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final pathRow = path == null || path.isEmpty
+        ? null
+        : (text.text('文件路径'), path);
     final rows = <(String, String)>[
       (
         text.text('播放内核'),
@@ -192,6 +204,9 @@ class _WindowsMediaInfoFlyoutBodyState
         (text.text('卡顿诊断'), text.text(snap.stallReason!)),
       if (snap.droppedFrames != null)
         (text.text('丢帧'), '${snap.droppedFrames}'),
+      if (extension > 0 && extension < filename.length - 1)
+        (text.text('封装'), filename.substring(extension + 1).toUpperCase()),
+      ?pathRow,
     ];
     return fluent.FlyoutContent(
       color: const Color(0x44121316),
@@ -235,12 +250,9 @@ class _WindowsMediaInfoFlyoutBodyState
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      row.$2,
-                      style: fluentTheme.typography.caption?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                    child: row == pathRow
+                        ? SelectableText(row.$2, style: valueStyle)
+                        : Text(row.$2, style: valueStyle),
                   ),
                 ],
               ),

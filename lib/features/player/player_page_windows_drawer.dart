@@ -126,7 +126,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
         ),
       ],
       child: SizedBox(
-        width: (MediaQuery.widthOf(context) * .30).clamp(340.0, 440.0),
+        width: (MediaQuery.widthOf(context) * .30).clamp(384.0, 440.0),
         child: Column(
           children: [
             Padding(

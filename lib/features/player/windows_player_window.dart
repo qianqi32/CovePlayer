@@ -58,55 +58,64 @@ class WindowsPlayerChrome extends StatelessWidget {
         : title.trim();
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-      child: Row(
-        spacing: 10,
-        children: [
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onDoubleTap: CoveWindowsWindowControls.toggleMaximize,
-              onPanStart: (_) => CoveWindowsWindowControls.startDrag(),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: CoveDesktopGlassPill(
-                  onMedia: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ?leading,
-                      Flexible(
-                        child: fluent.Tooltip(
-                          message: titleText,
-                          child: Text(
-                            titleText,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final trailingMaxWidth = (constraints.maxWidth * .48)
+              .clamp(180.0, 560.0)
+              .toDouble();
+          return Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: CoveWindowsWindowControls.toggleMaximize,
+                  onPanStart: (_) => CoveWindowsWindowControls.startDrag(),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CoveDesktopGlassPill(
+                      onMedia: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ?leading,
+                          Flexible(
+                            child: fluent.Tooltip(
+                              message: titleText,
+                              child: Text(
+                                titleText,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 14),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          if (trailing.isNotEmpty)
-            Flexible(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: CoveDesktopGlassPill(
-                  onMedia: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: trailing,
+              if (trailing.isNotEmpty)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: trailingMaxWidth),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
+                    child: CoveDesktopGlassPill(
+                      onMedia: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: trailing,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          CoveDesktopWindowPill(onMedia: true, onFullscreen: onFullscreen),
-        ],
+              CoveDesktopWindowPill(onMedia: true, onFullscreen: onFullscreen),
+            ],
+          );
+        },
       ),
     );
   }

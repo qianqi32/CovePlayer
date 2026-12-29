@@ -207,15 +207,12 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                       showBattery: playerUi.showBattery,
                                     ),
                                   if (supportsEngineSwitch)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 4),
-                                      child: _WindowsPlayerEngineBadgeButton(
-                                        engineLabel: engineLabel.isEmpty
-                                            ? 'MPV'
-                                            : engineLabel,
-                                        onPressed: () => unawaited(
-                                          onTogglePlaybackEngine(context),
-                                        ),
+                                    _WindowsPlayerEngineBadgeButton(
+                                      engineLabel: engineLabel.isEmpty
+                                          ? 'MPV'
+                                          : engineLabel,
+                                      onPressed: () => unawaited(
+                                        onTogglePlaybackEngine(context),
                                       ),
                                     ),
                                   _PlayerOverlayIconButton(
