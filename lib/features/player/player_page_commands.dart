@@ -134,7 +134,11 @@ extension _PlayerPageCommands on _PlayerPageState {
 
   void _togglePlayback() {
     if (!_acceptsPlaybackEvents) {
-      unawaited(_refreshPlaybackTarget(retryReason: '播放失败'));
+      if (_isLocalPlayback && _usesNativeVideo) {
+        unawaited(_switchTo(_queueIndex, startPosition: _position));
+      } else {
+        unawaited(_refreshPlaybackTarget(retryReason: '播放失败'));
+      }
       _revealControls();
       return;
     }

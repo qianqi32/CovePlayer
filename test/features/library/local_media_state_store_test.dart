@@ -6,6 +6,7 @@ import 'package:cove_player/features/library/local_media_source.dart';
 import 'package:cove_player/features/library/local_media_state_store.dart';
 import 'package:cove_player/features/library/local_subtitle_text_cache.dart';
 import 'package:cove_player/features/library/media_source.dart';
+import 'package:cove_player/features/library/remote_media_state_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,88 @@ void main() {
     if (await subtitleCacheRoot.exists()) {
       await subtitleCacheRoot.delete(recursive: true);
     }
+  });
+
+  LocalMediaStateStore temporaryStore() => LocalMediaStateStore(
+    dataDirectory: AppDataDirectory(
+      systemApplicationSupportDirectory: () async => dataRoot,
+      isWindows: false,
+    ),
+  );
+
+  test('单来源超过千条后仍保留早期收藏、已看和所有新增记录', () async {
+    final store = temporaryStore();
+    const key = 'remote-media-source:sample';
+    await store.writeStates(key, {
+      for (var i = 1; i <= 1000; i++)
+        '$i': MediaUserState(isFavorite: i == 1, isPlayed: i == 2),
+    });
+    final controller = RemoteMediaStateController(
+      connectionId: 'sample',
+      store: store,
+    );
+    for (var i = 1001; i <= 1005; i++) {
+      await controller.record(
+        '$i',
+        const MediaPlaybackProgress(position: Duration(seconds: 30)),
+      );
+    }
+    final saved = await store.readStates(key);
+    expect(saved.length, 1005);
+    expect(saved.keys.first, '1005');
+    expect(saved['1']!.isFavorite, isTrue);
+    expect(saved['2']!.isPlayed, isTrue);
+    for (var i = 1001; i <= 1005; i++) {
+      expect(saved['$i']!.resumePosition.inSeconds, 30);
+    }
+  });
+
+  test('超限优先淘汰最久未播放的普通记录，长期状态超限保留刚写入项', () async {
+    final store = temporaryStore();
+    for (final allPlayed in [false, true]) {
+      await store.writeStates('test', {
+        'current': const MediaUserState(),
+        for (var i = 1; i <= 5000; i++)
+          '$i': MediaUserState(
+            isFavorite: i == 1,
+            isPlayed: allPlayed || i == 2,
+            lastPlayedAt: DateTime.utc(2020, 1, i),
+          ),
+      });
+      final saved = await store.readStates('test');
+      expect(saved.length, 5000);
+      expect(saved.keys.first, 'current');
+      expect(saved.keys, containsAll(['1', '2']));
+      expect(saved.containsKey(allPlayed ? '5000' : '3'), isFalse);
+    }
+  });
+
+  test('写盘失败时显式更新抛错且保留原进度，后台打点可继续', () async {
+    final store = temporaryStore();
+    final controller = RemoteMediaStateController(
+      connectionId: 'sample',
+      store: store,
+    );
+    const progress = MediaPlaybackProgress(position: Duration(minutes: 1));
+    await controller.record('a', progress);
+    final conflict = await Directory(
+      '${dataRoot.path}/local_media_state_v1.json.tmp',
+    ).create();
+    await expectLater(
+      controller.setFavorite('a', true),
+      throwsA(isA<FileSystemException>()),
+    );
+    await expectLater(
+      controller.setPlayed('a', true),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(controller.stateFor('a').isFavorite, isFalse);
+    expect(controller.stateFor('a').isPlayed, isFalse);
+    expect(controller.stateFor('a').resumePosition, progress.position);
+    await controller.record('b', progress);
+    await conflict.delete();
+    await controller.setFavorite('b', true);
+    expect(controller.stateFor('b').isFavorite, isTrue);
   });
 
   test(

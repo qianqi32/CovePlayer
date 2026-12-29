@@ -15,6 +15,18 @@ class PlaybackRunGuard {
   int _transition = 0;
 
   int get run => _run;
+  bool _localRecoveryAttempted = false;
+  bool get localRecoveryAttempted => _localRecoveryAttempted;
+
+  Future<bool> recoverLocalSource(Future<void> Function() resolve) async {
+    if (_localRecoveryAttempted) return false;
+    _localRecoveryAttempted = true;
+    final previous = _run;
+    await resolve();
+    return _run != previous;
+  }
+
+  void resetLocalRecovery() => _localRecoveryAttempted = false;
 
   PlaybackRunToken snapshot() =>
       PlaybackRunToken._(run: _run, transition: _transition);

@@ -542,6 +542,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     _sleepTimer.cancelForPlaybackReplacement();
     _cancelTransientPlayerInteractions();
     _completedDuringItemSwitch = false;
+    if (widget.localSession != null) unawaited(_recordLocalProgress());
     _switchingItem = true;
     final replacement = _playbackRuns.beginReplacement();
     final item = nextQueue[index];
@@ -583,6 +584,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           if (!_ownsPlaybackReplacement(replacement)) return;
           if (!_playbackRuns.commit(replacement)) return;
           switchCommitted = true;
+          if (!recoveringSource) _playbackRuns.resetLocalRecovery();
           if (_completedDuringItemSwitch) {
             unawaited(_recordLocalProgress(completed: true));
           }

@@ -16,8 +16,18 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
   }) async {
     if (_isLeaving) return false;
     if (!_isServerPlayback) {
-      await _control('retry');
-      return true;
+      if (!_usesNativeVideo) {
+        await _control('retry');
+        return true;
+      }
+      if (!_isLocalPlayback || _switchingItem || _switchingEngine) return false;
+      return _playbackRuns.recoverLocalSource(
+        () => _switchTo(
+          _queueIndex,
+          startPosition: fromBeginning ? Duration.zero : _position,
+          recoveringSource: true,
+        ),
+      );
     }
     if (_refreshingStream || _switchingItem || _switchingEngine) return false;
     _cancelWholeSubtitleTranslation();

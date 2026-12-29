@@ -97,6 +97,10 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
         ),
       },
     );
+    if (_isLocalPlayback && failure.category == 'stream_expired') {
+      _recoverNativeOpenFailure(playbackRun, error, failure);
+      return;
+    }
     if ((!_nativePrimaryMediaOpened || failure.category == 'decoder') &&
         _tryEngineFallback(failure.category)) {
       return;
@@ -128,7 +132,9 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     String error,
     MpvOpenFailure failure,
   ) {
-    if (failure.category == 'stream_expired' && !_refreshedCurrentStream) {
+    if (failure.category == 'stream_expired' &&
+        ((_isServerPlayback && !_refreshedCurrentStream) ||
+            (_isLocalPlayback && !_playbackRuns.localRecoveryAttempted))) {
       unawaited(_refreshPlaybackTarget());
       return;
     }

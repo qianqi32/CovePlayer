@@ -583,11 +583,22 @@ class _RemoteMediaBrowserPageState extends State<_RemoteMediaBrowserPage> {
   }
 
   Future<void> _toggleFavorite(MediaResource resource) async {
-    await widget.source.setFavorite(
-      resource.ref,
-      isFavorite: !resource.userState.isFavorite,
-    );
-    if (mounted) _reload();
+    try {
+      await widget.source.setFavorite(
+        resource.ref,
+        isFavorite: !resource.userState.isFavorite,
+      );
+      if (mounted) _reload();
+    } on Object catch (error) {
+      if (!mounted) return;
+      showCoveFeedback(
+        context,
+        context.l10n.text(
+          error is MediaSourceException ? error.message : '无法更新收藏状态',
+        ),
+        severity: CoveFeedbackSeverity.error,
+      );
+    }
   }
 
   Future<void> _togglePlayed(MediaResource resource) async {

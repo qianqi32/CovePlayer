@@ -2,6 +2,22 @@ import 'package:cove_player/features/player/playback_run_guard.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('原生文件播放只允许一次自动解析，失败与重复回调均返回 false', () async {
+    final guard = PlaybackRunGuard();
+    var count = 0;
+    Future<void> resolve() async {
+      count++;
+      guard.commit(guard.beginReplacement());
+    }
+
+    expect(await guard.recoverLocalSource(resolve), isTrue);
+    expect(await guard.recoverLocalSource(resolve), isFalse);
+    expect(count, 1);
+    guard.resetLocalRecovery();
+    expect(await guard.recoverLocalSource(() async {}), isFalse);
+    expect(await guard.recoverLocalSource(resolve), isFalse);
+    expect(count, 1);
+  });
   test(
     'a newer transition prevents an old refresh from stopping its session',
     () {

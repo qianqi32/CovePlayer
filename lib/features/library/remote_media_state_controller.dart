@@ -26,60 +26,60 @@ class RemoteMediaStateController {
 
   Iterable<MapEntry<String, MediaUserState>> get entries => _states.entries;
 
-  Future<void> setFavorite(String resourceId, bool value) async {
-    await load();
-    final current = stateFor(resourceId);
-    _states[resourceId] = _copy(current, isFavorite: value);
-    await _persist();
-  }
+  Future<void> setFavorite(String resourceId, bool value) => _update(
+    resourceId,
+    (current) => _copy(current, isFavorite: value),
+    exposeFailure: true,
+  );
 
-  Future<void> setPlayed(String resourceId, bool value) async {
-    await load();
-    final current = stateFor(resourceId);
-    _states[resourceId] = _copy(
+  Future<void> setPlayed(String resourceId, bool value) => _update(
+    resourceId,
+    (current) => _copy(
       current,
       resumePosition: value ? Duration.zero : current.resumePosition,
       isPlayed: value,
-    );
-    await _persist();
-  }
+    ),
+    exposeFailure: true,
+  );
 
   Future<void> record(String resourceId, MediaPlaybackProgress progress) async {
-    await load();
     if (progress.position.isNegative || progress.duration?.isNegative == true) {
       throw const MediaSourceException(
         'Playback positions cannot be negative.',
       );
     }
-    final current = stateFor(resourceId);
     final duration = progress.duration;
     final position = duration != null && progress.position > duration
         ? duration
         : progress.position;
     final completed =
         progress.completed || (duration != null && position >= duration);
-    _states[resourceId] = _copy(
-      current,
-      resumePosition: completed ? Duration.zero : position,
-      lastPlayedAt: progress.updatedAt ?? DateTime.now().toUtc(),
-      isPlayed: completed || current.isPlayed,
+    await _update(
+      resourceId,
+      (current) => _copy(
+        current,
+        resumePosition: completed ? Duration.zero : position,
+        lastPlayedAt: progress.updatedAt ?? DateTime.now().toUtc(),
+        isPlayed: completed || current.isPlayed,
+      ),
     );
-    await _persist();
   }
 
   Future<void> rememberSubtitle(String resourceId, String? label) async {
-    await load();
     final normalized = label?.trim();
-    final current = stateFor(resourceId);
-    _states[resourceId] = MediaUserState(
-      isFavorite: current.isFavorite,
-      resumePosition: current.resumePosition,
-      lastPlayedAt: current.lastPlayedAt,
-      isPlayed: current.isPlayed,
-      externalSubtitleLabel: normalized?.isNotEmpty == true ? normalized : null,
-      externalSubtitlesDisabled: normalized == null || normalized.isEmpty,
+    await _update(
+      resourceId,
+      (current) => MediaUserState(
+        isFavorite: current.isFavorite,
+        resumePosition: current.resumePosition,
+        lastPlayedAt: current.lastPlayedAt,
+        isPlayed: current.isPlayed,
+        externalSubtitleLabel: normalized?.isNotEmpty == true
+            ? normalized
+            : null,
+        externalSubtitlesDisabled: normalized == null || normalized.isEmpty,
+      ),
     );
-    await _persist();
   }
 
   MediaUserState _copy(
@@ -100,11 +100,29 @@ class RemoteMediaStateController {
         externalSubtitlesDisabled ?? value.externalSubtitlesDisabled,
   );
 
-  Future<void> _persist() {
-    _writes = _writes.then(
-      (_) => _store.writeStates(_stateKey, Map.of(_states)),
-      onError: (_, _) => _store.writeStates(_stateKey, Map.of(_states)),
-    );
-    return _writes;
+  Future<void> _update(
+    String id,
+    MediaUserState Function(MediaUserState) change, {
+    bool exposeFailure = false,
+  }) {
+    final operation = _writes.then((_) async {
+      await load();
+      final next = change(stateFor(id));
+      final snapshot = {
+        id: next,
+        for (final entry in _states.entries)
+          if (entry.key != id) entry.key: entry.value,
+      };
+      await _store.writeStates(
+        _stateKey,
+        snapshot,
+        exposeFailure: exposeFailure,
+      );
+      _states
+        ..clear()
+        ..addAll(snapshot);
+    });
+    _writes = operation.then<void>((_) {}, onError: (_, _) {});
+    return operation;
   }
 }

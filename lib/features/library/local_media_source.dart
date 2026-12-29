@@ -237,7 +237,7 @@ class LocalMediaSource
       externalSubtitleLabel: current.externalSubtitleLabel,
       externalSubtitlesDisabled: current.externalSubtitlesDisabled,
     );
-    await _persistStates();
+    await _persistStates(item.ref.resourceId);
     await _ensureStateIdentity(item.ref.resourceId);
   }
 
@@ -260,7 +260,7 @@ class LocalMediaSource
       externalSubtitleLabel: current.externalSubtitleLabel,
       externalSubtitlesDisabled: current.externalSubtitlesDisabled,
     );
-    await _persistStates();
+    await _persistStates(item.ref.resourceId);
     await _ensureStateIdentity(item.ref.resourceId);
   }
 
@@ -294,7 +294,7 @@ class LocalMediaSource
       externalSubtitleLabel: current.externalSubtitleLabel,
       externalSubtitlesDisabled: current.externalSubtitlesDisabled,
     );
-    await _persistStates();
+    await _persistStates(item.ref.resourceId);
     await _ensureStateIdentity(item.ref.resourceId);
   }
 
@@ -317,7 +317,7 @@ class LocalMediaSource
           : normalized,
       externalSubtitlesDisabled: normalized == null || normalized.isEmpty,
     );
-    await _persistStates();
+    await _persistStates(item.ref.resourceId);
     await _ensureStateIdentity(item.ref.resourceId);
   }
 
@@ -344,20 +344,18 @@ class LocalMediaSource
     }
   }
 
-  Future<void> _persistStates() async {
+  Future<void> _persistStates([String? updatedId]) async {
     final store = _stateStore;
     if (store == null) return;
+    final snapshot = {
+      ?updatedId: _states[updatedId]!,
+      ..._states,
+    };
+    _states
+      ..clear()
+      ..addAll(snapshot);
     final previous = _metadataWrite ?? Future<void>.value();
-    final write = previous.then<void>(
-      (_) => store.writeStates(
-        _root.path,
-        Map<String, MediaUserState>.from(_states),
-      ),
-      onError: (_, _) => store.writeStates(
-        _root.path,
-        Map<String, MediaUserState>.from(_states),
-      ),
-    );
+    final write = previous.then((_) => store.writeStates(_root.path, snapshot));
     _metadataWrite = write.catchError((_) {});
     await write;
   }

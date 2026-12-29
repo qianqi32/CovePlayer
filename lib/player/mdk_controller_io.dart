@@ -243,7 +243,8 @@ class _MdkController extends MdkVideoController {
           await local.dispose();
           if (!_owns(player, generation)) return;
           _relay = null;
-          if (proxy) rethrow;
+          final status = MpvNetworkPolicy.httpFailureStatus(error.toString());
+          if (proxy || status == 404 || status == 410) rethrow;
           debugPrint(
             'CoveMDK: range unavailable (${error.runtimeType}), opening original stream',
           );

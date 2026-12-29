@@ -64,12 +64,15 @@ void main() {
     await tester.pumpWidget(
       _host(RemoteMediaPage(preferences: AppPreferences())),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byIcon(Icons.add_rounded).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('WebDAV').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     final labels = tester
         .widgetList<CoveTextField>(find.byType(CoveTextField))

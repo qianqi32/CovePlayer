@@ -23,7 +23,7 @@ class LocalMediaStateStore {
   static const _schemaVersion = 1;
   static const _fileName = 'local_media_state_v1.json';
   static const _maximumSources = 8;
-  static const _maximumStatesPerSource = 1000;
+  static const _maximumStatesPerSource = 5000;
   static const _maximumIndexEntriesPerSource = 20000;
   static final shared = LocalMediaStateStore();
   static Future<void> _documentMutationTail = Future<void>.value();
@@ -142,8 +142,9 @@ class LocalMediaStateStore {
 
   Future<void> writeStates(
     String rootPath,
-    Map<String, MediaUserState> states,
-  ) async {
+    Map<String, MediaUserState> states, {
+    bool exposeFailure = false,
+  }) async {
     final normalizedRoot = _normalizeRoot(rootPath);
     final encoded = _encodeStates(states);
     await _mutateDocument((document) {
@@ -160,26 +161,48 @@ class LocalMediaStateStore {
       sources.removeWhere((entry) => entry['root'] == normalizedRoot);
       sources.insert(0, source);
       document['sources'] = sources.take(_maximumSources).toList();
-    });
+    }, exposeFailure: exposeFailure);
   }
 
-  List<Map<String, Object?>> _encodeStates(
-    Map<String, MediaUserState> states,
-  ) => states.entries
-      .where((entry) => _validResourceId(entry.key))
-      .take(_maximumStatesPerSource)
-      .map(
-        (entry) => {
-          'resourceId': entry.key,
-          'isFavorite': entry.value.isFavorite,
-          'resumeMilliseconds': entry.value.resumePosition.inMilliseconds,
-          'lastPlayedAt': entry.value.lastPlayedAt?.toIso8601String(),
-          'isPlayed': entry.value.isPlayed,
-          'externalSubtitleLabel': entry.value.externalSubtitleLabel,
-          'externalSubtitlesDisabled': entry.value.externalSubtitlesDisabled,
-        },
-      )
-      .toList(growable: false);
+  List<Map<String, Object?>> _encodeStates(Map<String, MediaUserState> states) {
+    final entries = states.entries
+        .where((entry) => _validResourceId(entry.key))
+        .toList();
+    if (entries.length > _maximumStatesPerSource) {
+      // 首项是刚更新的记录，收藏与已看按更新顺序优先保留。
+      final newest = entries.first;
+      final history = <MapEntry<String, MediaUserState>>[];
+      entries.removeWhere((entry) {
+        if (identical(entry, newest) ||
+            entry.value.isFavorite ||
+            entry.value.isPlayed) {
+          return false;
+        }
+        history.add(entry);
+        return true;
+      });
+      history.sort(
+        (a, b) => (b.value.lastPlayedAt?.microsecondsSinceEpoch ?? 0).compareTo(
+          a.value.lastPlayedAt?.microsecondsSinceEpoch ?? 0,
+        ),
+      );
+      entries.addAll(history);
+    }
+    return entries
+        .take(_maximumStatesPerSource)
+        .map(
+          (entry) => {
+            'resourceId': entry.key,
+            'isFavorite': entry.value.isFavorite,
+            'resumeMilliseconds': entry.value.resumePosition.inMilliseconds,
+            'lastPlayedAt': entry.value.lastPlayedAt?.toIso8601String(),
+            'isPlayed': entry.value.isPlayed,
+            'externalSubtitleLabel': entry.value.externalSubtitleLabel,
+            'externalSubtitlesDisabled': entry.value.externalSubtitlesDisabled,
+          },
+        )
+        .toList(growable: false);
+  }
 
   Future<Map<String, LocalMediaIndexEntry>> readIndex(String rootPath) async {
     await _documentMutationTail;

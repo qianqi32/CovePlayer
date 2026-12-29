@@ -627,7 +627,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
             seek: true,
           );
         }
-        if (_source.offlineOnly) {
+        if (_isLocalPlayback || _source.offlineOnly) {
           unawaited(_recordLocalProgress(explicitSeek: true));
         }
       }

@@ -9,6 +9,7 @@ import 'package:cove_player/features/home/cupertino_home_components.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/home/cupertino_search_page.dart';
 import 'package:cove_player/features/library/media_item.dart';
+import 'package:cove_player/features/library/media_source.dart';
 import 'package:cove_player/features/library/playback_media_source.dart';
 import 'package:cove_player/features/player/offline_playback_progress.dart';
 import 'package:cove_player/features/player/playback_target.dart';
@@ -75,6 +76,34 @@ Widget app(AppPreferences prefs, Widget child) => AppDisplayLayoutScope(
     home: child,
   ),
 );
+
+class _QueueSource extends Fake implements MediaSource {
+  final saved = <String, MediaPlaybackProgress>{};
+  final resolved = <String>[];
+  @override
+  MediaSourceDescriptor get descriptor => const MediaSourceDescriptor(
+    id: 'files',
+    name: 'Files',
+    kind: MediaSourceKind.remote,
+  );
+  @override
+  Future<MediaPlayback> resolvePlayback(MediaResourceRef resource) async {
+    resolved.add(resource.resourceId);
+    return MediaPlayback(
+      resource: resource,
+      uri: Uri.https('media.invalid', resource.resourceId),
+      method: MediaPlaybackMethod.direct,
+    );
+  }
+
+  @override
+  Future<void> recordPlayback(
+    MediaResourceRef resource,
+    MediaPlaybackProgress progress,
+  ) async {
+    saved[resource.resourceId] = progress;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -188,12 +217,75 @@ void main() {
         'sessionId': view.sessionId,
         'type': type,
         'value': value,
+        if (type == 'playbackInfo') ...{
+          'durationMs': 3600000,
+          'positionMs': value,
+          'canSeek': true,
+        },
         if (type == 'error') 'category': 'unknown',
       }),
       (_) {},
     );
     await tester.pump();
   }
+
+  Future<_QueueSource> startQueue(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(920, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final source = _QueueSource();
+    final prefs = AppPreferences();
+    final items = [
+      for (final id in ['one', 'two'])
+        MediaResource(
+          ref: MediaResourceRef(sourceId: 'files', resourceId: id),
+          title: id,
+          kind: MediaResourceKind.video,
+          duration: const Duration(hours: 1),
+        ),
+    ];
+    await tester.pumpWidget(
+      app(
+        prefs,
+        PlayerPage.local(
+          session: LocalPlaybackSession(
+            source: source,
+            resource: items.first,
+            playback: await source.resolvePlayback(items.first.ref),
+            queue: MediaQueue(items: items, currentIndex: 0),
+          ),
+          preferences: prefs,
+          explicitQueue: true,
+          engine: PlayerEnginePreference.exoPlayer,
+        ),
+      ),
+    );
+    await tester.pump();
+    await event(tester, 'firstFrame');
+    await event(tester, 'state', 'ready');
+    await event(tester, 'playing', true);
+    await event(tester, 'playbackInfo', 1000);
+    return source;
+  }
+
+  Slider timeline(WidgetTester tester) => tester
+      .widgetList<Slider>(find.byType(Slider))
+      .firstWhere((slider) => slider.max == 3600000);
+
+  testWidgets('本地队列拖动至 35 分钟立即切集，进度归属第一集', (tester) async {
+    final source = await startQueue(tester);
+    timeline(tester).onChangeEnd!(2100000);
+    await tester.pump();
+    expect(source.saved['one']?.position, const Duration(minutes: 35));
+    source.saved.clear();
+    await tester.tap(find.byTooltip('下一集'));
+    await tester.pump();
+    expect(source.resolved, ['one', 'two']);
+    expect(source.saved['one']?.position, const Duration(minutes: 35));
+    expect(source.saved['two'], isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(minutes: 1));
+  });
 
   Future<void> start(
     WidgetTester tester, {
