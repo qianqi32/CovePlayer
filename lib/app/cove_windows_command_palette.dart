@@ -147,14 +147,16 @@ class _CoveWindowsCommandPaletteDialogState
                 width: 560,
                 constraints: const BoxConstraints(maxHeight: 460),
                 decoration: BoxDecoration(
-                  color: CoveWindowsFluentTokens.glassSurface(brightness),
+                  color: isDark
+                      ? const Color(0xE0101116)
+                      : const Color(0xF0FFFFFF),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: CoveWindowsFluentTokens.glassBorder(brightness),
-                  ),
+
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.56 : 0.18),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.56 : 0.18,
+                      ),
                       blurRadius: 36,
                       offset: const Offset(0, 14),
                     ),
@@ -276,8 +278,9 @@ class _CoveWindowsCommandPaletteDialogState
                                 return Material(
                                   key: ValueKey('windows-command-${item.id}'),
                                   color: isSelected
-                                      ? CoveWindowsFluentTokens
-                                            .selectedPillSurface(brightness)
+                                      ? CoveWindowsFluentTokens.selectedPillSurface(
+                                          brightness,
+                                        )
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                   child: InkWell(
@@ -352,13 +355,17 @@ class _CoveWindowsCommandPaletteDialogState
                                                     vertical: 2,
                                                   ),
                                               decoration: BoxDecoration(
-                                                color: CoveWindowsFluentTokens
-                                                    .keycapSurface(brightness),
+                                                color:
+                                                    CoveWindowsFluentTokens.keycapSurface(
+                                                      brightness,
+                                                    ),
                                                 borderRadius:
                                                     BorderRadius.circular(5),
                                                 border: Border.all(
-                                                  color: CoveWindowsFluentTokens
-                                                      .keycapBorder(brightness),
+                                                  color:
+                                                      CoveWindowsFluentTokens.keycapBorder(
+                                                        brightness,
+                                                      ),
                                                 ),
                                               ),
                                               child: Text(

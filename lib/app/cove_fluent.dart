@@ -11,6 +11,8 @@ import 'platform_interactions.dart';
 import '../player/subtitle_playback_policy.dart';
 import 'windows_window_controls.dart';
 
+part 'desktop/cinema.dart';
+
 const coveWindowsFontFamily = SubtitlePlaybackPolicy.fallbackFontFamily;
 
 // Flutter 仅支持按平台筛选普通资源。动态字体族同时注册两个字重，避免遮蔽常规体。
@@ -25,17 +27,17 @@ Future<void> loadCoveFontWeights() async {
 abstract final class CoveWindowsFluentTokens {
   static const double titleBarHeight = 48;
   static const double windowControlWidth = 46;
-  static const double paneOpenWidth = 264;
-  static const double paneOpenMinWidth = 244;
-  static const double paneOpenMaxWidth = 280;
-  static const double paneCompactWidth = 60;
+  static const double paneOpenWidth = 220;
+  static const double paneOpenMinWidth = 220;
+  static const double paneOpenMaxWidth = 220;
+  static const double paneCompactWidth = 0;
   static const double searchWidth = 356;
   static const double controlHeight = 32;
   static const double pageMaxWidth = 1520;
   static const double pageGutter = 24;
   static const double compactPageGutter = 18;
   static const double sectionRadius = 10;
-  static const double cardRadius = 10;
+  static const double cardRadius = 14;
   static const double heroRadius = 10;
   static const double popoverRadius = 12;
   static const double controlRadius = 6;
@@ -59,32 +61,32 @@ abstract final class CoveWindowsFluentTokens {
 
   static Color pageBackground(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF202020)
-      : const Color(0xFFF9F9F9);
+      ? const Color(0xFF06070A)
+      : const Color(0xFFF2F2F5);
 
   static Color micaBackground(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF181818)
-      : const Color(0xFFF3F3F3);
+      ? const Color(0xFF06070A)
+      : const Color(0xFFF2F2F5);
 
   static Color paneBackground(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF191919)
-      : const Color(0xFFF3F3F3);
+      ? const Color(0xFF141518)
+      : const Color(0xFFE9EAEE);
 
   static Color contentSurface(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF2B2B2B)
+      ? const Color(0xFF121316)
       : const Color(0xFFFFFFFF);
 
   static Color contentSurfaceSecondary(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF333333)
+      ? const Color(0xFF1B1C20)
       : const Color(0xFFF1F1F1);
 
   static Color elevatedHoverSurface(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF353535)
+      ? const Color(0xFF24252A)
       : const Color(0xFFEAEAEA);
 
   static Color selectedPillSurface(Brightness brightness) =>
@@ -95,7 +97,7 @@ abstract final class CoveWindowsFluentTokens {
   static Color selectedIndicatorColor(Brightness brightness) =>
       brightness == Brightness.dark
       ? const Color(0xFFE5E7EB)
-      : const Color(0xFF333333);
+      : const Color(0xFF1B1C20);
 
   static Color cardBorderColor(Brightness brightness) =>
       brightness == Brightness.dark
@@ -109,8 +111,8 @@ abstract final class CoveWindowsFluentTokens {
 
   static Color glassSurface(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xCC242424)
-      : const Color(0xEBFFFFFF);
+      ? const Color(0xA814151A)
+      : const Color(0xD6FFFFFF);
 
   static Color glassBorder(Brightness brightness) =>
       brightness == Brightness.dark
@@ -119,7 +121,7 @@ abstract final class CoveWindowsFluentTokens {
 
   static Color keycapSurface(Brightness brightness) =>
       brightness == Brightness.dark
-      ? const Color(0xFF2E2E2E)
+      ? const Color(0xFF1B1C20)
       : const Color(0xFFFFFFFF);
 
   static Color keycapBorder(Brightness brightness) =>
@@ -127,16 +129,15 @@ abstract final class CoveWindowsFluentTokens {
       ? Colors.white.withValues(alpha: 0.16)
       : const Color(0xFFDCDCDC);
 
-  static Color border(Brightness brightness) => brightness == Brightness.dark
-      ? const Color(0xFF383838)
-      : const Color(0xFFE5E5E5);
+  static Color border(Brightness brightness) => Colors.transparent;
 
   static Color subtleBorder(Brightness brightness) =>
       brightness == Brightness.dark
       ? Colors.white.withValues(alpha: 0.08)
       : Colors.black.withValues(alpha: 0.08);
 
-  static fluent.Typography typography(Brightness brightness, {
+  static fluent.Typography typography(
+    Brightness brightness, {
     String fontFamily = coveWindowsFontFamily,
   }) {
     final base = fluent.Typography.fromBrightness(brightness: brightness);
@@ -249,7 +250,8 @@ class CoveWindowsFluentTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final materialTheme = Theme.of(context);
     final brightness = materialTheme.brightness;
-    final fontFamily = materialTheme.textTheme.bodyMedium?.fontFamily == AppFontRuntime.family
+    final fontFamily =
+        materialTheme.textTheme.bodyMedium?.fontFamily == AppFontRuntime.family
         ? AppFontRuntime.family
         : coveWindowsFontFamily;
     final pageBackground = CoveWindowsFluentTokens.pageBackground(brightness);
@@ -262,6 +264,10 @@ class CoveWindowsFluentTheme extends StatelessWidget {
     final windowsMaterialTheme = materialTheme.copyWith(
       scaffoldBackgroundColor: pageBackground,
       colorScheme: materialTheme.colorScheme.copyWith(
+        primary: brightness == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF111114),
+        onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
         surface: pageBackground,
         surfaceContainerLowest: micaBackground,
         surfaceContainerLow: contentSurface,
@@ -270,28 +276,29 @@ class CoveWindowsFluentTheme extends StatelessWidget {
         surfaceContainerHighest: contentSurfaceSecondary,
         outlineVariant: border,
       ),
-      textTheme: materialTheme.textTheme.apply(
-        fontFamily: fontFamily,
-      ),
+      textTheme: materialTheme.textTheme.apply(fontFamily: fontFamily),
       primaryTextTheme: materialTheme.primaryTextTheme.apply(
         fontFamily: fontFamily,
       ),
     );
     final fluentTypography = CoveWindowsFluentTokens.typography(
-      brightness, fontFamily: fontFamily,
+      brightness,
+      fontFamily: fontFamily,
     );
     return Theme(
       data: windowsMaterialTheme,
       child: fluent.FluentTheme(
         data: fluent.FluentThemeData(
           brightness: brightness,
-          accentColor: fluent.Colors.blue,
+          accentColor: fluent.Colors.grey.toAccentColor(),
           fontFamily: fontFamily,
           typography: fluentTypography,
           visualDensity: fluent.VisualDensity.standard,
           scaffoldBackgroundColor: pageBackground,
           micaBackgroundColor: micaBackground,
-          acrylicBackgroundColor: CoveWindowsFluentTokens.glassSurface(brightness),
+          acrylicBackgroundColor: CoveWindowsFluentTokens.glassSurface(
+            brightness,
+          ),
           cardColor: contentSurface,
           navigationPaneTheme: fluent.NavigationPaneThemeData(
             backgroundColor: paneBackground,
@@ -325,7 +332,7 @@ class CoveWindowsGlassSurface extends StatelessWidget {
     this.enableBlur = true,
     this.color,
     this.borderColor,
-    this.borderWidth = 1,
+    this.borderWidth = 0,
     this.shadows,
   });
 
@@ -343,7 +350,8 @@ class CoveWindowsGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final fill = color ?? CoveWindowsFluentTokens.glassSurface(brightness);
-    final border = borderColor ?? CoveWindowsFluentTokens.glassBorder(brightness);
+    final border =
+        borderColor ?? CoveWindowsFluentTokens.glassBorder(brightness);
     final inner = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -499,7 +507,8 @@ class _CoveWindowsContextFlyoutState extends State<CoveWindowsContextFlyout> {
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onSecondaryTapDown: (details) {
-                final overlay = Navigator.of(context).overlay?.context.findRenderObject();
+                final overlay = Navigator.of(context).overlay?.context
+                    .findRenderObject();
                 final position = overlay is RenderBox && overlay.hasSize
                     ? overlay.globalToLocal(details.globalPosition)
                     : null;

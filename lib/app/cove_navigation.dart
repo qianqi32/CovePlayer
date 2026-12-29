@@ -14,11 +14,14 @@ import 'cove_fluent.dart';
 import 'cove_localizations.dart';
 import 'cove_motion.dart';
 import 'cove_windows_command_palette.dart';
-import 'platform_interactions.dart';
 import 'windows_window_controls.dart';
 
+import 'app_version.dart';
 part 'cove_navigation_models.dart';
 part 'cove_navigation_windows.dart';
+part 'desktop/islands.dart';
+part 'desktop/sources.dart';
+part 'desktop/sidebar.dart';
 part 'cove_navigation_mobile_shell.dart';
 
 const _floatingNavigationPreferredItemWidth = 80.0;

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/cove_fluent.dart';
@@ -14,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('CoveWindowsFluentTokens exposes layered surfaces and rounded radii', () {
     expect(CoveWindowsFluentTokens.sectionRadius, 10);
-    expect(CoveWindowsFluentTokens.cardRadius, 10);
+    expect(CoveWindowsFluentTokens.cardRadius, 14);
 
     for (final brightness in Brightness.values) {
       final page = CoveWindowsFluentTokens.pageBackground(brightness);
@@ -103,6 +104,10 @@ void main() {
         );
         expect(quickPlayButton, findsOneWidget);
 
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: tester.getCenter(quickPlayButton));
+        addTearDown(mouse.removePointer);
+        await tester.pumpAndSettle();
         await tester.tap(quickPlayButton);
         await tester.pump();
         expect(quickPlayCount, 1);
@@ -130,9 +135,9 @@ void main() {
 
     expect(win32, contains('DWMWA_SYSTEMBACKDROP_TYPE'));
     expect(win32, contains('DWMSBT_TABBEDWINDOW'));
-    expect(navWin, contains('_ActiveServiceTitlePill'));
-    expect(navWin, contains('_CoveWindowsCinemaSidebar'));
-    expect(navWin, contains('CoveWindowsFluentTokens.subtleBorder'));
+    expect(navWin, contains('_header('));
+    expect(navWin, contains('_sidebar('));
+    expect(navWin, contains('AnimatedOpacity'));
     expect(settingsSupport, contains('_windowsSettingsSearchPath('));
     expect(settings, contains('_windowsDestinationKeys'));
     expect(settings, contains('_flashWindowsDestination('));

@@ -152,22 +152,18 @@ void main() {
       );
       await tester.pump();
 
-      // Expanded sidebar is 216px wide by default above 1100px.
-      expect(
-        tester.getSize(find.byKey(const ValueKey('windows-cinema-sidebar'))).width,
-        CoveWindowsFluentTokens.paneOpenWidth,
-      );
-
-      // Collapse sidebar -> animates to 64px compact rail.
-      await tester.tap(
-        find.byKey(const ValueKey('windows-navigation-pane-toggle')),
-      );
+      final toggle = find.byKey(const ValueKey('windows-navigation-pane-toggle'));
+      final sidebar = find.byKey(const ValueKey('windows-cinema-sidebar'));
+      expect(sidebar, findsNothing);
+      await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(
-        tester.getSize(find.byKey(const ValueKey('windows-cinema-sidebar'))).width,
-        CoveWindowsFluentTokens.paneCompactWidth,
-      );
-
+      expect(sidebar, findsNothing);
+      expect(tester.getCenter(find.text('Stage Body')).dx, tester.view.physicalSize.width / tester.view.devicePixelRatio / 2);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(sidebar).width, CoveWindowsFluentTokens.paneOpenWidth);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
       // Dynamic back button is visible and invokes callback.
       final backBtn = find.byKey(const ValueKey('windows-title-bar-back'));
       expect(backBtn, findsOneWidget);
@@ -196,15 +192,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectedServerId, 'srv-b');
 
-      // Title-bar frosted search preserves submitted query.
-      await tester.enterText(
-        find.byKey(const ValueKey('windows-title-bar-search-field')),
-        'Interstellar',
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('windows-title-bar-search-submit')),
-      );
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(const ValueKey('windows-title-bar-command-trigger')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('windows-command-palette-input')), 'Interstellar');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('windows-command-search-media-query')));
+      await tester.pumpAndSettle();
       expect(searchedQuery, 'Interstellar');
       expect(tester.takeException(), isNull);
       } finally {

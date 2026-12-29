@@ -1,6 +1,26 @@
 part of 'app_preferences.dart';
 
+enum DesktopNavigation { islands, frameless, sidebar }
+
+const _desktopNavKey = 'desktop_navigation';
+const _collapseRowsKey = 'desktop_collapse_rows';
+
 extension AppPreferencesAppearance on AppPreferences {
+  DesktopNavigation get desktopNavigation => _desktopNavigation;
+  bool get collapseEmptyRows => _collapseEmptyRows;
+
+  Future<void> setDesktopNavigation(DesktopNavigation mode) async {
+    await _storage.write(key: _desktopNavKey, value: mode.name);
+    _desktopNavigation = mode;
+    notifyListeners();
+  }
+
+  Future<void> setCollapseEmptyRows(bool enabled) async {
+    await _storage.write(key: _collapseRowsKey, value: enabled.toString());
+    _collapseEmptyRows = enabled;
+    notifyListeners();
+  }
+
   Future<void> setThemeMode(ThemeMode value) async {
     if (_themeMode == value) return;
     _themeMode = value;

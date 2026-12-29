@@ -6,6 +6,8 @@ extension AppPreferencesRestore on AppPreferences {
     final values = <String, String?>{};
     final failedKeys = <String>[];
     const keys = <String>[
+      _desktopNavKey,
+      _collapseRowsKey,
       AppPreferences._themeModeKey,
       AppPreferences._materialDynamicColorEnabledKey,
       AppPreferences._amoledDarkModeKey,
@@ -251,6 +253,10 @@ extension AppPreferencesRestore on AppPreferences {
       failedKeys.addAll(keys);
     }
     if (_changeRevision != revisionAtStart) return;
+    _desktopNavigation = DesktopNavigation.values
+        .where((mode) => mode.name == values[_desktopNavKey])
+        .firstOrNull ?? DesktopNavigation.islands;
+    _collapseEmptyRows = values[_collapseRowsKey] != 'false';
     _themeMode =
         _themeModeFor(values[AppPreferences._themeModeKey]) ?? ThemeMode.system;
     _materialDynamicColorEnabled =

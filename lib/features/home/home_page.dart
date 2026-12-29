@@ -94,6 +94,7 @@ import '../servers/server_library_statistics_page.dart';
 import '../servers/server_routes_page.dart';
 import '../servers/server_authenticator.dart';
 import '../servers/session_controller.dart';
+import '../servers/media_events.dart';
 import '../servers/session_restore_failure.dart';
 import 'server_library_summary_controller.dart';
 import 'server_home_page.dart';
@@ -1293,6 +1294,8 @@ class _HomePageState extends State<HomePage> {
       ),
     ];
     return CoveWindowsNavigationView(
+      preferences: widget.preferences,
+      onRefresh: server == null ? null : () => MediaChange(server,libraryChanged:true).publish(),
       selectedIndex: fluentSelectedIndex,
       onSelected: hasActiveServerSection
           ? (index) => _selectTab(index == 0 ? 2 : 3)

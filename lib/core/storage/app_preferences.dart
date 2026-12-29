@@ -567,6 +567,8 @@ class AppPreferences extends ChangeNotifier {
   final Map<String, Object> _savedDanmakuValues = {};
   static const _highFrequencyWriteDelay = Duration(milliseconds: 250);
 
+  DesktopNavigation _desktopNavigation = DesktopNavigation.islands;
+  bool _collapseEmptyRows = true;
   ThemeMode _themeMode = ThemeMode.system;
   bool _materialDynamicColorEnabled = true;
   AppPaletteStyle _paletteStyle = AppPaletteStyle.tonalSpot;
