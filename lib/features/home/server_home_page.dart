@@ -1147,13 +1147,13 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
                           server: widget.server,
                           publishWindowsLibraries: true,
                           horizontalPadding: gutter,
-                        ),
-                        _DesktopRecommendations(
-                          server: widget.server,
-                          recommended: _recommended,
-                          episodes: _nextUp,
-                          onOpen: widget.onOpen,
-                          gutter: gutter,
+                          betweenOverviewAndRails: _DesktopRecommendations(
+                            server: widget.server,
+                            recommended: _recommended,
+                            episodes: _nextUp,
+                            onOpen: widget.onOpen,
+                            gutter: gutter,
+                          ),
                         ),
                         MediaRailSection(
                           title: context.l10n.text('播放列表与合集'),

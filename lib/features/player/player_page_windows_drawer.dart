@@ -1,5 +1,12 @@
 part of 'player_page.dart';
 
+const _windowsDrawerTabs = [
+  (id: 'audio-video', label: '音画', glyph: CovePlayerGlyph.engine),
+  (id: 'subtitle', label: '字幕', glyph: CovePlayerGlyph.subtitles),
+  (id: 'danmaku', label: '弹幕', glyph: CovePlayerGlyph.danmaku),
+  (id: 'queue', label: '选集', glyph: CovePlayerGlyph.queue),
+];
+
 class _WindowsPlayerSideDrawer extends StatelessWidget {
   const _WindowsPlayerSideDrawer({
     required this.activeTab,
@@ -109,13 +116,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final resolvedTab = activeTab.clamp(0, 3);
-    final tabs = [
-      ('audio-video', l10n.text('音画')),
-      ('subtitle', l10n.text('字幕')),
-      ('danmaku', l10n.text('弹幕')),
-      ('queue', l10n.text('选集')),
-    ];
+    final resolvedTab = queue.isEmpty && activeTab == 3 ? 0 : activeTab;
+    final tabs = queue.isEmpty ? _windowsDrawerTabs.take(3) : _windowsDrawerTabs;
 
     return CoveWindowsGlassSurface(
       key: const ValueKey('windows-player-side-drawer'),
@@ -143,8 +145,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(right: 4),
                         child: _DrawerTabPill(
-                          key: ValueKey('windows-drawer-tab-${tab.$1}'),
-                          label: tab.$2,
+                          key: ValueKey('windows-drawer-tab-${tab.id}'),
+                          label: l10n.text(tab.label),
                           selected: resolvedTab == index,
                           onTap: () => onSelectTab(index),
                         ),

@@ -280,13 +280,8 @@ extension _PlayerPageOverlays on _PlayerPageState {
             _selectTrack('secondarySubtitle', track),
         onFocusChange: _onPlayerControlFocusChange,
         onPanelVisibilityChanged: _onPlayerControlPanelChanged,
-        windowsSideDrawerOpen: _windowsSideDrawerOpen,
-        onToggleWindowsSideDrawer: _isWindows
-            ? () => _toggleWindowsSideDrawer()
-            : null,
-        onOpenWindowsQueueDrawer: _isWindows
-            ? () => _toggleWindowsSideDrawer(tab: 3)
-            : null,
+        windowsSideDrawerTab: _windowsSideDrawerOpen ? _windowsSideDrawerTab : null,
+        onToggleWindowsSideDrawer: (tab) => _toggleWindowsSideDrawer(tab: tab),
       ),
     ),
   );

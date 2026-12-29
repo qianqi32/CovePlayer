@@ -40,7 +40,6 @@ class _AudioVideoDrawerTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
     const resizeModes = [
       ('fit', '适应'),
       ('fill', '填充'),
@@ -70,17 +69,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
           decoderChoices!,
           const SizedBox(height: 9),
         ],
-        _DrawerSectionHeader(l10n.text('播放速度')),
-        _DrawerOptions(
-          children: [
-            for (final preset in speeds)
-              _DrawerChoicePill(
-                label: '${preset}x',
-                selected: (speed - preset).abs() < 0.01,
-                onTap: () => onSetSpeed(preset),
-              ),
-          ],
-        ),
+        _WindowsPlaybackSpeedPanel(speed: speed, onChanged: onSetSpeed),
         const SizedBox(height: 9),
         _DrawerSectionHeader(l10n.text('画面比例')),
         _DrawerOptions(

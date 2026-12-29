@@ -550,10 +550,10 @@ void main() {
     final mpvVideo = readDartLibrary('lib/player/mpv_video.dart');
 
     expect(surfaces, contains('_WindowsPlayerSpeedButton'));
-    expect(surfaces, contains('_WindowsPlayerTracksButton'));
+    expect(surfaces, contains('_WindowsPlaybackSpeedPanel'));
     expect(surfaces, contains('_showMediaDrawer'));
     expect(controls, contains('_WindowsPlayerSpeedButton'));
-    expect(controls, contains('_WindowsPlayerTracksButton'));
+    expect(controls, contains('_windowsDrawerTabs.indexed'));
     expect(controls, contains('_showMediaDrawer'));
     expect(interactions, contains('_isWindowsMouseGesture'));
     expect(interactions, contains('_rightArrowHoldTimer'));

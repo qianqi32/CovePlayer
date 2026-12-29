@@ -626,6 +626,12 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
           icon: Icons.skip_next_rounded,
           onPressed: () => unawaited(onNext()),
         ),
+      if (isWindowsDesktop)
+        CoveMenuAction(
+          label: text.text('更多字幕与双语设置'),
+          icon: Icons.subtitles_outlined,
+          onPressed: () => unawaited(_showSubtitlePanel(context)),
+        ),
       if (includeAudio && audioTracks.isNotEmpty)
         CoveMenuAction(
           label: text.text('音轨'),

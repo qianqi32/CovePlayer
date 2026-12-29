@@ -203,9 +203,8 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onSelectSecondarySubtitle,
     required this.onFocusChange,
     required this.onPanelVisibilityChanged,
-    this.windowsSideDrawerOpen = false,
-    this.onToggleWindowsSideDrawer,
-    this.onOpenWindowsQueueDrawer,
+    this.windowsSideDrawerTab,
+    required this.onToggleWindowsSideDrawer,
   });
 
   final bool visible;
@@ -399,9 +398,8 @@ class _PlayerControlLayer extends StatelessWidget {
   final ValueChanged<_Track?> onSelectSecondarySubtitle;
   final ValueChanged<bool> onFocusChange;
   final ValueChanged<bool> onPanelVisibilityChanged;
-  final bool windowsSideDrawerOpen;
-  final VoidCallback? onToggleWindowsSideDrawer;
-  final VoidCallback? onOpenWindowsQueueDrawer;
+  final int? windowsSideDrawerTab;
+  final ValueChanged<int> onToggleWindowsSideDrawer;
 
   @override
   Widget build(BuildContext context) {

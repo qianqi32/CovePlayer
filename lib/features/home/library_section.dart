@@ -47,6 +47,7 @@ class LibrarySections extends StatefulWidget {
     this.horizontalPadding = 20,
     this.landscape = false,
     this.overviewOnly = false,
+    this.betweenOverviewAndRails,
     this.publishWindowsLibraries = false,
     this.landscapeCardWidthScale = 1.55,
   });
@@ -55,6 +56,7 @@ class LibrarySections extends StatefulWidget {
   final double horizontalPadding;
   final bool landscape;
   final bool overviewOnly;
+  final Widget? betweenOverviewAndRails;
   final bool publishWindowsLibraries;
   final double landscapeCardWidthScale;
 
@@ -176,6 +178,7 @@ class _LibrarySectionsState extends State<LibrarySections> {
                   : _libraries.refresh,
               landscapeCardWidthScale: widget.landscapeCardWidthScale,
             ),
+          ?widget.betweenOverviewAndRails,
           if (!widget.overviewOnly)
             for (final library in arrangedLibraries)
               _LibraryRail(

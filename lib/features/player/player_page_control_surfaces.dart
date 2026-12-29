@@ -215,8 +215,6 @@ class _WindowsPlayerSpeedButton extends StatefulWidget {
 }
 
 class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
-  static const _presets = <double>[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0];
-
   final _controller = ValueNotifier(false);
   late final ValueNotifier<double> _speed = ValueNotifier(widget.speed);
   bool _reportedOpen = false;
@@ -247,374 +245,210 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
     super.dispose();
   }
 
-  String _formatSpeed(double value) =>
-      '${value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×';
-
-  void _applySpeed(double next) {
-    final clamped = (next.clamp(
-      playerMinimumSpeed,
-      playerMaximumSpeed,
-    )).toDouble();
-    final rounded = (clamped * 100).round() / 100;
-    _speed.value = rounded;
-    widget.onChanged(rounded);
-  }
-
-  void _showFlyout() {
-    if (_controller.value) {
-      Navigator.of(context, rootNavigator: true).pop();
-      return;
-    }
+  Future<void> _showFlyout() async {
+    if (_controller.value) return;
     _controller.value = true;
-    final inheritedTheme = Theme.of(context);
-    unawaited(
-      showDesktopPopover(
+    try {
+      await showDesktopPopover(
         context,
-        builder: (_) => Theme(
-          data: inheritedTheme,
-          child: CoveWindowsFluentTheme(
-            child: Builder(
-              builder: (context) {
-                final fluentTheme = fluent.FluentTheme.of(context);
-                final text = context.l10n;
-                return CoveDesktopPanel(
-                  color: const Color(0xEB222222),
-                  constraints: const BoxConstraints(maxWidth: 314),
-                  padding: const EdgeInsets.all(14),
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _speed,
-                    builder: (context, currentSpeed, _) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              text.text('播放速度'),
-                              style: fluentTheme.typography.bodyStrong,
-                            ),
-                            const Spacer(),
-                            Text(
-                              _formatSpeed(currentSpeed),
-                              style: fluentTheme.typography.bodyStrong
-                                  ?.copyWith(
-                                    color: fluentTheme.accentColor
-                                        .defaultBrushFor(
-                                          fluentTheme.brightness,
-                                        ),
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final preset in _presets)
-                              CoveDesktopPill(
-                                selected: (currentSpeed - preset).abs() < .01,
-                                onPressed: () => _applySpeed(preset),
-                                child: Text(_formatSpeed(preset)),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Slider(
-                          min: playerMinimumSpeed,
-                          max: playerMaximumSpeed,
-                          value: currentSpeed.clamp(
-                            playerMinimumSpeed,
-                            playerMaximumSpeed,
-                          ),
-                          onChanged: _applySpeed,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            CoveDesktopPill(
-                              onPressed: () => _applySpeed(currentSpeed - 0.1),
-                              child: const Text('-0.1×'),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: CoveDesktopPill(
-                                onPressed: () => _applySpeed(1.0),
-                                child: Text(text.text('重置 1×')),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            CoveDesktopPill(
-                              onPressed: () => _applySpeed(currentSpeed + 0.1),
-                              child: const Text('+0.1×'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+        builder: (_) => CoveDesktopPanel(
+          color: const Color(0xEB222222),
+          constraints: const BoxConstraints.tightFor(width: 320),
+          padding: const EdgeInsets.all(12),
+          child: SingleChildScrollView(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _speed,
+              builder: (_, value, _) => _WindowsPlaybackSpeedPanel(
+                speed: value,
+                onChanged: widget.onChanged,
+              ),
             ),
           ),
         ),
-      ).whenComplete(() {
-        if (mounted) _controller.value = false;
-      }),
-    );
+      );
+    } finally {
+      if (mounted) _controller.value = false;
+    }
   }
 
   @override
-  Widget build(BuildContext context) => CoveWindowsFluentTheme(
-    child: AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        _syncOpenState(_controller.value);
-        return _PlayerOverlayIconButton(
-          key: const ValueKey('windows-player-speed-button'),
-          tooltip: context.l10n.text('倍速'),
-          glyph: CovePlayerSpeed(widget.speed),
-          selected: _controller.value || (widget.speed - 1.0).abs() >= 0.01,
-          onPressed: _showFlyout,
-        );
-      },
-    ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) {
+      _syncOpenState(_controller.value);
+      return CoveDesktopPill(
+        key: const ValueKey('windows-player-speed-button'),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        label: context.l10n.text('倍速'),
+        selected: _controller.value,
+        onPressed: _showFlyout,
+        child: Text(_WindowsPlaybackSpeedPanel.label(widget.speed)),
+      );
+    },
   );
 }
 
-class _WindowsPlayerTracksButton extends StatefulWidget {
-  const _WindowsPlayerTracksButton({
-    required this.trackRevision,
-    required this.currentAudioTracks,
-    required this.currentSubtitleTracks,
-    required this.onSelectAudio,
-    required this.onSelectSubtitle,
-    required this.onOpenFullSubtitleSettings,
-    required this.onOpenChanged,
+class _WindowsPlaybackSpeedPanel extends StatefulWidget {
+  const _WindowsPlaybackSpeedPanel({
+    required this.speed,
+    required this.onChanged,
   });
 
-  final ValueListenable<int> trackRevision;
-  final List<_Track> Function() currentAudioTracks;
-  final List<_Track> Function() currentSubtitleTracks;
-  final ValueChanged<_Track?> onSelectAudio;
-  final ValueChanged<_Track?> onSelectSubtitle;
-  final VoidCallback onOpenFullSubtitleSettings;
-  final ValueChanged<bool> onOpenChanged;
+  final double speed;
+  final ValueChanged<double> onChanged;
+
+  static String label(double speed) =>
+      '${speed == speed.truncate() ? speed.toInt() : speed}×';
 
   @override
-  State<_WindowsPlayerTracksButton> createState() =>
-      _WindowsPlayerTracksButtonState();
+  State<_WindowsPlaybackSpeedPanel> createState() =>
+      _WindowsPlaybackSpeedPanelState();
 }
 
-class _WindowsPlayerTracksButtonState
-    extends State<_WindowsPlayerTracksButton> {
-  final _controller = ValueNotifier(false);
-  bool _reportedOpen = false;
-
-  void _syncOpenState(bool open) {
-    if (_reportedOpen == open) return;
-    _reportedOpen = open;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _reportedOpen == open) widget.onOpenChanged(open);
-    });
-  }
+class _WindowsPlaybackSpeedPanelState
+    extends State<_WindowsPlaybackSpeedPanel> {
+  final _input = TextEditingController();
+  bool _invalid = false;
 
   @override
   void dispose() {
-    if (_reportedOpen) {
-      _reportedOpen = false;
-      final onOpenChanged = widget.onOpenChanged;
-      WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
-    }
-    _controller.dispose();
+    _input.dispose();
     super.dispose();
   }
 
-  void _showFlyout() {
-    if (_controller.value) {
-      Navigator.of(context, rootNavigator: true).pop();
-      return;
-    }
-    _controller.value = true;
-    final inheritedTheme = Theme.of(context);
-    unawaited(
-      showDesktopPopover(
-        context,
-        builder: (flyoutContext) => Theme(
-          data: inheritedTheme,
-          child: CoveWindowsFluentTheme(
-            child: Builder(
-              builder: (context) {
-                final fluentTheme = fluent.FluentTheme.of(context);
-                final text = context.l10n;
-                return CoveDesktopPanel(
-                  color: const Color(0xEB222222),
-                  constraints: const BoxConstraints(
-                    maxWidth: 344,
-                    maxHeight: 420,
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: widget.trackRevision,
-                    builder: (context, _, _) {
-                      final audios = widget.currentAudioTracks();
-                      final subtitles = widget.currentSubtitleTracks();
-                      final anySubSelected = subtitles.any((t) => t.selected);
-                      return SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (audios.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                                child: Text(
-                                  text.text('音轨'),
-                                  style: fluentTheme.typography.bodyStrong,
-                                ),
-                              ),
-                              for (final track in audios)
-                                _WindowsFlyoutTrackRow(
-                                  label: track.label,
-                                  subtitle: track.language,
-                                  selected: track.selected,
-                                  onPressed: () => widget.onSelectAudio(track),
-                                ),
-                              const SizedBox(height: 10),
-                            ],
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                              child: Text(
-                                text.text('字幕'),
-                                style: fluentTheme.typography.bodyStrong,
-                              ),
-                            ),
-                            _WindowsFlyoutTrackRow(
-                              label: text.text('关闭字幕'),
-                              subtitle: null,
-                              selected: !anySubSelected,
-                              onPressed: () => widget.onSelectSubtitle(null),
-                            ),
-                            for (final track in subtitles)
-                              _WindowsFlyoutTrackRow(
-                                label: track.label,
-                                subtitle: track.language,
-                                selected: track.selected,
-                                onPressed: () => widget.onSelectSubtitle(track),
-                              ),
-                            const SizedBox(height: 8),
-                            CoveDesktopPill(
-                              onPressed: () {
-                                Navigator.of(
-                                  context,
-                                  rootNavigator: true,
-                                ).pop();
-                                widget.onOpenFullSubtitleSettings();
-                              },
-                              child: Text(text.text('更多字幕与双语设置')),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ).whenComplete(() {
-        if (mounted) _controller.value = false;
-      }),
-    );
+  void _apply(double value) {
+    _input.clear();
+    if (_invalid) setState(() => _invalid = false);
+    widget.onChanged(value);
   }
 
-  @override
-  Widget build(BuildContext context) => CoveWindowsFluentTheme(
-    child: AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        _syncOpenState(_controller.value);
-        final hasSub = widget.currentSubtitleTracks().any((t) => t.selected);
-        return _PlayerOverlayIconButton(
-          key: const ValueKey('windows-player-tracks-button'),
-          tooltip: context.l10n.text('音轨与字幕'),
-          glyph: const CovePlayerIcon(CovePlayerGlyph.subtitles),
-          selected: _controller.value || hasSub,
-          onPressed: _showFlyout,
-        );
-      },
-    ),
+  void _submit() {
+    final value = parsePlayerSpeed(_input.text);
+    if (value == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    _apply(value);
+  }
+
+  void _step(double delta) => _apply(
+    ((widget.speed + delta) * 100).round().clamp(
+          (playerMinimumSpeed * 100).round(),
+          (playerMaximumSpeed * 100).round(),
+        ) /
+        100,
   );
-}
-
-class _WindowsFlyoutTrackRow extends StatelessWidget {
-  const _WindowsFlyoutTrackRow({
-    required this.label,
-    required this.subtitle,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final String label;
-  final String? subtitle;
-  final bool selected;
-  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final fluentTheme = fluent.FluentTheme.of(context);
-    return InkWell(
-      onTap: onPressed,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected
-              ? fluentTheme.accentColor
-                    .defaultBrushFor(fluentTheme.brightness)
-                    .withValues(alpha: 0.14)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
+    final text = context.l10n;
+    final speed = widget.speed;
+    const compact = EdgeInsets.symmetric(horizontal: 7);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          spacing: 6,
           children: [
-            SizedBox(
-              width: 18,
-              child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: fluentTheme.accentColor.defaultBrushFor(
-                        fluentTheme.brightness,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: fluentTheme.typography.body,
+            Expanded(child: _DrawerSectionHeader(text.text('播放速度'))),
+            DecoratedBox(
+              decoration: const ShapeDecoration(
+                color: Colors.white12,
+                shape: StadiumBorder(),
               ),
-            ),
-            if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Text(
-                subtitle!,
-                style: fluentTheme.typography.caption?.copyWith(
-                  color: fluentTheme.resources.textFillColorSecondary,
+              child: Padding(
+                padding: compact,
+                child: Text(
+                  _WindowsPlaybackSpeedPanel.label(speed),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ],
+            ),
+            if (speed != 1)
+              CoveDesktopPill(
+                padding: compact,
+                onPressed: () => _apply(1),
+                child: Text(text.text('重置 1×')),
+              ),
           ],
         ),
-      ),
+        const SizedBox(height: 6),
+        _DrawerOptions(
+          children: [
+            for (final value in const [0.75, 1.0, 1.25, 1.5, 2.0])
+              _DrawerChoicePill(
+                key: ValueKey('speed-preset-$value'),
+                label: _WindowsPlaybackSpeedPanel.label(value),
+                selected: speed == value,
+                onTap: () => _apply(value),
+              ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 2,
+            trackShape: const RoundedRectSliderTrackShape(),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+          ),
+          child: Slider(
+            value: speed.clamp(playerMinimumSpeed, playerMaximumSpeed),
+            min: playerMinimumSpeed,
+            max: playerMaximumSpeed,
+            activeColor: Colors.white,
+            inactiveColor: Colors.white24,
+            onChanged: (value) => _apply((value * 100).round() / 100),
+          ),
+        ),
+        Row(
+          spacing: 4,
+          children: [
+            CoveDesktopPill(
+              padding: compact,
+              onPressed: () => _step(-0.1),
+              child: const Text('-0.1×'),
+            ),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('windows-speed-input'),
+                controller: _input,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(
+                  hintText: '0.25–8.0',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onSubmitted: (_) => _submit(),
+              ),
+            ),
+            CoveDesktopPill(
+              padding: compact,
+              onPressed: () => _step(0.1),
+              child: const Text('+0.1×'),
+            ),
+            CoveDesktopPill(
+              padding: compact,
+              onPressed: _submit,
+              child: Text(text.text('应用')),
+            ),
+          ],
+        ),
+        if (_invalid)
+          Text(
+            text.text('请输入 0.25 至 8.0 之间的数字'),
+            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+          ),
+      ],
     );
   }
 }

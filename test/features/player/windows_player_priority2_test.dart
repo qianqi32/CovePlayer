@@ -4,6 +4,7 @@ import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/cove_localizations.dart';
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
+import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/player/playback_target.dart';
 import 'package:cove_player/features/player/player_page.dart';
 import 'package:cove_player/features/servers/server.dart';
@@ -15,6 +16,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _DrawerPreferences extends AppPreferences {
+  @override
+  PlaybackFallbackEngine get playbackFallbackEngine =>
+      PlaybackFallbackEngine.off;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +58,7 @@ void main() {
           userName: 'Alice',
           deviceId: 'win-device',
         );
-        final prefs = AppPreferences();
+        final prefs = _DrawerPreferences();
 
         await tester.pumpWidget(
           CoveDesignSystemScope(
@@ -60,6 +67,7 @@ void main() {
               media: MediaBrowseLayout.fromPreferences(prefs),
               imageQuality: ImageQuality.standard,
               child: MaterialApp(
+                locale: const Locale('zh'),
                 theme: ThemeData.light(useMaterial3: true),
                 localizationsDelegates: const [
                   CoveLocalizations.delegate,
@@ -71,6 +79,20 @@ void main() {
                 supportedLocales: CoveLocalizations.supportedLocales,
                 home: PlayerPage(
                   server: server,
+                  queue: const [
+                    MediaItem(
+                      id: 'item-1',
+                      name: '第一集',
+                      type: 'Episode',
+                      isFolder: false,
+                    ),
+                    MediaItem(
+                      id: 'item-2',
+                      name: '第二集',
+                      type: 'Episode',
+                      isFolder: false,
+                    ),
+                  ],
                   preferences: prefs,
                   playbackPreferences: prefs.playbackPreferences(),
                   engine: PlayerEnginePreference.mdk,
@@ -110,7 +132,7 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(
-          find.byKey(const ValueKey('windows-player-side-drawer-button')),
+          find.byKey(const ValueKey('windows-player-audio-video-button')),
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 320));
@@ -130,15 +152,27 @@ void main() {
           expect(button.hitTestable(), findsOneWidget);
           expect(tester.getSize(button).width, greaterThan(50));
         }
-        await tester.tap(find.text('1.5x'));
+        final shortcuts = ['audio-video', 'subtitle', 'danmaku', 'queue']
+            .map((id) => find.byKey(ValueKey('windows-player-$id-button')))
+            .toList();
+        for (var i = 1; i < shortcuts.length; i++) {
+          expect(
+            tester.getCenter(shortcuts[i]).dx,
+            greaterThan(tester.getCenter(shortcuts[i - 1]).dx),
+          );
+        }
+        final row = [0.75, 1.0, 1.25, 1.5, 2.0].map(
+          (value) =>
+              tester.getCenter(find.byKey(ValueKey('speed-preset-$value'))).dy,
+        );
+        expect(row.toSet(), hasLength(1));
+        await tester.tap(find.byKey(const ValueKey('speed-preset-1.5')));
         await tester.pump();
         expect(
           find.byKey(const ValueKey('windows-player-osd-pill')),
           findsOneWidget,
         );
-        await tester.tap(
-          find.byKey(const ValueKey('windows-drawer-tab-subtitle')),
-        );
+        await tester.tap(shortcuts[1]);
         await tester.pump();
         expect(find.text('字幕字号'), findsOneWidget);
 
@@ -171,6 +205,34 @@ void main() {
           findsNothing,
         );
 
+        await tester.tap(shortcuts.last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('第二集'), findsWidgets);
+        await tester.tap(shortcuts.last);
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('windows-player-side-drawer')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('windows-player-speed-button')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final input = find.byKey(const ValueKey('windows-speed-input'));
+        await tester.enterText(input, '8.01');
+        await tester.tap(find.text('应用'));
+        await tester.pump();
+        expect(find.text('请输入 0.25 至 8.0 之间的数字'), findsOneWidget);
+        await tester.enterText(input, '1.35');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(find.text('请输入 0.25 至 8.0 之间的数字'), findsNothing);
+        expect(find.textContaining('1.35'), findsWidgets);
+        Navigator.of(tester.element(input)).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(minutes: 2));
         expect(tester.takeException(), isNull);

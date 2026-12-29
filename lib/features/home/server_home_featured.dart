@@ -347,7 +347,7 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
     final windows = isWindowsDesktop;
     final fluentWindows = windows && widget.fluentWindows;
     if (fluentWindows) {
-      return _buildWindowsCinemaSpotlight(context, viewportSize);
+      return _buildWindowsCinemaSpotlight(context);
     }
     final pageSurfaceColor =
         _activeArtworkSurfaceColor ?? Theme.of(context).colorScheme.surface;
@@ -538,10 +538,10 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
     );
   }
 
-  Widget _buildWindowsCinemaSpotlight(BuildContext context, Size viewportSize) {
+  Widget _buildWindowsCinemaSpotlight(BuildContext context) {
     return SizedBox(
       key: const ValueKey('windows-spotlight-hero'),
-      height: (viewportSize.height - 64).clamp(540.0, 600.0),
+      height: 600,
       child: MouseRegion(
         onEnter: (_) => _setHovered(true),
         onExit: (_) => _setHovered(false),

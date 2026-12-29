@@ -32,7 +32,7 @@ class _DesktopRecommendations extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (ranked.isNotEmpty) ...[
-              _heading(context, '推荐口碑榜'),
+              _heading(context, '高分口碑榜'),
               SizedBox(
                 height: 168,
                 child: ListView.separated(

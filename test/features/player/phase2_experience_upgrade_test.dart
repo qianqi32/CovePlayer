@@ -24,6 +24,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+class _DrawerPreferences extends AppPreferences {
+  @override
+  PlaybackFallbackEngine get playbackFallbackEngine => PlaybackFallbackEngine.off;
+}
+
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
@@ -163,7 +168,7 @@ void main() {
             userName: 'Alice',
             deviceId: 'win-device',
           );
-          final prefs = AppPreferences();
+          final prefs = _DrawerPreferences();
           final endpoint = DanmuApiEndpoint.tryParse(
             name: 'LogVar',
             baseUrl: 'https://danmu.example',
@@ -214,7 +219,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 250));
 
           await tester.tap(
-            find.byKey(const ValueKey('windows-player-side-drawer-button')),
+            find.byKey(const ValueKey('windows-player-audio-video-button')),
           );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 320));
@@ -228,8 +233,10 @@ void main() {
             findsOneWidget,
           );
 
+          expect(find.byKey(const ValueKey('windows-player-queue-button')), findsNothing);
+          expect(find.byKey(const ValueKey('windows-drawer-tab-queue')), findsNothing);
           await tester.tap(
-            find.byKey(const ValueKey('windows-drawer-tab-danmaku')),
+            find.byKey(const ValueKey('windows-player-danmaku-button')),
           );
           await tester.pump();
 

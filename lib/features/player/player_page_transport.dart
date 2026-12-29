@@ -316,14 +316,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             onToggleMute: onToggleMute,
             onOpenChanged: onPanelVisibilityChanged,
           ),
-        if (windows && preferences.playerUiPreferences.showDanmakuButton)
-          _PlayerOverlayIconButton(
-            tooltip: text.text('弹幕'),
-            glyph: const CovePlayerIcon(CovePlayerGlyph.danmaku),
-            selected: danmakuVisible,
-            onPressed: onToggleDanmaku,
-          )
-        else if (!windows &&
+        if (!windows &&
             preferences.playerUiPreferences.showDanmakuButton &&
             (touchLayout ||
                 hasDanmaku ||
@@ -347,18 +340,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             icon: Icons.manage_search_outlined,
             onPressed: () => unawaited(onShowTimeline()),
           ),
-        if (windows)
-          _WindowsPlayerTracksButton(
-            trackRevision: trackRevision,
-            currentAudioTracks: currentAudioTracks,
-            currentSubtitleTracks: currentSubtitleTracks,
-            onSelectAudio: onSelectAudio,
-            onSelectSubtitle: onSelectSubtitle,
-            onOpenFullSubtitleSettings: () =>
-                unawaited(_showSubtitlePanel(context)),
-            onOpenChanged: onPanelVisibilityChanged,
-          )
-        else
+        if (!windows)
           Builder(
             builder: (anchorContext) => _PlayerOverlayIconButton(
               tooltip: touchLayout ? text.text('音轨与字幕') : text.text('字幕'),
@@ -371,11 +353,10 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                   : _showSubtitlePanel(context),
             ),
           ),
-        if (!touchLayout)
+        if (!windows && !touchLayout)
           _PlayerOverlayIconButton(
             tooltip: text.text('音轨'),
             icon: Icons.audiotrack_rounded,
-            glyph: windows ? const CovePlayerIcon(CovePlayerGlyph.audio) : null,
             muted: audioTracks.isEmpty,
             onPressed: audioTracks.isEmpty
                 ? null
@@ -394,17 +375,11 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             onChanged: onSetSpeed,
             onOpenChanged: onPanelVisibilityChanged,
           ),
-        if (hasQueue)
+        if (!windows && hasQueue)
           _PlayerOverlayIconButton(
             tooltip: text.text('选集'),
             icon: Icons.playlist_play_rounded,
-            glyph: windows ? const CovePlayerIcon(CovePlayerGlyph.queue) : null,
-            onPressed:
-                windows &&
-                    preferences.episodePanelStyle != EpisodePanelStyle.bottom &&
-                    onOpenWindowsQueueDrawer != null
-                ? onOpenWindowsQueueDrawer
-                : () => unawaited(onShowQueue()),
+            onPressed: () => unawaited(onShowQueue()),
           ),
         if (windows) ...[
           _PlayerOverlayIconButton(
@@ -437,14 +412,6 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                 : Icons.fullscreen_rounded,
             onPressed: onToggleWindowFullscreen,
           ),
-        if (windows && onToggleWindowsSideDrawer != null)
-          _PlayerOverlayIconButton(
-            key: const ValueKey('windows-player-side-drawer-button'),
-            tooltip: text.text('实时调节面板'),
-            glyph: const CovePlayerIcon(CovePlayerGlyph.engine),
-            selected: windowsSideDrawerOpen,
-            onPressed: onToggleWindowsSideDrawer,
-          ),
         if (!touchLayout)
           _buildMoreMenuButton(
             context,
@@ -453,6 +420,23 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             touchSideRails: false,
             icon: Icons.more_vert_rounded,
           ),
+        if (windows) ...[
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            width: 1,
+            height: 16,
+            color: Colors.white.withValues(alpha: 0.14),
+          ),
+          for (final (index, tab) in _windowsDrawerTabs.indexed)
+            if (index != 3 || hasQueue)
+              _PlayerOverlayIconButton(
+                key: ValueKey('windows-player-${tab.id}-button'),
+                tooltip: text.text(tab.label),
+                glyph: CovePlayerIcon(tab.glyph),
+                selected: windowsSideDrawerTab == index,
+                onPressed: () => onToggleWindowsSideDrawer(index),
+              ),
+        ],
       ],
     );
   }
