@@ -25,6 +25,16 @@
 
 namespace {
 
+bool ShouldForwardAccessibilityGetObject() {
+  wchar_t flag[8] = {};
+  if (GetEnvironmentVariableW(L"COVE_ENABLE_WINDOWS_ACCESSIBILITY", flag, 8) == 1 &&
+      flag[0] == L'1') {
+    return true;
+  }
+  BOOL reader = FALSE;
+  return SystemParametersInfoW(SPI_GETSCREENREADER, 0, &reader, 0) && reader;
+}
+
 std::optional<bool> ToggleSessionMute() {
   using Microsoft::WRL::ComPtr;
   ComPtr<IMMDeviceEnumerator> devices;
@@ -296,6 +306,9 @@ class PlayerHostWindow : public Win32Window {
   LRESULT MessageHandler(HWND window, UINT const message,
                          WPARAM const wparam,
                          LPARAM const lparam) noexcept override {
+    if (message == WM_GETOBJECT && !ShouldForwardAccessibilityGetObject()) {
+      return DefWindowProc(window, message, wparam, lparam);
+    }
     LRESULT result = 0;
     if (owner_ != nullptr && owner_->HandlePlayerHostMessage(
                                  window, message, wparam, lparam, &result)) {
@@ -1131,6 +1144,9 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_GETOBJECT && !ShouldForwardAccessibilityGetObject()) {
+    return DefWindowProc(hwnd, message, wparam, lparam);
+  }
   if (message == kCoveOpenRequestMessage) {
     HWND active = ActiveWindow();
     if (active != nullptr) {
