@@ -75,9 +75,9 @@ extension _MediaDetailFluent on _DetailContentState {
                               stops: const [0.0, 0.24, 0.56, 0.86, 1.0],
                               colors: isDark
                                   ? [
-                                      const Color(0x36000000),
+                                      const Color(0x66000000),
                                       Colors.transparent,
-                                      backgroundColor.withValues(alpha: .46),
+                                      backgroundColor.withValues(alpha: .68),
                                       backgroundColor.withValues(alpha: .94),
                                       backgroundColor,
                                     ]
@@ -120,7 +120,7 @@ extension _MediaDetailFluent on _DetailContentState {
                                 end: Alignment.centerRight,
                                 stops: [0.0, 0.50, 1.0],
                                 colors: [
-                                  Color(0x88000000),
+                                  Color(0xA8000000),
                                   Color(0x28000000),
                                   Color(0x00000000),
                                 ],
@@ -152,7 +152,7 @@ extension _MediaDetailFluent on _DetailContentState {
                                     Theme.of(context).brightness ==
                                         Brightness.dark
                                     ? Colors.white
-                                    : const Color(0xFF202020),
+                                    : const Color(0xFF111114),
                               ),
                               child: _HeroActionButton(
                                 key: const ValueKey('windows-detail-back'),
@@ -166,7 +166,7 @@ extension _MediaDetailFluent on _DetailContentState {
                         ),
                       PositionedDirectional(
                         end: 24,
-                        top: 16,
+                        top: 70,
                         child: CoveWindowsGlassSurface(
                           borderRadius: BorderRadius.circular(999),
                           color: CoveWindowsFluentTokens.glassSurface(
@@ -183,7 +183,7 @@ extension _MediaDetailFluent on _DetailContentState {
                                   Theme.of(context).brightness ==
                                       Brightness.dark
                                   ? Colors.white
-                                  : const Color(0xFF202020),
+                                  : const Color(0xFF111114),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -250,129 +250,119 @@ extension _MediaDetailFluent on _DetailContentState {
                         )
                       else if (resolvedDetail != null)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(32, 64, 32, 24),
-                          child: Align(
-                            alignment: AlignmentDirectional.bottomCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1200),
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final wideHero = constraints.maxWidth >= 680;
-                                  final detailsColumn = Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _WindowsDetailLogoOrTitle(
-                                        server: server,
-                                        detail: resolvedDetail,
-                                      ),
-                                      if (ratingBadges.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        _WindowsDetailRatingsRow(
-                                          badges: ratingBadges,
-                                        ),
-                                      ],
-                                      const SizedBox(height: 8),
-                                      _WindowsDetailMetadata(
-                                        detail: resolvedDetail,
-                                        selectedSource: effectiveSource,
-                                      ),
-                                      if (!compactHero &&
-                                          resolvedDetail
-                                              .studios
-                                              .isNotEmpty) ...[
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          '${context.l10n.text('工作室')} · '
-                                          '${resolvedDetail.studios.take(4).join(' · ')}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: fluent.FluentTheme.of(context)
-                                              .typography
-                                              .caption
-                                              ?.copyWith(
-                                                color:
-                                                    fluent.FluentTheme.of(
-                                                          context,
-                                                        )
-                                                        .resources
-                                                        .textFillColorSecondary,
-                                              ),
-                                        ),
-                                      ],
-                                      if (overview != null &&
-                                          overview.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          overview,
-                                          maxLines: compactHero ? 2 : 3,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: fluent.FluentTheme.of(context)
-                                              .typography
-                                              .body
-                                              ?.copyWith(
-                                                color:
-                                                    fluent.FluentTheme.of(
-                                                          context,
-                                                        )
-                                                        .resources
-                                                        .textFillColorSecondary,
-                                              ),
-                                        ),
-                                      ],
-                                      if (onPlay != null) ...[
-                                        const SizedBox(height: 16),
-                                        _WindowsDetailPlaybackControls(
-                                          sources: resolvedDetail.mediaVersions,
-                                          selectedSource: effectiveSource,
-                                          selectedAudioStreamIndex:
-                                              selectedAudioStreamIndex,
-                                          selectedSubtitleStreamIndex:
-                                              selectedSubtitleStreamIndex,
-                                          selectedSecondarySubtitleStreamIndex:
-                                              selectedSecondarySubtitleStreamIndex,
-                                          subtitleSelectionDisabled:
-                                              subtitleSelectionDisabled,
-                                          isStartingPlayback:
-                                              isStartingPlayback,
-                                          hasResume: hasResume,
-                                          onPlay: onPlay,
-                                          onSelectSource: onSelectVersion,
-                                          onSelectAudioTrack:
-                                              onSelectAudioTrack,
-                                          onSelectSubtitleTrack:
-                                              onSelectSubtitleTrack,
-                                          onUseServerDefaultSubtitle:
-                                              onUseServerDefaultSubtitle,
-                                          onDisableSubtitle: onDisableSubtitle,
-                                          onSelectSecondarySubtitleTrack:
-                                              onSelectSecondarySubtitleTrack,
-                                        ),
-                                      ],
-                                      if (heroActions != null) ...[
-                                        const SizedBox(height: 12),
-                                        heroActions,
-                                      ],
-                                    ],
-                                  );
-                                  return wideHero
-                                      ? Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.end,
-                                          children: [
-                                            _WindowsDetailPosterCard(
-                                              server: server,
-                                              detail: resolvedDetail,
-                                            ),
-                                            const SizedBox(width: 24),
-                                            Expanded(child: detailsColumn),
-                                          ],
-                                        )
-                                      : detailsColumn;
-                                },
-                              ),
-                            ),
+                          padding: const EdgeInsets.fromLTRB(86, 118, 28, 26),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final wide = constraints.maxWidth >= 650;
+                              final detailsColumn = Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _WindowsDetailMetadata(
+                                    detail: resolvedDetail,
+                                    selectedSource: effectiveSource,
+                                  ),
+                                  if (ratingBadges.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    _WindowsDetailRatingsRow(
+                                      badges: ratingBadges,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  _WindowsDetailLogoOrTitle(
+                                    server: server,
+                                    detail: resolvedDetail,
+                                  ),
+                                  if (!compactHero &&
+                                      resolvedDetail.studios.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${context.l10n.text('工作室')} · '
+                                      '${resolvedDetail.studios.take(4).join(' · ')}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fluent.FluentTheme.of(context)
+                                          .typography
+                                          .caption
+                                          ?.copyWith(
+                                            color: fluent.FluentTheme.of(
+                                              context,
+                                            ).resources.textFillColorSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                  if (overview != null &&
+                                      overview.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      overview,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fluent.FluentTheme.of(context)
+                                          .typography
+                                          .body
+                                          ?.copyWith(
+                                            color: fluent.FluentTheme.of(
+                                              context,
+                                            ).resources.textFillColorSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                              final controls = onPlay == null
+                                  ? heroActions
+                                  : _WindowsDetailPlaybackControls(
+                                      actions: heroActions,
+                                      engine: widget.playerEngine,
+                                      selectEngine: widget.onSelectPlayerEngine,
+                                      external: onExternalPlay,
+                                      cast: onCast,
+                                      match: onSearchOtherSources,
+                                      sources: resolvedDetail.mediaVersions,
+                                      selectedSource: effectiveSource,
+                                      selectedAudioStreamIndex:
+                                          selectedAudioStreamIndex,
+                                      selectedSubtitleStreamIndex:
+                                          selectedSubtitleStreamIndex,
+                                      selectedSecondarySubtitleStreamIndex:
+                                          selectedSecondarySubtitleStreamIndex,
+                                      subtitleSelectionDisabled:
+                                          subtitleSelectionDisabled,
+                                      isStartingPlayback: isStartingPlayback,
+                                      hasResume: hasResume,
+                                      onPlay: onPlay,
+                                      onSelectSource: onSelectVersion,
+                                      onSelectAudioTrack: onSelectAudioTrack,
+                                      onSelectSubtitleTrack:
+                                          onSelectSubtitleTrack,
+                                      onUseServerDefaultSubtitle:
+                                          onUseServerDefaultSubtitle,
+                                      onDisableSubtitle: onDisableSubtitle,
+                                      onSelectSecondarySubtitleTrack:
+                                          onSelectSecondarySubtitleTrack,
+                                    );
+                              if (!wide) {
+                                return Column(
+                                  spacing: 14,
+                                  children: [detailsColumn, ?controls],
+                                );
+                              }
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                spacing: 20,
+                                children: [
+                                  if (constraints.maxWidth > 960)
+                                    _WindowsDetailPosterCard(
+                                      server: server,
+                                      detail: resolvedDetail,
+                                    ),
+                                  Expanded(child: detailsColumn),
+                                  if (controls != null)
+                                    SizedBox(width: 264, child: controls),
+                                ],
+                              );
+                            },
                           ),
                         ),
                     ],
@@ -380,13 +370,36 @@ extension _MediaDetailFluent on _DetailContentState {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(32, 24, 32, 48),
+                padding: const EdgeInsets.fromLTRB(86, 24, 32, 48),
                 sliver: SliverToBoxAdapter(
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1200),
-                      child: detailBody,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (resolvedDetail != null &&
+                              resolvedDetail.isPlayable)
+                            _WindowsResources(
+                              key: ValueKey(resolvedDetail.id),
+                              server: server,
+                              detail: resolvedDetail,
+                              selected: effectiveSource,
+                              audio: selectedAudioStreamIndex,
+                              subtitle: selectedSubtitleStreamIndex,
+                              disabled: subtitleSelectionDisabled,
+                              others:
+                                  otherSourceSearchResult?.entries ?? const [],
+                              select: onSelectVersion,
+                              playOther: onSelectOtherSource,
+                              search: onSearchOtherSources,
+                              searching: otherSourceSearchInProgress,
+                              failed: otherSourceSearchFailed,
+                            ),
+                          detailBody,
+                        ],
+                      ),
                     ),
                   ),
                 ),

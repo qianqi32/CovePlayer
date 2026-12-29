@@ -416,7 +416,7 @@ void main() {
       'lib/features/home/library_section.dart',
     ).readAsStringSync();
     final detailWindows = File(
-      'lib/features/library/media_detail_windows_widgets.dart',
+      'lib/features/library/media_detail_windows_episodes.dart',
     ).readAsStringSync();
     final playerSurfaces = File(
       'lib/features/player/player_page_control_surfaces.dart',

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:cove_player/core/cache/media_snapshot_store.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/app/router.dart';
@@ -1016,6 +1018,7 @@ void main() {
   });
 
   testWidgets('Windows 详情首屏可切换媒体源并同步轨道', (tester) async {
+    MediaSnapshotStore.configure(enabled:false,maximumAge:Duration.zero);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view
@@ -1034,6 +1037,7 @@ void main() {
     await tester.pumpWidget(_detailHarness(repository: repository));
     await tester.pumpAndSettle();
 
+    expect(find.text('资源'), findsOneWidget);
     final split = find.byKey(const ValueKey('playback-source-choice'));
     expect(split, findsOneWidget);
     expect(find.byType(fluent.SplitButton), findsOneWidget);
@@ -1052,7 +1056,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('影院版'), findsOneWidget);
+    expect(find.textContaining('当前版本 · 影院版'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('playback-audio-choice')));
     await tester.pumpAndSettle();
     expect(
@@ -1248,6 +1252,7 @@ Widget _detailHarness({
   required MediaServerRepository repository,
   ValueChanged<PlayerRouteArguments>? onPlayerRoute,
 }) => MaterialApp(
+  localizationsDelegates: const [fluent.FluentLocalizations.delegate,GlobalMaterialLocalizations.delegate,GlobalWidgetsLocalizations.delegate],
   onGenerateRoute: (settings) {
     if (settings.name == AppRoutes.player) {
       onPlayerRoute?.call(settings.arguments! as PlayerRouteArguments);

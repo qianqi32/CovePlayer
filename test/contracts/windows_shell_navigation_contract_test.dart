@@ -31,6 +31,7 @@ void main() {
     'lib/features/library/search_page.dart',
   ).readAsStringSync();
   final detail = [
+    File('lib/features/library/media_detail_windows_playback.dart').readAsStringSync(),
     File('lib/features/library/media_detail_layout.dart').readAsStringSync(),
     File('lib/features/library/media_detail_fluent.dart').readAsStringSync(),
     File('lib/features/library/media_detail_page.dart').readAsStringSync(),
