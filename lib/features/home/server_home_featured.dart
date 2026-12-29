@@ -542,6 +542,7 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
         child: Stack(
           fit: StackFit.expand,
           children: [
+            const CoveDesktopHeroMarker(),
             NotificationListener<ScrollNotification>(
               onNotification: _handleScrollNotification,
               child: PageView.builder(

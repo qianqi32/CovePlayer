@@ -129,6 +129,13 @@ class CoveWindowsNavigationView extends StatefulWidget {
 class _CoveWindowsNavigationViewState extends State<CoveWindowsNavigationView> {
   var _localMode = DesktopNavigation.islands;
   bool _scrolled = false;
+  _CoveDesktopHeroMarkerState? _visibleHero;
+
+  void _reportHero(_CoveDesktopHeroMarkerState hero, bool visible) {
+    if (!mounted || visible == (_visibleHero == hero)) return;
+    setState(() => _visibleHero = visible ? hero : null);
+  }
+
   DesktopNavigation get _mode =>
       widget.preferences?.desktopNavigation ?? _localMode;
   void _switch(DesktopNavigation mode) {
@@ -210,7 +217,7 @@ class _CoveWindowsNavigationViewState extends State<CoveWindowsNavigationView> {
     final sidebar = _mode == DesktopNavigation.sidebar;
     final islands = _mode == DesktopNavigation.islands;
     final back = widget.canNavigateBack?.value ?? false;
-    final hero = back || _section('home')?.selected == true;
+    final edgeToEdge = back || _section('home')?.selected == true;
     final background = CoveWindowsFluentTokens.pageBackground(
       Theme.of(context).brightness,
     );
@@ -230,8 +237,8 @@ class _CoveWindowsNavigationViewState extends State<CoveWindowsNavigationView> {
               },
               child: Padding(
                 padding: EdgeInsets.only(
-                  top: hero ? 0 : 68,
-                  left: islands && !hero ? 74 : 0,
+                  top: edgeToEdge ? 0 : 68,
+                  left: islands && !edgeToEdge ? 74 : 0,
                 ),
                 child: widget.child,
               ),
@@ -274,7 +281,7 @@ class _CoveWindowsNavigationViewState extends State<CoveWindowsNavigationView> {
           ),
           if (sidebar) _sidebar(context),
           if (islands) ..._islands(),
-          ..._header(context, back, hero && !_scrolled),
+          ..._header(context, back, _visibleHero != null),
         ],
       ),
     );

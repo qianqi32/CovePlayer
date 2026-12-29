@@ -244,3 +244,63 @@ extension _Islands on _CoveWindowsNavigationViewState {
     ];
   }
 }
+
+/// 只由当前路由的实际海报区标记顶栏材质，返回栈深度无法区分详情和普通列表。
+class CoveDesktopHeroMarker extends StatefulWidget {
+  const CoveDesktopHeroMarker({super.key});
+
+  @override
+  State<CoveDesktopHeroMarker> createState() => _CoveDesktopHeroMarkerState();
+}
+
+class _CoveDesktopHeroMarkerState extends State<CoveDesktopHeroMarker> {
+  _CoveWindowsNavigationViewState? _shell;
+  ScrollPosition? _position;
+  bool _active = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shell = context.findAncestorStateOfType<_CoveWindowsNavigationViewState>();
+    _active =
+        ModalRoute.isCurrentOf(context) != false &&
+        TickerMode.valuesOf(context).enabled;
+    _position?.removeListener(_measure);
+    _position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    _position?.addListener(_measure);
+    _measure();
+  }
+
+  void _measure() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final shell = _shell;
+      if (!mounted || shell == null || !shell.mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      final top = box
+          .localToGlobal(
+            Offset.zero,
+            ancestor: shell.context.findRenderObject(),
+          )
+          .dy;
+      shell._reportHero(
+        this,
+        _active && top <= 10 && top + box.size.height > 60,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_measure);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _shell?._reportHero(this, false),
+    );
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    MediaQuery.sizeOf(context);
+    return const SizedBox.expand();
+  }
+}

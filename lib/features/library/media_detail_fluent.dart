@@ -33,6 +33,44 @@ extension _MediaDetailFluent on _DetailContentState {
         final isDark = brightness == Brightness.dark;
         final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
         final ambientColor = _cinemaSurfaceColor;
+        final resourceActions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasSeasonEpisodeBrowser) ...[
+              _HeroActionButton(
+                tooltip: _seasonEpisodeLayoutTooltip(
+                  context,
+                  isGrid: _seasonEpisodeLayout == _SeasonEpisodeLayout.grid,
+                ),
+                onPressed: _toggleSeasonEpisodeLayout,
+                icon: Icon(
+                  _seasonEpisodeLayout == _SeasonEpisodeLayout.grid
+                      ? Icons.format_list_bulleted_rounded
+                      : Icons.grid_view_rounded,
+                ),
+              ),
+            ],
+            if (widget.onSwitchRoute != null) ...[
+              _HeroActionButton(
+                key: const ValueKey('windows-detail-switch-route'),
+                tooltip: context.l10n.text('切换线路'),
+                onPressed: () => unawaited(widget.onSwitchRoute!()),
+                icon: const Icon(Icons.alt_route_rounded),
+              ),
+            ],
+            _WindowsDetailEngineMenuButton(
+              selectedEngine: widget.playerEngine,
+              onSelectEngine: widget.onSelectPlayerEngine,
+            ),
+            _HeroActionButton(
+              key: const ValueKey('windows-detail-refresh'),
+              tooltip: context.l10n.text('刷新'),
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        );
+
         return ColoredBox(
           color: backgroundColor,
           child: CustomScrollView(
@@ -45,6 +83,8 @@ extension _MediaDetailFluent on _DetailContentState {
                   child: Stack(
                     alignment: Alignment.bottomCenter,
                     children: [
+                      if (resolvedDetail != null)
+                        const Positioned.fill(child: CoveDesktopHeroMarker()),
                       Positioned.fill(
                         child: resolvedDetail == null
                             ? _DetailHeroPlaceholder(
@@ -163,73 +203,6 @@ extension _MediaDetailFluent on _DetailContentState {
                             ),
                           ),
                         ),
-                      PositionedDirectional(
-                        end: 24,
-                        top: 70,
-                        child: CoveWindowsGlassSurface(
-                          borderRadius: BorderRadius.circular(999),
-                          color: CoveWindowsFluentTokens.glassSurface(
-                            Theme.of(context).brightness,
-                          ),
-                          borderColor: CoveWindowsFluentTokens.cardBorderColor(
-                            Theme.of(context).brightness,
-                          ),
-                          blur: 16,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: IconTheme.merge(
-                            data: IconThemeData(
-                              color:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? Colors.white
-                                  : const Color(0xFF111114),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (hasSeasonEpisodeBrowser) ...[
-                                  _HeroActionButton(
-                                    tooltip: _seasonEpisodeLayoutTooltip(
-                                      context,
-                                      isGrid:
-                                          _seasonEpisodeLayout ==
-                                          _SeasonEpisodeLayout.grid,
-                                    ),
-                                    onPressed: _toggleSeasonEpisodeLayout,
-                                    icon: Icon(
-                                      _seasonEpisodeLayout ==
-                                              _SeasonEpisodeLayout.grid
-                                          ? Icons.format_list_bulleted_rounded
-                                          : Icons.grid_view_rounded,
-                                    ),
-                                  ),
-                                ],
-                                if (widget.onSwitchRoute != null) ...[
-                                  _HeroActionButton(
-                                    key: const ValueKey(
-                                      'windows-detail-switch-route',
-                                    ),
-                                    tooltip: context.l10n.text('切换线路'),
-                                    onPressed: () =>
-                                        unawaited(widget.onSwitchRoute!()),
-                                    icon: const Icon(Icons.alt_route_rounded),
-                                  ),
-                                ],
-                                _WindowsDetailEngineMenuButton(
-                                  selectedEngine: widget.playerEngine,
-                                  onSelectEngine: widget.onSelectPlayerEngine,
-                                ),
-                                _HeroActionButton(
-                                  key: const ValueKey('windows-detail-refresh'),
-                                  tooltip: context.l10n.text('刷新'),
-                                  onPressed: onRetry,
-                                  icon: const Icon(Icons.refresh_rounded),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                       if (resolvedDetail == null) SizedBox(height: heroHeight),
                       if (resolvedDetail == null &&
                           state == _DetailLoadState.loading)
@@ -372,6 +345,7 @@ extension _MediaDetailFluent on _DetailContentState {
                           if (resolvedDetail != null &&
                               resolvedDetail.isPlayable)
                             _WindowsResources(
+                              actions: resourceActions,
                               key: ValueKey(resolvedDetail.id),
                               server: server,
                               detail: resolvedDetail,
@@ -386,6 +360,11 @@ extension _MediaDetailFluent on _DetailContentState {
                               search: onSearchOtherSources,
                               searching: otherSourceSearchInProgress,
                               failed: otherSourceSearchFailed,
+                            )
+                          else
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: resourceActions,
                             ),
                           detailBody,
                         ],

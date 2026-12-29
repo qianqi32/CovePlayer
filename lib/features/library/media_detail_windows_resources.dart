@@ -3,6 +3,7 @@ part of 'media_detail_page.dart';
 class _WindowsResources extends StatefulWidget {
   const _WindowsResources({
     super.key,
+    required this.actions,
     required this.server,
     required this.detail,
     required this.selected,
@@ -16,6 +17,7 @@ class _WindowsResources extends StatefulWidget {
     required this.searching,
     required this.failed,
   });
+  final Widget actions;
   final Server server;
   final MediaDetail detail;
   final PlaybackMediaSource? selected;
@@ -69,27 +71,34 @@ class _WindowsResourcesState extends State<_WindowsResources> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            Text('资源', style: Theme.of(context).textTheme.titleLarge),
-            for (final value in [null, ...qualities])
-              CoveDesktopPill(
-                selected: filter == value,
-                onPressed: () => setState(() => _resolution = value),
-                child: Text(value ?? '全部'),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('资源', style: Theme.of(context).textTheme.titleLarge),
+                  for (final value in [null, ...qualities])
+                    CoveDesktopPill(
+                      selected: filter == value,
+                      onPressed: () => setState(() => _resolution = value),
+                      child: Text(value ?? '全部'),
+                    ),
+                  if (widget.searching)
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else if (widget.search != null)
+                    TextButton(
+                      onPressed: widget.search,
+                      child: Text(widget.failed ? '匹配失败，重新搜索' : '查找其他来源'),
+                    ),
+                ],
               ),
-            if (widget.searching)
-              const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else if (widget.search != null)
-              TextButton(
-                onPressed: widget.search,
-                child: Text(widget.failed ? '匹配失败，重新搜索' : '查找其他来源'),
-              ),
+            ),
+            widget.actions,
           ],
         ),
         const SizedBox(height: 12),
