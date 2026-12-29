@@ -40,13 +40,13 @@ void main() {
     return file.writeAsString(body);
   }
 
-  Future<void> scan({MockClient? client}) async {
+  Future<void> scan({MockClient? client, bool refresh = false}) async {
     final api = TmdbClient(
       token: client == null ? '' : 'test',
       client:
           client ?? MockClient((_) async => throw StateError('离线扫描不应请求 TMDB')),
     );
-    await job.scan(store, ScrapedMetadata(config, api));
+    await job.scan(store, ScrapedMetadata(config, api), refresh: refresh);
   }
 
   test('BDMV 与 VIDEO_TS 各自索引为一部，定位最大视频', () async {
@@ -190,6 +190,92 @@ void main() {
     expect((await store.library(config.id))!.unmatchedCount, 0);
     expect(await store.works(config.id), hasLength(3));
   });
+  test('人工修正剧集重扫失败保留季集与图片，下次增量扫描重试', () async {
+    await write('Show.S01E01.mkv');
+    await write(
+      'tvshow.nfo',
+      '<tvshow><title>旧名</title><tmdbid>42</tmdbid></tvshow>',
+    );
+    await scan();
+    final work = (await store.works(config.id)).single;
+    final file = (await store.files(config.id)).single;
+    await store.apply(
+      (await store.library(config.id))!,
+      works: [work],
+      files: [
+        ScrapedMediaFile.fromJson({
+          ...file.toJson(),
+          'manual': true,
+          'seasonNumber': 2,
+          'episodeNumber': 5,
+          'episodeTitle': '原分集名',
+          'stillUrl': 'still.jpg',
+        }),
+      ],
+    );
+    await write('poster.jpg');
+    await scan(client: MockClient((_) async => http.Response('', 503)));
+    final saved = (await store.files(config.id)).single;
+    expect(saved.workId, work.id);
+    expect(saved.matchStatus, MatchStatus.matched);
+    expect(saved.manual, isTrue);
+    expect(saved.seasonNumber, 2);
+    expect(saved.episodeNumber, 5);
+    expect(saved.episodeTitle, '原分集名');
+    expect(saved.stillUrl, 'still.jpg');
+    expect((await store.library(config.id))!.unmatchedCount, 0);
+    expect(job.error, contains('保留'));
+    final requests = <String>[];
+    await scan(
+      client: MockClient((request) async {
+        requests.add(request.url.path);
+        final data = request.url.path.endsWith('/season/2')
+            ? {
+                'episodes': [
+                  {'episode_number': 5, 'name': 'Updated'},
+                ],
+              }
+            : {'id': 42, 'name': 'Show'};
+        return http.Response(jsonEncode(data), 200);
+      }),
+    );
+    expect(requests, contains(endsWith('/tv/42/season/2')));
+    expect((await store.files(config.id)).single.episodeTitle, 'Updated');
+    expect((await store.works(config.id)).single.localPosterPath, 'poster.jpg');
+    expect(job.error, isEmpty);
+  });
+
+  test('强制刷新暂时失败时保留同一作品的所有版本，增量扫描可恢复', () async {
+    await write('Film.4K.mkv');
+    await write('Film.1080p.mkv');
+    var title = 'Film';
+    final client = MockClient((request) async {
+      final movie = {'title': 'Film', 'id': 7, 'overview': title};
+      return http.Response(
+        jsonEncode(
+          request.url.path.endsWith('/movie/7')
+              ? movie
+              : {
+                  'results': [movie],
+                },
+        ),
+        200,
+      );
+    });
+    await scan(client: client);
+    final original = (await store.works(config.id)).single;
+    await scan(
+      refresh: true,
+      client: MockClient((_) async => http.Response('', 503)),
+    );
+    expect((await store.works(config.id)).single.id, original.id);
+    expect(await store.files(config.id, workId: original.id), hasLength(2));
+    expect(job.unmatched, 0);
+    title = 'Updated';
+    await scan(client: client);
+    expect((await store.works(config.id)).single.overview, title);
+  });
+
   test('TMDB 401 终止扫描并保留旧索引', () async {
     final old = await write('Old.mkv');
     await scan();

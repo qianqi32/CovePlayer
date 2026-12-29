@@ -122,6 +122,7 @@ class ScrapedLibraryScanner extends ChangeNotifier {
         });
       }
 
+      var retained = 0;
       var index = 0;
       Future<void> worker() async {
         while (index < total) {
@@ -142,112 +143,29 @@ class ScrapedLibraryScanner extends ChangeNotifier {
             completed++;
             continue;
           }
-          final parsed = ScrapedFilenameParser.parse(
-            video.name,
-            folder: video.folder.name,
-            disc: video.disc != null,
-          );
-          final nfo = await read(video.sidecars['nfo']);
-          final tv = await read(video.sidecars['tv']);
-          final episodeNfo = nfo['tag'] == 'episodedetails';
-          final rule = rules[video.folder.path];
           final previousWork = works[previous?.workId];
-          final manual = previous?.manual == true;
-          final restoreId = manual ? previousWork?.tmdbId : rule?.tmdbId;
-          final int? raw = rule == null
-              ? nfo['episode'] ?? parsed.episode
-              : parsed.episode ?? nfo['episode'];
-          final kind = manual
-              ? previousWork!.kind
-              : rule?.workKind ??
-                    switch (config.contentType) {
-                      ScrapedContentType.series => ScrapedKind.series,
-                      ScrapedContentType.movie => ScrapedKind.movie,
-                      ScrapedContentType.auto =>
-                        video.disc == null &&
-                                (episodeNfo ||
-                                    raw != null ||
-                                    tv.isNotEmpty ||
-                                    parsed.season != null) &&
-                                nfo['tag'] != 'movie'
-                            ? ScrapedKind.series
-                            : ScrapedKind.movie,
-                    };
-          final info = <String, dynamic>{
-            if (kind == ScrapedKind.series) ...tv,
-            if (!episodeNfo) ...nfo,
-            if (restoreId != null &&
-                !metadata.client.isConfigured &&
-                previousWork?.tmdbId == restoreId)
-              ...previousWork!.toJson(),
-            'localPosterPath': ?video.sidecars['poster']?.path,
-            'localBackdropPath': ?video.sidecars['backdrop']?.path,
-          };
-          final file = ScrapedMediaFile(
-            id: jsonEncode([config.id, video.path]),
-            libraryId: config.id,
-            folderPath: video.folder.path,
-            sourcePath: video.path,
-            fileName: video.name,
-            fileSize: media.size,
-            modifiedAt: media.modified,
-            metadataStamp: video.stamp,
-            isDiscFolder: video.disc != null,
-            playPath: media.directory ? null : media.path,
-            playFolder: video.playFolder,
-            manual: manual,
-            seasonNumber: manual
-                ? previous!.seasonNumber
-                : rule?.startSeason ?? nfo['season'] ?? parsed.season,
-            episodeNumber: manual
-                ? previous!.episodeNumber
-                : rule != null && raw != null
-                ? rule.mapEpisode(raw)
-                : raw,
-            episodeTitle: episodeNfo ? nfo['title'] : null,
-            episodeOverview: episodeNfo ? nfo['overview'] : null,
-            versionLabel: parsed.versionLabel,
-            matchStatus: MatchStatus.unmatched,
+          final match = await _matchVideo(
+            video,
+            metadata,
+            read,
+            rules[video.folder.path],
+            previous,
+            previousWork,
           );
-          ScrapedMatch match;
-          try {
-            match = await metadata.match(
-              file,
-              kind,
-              parsed.title,
-              parsed.year,
-              local: info,
-              forcedId: restoreId,
-              added: previousWork?.addedAt,
-            );
-          } catch (error) {
-            if (error is _Cancelled ||
-                error is TmdbApiException && error.statusCode == 401 ||
-                error is Error && error is! TypeError) {
-              rethrow;
-            }
-            // 失败项单独建档，避免覆盖同一作品已匹配的其他版本。
-            final now = DateTime.now();
-            final work = ScrapedWork(
-              id: jsonEncode([config.id, kind.name, file.sourcePath]),
-              libraryId: config.id,
-              kind: kind,
-              tmdbId: restoreId ?? info['tmdbId'],
-              title: info['title'] ?? parsed.title,
-              year: info['year'] ?? parsed.year,
-              localPosterPath: info['localPosterPath'],
-              localBackdropPath: info['localBackdropPath'],
-              matchStatus: MatchStatus.unmatched,
-              addedAt: previousWork?.addedAt ?? now,
-              updatedAt: now,
-            );
-            match = (
-              work: work,
-              file: ScrapedMediaFile.fromJson({
-                ...file.toJson(),
-                'workId': work.id,
+          if (match == null) {
+            // 让下次增量扫描重试，同时维持原作品的季集、海报和版本关系。
+            updates.add(
+              ScrapedMediaFile.fromJson({
+                ...previous!.toJson(),
+                'playPath': media.directory ? null : media.path,
+                'playFolder': video.playFolder,
+                'metadataStamp': null,
               }),
             );
+            retained++;
+            completed++;
+            notifyListeners();
+            continue;
           }
           final existing = works[match.work.id] ?? changedWorks[match.work.id];
           updates.add(match.file);
@@ -284,6 +202,9 @@ class ScrapedLibraryScanner extends ChangeNotifier {
         scanned: true,
       );
       current = '扫描完成';
+      if (retained > 0) {
+        error = '有 $retained 个文件更新元数据失败，已保留原匹配，下次扫描将重试';
+      }
     } on _Cancelled {
       current = '已取消';
     } finally {
@@ -291,5 +212,143 @@ class ScrapedLibraryScanner extends ChangeNotifier {
       running = false;
       resume();
     }
+  }
+
+  Future<ScrapedMatch?> _matchVideo(
+    ScrapedVideo video,
+    ScrapedMetadata metadata,
+    Future<Json> Function(ScrapedEntry?) read,
+    ScrapedFolderRule? rule,
+    ScrapedMediaFile? previous,
+    ScrapedWork? previousWork,
+  ) async {
+    final config = metadata.config;
+    final media = video.media;
+    final parsed = ScrapedFilenameParser.parse(
+      video.name,
+      folder: video.folder.name,
+      disc: video.disc != null,
+    );
+    final nfo = await read(video.sidecars['nfo']);
+    final tv = await read(video.sidecars['tv']);
+    final episodeNfo = nfo['tag'] == 'episodedetails';
+
+    final manual = previous?.manual == true;
+    final restoreId = manual ? previousWork?.tmdbId : rule?.tmdbId;
+    final int? raw = rule == null
+        ? nfo['episode'] ?? parsed.episode
+        : parsed.episode ?? nfo['episode'];
+    final kind = manual
+        ? previousWork!.kind
+        : rule?.workKind ??
+              switch (config.contentType) {
+                ScrapedContentType.series => ScrapedKind.series,
+                ScrapedContentType.movie => ScrapedKind.movie,
+                ScrapedContentType.auto =>
+                  video.disc == null &&
+                          (episodeNfo ||
+                              raw != null ||
+                              tv.isNotEmpty ||
+                              parsed.season != null) &&
+                          nfo['tag'] != 'movie'
+                      ? ScrapedKind.series
+                      : ScrapedKind.movie,
+              };
+    final info = <String, dynamic>{
+      if (kind == ScrapedKind.series) ...tv,
+      if (!episodeNfo) ...nfo,
+      if (restoreId != null &&
+          !metadata.client.isConfigured &&
+          previousWork?.tmdbId == restoreId)
+        ...previousWork!.toJson(),
+      'localPosterPath': ?video.sidecars['poster']?.path,
+      'localBackdropPath': ?video.sidecars['backdrop']?.path,
+    };
+    final file = ScrapedMediaFile(
+      id: jsonEncode([config.id, video.path]),
+      libraryId: config.id,
+      folderPath: video.folder.path,
+      sourcePath: video.path,
+      fileName: video.name,
+      fileSize: media.size,
+      modifiedAt: media.modified,
+      metadataStamp: video.stamp,
+      isDiscFolder: video.disc != null,
+      playPath: media.directory ? null : media.path,
+      playFolder: video.playFolder,
+      manual: manual,
+      seasonNumber: manual
+          ? previous!.seasonNumber
+          : rule?.startSeason ?? nfo['season'] ?? parsed.season,
+      episodeNumber: manual
+          ? previous!.episodeNumber
+          : rule != null && raw != null
+          ? rule.mapEpisode(raw)
+          : raw,
+      episodeTitle: episodeNfo ? nfo['title'] : null,
+      episodeOverview: episodeNfo ? nfo['overview'] : null,
+      versionLabel: parsed.versionLabel,
+      matchStatus: MatchStatus.unmatched,
+    );
+
+    try {
+      return await metadata.match(
+        file,
+        kind,
+        parsed.title,
+        parsed.year,
+        local: info,
+        forcedId: restoreId,
+        added: previousWork?.addedAt,
+      );
+    } catch (error) {
+      if (error is _Cancelled ||
+          error is TmdbApiException && error.statusCode == 401 ||
+          error is Error && error is! TypeError) {
+        rethrow;
+      }
+      if (previous != null &&
+          previousWork != null &&
+          previous.matchStatus == MatchStatus.matched &&
+          (manual ||
+              (previous.fileSize == media.size &&
+                  previous.modifiedAt?.millisecondsSinceEpoch ==
+                      media.modified?.millisecondsSinceEpoch &&
+                  previousWork.kind == kind &&
+                  (restoreId ?? info['tmdbId'] ?? previousWork.tmdbId) ==
+                      previousWork.tmdbId))) {
+        return null;
+      }
+      return _unmatched(file, kind, info, parsed, restoreId, previousWork);
+    }
+  }
+
+  ScrapedMatch _unmatched(
+    ScrapedMediaFile file,
+    ScrapedKind kind,
+    Json info,
+    ScrapedFilenameParser parsed,
+    int? restoreId,
+    ScrapedWork? previousWork,
+  ) {
+    // 失败项单独建档，避免覆盖同一作品已匹配的其他版本。
+    final now = DateTime.now();
+    final work = ScrapedWork(
+      id: jsonEncode([file.libraryId, kind.name, file.sourcePath]),
+      libraryId: file.libraryId,
+      kind: kind,
+      tmdbId: restoreId ?? info['tmdbId'],
+      title: info['title'] ?? parsed.title,
+      year: info['year'] ?? parsed.year,
+      localPosterPath: info['localPosterPath'],
+      localBackdropPath: info['localBackdropPath'],
+      matchStatus: MatchStatus.unmatched,
+      addedAt: previousWork?.addedAt ?? now,
+      updatedAt: now,
+    );
+    return (
+      work: work,
+      file: ScrapedMediaFile.fromJson({...file.toJson(), 'workId': work.id}),
+    );
   }
 }
