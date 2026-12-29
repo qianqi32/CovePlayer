@@ -1,3 +1,4 @@
+import 'package:cove_player/app/cove_fluent.dart';
 import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/core/storage/session_store.dart';
 import 'package:cove_player/features/servers/emby_domain_routes_repository.dart';
@@ -66,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(fluent.ContentDialog), findsOneWidget);
+      expect(find.byType(CoveDesktopDialog), findsOneWidget);
       expect(find.text('当前线路'), findsWidgets);
       expect(find.text('测试全部'), findsOneWidget);
       expect(find.text('添加线路'), findsOneWidget);
@@ -100,7 +101,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(fluent.ContentDialog), findsOneWidget);
+        expect(find.byType(CoveDesktopDialog), findsOneWidget);
         expect(find.text('选择服务器图标'), findsOneWidget);
         expect(find.text('默认图标'), findsOneWidget);
         expect(find.text('添加图标源'), findsOneWidget);

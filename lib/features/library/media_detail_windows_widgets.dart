@@ -316,7 +316,6 @@ class _WindowsDetailRatingChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fluentTheme = fluent.FluentTheme.of(context);
     final inner = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -333,13 +332,9 @@ class _WindowsDetailRatingChip extends StatelessWidget {
         child: inner,
       );
     }
-    return fluent.HoverButton(
-      onPressed: onTap,
-      builder: (context, states) => DecoratedBox(
+    return InkWell(onTap: onTap,child: DecoratedBox(
         decoration: BoxDecoration(
-          color: states.isHovered
-              ? fluentTheme.resources.subtleFillColorSecondary
-              : Colors.transparent,
+          color:  Colors.transparent,
           borderRadius: BorderRadius.circular(
             CoveWindowsFluentTokens.controlRadius,
           ),

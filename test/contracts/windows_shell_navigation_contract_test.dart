@@ -85,7 +85,7 @@ void main() {
     expect(detail, contains('Navigator.of(context, rootNavigator: true)'));
     expect(detail, contains('AppRoutes.player'));
     expect(detail, contains('_buildFluentWindowsDetail('));
-    expect(detail, contains('fluent.SplitButton('));
+    expect(detail, contains('windows-playback-options'));
     expect(detail, contains('showTitle: !isWindowsDesktop'));
   });
 

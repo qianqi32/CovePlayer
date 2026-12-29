@@ -497,7 +497,7 @@ class _FixtureFluentDetailHero extends StatelessWidget {
           PositionedDirectional(
             start: 20,
             top: 12,
-            child: fluent.IconButton(
+            child: IconButton(
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () {},
             ),
@@ -510,7 +510,7 @@ class _FixtureFluentDetailHero extends StatelessWidget {
               children: [
                 const Tooltip(
                   message: '收藏',
-                  child: fluent.IconButton(
+                  child: IconButton(
                     icon: Icon(Icons.favorite_border_rounded),
                     onPressed: null,
                   ),
@@ -518,7 +518,7 @@ class _FixtureFluentDetailHero extends StatelessWidget {
                 const SizedBox(width: 6),
                 const Tooltip(
                   message: '标记已看',
-                  child: fluent.IconButton(
+                  child: IconButton(
                     icon: Icon(Icons.check_circle_outline_rounded),
                     onPressed: null,
                   ),
@@ -526,7 +526,7 @@ class _FixtureFluentDetailHero extends StatelessWidget {
                 const SizedBox(width: 6),
                 const Tooltip(
                   message: '更多操作',
-                  child: fluent.IconButton(
+                  child: IconButton(
                     icon: Icon(Icons.more_horiz_rounded),
                     onPressed: null,
                   ),

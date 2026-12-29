@@ -79,7 +79,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
       return;
     }
     final selected = _isWindows
-        ? await fluent.showDialog<PlayerEnginePreference>(
+        ? await showDialog<PlayerEnginePreference>(
             context: context,
             barrierDismissible: true,
             builder: (dialogContext) => Theme(
@@ -88,7 +88,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                 child: Builder(
                   builder: (context) {
                     final fluentTheme = fluent.FluentTheme.of(context);
-                    return fluent.ContentDialog(
+return CoveDesktopDialog(
                       title: Text(context.l10n.text('播放内核')),
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -98,7 +98,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                             PlayerEnginePreference.mdk,
                             PlayerEnginePreference.mpv,
                           ])
-                            fluent.ListTile.selectable(
+ListTile(
                               title: Text(choiceLabel(choice)),
                               subtitle: Text(
                                 choice == PlayerEnginePreference.mdk
@@ -114,7 +114,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                               trailing: choice == _engine
                                   ? const Icon(Icons.check_rounded, size: 16)
                                   : null,
-                              onPressed: () =>
+onTap: () =>
                                   Navigator.of(dialogContext).pop(choice),
                             ),
                         ],

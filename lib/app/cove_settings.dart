@@ -75,35 +75,8 @@ class CoveSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final interfaceStyle = CoveDesignSystemScope.of(context);
     if (interfaceStyle == CoveInterfaceStyle.fluent) {
-      return CoveWindowsFluentTheme(
-        child: fluent.ScaffoldPage.scrollable(
-          header: fluent.PageHeader(
-            leading: Navigator.canPop(context)
-                ? Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: fluent.PageHeader.horizontalPadding(context),
-                      end: 8,
-                    ),
-                    child: fluent.Tooltip(
-                      message: MaterialLocalizations.of(context)
-                          .backButtonTooltip,
-                      child: SizedBox.square(
-                        dimension: 40,
-                        child: fluent.IconButton(
-                          onPressed: () => Navigator.maybePop(context),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                      ),
-                    ),
-                  )
-                : null,
-            title: Text(title),
-            commandBar: actions == null
-                ? null
-                : Row(mainAxisSize: MainAxisSize.min, children: actions!),
-          ),
-          children: [
-            if (subtitle != null) ...[
+return CoveDesktopPage(title:title,actions:actions??const [],child:ListView(children:[
+if(subtitle!=null)...[
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: CoveDesign.space16,
@@ -116,9 +89,7 @@ class CoveSettingsPage extends StatelessWidget {
               const SizedBox(height: CoveDesign.sectionGap),
             ],
             ...children,
-          ],
-        ),
-      );
+]));
     }
     final bottomInset = CoveFloatingNavigationInsets.bottomOf(context);
     if (interfaceStyle == CoveInterfaceStyle.cupertino) {
@@ -650,24 +621,8 @@ class CoveSettingsTile extends StatelessWidget {
     );
     if (!active) return row;
     if (isWindows) {
-      return fluent.HoverButton(
-        onPressed: onTap,
-        semanticLabel: value == null
-            ? title
-            : '$title，${context.l10n.text('当前')}$value',
-        builder: (context, states) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: states.contains(WidgetState.hovered)
-                ? scheme.primary.withValues(alpha: .08)
-                : states.contains(WidgetState.pressed)
-                ? scheme.primary.withValues(alpha: .14)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: row,
-        ),
-      );
-    }
+return Semantics(label:value==null?title:'$title，${context.l10n.text('当前')}$value',child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:row));
+}
     if (isCupertino) {
       return Semantics(
         button: toggled == null,

@@ -627,3 +627,432 @@ class _DanmakuSelectionCanceled extends DanmuApiException {
 extension<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
 }
+
+class _PlayerDeviceStatusStrip extends StatelessWidget {
+  const _PlayerDeviceStatusStrip({
+    required this.status,
+    required this.showNetworkSpeed,
+    required this.showBattery,
+    this.compact = false,
+    this.textOnly = false,
+  });
+
+  final PlayerDeviceStatus status;
+  final bool showNetworkSpeed;
+  final bool showBattery;
+  final bool compact;
+  final bool textOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final speed = status.receiveBytesPerSecond;
+    final battery = status.batteryPercent;
+    final referenceStyle =
+        compact &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final appleTouch = _isCupertinoAndroidPlayer(context);
+    final appleReference = referenceStyle && appleTouch;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showNetworkSpeed && speed != null) ...[
+          SizedBox(width: compact ? 8 : 12),
+          if (!textOnly) ...[
+            Icon(
+              _networkIcon,
+              size: appleReference
+                  ? 13
+                  : referenceStyle
+                  ? 11
+                  : compact
+                  ? 14
+                  : 17,
+              color: Colors.white70,
+            ),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            PlayerDeviceStatus.speedLabel(speed),
+            style: _PlayerStatusTextStyle(
+              fontSize: appleReference
+                  ? 11
+                  : referenceStyle
+                  ? 10
+                  : compact
+                  ? 12
+                  : 14,
+            ),
+          ),
+        ],
+        if (showBattery && battery != null) ...[
+          SizedBox(width: compact ? 8 : 12),
+          if (appleReference || textOnly) ...[
+            Text(
+              '$battery%',
+              style: const _PlayerStatusTextStyle(fontSize: 11),
+            ),
+            if (!textOnly) const SizedBox(width: 2),
+          ],
+          if (!textOnly)
+            Icon(
+              status.isCharging
+                  ? Icons.battery_charging_full_rounded
+                  : Icons.battery_std_rounded,
+              size: appleReference
+                  ? 15
+                  : referenceStyle
+                  ? 12
+                  : compact
+                  ? 15
+                  : 19,
+              color: Colors.white70,
+            ),
+          if (!appleReference && !textOnly) ...[
+            const SizedBox(width: 2),
+            Text(
+              '$battery%',
+              style: _PlayerStatusTextStyle(
+                fontSize: referenceStyle
+                    ? 10
+                    : compact
+                    ? 12
+                    : 14,
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  IconData get _networkIcon => switch (status.networkType) {
+    PlayerNetworkType.wifi => Icons.wifi_rounded,
+    PlayerNetworkType.cellular => Icons.signal_cellular_alt_rounded,
+    PlayerNetworkType.other => Icons.network_check_rounded,
+  };
+}
+
+class _PlayerStatusTextStyle extends TextStyle {
+  const _PlayerStatusTextStyle({double fontSize = 14})
+    : super(
+        color: Colors.white,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+}
+
+class _PlayerOverlayIconButton extends StatefulWidget {
+  const _PlayerOverlayIconButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    this.onLongPress,
+    this.icon,
+    this.glyph,
+    this.label,
+    this.size = 40,
+    this.selected = false,
+    this.muted = false,
+    this.prominent = false,
+    this.surface = false,
+    this.labelFontSize,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+  final IconData? icon;
+  final Widget? glyph;
+  final String? label;
+  final double size;
+  final bool selected;
+  final bool muted;
+  final bool prominent;
+  final bool surface;
+  final double? labelFontSize;
+
+  @override
+  State<_PlayerOverlayIconButton> createState() =>
+      _PlayerOverlayIconButtonState();
+}
+
+class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
+  var _focused = false;
+
+  KeyEventResult _onKeyEvent(FocusNode _, KeyEvent event) {
+    final onPressed = widget.onPressed;
+    if (onPressed == null || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (isCoveActivationKey(event)) {
+      onPressed();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final windows = isWindowsDesktop;
+    final androidTouch =
+        defaultTargetPlatform == TargetPlatform.android;
+    final referenceStyle =
+        androidTouch &&
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final appleTouch = _isCupertinoAndroidPlayer(context);
+    final buttonSize = appleTouch
+        ? math.max(widget.size, 44.0)
+        : (windows && widget.prominent)
+        ? 52.0
+        : widget.size;
+    final foreground = androidTouch
+        ? widget.muted || (appleTouch && widget.onPressed == null)
+              ? Colors.white38
+              : appleTouch && widget.selected
+              ? const Color(0xFF9FC5FF)
+              : Colors.white
+        : widget.prominent
+        ? const Color(0xFF181818)
+        : widget.muted
+        ? Colors.white38
+        : widget.selected
+        ? const Color(0xFF9FC5FF)
+        : Colors.white;
+    final background = widget.prominent && !androidTouch
+        ? Colors.white.withValues(alpha: 0.94)
+        : widget.surface
+        ? Colors.black.withValues(alpha: .38)
+        : Colors.transparent;
+    final iconSize = CoveCupertinoLayout.isAndroidPad(context)
+        ? (widget.prominent ? 32.0 : 23.0)
+        : appleTouch
+        ? (widget.prominent ? 30.0 : 24.0)
+        : (windows && widget.prominent)
+        ? 28.0
+        : referenceStyle
+        ? 16.0
+        : 22.0;
+    final button = Semantics(
+      button: true,
+      enabled: widget.onPressed != null,
+      label: widget.tooltip,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: windows && _focused
+              ? (widget.prominent && !androidTouch
+                    ? Colors.black12
+                    : Colors.white12)
+              : background,
+          shape: BoxShape.circle,
+          boxShadow: windows && widget.prominent
+              ? const [
+                  BoxShadow(
+                    color: Color(0x55000000),
+                    blurRadius: 14,
+                    offset: Offset(0, 4),
+                  ),
+                ]
+              : null,
+          border: windows
+              ? null
+              : Border.all(
+                  color: _focused
+                      ? Colors.white.withValues(alpha: .86)
+                      : Colors.transparent,
+                ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            hoverColor: widget.prominent && !androidTouch
+                ? Colors.black12
+                : Colors.white12,
+            splashColor: widget.prominent && !androidTouch
+                ? Colors.black12
+                : Colors.white24,
+            onTap: widget.onPressed,
+            onLongPress: widget.onLongPress,
+            child: SizedBox(
+              width: buttonSize,
+              height: buttonSize,
+              child: Center(
+                child: widget.label == null
+                    ? widget.glyph == null
+                          ? Icon(
+                              appleTouch && widget.icon != null
+                                  ? CoveCupertinoIcons.resolve(widget.icon!)
+                                  : widget.icon,
+                              color: foreground,
+                              size: iconSize,
+                            )
+                          : IconTheme.merge(
+                              data: IconThemeData(
+                                color: foreground,
+                                size: iconSize,
+                              ),
+                              child: widget.glyph!,
+                            )
+                    : Align(
+                        alignment: Alignment.center,
+                        child: Text(
+                          widget.label!,
+                          maxLines: appleTouch ? 1 : null,
+                          overflow: appleTouch ? TextOverflow.ellipsis : null,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize:
+                                widget.labelFontSize ??
+                                (referenceStyle ? 10 : 12),
+                            fontWeight: FontWeight.w700,
+                            shadows: appleTouch ? CovePlayerIcon.shadows : null,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final tooltip = isWindowsDesktop
+        ? Tooltip(message: widget.tooltip, child: button)
+        : Tooltip(message: widget.tooltip, child: appleTouch
+            ? CovePressable(enabled: widget.onPressed != null, child: button)
+            : button);
+    return Focus(
+      canRequestFocus: widget.onPressed != null,
+      onFocusChange: (focused) {
+        if (mounted && _focused != focused) {
+          setState(() => _focused = focused);
+        }
+      },
+      onKeyEvent: _onKeyEvent,
+      child: tooltip,
+    );
+  }
+}
+
+class _PlayerDanmakuGlyph extends StatelessWidget {
+  const _PlayerDanmakuGlyph({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    return ExcludeSemantics(
+      child: isWindowsDesktop
+          ? Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  '弹',
+                  style: TextStyle(
+                    color: enabled
+                        ? (iconTheme.color ?? Colors.white)
+                        : Colors.white.withValues(alpha: 0.45),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
+                  ),
+                ),
+                if (!enabled)
+                  Transform.rotate(
+                    angle: -0.78,
+                    child: Container(
+                      width: 20,
+                      height: 1.6,
+                      color: Colors.white.withValues(alpha: 0.65),
+                    ),
+                  ),
+              ],
+            )
+          : CustomPaint(
+              size: Size.square(iconTheme.size ?? 24),
+              painter: _PlayerDanmakuGlyphPainter(
+                enabled: enabled,
+                color: iconTheme.color ?? Colors.white,
+              ),
+            ),
+    );
+  }
+}
+
+class _PlayerDanmakuGlyphPainter extends CustomPainter {
+  const _PlayerDanmakuGlyphPainter({
+    required this.enabled,
+    required this.color,
+  });
+
+  final bool enabled;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final screen = Path()
+      ..moveTo(13, 20)
+      ..lineTo(6, 20)
+      ..quadraticBezierTo(3, 20, 3, 17)
+      ..lineTo(3, 9)
+      ..quadraticBezierTo(3, 6, 6, 6)
+      ..lineTo(17, 6)
+      ..quadraticBezierTo(20, 6, 20, 9)
+      ..lineTo(20, 13)
+      ..moveTo(8, 2.5)
+      ..lineTo(10.5, 6)
+      ..moveTo(15, 2.5)
+      ..lineTo(12.5, 6);
+    canvas.drawPath(screen, stroke);
+
+    final text = TextPainter(
+      text: TextSpan(
+        text: '弹',
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, Offset(11.5 - text.width / 2, 13 - text.height / 2));
+    text.dispose();
+
+    if (enabled) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(15.5, 18)
+          ..lineTo(18, 20.5)
+          ..lineTo(22, 16),
+        stroke,
+      );
+    } else {
+      canvas.drawCircle(const Offset(19, 18), 3.3, stroke);
+      canvas.drawLine(
+        const Offset(16.7, 15.7),
+        const Offset(21.3, 20.3),
+        stroke,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlayerDanmakuGlyphPainter oldDelegate) =>
+      enabled != oldDelegate.enabled || color != oldDelegate.color;
+}

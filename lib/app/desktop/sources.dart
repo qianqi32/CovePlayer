@@ -251,8 +251,8 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
                         child: CoveMenuButton(
                           actions: server.menuActions,
                           minimumWidth: 220,
-                          builder: (context, onPressed, _) => fluent.IconButton(
-                            iconButtonMode: fluent.IconButtonMode.small,
+                          builder: (context, onPressed, _) => IconButton(
+
                             onPressed: onPressed,
                             icon: const Icon(
                               Icons.more_horiz_rounded,
@@ -267,7 +267,7 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
       ),
     );
 
-    content = fluent.Tooltip(
+    content = Tooltip(
       message: server.tooltip ?? server.label,
       child: content,
     );

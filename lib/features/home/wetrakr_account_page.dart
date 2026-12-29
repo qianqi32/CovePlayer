@@ -2,7 +2,7 @@ import '../../app/cove_fluent.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import '../../app/cove_design_system.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -215,14 +215,14 @@ class _AccountState extends State<WeTrakrAccountPage> {
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Platform.isWindows
-                      ? fluent.TextBox(
+                      ? CoveTextField(
                           controller: keyField,
                           enabled: !busy,
                           obscureText: !revealKey,
                           placeholder: service.clientId.isEmpty
                               ? '请填写 WeTrakr API Key'
                               : '留空使用内置配置',
-                          suffix: fluent.IconButton(
+                          suffix: IconButton(
                             icon: Icon(
                               revealKey
                                   ? Icons.visibility_off

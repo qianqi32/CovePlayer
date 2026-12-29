@@ -1,3 +1,4 @@
+import 'package:cove_player/app/cove_fluent.dart';
 import 'dart:io';
 
 import 'package:cove_player/main_windows_fixture.dart';
@@ -318,7 +319,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(fluent.ContentDialog), findsOneWidget);
+        expect(find.byType(CoveDesktopDialog), findsOneWidget);
         expect(find.text(title), findsOneWidget);
         for (final command in commands) {
           expect(find.text(command), findsOneWidget);

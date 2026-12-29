@@ -226,7 +226,7 @@ void main() {
       version.first.contains('-dev.') ? 'preview' : 'stable',
     );
     requires('lib/core/update/update_sheet.dart', [
-      'fluent.ContentDialog(',
+      'CoveDesktopDialog(',
       'WindowsUpdateDownloader(',
     ]);
     requires('lib/core/update/apk_update_downloader.dart', [

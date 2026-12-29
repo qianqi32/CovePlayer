@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'app/cove_design_system.dart';
+import 'app/cove_feedback.dart';
 import 'app/cove_fluent.dart';
 import 'app/cove_localizations.dart';
 import 'app/theme.dart';
@@ -232,9 +233,9 @@ class _FixtureMediaCommandDiagnostic extends StatelessWidget {
             left: 16,
             child: SafeArea(
               child: CoveWindowsFluentTheme(
-                child: fluent.InfoBar(
-                  title: Text('模拟系统媒体命令：$command'),
-                  severity: fluent.InfoBarSeverity.info,
+                child: CoveDesktopToast(
+                  message: '模拟系统媒体命令：$command',
+                  severity: CoveFeedbackSeverity.info,
                 ),
               ),
             ),
@@ -264,9 +265,9 @@ class _FixtureFeedbackOverlay extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: CoveWindowsFluentTheme(
-                child: fluent.InfoBar(
-                  title: const Text('MPV 播放失败：fixture 错误态'),
-                  severity: fluent.InfoBarSeverity.error,
+                child: CoveDesktopToast(
+                  message: 'MPV 播放失败：fixture 错误态',
+                  severity: CoveFeedbackSeverity.error,
                 ),
               ),
             ),

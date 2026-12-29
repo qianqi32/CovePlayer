@@ -4,7 +4,6 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'dart:ui';
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';

@@ -32,7 +32,7 @@ class _WindowsPlayerMediaInfoButton extends StatefulWidget {
 
 class _WindowsPlayerMediaInfoButtonState
     extends State<_WindowsPlayerMediaInfoButton> {
-  final _controller = fluent.FlyoutController();
+  final _controller = ValueNotifier(false);
   bool _reportedOpen = false;
 
   void _syncOpenState(bool open) {
@@ -55,13 +55,15 @@ class _WindowsPlayerMediaInfoButtonState
   }
 
   void _showFlyout() {
-    if (_controller.isOpen) {
-      _controller.close();
+    if (_controller.value) {
+      Navigator.of(context, rootNavigator: true).pop();
       return;
     }
+    _controller.value = true;
     final inheritedTheme = Theme.of(context);
     unawaited(
-      _controller.showFlyout<void>(
+      showDesktopPopover(
+        context,
         builder: (flyoutContext) => Theme(
           data: inheritedTheme,
           child: CoveWindowsFluentTheme(
@@ -71,13 +73,15 @@ class _WindowsPlayerMediaInfoButtonState
               clock: widget.clock,
               statisticsVisible: widget.statisticsVisible,
               onToggleStatisticsOverlay: () {
-                _controller.close();
+                Navigator.of(context, rootNavigator: true).pop();
                 widget.onToggleStatisticsOverlay();
               },
             ),
           ),
         ),
-      ),
+      ).whenComplete(() {
+        if (mounted) _controller.value = false;
+      }),
     );
   }
 
@@ -86,16 +90,13 @@ class _WindowsPlayerMediaInfoButtonState
     child: AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        _syncOpenState(_controller.isOpen);
-        return fluent.FlyoutTarget(
-          controller: _controller,
-          child: _PlayerOverlayIconButton(
-            key: const ValueKey('windows-player-media-info-button'),
-            tooltip: context.l10n.text('媒体信息'),
-            icon: Icons.info_outline_rounded,
-            selected: _controller.isOpen || widget.statisticsVisible(),
-            onPressed: _showFlyout,
-          ),
+        _syncOpenState(_controller.value);
+        return _PlayerOverlayIconButton(
+          key: const ValueKey('windows-player-media-info-button'),
+          tooltip: context.l10n.text('媒体信息'),
+          icon: Icons.info_outline_rounded,
+          selected: _controller.value || widget.statisticsVisible(),
+          onPressed: _showFlyout,
         );
       },
     ),
@@ -208,9 +209,8 @@ class _WindowsMediaInfoFlyoutBodyState
         (text.text('封装'), filename.substring(extension + 1).toUpperCase()),
       ?pathRow,
     ];
-    return fluent.FlyoutContent(
+    return CoveDesktopPanel(
       color: const Color(0x44121316),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       constraints: const BoxConstraints(maxWidth: 364),
       padding: const EdgeInsets.all(14),
       child: Column(

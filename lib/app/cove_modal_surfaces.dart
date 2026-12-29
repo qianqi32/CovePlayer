@@ -111,7 +111,7 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
       final dialog = child as Dialog;
       return switch (CoveDesignSystemScope.of(context)) {
         CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
-          child: fluent.ContentDialog(
+          child: CoveDesktopDialog(
             content: dialog.child,
             constraints:
                 dialog.constraints ??
@@ -135,7 +135,7 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
     final dialog = child as AlertDialog;
     return switch (CoveDesignSystemScope.of(context)) {
       CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
-        child: fluent.ContentDialog(
+        child: CoveDesktopDialog(
           title: dialog.title,
           content: dialog.scrollable && dialog.content != null
               ? SingleChildScrollView(child: dialog.content)
@@ -180,7 +180,7 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
 Widget _coveWindowsDialogAction(Widget action) {
   if ((action is FilledButton || action is ElevatedButton) &&
       action is ButtonStyleButton && action.child != null) {
-    return fluent.FilledButton(
+    return FilledButton(
       autofocus: action.autofocus,
       focusNode: action.focusNode,
       onPressed: action.onPressed,
@@ -190,7 +190,7 @@ Widget _coveWindowsDialogAction(Widget action) {
   if (action is TextButton || action is OutlinedButton) {
     final button = action as ButtonStyleButton;
     if (button.child != null) {
-      return fluent.Button(
+      return TextButton(
         autofocus: button.autofocus,
         focusNode: button.focusNode,
         onPressed: button.onPressed,
@@ -526,15 +526,7 @@ class _CoveWindowsModalSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CoveWindowsFluentTheme(
-      child: fluent.Card(
-        padding: EdgeInsets.zero,
-        borderRadius: BorderRadius.circular(4),
-        child: Material(
-          type: MaterialType.transparency,
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
-      ),
+child:CoveDesktopPanel(radius:22,child:child),
     );
   }
 }

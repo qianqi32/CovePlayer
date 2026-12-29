@@ -117,7 +117,7 @@ void main() {
     expect(dropdownRow, contains('CoveInterfaceStyle.fluent'));
     expect(dropdownRow, contains('CoveButton('));
     expect(detailSurface, contains('CoveCard('));
-    expect(windowsControls, contains('fluent.SplitButton('));
+    expect(windowsControls, contains('windows-playback-options'));
     expect(
       windowsControls,
       contains("ValueKey('playback-source-choice-\${option.id}')"),

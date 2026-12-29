@@ -1,3 +1,4 @@
+import 'package:cove_player/app/cove_fluent.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -99,7 +100,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(fluent.TextBox), findsOneWidget);
+      expect(find.byType(CoveDesktopField), findsOneWidget);
       expect(find.text('开场'), findsOneWidget);
 
       await tester.tap(find.text('弹幕内容 1'));

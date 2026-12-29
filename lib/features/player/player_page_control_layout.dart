@@ -311,7 +311,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                           // 文字标题(失败回退),徽章挂标题旁。
                                           Flexible(
                                             child: isWindowsDesktop
-                                                ? fluent.Tooltip(
+                                                ? Tooltip(
                                                     message: title,
                                                     child: programIdentity,
                                                   )

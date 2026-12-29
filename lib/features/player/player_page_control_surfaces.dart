@@ -77,7 +77,7 @@ class _WindowsPlayerVolumeButton extends StatefulWidget {
 
 class _WindowsPlayerVolumeButtonState
     extends State<_WindowsPlayerVolumeButton> {
-  final _controller = fluent.FlyoutController();
+  final _controller = ValueNotifier(false);
   late final ValueNotifier<double> _volume = ValueNotifier(widget.volume);
   bool _reportedOpen = false;
 
@@ -116,22 +116,20 @@ class _WindowsPlayerVolumeButtonState
       : Icons.volume_up_rounded;
 
   void _showFlyout() {
-    if (_controller.isOpen) {
-      _controller.close();
+    if (_controller.value) {
+      Navigator.of(context, rootNavigator: true).pop();
       return;
     }
+    _controller.value = true;
     final inheritedTheme = Theme.of(context);
     unawaited(
-      _controller.showFlyout<void>(
+      showDesktopPopover(
+        context,
         builder: (_) => Theme(
           data: inheritedTheme,
           child: CoveWindowsFluentTheme(
-            child: fluent.FlyoutContent(
+            child: CoveDesktopPanel(
               color: const Color(0xEB222222),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-              ),
               constraints: const BoxConstraints.tightFor(
                 width: 276,
                 height: 54,
@@ -141,16 +139,17 @@ class _WindowsPlayerVolumeButtonState
                 valueListenable: _volume,
                 builder: (context, volume, _) => Row(
                   children: [
-                    fluent.Tooltip(
+                    Tooltip(
                       message: context.l10n.text(volume <= 0 ? '取消静音' : '静音'),
-                      child: fluent.IconButton(
+                      child: IconButton(
                         icon: Icon(_icon(volume), size: 18),
                         onPressed: widget.onToggleMute,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: fluent.Slider(
+                      child: Slider(
+                        max: 100,
                         value: volume,
                         onChanged: (value) {
                           _volume.value = value;
@@ -176,7 +175,9 @@ class _WindowsPlayerVolumeButtonState
             ),
           ),
         ),
-      ),
+      ).whenComplete(() {
+        if (mounted) _controller.value = false;
+      }),
     );
   }
 
@@ -185,15 +186,12 @@ class _WindowsPlayerVolumeButtonState
     child: AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        _syncOpenState(_controller.isOpen);
-        return fluent.FlyoutTarget(
-          controller: _controller,
-          child: _PlayerOverlayIconButton(
-            tooltip: context.l10n.text('音量'),
-            icon: _icon(widget.volume),
-            selected: _controller.isOpen,
-            onPressed: _showFlyout,
-          ),
+        _syncOpenState(_controller.value);
+        return _PlayerOverlayIconButton(
+          tooltip: context.l10n.text('音量'),
+          icon: _icon(widget.volume),
+          selected: _controller.value,
+          onPressed: _showFlyout,
         );
       },
     ),
@@ -219,7 +217,7 @@ class _WindowsPlayerSpeedButton extends StatefulWidget {
 class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
   static const _presets = <double>[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0];
 
-  final _controller = fluent.FlyoutController();
+  final _controller = ValueNotifier(false);
   late final ValueNotifier<double> _speed = ValueNotifier(widget.speed);
   bool _reportedOpen = false;
 
@@ -263,13 +261,15 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
   }
 
   void _showFlyout() {
-    if (_controller.isOpen) {
-      _controller.close();
+    if (_controller.value) {
+      Navigator.of(context, rootNavigator: true).pop();
       return;
     }
+    _controller.value = true;
     final inheritedTheme = Theme.of(context);
     unawaited(
-      _controller.showFlyout<void>(
+      showDesktopPopover(
+        context,
         builder: (_) => Theme(
           data: inheritedTheme,
           child: CoveWindowsFluentTheme(
@@ -277,14 +277,8 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
               builder: (context) {
                 final fluentTheme = fluent.FluentTheme.of(context);
                 final text = context.l10n;
-                return fluent.FlyoutContent(
+                return CoveDesktopPanel(
                   color: const Color(0xEB222222),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
                   constraints: const BoxConstraints(maxWidth: 314),
                   padding: const EdgeInsets.all(14),
                   child: ValueListenableBuilder<double>(
@@ -329,7 +323,7 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        fluent.Slider(
+                        Slider(
                           min: playerMinimumSpeed,
                           max: playerMaximumSpeed,
                           value: currentSpeed.clamp(
@@ -367,7 +361,9 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
             ),
           ),
         ),
-      ),
+      ).whenComplete(() {
+        if (mounted) _controller.value = false;
+      }),
     );
   }
 
@@ -376,17 +372,14 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
     child: AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        _syncOpenState(_controller.isOpen);
-        return fluent.FlyoutTarget(
-          controller: _controller,
-          child: _PlayerOverlayIconButton(
-            key: const ValueKey('windows-player-speed-button'),
-            tooltip: context.l10n.text('倍速'),
-            label: _formatSpeed(widget.speed),
-            labelFontSize: 11,
-            selected: _controller.isOpen || (widget.speed - 1.0).abs() >= 0.01,
-            onPressed: _showFlyout,
-          ),
+        _syncOpenState(_controller.value);
+        return _PlayerOverlayIconButton(
+          key: const ValueKey('windows-player-speed-button'),
+          tooltip: context.l10n.text('倍速'),
+          label: _formatSpeed(widget.speed),
+          labelFontSize: 11,
+          selected: _controller.value || (widget.speed - 1.0).abs() >= 0.01,
+          onPressed: _showFlyout,
         );
       },
     ),
@@ -419,7 +412,7 @@ class _WindowsPlayerTracksButton extends StatefulWidget {
 
 class _WindowsPlayerTracksButtonState
     extends State<_WindowsPlayerTracksButton> {
-  final _controller = fluent.FlyoutController();
+  final _controller = ValueNotifier(false);
   bool _reportedOpen = false;
 
   void _syncOpenState(bool open) {
@@ -442,13 +435,15 @@ class _WindowsPlayerTracksButtonState
   }
 
   void _showFlyout() {
-    if (_controller.isOpen) {
-      _controller.close();
+    if (_controller.value) {
+      Navigator.of(context, rootNavigator: true).pop();
       return;
     }
+    _controller.value = true;
     final inheritedTheme = Theme.of(context);
     unawaited(
-      _controller.showFlyout<void>(
+      showDesktopPopover(
+        context,
         builder: (flyoutContext) => Theme(
           data: inheritedTheme,
           child: CoveWindowsFluentTheme(
@@ -456,14 +451,8 @@ class _WindowsPlayerTracksButtonState
               builder: (context) {
                 final fluentTheme = fluent.FluentTheme.of(context);
                 final text = context.l10n;
-                return fluent.FlyoutContent(
+                return CoveDesktopPanel(
                   color: const Color(0xEB222222),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
                   constraints: const BoxConstraints(
                     maxWidth: 344,
                     maxHeight: 420,
@@ -520,7 +509,10 @@ class _WindowsPlayerTracksButtonState
                             const SizedBox(height: 8),
                             CoveDesktopPill(
                               onPressed: () {
-                                _controller.close();
+                                Navigator.of(
+                                  context,
+                                  rootNavigator: true,
+                                ).pop();
                                 widget.onOpenFullSubtitleSettings();
                               },
                               child: Text(text.text('更多字幕与双语设置')),
@@ -535,7 +527,9 @@ class _WindowsPlayerTracksButtonState
             ),
           ),
         ),
-      ),
+      ).whenComplete(() {
+        if (mounted) _controller.value = false;
+      }),
     );
   }
 
@@ -544,19 +538,16 @@ class _WindowsPlayerTracksButtonState
     child: AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        _syncOpenState(_controller.isOpen);
+        _syncOpenState(_controller.value);
         final hasSub = widget.currentSubtitleTracks().any((t) => t.selected);
-        return fluent.FlyoutTarget(
-          controller: _controller,
-          child: _PlayerOverlayIconButton(
-            key: const ValueKey('windows-player-tracks-button'),
-            tooltip: context.l10n.text('音轨与字幕'),
-            icon: hasSub
-                ? Icons.closed_caption_rounded
-                : Icons.closed_caption_outlined,
-            selected: _controller.isOpen || hasSub,
-            onPressed: _showFlyout,
-          ),
+        return _PlayerOverlayIconButton(
+          key: const ValueKey('windows-player-tracks-button'),
+          tooltip: context.l10n.text('音轨与字幕'),
+          icon: hasSub
+              ? Icons.closed_caption_rounded
+              : Icons.closed_caption_outlined,
+          selected: _controller.value || hasSub,
+          onPressed: _showFlyout,
         );
       },
     ),
@@ -579,9 +570,9 @@ class _WindowsFlyoutTrackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fluentTheme = fluent.FluentTheme.of(context);
-    return fluent.HoverButton(
-      onPressed: onPressed,
-      builder: (context, states) => Container(
+    return InkWell(
+      onTap: onPressed,
+      child: Container(
         margin: const EdgeInsets.symmetric(vertical: 1),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: BoxDecoration(
@@ -589,8 +580,6 @@ class _WindowsFlyoutTrackRow extends StatelessWidget {
               ? fluentTheme.accentColor
                     .defaultBrushFor(fluentTheme.brightness)
                     .withValues(alpha: 0.14)
-              : states.isHovered
-              ? fluentTheme.resources.subtleFillColorSecondary
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),

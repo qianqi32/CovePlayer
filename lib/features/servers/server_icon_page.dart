@@ -1,5 +1,4 @@
 import 'package:prism_ui/prism_ui.dart' as prism;
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -18,6 +17,8 @@ import 'server_kind_icon.dart';
 import 'server_icon_add_pack_sheet.dart';
 import 'server_icon_catalog.dart';
 import 'server_icon_cache.dart';
+
+part 'server_icon_grid.dart';
 
 class ServerIconPage extends StatefulWidget {
   const ServerIconPage({
@@ -558,17 +559,17 @@ class _ServerIconPageState extends State<ServerIconPage> {
           height: height,
           child: CoveWindowsFluentTheme(
             child: _loading
-                ? const Center(child: fluent.ProgressRing())
+                ? const Center(child: CircularProgressIndicator())
                 : Column(
                     children: [
                       Row(
                         children: [
                           Expanded(
-                            child: fluent.ComboBox<int>(
+                            child: DropdownButton<int>(
                               value: _selectedTab,
                               isExpanded: true,
                               items: [
-                                fluent.ComboBoxItem(
+                                DropdownMenuItem(
                                   value: 0,
                                   child: Text(context.l10n.text('默认图标')),
                                 ),
@@ -577,7 +578,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                                   index < _packs.length;
                                   index++
                                 )
-                                  fluent.ComboBoxItem(
+                                  DropdownMenuItem(
                                     value: index + 1,
                                     child: Text(
                                       _packs[index].name,
@@ -1077,154 +1078,4 @@ class _IconPackMenu extends StatelessWidget {
       tooltip: context.l10n.text('更多选项'),
     ),
   );
-}
-
-class _IconGrid extends StatelessWidget {
-  const _IconGrid({
-    required this.icons,
-    required this.selectedIcon,
-    required this.query,
-    this.onSelected,
-  });
-
-  final List<ServerIconEntry> icons;
-  final String? selectedIcon;
-  final String query;
-  final ValueChanged<String>? onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final normalizedQuery = query.trim().toLowerCase();
-    final visible = normalizedQuery.isEmpty
-        ? icons
-        : icons
-              .where(
-                (icon) => icon.name.toLowerCase().contains(normalizedQuery),
-              )
-              .toList(growable: false);
-    if (visible.isEmpty) {
-      return Center(child: Text(context.l10n.text('没有匹配的图标')));
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = isWindowsDesktop
-            ? (constraints.maxWidth / 116).floor().clamp(4, 6)
-            : 3;
-        return GridView.builder(
-          padding: EdgeInsets.fromLTRB(
-            isWindowsDesktop ? 0 : 20,
-            8,
-            isWindowsDesktop ? 0 : 20,
-            20,
-          ),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: isWindowsDesktop ? .9 : .82,
-          ),
-          itemCount: visible.length,
-          itemBuilder: (context, index) {
-            final icon = visible[index];
-            return _IconGridTile(
-              icon: icon,
-              selected: icon.url == selectedIcon,
-              onPressed: () => onSelected == null
-                  ? Navigator.pop(context, icon.url)
-                  : onSelected!(icon.url),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _IconGridTile extends StatelessWidget {
-  const _IconGridTile({
-    required this.icon,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final ServerIconEntry icon;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  Widget _content() => Stack(
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Expanded(child: _IconImage(url: icon.url)),
-            const SizedBox(height: 8),
-            Text(icon.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ],
-        ),
-      ),
-      if (selected)
-        const Positioned(
-          top: 6,
-          right: 6,
-          child: Icon(Icons.check_circle_rounded),
-        ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final style = CoveDesignSystemScope.of(context);
-    if (style == CoveInterfaceStyle.fluent) {
-      return CoveWindowsFluentTheme(
-        child: selected
-            ? fluent.FilledButton(onPressed: onPressed, child: _content())
-            : fluent.Button(onPressed: onPressed, child: _content()),
-      );
-    }
-    if (style == CoveInterfaceStyle.cupertino) {
-      return CupertinoButton(
-        padding: EdgeInsets.zero,
-        color: selected
-            ? CoveCupertinoColors.selectionAccent(context)
-            : CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-                context,
-              ),
-        onPressed: onPressed,
-        child: _content(),
-      );
-    }
-    return CoveInteractiveSurface(
-      semanticLabel: icon.name,
-      borderRadius: BorderRadius.circular(8),
-      onTap: onPressed,
-      child: Material(
-        color: selected
-            ? Theme.of(context).colorScheme.secondaryContainer
-            : Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        child: _content(),
-      ),
-    );
-  }
-}
-
-class _IconImage extends StatelessWidget {
-  const _IconImage({required this.url, this.fit = BoxFit.contain});
-  final BoxFit fit;
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    if (url.startsWith('asset:')) {
-      return Image.asset(url.substring('asset:'.length), fit: fit);
-    }
-    return CovePosterImage(
-      imageUrl: url,
-      cacheKey: ServerIconCache.keyFor(url),
-      cacheManager: CoveImageCacheManager.instance,
-      fit: fit,
-      errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined),
-    );
-  }
 }

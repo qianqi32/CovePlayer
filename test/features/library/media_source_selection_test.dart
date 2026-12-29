@@ -1040,7 +1040,7 @@ void main() {
     expect(find.text('资源'), findsOneWidget);
     final split = find.byKey(const ValueKey('playback-source-choice'));
     expect(split, findsOneWidget);
-    expect(find.byType(fluent.SplitButton), findsOneWidget);
+    expect(find.byKey(const ValueKey('windows-playback-options')), findsOneWidget);
     expect(find.byKey(const ValueKey('windows-detail-title')), findsOneWidget);
     expect(find.byKey(const ValueKey('playback-audio-choice')), findsOneWidget);
     expect(

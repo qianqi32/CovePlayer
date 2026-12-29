@@ -1,4 +1,3 @@
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 
 import '../../app/cove_fluent.dart';
@@ -80,7 +79,7 @@ class WindowsPlayerChrome extends StatelessWidget {
                         children: [
                           ?leading,
                           Flexible(
-                            child: fluent.Tooltip(
+                            child: Tooltip(
                               message: titleText,
                               child: Text(
                                 titleText,

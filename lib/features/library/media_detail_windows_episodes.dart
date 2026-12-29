@@ -375,7 +375,7 @@ class _WindowsSeasonEpisodeBrowserState
                     if (_batchUpdating) ...[
                       const SizedBox.square(
                         dimension: 14,
-                        child: fluent.ProgressRing(strokeWidth: 2),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                       const SizedBox(width: 6),
                       Text('$_batchCompleted/$_batchTotal'),
@@ -393,7 +393,7 @@ class _WindowsSeasonEpisodeBrowserState
                 ),
               ),
             if (displayEpisodes.isNotEmpty)
-              fluent.Tooltip(
+              Tooltip(
                 message: text.text(_immersiveCards ? '切换为紧凑列表' : '切换为剧照卡片'),
                 child: CoveDesktopPill(
                   key: const ValueKey('windows-season-density-toggle'),
@@ -413,7 +413,7 @@ class _WindowsSeasonEpisodeBrowserState
         if (_loadingSeason)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: fluent.ProgressRing()),
+            child: Center(child: CircularProgressIndicator()),
           )
         else if (_seasonError != null)
           Row(

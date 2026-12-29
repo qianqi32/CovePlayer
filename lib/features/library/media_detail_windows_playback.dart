@@ -79,8 +79,6 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
 
     final fluentTheme = fluent.FluentTheme.of(context);
     const primaryFill = Colors.white;
-    const primaryHoverFill = Color(0xffeeeeee);
-    const primarySecondaryFill = Colors.white;
     const primaryForeground = Colors.black;
     const primarySecondary = Colors.black54;
     return Column(
@@ -89,142 +87,126 @@ class _WindowsDetailPlaybackControls extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(28),
-          child: fluent.SplitButton(
-            key: const ValueKey('playback-source-choice'),
-            enabled: onPlay != null && !isStartingPlayback,
-            onInvoked: onPlay == null || isStartingPlayback
-                ? null
-                : () => onPlay!(false),
-            secondaryBuilder: (context, showFlyout, flyoutController) =>
-                fluent.HoverButton(
-                  onPressed: onPlay == null || isStartingPlayback
-                      ? null
-                      : showFlyout,
-                  builder: (context, states) => fluent.FlyoutTarget(
-                    controller: flyoutController,
-                    child: Container(
-                      color: states.isHovered || flyoutController.isOpen
-                          ? primaryHoverFill
-                          : primarySecondaryFill,
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: 10,
-                      ),
-                      alignment: Alignment.center,
-                      child: AnimatedOpacity(
-                        duration: fluentTheme.fastAnimationDuration,
-                        opacity: flyoutController.isOpen ? 0.5 : 1,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: primaryForeground,
+          child: Material(
+            color: Colors.white,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: InkWell(
+                    key: const ValueKey('playback-source-choice'),
+                    onTap: onPlay == null || isStartingPlayback
+                        ? null
+                        : () => onPlay!(false),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: primaryFill),
+                      child: SizedBox(
+                        width: 196,
+                        height: 48,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              if (isStartingPlayback)
+                                SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: primaryForeground,
+                                  ),
+                                )
+                              else
+                                Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 20,
+                                  color: primaryForeground,
+                                ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      text.text(hasResume ? '继续播放' : '开始播放'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fluentTheme.typography.bodyStrong
+                                          ?.copyWith(color: primaryForeground),
+                                    ),
+                                    Text(
+                                      sourceDetail.isEmpty
+                                          ? sourceLabel
+                                          : '$sourceLabel · $sourceDetail',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fluentTheme.typography.caption
+                                          ?.copyWith(
+                                            color: primarySecondary,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-            flyout: CoveWindowsFluentTheme(
-              child: fluent.MenuFlyout(
-                items: [
-                  fluent.MenuFlyoutItem(
-                    text: const Text('从头播放'),
-                    onPressed: () => onPlay?.call(true),
-                  ),
-                  for (final option in [
-                    PlayerEnginePreference.mpv,
-                    PlayerEnginePreference.mdk,
-                  ])
-                    fluent.MenuFlyoutItem(
-                      text: Text(option.name.toUpperCase()),
-                      selected: engine == option,
-                      onPressed: () => selectEngine(option),
+                CoveMenuButton(
+                  actions: [
+                    CoveMenuAction(
+                      label: '从头播放',
+                      onPressed: () => onPlay?.call(true),
                     ),
-                  if (external != null)
-                    fluent.MenuFlyoutItem(
-                      text: const Text('外部播放器'),
-                      onPressed: external,
-                    ),
-                  if (cast != null)
-                    fluent.MenuFlyoutItem(
-                      text: const Text('投屏'),
-                      onPressed: cast,
-                    ),
-                  for (final option in sources)
-                    fluent.MenuFlyoutItem(
-                      key: ValueKey('playback-source-choice-${option.id}'),
-                      leading: const Icon(Icons.movie_outlined, size: 17),
-                      text: Text(
-                        [
+                    for (final option in [
+                      PlayerEnginePreference.mpv,
+                      PlayerEnginePreference.mdk,
+                    ])
+                      CoveMenuAction(
+                        label: option.name.toUpperCase(),
+                        selected: engine == option,
+                        onPressed: () => selectEngine(option),
+                      ),
+                    if (external != null)
+                      CoveMenuAction(label: '外部播放器', onPressed: external),
+                    if (cast != null)
+                      CoveMenuAction(label: '投屏', onPressed: cast),
+                    for (final option in sources)
+                      CoveMenuAction(
+                        key: ValueKey('playback-source-choice-${option.id}'),
+                        icon: Icons.movie_outlined,
+                        label: [
                           option.versionMenuLabel.title,
                           ?option.versionMenuLabel.detail,
-                        ].join('\n'),
+                        ].join(' · '),
+                        selected: option.id == source?.id,
+                        onPressed: onSelectSource == null
+                            ? null
+                            : () => onSelectSource!(option),
                       ),
-                      selected: option.id == source?.id,
-                      onPressed: onSelectSource == null
-                          ? null
-                          : () => onSelectSource!(option),
+                  ],
+                  builder: (context, open, _) => IconButton(
+                    key: const ValueKey('windows-playback-options'),
+                    onPressed: onPlay == null || isStartingPlayback
+                        ? null
+                        : open,
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.black,
+                      size: 18,
                     ),
-                ],
-              ),
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: primaryFill),
-              child: SizedBox(
-                width: 196,
-                height: 48,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    children: [
-                      if (isStartingPlayback)
-                        SizedBox.square(
-                          dimension: 16,
-                          child: fluent.ProgressRing(
-                            strokeWidth: 2,
-                            activeColor: primaryForeground,
-                          ),
-                        )
-                      else
-                        Icon(
-                          Icons.play_arrow_rounded,
-                          size: 20,
-                          color: primaryForeground,
-                        ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              text.text(hasResume ? '继续播放' : '开始播放'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: fluentTheme.typography.bodyStrong
-                                  ?.copyWith(color: primaryForeground),
-                            ),
-                            Text(
-                              sourceDetail.isEmpty
-                                  ? sourceLabel
-                                  : '$sourceLabel · $sourceDetail',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: fluentTheme.typography.caption?.copyWith(
-                                color: primarySecondary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

@@ -211,7 +211,7 @@ void main() {
     expect(find.text('modal message'), findsOneWidget);
   });
 
-  testWidgets('Windows confirmation dialog uses Fluent modal controls', (
+  testWidgets('Windows confirmation dialog uses desktop modal controls', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -246,7 +246,7 @@ void main() {
     await tester.tap(find.text('open confirmation'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(fluent.Card), findsOneWidget);
+    expect(find.byType(CoveDesktopPanel), findsOneWidget);
     expect(find.byType(CoveDesktopPill), findsNWidgets(2));
     expect(tester.widgetList<CoveDesktopPill>(find.byType(CoveDesktopPill)).where((pill)=>pill.selected),hasLength(1));
 
@@ -351,9 +351,9 @@ void main() {
     await tester.tap(find.text('open shared dialog'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(fluent.ContentDialog), findsOneWidget);
+    expect(find.byType(CoveDesktopDialog), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(fluent.FilledButton), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();
@@ -551,15 +551,15 @@ void main() {
 
     await tester.tap(find.text('open nested dialog'));
     await tester.pumpAndSettle();
-    expect(find.byType(fluent.ContentDialog), findsOneWidget);
+    expect(find.byType(CoveDesktopDialog), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.byType(fluent.ContentDialog), findsNothing);
+    expect(find.byType(CoveDesktopDialog), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('Windows feedback uses a Fluent InfoBar', (tester) async {
+  testWidgets('Windows feedback uses a centered glass capsule', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
@@ -588,19 +588,22 @@ void main() {
 
     await tester.tap(find.text('show feedback'));
     await tester.pump();
-    expect(find.byType(fluent.InfoBar), findsOneWidget);
+    expect(find.byType(CoveDesktopToast), findsOneWidget);
     expect(find.text('Windows feedback'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.byType(fluent.InfoBar)).dy,
+      tester.getTopLeft(find.byType(CoveDesktopToast)).dy,
       greaterThanOrEqualTo(48),
     );
-
+    final toast=tester.getRect(find.byType(CoveDesktopToast));
+    expect(toast.center.dx,400);
+    expect(toast.width,lessThanOrEqualTo(380));
     await tester.pump(const Duration(milliseconds: 1));
-    expect(find.byType(fluent.InfoBar), findsNothing);
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(find.byType(CoveDesktopToast), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('Windows secondary click uses a Fluent menu flyout', (
+  testWidgets('Windows secondary click uses a Prism popover', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -631,7 +634,7 @@ void main() {
 
     await tester.tapAt(const Offset(120, 120), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    expect(find.byType(fluent.MenuFlyout), findsOneWidget);
+    expect(find.byType(CoveDesktopPopoverMenu), findsOneWidget);
     expect(find.text('Edit server'), findsOneWidget);
 
     await tester.tap(find.text('Edit server'));

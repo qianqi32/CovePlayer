@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -92,7 +91,12 @@ CoveFeedbackHandle showCoveFeedback(
   void dismiss() {
     if (dismissed) return;
     dismissed = true;
-    entry.remove();
+    if (isCupertino) {
+      entry.remove();
+    } else {
+      entry.markNeedsBuild();
+      Timer(const Duration(milliseconds: 160), entry.remove);
+    }
     if (isCupertino && identical(_activeCupertinoFeedback, handle)) {
       _activeCupertinoFeedback = null;
     } else if (identical(_activeWindowsFeedback, handle)) {
@@ -108,14 +112,14 @@ CoveFeedbackHandle showCoveFeedback(
       data: inheritedTheme,
       child: Positioned(
         // Windows pages reserve a custom title bar above the root overlay.
-        top: isCupertino ? 0 : 48,
+        top: isCupertino ? 0 : 64,
         left: 0,
         right: 0,
         child: SafeArea(
           child: Padding(
             padding: isCupertino
                 ? EdgeInsets.fromLTRB(16, 12 + cupertinoTopInset, 16, 0)
-                : const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                : const EdgeInsets.symmetric(horizontal: 16),
             child: Semantics(
               liveRegion: true,
               child: isCupertino
@@ -131,31 +135,23 @@ CoveFeedbackHandle showCoveFeedback(
                         ),
                       ),
                     )
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: CoveWindowsFluentTheme(
-                        child: fluent.InfoBar(
-                          title: Text(message),
-                          severity: switch (severity) {
-                            CoveFeedbackSeverity.info =>
-                              fluent.InfoBarSeverity.info,
-                            CoveFeedbackSeverity.success =>
-                              fluent.InfoBarSeverity.success,
-                            CoveFeedbackSeverity.warning =>
-                              fluent.InfoBarSeverity.warning,
-                            CoveFeedbackSeverity.error =>
-                              fluent.InfoBarSeverity.error,
-                          },
-                          action: action == null
-                              ? null
-                              : fluent.Button(
-                                  onPressed: () {
-                                    dismiss();
-                                    action.onPressed();
-                                  },
-                                  child: Text(action.label),
-                                ),
-                          onClose: dismiss,
+                  : Align(
+                      alignment: Alignment.topCenter,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: dismissed ? 0 : 1),
+                        duration: const Duration(milliseconds: 150),
+                        builder: (context, t, child) => Opacity(
+                          opacity: t,
+                          child: Transform.translate(
+                            offset: Offset(0, -8 * (1 - t)),
+                            child: child,
+                          ),
+                        ),
+                        child: CoveDesktopToast(
+                          message: message,
+                          severity: severity,
+                          action: action,
+                          dismiss: dismiss,
                         ),
                       ),
                     ),
@@ -326,36 +322,40 @@ class _CupertinoFeedbackBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = switch (severity) {
-      CoveFeedbackSeverity.success => const CupertinoDynamicColor.withBrightness(
-        color: Color(0xFF237F45),
-        darkColor: Color(0xFF82DA9C),
-      ),
+      CoveFeedbackSeverity.success =>
+        const CupertinoDynamicColor.withBrightness(
+          color: Color(0xFF237F45),
+          darkColor: Color(0xFF82DA9C),
+        ),
       CoveFeedbackSeverity.error => const CupertinoDynamicColor.withBrightness(
         color: Color(0xFFC9342C),
         darkColor: Color(0xFFFF8E86),
       ),
-      CoveFeedbackSeverity.warning => const CupertinoDynamicColor.withBrightness(
-        color: Color(0xFF985607),
-        darkColor: Color(0xFFF0C179),
-      ),
+      CoveFeedbackSeverity.warning =>
+        const CupertinoDynamicColor.withBrightness(
+          color: Color(0xFF985607),
+          darkColor: Color(0xFFF0C179),
+        ),
       CoveFeedbackSeverity.info => const CupertinoDynamicColor.withBrightness(
         color: Color(0xFF1968AE),
         darkColor: Color(0xFF86BDF3),
       ),
     }.resolveFrom(context);
     final background = switch (severity) {
-      CoveFeedbackSeverity.success => const CupertinoDynamicColor.withBrightness(
-        color: Color(0xFFE2F4E9),
-        darkColor: Color(0xFF1D3526),
-      ),
+      CoveFeedbackSeverity.success =>
+        const CupertinoDynamicColor.withBrightness(
+          color: Color(0xFFE2F4E9),
+          darkColor: Color(0xFF1D3526),
+        ),
       CoveFeedbackSeverity.error => const CupertinoDynamicColor.withBrightness(
         color: Color(0xFFF9DFDF),
         darkColor: Color(0xFF3E2425),
       ),
-      CoveFeedbackSeverity.warning => const CupertinoDynamicColor.withBrightness(
-        color: Color(0xFFFFF0D9),
-        darkColor: Color(0xFF3C2E1B),
-      ),
+      CoveFeedbackSeverity.warning =>
+        const CupertinoDynamicColor.withBrightness(
+          color: Color(0xFFFFF0D9),
+          darkColor: Color(0xFF3C2E1B),
+        ),
       CoveFeedbackSeverity.info => const CupertinoDynamicColor.withBrightness(
         color: Color(0xFFE5F1FC),
         darkColor: Color(0xFF192F43),
@@ -404,6 +404,56 @@ class _CupertinoFeedbackBanner extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class CoveDesktopToast extends StatelessWidget {
+  const CoveDesktopToast({
+    super.key,
+    required this.message,
+    this.severity = CoveFeedbackSeverity.info,
+    this.action,
+    this.dismiss,
+  });
+  final String message;
+  final CoveFeedbackSeverity severity;
+  final CoveFeedbackAction? action;
+  final VoidCallback? dismiss;
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (severity) {
+      CoveFeedbackSeverity.success => (Icons.check_circle_rounded, Colors.teal),
+      CoveFeedbackSeverity.warning => (Icons.warning_rounded, Colors.orange),
+      CoveFeedbackSeverity.error => (Icons.error_rounded, Colors.redAccent),
+      CoveFeedbackSeverity.info => (
+        Icons.info_rounded,
+        Theme.of(context).colorScheme.onSurface,
+      ),
+    };
+    return ClipPath(
+      clipper: const ShapeBorderClipper(shape: StadiumBorder()),
+      child: CoveDesktopPanel(
+        radius: 99,
+        constraints: const BoxConstraints(minHeight: 38, maxWidth: 380),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Icon(icon, color: color, size: 17),
+            Flexible(child: Text(message)),
+            if (action != null)
+              TextButton(
+                onPressed: () {
+                  dismiss?.call();
+                  action!.onPressed();
+                },
+                child: Text(action!.label),
+              ),
+          ],
         ),
       ),
     );

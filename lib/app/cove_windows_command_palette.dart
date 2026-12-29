@@ -1,6 +1,5 @@
 import 'dart:ui' as ui;
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -32,7 +31,7 @@ Future<void> showCoveWindowsCommandPalette(
   required List<CoveWindowsCommandAction> commands,
   ValueChanged<String>? onSearch,
   String? searchPlaceholder,
-}) => fluent.showDialog<void>(
+}) => showDialog<void>(
   context: context,
   barrierDismissible: true,
   builder: (dialogContext) => CoveWindowsFluentTheme(

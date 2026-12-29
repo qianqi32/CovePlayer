@@ -552,20 +552,12 @@ class _CoveFluentChoiceContent<T> extends StatelessWidget {
             showDragHandle: showDragHandle,
           ),
         Flexible(
-          child: RadioGroup<T>(
-            groupValue: value,
-            onChanged: (selection) {
-              if (selection != null) Navigator.of(context).pop(selection);
-            },
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
               children: [
                 for (final option in choices)
-                  fluent.RadioButton<T>(
-                    value: option.value,
-                    semanticLabel: option.label,
-                    content: Padding(
+CoveDesktopPill(selected:value==option.value,onPressed:()=>Navigator.of(context).pop(option.value),child:Padding(
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       child: Row(
                         children: [
@@ -601,13 +593,13 @@ class _CoveFluentChoiceContent<T> extends StatelessWidget {
                               ],
                             ),
                           ),
+if(value==option.value)const Icon(Icons.check_rounded,size:16),
                         ],
                       ),
                     ),
                   ),
               ],
             ),
-          ),
         ),
       ],
     ),

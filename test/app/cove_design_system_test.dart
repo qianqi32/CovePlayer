@@ -136,7 +136,7 @@ void main() {
     );
 
     expect(find.byType(CoveDesktopPill), findsNWidgets(2));
-    expect(find.byType(fluent.TextBox), findsOneWidget);
+    expect(find.byType(CoveDesktopField), findsOneWidget);
     expect(find.byType(CoveMenuButton), findsOneWidget);
     expect(find.byType(CoveDesktopSwitch), findsOneWidget);
   });
@@ -342,7 +342,7 @@ void main() {
         child: const CovePageScaffold(title: '服务器', body: Text('内容')),
       ),
     );
-    expect(find.byType(fluent.ScaffoldPage), findsOneWidget);
+    expect(find.byType(CoveDesktopPage), findsOneWidget);
 
     await tester.pumpWidget(
       _host(
@@ -362,7 +362,7 @@ void main() {
         child: const CoveSearchField(hintText: '搜索'),
       ),
     );
-    expect(find.byType(fluent.TextBox), findsOneWidget);
+    expect(find.byType(CoveDesktopField), findsOneWidget);
 
     await tester.pumpWidget(
       _host(

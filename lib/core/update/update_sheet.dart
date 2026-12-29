@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import '../../app/cove_fluent.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -154,7 +154,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   Widget _windowsDialog() {
     final result = widget.result, prefs = widget.preferences;
     final asset = result.windows;
-    return fluent.ContentDialog(
+    return CoveDesktopDialog(
       title: Text(
         '发现${result.isPrerelease ? '尝鲜版' : '正式版'} ${result.latestVersion}',
       ),
@@ -176,8 +176,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             if (message != null) Text(message!),
             if (busy && asset != null) ...[
-              fluent.ProgressBar(
-                value: received == 0 ? null : received * 100 / asset.size,
+              LinearProgressIndicator(minHeight:4,borderRadius:BorderRadius.circular(99),
+                value: received == 0 ? null : received / asset.size,
               ),
               Text(
                 received == asset.size || file != null
@@ -186,7 +186,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             ],
             if (!busy && prefs != null)
-              fluent.HyperlinkButton(
+              TextButton(
                 onPressed: () => _defer(prefs, true),
                 child: const Text('跳过此版本'),
               ),
@@ -195,7 +195,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       ),
       actions: [
         if (busy)
-          fluent.Button(
+          CoveDesktopPill(
             onPressed: () {
               task?.cancel();
               setState(() {
@@ -206,13 +206,13 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             child: const Text('取消'),
           )
         else ...[
-          fluent.Button(
+          CoveDesktopPill(
             onPressed: () =>
                 prefs == null ? Navigator.pop(context) : _defer(prefs, false),
             child: const Text('稍后提醒'),
           ),
           if (asset != null)
-            fluent.FilledButton(
+            CoveDesktopPill(selected:true,
               onPressed: () => _windowsAction(asset),
               child: Text(
                 file == null
@@ -223,7 +223,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             )
           else
-            fluent.FilledButton(
+            CoveDesktopPill(selected:true,
               onPressed: _releasePage,
               child: const Text('查看发布页'),
             ),

@@ -747,7 +747,7 @@ class _HeroActionButton extends StatelessWidget {
 if(isWindowsDesktop){return Tooltip(message:tooltip,child:IconButton(onPressed:onPressed,icon:icon,isSelected:selected,iconSize:18,visualDensity:VisualDensity.compact));}
     if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.fluent &&
         label != null) {
-      return fluent.Tooltip(
+      return Tooltip(
         message: tooltip,
         child: SizedBox(
           height: 40,

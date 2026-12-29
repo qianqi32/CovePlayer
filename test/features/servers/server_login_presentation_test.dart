@@ -1,3 +1,4 @@
+import 'package:cove_player/app/cove_fluent.dart';
 import 'dart:convert';
 
 import 'package:cove_player/app/cove_design_system.dart';
@@ -252,7 +253,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(fluent.ContentDialog), findsOneWidget);
+      expect(find.byType(CoveDesktopDialog), findsOneWidget);
       for (final label in [
         '服务器地址',
         '协议',

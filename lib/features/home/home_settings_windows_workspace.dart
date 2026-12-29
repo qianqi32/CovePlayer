@@ -117,7 +117,7 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
                   child: Row(
                     children: [
                       if (canPop) ...[
-                        fluent.IconButton(
+                        IconButton(
                           onPressed: () => Navigator.of(context).maybePop(),
                           icon: const Icon(Icons.arrow_back_rounded, size: 16),
                         ),

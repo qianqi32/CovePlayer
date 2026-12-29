@@ -13,6 +13,8 @@ import 'windows_window_controls.dart';
 
 part 'desktop/cinema.dart';
 part 'desktop/controls.dart';
+part 'desktop/popover_menu.dart';
+part 'desktop/dialog.dart';
 
 const coveWindowsFontFamily = SubtitlePlaybackPolicy.fallbackFontFamily;
 
@@ -203,29 +205,31 @@ class CoveWindowsWindowButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: fluent.Tooltip(
+      child: Tooltip(
         message: label,
         child: SizedBox(
           width: CoveWindowsFluentTokens.windowControlWidth,
           height: height,
-          child: fluent.IconButton(
-            iconButtonMode: fluent.IconButtonMode.small,
+          child: IconButton(
             onPressed: onPressed,
-            style: fluent.ButtonStyle(
+            style: ButtonStyle(
               padding: const WidgetStatePropertyAll(EdgeInsets.zero),
               shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
               backgroundColor: WidgetStateProperty.resolveWith((states) {
-                if (states.isPressed) return pressedBackground;
-                if (states.isHovered || states.isFocused) {
+                if (states.contains(WidgetState.pressed)) {
+                  return pressedBackground;
+                }
+                if (states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused)) {
                   return hoverBackground;
                 }
                 return Colors.transparent;
               }),
               foregroundColor: WidgetStateProperty.resolveWith((states) {
                 if (destructive &&
-                    (states.isHovered ||
-                        states.isFocused ||
-                        states.isPressed)) {
+                    (states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused) ||
+                        states.contains(WidgetState.pressed))) {
                   return Colors.white;
                 }
                 if (darkSurface) return Colors.white;
@@ -263,6 +267,13 @@ class CoveWindowsFluentTheme extends StatelessWidget {
         CoveWindowsFluentTokens.contentSurfaceSecondary(brightness);
     final border = CoveWindowsFluentTokens.border(brightness);
     final windowsMaterialTheme = materialTheme.copyWith(
+      tooltipTheme: const TooltipThemeData(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(),
+          color: Color(0xee121316),
+        ),
+        textStyle: TextStyle(color: Colors.white, fontSize: 12),
+      ),
       scaffoldBackgroundColor: pageBackground,
       colorScheme: materialTheme.colorScheme.copyWith(
         primary: brightness == Brightness.dark
@@ -389,6 +400,8 @@ class CoveWindowsMenuItem {
   const CoveWindowsMenuItem({
     required this.label,
     required this.onPressed,
+    this.key,
+    this.hint,
     this.icon,
     this.selected = false,
     this.destructive = false,
@@ -396,6 +409,8 @@ class CoveWindowsMenuItem {
   });
 
   final String label;
+  final Key? key;
+  final String? hint;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool selected;
@@ -421,7 +436,7 @@ class CoveWindowsContextFlyout extends StatefulWidget {
 }
 
 class _CoveWindowsContextFlyoutState extends State<CoveWindowsContextFlyout> {
-  final _controller = fluent.FlyoutController();
+  bool _open = false;
   late final FocusNode _focusNode;
   late final VoidCallback _focusedContextMenu;
 
@@ -436,46 +451,21 @@ class _CoveWindowsContextFlyoutState extends State<CoveWindowsContextFlyout> {
   void dispose() {
     CoveWindowsWindowControls.unregisterFocusedContextMenu(_focusedContextMenu);
     _focusNode.dispose();
-    _controller.dispose();
     super.dispose();
   }
 
-  void _showMenu({Offset? position}) {
-    if (_controller.isOpen || widget.items.isEmpty) return;
-    final inheritedTheme = Theme.of(context);
-    unawaited(
-      _controller.showFlyout<void>(
+  void _showMenu({Offset? position}) async {
+    if (_open || widget.items.isEmpty) return;
+    _open = true;
+    try {
+      await showCoveDesktopPopoverMenu(
+        context,
+        widget.items,
         position: position,
-        builder: (_) => Theme(
-          data: inheritedTheme,
-          child: CoveWindowsFluentTheme(
-            child: fluent.MenuFlyout(
-              items: [
-                for (final item in widget.items) ...[
-                  if (item.separatorBefore) const fluent.MenuFlyoutSeparator(),
-                  fluent.MenuFlyoutItem(
-                    leading: item.icon == null
-                        ? null
-                        : Icon(
-                            item.icon,
-                            color: item.destructive ? Colors.red : null,
-                          ),
-                    text: Text(
-                      item.label,
-                      style: item.destructive
-                          ? const TextStyle(color: Colors.red)
-                          : null,
-                    ),
-                    selected: item.selected,
-                    onPressed: item.onPressed,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+      );
+    } finally {
+      _open = false;
+    }
   }
 
   KeyEventResult _handleKeyboard(FocusNode node, KeyEvent event) {
@@ -502,29 +492,19 @@ class _CoveWindowsContextFlyoutState extends State<CoveWindowsContextFlyout> {
   @override
   Widget build(BuildContext context) {
     if (!isWindowsDesktop) return widget.child;
-    return CoveWindowsFluentTheme(
-      child: fluent.FlyoutTarget(
-        controller: _controller,
-        child: Focus(
-          focusNode: _focusNode,
-          onKeyEvent: _handleKeyboard,
-          onFocusChange: _handleFocusChange,
-          child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _focusNode.requestFocus(),
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onSecondaryTapDown: (details) {
-                final overlay = Navigator.of(context).overlay?.context
-                    .findRenderObject();
-                final position = overlay is RenderBox && overlay.hasSize
-                    ? overlay.globalToLocal(details.globalPosition)
-                    : null;
-                _showMenu(position: position);
-              },
-              child: widget.child,
-            ),
-          ),
+    return Focus(
+      focusNode: _focusNode,
+      onKeyEvent: _handleKeyboard,
+      onFocusChange: _handleFocusChange,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _focusNode.requestFocus(),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onSecondaryTapDown: (details) {
+            _showMenu(position: details.globalPosition);
+          },
+          child: widget.child,
         ),
       ),
     );

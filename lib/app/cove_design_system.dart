@@ -2,7 +2,6 @@ import 'package:prism_ui/segmented_control.dart' as prism;
 import 'cove_modal.dart';
 import 'dart:async';
 
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
@@ -253,13 +252,10 @@ class CoveTextField extends material.StatelessWidget {
   material.Widget build(material.BuildContext context) {
     final style = CoveDesignSystemScope.of(context);
     final nativeField = switch (style) {
-      CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
-        child: fluent.TextBox(
+CoveInterfaceStyle.fluent => CoveDesktopField(child: material.TextField(
           controller: controller,
           focusNode: focusNode,
-          placeholder: placeholder,
-          prefix: prefix,
-          suffix: suffix,
+decoration: desktopInputDecoration(context,placeholder,prefix,suffix),
           obscureText: obscureText,
           autocorrect: autocorrect,
           enableSuggestions: enableSuggestions,
@@ -597,20 +593,7 @@ class CoveIconButton extends material.StatelessWidget {
   @override
   material.Widget build(material.BuildContext context) {
     return switch (CoveDesignSystemScope.of(context)) {
-      CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
-        child: tooltip == null
-            ? material.SizedBox.square(
-                dimension: 40,
-                child: fluent.IconButton(icon: icon, onPressed: onPressed),
-              )
-            : fluent.Tooltip(
-                message: tooltip!,
-                child: material.SizedBox.square(
-                  dimension: 40,
-                  child: fluent.IconButton(icon: icon, onPressed: onPressed),
-                ),
-              ),
-      ),
+CoveInterfaceStyle.fluent => material.IconButton(tooltip:tooltip,icon:icon,onPressed:onPressed),
       CoveInterfaceStyle.cupertino => CovePressable(enabled: onPressed != null,
         child: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -681,7 +664,6 @@ class CoveMenuButton extends material.StatefulWidget {
 }
 
 class _CoveMenuButtonState extends material.State<CoveMenuButton> {
-  final _fluentController = fluent.FlyoutController();
   bool _reportedOpen = false;
 
   void _syncOpenState(bool open) {
@@ -692,11 +674,6 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
     });
   }
 
-  @override
-  void dispose() {
-    _fluentController.dispose();
-    super.dispose();
-  }
 
   void _invoke(CoveMenuAction action, {VoidCallback? close}) {
     if (action.onPressed == null) return;
@@ -772,56 +749,11 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
     );
   }
 
-  material.Widget _fluent(BuildContext context) => CoveWindowsFluentTheme(
-    child: material.AnimatedBuilder(
-      animation: _fluentController,
-      builder: (context, _) {
-        _syncOpenState(_fluentController.isOpen);
-        return fluent.FlyoutTarget(
-          controller: _fluentController,
-          child: widget.builder(context, ({material.Offset? position}) {
-            if (_fluentController.isOpen) {
-              _fluentController.close();
-              return;
-            }
-            final inheritedTheme = material.Theme.of(context);
-            unawaited(
-              _fluentController.showFlyout<void>(
-                position: position,
-                builder: (_) => material.Theme(
-                  data: inheritedTheme,
-                  child: CoveWindowsFluentTheme(
-                    child: fluent.MenuFlyout(
-                    items: [
-                      for (final action in widget.actions) ...[
-                        if (action.separatorBefore)
-                          const fluent.MenuFlyoutSeparator(),
-                        fluent.MenuFlyoutItem(
-                          key: action.key,
-                          leading: action.icon == null
-                              ? null
-                              : material.Icon(action.icon),
-                          text: material.Text(action.label),
-                          selected: action.selected,
-                          onPressed: action.onPressed == null
-                              ? null
-                              : () => _invoke(
-                                  action,
-                                  close: _fluentController.close,
-                                ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-          }, _fluentController.isOpen),
-        );
-      },
-    ),
-  );
+material.Widget _fluent(BuildContext context) => widget.builder(context,({material.Offset? position})async{
+if(_reportedOpen)return;
+setState(()=>_syncOpenState(true));
+try{await showCoveDesktopPopoverMenu(context,[for(final action in widget.actions)CoveWindowsMenuItem(key:action.key,label:action.label,selected:action.selected,icon:action.icon,destructive:action.destructive,separatorBefore:action.separatorBefore,onPressed:action.onPressed)],position:position,width:widget.minimumWidth.clamp(210.0,420.0));}finally{if(mounted)setState(()=>_syncOpenState(false));}
+},_reportedOpen);
 
   material.Widget _cupertino(BuildContext context) {
     if (widget.actions.length <= 4 ||
@@ -983,49 +915,7 @@ class CovePageScaffold extends material.StatelessWidget {
             onPressed: onPrimaryAction,
           ),
       ];
-      return CoveWindowsFluentTheme(
-        child: material.Builder(
-          builder: (context) => fluent.ScaffoldPage(
-            header: fluent.PageHeader(
-              leading: material.Navigator.canPop(context)
-                  ? material.Padding(
-                      padding: material.EdgeInsetsDirectional.only(
-                        start: fluent.PageHeader.horizontalPadding(context),
-                        end: 8,
-                      ),
-                      child: fluent.Tooltip(
-                        message: material.MaterialLocalizations.of(context)
-                            .backButtonTooltip,
-                        child: material.SizedBox.square(
-                          dimension: 40,
-                          child: fluent.IconButton(
-                            onPressed: () =>
-                                material.Navigator.maybePop(context),
-                            icon: const material.Icon(
-                              material.Icons.arrow_back_rounded,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  : null,
-              title: material.Text(
-                title,
-                maxLines: 1,
-                overflow: material.TextOverflow.ellipsis,
-                style: fluent.FluentTheme.of(context).typography.titleLarge,
-              ),
-              commandBar: fluentActions.isEmpty
-                  ? null
-                  : material.Row(
-                      mainAxisSize: material.MainAxisSize.min,
-                      children: fluentActions,
-                    ),
-            ),
-            content: body,
-          ),
-        ),
-      );
+return CoveDesktopPage(title:title,actions:fluentActions,child:body);
     }
     if (style == CoveInterfaceStyle.cupertino) {
       final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
@@ -1139,7 +1029,7 @@ class CoveDialog extends material.StatelessWidget {
         CoveInterfaceStyle.fluent => material.Padding(
           padding: const material.EdgeInsets.all(CoveDesign.space24),
           child: CoveWindowsFluentTheme(
-            child: fluent.ContentDialog(
+child:CoveDesktopDialog(
               title: title,
               content: content,
               constraints: constraints ?? CoveDesign.compactDialogConstraints,
