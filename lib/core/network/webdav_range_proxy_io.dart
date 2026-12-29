@@ -151,6 +151,7 @@ class WebDavRangeProxy {
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
     String? token;
+    _WebDavProxyResponse? activeResponse;
     try {
       if (request.method != 'GET' && request.method != 'HEAD') {
         response.statusCode = HttpStatus.methodNotAllowed;
@@ -165,7 +166,7 @@ class WebDavRangeProxy {
         response.statusCode = HttpStatus.notFound;
         return;
       }
-      final activeResponse = _WebDavProxyResponse(response);
+      activeResponse = _WebDavProxyResponse(response);
       (_activeResponses[token] ??= {})[response] = activeResponse;
       if (_resources[token] != resource) {
         response.statusCode = HttpStatus.notFound;
@@ -245,7 +246,8 @@ class WebDavRangeProxy {
       }
     } finally {
       final active = token == null ? null : _activeResponses[token];
-      final activeResponse = active?.remove(response);
+      // release 可能已摘除整组响应，仍需复用本次请求的关闭任务。
+      active?.remove(response);
       if (token != null && active?.isEmpty == true) {
         _activeResponses.remove(token);
       }
