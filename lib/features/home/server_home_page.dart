@@ -13,6 +13,7 @@ import '../../app/cove_artwork_toolbar.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
+import '../../app/windows_window_controls.dart';
 import '../../app/cove_interactive.dart';
 import '../../app/device_layout.dart';
 import '../../app/cove_modal.dart';
@@ -44,6 +45,8 @@ import 'watching_page.dart';
 
 part 'server_home_favorites.dart';
 part 'server_home_featured.dart';
+part 'server_home_standard_featured.dart';
+part 'desktop_recommendations.dart';
 part 'server_home_featured_media.dart';
 
 bool _isAndroidPhoneHomeLayout(BuildContext context) {
@@ -259,7 +262,11 @@ class _ServerHomePageState extends State<ServerHomePage> {
       builder: (context, _) {
         final pages = [
           _ServerHomeContent(
-            key: ValueKey(('resume', _server.id, widget.preferences.resumeIdentity)),
+            key: ValueKey((
+              'resume',
+              _server.id,
+              widget.preferences.resumeIdentity,
+            )),
             preferences: widget.preferences,
             server: _server,
             onOpen: _open,
@@ -271,7 +278,11 @@ class _ServerHomePageState extends State<ServerHomePage> {
             carouselExclusionRules: widget.preferences.carouselExclusionRules,
           ),
           FavoritesPage(
-            key: ValueKey(('favorites', _server.id, widget.preferences.favoritesIdentity)),
+            key: ValueKey((
+              'favorites',
+              _server.id,
+              widget.preferences.favoritesIdentity,
+            )),
             preferences: widget.preferences,
             server: _server,
           ),
@@ -302,7 +313,8 @@ class _ServerHomePageState extends State<ServerHomePage> {
             ? Colors.white
             : scheme.onSurface;
         final immersiveSystemUi = _immersiveHeroSystemUiStyle(
-          lightSurface: !_heroArtworkReady && scheme.brightness == Brightness.light,
+          lightSurface:
+              !_heroArtworkReady && scheme.brightness == Brightness.light,
         );
         final compactSystemUi = _immersiveHeroSystemUiStyle(
           lightSurface: Theme.of(context).brightness == Brightness.light,
@@ -529,7 +541,9 @@ class _ServerHomePageState extends State<ServerHomePage> {
                   title: TextButton.icon(
                     onPressed: _selectServer,
                     style: showHeroAppBar
-                        ? TextButton.styleFrom(foregroundColor: immersiveForeground)
+                        ? TextButton.styleFrom(
+                            foregroundColor: immersiveForeground,
+                          )
                         : null,
                     iconAlignment: IconAlignment.end,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded),
@@ -766,7 +780,9 @@ class _ServerHomeContent extends StatefulWidget {
 
 class _ServerHomeContentState extends State<_ServerHomeContent> {
   late final StreamSubscription<MediaChange> _changes;
-  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
+  late final _repository = MediaServerRepository(
+    activityPreferences: widget.preferences,
+  );
   late final MediaSwrController<List<MediaItem>> _resume;
   late final MediaSwrController<List<MediaItem>> _nextUp;
   late final MediaSwrController<List<MediaItem>> _latest;
@@ -828,7 +844,9 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
         .whereType<Map<String, dynamic>>()
         .map(MediaItem.fromSnapshotJson)
         .toList(),
-    persist: resourceKey != 'home/resume' || widget.preferences.syncContinueSource == 'mediaServer',
+    persist:
+        resourceKey != 'home/resume' ||
+        widget.preferences.syncContinueSource == 'mediaServer',
     abortableFetch: (abortTrigger) =>
         fetch(widget.server, abortTrigger: abortTrigger),
   );
@@ -916,14 +934,16 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
             server: widget.server,
             controller: _resume,
             onOpen: widget.onOpen,
-            onQuickPlay: isWindowsDesktop ? null : (item) => resumeServerMedia(
-              context,
-              repository: _repository,
-              preferences: widget.preferences,
-              session: widget.session,
-              server: widget.server,
-              item: item,
-            ),
+            onQuickPlay: isWindowsDesktop
+                ? null
+                : (item) => resumeServerMedia(
+                    context,
+                    repository: _repository,
+                    preferences: widget.preferences,
+                    session: widget.session,
+                    server: widget.server,
+                    item: item,
+                  ),
             onLongPress: _hideFromResume,
             onViewAll: () => widget.onOpenWatching(WatchingSection.history),
             showProgress: true,
@@ -980,7 +1000,8 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
         : CoveWindowsFluentTokens.pageGutter;
     final mode = widget.preferences.appBackgroundMode;
     final ambientColor = mode == AppBackgroundMode.dynamicColor
-        ? _windowsAmbientColor : null;
+        ? _windowsAmbientColor
+        : null;
 
     return ColoredBox(
       color: pageBg,
@@ -998,10 +1019,18 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
                 if (item == null) return const SizedBox.shrink();
                 final quality = AppDisplayLayoutScope.imageQualityOf(context);
                 final image = item.backdropImageTag == null
-                    ? MediaImageRequest.primary(widget.server, item,
-                        role: MediaImageRole.featuredHero, quality: quality)
-                    : MediaImageRequest.backdrop(widget.server, item,
-                        role: MediaImageRole.featuredHero, quality: quality);
+                    ? MediaImageRequest.primary(
+                        widget.server,
+                        item,
+                        role: MediaImageRole.featuredHero,
+                        quality: quality,
+                      )
+                    : MediaImageRequest.backdrop(
+                        widget.server,
+                        item,
+                        role: MediaImageRole.featuredHero,
+                        quality: quality,
+                      );
                 return IgnorePointer(
                   child: Opacity(
                     opacity: isDark ? .18 : .10,
@@ -1054,7 +1083,7 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
                       if (items.isEmpty) {
                         return _recommended.isLoading
                             ? _FluentFeaturedSkeleton(gutter: gutter)
-                            : const SizedBox(height: 12);
+                            : const SizedBox(height: 74);
                       }
                       return _FeaturedCarousel(
                         server: widget.server,
@@ -1073,64 +1102,75 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
                   ),
                 )
               else
-                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                const SliverToBoxAdapter(child: SizedBox(height: 74)),
               SliverToBoxAdapter(
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       maxWidth: CoveWindowsFluentTokens.pageMaxWidth,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        MediaRailSection(
-                          title: context.l10n.text('继续观看'),
-                          server: widget.server,
-                          controller: _resume,
-                          onOpen: widget.onOpen,
-                          onQuickPlay: widget.onQuickPlay,
-                          onLongPress: _hideFromResume,
-                          onViewAll: () =>
-                              widget.onOpenWatching(WatchingSection.history),
-                          showProgress: true,
-                          hideWhenEmpty: true,
-                          landscape: true,
-                          horizontalPadding: gutter,
-                        ),
-                        MediaRailSection(
-                          title: context.l10n.text('下一集'),
-                          server: widget.server,
-                          controller: _nextUp,
-                          onOpen: widget.onOpen,
-                          onQuickPlay: widget.onQuickPlay,
-                          onViewAll: () =>
-                              widget.onOpenWatching(WatchingSection.nextUp),
-                          hideWhenEmpty: true,
-                          landscape: true,
-                          horizontalPadding: gutter,
-                        ),
-                        LibrarySections(
-                          server: widget.server,
-                          publishWindowsLibraries: true,
-                          horizontalPadding: gutter,
-                        ),
-                        MediaRailSection(
-                          title: context.l10n.text('播放列表与合集'),
-                          server: widget.server,
-                          controller: _collections,
-                          onOpen: widget.onOpen,
-                          hideWhenEmpty: true,
-                          horizontalPadding: gutter,
-                        ),
-                        MediaRailSection(
-                          title: context.l10n.text('最近添加'),
-                          server: widget.server,
-                          controller: _latest,
-                          onOpen: widget.onOpen,
-                          horizontalPadding: gutter,
-                        ),
-                        const SizedBox(height: 36),
-                      ],
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left:
+                            widget.preferences.desktopNavigation ==
+                                DesktopNavigation.islands
+                            ? 56
+                            : 0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MediaRailSection(
+                            title: context.l10n.text('继续观看'),
+                            server: widget.server,
+                            controller: _resume,
+                            onOpen: widget.onOpen,
+                            onQuickPlay: widget.onQuickPlay,
+                            onLongPress: _hideFromResume,
+                            onViewAll: () =>
+                                widget.onOpenWatching(WatchingSection.history),
+                            showProgress: true,
+                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                            landscape: true,
+                            horizontalPadding: gutter,
+                          ),
+                          MediaRailSection(
+                            title: context.l10n.text('下一集'),
+                            server: widget.server,
+                            controller: _nextUp,
+                            onOpen: widget.onOpen,
+                            onQuickPlay: widget.onQuickPlay,
+                            onViewAll: () =>
+                                widget.onOpenWatching(WatchingSection.nextUp),
+                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                            landscape: true,
+                            horizontalPadding: gutter,
+                          ),
+                          _DesktopRecommendations(server:widget.server,recommended:_recommended,episodes:_nextUp,onOpen:widget.onOpen,gutter:gutter),
+                          LibrarySections(
+                            server: widget.server,
+                            publishWindowsLibraries: true,
+                            horizontalPadding: gutter,
+                          ),
+                          MediaRailSection(
+                            title: context.l10n.text('播放列表与合集'),
+                            server: widget.server,
+                            controller: _collections,
+                            onOpen: widget.onOpen,
+                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                            horizontalPadding: gutter,
+                          ),
+                          MediaRailSection(
+                            title: context.l10n.text('最近添加'),
+                            server: widget.server,
+                            controller: _latest,
+                            hideWhenEmpty: widget.preferences.collapseEmptyRows,
+                            onOpen: widget.onOpen,
+                            horizontalPadding: gutter,
+                          ),
+                          const SizedBox(height: 36),
+                        ],
+                      ),
                     ),
                   ),
                 ),

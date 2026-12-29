@@ -3,6 +3,9 @@
 #include "flutter_window.h"
 
 #include <commctrl.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
+#include <wrl/client.h>
 #include <flutter/standard_method_codec.h>
 #include <ipifcons.h>
 #include <netioapi.h>
@@ -21,6 +24,25 @@
 #include "utils.h"
 
 namespace {
+
+std::optional<bool> ToggleSessionMute() {
+  using Microsoft::WRL::ComPtr;
+  ComPtr<IMMDeviceEnumerator> devices;
+  ComPtr<IMMDevice> output;
+  ComPtr<IAudioSessionManager> manager;
+  ComPtr<ISimpleAudioVolume> volume;
+  BOOL muted = FALSE;
+  if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                              CLSCTX_ALL, IID_PPV_ARGS(&devices))) ||
+      FAILED(devices->GetDefaultAudioEndpoint(eRender, eMultimedia, &output)) ||
+      FAILED(output->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL,
+                              nullptr, reinterpret_cast<void**>(manager.GetAddressOf()))) ||
+      FAILED(manager->GetSimpleAudioVolume(nullptr, 0, &volume)) ||
+      FAILED(volume->GetMute(&muted)) || FAILED(volume->SetMute(!muted, nullptr))) {
+    return std::nullopt;
+  }
+  return !muted;
+}
 
 constexpr UINT_PTR kFlutterViewSubclassId = 1;
 
@@ -898,6 +920,15 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           result->Success(flutter::EncodableValue(SetFullscreen(*enabled)));
+          return;
+        }
+        if (call.method_name() == "toggleSessionMute") {
+          const auto muted = ToggleSessionMute();
+          if (muted.has_value()) {
+            result->Success(flutter::EncodableValue(*muted));
+          } else {
+            result->Error("audio_session", "Unable to access the audio session");
+          }
           return;
         }
         if (call.method_name() == "startDrag") {

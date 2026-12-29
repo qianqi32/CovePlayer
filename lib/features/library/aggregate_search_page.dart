@@ -19,18 +19,27 @@ import '../servers/server.dart';
 import 'media_item.dart';
 import 'media_server_repository.dart';
 import 'search_page.dart';
+import '../../app/platform_interactions.dart';
+import '../servers/session_controller.dart';
+import '../home/cupertino_public_detail.dart';
+import 'tmdb_api.dart';
+part 'desktop_search.dart';
 
 class AggregateSearchPage extends StatefulWidget {
   const AggregateSearchPage({
     super.key,
     required this.servers,
     this.preferences,
+    this.session,
+    this.initialServerId,
     this.initialQuery = '',
     this.searchHistoryEnabled = true,
   });
 
   final List<Server> servers;
   final AppPreferences? preferences;
+  final SessionController? session;
+  final String? initialServerId;
   final String initialQuery;
   final bool searchHistoryEnabled;
 
@@ -48,6 +57,10 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
   final _selectedTypes = <_SearchType>{_SearchType.movies, _SearchType.series};
   List<String> _history = const [];
   String? _serverId;
+  bool _submitted = false;
+  bool _public = false;
+  TmdbClient? _tmdb;
+  Future<List<TmdbDiscoveryItem>>? _titles;
 
   List<Server> get _scopedServers => _serverId == null
       ? widget.servers
@@ -58,6 +71,16 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
   @override
   void initState() {
     super.initState();
+    _serverId = widget.initialServerId;
+    _submitted = widget.initialQuery.isNotEmpty;
+    if (isWindowsDesktop &&
+        widget.preferences != null &&
+        widget.session != null) {
+      _tmdb = TmdbClient(
+        preferences: widget.preferences,
+        token: widget.preferences!.tmdbReadAccessToken,
+      );
+    }
     final initialQuery = widget.initialQuery.trim();
     if (initialQuery.isNotEmpty) _query.text = initialQuery;
     _query.addListener(_onQueryControllerChanged);
@@ -93,6 +116,7 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     _query
       ..removeListener(_onQueryControllerChanged)
       ..dispose();
+    _tmdb?.dispose();
     _repository.dispose();
     super.dispose();
   }
@@ -106,6 +130,8 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
   void _handleQueryChanged(String value) {
     if (_lastObservedQuery == value) return;
     _lastObservedQuery = value;
+    _submitted = false;
+    _titles = null;
     _debounce?.cancel();
     _cancelSearch();
     // Remove the previous future immediately. A cancelled request can still
@@ -123,9 +149,26 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
       if (_selectedTypes.contains(type)) type.includeItemTypes,
   ].join(',');
 
+  void _selectPublic(bool value) {
+    setState(() => _public = value);
+    _search();
+  }
+
   void _search({bool recordHistory = false}) {
     final term = _query.text.trim();
     if (term.isEmpty) return;
+    _debounce?.cancel();
+    if (recordHistory) {
+      _submitted = true;
+      FocusScope.of(context).unfocus();
+    }
+    if (_public) {
+      _cancelSearch();
+      setState(
+        () => _titles = _tmdb!.isConfigured ? _tmdb!.search(term) : null,
+      );
+      return;
+    }
     final includeItemTypes = _includeItemTypes;
     _cancelSearch();
     final searchAbort = Completer<void>();
@@ -246,7 +289,7 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
   }
 
   List<String> get _suggestions {
-    if (!widget.searchHistoryEnabled) return const [];
+    if (_submitted || !widget.searchHistoryEnabled) return const [];
     final query = _query.text.trim().toLowerCase();
     if (query.isEmpty) return const [];
     return _history
@@ -277,162 +320,181 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     }
     final body = Column(
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 12, 12, 8),
-          child: CoveSearchField(
-            controller: _query,
-            autofocus: true,
-            hintText: context.l10n.text('搜索全部服务器'),
-            onChanged: _onQueryChanged,
-            onSubmitted: (_) => _search(recordHistory: true),
-            onCancel: () => Navigator.maybePop(context),
-            showCancel: true,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (
-                  var index = 0;
-                  index < _SearchType.values.length;
-                  index++
-                ) ...[
-                  if (index > 0) const SizedBox(width: 8),
-                  CoveSelectionChip(
-                    label: _searchTypeLabel(context, _SearchType.values[index]),
-                    selected: _selectedTypes.contains(
-                      _SearchType.values[index],
-                    ),
-                    onPressed: () => _toggleType(_SearchType.values[index]),
-                  ),
-                ],
-              ],
+        if (isWindowsDesktop)
+          _desktopField()
+        else
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 12, 8),
+            child: CoveSearchField(
+              controller: _query,
+              autofocus: true,
+              hintText: context.l10n.text('搜索全部服务器'),
+              onChanged: _onQueryChanged,
+              onSubmitted: (_) => _search(recordHistory: true),
+              onCancel: () => Navigator.maybePop(context),
+              showCancel: true,
             ),
           ),
-        ),
-        if (widget.preferences case final preferences?)
-          ScrapedLibrariesSection(preferences, query: _query),
-        if (widget.servers.length > 1)
+        if (_public)
+          Expanded(child: _publicResults())
+        else ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _AggregateSearchScopeTab(
-                    label: context.l10n.text('全部'),
-                    selected: _serverId == null,
-                    onPressed: () => _selectServer(null),
-                  ),
-                  for (final server in widget.servers)
-                    _AggregateSearchScopeTab(
-                      label: server.displayName,
-                      selected: server.id == _serverId,
-                      onPressed: () => _selectServer(server.id),
+                  for (
+                    var index = 0;
+                    index < _SearchType.values.length;
+                    index++
+                  ) ...[
+                    if (index > 0) const SizedBox(width: 8),
+                    CoveSelectionChip(
+                      label: _searchTypeLabel(
+                        context,
+                        _SearchType.values[index],
+                      ),
+                      selected: _selectedTypes.contains(
+                        _SearchType.values[index],
+                      ),
+                      onPressed: () => _toggleType(_SearchType.values[index]),
                     ),
+                  ],
                 ],
               ),
             ),
           ),
-        if (_suggestions.isNotEmpty)
-          SearchSuggestions(
-            suggestions: _suggestions,
-            onSelected: _useSuggestion,
-          ),
-        Expanded(
-          child: _results == null
-              ? _query.text.trim().isNotEmpty
-                    ? MediaContentState(
-                        icon: Icons.search,
-                        message: context.l10n.text('正在搜索全部服务器'),
-                        loading: true,
-                      )
-                    : MediaContentState(
-                        icon: Icons.travel_explore,
-                        message: context.l10n.text('搜索所有已连接的服务器'),
-                      )
-              : FutureBuilder<AggregateSearchResult>(
-                  future: _results,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return MediaContentState(
-                        icon: Icons.search,
-                        message: context.l10n.text('正在搜索全部服务器'),
-                        loading: true,
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return MediaContentState(
-                        icon: Icons.cloud_off_outlined,
-                        message: context.l10n.text('搜索失败'),
-                        onRetry: _search,
-                      );
-                    }
-                    final results = snapshot.data;
-                    if (results == null || results.entries.isEmpty) {
-                      return MediaContentState(
-                        icon: results?.allServersUnavailable == true
-                            ? Icons.cloud_off_outlined
-                            : Icons.search_off_outlined,
-                        message: context.l10n.text(
-                          results?.allServersUnavailable == true
-                              ? '所有服务器暂时无法搜索'
-                              : results?.hasUnavailableServers == true
-                              ? '部分服务器暂时无法搜索'
-                              : '没有匹配结果',
-                        ),
-                        onRetry: results?.hasUnavailableServers == true
-                            ? _search
-                            : null,
-                      );
-                    }
-                    final groups = results._groups;
-                    return ListView(
-                      padding: EdgeInsets.only(
-                        top: results.hasUnavailableServers ? 4 : 0,
-                        bottom:
-                            32 + CoveFloatingNavigationInsets.bottomOf(context),
+          if (widget.preferences case final preferences?)
+            ScrapedLibrariesSection(preferences, query: _query),
+          if (widget.servers.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _AggregateSearchScopeTab(
+                      label: context.l10n.text('全部'),
+                      selected: _serverId == null,
+                      onPressed: () => _selectServer(null),
+                    ),
+                    for (final server in widget.servers)
+                      _AggregateSearchScopeTab(
+                        label: server.displayName,
+                        selected: server.id == _serverId,
+                        onPressed: () => _selectServer(server.id),
                       ),
-                      children: [
-                        if (results.hasUnavailableServers)
-                          _AggregateSearchUnavailableNotice(
-                            count: results.unavailableServers.length,
-                            onRetry: _search,
-                          ),
-                        for (final group in groups) ...[
-                          _AggregateSearchGroupHeading(
-                            server: group.server,
-                            onTap: _serverId == null
-                                ? () => _selectServer(group.server.id)
-                                : null,
-                          ),
-                          MediaRail(
-                            title: '',
-                            server: group.server,
-                            items: group.items,
-                            onOpen: (item) => _open(group.server, item),
-                            showProgress: false,
-                            showMediaType: false,
-                            showTechnicalTags:
-                                AppDisplayLayoutScope.showSearchTechnicalTagsOf(
-                                  context,
-                                ),
-                            showRemainingTime: false,
-                            centerText: true,
-                            showHeader: false,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                      ],
-                    );
-                  },
+                  ],
                 ),
-        ),
+              ),
+            ),
+          if (_suggestions.isNotEmpty)
+            SearchSuggestions(
+              suggestions: _suggestions,
+              onSelected: _useSuggestion,
+            ),
+          Expanded(
+            child: _results == null
+                ? _query.text.trim().isNotEmpty
+                      ? MediaContentState(
+                          icon: Icons.search,
+                          message: context.l10n.text('正在搜索全部服务器'),
+                          loading: true,
+                        )
+                      : MediaContentState(
+                          icon: Icons.travel_explore,
+                          message: context.l10n.text('搜索所有已连接的服务器'),
+                        )
+                : FutureBuilder<AggregateSearchResult>(
+                    future: _results,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return MediaContentState(
+                          icon: Icons.search,
+                          message: context.l10n.text('正在搜索全部服务器'),
+                          loading: true,
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return MediaContentState(
+                          icon: Icons.cloud_off_outlined,
+                          message: context.l10n.text('搜索失败'),
+                          onRetry: _search,
+                        );
+                      }
+                      final results = snapshot.data;
+                      if (results == null || results.entries.isEmpty) {
+                        return MediaContentState(
+                          icon: results?.allServersUnavailable == true
+                              ? Icons.cloud_off_outlined
+                              : Icons.search_off_outlined,
+                          message: context.l10n.text(
+                            results?.allServersUnavailable == true
+                                ? '所有服务器暂时无法搜索'
+                                : results?.hasUnavailableServers == true
+                                ? '部分服务器暂时无法搜索'
+                                : '没有匹配结果',
+                          ),
+                          onRetry: results?.hasUnavailableServers == true
+                              ? _search
+                              : null,
+                        );
+                      }
+                      final groups = results._groups;
+                      return ListView(
+                        padding: EdgeInsets.only(
+                          top: results.hasUnavailableServers ? 4 : 0,
+                          bottom:
+                              32 +
+                              CoveFloatingNavigationInsets.bottomOf(context),
+                        ),
+                        children: [
+                          if (results.hasUnavailableServers)
+                            _AggregateSearchUnavailableNotice(
+                              count: results.unavailableServers.length,
+                              onRetry: _search,
+                            ),
+                          for (final group in groups) ...[
+                            _AggregateSearchGroupHeading(
+                              server: group.server,
+                              onTap: _serverId == null
+                                  ? () => _selectServer(group.server.id)
+                                  : null,
+                            ),
+                            MediaRail(
+                              title: '',
+                              server: group.server,
+                              items: group.items,
+                              onOpen: (item) => _open(group.server, item),
+                              showProgress: false,
+                              showMediaType: false,
+                              showTechnicalTags:
+                                  AppDisplayLayoutScope.showSearchTechnicalTagsOf(
+                                    context,
+                                  ),
+                              showRemainingTime: false,
+                              centerText: true,
+                              showHeader: false,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+          ),
+        ],
       ],
     );
+    if (isWindowsDesktop) {
+      return Material(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(72, 62, 12, 0),
+          child: body,
+        ),
+      );
+    }
     if (interfaceStyle == CoveInterfaceStyle.fluent ||
         interfaceStyle == CoveInterfaceStyle.cupertino) {
       return CovePageScaffold(title: context.l10n.text('搜索全部服务器'), body: body);
@@ -601,7 +663,9 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     final scopeKey = _serverScopeKey;
     final servers = List<Server>.of(_scopedServers);
     try {
-      await Future.wait(servers.map((server) => _historyStore.clear(server.id)));
+      await Future.wait(
+        servers.map((server) => _historyStore.clear(server.id)),
+      );
       if (mounted && scopeKey == _serverScopeKey) {
         setState(() => _history = const []);
       }
@@ -667,7 +731,10 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
                 ),
                 sliver: SliverToBoxAdapter(
                   child: CoveCupertinoSearchSectionHeader(
-                    leading: CoveCupertinoServerIcon(server: group.server, size: 24),
+                    leading: CoveCupertinoServerIcon(
+                      server: group.server,
+                      size: 24,
+                    ),
                     title: group.server.displayName,
                     count: group.items.length,
                     actionLabel: '仅此服务器',
@@ -711,7 +778,9 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
                                 ),
                           ),
                           rating: item.rating,
-                          progress: CoveCupertinoSearchMediaCard.progressOf(item),
+                          progress: CoveCupertinoSearchMediaCard.progressOf(
+                            item,
+                          ),
                           onTap: () => _open(group.server, item),
                         ),
                       ],

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final navigation = [
+    for(final file in ['islands','sources','sidebar'])File('lib/app/desktop/$file.dart').readAsStringSync(),
     File('lib/app/cove_navigation.dart').readAsStringSync(),
     File('lib/app/cove_navigation_models.dart').readAsStringSync(),
     File('lib/app/cove_navigation_windows.dart').readAsStringSync(),
@@ -30,6 +31,8 @@ void main() {
     'lib/features/library/search_page.dart',
   ).readAsStringSync();
   final detail = [
+    File('lib/features/library/media_detail_layout.dart').readAsStringSync(),
+    File('lib/features/library/media_detail_fluent.dart').readAsStringSync(),
     File('lib/features/library/media_detail_page.dart').readAsStringSync(),
     File('lib/features/library/media_detail_widgets.dart').readAsStringSync(),
     File('lib/features/library/media_detail_body.dart').readAsStringSync(),
@@ -58,7 +61,7 @@ void main() {
       expect(home, contains('CoveWindowsServerSectionDestination('));
       expect(home, contains("context.l10n.text('我的收藏')"));
       expect(navigation, contains('serverSectionDestinations'));
-      expect(navigation, contains('windows-server-section-'));
+      expect(navigation, contains('section.onSelected'));
       expect(navigation, contains('windows-active-server-pill'));
     },
   );
@@ -112,9 +115,9 @@ void main() {
 
   test('Windows title-bar search preserves the submitted query', () {
     expect(navigation, contains('final ValueChanged<String>? onSearch;'));
-    expect(navigation, contains('onSubmitted: widget.onSearch'));
-    expect(navigation, contains('windows-title-bar-search-submit'));
-    expect(navigation, contains('widget.onSearch(_controller.text)'));
+    expect(navigation, contains('onSearch: widget.onSearch'));
+    expect(navigation, contains('windows-title-bar-command-trigger'));
+    expect(aggregateSearch,contains('_submitted = true'));
     expect(home, contains('initialQuery: query'));
     expect(serverHome, contains('void _openSearch(String query)'));
     expect(serverHome, contains('initialQuery: _searchQuery'));

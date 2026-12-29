@@ -4,12 +4,16 @@ import 'dart:io';
 
 import 'package:cove_player/app/cove_localizations.dart';
 import 'package:cove_player/app/display_layout.dart';
+import 'package:cove_player/app/cove_design_system.dart';
+import 'package:cove_player/core/storage/library_display_preferences_store.dart';
+import 'package:cove_player/core/cache/media_snapshot_store.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/library/library_page.dart';
 import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/library/media_server_repository.dart';
 import 'package:cove_player/features/servers/server.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -34,10 +38,11 @@ const _secondServer = Server(
 );
 
 void main() {
+  MediaSnapshotStore.configure(enabled: false, maximumAge: Duration.zero);
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   test('library supports pull-to-refresh from any scroll position', () {
-    final libraryPage = File(
-      'lib/features/library/library_page.dart',
-    ).readAsStringSync();
+    final libraryPage = File('lib/features/library/library_page.dart')
+        .readAsStringSync();
 
     expect(libraryPage, contains('RefreshIndicator.adaptive('));
     expect(
@@ -47,9 +52,7 @@ void main() {
     expect(
       libraryPage,
       contains(
-        'physics: fluentWindows\n'
-        '                ? const ClampingScrollPhysics()\n'
-        '                : const AlwaysScrollableScrollPhysics()',
+        'physics: fluentWindows ? const ClampingScrollPhysics() : const AlwaysScrollableScrollPhysics()',
       ),
     );
   });
@@ -101,7 +104,7 @@ void main() {
     expect(client.requests, hasLength(2));
     expect(client.requests[1].url.queryParameters['StartIndex'], '60');
 
-    await tester.tap(find.byTooltip('Sort'));
+    await tester.tap(find.byIcon(Icons.sort_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Recently added'));
@@ -144,7 +147,7 @@ void main() {
     await tester.pumpWidget(_libraryHarness(repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Filter'));
+    await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
     expect(find.text('All media'), findsOneWidget);
 
@@ -153,7 +156,7 @@ void main() {
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Filter'));
+    await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('Movie only'), findsOneWidget);
@@ -227,18 +230,22 @@ Widget _libraryHarness(
   locale: const Locale('en'),
   localizationsDelegates: const [CoveLocalizations.delegate],
   supportedLocales: CoveLocalizations.supportedLocales,
-  home: AppDisplayLayoutScope(
-    media: MediaBrowseLayout.fromPreferences(AppPreferences()),
-    imageQuality: ImageQuality.standard,
-    child: LibraryPage(
-      server: server,
-      library: const MediaItem(
-        id: 'library-1',
-        name: 'Library',
-        type: 'CollectionFolder',
-        isFolder: true,
+  home: CoveDesignSystemScope(
+    style: CoveInterfaceStyle.material3,
+    child: AppDisplayLayoutScope(
+      media: MediaBrowseLayout.fromPreferences(AppPreferences()),
+      imageQuality: ImageQuality.standard,
+      child: LibraryPage(
+        server: server,
+        library: const MediaItem(
+          id: 'library-1',
+          name: 'Library',
+          type: 'CollectionFolder',
+          isFolder: true,
+        ),
+        repository: repository,
+        displayPreferencesStore: LibraryDisplayPreferencesStore(),
       ),
-      repository: repository,
     ),
   ),
 );

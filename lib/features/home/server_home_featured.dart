@@ -19,7 +19,10 @@ class _FluentFeaturedSkeleton extends StatelessWidget {
             maxWidth: CoveWindowsFluentTokens.pageMaxWidth,
           ),
           child: SizedBox(
-            height: (MediaQuery.sizeOf(context).height * .39).clamp(278.0, 380.0),
+            height: (MediaQuery.sizeOf(context).height * .39).clamp(
+              278.0,
+              380.0,
+            ),
             width: double.infinity,
             child: DecoratedBox(
               decoration: BoxDecoration(color: block, borderRadius: radius),
@@ -530,233 +533,131 @@ class _FeaturedCarouselState extends State<_FeaturedCarousel>
   }
 
   Widget _buildWindowsCinemaSpotlight(BuildContext context, Size viewportSize) {
-    final gutter = viewportSize.width < 1100
-        ? CoveWindowsFluentTokens.compactPageGutter
-        : CoveWindowsFluentTokens.pageGutter;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 8),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: CoveWindowsFluentTokens.pageMaxWidth,
-          ),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = (viewportSize.height * .39).clamp(278.0, 380.0);
-            final count = width >= 1200 && widget.items.length >= 4
-                ? 3
-                : width >= 850 && widget.items.length >= 3 ? 2 : 0;
-            final main = ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  CoveWindowsFluentTokens.heroRadius,
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    NotificationListener<ScrollNotification>(
-                      onNotification: _handleScrollNotification,
-                      child: PageView.builder(
-                        controller: _pageController,
-                        itemCount: widget.items.length,
-                        onPageChanged: (value) {
-                          setState(() {
-                            _page = value;
-                            _activeArtworkReady =
-                                _readyArtworkIndexes.contains(value);
-                          });
-                          final color = _artworkColors[value];
-                          if (color == null ||
-                              !_readyArtworkIndexes.contains(value)) {
-                            widget.onArtworkColorChanged(null);
-                          } else {
-                            _activeArtworkSurfaceColor = color;
-                            widget.onArtworkColorChanged(color);
-                          }
-                          _restartAutoAdvance();
-                        },
-                        itemBuilder: (context, index) {
-                          final item = widget.items[index];
-                          final generation = _artworkGeneration;
-                          return _WindowsSpotlightSlide(
-                            key: ValueKey(
-                              'windows-spotlight-slide-${item.id}',
+    return SizedBox(
+      key: const ValueKey('windows-spotlight-hero'),
+      height: viewportSize.height * .65,
+      child: MouseRegion(
+        onEnter: (_) => _setHovered(true),
+        onExit: (_) => _setHovered(false),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            NotificationListener<ScrollNotification>(
+              onNotification: _handleScrollNotification,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: widget.items.length,
+                onPageChanged: (value) {
+                  setState(() {
+                    _page = value;
+                    _activeArtworkReady = _readyArtworkIndexes.contains(value);
+                  });
+                  final color = _artworkColors[value];
+                  if (color == null || !_readyArtworkIndexes.contains(value)) {
+                    widget.onArtworkColorChanged(null);
+                  } else {
+                    _activeArtworkSurfaceColor = color;
+                    widget.onArtworkColorChanged(color);
+                  }
+                  _restartAutoAdvance();
+                },
+                itemBuilder: (context, index) {
+                  final item = widget.items[index];
+                  final generation = _artworkGeneration;
+                  return _WindowsSpotlightSlide(
+                    key: ValueKey('windows-spotlight-slide-${item.id}'),
+                    server: widget.server,
+                    item: item,
+                    onTap: () => widget.onTap(item),
+                    onPlay: item.isPlayable && widget.onQuickPlay != null
+                        ? () => widget.onQuickPlay!(item)
+                        : null,
+                    onArtworkLoaded: () =>
+                        _handleArtworkLoaded(index, generation),
+                    onArtworkProvider: (provider) =>
+                        _handleArtworkProvider(index, provider, generation),
+                  );
+                },
+              ),
+            ),
+            if (widget.items.length > 1)
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: _isHovered ? 1 : 0,
+                  duration: const Duration(milliseconds: 160),
+                  child: IgnorePointer(
+                    ignoring: !_isHovered,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _SpotlightNavArrowButton(
+                            tooltip: context.l10n.text('上一项推荐'),
+                            icon: Icons.chevron_left_rounded,
+                            onPressed: () => _goToPage(
+                              (_currentPage - 1 + widget.items.length) %
+                                  widget.items.length,
                             ),
-                            server: widget.server,
-                            item: item,
-                            onTap: () => widget.onTap(item),
-                            onPlay: item.isPlayable && widget.onQuickPlay != null
-                                ? () => widget.onQuickPlay!(item)
-                                : null,
-                            onArtworkLoaded: () =>
-                                _handleArtworkLoaded(index, generation),
-                            onArtworkProvider: (provider) =>
-                                _handleArtworkProvider(
-                                  index,
-                                  provider,
-                                  generation,
-                                ),
-                          );
-                        },
+                          ),
+                          _SpotlightNavArrowButton(
+                            tooltip: context.l10n.text('下一项推荐'),
+                            icon: Icons.chevron_right_rounded,
+                            onPressed: () => _goToPage(
+                              (_currentPage + 1) % widget.items.length,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    if (widget.items.length > 1)
-                      Positioned.fill(
-                        child: AnimatedOpacity(
-                          opacity: _isHovered ? 1 : 0,
-                          duration: const Duration(milliseconds: 160),
-                          child: IgnorePointer(
-                            ignoring: !_isHovered,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  _SpotlightNavArrowButton(
-                                    tooltip:
-                                        context.l10n.text('上一项推荐'),
-                                    icon: Icons.chevron_left_rounded,
-                                    onPressed: () => _goToPage(
-                                      (_currentPage -
-                                              1 +
-                                              widget.items.length) %
-                                          widget.items.length,
-                                    ),
+                  ),
+                ),
+              ),
+            if (widget.items.length > 1)
+              Positioned(
+                left: 92,
+                right: 310,
+                bottom: 14,
+                child: AnimatedBuilder(
+                  animation: _pageController,
+                  builder: (context, _) {
+                    final currentPage = _currentPage;
+                    final dots = _indicatorIndexes(currentPage);
+                    return Row(
+                      key: const ValueKey('windows-spotlight-dots'),
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        for (final index in dots)
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _goToPage(index),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  width: index == currentPage ? 8 : 6,
+                                  height: index == currentPage ? 8 : 6,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: index == currentPage
+                                        ? Colors.white
+                                        : Colors.white.withValues(alpha: 0.42),
                                   ),
-                                  _SpotlightNavArrowButton(
-                                    tooltip:
-                                        context.l10n.text('下一项推荐'),
-                                    icon: Icons.chevron_right_rounded,
-                                    onPressed: () => _goToPage(
-                                      (_currentPage + 1) %
-                                          widget.items.length,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    if (widget.items.length > 1)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 14,
-                        child: AnimatedBuilder(
-                          animation: _pageController,
-                          builder: (context, _) {
-                            final currentPage = _currentPage;
-                            final dots = _indicatorIndexes(currentPage);
-                            return Row(
-                              key: const ValueKey('windows-spotlight-dots'),
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                for (final index in dots)
-                                  MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => _goToPage(index),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 4,
-                                        ),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 180,
-                                          ),
-                                          width: index == currentPage ? 8 : 6,
-                                          height: index == currentPage ? 8 : 6,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: index == currentPage
-                                                ? Colors.white
-                                                : Colors.white.withValues(
-                                                    alpha: 0.42,
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
-            );
-            Widget secondary(int offset) {
-              final item = widget.items[(_page + offset) % widget.items.length];
-              final image = MediaImageRequest.bestAvailable(
-                widget.server, item,
-                landscape: true,
-                role: MediaImageRole.episode,
-                quality: AppDisplayLayoutScope.imageQualityOf(context),
-              );
-              return Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(CoveWindowsFluentTokens.heroRadius),
-                  child: Stack(fit: StackFit.expand, children: [
-                    const ColoredBox(color: Color(0xff384351)),
-                    CovePosterImage(
-                      imageUrl: image.uri.toString(),
-                      httpHeaders: image.headers,
-                      cacheKey: image.cacheKey,
-                      cacheManager: CoveImageCacheManager.instance,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, _, _) => const ColoredBox(color: Color(0xff384351)),
-                    ),
-                    const DecoratedBox(decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0xd9000000)],
-                        stops: [.28, 1],
-                      ),
-                    )),
-                    Positioned(left: 14, right: 14, bottom: 12, child: Text(
-                      item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
-                    )),
-                    Material(color: Colors.transparent, child: InkWell(
-                      onTap: () => widget.onTap(item), hoverColor: Colors.white12,
-                    )),
-                  ]),
-                ),
-              );
-            }
-            return SizedBox(
-              key: const ValueKey('windows-spotlight-hero'),
-              height: height,
-              child: MouseRegion(
-                onEnter: (_) => _setHovered(true),
-                onExit: (_) => _setHovered(false),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: main),
-                if (count > 0) ...[
-                  const SizedBox(width: 12),
-                  SizedBox(width: width * (count == 3 ? .38 : .31), child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      secondary(1),
-                      const SizedBox(height: 12),
-                      Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        secondary(2),
-                        if (count == 3) ...[const SizedBox(width: 12), secondary(3)],
-                      ])),
-                    ],
-                  )),
-                ],
-                ]),
               ),
-            );
-          }),
+          ],
         ),
       ),
     );
@@ -815,6 +716,83 @@ class _WindowsSpotlightSlide extends StatefulWidget {
 }
 
 class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
+  bool? _favorite;
+  Future<void> _toggleFavorite() async {
+    final item = widget.item;
+    final next = !(_favorite ?? item.isFavorite);
+    final repository = MediaServerRepository();
+    try {
+      await repository.setFavorite(widget.server, item.id, next);
+      if (mounted && widget.item.id == item.id) {
+        setState(() => _favorite = next);
+      }
+      MediaChange(widget.server, libraryChanged: true).publish();
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('收藏失败 · $error')));
+      }
+    } finally {
+      repository.dispose();
+    }
+  }
+
+  Widget _actions() => Positioned(
+    right: 26,
+    bottom: 24,
+    child: CoveDesktopGlassPill(
+      key: const ValueKey('windows-spotlight-islands'),
+      onMedia: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          if (widget.onPlay != null)
+            FilledButton.icon(
+              key: const ValueKey('windows-spotlight-play'),
+              onPressed: widget.onPlay,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.black,
+              ),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('播放'),
+            ),
+          ValueListenableBuilder(
+            valueListenable: CoveWindowsWindowControls.sessionMuted,
+            builder: (_, muted, _) => CinemaButton(
+              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+              muted ? '取消应用静音' : '应用静音',
+              () async {
+                try {
+                  await CoveWindowsWindowControls.toggleSessionMute();
+                } on PlatformException {
+                  if (mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(const SnackBar(content: Text('无法切换应用静音')));
+                  }
+                }
+              },
+            ),
+          ),
+          CinemaButton(
+            (_favorite ?? widget.item.isFavorite)
+                ? Icons.favorite
+                : Icons.favorite_outline,
+            '收藏',
+            _toggleFavorite,
+          ),
+          CinemaButton(
+            Icons.info_outline,
+            '详情',
+            widget.onTap,
+            key: const ValueKey('windows-spotlight-detail'),
+          ),
+        ],
+      ),
+    ),
+  );
   var _logoFailed = false;
 
   static const _fallbackDecoration = BoxDecoration(
@@ -831,6 +809,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
     if (oldWidget.item.id != widget.item.id ||
         oldWidget.item.logoImageTag != widget.item.logoImageTag) {
       _logoFailed = false;
+      _favorite = null;
     }
   }
 
@@ -886,9 +865,8 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                   filterQuality: FilterQuality.high,
                 );
               },
-              placeholder: (_, _) => const DecoratedBox(
-                decoration: _fallbackDecoration,
-              ),
+              placeholder: (_, _) =>
+                  const DecoratedBox(decoration: _fallbackDecoration),
               errorWidget: (_, _, _) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   widget.onArtworkLoaded();
@@ -925,14 +903,14 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.58, 1.0],
-                  colors: [Color(0x00000000), Color(0x7A080C12)],
+                  stops: [0.12, 1.0],
+                  colors: [Color(0x00000000), Color(0xED000000)],
                 ),
               ),
             ),
             if (widget.item.rating != null)
               PositionedDirectional(
-                top: 16,
+                top: 78,
                 end: 18,
                 child: _SpotlightMetaBadge(
                   key: ValueKey('windows-spotlight-rating-${widget.item.id}'),
@@ -943,9 +921,9 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                 ),
               ),
             PositionedDirectional(
-              start: 32,
-              end: 32,
-              bottom: 32,
+              start: 92,
+              end: 290,
+              bottom: 46,
               child: Align(
                 alignment: AlignmentDirectional.bottomStart,
                 child: ConstrainedBox(
@@ -1043,16 +1021,10 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                             color: Colors.white.withValues(alpha: 0.86),
                             fontSize: 13,
                             height: 1.5,
+                            shadows: const [
+                              Shadow(color: Colors.black, blurRadius: 6),
+                            ],
                           ),
-                        ),
-                      ],
-                      if (widget.onPlay != null) ...[
-                        const SizedBox(height: 10),
-                        FilledButton.icon(
-                          onPressed: widget.onPlay,
-                          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                          label: Text(context.l10n.text('立即播放')),
                         ),
                       ],
                     ],
@@ -1060,6 +1032,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                 ),
               ),
             ),
+            _actions(),
           ],
         ),
       ),
@@ -1108,183 +1081,6 @@ class _SpotlightMetaBadge extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _FeaturedMedia extends StatelessWidget {
-  const _FeaturedMedia({
-    required this.server,
-    required this.item,
-    required this.onTap,
-    required this.onArtworkLoaded,
-  });
-
-  final Server server;
-  final MediaItem item;
-  final VoidCallback onTap;
-  final VoidCallback onArtworkLoaded;
-
-  static const _borderRadius = BorderRadius.all(Radius.circular(28));
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final borderRadius = isWindowsDesktop
-        ? const BorderRadius.all(Radius.circular(8))
-        : _borderRadius;
-    final metadata = <String>[
-      if (item.year != null) '${item.year}',
-      if (item.rating != null) '★ ${item.rating!.toStringAsFixed(1)}',
-      ...item.genres.take(2),
-    ];
-    final overview = item.overview?.trim();
-    final image = item.backdropImageTag == null
-        ? MediaImageRequest.primary(
-            server,
-            item,
-            role: MediaImageRole.featuredHero,
-            quality: AppDisplayLayoutScope.imageQualityOf(context),
-          )
-        : MediaImageRequest.backdrop(
-            server,
-            item,
-            role: MediaImageRole.featuredHero,
-            quality: AppDisplayLayoutScope.imageQualityOf(context),
-          );
-    return Material(
-      color: Colors.transparent,
-      borderRadius: borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CovePosterImage(
-              imageUrl: image.uri.toString(),
-              httpHeaders: image.headers,
-              cacheKey: image.cacheKey,
-              cacheManager: CoveImageCacheManager.instance,
-              fit: BoxFit.cover,
-              imageBuilder: (_, provider) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  onArtworkLoaded();
-                });
-                return Image(
-                  image: provider,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  filterQuality: FilterQuality.high,
-                );
-              },
-              placeholder: (_, _) =>
-                  ColoredBox(color: theme.colorScheme.surfaceContainerHighest),
-              errorWidget: (_, _, _) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  onArtworkLoaded();
-                });
-                return ColoredBox(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  child: const Center(
-                    child: Icon(Icons.movie_outlined, size: 48),
-                  ),
-                );
-              },
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: isWindowsDesktop
-                    ? const LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        stops: [0, .54, 1],
-                        colors: [
-                          Color(0xD9000000),
-                          Color(0x62000000),
-                          Color(0x10000000),
-                        ],
-                      )
-                    : LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        stops: const [0, .52, 1],
-                        colors: [
-                          Colors.black.withValues(alpha: .84),
-                          Colors.black.withValues(alpha: .10),
-                          Colors.black.withValues(alpha: .04),
-                        ],
-                      ),
-              ),
-            ),
-            Positioned(
-              left: isWindowsDesktop ? 28 : 20,
-              right: isWindowsDesktop ? 44 : 20,
-              bottom: isWindowsDesktop ? 24 : 18,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: isWindowsDesktop ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        (isWindowsDesktop
-                                ? theme.textTheme.headlineSmall
-                                : theme.textTheme.titleLarge)
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                  ),
-                  if (metadata.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: Colors.black.withValues(alpha: .36),
-                        shape: StadiumBorder(
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: .28),
-                          ),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          metadata.join(' · '),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: .88),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (isWindowsDesktop &&
-                      overview != null &&
-                      overview.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Text(
-                        overview,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: .78),
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 @visibleForTesting

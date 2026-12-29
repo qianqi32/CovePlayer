@@ -2,7 +2,7 @@
 
 新增跨平台能力须双端同步交付。核对入口、设置保存、运行时读取和失败提示，再更新本表与 `test/contracts/platform_parity_contract_test.dart`。单平台专属功能须登记豁免，注明原因。版本与渠道遵循 [版本规范](VERSIONING.md)。
 
-| 能力 | Android · Cupertino / Prism | Windows · Fluent |
+| 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
 | 本地与 NAS | 文件夹加入媒体库、海报墙、搜索 | 文件服务 → 刮削海报墙，聚合搜索可查媒体库。支持本地、SMB、WebDAV 加库，库菜单提供增量扫描和匹配管理，详情可播片 |
 | Forward | 组件中心，Android WebView | 文件服务 → Forward 组件中心，隐藏 WebView2。两端共享 assets/scripts/forward.js、待安装确认、重试、忽略和详情线路、剧集播放 |
@@ -18,6 +18,6 @@
 ## 单平台豁免
 
 - Android 的 Media3、系统安装权限和文档树依赖 Android 原生 API。
-- Windows 的桌面窗口控制、物理键盘命令面板、WebView2、便携 ZIP 和安装程序依赖桌面运行环境。
+- Windows 的三态导航、桌面窗口控制、应用音频会话静音、物理键盘命令面板、WebView2、便携 ZIP 和安装程序依赖桌面运行环境。
 
 契约测试检查源码连接和版本一致性。发布验收还需按 [开发指南](DEVELOPMENT.md) 实测媒体、账号授权和更新流程。

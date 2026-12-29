@@ -60,7 +60,6 @@ import 'cupertino_home_components.dart';
 import 'cupertino_home_page_coordinator.dart';
 import 'cupertino_library_controller.dart';
 import '../library/aggregate_search_page.dart';
-import '../library/search_page.dart';
 import 'appearance_settings_page.dart';
 import 'network_diagnostics_page.dart';
 import 'runtime_diagnostics_page.dart';
@@ -1223,13 +1222,9 @@ class _HomePageState extends State<HomePage> {
       _contentNavigator(context).push(
         covePageRoute<void>(
           preferences: widget.preferences,
-          builder: (_) => currentServerScope
-              ? SearchPage(
-                  server: server,
-                  servers: widget.sessionController.servers,
-                  initialQuery: query,
-                )
-              : AggregateSearchPage(
+          builder: (_) => AggregateSearchPage(
+                  session:widget.sessionController,
+                  initialServerId:currentServerScope?server.id:null,
                   preferences: widget.preferences,
                   servers: widget.sessionController.servers,
                   initialQuery: query,

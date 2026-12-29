@@ -129,7 +129,7 @@ class _MediaRailState extends State<MediaRail> {
         && widget.items.every((item) => item.isPlayable) ? imageHeight.ceilToDouble() + 2
         : imageHeight +
         (fluentWindows && !widget.landscape
-            ? 64.0
+            ? 4.0
             : mediaPosterCardTextHeight(context));
     final rail = SizedBox(
       height: railHeight,
@@ -147,7 +147,7 @@ class _MediaRailState extends State<MediaRail> {
               item: item,
               showProgress: widget.showProgress,
               showMediaType: widget.showMediaType,
-              showTechnicalTags: widget.showTechnicalTags,
+              gallery:fluentWindows&&!widget.landscape,showTechnicalTags: fluentWindows||widget.showTechnicalTags,
               showRemainingTime: widget.showRemainingTime,
               centerText: widget.centerText,
               landscape: widget.landscape,

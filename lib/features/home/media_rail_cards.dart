@@ -17,6 +17,7 @@ class MediaPosterCard extends StatefulWidget {
     this.showTechnicalTags = false,
     this.showRemainingTime = true,
     this.centerText = false,
+    this.gallery = false,
     this.width,
   });
 
@@ -34,6 +35,7 @@ class MediaPosterCard extends StatefulWidget {
   final bool showTechnicalTags;
   final bool showRemainingTime;
   final bool centerText;
+  final bool gallery;
   final double? width;
 
   @override
@@ -90,16 +92,25 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
     );
     final layout = AppDisplayLayoutScope.of(context);
     final quality = AppDisplayLayoutScope.imageQualityOf(context);
-    final candidates = fluentWindows && widget.landscape && widget.item.type == 'Episode'
-        ? MediaImageRequest.episodeCandidates(widget.server, widget.item, quality: quality)
+    final candidates =
+        fluentWindows && widget.landscape && widget.item.type == 'Episode'
+        ? MediaImageRequest.episodeCandidates(
+            widget.server,
+            widget.item,
+            quality: quality,
+          )
         : const <MediaImageRequest>[];
-    final image = candidates.firstOrNull ?? MediaImageRequest.bestAvailable(
-      widget.server,
-      widget.item,
-      landscape: widget.landscape,
-      role: widget.landscape ? MediaImageRole.episode : MediaImageRole.poster,
-      quality: quality,
-    );
+    final image =
+        candidates.firstOrNull ??
+        MediaImageRequest.bestAvailable(
+          widget.server,
+          widget.item,
+          landscape: widget.landscape,
+          role: widget.landscape
+              ? MediaImageRole.episode
+              : MediaImageRole.poster,
+          quality: quality,
+        );
     Widget fallback(int index) {
       if (index >= candidates.length) {
         return ColoredBox(
@@ -111,7 +122,9 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
               Icons.movie_outlined,
               size: 24,
               color: fluentWindows
-                  ? (theme.brightness == Brightness.dark ? Colors.white30 : Colors.black38)
+                  ? (theme.brightness == Brightness.dark
+                        ? Colors.white30
+                        : Colors.black38)
                   : null,
             ),
           ),
@@ -127,6 +140,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
         errorWidget: (_, _, _) => fallback(index + 1),
       );
     }
+
     final hoverActive = fluentWindows && _hovered;
     final focusActive = fluentWindows && _keyboardFocused;
     final hasDesktopActionCard =
@@ -134,7 +148,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
     final showQuickPlayButton =
         hasDesktopActionCard && (hoverActive || focusActive);
     final effectiveBorderRadius = fluentWindows
-        ? BorderRadius.circular(10)
+        ? BorderRadius.circular(14)
         : borderRadius;
     final brightness = theme.brightness;
     final isDark = brightness == Brightness.dark;
@@ -144,14 +158,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
             border: Border.all(
               color: focusActive
                   ? CoveWindowsFluentTokens.selectedIndicatorColor(brightness)
-                  : hoverActive
-                  ? (isDark
-                        ? Colors.white.withValues(alpha: 0.26)
-                        : Colors.black.withValues(alpha: 0.18))
-                  : (isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.07)),
-              width: focusActive ? 1.5 : 1,
+                  : Colors.transparent,
+              width: focusActive ? 1.5 : 0,
             ),
             boxShadow: hoverActive
                 ? [
@@ -247,7 +255,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                         aspectRatio: widget.landscape ? 16 / 9 : 2 / 3,
                         child: ClipRSuperellipse(
                           borderRadius: fluentWindows
-                              ? BorderRadius.circular(9)
+                              ? BorderRadius.circular(14)
                               : effectiveBorderRadius,
                           child: Stack(
                             fit: StackFit.expand,
@@ -260,8 +268,9 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                 fit: BoxFit.cover,
                                 placeholder: (_, _) => ColoredBox(
                                   color: fluentWindows
-                                      ? CoveWindowsFluentTokens
-                                            .contentSurfaceSecondary(brightness)
+                                      ? CoveWindowsFluentTokens.contentSurfaceSecondary(
+                                          brightness,
+                                        )
                                       : theme
                                             .colorScheme
                                             .surfaceContainerHighest,
@@ -288,14 +297,76 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                   end: showQuickPlayButton ? 46 : 12,
                                   bottom: 11,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(widget.item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                                      Text(
+                                        widget.item.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                       if (subtitle.isNotEmpty)
-                                        Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                        Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 12,
+                                          ),
+                                        ),
                                     ],
+                                  ),
+                                ),
+                              if (widget.gallery)
+                                AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 170),
+                                  opacity: hoverActive || focusActive ? 1 : 0,
+                                  child: Container(
+                                    alignment: Alignment.bottomLeft,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: const BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.transparent,
+                                          Colors.black87,
+                                        ],
+                                        stops: [.45, 1],
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          widget.item.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        if (subtitle.isNotEmpty)
+                                          Text(
+                                            subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               if (fluentWindows && showRatingBadge)
@@ -317,7 +388,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                     ),
                                   ),
                                 ),
-                              if (showUnplayedEpisodeBadge)
+                              if (!widget.gallery && showUnplayedEpisodeBadge)
                                 PositionedDirectional(
                                   top: 7,
                                   end: 7,
@@ -325,15 +396,20 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                     value: unplayedEpisodeCount,
                                   ),
                                 ),
-                              if (showPlayedEpisodeBadge)
+                              if (!widget.gallery && showPlayedEpisodeBadge)
                                 const PositionedDirectional(
                                   top: 7,
                                   end: 7,
                                   child: _PosterPlayedBadge(),
                                 ),
-                              if (!isWindowsDesktop && widget.landscape &&
-                                  widget.showProgress && widget.onQuickPlay != null)
-                                CoveResumeTime(item: widget.item, onResume: widget.onQuickPlay),
+                              if (!isWindowsDesktop &&
+                                  widget.landscape &&
+                                  widget.showProgress &&
+                                  widget.onQuickPlay != null)
+                                CoveResumeTime(
+                                  item: widget.item,
+                                  onResume: widget.onQuickPlay,
+                                ),
                               if (widget.showProgress && progress > 0)
                                 Align(
                                   alignment: Alignment.bottomCenter,
@@ -378,8 +454,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                             key: ValueKey(
                                               'media-card-quick-play-${widget.item.id}',
                                             ),
-                                            color:
-                                                (hoverActive || focusActive)
+                                            color: (hoverActive || focusActive)
                                                 ? const Color(0xF5FFFFFF)
                                                 : (isDark
                                                       ? const Color(0xCC1E1E1E)
@@ -433,7 +508,9 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                         ),
                       ),
                     ),
-                    if (fluentWindows && !widget.landscape)
+                    if (widget.gallery)
+                      const SizedBox.shrink()
+                    else if (fluentWindows && !widget.landscape)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(2, 8, 2, 2),
                         child: Column(
@@ -442,10 +519,12 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                           children: [
                             Text(
                               widget.item.title,
-                              maxLines: 1,
+                              maxLines: 2,
+                              textAlign: TextAlign.left,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontSize: 13,
+                                height: 1.25,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -691,7 +770,9 @@ String _mediaCardSubtitle(
     final remaining = item.runtimeTicks! - item.resumeTicks!;
     final minutes = (remaining / 600000000).ceil();
     if (minutes > 0) {
-      final remainingText = l10n.format('剩余 {minutes} 分钟', {'minutes': minutes});
+      final remainingText = l10n.format('剩余 {minutes} 分钟', {
+        'minutes': minutes,
+      });
       return episodeLabel != null
           ? '$episodeLabel · $remainingText'
           : remainingText;

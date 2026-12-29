@@ -289,7 +289,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('windows-settings-content')),
-            matching: find.byIcon(Icons.troubleshoot_outlined),
+            matching: find.byIcon(Icons.network_check),
           ),
           findsOneWidget,
         );
@@ -424,9 +424,9 @@ void main() {
 
     expect(homeFeatured, contains('windows-spotlight-hero'));
     expect(homeFeatured, contains('windows-spotlight-dots'));
-    expect(homeFeatured, isNot(contains('windows-spotlight-play')));
-    expect(homeFeatured, isNot(contains('windows-spotlight-detail')));
-    expect(homeFeatured, isNot(contains('windows-spotlight-islands')));
+    expect(homeFeatured, contains('windows-spotlight-play'));
+    expect(homeFeatured, contains('windows-spotlight-detail'));
+    expect(homeFeatured, contains('windows-spotlight-islands'));
     expect(hoverPreview, contains('WindowsMediaHoverPreviewTrigger'));
     expect(librarySection, contains('_WindowsLibraryCoverCard'));
     expect(detailWindows, contains('_WindowsImmersiveEpisodeGrid'));
@@ -435,7 +435,7 @@ void main() {
   });
 
   testWidgets(
-    'Windows spotlight carousel renders full-width without play/detail buttons and taps to open item',
+    'Windows spotlight carousel renders full-width with glass controls and taps to open item',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       tester.view.physicalSize = const Size(1280, 640);
@@ -514,11 +514,11 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('windows-spotlight-detail')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.byKey(const ValueKey('windows-spotlight-islands')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(find.text('立即播放'), findsNothing);
         expect(find.text('查看详情'), findsNothing);
