@@ -551,10 +551,10 @@ void main() {
 
     expect(surfaces, contains('_WindowsPlayerSpeedButton'));
     expect(surfaces, contains('_WindowsPlayerTracksButton'));
-    expect(surfaces, contains('_WindowsPlayerMediaInfoButton'));
+    expect(surfaces, contains('_showMediaDrawer'));
     expect(controls, contains('_WindowsPlayerSpeedButton'));
     expect(controls, contains('_WindowsPlayerTracksButton'));
-    expect(controls, contains('_WindowsPlayerMediaInfoButton'));
+    expect(controls, contains('_showMediaDrawer'));
     expect(interactions, contains('_isWindowsMouseGesture'));
     expect(interactions, contains('_rightArrowHoldTimer'));
     expect(playerPage, contains('_toggleDimSecondaryDisplays'));

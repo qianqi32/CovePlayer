@@ -39,12 +39,13 @@ class WindowsPlayerChrome extends StatelessWidget {
   const WindowsPlayerChrome({
     super.key,
     required this.title,
+    this.subtitle = '',
     this.onFullscreen,
     this.leading,
     this.trailing = const [],
   });
 
-  final String title;
+  final String title, subtitle;
   final VoidCallback? onFullscreen;
   final Widget? leading;
   final List<Widget> trailing;
@@ -70,28 +71,42 @@ class WindowsPlayerChrome extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onDoubleTap: CoveWindowsWindowControls.toggleMaximize,
                   onPanStart: (_) => CoveWindowsWindowControls.startDrag(),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: CoveDesktopGlassPill(
-                      onMedia: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ?leading,
-                          Flexible(
-                            child: Tooltip(
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      ?leading,
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Tooltip(
                               message: titleText,
                               child: Text(
                                 titleText,
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                        ],
+                            if (subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -101,16 +116,17 @@ class WindowsPlayerChrome extends StatelessWidget {
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     reverse: true,
-                    child: CoveDesktopGlassPill(
-                      onMedia: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: trailing,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: trailing,
                     ),
                   ),
                 ),
+              const SizedBox(
+                height: 20,
+                child: VerticalDivider(width: 1, color: Colors.white24),
+              ),
               CoveDesktopWindowPill(onMedia: true, onFullscreen: onFullscreen),
             ],
           );

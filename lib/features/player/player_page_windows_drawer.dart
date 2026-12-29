@@ -109,14 +109,19 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final hasQueue = queue.isNotEmpty;
-    final resolvedTab = !hasQueue && activeTab >= 3 ? 0 : activeTab.clamp(0, 3);
+    final resolvedTab = activeTab.clamp(0, 3);
+    final tabs = [
+      ('audio-video', l10n.text('音画')),
+      ('subtitle', l10n.text('字幕')),
+      ('danmaku', l10n.text('弹幕')),
+      ('queue', l10n.text('选集')),
+    ];
 
     return CoveWindowsGlassSurface(
       key: const ValueKey('windows-player-side-drawer'),
       color: const Color(0xD9111216),
       borderColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(20),
       blur: 22,
       shadows: const [
         BoxShadow(
@@ -126,53 +131,25 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
         ),
       ],
       child: SizedBox(
-        width: (MediaQuery.widthOf(context) * .30).clamp(384.0, 440.0),
+        width: 320,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 10, 10),
               child: Row(
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _DrawerTabPill(
-                            key: const ValueKey(
-                              'windows-drawer-tab-audio-video',
-                            ),
-                            label: '音画与内核',
-                            selected: resolvedTab == 0,
-                            onTap: () => onSelectTab(0),
-                          ),
-                          const SizedBox(width: 6),
-                          _DrawerTabPill(
-                            key: const ValueKey('windows-drawer-tab-subtitle'),
-                            label: '字幕与 AI',
-                            selected: resolvedTab == 1,
-                            onTap: () => onSelectTab(1),
-                          ),
-                          const SizedBox(width: 6),
-                          _DrawerTabPill(
-                            key: const ValueKey('windows-drawer-tab-danmaku'),
-                            label: l10n.text('弹幕'),
-                            selected: resolvedTab == 2,
-                            onTap: () => onSelectTab(2),
-                          ),
-                          if (hasQueue) ...[
-                            const SizedBox(width: 6),
-                            _DrawerTabPill(
-                              key: const ValueKey('windows-drawer-tab-queue'),
-                              label: '${l10n.text('选集')} · ${queue.length}',
-                              selected: resolvedTab == 3,
-                              onTap: () => onSelectTab(3),
-                            ),
-                          ],
-                        ],
+                  for (final (index, tab) in tabs.indexed)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: _DrawerTabPill(
+                          key: ValueKey('windows-drawer-tab-${tab.$1}'),
+                          label: tab.$2,
+                          selected: resolvedTab == index,
+                          onTap: () => onSelectTab(index),
+                        ),
                       ),
                     ),
-                  ),
                   IconButton(
                     key: const ValueKey('windows-drawer-close'),
                     tooltip: l10n.text('关闭'),
@@ -247,6 +224,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                   onEditDanmakuFilterRules: onEditDanmakuFilterRules,
                   onOpenDanmakuApiSettings: onOpenDanmakuApiSettings,
                 ),
+                _ when queue.isEmpty => Center(child: Text(l10n.text('暂无选集'))),
                 _ => _QueueDrawerTab(
                   queue: queue,
                   queueIndex: queueIndex,
@@ -281,7 +259,8 @@ class _DrawerTabPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? Colors.white : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(999),
@@ -306,7 +285,7 @@ class _DrawerSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.only(bottom: 4),
     child: Text(
       title,
       style: TextStyle(
@@ -316,6 +295,16 @@ class _DrawerSectionHeader extends StatelessWidget {
         color: Colors.white.withValues(alpha: 0.62),
       ),
     ),
+  );
+}
+
+class _DrawerOptions extends StatelessWidget {
+  const _DrawerOptions({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 4,
+    children: [for (final child in children) Expanded(child: child)],
   );
 }
 
@@ -335,7 +324,11 @@ class _DrawerChoicePill extends StatelessWidget {
   Widget build(BuildContext context) => CoveDesktopPill(
     selected: selected,
     onPressed: onTap,
-    child: Text(label, style: const TextStyle(fontSize: 12)),
+    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12)),
+    ),
   );
 }
 

@@ -110,12 +110,18 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
         (_collections[s.id] ?? 0);
   }
 
-  bool? _online(Server s) => _failed.contains(s.id)
-      ? false
-      : _latency.containsKey(s.id)
-      ? true
-      : widget.session.serverReachability(s) ??
-            _summaries[s.id]?.data?.isReachable;
+  bool? _online(Server server) {
+    final id = server.id;
+    if (_failed.contains(id)) return false;
+    if (_latency.containsKey(id)) return true;
+    final summary = _summaries[id];
+    if (summary == null || summary.isLoading || summary.isRefreshing) {
+      return widget.session.serverReachability(server);
+    }
+    if (summary.error != null || summary.refreshError != null) return false;
+    return summary.data?.isReachable;
+  }
+
   Iterable<Widget> _cards() sync* {
     if (_filter == 0 || _filter == 1) {
       for (final (i, s) in _servers.indexed) {

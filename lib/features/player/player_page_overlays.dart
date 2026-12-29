@@ -291,8 +291,8 @@ extension _PlayerPageOverlays on _PlayerPageState {
     ),
   );
   Widget _desktopDrawer(BuildContext context) => PositionedDirectional(
-    top: 68,
-    bottom: 112,
+    top: 58,
+    bottom: 108,
     end: 16,
     child: _DrawerEntrance(
       child: _WindowsPlayerSideDrawer(

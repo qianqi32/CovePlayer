@@ -395,10 +395,10 @@ try {
     [CovePlayerFixtureWindow]::Pointer($handle, 388, 290, $false)
     Start-Sleep -Milliseconds 800
     Save-Hud 'controls'
-    Open-HudPanel 'information' ([int](38*$scale)) ([int]($Height/2 - 58*$scale))
+    Open-HudPanel 'information' ($Width - [int](140*$scale)) ($Height - [int](48*$scale))
     [CovePlayerFixtureWindow]::Pointer($handle, $Width - 182, [int]($Height/2), $true)
     Start-Sleep -Milliseconds 400
-    Open-HudPanel 'drawer' ($Width - [int](82*$scale)) ($Height - [int](48*$scale))
+    Open-HudPanel 'drawer' ($Width - [int](70*$scale)) ($Height - [int](48*$scale))
     return
   }
   $renderProbePath = Join-Path $OutputDirectory "player_render_probe.png"

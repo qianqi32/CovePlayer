@@ -71,7 +71,11 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
       );
       _summaries[s.id] = c;
       c.addListener(_changed);
-      unawaited(c.load());
+      unawaited(
+        c.load().then((_) {
+          if (generation == _generation) _changed();
+        }),
+      );
       unawaited(_loadCollections(s, generation));
     }
     unawaited(_local(generation));

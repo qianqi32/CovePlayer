@@ -101,7 +101,7 @@ void main() {
     expect(confirmed, isTrue);
   });
 
-  testWidgets('Fluent choice dialogs use native radio controls', (
+  testWidgets('Windows choice dialogs mark the selected row with a check', (
     tester,
   ) async {
     String? selected;
@@ -138,7 +138,10 @@ void main() {
     await tester.tap(find.text('Open Fluent theme'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(fluent.RadioButton<String>), findsNWidgets(2));
+    expect(find.byType(fluent.RadioButton<String>), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(tester.getCenter(find.byIcon(Icons.check_rounded)).dy,
+        closeTo(tester.getCenter(find.text('System')).dy, 1));
     expect(find.byType(Radio<String>), findsNothing);
 
     await tester.tap(find.text('Dark'));

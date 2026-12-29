@@ -30,17 +30,21 @@ void main() {
                 alignment: Alignment.topCenter,
                 child: WindowsPlayerChrome(
                   title: '长片名' * 48,
-                  trailing: const [Text('49 KB/s'), Text('MPV')],
+                  subtitle: '本地文件 · MPV',
+                  trailing: const [Text('49 KB/s'), Icon(Icons.push_pin)],
                 ),
               ),
             ),
           ),
         ),
       );
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+      expect(find.text('本地文件 · MPV'), findsOneWidget);
+      expect(find.text('MPV'), findsNothing);
       final pill = tester.getRect(find.byType(CoveDesktopWindowPill));
       expect(size.width - pill.right, closeTo(14, .01));
       expect(
-        tester.getTopLeft(find.text('MPV')).dx -
+        tester.getTopLeft(find.byIcon(Icons.push_pin)).dx -
             tester.getTopRight(find.text('49 KB/s')).dx,
         inInclusiveRange(6, 8),
       );

@@ -130,7 +130,9 @@ extension _PlayerDecoder on _PlayerPageState {
     final labels = {
       if (!_requestDvCorrection) DecoderPreference.automatic: text.text('自动'),
       if (!_requestDvCorrection)
-        DecoderPreference.preferHardware: text.text(_usesMpv ? '优先硬解' : '仅硬件解码'),
+        DecoderPreference.preferHardware: text.text(
+          _usesMpv ? '优先硬解' : '仅硬件解码',
+        ),
       if (_usesMpv) DecoderPreference.hardwareCopy: text.text('硬解拷回'),
       DecoderPreference.preferSoftware: text.text('优先软解'),
     };
@@ -139,42 +141,60 @@ extension _PlayerDecoder on _PlayerPageState {
             _currentDecoder != DecoderPreference.hardwareCopy
         ? DecoderPreference.preferSoftware
         : _currentDecoder;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        if (_isServerPlayback &&
-            !_target.isLive &&
-            _target.mediaSources.length > 1 &&
-            widget.preferences.rememberVideoSource)
-          if (_isWindows)
+    final showReset =
+        _isServerPlayback &&
+        !_target.isLive &&
+        _target.mediaSources.length > 1 &&
+        widget.preferences.rememberVideoSource;
+    if (_isWindows) {
+      if (!showReset && !supportsDecoder) return null;
+      return Column(
+        spacing: 4,
+        children: [
+          if (supportsDecoder)
+            _DrawerOptions(
+              children: [
+                for (final key in labels.keys)
+                  _DrawerChoicePill(
+                    label: text.text(switch (key) {
+                      DecoderPreference.automatic => '自动',
+                      DecoderPreference.preferHardware => '硬解',
+                      DecoderPreference.hardwareCopy => '拷回',
+                      DecoderPreference.preferSoftware => '软解',
+                    }),
+                    selected: active == key,
+                    onTap: () => unawaited(_changeDecoder(key)),
+                  ),
+              ],
+            ),
+          if (showReset)
             _DrawerChoicePill(
               label: text.text('恢复自动选版'),
               selected: false,
               onTap: _resetVersionChoice,
-            )
-          else
-            _PlayerOverlayPanelAction(
-              icon: Icons.restore,
-              label: text.text('恢复自动选版'),
-              selected: false,
-              onTap: _resetVersionChoice,
             ),
+        ],
+      );
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (showReset)
+          _PlayerOverlayPanelAction(
+            icon: Icons.restore,
+            label: text.text('恢复自动选版'),
+            selected: false,
+            onTap: _resetVersionChoice,
+          ),
         if (supportsDecoder)
           for (final entry in labels.entries)
-            if (_isWindows)
-              _DrawerChoicePill(
-                label: entry.value,
-                selected: active == entry.key,
-                onTap: () => unawaited(_changeDecoder(entry.key)),
-              )
-            else
-              _PlayerOverlayPanelAction(
-                icon: Icons.memory,
-                label: entry.value,
-                selected: active == entry.key,
-                onTap: () => unawaited(_changeDecoder(entry.key)),
-              ),
+            _PlayerOverlayPanelAction(
+              icon: Icons.memory,
+              label: entry.value,
+              selected: active == entry.key,
+              onTap: () => unawaited(_changeDecoder(entry.key)),
+            ),
       ],
     );
   }

@@ -48,7 +48,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
       ('original', '原始比例'),
     ];
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       children: [
         if (supportsEngineSwitch) ...[
           _DrawerSectionHeader(l10n.text('播放内核')),
@@ -63,32 +63,27 @@ class _AudioVideoDrawerTab extends StatelessWidget {
               onChanged: onSelectEngine,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 9),
         ],
         if (decoderChoices != null) ...[
           _DrawerSectionHeader(l10n.text('解码模式')),
           decoderChoices!,
-          const SizedBox(height: 20),
+          const SizedBox(height: 9),
         ],
         _DrawerSectionHeader(l10n.text('播放速度')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        _DrawerOptions(
           children: [
             for (final preset in speeds)
               _DrawerChoicePill(
-                label:
-                    '${preset == preset.roundToDouble() ? preset.toStringAsFixed(0) : preset}x',
+                label: '${preset}x',
                 selected: (speed - preset).abs() < 0.01,
                 onTap: () => onSetSpeed(preset),
               ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 9),
         _DrawerSectionHeader(l10n.text('画面比例')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        _DrawerOptions(
           children: [
             for (final entry in resizeModes)
               _DrawerChoicePill(
@@ -107,46 +102,54 @@ class _AudioVideoDrawerTab extends StatelessWidget {
           ),
         ],
         if (supportsAnime4k) ...[
-          const SizedBox(height: 20),
-          _DrawerSectionHeader(l10n.text('Anime4K 会话预设')),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final mode in const [
+          const SizedBox(height: 9),
+          for (final group in const [
+            (
+              '超分预设',
+              [
                 Anime4kMode.off,
                 Anime4kMode.adaptiveSharpen,
                 Anime4kMode.artCnn,
-                Anime4kMode.fsr1,
-                Anime4kMode.nvScaler,
-                Anime4kMode.fast,
-                Anime4kMode.balanced,
-                Anime4kMode.highQuality,
-                Anime4kMode.modeA,
-                Anime4kMode.modeB,
-              ])
-                _DrawerChoicePill(
-                  label: switch (mode) {
-                    Anime4kMode.off => l10n.text('关闭'),
-                    Anime4kMode.adaptiveSharpen => l10n.text('锐化'),
-                    Anime4kMode.artCnn => 'ArtCNN',
-                    Anime4kMode.fsr1 => 'FSR1',
-                    Anime4kMode.nvScaler => 'NVScaler',
-                    Anime4kMode.fast => l10n.text('快速'),
-                    Anime4kMode.balanced => l10n.text('均衡'),
-                    Anime4kMode.highQuality => l10n.text('高画质'),
-                    Anime4kMode.modeA => 'Mode A',
-                    Anime4kMode.modeB => 'Mode B',
-                    _ => mode.name,
-                  },
-                  selected: anime4kPlan?.effectiveMode == mode,
-                  onTap: () => onApplyAnime4kMode(mode),
+              ],
+              [Anime4kMode.fsr1, Anime4kMode.nvScaler],
+            ),
+            (
+              'Anime4K',
+              [Anime4kMode.fast, Anime4kMode.balanced, Anime4kMode.highQuality],
+              [Anime4kMode.modeA, Anime4kMode.modeB],
+            ),
+          ]) ...[
+            _DrawerSectionHeader(l10n.text(group.$1)),
+            for (final modes in [group.$2, group.$3])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _DrawerOptions(
+                  children: [
+                    for (final mode in modes)
+                      _DrawerChoicePill(
+                        label: switch (mode) {
+                          Anime4kMode.off => l10n.text('关闭'),
+                          Anime4kMode.adaptiveSharpen => l10n.text('锐化'),
+                          Anime4kMode.artCnn => 'ArtCNN',
+                          Anime4kMode.fsr1 => 'FSR1',
+                          Anime4kMode.nvScaler => 'NVScaler',
+                          Anime4kMode.fast => l10n.text('快速'),
+                          Anime4kMode.balanced => l10n.text('均衡'),
+                          Anime4kMode.highQuality => l10n.text('高画质'),
+                          Anime4kMode.modeA => 'Mode A',
+                          Anime4kMode.modeB => 'Mode B',
+                          _ => mode.name,
+                        },
+                        selected: anime4kPlan?.effectiveMode == mode,
+                        onTap: () => onApplyAnime4kMode(mode),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+          ],
         ],
         if (audioTracks.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 9),
           _DrawerSectionHeader(l10n.text('音轨')),
           for (final track in audioTracks)
             _DrawerTrackRow(
@@ -238,7 +241,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
             onTap: onToggleDanmaku,
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 9),
         _DrawerSectionHeader(l10n.text('主字幕')),
         _DrawerTrackRow(
           label: l10n.text('关闭'),
@@ -253,7 +256,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
             onTap: () => onSelectSubtitle(track),
           ),
         if (supportsSecondarySubtitle && subtitleTracks.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 9),
           _DrawerSectionHeader(l10n.text('副字幕')),
           _DrawerTrackRow(
             label: l10n.text('关闭'),
@@ -331,7 +334,7 @@ class _DanmakuDrawerTab extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 9),
         _DrawerSectionHeader(l10n.text('弹幕操作')),
         Wrap(
           spacing: 8,
@@ -375,7 +378,7 @@ class _DanmakuDrawerTab extends StatelessWidget {
           ],
         ),
         if (danmakuTracks.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 9),
           _DrawerSectionHeader(l10n.text('已载入轨道')),
           for (final track in danmakuTracks)
             Row(

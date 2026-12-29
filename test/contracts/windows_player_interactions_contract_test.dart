@@ -35,7 +35,7 @@ void main() {
     expect(source, contains('onFocusChange: onFocusChange'));
     expect(source, contains('canRequestFocus: false'));
     expect(source, contains('skipTraversal: true'));
-    expect(source, contains('0xEB000000'));
+    expect(source, contains('0xCF000000'));
     expect(source, contains("label: text.text('播放进度')"));
     expect(source, contains('borderRadius: BorderRadius.circular(8)'));
   });

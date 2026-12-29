@@ -118,7 +118,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
     final playPause = _PlayerOverlayIconButton(
       tooltip: playing ? text.text('暂停') : text.text('播放'),
       icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-      glyph: cupertinoReferenceTouch
+      glyph: cupertinoReferenceTouch || isWindowsDesktop
           ? CovePlayerIcon(
               playing ? CovePlayerGlyph.pause : CovePlayerGlyph.play,
             )
@@ -135,7 +135,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           _PlayerOverlayIconButton(
             tooltip: text.text('上一集'),
             icon: Icons.skip_previous_rounded,
-            glyph: cupertinoReferenceTouch
+            glyph: cupertinoReferenceTouch || isWindowsDesktop
                 ? const CovePlayerIcon(CovePlayerGlyph.previous)
                 : null,
             onPressed: () => unawaited(onPrevious()),
@@ -155,7 +155,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                 : isWindowsDesktop
                 ? Icons.fast_rewind_rounded
                 : Icons.replay_rounded,
-            glyph: cupertinoReferenceTouch
+            glyph: cupertinoReferenceTouch || isWindowsDesktop
                 ? const CovePlayerIcon(CovePlayerGlyph.rewind)
                 : null,
             onPressed: onRewind,
@@ -181,7 +181,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                 : isWindowsDesktop
                 ? Icons.fast_forward_rounded
                 : Icons.forward_rounded,
-            glyph: cupertinoReferenceTouch
+            glyph: cupertinoReferenceTouch || isWindowsDesktop
                 ? const CovePlayerIcon(CovePlayerGlyph.forward)
                 : null,
             onPressed: onForward,
@@ -192,7 +192,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           _PlayerOverlayIconButton(
             tooltip: text.text('下一集'),
             icon: Icons.skip_next_rounded,
-            glyph: cupertinoReferenceTouch
+            glyph: cupertinoReferenceTouch || isWindowsDesktop
                 ? const CovePlayerIcon(CovePlayerGlyph.next)
                 : null,
             onPressed: () => unawaited(onNext()),
@@ -208,7 +208,6 @@ extension _PlayerPageTransport on _PlayerControlLayer {
     required bool touchSideRails,
     bool referenceTouch = false,
     bool includeQueue = true,
-    bool includeMediaInfoIcon = true,
     bool inlineVolume = false,
   }) {
     final text = context.l10n;
@@ -317,13 +316,15 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             onToggleMute: onToggleMute,
             onOpenChanged: onPanelVisibilityChanged,
           ),
-        if (windows)
-          _WindowsPlayerSpeedButton(
-            speed: speed,
-            onChanged: onSetSpeed,
-            onOpenChanged: onPanelVisibilityChanged,
-          ),
-        if (preferences.playerUiPreferences.showDanmakuButton &&
+        if (windows && preferences.playerUiPreferences.showDanmakuButton)
+          _PlayerOverlayIconButton(
+            tooltip: text.text('弹幕'),
+            glyph: const CovePlayerIcon(CovePlayerGlyph.danmaku),
+            selected: danmakuVisible,
+            onPressed: onToggleDanmaku,
+          )
+        else if (!windows &&
+            preferences.playerUiPreferences.showDanmakuButton &&
             (touchLayout ||
                 hasDanmaku ||
                 hasDanmuApiEndpoints ||
@@ -345,22 +346,6 @@ extension _PlayerPageTransport on _PlayerControlLayer {
             tooltip: text.text('搜索字幕和弹幕'),
             icon: Icons.manage_search_outlined,
             onPressed: () => unawaited(onShowTimeline()),
-          ),
-        if (!windows && !touchLayout)
-          _PlayerOverlayIconButton(
-            tooltip: text.text('音轨'),
-            icon: Icons.audiotrack_rounded,
-            muted: audioTracks.isEmpty,
-            onPressed: audioTracks.isEmpty
-                ? null
-                : () => _showTrackPicker(
-                    context,
-                    icon: Icons.audiotrack_rounded,
-                    title: text.text('音轨'),
-                    currentTracks: currentAudioTracks,
-                    allowNone: false,
-                    onSelect: onSelectAudio,
-                  ),
           ),
         if (windows)
           _WindowsPlayerTracksButton(
@@ -386,10 +371,34 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                   : _showSubtitlePanel(context),
             ),
           ),
+        if (!touchLayout)
+          _PlayerOverlayIconButton(
+            tooltip: text.text('音轨'),
+            icon: Icons.audiotrack_rounded,
+            glyph: windows ? const CovePlayerIcon(CovePlayerGlyph.audio) : null,
+            muted: audioTracks.isEmpty,
+            onPressed: audioTracks.isEmpty
+                ? null
+                : () => _showTrackPicker(
+                    context,
+                    icon: Icons.audiotrack_rounded,
+                    title: text.text('音轨'),
+                    currentTracks: currentAudioTracks,
+                    allowNone: false,
+                    onSelect: onSelectAudio,
+                  ),
+          ),
+        if (windows)
+          _WindowsPlayerSpeedButton(
+            speed: speed,
+            onChanged: onSetSpeed,
+            onOpenChanged: onPanelVisibilityChanged,
+          ),
         if (hasQueue)
           _PlayerOverlayIconButton(
             tooltip: text.text('选集'),
             icon: Icons.playlist_play_rounded,
+            glyph: windows ? const CovePlayerIcon(CovePlayerGlyph.queue) : null,
             onPressed:
                 windows &&
                     preferences.episodePanelStyle != EpisodePanelStyle.bottom &&
@@ -397,16 +406,21 @@ extension _PlayerPageTransport on _PlayerControlLayer {
                 ? onOpenWindowsQueueDrawer
                 : () => unawaited(onShowQueue()),
           ),
-        if (windows && includeMediaInfoIcon)
-          _WindowsPlayerMediaInfoButton(
-            currentSnapshot:
-                currentInspectorSnapshot ?? () => inspectorSnapshot,
-            currentSpeed: () => speed,
-            clock: clock,
-            statisticsVisible: () => playbackStatisticsVisible,
-            onToggleStatisticsOverlay: onTogglePlaybackStatistics,
-            onOpenChanged: onPanelVisibilityChanged,
+        if (windows) ...[
+          _PlayerOverlayIconButton(
+            key: const ValueKey('windows-player-media-info-button'),
+            tooltip: text.text('媒体信息'),
+            glyph: const CovePlayerIcon(CovePlayerGlyph.info),
+            onPressed: () => _showMediaDrawer(context),
           ),
+          if (preferences.playerUiPreferences.showScreenshotButton &&
+              supportsFrameExport)
+            _PlayerOverlayIconButton(
+              tooltip: text.text('导出当前帧'),
+              glyph: const CovePlayerIcon(CovePlayerGlyph.camera),
+              onPressed: onExportFrame,
+            ),
+        ],
         if (wide && !windows)
           _PlayerOverlayIconButton(
             tooltip: text.text('画面比例'),
@@ -427,7 +441,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           _PlayerOverlayIconButton(
             key: const ValueKey('windows-player-side-drawer-button'),
             tooltip: text.text('实时调节面板'),
-            icon: Icons.tune_rounded,
+            glyph: const CovePlayerIcon(CovePlayerGlyph.engine),
             selected: windowsSideDrawerOpen,
             onPressed: onToggleWindowsSideDrawer,
           ),
@@ -481,6 +495,7 @@ extension _PlayerPageTransport on _PlayerControlLayer {
           builder: (context, open, isOpen) => _PlayerOverlayIconButton(
             tooltip: text.text('更多'),
             icon: icon,
+            glyph: windows ? const CovePlayerIcon(CovePlayerGlyph.more) : null,
             selected: isOpen,
             size: touchLayout ? 40 : (windows ? 40 : 44),
             surface: !touchLayout && !windows,

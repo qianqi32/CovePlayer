@@ -34,9 +34,9 @@ extension _WindowsHud on _PlayerControlLayer {
           data: ThemeData.dark(),
           child: CoveWindowsFluentTheme(
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.topLeft,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 64, 16, 108),
                 child: CoveDesktopGlassPill(
                   key: const ValueKey('windows-player-info-drawer'),
                   onMedia: true,
@@ -95,52 +95,37 @@ class _VolumePill extends StatelessWidget {
   final VoidCallback mute;
   @override
   Widget build(BuildContext context) {
-    void update(Offset offset) => onSet((offset.dx / 108 * 100).clamp(0, 100));
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CinemaButton(
-          volume == 0 ? Icons.volume_off : Icons.volume_up,
-          volume == 0 ? '取消静音' : '静音',
-          mute,
+        _PlayerOverlayIconButton(
+          tooltip: volume == 0 ? '取消静音' : '静音',
+          icon: volume == 0 ? Icons.volume_off : Icons.volume_up,
+          onPressed: mute,
         ),
-        Semantics(
-          label: '音量',
-          value: '${volume.round()}%',
-          increasedValue: '${(volume + 5).clamp(0, 100).round()}%',
-          decreasedValue: '${(volume - 5).clamp(0, 100).round()}%',
-          onIncrease: () => onSet((volume + 5).clamp(0, 100)),
-          onDecrease: () => onSet((volume - 5).clamp(0, 100)),
-          child: GestureDetector(
-            onTapDown: (d) => update(d.localPosition),
-            onHorizontalDragUpdate: (d) => update(d.localPosition),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox(
-                width: 108,
-                height: 28,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    LinearProgressIndicator(
-                      value: (volume / 100).clamp(0, 1),
-                      color: Colors.white54,
-                      backgroundColor: Colors.white12,
-                    ),
-                    Center(
-                      child: Text(
-                        '${volume.round()}%',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.white,
-                          shadows: [Shadow(color: Colors.black, blurRadius: 5)],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+        SizedBox(
+          width: 98,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
             ),
+            child: Slider(
+              value: volume.clamp(0.0, 100.0),
+              max: 100,
+              activeColor: Colors.white,
+              inactiveColor: Colors.white30,
+              onChanged: onSet,
+              semanticFormatterCallback: (v) => '音量 ${v.round()}%',
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 38,
+          child: Text(
+            '${volume.round()}%',
+            style: const TextStyle(color: Colors.white, fontSize: 12),
           ),
         ),
       ],

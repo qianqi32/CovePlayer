@@ -376,8 +376,7 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
         return _PlayerOverlayIconButton(
           key: const ValueKey('windows-player-speed-button'),
           tooltip: context.l10n.text('倍速'),
-          label: _formatSpeed(widget.speed),
-          labelFontSize: 11,
+          glyph: CovePlayerSpeed(widget.speed),
           selected: _controller.value || (widget.speed - 1.0).abs() >= 0.01,
           onPressed: _showFlyout,
         );
@@ -543,9 +542,7 @@ class _WindowsPlayerTracksButtonState
         return _PlayerOverlayIconButton(
           key: const ValueKey('windows-player-tracks-button'),
           tooltip: context.l10n.text('音轨与字幕'),
-          icon: hasSub
-              ? Icons.closed_caption_rounded
-              : Icons.closed_caption_outlined,
+          glyph: const CovePlayerIcon(CovePlayerGlyph.subtitles),
           selected: _controller.value || hasSub,
           onPressed: _showFlyout,
         );

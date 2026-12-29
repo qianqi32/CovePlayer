@@ -105,8 +105,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                             : referenceTouch
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .28 : .19)
-                            : isWindowsDesktop
-                            ? 168
                             : 112,
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -121,7 +119,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                       ? const Color(0x80000000)
                                       : Color(
                                           isWindowsDesktop
-                                              ? 0xEB000000
+                                              ? 0xCF000000
                                               : 0xB3000000,
                                         ),
                                   Colors.transparent,
@@ -143,7 +141,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                             ? constraints.maxHeight *
                                   (cupertinoReferenceTouch ? .43 : .31)
                             : isWindowsDesktop
-                            ? 292
+                            ? 168
                             : 224,
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -157,7 +155,11 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                         )
                                       : referenceTouch
                                       ? const Color(0xB3000000)
-                                      : const Color(0xF5000000),
+                                      : Color(
+                                          isWindowsDesktop
+                                              ? 0xDC000000
+                                              : 0xF5000000,
+                                        ),
                                 ],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -185,14 +187,26 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                         child: isWindowsDesktop
                             ? WindowsPlayerChrome(
                                 onFullscreen: onToggleWindowFullscreen,
-                                title: isLocalPlayback
-                                    ? title
-                                    : '$title · ${server.displayName}',
+                                title: title,
+                                subtitle: [
+                                  isLocalPlayback
+                                      ? text.text('本地文件')
+                                      : server.displayName,
+                                  ?inspectorSnapshot.videoResolution,
+                                  _playerEngineDisplayName(
+                                    inspectorSnapshot.engine,
+                                  ),
+                                  if (inspectorSnapshot.videoFrameRate
+                                      case final fps? when fps > 0)
+                                    '${fps.toStringAsFixed(fps == fps.roundToDouble() ? 0 : 2)} fps',
+                                ].where((s) => s.isNotEmpty).join(' · '),
                                 leading: Padding(
                                   padding: const EdgeInsets.only(left: 4),
                                   child: _PlayerOverlayIconButton(
                                     tooltip: text.text('后台播放'),
-                                    icon: Icons.arrow_back_rounded,
+                                    glyph: const CovePlayerIcon(
+                                      CovePlayerGlyph.back,
+                                    ),
                                     size: 40,
                                     surface: false,
                                     onPressed: onBack,
@@ -204,16 +218,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                       status: deviceStatus,
                                       showNetworkSpeed:
                                           playerUi.showNetworkSpeed,
-                                      showBattery: playerUi.showBattery,
-                                    ),
-                                  if (supportsEngineSwitch)
-                                    _WindowsPlayerEngineBadgeButton(
-                                      engineLabel: engineLabel.isEmpty
-                                          ? 'MPV'
-                                          : engineLabel,
-                                      onPressed: () => unawaited(
-                                        onTogglePlaybackEngine(context),
-                                      ),
+                                      showBattery: false,
                                     ),
                                   _PlayerOverlayIconButton(
                                     key: const ValueKey(
@@ -230,12 +235,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                     surface: false,
                                     onPressed: onTogglePlayerWindowAlwaysOnTop,
                                   ),
-                                  _PlayerOverlayIconButton(
-                                    tooltip: '画面比例',
-                                    icon: Icons.aspect_ratio,
-                                    onPressed: () =>
-                                        _showResizeModePicker(context),
-                                  ),
                                   if (isWindowsDesktop &&
                                       (preferences
                                               .playerUiPreferences
@@ -250,8 +249,9 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                             ? '退出画中画'
                                             : '小窗播放',
                                       ),
-                                      icon:
-                                          Icons.picture_in_picture_alt_outlined,
+                                      glyph: const CovePlayerIcon(
+                                        CovePlayerGlyph.pip,
+                                      ),
                                       selected: desktopPictureInPicture,
                                       onPressed: onPip,
                                     ),
@@ -351,34 +351,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                 ),
                               ),
                       ),
-                      if (isWindowsDesktop)
-                        Positioned(
-                          left: 16,
-                          top: 80,
-                          bottom: 160,
-                          child: Center(
-                            child: CoveDesktopGlassPill(
-                              onMedia: true,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  CinemaButton(
-                                    Icons.info_outline,
-                                    '媒体信息',
-                                    () => _showMediaDrawer(context),
-                                  ),
-                                  if (playerUi.showScreenshotButton &&
-                                      supportsFrameExport)
-                                    CinemaButton(
-                                      Icons.photo_camera_outlined,
-                                      '导出当前帧',
-                                      onExportFrame,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                       // 服务器来源只在顶部标题区域展示一次。
                       if (cupertinoReferenceTouch && playerUi.showLockButton)
                         Positioned(
@@ -681,27 +653,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                 ),
                               ],
                             ] else if (isWindowsDesktop) ...[
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: CoveDesktopGlassPill(
-                                  onMedia: true,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  child: Text(
-                                    technicalSummary.isEmpty
-                                        ? engineLabel
-                                        : technicalSummary,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ),
                               _buildTimeline(context),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -729,7 +680,6 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                               wide: wide,
                                               touchLayout: false,
                                               touchSideRails: false,
-                                              includeMediaInfoIcon: !roomy,
                                               inlineVolume:
                                                   constraints.maxWidth >= 880,
                                             ),

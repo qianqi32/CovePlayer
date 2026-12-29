@@ -96,7 +96,19 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 250));
 
-        // Open right-side frosted drawer and switch tabs.
+        expect(
+          find.byKey(const ValueKey('windows-player-engine-switch')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-player-side-drawer')),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+        expect(
+          find.byWidgetPredicate((w) => w is Slider && w.max == 100),
+          findsOneWidget,
+        );
         await tester.tap(
           find.byKey(const ValueKey('windows-player-side-drawer-button')),
         );
@@ -107,6 +119,17 @@ void main() {
           findsOneWidget,
         );
 
+        expect(
+          tester
+              .getSize(find.byKey(const ValueKey('windows-player-side-drawer')))
+              .width,
+          320,
+        );
+        for (final tab in ['audio-video', 'subtitle', 'danmaku', 'queue']) {
+          final button = find.byKey(ValueKey('windows-drawer-tab-$tab'));
+          expect(button.hitTestable(), findsOneWidget);
+          expect(tester.getSize(button).width, greaterThan(50));
+        }
         await tester.tap(find.text('1.5x'));
         await tester.pump();
         expect(
@@ -120,7 +143,11 @@ void main() {
         expect(find.text('字幕字号'), findsOneWidget);
 
         // Hover the Windows interactive timeline -> shows floating timestamp preview.
-        final sliderCenter = tester.getCenter(find.byType(Slider));
+        final sliderCenter = tester.getCenter(
+          find.byWidgetPredicate(
+            (w) => w is Slider && w.secondaryTrackValue != null,
+          ),
+        );
         final gesture = await tester.createGesture(
           kind: PointerDeviceKind.mouse,
         );

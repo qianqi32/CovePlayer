@@ -806,6 +806,8 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
         ? math.max(widget.size, 44.0)
         : (windows && widget.prominent)
         ? 52.0
+        : windows
+        ? 34.0
         : widget.size;
     final foreground = androidTouch
         ? widget.muted || (appleTouch && widget.onPressed == null)
@@ -869,6 +871,7 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             customBorder: const CircleBorder(),
+            focusColor: windows ? Colors.transparent : null,
             hoverColor: widget.prominent && !androidTouch
                 ? Colors.black12
                 : Colors.white12,

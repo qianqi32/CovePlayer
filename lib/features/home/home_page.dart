@@ -884,10 +884,31 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
                     widget.preferences.resumeIdentity,
                     widget.preferences.favoritesIdentity,
                   )),
-sessionController:widget.sessionController,onServer:_openServer,onSync:()=>_contentNavigator(context).push(MaterialPageRoute<void>(builder:(_)=>SyncSettingsPage(preferences:widget.preferences))),
+                  sessionController: widget.sessionController,
+                  onServer: _openServer,
+                  onSync: () => _contentNavigator(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SyncSettingsPage(preferences: widget.preferences),
+                    ),
+                  ),
                   preferences: widget.preferences,
                 ),
-_DesktopResourcesPage(session:widget.sessionController,preferences:widget.preferences,onAdd:()=>_showAddServer(ServerKind.emby),onBatch:_showBatchImport,onOpen:_openServer,onLocal:_openLocalMedia,onRemote:_openRemoteMedia,onScraped:()=>_selectWindowsMediaWorkspace(_WindowsMediaWorkspace.scraped),onWidgets:()=>_selectWindowsMediaWorkspace(_WindowsMediaWorkspace.widgets),onServerAction:_handleWindowsServerAction),
+                _DesktopResourcesPage(
+                  session: widget.sessionController,
+                  preferences: widget.preferences,
+                  onAdd: () => _showAddServer(ServerKind.emby),
+                  onBatch: _showBatchImport,
+                  onOpen: _openServer,
+                  onLocal: _openLocalMedia,
+                  onRemote: _openRemoteMedia,
+                  onScraped: () => _selectWindowsMediaWorkspace(
+                    _WindowsMediaWorkspace.scraped,
+                  ),
+                  onWidgets: () => _selectWindowsMediaWorkspace(
+                    _WindowsMediaWorkspace.widgets,
+                  ),
+                  onServerAction: _handleWindowsServerAction,
+                ),
                 _SettingsTab(
                   key: _windowsSettingsKey,
                   preferences: widget.preferences,

@@ -671,9 +671,7 @@ void main() {
     expect(preferences.visualStyle, AppVisualStyle.cupertino);
   });
 
-  testWidgets('Windows settings keeps search and sidebar categories fixed', (
-    tester,
-  ) async {
+  Future<void> pumpWindowsHome(WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final preferences = AppPreferences();
@@ -704,8 +702,39 @@ void main() {
       ),
     );
     await tester.pump();
+  }
 
-    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+  testWidgets('Windows dock opens aggregate sorting and resource filters', (
+    tester,
+  ) async {
+    await pumpWindowsHome(tester);
+    await tester.tap(find.byKey(const ValueKey('windows-dock-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('继续播放'), findsOneWidget);
+    await tester.tap(find.textContaining('显示与排序'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('按时间混排'));
+    await tester.pumpAndSettle();
+    expect(find.text('按服务器分组'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('windows-dock-2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-add-resource')), findsOneWidget);
+    expect(find.text('本地文件夹'), findsOneWidget);
+    await tester.tap(find.textContaining('全部资源'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('刮削与组件'));
+    await tester.pumpAndSettle();
+    expect(find.text('本地文件夹'), findsNothing);
+    expect(find.text('刮削海报墙'), findsOneWidget);
+    expect(find.text('Forward 组件中心'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Windows settings keeps search and sidebar categories fixed', (
+    tester,
+  ) async {
+    await pumpWindowsHome(tester);
+    await tester.tap(find.byKey(const ValueKey('windows-dock-3')));
     await tester.pump(const Duration(milliseconds: 150));
 
     bool selected(Finder category) => tester.widget<Semantics>(find.descendant(of: category, matching: find.byType(Semantics)).first).properties.selected == true;
