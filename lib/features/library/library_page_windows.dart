@@ -72,8 +72,7 @@ class _WindowsLibraryStickyToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
+    final pageBg = Theme.of(context).colorScheme.surface;
     final l10n = context.l10n;
     final filtered =
         type != _LibraryType.all ||

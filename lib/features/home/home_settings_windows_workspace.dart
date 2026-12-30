@@ -95,8 +95,7 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
       child: Builder(
         builder: (context) {
           final fluentTheme = fluent.FluentTheme.of(context);
-          final brightness = fluentTheme.brightness;
-          final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
+          final pageBg = Theme.of(context).colorScheme.surface;
 
           final selectedId = _resolveWindowsWorkspaceCategoryId(
             _selectedWindowsSettingsGroup,

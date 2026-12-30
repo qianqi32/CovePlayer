@@ -430,9 +430,10 @@ class _QueueDrawerTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = queue[index];
         final active = index == queueIndex;
+        final scheme = Theme.of(context).colorScheme;
         return Material(
           color: active
-              ? Colors.white.withValues(alpha: 0.14)
+              ? scheme.primaryContainer
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
@@ -449,7 +450,7 @@ class _QueueDrawerTab extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: active ? Colors.white : Colors.white54,
+                        color: active ? scheme.onPrimaryContainer : Colors.white54,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -462,15 +463,15 @@ class _QueueDrawerTab extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        color: active ? Colors.white : Colors.white70,
+                        color: active ? scheme.onPrimaryContainer : Colors.white70,
                       ),
                     ),
                   ),
                   if (active)
-                    const Icon(
+                    Icon(
                       Icons.equalizer_rounded,
                       size: 16,
-                      color: Colors.white,
+                      color: scheme.onPrimaryContainer,
                     ),
                 ],
               ),

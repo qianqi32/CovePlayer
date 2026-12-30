@@ -50,7 +50,7 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
     final fluentTheme = fluent.FluentTheme.of(context);
     final brightness = fluentTheme.brightness;
     final bg = widget.active
-        ? CoveWindowsFluentTokens.selectedPillSurface(brightness)
+        ? Theme.of(context).colorScheme.primaryContainer
         : _hovered
         ? (brightness == Brightness.dark
               ? Colors.white.withValues(alpha: 0.05)
@@ -123,7 +123,7 @@ const SizedBox(width:10),
                               ? FontWeight.w600
                               : FontWeight.w400,
                           color: widget.active
-                              ? fluentTheme.resources.textFillColorPrimary
+                              ? Theme.of(context).colorScheme.onPrimaryContainer
                               : fluentTheme.resources.textFillColorSecondary,
                         ),
                       ),

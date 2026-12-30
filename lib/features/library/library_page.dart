@@ -1080,9 +1080,7 @@ extension _LibraryBody on _LibraryPageState {
           );
           if (fluentWindows) {
             return ColoredBox(
-              color: CoveWindowsFluentTokens.pageBackground(
-                Theme.of(context).brightness,
-              ),
+              color: Theme.of(context).colorScheme.surface,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -1109,9 +1107,7 @@ extension _LibraryBody on _LibraryPageState {
       return CoveWindowsFluentTheme(
         child: Builder(
           builder: (context) => Material(
-            color: CoveWindowsFluentTokens.pageBackground(
-              Theme.of(context).brightness,
-            ),
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(padding:const EdgeInsets.fromLTRB(70,64,0,0),child:content),
           ),
         ),

@@ -12,7 +12,7 @@ class CoveDesktopSurface extends StatelessWidget {
   final double radius;
   @override
   Widget build(BuildContext context) => Material(
-    color: CoveWindowsFluentTokens.contentSurface(Theme.of(context).brightness),
+    color: Theme.of(context).colorScheme.surfaceContainer,
     borderRadius: BorderRadius.circular(radius),
     child: Padding(padding: padding, child: child),
   );
@@ -100,7 +100,7 @@ class CinemaButton extends StatelessWidget {
       textStyle: const TextStyle(color: Colors.white, fontSize: 13),
       child: Material(
         shape: const CircleBorder(),
-        color: selected ? ink : Colors.transparent,
+        color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
         child: InkWell(
           customBorder: const CircleBorder(),
           hoverColor: destructive
@@ -115,7 +115,7 @@ class CinemaButton extends StatelessWidget {
               color: action == null
                   ? ink.withValues(alpha: .38)
                   : selected
-                  ? (ink.computeLuminance() > .5 ? Colors.black : Colors.white)
+                  ? Theme.of(context).colorScheme.onPrimary
                   : ink,
             ),
           ),

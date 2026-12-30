@@ -314,9 +314,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
       },
     );
     if (fluentWindows) {
-      final brightness = Theme.of(context).brightness;
       return ColoredBox(
-        color: CoveWindowsFluentTokens.pageBackground(brightness),
+        color: Theme.of(context).colorScheme.surface,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(

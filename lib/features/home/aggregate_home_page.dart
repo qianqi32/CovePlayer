@@ -565,9 +565,7 @@ if(fluentWindows && widget.preferences!=null)return _desktopAggregate(allServers
         );
         final content = fluentWindows
             ? ColoredBox(
-                color: CoveWindowsFluentTokens.pageBackground(
-                  Theme.of(context).brightness,
-                ),
+                color: Theme.of(context).colorScheme.surface,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(

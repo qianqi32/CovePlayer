@@ -174,9 +174,7 @@ extension _MediaDetailBody on _DetailContentState {
         detailBody: detailBody,
         heroActions: heroActions,
         hasSeasonEpisodeBrowser: hasSeasonEpisodeBrowser,
-        backgroundColor: CoveWindowsFluentTokens.pageBackground(
-          theme.brightness,
-        ),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         ambientColorKey: materialColorKey,
       );
     }

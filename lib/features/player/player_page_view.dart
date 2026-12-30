@@ -1110,13 +1110,10 @@ extension _PlayerPageView on _PlayerPageState {
         ),
       ),
     );
+    final darkBase = ThemeData.dark(useMaterial3: true).copyWith(
+      colorScheme: playerColorScheme(widget.preferences),
+    );
     if (_isCupertinoAndroidPlayer(context)) {
-      final darkBase = ThemeData.dark(useMaterial3: true).copyWith(
-        colorScheme: coveColorScheme(
-          seedColor: Theme.of(context).colorScheme.primary,
-          brightness: Brightness.dark,
-        ),
-      );
       return Theme(
         data: darkBase,
         child: CupertinoTheme(
@@ -1134,20 +1131,9 @@ extension _PlayerPageView on _PlayerPageState {
         ),
       );
     }
-    if (!_isWindows) return playerBody;
-    final dark = ThemeData.dark(useMaterial3: true);
-    final accent = resolveCoveAccent(
-      widget.preferences.accentColor,
-      Brightness.dark,
-    );
     return Theme(
-      data: dark.copyWith(
-        colorScheme: dark.colorScheme.copyWith(
-          primary: accent.primary,
-          onPrimary: accent.onPrimary,
-        ),
-      ),
-      child: CoveWindowsFluentTheme(child: playerBody),
+      data: darkBase,
+      child: _isWindows ? CoveWindowsFluentTheme(child: playerBody) : playerBody,
     );
   }
 }

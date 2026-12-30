@@ -414,7 +414,7 @@ class _WindowsPlaybackSpeedPanelState
             value: speed.clamp(playerMinimumSpeed, playerMaximumSpeed),
             min: playerMinimumSpeed,
             max: playerMaximumSpeed,
-            activeColor: Colors.white,
+            activeColor: Theme.of(context).colorScheme.primary,
             inactiveColor: Colors.white24,
             onChanged: (value) => _apply((value * 100).round() / 100),
           ),

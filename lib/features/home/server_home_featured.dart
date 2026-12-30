@@ -711,8 +711,8 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
               key: const ValueKey('windows-spotlight-play'),
               onPressed: widget.onPlay,
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
               ),
               icon: const Icon(Icons.play_arrow),
               label: const Text('立即播放'),
@@ -761,9 +761,7 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
 
   @override
   Widget build(BuildContext context) {
-    final canvas = CoveWindowsFluentTokens.pageBackground(
-      Theme.of(context).brightness,
-    );
+    final canvas = Theme.of(context).colorScheme.surface;
     final overview = widget.item.overview?.trim();
     final image = widget.item.backdropImageTag == null
         ? MediaImageRequest.primary(

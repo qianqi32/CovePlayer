@@ -117,7 +117,9 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final resolvedTab = queue.isEmpty && activeTab == 3 ? 0 : activeTab;
-    final tabs = queue.isEmpty ? _windowsDrawerTabs.take(3) : _windowsDrawerTabs;
+    final tabs = queue.isEmpty
+        ? _windowsDrawerTabs.take(3)
+        : _windowsDrawerTabs;
 
     return CoveWindowsGlassSurface(
       key: const ValueKey('windows-player-side-drawer'),
@@ -264,7 +266,9 @@ class _DrawerTabPill extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.08),
+          color: selected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
@@ -272,7 +276,9 @@ class _DrawerTabPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: selected ? const Color(0xFF141414) : Colors.white70,
+            color: selected
+                ? Theme.of(context).colorScheme.onPrimary
+                : Colors.white70,
           ),
         ),
       ),
@@ -430,7 +436,9 @@ class _DrawerTrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? Colors.white : Colors.white.withValues(alpha: .08),
+    color: selected
+        ? Theme.of(context).colorScheme.primary
+        : Colors.white.withValues(alpha: .08),
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -442,10 +450,10 @@ class _DrawerTrackRow extends StatelessWidget {
             SizedBox(
               width: 18,
               child: selected
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_rounded,
                       size: 15,
-                      color: Colors.black,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     )
                   : null,
             ),
@@ -458,7 +466,9 @@ class _DrawerTrackRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? Colors.black : Colors.white70,
+                  color: selected
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Colors.white70,
                 ),
               ),
             ),
@@ -468,7 +478,10 @@ class _DrawerTrackRow extends StatelessWidget {
                 subtitle!,
                 style: TextStyle(
                   fontSize: 11,
-                  color: selected ? Colors.black54 : Colors.white54,
+                  color: selected
+                      ? Theme.of(context).colorScheme.onPrimary
+                            .withValues(alpha: .72)
+                      : Colors.white54,
                 ),
               ),
             ],

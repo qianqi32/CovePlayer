@@ -31,7 +31,7 @@ extension _MediaDetailFluent on _DetailContentState {
             : _buildDetailRatingBadges(resolvedDetail);
         final brightness = Theme.of(context).brightness;
         final isDark = brightness == Brightness.dark;
-        final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
+        final pageBg = Theme.of(context).colorScheme.surface;
         final ambientColor = _cinemaSurfaceColor;
         final resourceActions = Row(
           mainAxisSize: MainAxisSize.min,

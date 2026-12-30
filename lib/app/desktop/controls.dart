@@ -31,12 +31,12 @@ class CoveDesktopPill extends StatelessWidget {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           backgroundColor: selected
-              ? ink
+              ? Theme.of(context).colorScheme.primary
               : grouped
               ? Colors.transparent
               : desktopSoftFill(context),
           foregroundColor: selected
-              ? (dark ? Colors.black : Colors.white)
+              ? Theme.of(context).colorScheme.onPrimary
               : ink,
           shape: const StadiumBorder(),
           side: BorderSide.none,
@@ -106,9 +106,9 @@ class CoveDesktopSwitch extends StatelessWidget {
         onChanged: onChanged,
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         trackOutlineWidth: const WidgetStatePropertyAll(0),
-        activeTrackColor: fill,
+        activeTrackColor: Theme.of(context).colorScheme.primary,
         inactiveTrackColor: fill.withValues(alpha: dark ? .16 : .14),
-        activeThumbColor: dark ? Colors.black : Colors.white,
+        activeThumbColor: Theme.of(context).colorScheme.onPrimary,
         inactiveThumbColor: Colors.white,
         thumbIcon: const WidgetStatePropertyAll(
           Icon(Icons.circle, color: Colors.transparent),

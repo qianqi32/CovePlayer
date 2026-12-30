@@ -993,7 +993,7 @@ class _ServerHomeContentState extends State<_ServerHomeContent> {
   Widget _buildFluentWindowsHome(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
-    final pageBg = CoveWindowsFluentTokens.pageBackground(brightness);
+    final pageBg = Theme.of(context).colorScheme.surface;
     final gutter = MediaQuery.sizeOf(context).width < 1100
         ? CoveWindowsFluentTokens.compactPageGutter
         : CoveWindowsFluentTokens.pageGutter;
