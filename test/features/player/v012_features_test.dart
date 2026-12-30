@@ -10,6 +10,7 @@ import 'package:cove_player/core/storage/media_database.dart';
 import 'package:cove_player/core/storage/session_store.dart';
 import 'package:cove_player/features/servers/server_authenticator.dart';
 import 'package:cove_player/features/servers/session_controller.dart';
+import 'package:cove_player/features/player/ai_subtitle_source_io.dart';
 import 'package:cove_player/features/player/ai_subtitle_translator.dart';
 import 'package:cove_player/features/player/player_setting_models.dart';
 import 'package:flutter/material.dart';
@@ -82,6 +83,44 @@ void main() {
     await root.delete(recursive: true);
   });
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('SRT 保存保留字面实体、反斜杠和样式文本', () {
+    final source = AiSubtitleSource();
+    addTearDown(source.dispose);
+    final output = source.encodeSrt(const [
+      MediaSubtitleCue(
+        start: Duration.zero,
+        end: Duration(seconds: 2),
+        text: r'&lt; &#65; \n \N {\b1} <tag>',
+      ),
+    ]);
+    expect(output, contains('&amp;lt; &amp;#65; &#92;n'));
+  });
+
+  test('会话失效后不再重试翻译请求', () async {
+    var calls = 0;
+    final translator = AiSubtitleTranslator(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('', 503);
+      }),
+    );
+    addTearDown(translator.dispose);
+    await expectLater(
+      translator.translate(
+        cues: cues,
+        apiBaseUrl: Uri.parse('http://localhost/v1'),
+        apiKey: '',
+        model: 'local',
+        targetLanguage: 'zh',
+        bilingual: false,
+        batchSize: 1,
+        isCurrent: () => calls == 0,
+      ),
+      throwsA(isA<AiSubtitleException>()),
+    );
+    expect(calls, 1);
+  });
 
   test('翻译缓存按轨道隔离，支持覆盖、统计和清理', () async {
     await TranslationCache.save('a', {'cue': '一'});

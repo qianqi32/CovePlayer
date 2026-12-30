@@ -102,7 +102,7 @@ class _WindowsPlayerVolumeButtonState
       final onOpenChanged = widget.onOpenChanged;
       WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
     }
-    _volume.dispose();
+    if (!_controller.value) _volume.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -143,7 +143,9 @@ class _WindowsPlayerVolumeButtonState
                       message: context.l10n.text(volume <= 0 ? '取消静音' : '静音'),
                       child: IconButton(
                         icon: Icon(_icon(volume), size: 18),
-                        onPressed: widget.onToggleMute,
+                        onPressed: () {
+                          if (mounted) widget.onToggleMute();
+                        },
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -152,6 +154,7 @@ class _WindowsPlayerVolumeButtonState
                         max: 100,
                         value: volume,
                         onChanged: (value) {
+                          if (!mounted) return;
                           _volume.value = value;
                           widget.onChanged(value);
                         },
@@ -176,7 +179,11 @@ class _WindowsPlayerVolumeButtonState
           ),
         ),
       ).whenComplete(() {
-        if (mounted) _controller.value = false;
+        if (mounted) {
+          _controller.value = false;
+        } else {
+          _volume.dispose();
+        }
       }),
     );
   }
@@ -243,7 +250,7 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
       final onOpenChanged = widget.onOpenChanged;
       WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
     }
-    _speed.dispose();
+    if (!_controller.value) _speed.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -263,14 +270,20 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
               valueListenable: _speed,
               builder: (_, value, _) => _WindowsPlaybackSpeedPanel(
                 speed: value,
-                onChanged: widget.onChanged,
+                onChanged: (speed) {
+                  if (mounted) widget.onChanged(speed);
+                },
               ),
             ),
           ),
         ),
       );
     } finally {
-      if (mounted) _controller.value = false;
+      if (mounted) {
+        _controller.value = false;
+      } else {
+        _speed.dispose();
+      }
     }
   }
 

@@ -867,10 +867,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         val defaultRenderers = if (onExtensionFailure == null)
             DefaultRenderersFactory(context)
                 .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
-                .setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
-                    val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
-                    if (MimeTypes.isVideo(mime)) videoCodecs(codecs, videoDecoderPreference) else codecs
-                })
+                .setMediaCodecSelector(playbackCodecSelector(
+                    videoDecoderPreference, audioDecoderPreference, excludedDecoders, extensions = false,
+                ))
         else renderersFactory(
             context,
             videoDecoderPreference,
@@ -1481,20 +1480,18 @@ internal class Media3Player : EventChannel.StreamHandler {
         }
     }
 
-    private fun renderersFactory(
-        context: Context,
+    private fun playbackCodecSelector(
         videoDecoderPreference: String,
         audioDecoderPreference: String,
         excludedDecoders: Set<String>,
-        boostDialogue: Boolean,
-        normalizeMovies: Boolean,
-    ): DefaultRenderersFactory {
+        extensions: Boolean,
+    ): MediaCodecSelector {
         // 部分 Pixel / Tensor 的系统 E-AC3 解码器会无声，保留显式硬解选择。
         val tensor = Build.VERSION.SDK_INT >= 31 && (Build.SOC_MODEL.startsWith("Tensor", true) ||
             Build.SOC_MODEL.startsWith("GS", true))
         val pixel = Build.MANUFACTURER.equals("Google", true) && Build.MODEL.contains("Pixel", true)
-        val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-            if ((pixel || tensor) && audioDecoderPreference == "automatic" && !requiresSecureDecoder &&
+        return MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            if (extensions && (pixel || tensor) && audioDecoderPreference == "automatic" && !requiresSecureDecoder &&
                 (mimeType == MimeTypes.AUDIO_E_AC3 || mimeType == MimeTypes.AUDIO_E_AC3_JOC) &&
                 androidx.media3.decoder.ffmpeg.FfmpegLibrary.supportsFormat(mimeType)
             ) return@MediaCodecSelector emptyList()
@@ -1511,6 +1508,19 @@ internal class Media3Player : EventChannel.StreamHandler {
                 else -> candidates
             }
         }
+    }
+
+    private fun renderersFactory(
+        context: Context,
+        videoDecoderPreference: String,
+        audioDecoderPreference: String,
+        excludedDecoders: Set<String>,
+        boostDialogue: Boolean,
+        normalizeMovies: Boolean,
+    ): DefaultRenderersFactory {
+        val selector = playbackCodecSelector(
+            videoDecoderPreference, audioDecoderPreference, excludedDecoders, extensions = true,
+        )
         val gain = VolumeGainProcessor()
         volumeGain = gain
         return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain)

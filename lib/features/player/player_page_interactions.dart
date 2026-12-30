@@ -92,6 +92,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final focusIsInsidePlayer =
         primaryFocus == _remoteFocusNode ||
         (primaryFocus?.ancestors.contains(_remoteFocusNode) ?? false);
+    if (_isWindows && _hasTextInputFocus()) return KeyEventResult.ignored;
     if (_openControlPanels > 0) {
       return focusIsInsidePlayer
           ? KeyEventResult.handled
@@ -100,7 +101,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_isWindows && _hasTextInputFocus()) return KeyEventResult.ignored;
     if (_isWindows && !focusIsInsidePlayer) return KeyEventResult.ignored;
     final command = playerShortcutCommandForKey(event.logicalKey);
     if (command == null) return KeyEventResult.ignored;

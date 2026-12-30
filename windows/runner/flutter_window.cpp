@@ -624,7 +624,11 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
       !SetWindowPos(main_window, HWND_NOTOPMOST, 0, 0, 0, 0, pin_flags)) {
     return false;
   }
+  // SetWindowPos 会同步查询宿主最小尺寸。
+  player_host_->SetPictureInPicture(picture_in_picture);
   const auto cancel_transfer = [&]() {
+    player_host_->SetPictureInPicture(
+        player_window_mode_ == PlayerWindowMode::kPictureInPicture);
     if (transfer_pin) {
       SetWindowPos(main_window, HWND_TOPMOST, 0, 0, 0, 0, pin_flags);
     }
@@ -674,7 +678,6 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
     }
   }
 
-  player_host_->SetPictureInPicture(picture_in_picture);
   player_window_mode_ = target;
   player_window_always_on_top_ = target_always_on_top;
   player_host_->SetChildContent(
@@ -722,6 +725,7 @@ void FlutterWindow::ReturnPlayerViewToMain(bool close_requested) {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   if (host != nullptr) {
     ShowWindow(host, SW_HIDE);
+    player_host_->SetPictureInPicture(false);
     SetWindowPos(host, HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   }

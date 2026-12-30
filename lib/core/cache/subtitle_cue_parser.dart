@@ -479,12 +479,11 @@ String _cleanCueText(String value, {bool ass = false}) {
     text = text
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'<[^<>]*>'), '')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&nbsp;', ' ')
-        .replaceAllMapped(RegExp(r'&#(x[0-9a-fA-F]+|[0-9]+);'), (match) {
-          final token = match.group(1)!;
+        .replaceAllMapped(RegExp(r'&(amp|lt|gt|nbsp|#(?:x[0-9a-fA-F]+|[0-9]+));'), (match) {
+          const named = {'amp': '&', 'lt': '<', 'gt': '>', 'nbsp': ' '};
+          final entity = match.group(1)!;
+          if (named.containsKey(entity)) return named[entity]!;
+          final token = entity.substring(1);
           final hex = token.startsWith('x');
           final value = int.tryParse(hex ? token.substring(1) : token, radix: hex ? 16 : 10);
           if (value == null || value <= 0 || value > 0x10ffff ||

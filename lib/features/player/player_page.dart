@@ -213,6 +213,8 @@ part 'player_page_watch.dart';
 part 'player_page_interactions.dart';
 part 'player_page_danmaku_actions.dart';
 part 'player_page_subtitle_actions.dart';
+part 'player_page_subtitle_translation.dart';
+part 'player_page_subtitle_external.dart';
 part 'player_page_subtitle_search.dart';
 part 'player_page_pip_actions.dart';
 part 'player_page_cast_actions.dart';
@@ -1783,6 +1785,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _isLeaving = true;
     unawaited(cancelPlatformStream(_castEventChanges));
     _castEventChanges = null;
+    _aiTranslationSession?.abort.complete();
     _aiTranslationSession = null;
     _cancelWholeSubtitleTranslation();
     _nextAutomaticSubtitleGeneration(false);

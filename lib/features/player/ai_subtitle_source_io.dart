@@ -293,6 +293,7 @@ class AiSubtitleSource {
       expectedTexts.add(text);
       final escaped = text
           .replaceAll('&', '&amp;')
+          .replaceAll('\\', '&#92;')
           .replaceAll('<', '&lt;')
           .replaceAll('>', '&gt;')
           .replaceAllMapped(RegExp(r'\n(?=[ \t]*\n)'), (_) => '\n\u200b');

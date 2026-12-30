@@ -205,6 +205,7 @@ class AiSubtitleTranslator {
         targetLanguage: targetLanguage,
         customPrompt: customPrompt,
         texts: batch,
+        isCurrent: isCurrent,
         abortTrigger: abortTrigger,
       );
       if (usedTokens > 0) await onUsage?.call(usedTokens);
@@ -249,6 +250,7 @@ class AiSubtitleTranslator {
     required String targetLanguage,
     required String? customPrompt,
     required List<String> texts,
+    required bool Function()? isCurrent,
     Future<void>? abortTrigger,
   }) async {
     final trimmedKey = apiKey.trim();
@@ -258,6 +260,9 @@ class AiSubtitleTranslator {
     ];
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
+      if (isCurrent?.call() == false) {
+        throw const AiSubtitleException('字幕翻译已取消');
+      }
       final canRetry = attempt < _maxRetries;
       http.Response? response;
       AiSubtitleException? terminalError;
@@ -359,6 +364,9 @@ class AiSubtitleTranslator {
       if (terminalError != null) throw terminalError;
       if (!retryableFailure || !canRetry) {
         throw retryError ?? const AiSubtitleException('AI 翻译失败');
+      }
+      if (isCurrent?.call() == false) {
+        throw const AiSubtitleException('字幕翻译已取消');
       }
       await _waitRetryDelay(backoffDelays[attempt], abortTrigger);
     }

@@ -21,6 +21,8 @@ using winrt::check_hresult;
 using Value = flutter::EncodableValue;
 using Result = flutter::MethodResult<Value>;
 constexpr size_t kLimit = 2097152;
+// HTTP 桥同时返回 data 与 body，预留 JSON 转义和响应头空间。
+constexpr size_t kReplyLimit = 4 * kLimit + 65536;
 constexpr char kUnavailable[] = "无法启动组件，请安装或修复 Microsoft Edge WebView2 Runtime";
 
 std::wstring Quote(const std::string& text) {
@@ -196,7 +198,7 @@ struct ForwardRuntime::Job : std::enable_shared_from_this<Job> {
                    (bool ok, const std::string& text) {
         auto job = weak.lock();
         if (!job || !job->result) return;
-        if (text.size() > kLimit) return job->Finish("组件数据超过限制");
+        if (text.size() > kReplyLimit) return job->Finish("组件数据超过限制");
         try {
           job->Execute(L"window.coveReply(" + key + (ok ? L",true," : L",false,") +
                        Quote(text) + L");true");
