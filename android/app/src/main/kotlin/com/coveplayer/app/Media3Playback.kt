@@ -700,6 +700,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         val hlsSource = isHlsSource(url, sourceMimeType)
         val dashSource = isDashSource(url, sourceMimeType)
         val adaptiveSource = hlsSource || dashSource
+        val remoteTs = sourceMimeType == MimeTypes.VIDEO_MP2T && !adaptiveSource &&
+            !isLive && !offlineOnly && offlineCacheKey == null
+        val tsCompatibility = remoteTs && onExtensionFailure == null
         Log.i(
             TAG,
             "prepare session=$sessionId item=$itemId url=${diagnosticUri(Uri.parse(url))} " +
@@ -774,7 +777,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             ),
         )
         val onlineCache = if (
-            offlineCacheKey == null && !isLive && !streamingCacheClearPending.get()
+            offlineCacheKey == null && !isLive && !tsCompatibility && !streamingCacheClearPending.get()
         ) {
             streamingCache.get(context, streamingCacheMaximumBytes)
         } else {
@@ -853,8 +856,11 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val extractors = if (onExtensionFailure != null) playbackExtractors(context, subtitleParserFactory, ass)
-            else androidx.media3.extractor.DefaultExtractorsFactory()
+        val extractors = when {
+            tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
+            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass)
+            else -> androidx.media3.extractor.DefaultExtractorsFactory()
+        }
         val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
             .setSubtitleParserFactory(subtitleParserFactory)
         val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
@@ -1033,7 +1039,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                 val playbackError = classifyError(error)
                 val diagnostics = mapOf(
                     "errorCodeName" to error.errorCodeName,
-                    "causes" to causeTypes(error),
+                    "causes" to playbackCauseNames(error),
+                    "failureFrames" to playbackFailureFrames(error),
+                    "tsCompatibility" to tsCompatibility,
                     "renderer" to (error as? ExoPlaybackException)?.rendererName,
                     "renderedVideo" to renderedVideo,
                 )
@@ -1043,8 +1051,16 @@ internal class Media3Player : EventChannel.StreamHandler {
                         "category=${playbackError.category} stage=${playbackError.stage} " +
                         "httpStatus=${findHttpResponseCode(error)} causes=${causeTypes(error)}",
                 )
-                if (onExtensionFailure != null && isMediaExtensionFailure(error)) {
+                val tsRuntimeFailure = remoteTs &&
+                    error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK
+                if (onExtensionFailure != null && (tsRuntimeFailure || isMediaExtensionFailure(error))) {
                     val position = player.currentPosition.coerceAtLeast(0)
+                    if (tsRuntimeFailure) {
+                        emit(player, session, diagnostics + mapOf(
+                            "type" to "retrying", "attempt" to 1, "delayMs" to 0,
+                            "category" to "runtime_check", "stage" to "ts-compatibility",
+                        ))
+                    }
                     retryHandler.post {
                         if (isCurrentSession(player, session) && playerView != null) onExtensionFailure(position)
                     }
@@ -1059,7 +1075,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                         error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
                 // 首帧可能早于 STATE_READY。直连在此窗口中断时仅重试一次，保留原播放地址。
-                val earlyStreamFailure = playbackError.category == "unknown" &&
+                val earlyStreamFailure = !tsRuntimeFailure && playbackError.category == "unknown" &&
                     reportContext?.playMethod == "DirectStream" &&
                     firstFrameAtMs?.let { SystemClock.elapsedRealtime() - it < 5_000L } == true
                 if ((videoFailure || earlyStreamFailure) && renderedVideo && !runtimeRetryUsed) {
@@ -1112,7 +1128,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                                 "after-first-frame" else playbackError.stage,
                             "message" to playbackError.message,
                             "retryable" to playbackError.retryable,
-                            "attempts" to retryAttempts + (if (runtimeRetryUsed) 1 else 0),
+                            "attempts" to retryAttempts + (if (runtimeRetryUsed || tsCompatibility) 1 else 0),
                         ),
                     )
                 }

@@ -332,7 +332,9 @@ extension _PlayerPageView on _PlayerPageState {
                               source: _source,
                               startPosition: _target.resumePosition,
                               itemId: _target.itemId,
-                              sourceMimeType: _target.sourceMimeType,
+                              sourceMimeType: _target.isRemoteTransportStream
+                                  ? 'video/mp2t'
+                                  : _target.sourceMimeType,
                               streamingCacheScopeKey:
                                   _isServerPlayback
                                   ? _media3CacheScope(

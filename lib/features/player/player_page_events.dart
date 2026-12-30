@@ -336,7 +336,14 @@ extension _PlayerPageEvents on _PlayerPageState {
       case 'retrying':
         if (mounted) {
           final delayMs = (event['delayMs'] as num?)?.toInt();
-          if (delayMs != null) _extendMedia3StartupTimeout(delayMs);
+          if (event['stage'] == 'ts-compatibility') {
+            // 原生侧已重建播放实例，旧实例的首帧不能取消新实例的超时保护。
+            _primaryFirstFrameRendered = false;
+            _media3PrimaryMediaOpened = false;
+            _armPrimaryMediaStartupTimeout();
+          } else if (delayMs != null) {
+            _extendMedia3StartupTimeout(delayMs);
+          }
           _updatePlayerState(() {
             _buffering = true;
             _inspectorSnapshot = _inspectorSnapshot.copyWith(isBuffering: true);
@@ -363,6 +370,9 @@ extension _PlayerPageEvents on _PlayerPageState {
               'delay_ms': delayMs,
               'error_code': event['errorCodeName'],
               'causes': event['causes'],
+              'failure_frames': event['failureFrames'],
+              'ts_compatibility': event['tsCompatibility'],
+              'after_first_frame': event['renderedVideo'],
               'renderer': event['renderer'],
             },
           );
@@ -508,6 +518,8 @@ extension _PlayerPageEvents on _PlayerPageState {
             'attempts': event['attempts'],
             'error_code': event['errorCodeName'],
             'causes': event['causes'],
+            'failure_frames': event['failureFrames'],
+            'ts_compatibility': event['tsCompatibility'],
             'renderer': event['renderer'],
             'after_first_frame': event['renderedVideo'],
           },
