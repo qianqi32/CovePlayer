@@ -122,7 +122,7 @@ class _AddState extends State<ScrapedAddLibrarySheet> {
     try {
       final store = await ScrapedLibraryStore.open();
       if (!mounted) return;
-      final config = ScrapedLibraryConfig.fromJson({
+      var config = ScrapedLibraryConfig.fromJson({
         ...values,
         'name': name.text.trim(),
         'metadataLanguage': language.text.trim(),
@@ -131,8 +131,10 @@ class _AddState extends State<ScrapedAddLibrarySheet> {
       if (job.running) throw StateError('请等待扫描结束');
       final prefs = widget.preferences;
       final refresh = widget.edit;
-      final previous = await store.library(config.id);
-      if (previous?.sourceRoot == '' && config.sourceRoot != '') {
+      if (widget.edit) {
+        config = await store.editSettings(widget.config, config);
+      } else if ((await store.library(config.id))?.sourceRoot == '' &&
+          config.sourceRoot != '') {
         await store.restoreDefinition(config, [
           for (final rule in await store.rules(config.id))
             ScrapedFolderRule.fromPortable(rule.toJson(), config),

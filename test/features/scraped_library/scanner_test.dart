@@ -49,6 +49,37 @@ void main() {
     await job.scan(store, ScrapedMetadata(config, api), refresh: refresh);
   }
 
+  test('编辑仅合并变动项，保留最新统计且不能恢复已删除库', () async {
+    final edited = ScrapedLibraryConfig.fromJson({...config.toJson(), 'name': '新名称'});
+    await store.save(ScrapedLibraryConfig.fromJson({
+      ...config.toJson(), 'recursive': false, 'itemCount': 8,
+    }));
+    final saved = await store.editSettings(config, edited);
+    expect(saved.name, '新名称');
+    expect(saved.recursive, isFalse);
+    expect(saved.itemCount, 8);
+    await store.remove(config.id);
+    await expectLater(store.editSettings(config, edited), throwsStateError);
+    expect(await store.library(config.id), isNull);
+  });
+
+  test('无 TMDB 编号的人工归属在清空扫描标记后保留', () async {
+    await write('Film.mkv');
+    await scan();
+    final work = (await store.works(config.id)).single;
+    final file = (await store.files(config.id)).single;
+    await store.apply(
+      (await store.library(config.id))!,
+      works: [ScrapedWork.fromJson({...work.toJson(), 'title': '人工标题'})],
+      files: [ScrapedMediaFile.fromJson({
+        ...file.toJson(), 'manual': true, 'metadataStamp': null,
+      })],
+    );
+    await scan();
+    expect((await store.works(config.id)).single.title, '人工标题');
+    expect((await store.files(config.id)).single.workId, work.id);
+  });
+
   test('BDMV 与 VIDEO_TS 各自索引为一部，定位最大视频', () async {
     await write('Film.2023/BDMV/index.bdmv');
     await write('Film.2023/BDMV/STREAM/00001.m2ts');

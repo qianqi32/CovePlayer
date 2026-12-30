@@ -313,7 +313,30 @@ class ScrapedLibraryPage extends StatefulWidget {
 }
 
 class _WallState extends State<ScrapedLibraryPage> {
-  late final config = widget.config;
+  late ScrapedLibraryConfig? config = widget.config;
+
+  Future<void> _reloadConfig() async {
+    final id = widget.config?.id;
+    if (id == null) return;
+    final revision = ScrapedLibraryStore.revision.value;
+    try {
+      final latest = await (await ScrapedLibraryStore.open()).library(id);
+      if (!mounted || revision != ScrapedLibraryStore.revision.value) return;
+      if (latest == null) {
+        final route = ModalRoute.of(context);
+        if (route != null && route.isActive && !route.isFirst) {
+          Navigator.of(context).removeRoute(route);
+        } else {
+          setState(() => config = null);
+        }
+        return;
+      }
+      setState(() => config = latest);
+    } on Object {
+      if (mounted) showCoveFeedback(context, '读取媒体库配置失败');
+    }
+  }
+
   late final query = TextEditingController(text: widget.term);
   late final wall = ScrapedWallController(
     ScrapedWallQuery(libraryId: config?.id, term: widget.term),
@@ -323,6 +346,7 @@ class _WallState extends State<ScrapedLibraryPage> {
   @override
   void initState() {
     super.initState();
+    ScrapedLibraryStore.revision.addListener(_reloadConfig);
     scroll.addListener(_loadNearEnd);
     unawaited(wall.refresh());
     wall.addListener(_wallChanged);
@@ -367,6 +391,7 @@ class _WallState extends State<ScrapedLibraryPage> {
 
   @override
   void dispose() {
+    ScrapedLibraryStore.revision.removeListener(_reloadConfig);
     wall.dispose();
     scroll.dispose();
     query.dispose();

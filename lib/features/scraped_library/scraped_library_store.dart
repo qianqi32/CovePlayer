@@ -88,6 +88,29 @@ static final revision = ValueNotifier(0);
     revision.value++;
   }
 
+  Future<ScrapedLibraryConfig> editSettings(
+    ScrapedLibraryConfig original,
+    ScrapedLibraryConfig edited,
+  ) async {
+    final saved = await db.transaction(() async {
+      final latest = await library(original.id);
+      if (latest == null) throw StateError('媒体库已移除');
+      final before = original.toJson();
+      final merged = latest.toJson();
+      for (final entry in edited.toJson().entries) {
+        if (before[entry.key] != entry.value) merged[entry.key] = entry.value;
+      }
+      final result = ScrapedLibraryConfig.fromJson(merged);
+      await db.customStatement(
+        'UPDATE scraped_libraries SET payload=? WHERE id=?',
+        [jsonEncode(result), original.id],
+      );
+      return result;
+    });
+    revision.value++;
+    return saved;
+  }
+
   Future<void> save(ScrapedLibraryConfig config) async {
     await db.customStatement(
       'INSERT INTO scraped_libraries VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',

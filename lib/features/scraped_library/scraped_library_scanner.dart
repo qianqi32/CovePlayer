@@ -149,14 +149,17 @@ class ScrapedLibraryScanner extends ChangeNotifier {
             continue;
           }
           final previousWork = works[previous?.workId];
-          final match = await _matchVideo(
-            video,
-            metadata,
-            read,
-            rules[video.folder.path],
-            previous,
-            previousWork,
-          );
+          final match = previous?.manual == true &&
+                  previousWork != null && previousWork.tmdbId == null
+              ? _retainManualMatch(video, previous!, previousWork)
+              : await _matchVideo(
+                  video,
+                  metadata,
+                  read,
+                  rules[video.folder.path],
+                  previous,
+                  previousWork,
+                );
           if (match == null) {
             // 让下次增量扫描重试，同时维持原作品的季集、海报和版本关系。
             updates.add(
@@ -218,6 +221,23 @@ class ScrapedLibraryScanner extends ChangeNotifier {
       resume();
     }
   }
+
+  // 无远端 ID 的人工归属只能从本地索引恢复，重扫仅更新文件属性。
+  ScrapedMatch _retainManualMatch(
+    ScrapedVideo video,
+    ScrapedMediaFile previous,
+    ScrapedWork work,
+  ) => (
+    work: work,
+    file: ScrapedMediaFile.fromJson({
+      ...previous.toJson(),
+      'fileSize': video.media.size,
+      'modifiedAt': video.media.modified?.millisecondsSinceEpoch,
+      'metadataStamp': video.stamp,
+      'playPath': video.media.directory ? null : video.media.path,
+      'playFolder': video.playFolder,
+    }),
+  );
 
   Future<ScrapedMatch?> _matchVideo(
     ScrapedVideo video,
