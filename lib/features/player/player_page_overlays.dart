@@ -27,6 +27,7 @@ extension _PlayerPageOverlays on _PlayerPageState {
         deviceStatus: _deviceStatus,
         inspectorSnapshot: _inspectorSnapshot,
         currentInspectorSnapshot: () => _inspectorSnapshot,
+        currentPlaybackStatisticsVisible: () => _showPlaybackStatistics,
         playing: _playing,
         position: position,
         seeking: _seekPreview != null,

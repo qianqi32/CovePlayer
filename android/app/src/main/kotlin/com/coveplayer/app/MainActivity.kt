@@ -1477,7 +1477,10 @@ class MainActivity : FlutterFragmentActivity() {
                         if (selected) result.success(null)
                         else result.error("track_selection", "Track unavailable", null)
                     }
-                    "enterPip" -> enterPip().also { result.success(null) }
+                    "enterPip" -> {
+                        if (enterPip()) result.success(null)
+                        else result.error("pip_unavailable", "Unable to enter picture-in-picture mode", null)
+                    }
                     "brightness" -> result.success(windowBrightness())
                     "setBrightness" -> {
                         val value = call.argument<Double>("value")

@@ -287,6 +287,25 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
+  testWidgets('系统拒绝 Media3 画中画时恢复控制层并提示失败', (tester) async {
+    await startQueue(tester);
+    messenger.setMockMethodCallHandler(Media3Video.control, (call) async {
+      calls.add(call);
+      if (call.method == 'enterPip') {
+        throw PlatformException(code: 'pip_unavailable');
+      }
+      return null;
+    });
+    await tester.tap(find.byTooltip('画中画'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(calls.where((call) => call.method == 'enterPip'), hasLength(1));
+    expect(find.text('无法进入画中画'), findsWidgets);
+    expect(find.byTooltip('下一集').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(minutes: 1));
+  });
+
   for (final keyboard in [false, true]) {
     testWidgets('完播倒计时期间${keyboard ? "键盘回退" : "拖动进度条"}取消自动切集', (tester) async {
       final source = await startQueue(tester);

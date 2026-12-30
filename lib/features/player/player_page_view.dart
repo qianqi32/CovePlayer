@@ -43,7 +43,6 @@ extension _PlayerPageView on _PlayerPageState {
                 onPointerDown: _onPlayerPointerDown,
                 onPointerUp: _onPlayerPointerUp,
                 onPointerCancel: _onPlayerPointerCancel,
-                onPointerSignal: _onDesktopPointerSignal,
                 child: CoveWindowsContextFlyout(
                   items: _desktopContextMenu(context),
                   child: Stack(
@@ -283,8 +282,7 @@ extension _PlayerPageView on _PlayerPageState {
                             scale: _videoZoom,
                             child: MdkVideo(
                               key: ValueKey(_playbackRuns.run),
-                              controller: _mdkController ??=
-                                  MdkVideoController(),
+                              controller: _activeMdkController,
                               source: _source,
                               startPosition: _target.resumePosition,
                               speed: _speed,
@@ -698,54 +696,58 @@ extension _PlayerPageView on _PlayerPageState {
                               ),
                         ),
                       Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: _isAndroid && touchGesturesEnabled
-                              ? null
-                              : _toggleVideoControls,
-                          onTapUp: _isAndroid && touchGesturesEnabled ? _onVideoTapUp : null,
-                          onDoubleTapDown:
-                              _isAndroid || !touchGesturesEnabled ||
-                                  (!_preferences.centerDoubleTapEnabled &&
-                                      !_preferences.sideDoubleTapSeekEnabled)
-                              ? null
-                              : (details) {
-                                  if (!_isInSystemGestureEdge(
-                                    details.localPosition,
-                                  )) {
-                                    _onDoubleTapDown(
-                                      details,
-                                      MediaQuery.sizeOf(context).width,
-                                    );
-                                  }
-                                },
-                          onLongPressStart: !touchGesturesEnabled
-                              ? null
-                              : _startLongPressSpeed,
-                          onLongPressMoveUpdate: !touchGesturesEnabled
-                              ? null
-                              : _updateLongPressSpeed,
-                          onLongPressUp: !touchGesturesEnabled
-                              ? null
-                              : _endLongPressSpeed,
-                          onLongPressCancel: !touchGesturesEnabled
-                              ? null
-                              : _endLongPressSpeed,
-                          onScaleStart: !touchGesturesEnabled
-                              ? null
-                              : _onUnifiedScaleStart,
-                          onScaleUpdate: !touchGesturesEnabled
-                              ? null
-                              : _onUnifiedScaleUpdate,
-                          onScaleEnd: !touchGesturesEnabled
-                              ? null
-                              : _onUnifiedScaleEnd,
+                        child: Listener(
+                          onPointerSignal: _onDesktopPointerSignal,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _isAndroid && touchGesturesEnabled
+                                ? null
+                                : _toggleVideoControls,
+                            onTapUp: _isAndroid && touchGesturesEnabled ? _onVideoTapUp : null,
+                            onDoubleTapDown:
+                                _isAndroid || !touchGesturesEnabled ||
+                                    (!_preferences.centerDoubleTapEnabled &&
+                                        !_preferences.sideDoubleTapSeekEnabled)
+                                ? null
+                                : (details) {
+                                    if (!_isInSystemGestureEdge(
+                                      details.localPosition,
+                                    )) {
+                                      _onDoubleTapDown(
+                                        details,
+                                        MediaQuery.sizeOf(context).width,
+                                      );
+                                    }
+                                  },
+                            onLongPressStart: !touchGesturesEnabled
+                                ? null
+                                : _startLongPressSpeed,
+                            onLongPressMoveUpdate: !touchGesturesEnabled
+                                ? null
+                                : _updateLongPressSpeed,
+                            onLongPressUp: !touchGesturesEnabled
+                                ? null
+                                : _endLongPressSpeed,
+                            onLongPressCancel: !touchGesturesEnabled
+                                ? null
+                                : _endLongPressSpeed,
+                            onScaleStart: !touchGesturesEnabled
+                                ? null
+                                : _onUnifiedScaleStart,
+                            onScaleUpdate: !touchGesturesEnabled
+                                ? null
+                                : _onUnifiedScaleUpdate,
+                            onScaleEnd: !touchGesturesEnabled
+                                ? null
+                                : _onUnifiedScaleEnd,
+                          ),
                         ),
                       ),
                       if (_aiTranslationSession?.active == true)
                         _buildAiTranslationOverlay(context),
                       if (_showPlaybackStatistics)
                         Positioned(
+                          key: const ValueKey('playback-statistics-overlay'),
                           top:
                               math.max(
                                 MediaQuery.viewPaddingOf(context).top,

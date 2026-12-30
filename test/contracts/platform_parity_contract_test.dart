@@ -155,6 +155,9 @@ requires('$home/home_page.dart', [
     ]);
     requires('$player/player_page_transport.dart', [
       'showSeekBackwardButton',
+      'onToggleWindowsSideDrawer(index)',
+    ]);
+    requires('$player/player_page_dialogs.dart', [
       'EpisodePanelStyle.bottom',
     ]);
     requires('$player/player_page_completion_recovery.dart', [
@@ -204,6 +207,21 @@ requires('$home/home_page.dart', [
         'make_unique<ForwardRuntime>',
       ]);
     }
+  });
+
+  test('桌面播放器置顶随窗口复位，Android 系统拒绝画中画时返回错误', () {
+    requires('windows/runner/flutter_window.cpp', [
+      'HWND target = ActiveWindow()',
+      'SetWindowPos(main_window, HWND_NOTOPMOST',
+      'PlayerWindowMode::kPictureInPicture && !enabled',
+    ]);
+    requires('$player/player_page_windows_actions.dart', [
+      'WindowsPlayerWindow.setAlwaysOnTop(false)',
+    ]);
+    requires('$android/MainActivity.kt', [
+      'if (enterPip()) result.success(null)',
+      'result.error("pip_unavailable"',
+    ]);
   });
 
   test('双渠道、版本声明和跨平台规范一致', () {

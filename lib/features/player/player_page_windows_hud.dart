@@ -64,7 +64,8 @@ extension _WindowsHud on _PlayerControlLayer {
                                 () => inspectorSnapshot,
                             currentSpeed: () => speed,
                             clock: clock,
-                            statisticsVisible: () => playbackStatisticsVisible,
+                            statisticsVisible: currentPlaybackStatisticsVisible ??
+                                () => playbackStatisticsVisible,
                             onToggleStatisticsOverlay:
                                 onTogglePlaybackStatistics,
                           ),

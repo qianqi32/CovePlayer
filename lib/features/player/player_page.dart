@@ -456,6 +456,7 @@ class PlayerPage extends StatefulWidget {
     this.sessionController,
     required this.target,
     required this.engine,
+    this.mdkControllerFactory,
     this.requestedEngine,
     this.initialEngineReason,
     required this.preferences,
@@ -483,6 +484,7 @@ class PlayerPage extends StatefulWidget {
     Key? key,
     required LocalPlaybackSession session,
     required AppPreferences preferences,
+    MdkVideoController Function()? mdkControllerFactory,
     PlayerEnginePreference? engine,
     bool explicitQueue = false,
     ValueChanged<LocalPlaybackResult>? onResult,
@@ -500,6 +502,7 @@ class PlayerPage extends StatefulWidget {
       server: _localPlaybackServer,
       target: _localPlaybackTarget(session.resource, session.playback),
       engine: engine ?? preferences.playerEngine,
+      mdkControllerFactory: mdkControllerFactory,
       preferences: preferences,
       playbackPreferences: preferences.playbackPreferences(),
       queue: session.queue.items.map(_localMediaItem).toList(growable: false),
@@ -517,6 +520,7 @@ class PlayerPage extends StatefulWidget {
   final SessionController? sessionController;
   final PlaybackTarget target;
   final PlayerEnginePreference engine;
+  final MdkVideoController Function()? mdkControllerFactory;
   final PlayerEnginePreference? requestedEngine;
   final String? initialEngineReason;
   final AppPreferences preferences;
@@ -565,6 +569,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final _repository = MediaServerRepository();
   final MpvVideoController _mpvController = MpvVideoController();
   MdkVideoController? _mdkController;
+  MdkVideoController get _activeMdkController => _mdkController ??=
+      widget.mdkControllerFactory?.call() ?? MdkVideoController();
   late final NativePlaybackBridge _nativeBridge = NativePlaybackBridge(
     onCommand: (command, arguments) =>
         command == 'stop' ? _leavePlayer() : _control(command, arguments),
@@ -1003,7 +1009,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             : _currentDecoder.name)
       : _currentDecoder.name;
   NativeVideoController get _nativeController =>
-      _usesMdk ? (_mdkController ??= MdkVideoController()) : _mpvController;
+      _usesMdk ? _activeMdkController : _mpvController;
 
   bool get _supportsInSessionEngineSwitch =>
       (_isWindows && _runtime != PlaybackRuntime.webBrowser) ||
@@ -1837,7 +1843,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       CoveWindowsWindowControls.unregisterPlayerOpenMediaExit(
         _windowsOpenMediaExit,
       );
-      unawaited(WindowsPlayerWindow.setMode(WindowsPlayerWindowMode.main));
+      unawaited(_restoreWindowsPlayerWindow());
     }
     WidgetsBinding.instance.removeObserver(this);
     _playbackRuns.invalidatePendingReplacements();

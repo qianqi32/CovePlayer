@@ -567,7 +567,7 @@ extension _PlayerPageCommands on _PlayerPageState {
         _dimSecondaryDisplays = false;
         await WindowsPlayerWindow.setDimSecondaryDisplays(false);
       }
-      await WindowsPlayerWindow.setMode(WindowsPlayerWindowMode.main);
+      await _restoreWindowsPlayerWindow();
     }
     if (mounted) {
       Navigator.of(context).pop();

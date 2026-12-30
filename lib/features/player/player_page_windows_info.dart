@@ -164,7 +164,10 @@ class _WindowsMediaInfoFlyoutBodyState
             ),
           const SizedBox(height: 10),
           CoveDesktopPill(
-            onPressed: widget.onToggleStatisticsOverlay,
+            onPressed: () {
+              widget.onToggleStatisticsOverlay();
+              setState(() {});
+            },
             child: Text(
               text.text(widget.statisticsVisible() ? '隐藏常驻播放信息' : '固定显示播放信息'),
             ),

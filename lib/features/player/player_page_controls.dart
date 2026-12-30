@@ -22,6 +22,7 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.deviceStatus,
     required this.inspectorSnapshot,
     this.currentInspectorSnapshot,
+    this.currentPlaybackStatisticsVisible,
     required this.playing,
     required this.position,
     required this.seeking,
@@ -216,6 +217,7 @@ class _PlayerControlLayer extends StatelessWidget {
   final PlayerDeviceStatus deviceStatus;
   final PlaybackInspectorSnapshot inspectorSnapshot;
   final PlaybackInspectorSnapshot Function()? currentInspectorSnapshot;
+  final bool Function()? currentPlaybackStatisticsVisible;
   final bool playing;
   final double position;
   final bool seeking;

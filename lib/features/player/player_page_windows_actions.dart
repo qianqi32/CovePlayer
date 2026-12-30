@@ -54,7 +54,7 @@ extension _PlayerPageWindowsActions on _PlayerPageState {
       _playbackRuns.invalidatePendingReplacements();
       await _endCurrentPlayback(_position);
       await _setWindowsFullscreen(false);
-      await WindowsPlayerWindow.setMode(WindowsPlayerWindowMode.main);
+      await _restoreWindowsPlayerWindow();
       await externalSession.resume();
       if (mounted) Navigator.of(context).pop();
     } on WindowsExternalMpvException catch (error) {
@@ -141,8 +141,19 @@ extension _PlayerPageWindowsActions on _PlayerPageState {
     ),
   );
 
+  Future<void> _restoreWindowsPlayerWindow() async {
+    if (_windowsPlayerWindowMode == WindowsPlayerWindowMode.main &&
+        _windowsPlayerWindowAlwaysOnTop) {
+      await WindowsPlayerWindow.setAlwaysOnTop(false);
+    }
+    await WindowsPlayerWindow.setMode(WindowsPlayerWindowMode.main);
+  }
+
   Future<void> _toggleWindowsAlwaysOnTop() async {
-    if (_windowsPlayerWindowMode == WindowsPlayerWindowMode.main) return;
+    if (_isLeaving ||
+        _windowsPlayerWindowMode == WindowsPlayerWindowMode.pictureInPicture) {
+      return;
+    }
     final enabled = !_windowsPlayerWindowAlwaysOnTop;
     final changed = await WindowsPlayerWindow.setAlwaysOnTop(enabled);
     if (mounted && changed) {

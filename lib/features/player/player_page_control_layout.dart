@@ -1,6 +1,55 @@
 part of 'player_page.dart';
 
 extension _PlayerPageControlLayout on _PlayerControlLayer {
+  Widget _pictureInPictureControls(BuildContext context) {
+    final text = context.l10n;
+    return IconTheme(
+      data: const IconThemeData(color: Colors.white),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 4,
+            left: 12,
+            right: 4,
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (_) => CoveWindowsWindowControls.startDrag(),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
+                ),
+                CinemaButton(
+                  Icons.picture_in_picture_alt_rounded,
+                  text.text('退出画中画'),
+                  onPip,
+                  key: const ValueKey('windows-player-pip-button'),
+                ),
+                CinemaButton(
+                  Icons.close_rounded,
+                  text.text('关闭'),
+                  CoveWindowsWindowControls.close,
+                  key: const ValueKey('windows-player-pip-close'),
+                  destructive: true,
+                ),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: _buildTransportControls(context),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _controls(BuildContext context) {
     final text = context.l10n;
     final playerUi = preferences.playerUiPreferences;
@@ -33,6 +82,9 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
               policy: WidgetOrderTraversalPolicy(),
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  if (desktopPictureInPicture) {
+                    return _pictureInPictureControls(context);
+                  }
                   final touchLayout =
                       defaultTargetPlatform == TargetPlatform.android;
                   final tabletTouch =
@@ -203,7 +255,7 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                 leading: Padding(
                                   padding: const EdgeInsets.only(left: 4),
                                   child: _PlayerOverlayIconButton(
-                                    tooltip: text.text('后台播放'),
+                                    tooltip: text.text('退出播放器'),
                                     glyph: const CovePlayerIcon(
                                       CovePlayerGlyph.back,
                                     ),
@@ -244,15 +296,10 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                       key: const ValueKey(
                                         'windows-player-pip-button',
                                       ),
-                                      tooltip: text.text(
-                                        desktopPictureInPicture
-                                            ? '退出画中画'
-                                            : '小窗播放',
-                                      ),
+                                      tooltip: text.text('小窗播放'),
                                       glyph: const CovePlayerIcon(
                                         CovePlayerGlyph.pip,
                                       ),
-                                      selected: desktopPictureInPicture,
                                       onPressed: onPip,
                                     ),
                                 ],

@@ -351,7 +351,8 @@ bool FlutterWindow::SetFullscreen(bool enabled) {
     SetWindowLongPtr(
         hwnd, GWL_STYLE,
         windowed_style_ & ~static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW));
-    SetWindowPos(hwnd, HWND_TOP, monitor_info.rcMonitor.left,
+    SetWindowPos(hwnd, player_window_always_on_top_ ? HWND_TOPMOST : HWND_TOP,
+                 monitor_info.rcMonitor.left,
                  monitor_info.rcMonitor.top,
                  monitor_info.rcMonitor.right - monitor_info.rcMonitor.left,
                  monitor_info.rcMonitor.bottom - monitor_info.rcMonitor.top,
@@ -376,9 +377,9 @@ bool FlutterWindow::SetFullscreen(bool enabled) {
                             minimum_height)) {
     return false;
   }
-  SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-               SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER |
-               SWP_FRAMECHANGED);
+  SetWindowPos(hwnd, player_window_always_on_top_ ? HWND_TOPMOST : HWND_NOTOPMOST,
+               0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER |
+                               SWP_NOACTIVATE | SWP_FRAMECHANGED);
   fullscreen_ = false;
   NotifyFullscreenChanged();
   UpdateSecondaryMonitorBlackout();
@@ -615,11 +616,20 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
   }
 
   const bool picture_in_picture = target == PlayerWindowMode::kPictureInPicture;
-  const bool target_always_on_top =
-      picture_in_picture ||
-      (target == PlayerWindowMode::kDetached &&
-       player_window_mode_ == PlayerWindowMode::kDetached &&
-       player_window_always_on_top_);
+  const bool transfer_pin = player_window_mode_ == PlayerWindowMode::kMain &&
+                            player_window_always_on_top_;
+  const bool target_always_on_top = picture_in_picture || transfer_pin;
+  constexpr UINT pin_flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+  if (transfer_pin &&
+      !SetWindowPos(main_window, HWND_NOTOPMOST, 0, 0, 0, 0, pin_flags)) {
+    return false;
+  }
+  const auto cancel_transfer = [&]() {
+    if (transfer_pin) {
+      SetWindowPos(main_window, HWND_TOPMOST, 0, 0, 0, 0, pin_flags);
+    }
+    return false;
+  };
   int show_command = SW_SHOWNORMAL;
 
   if (picture_in_picture) {
@@ -628,7 +638,7 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
     HMONITOR monitor =
         MonitorFromWindow(reference_window, MONITOR_DEFAULTTONEAREST);
     MONITORINFO info{sizeof(MONITORINFO)};
-    if (!GetMonitorInfo(monitor, &info)) return false;
+    if (!GetMonitorInfo(monitor, &info)) return cancel_transfer();
     const UINT dpi = GetDpiForWindow(reference_window);
     const int width = MulDiv(480, dpi == 0 ? 96 : dpi, 96);
     const int height = MulDiv(320, dpi == 0 ? 96 : dpi, 96);
@@ -636,7 +646,7 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
     if (!SetWindowPos(host, HWND_TOPMOST, info.rcWork.right - width - margin,
                       info.rcWork.bottom - height - margin, width, height,
                       SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
-      return false;
+      return cancel_transfer();
     }
   } else if (has_detached_placement_) {
     show_command = detached_placement_.showCmd == SW_SHOWMAXIMIZED
@@ -650,7 +660,7 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
                       0, 0, 0,
                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                           SWP_FRAMECHANGED)) {
-      return false;
+      return cancel_transfer();
     }
   } else {
     RECT bounds{};
@@ -660,7 +670,7 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
                       bounds.left, bounds.top, bounds.right - bounds.left,
                       bounds.bottom - bounds.top,
                       SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
-      return false;
+      return cancel_transfer();
     }
   }
 
@@ -680,16 +690,13 @@ bool FlutterWindow::SetPlayerWindowMode(const std::string& mode) {
 }
 
 bool FlutterWindow::SetPlayerWindowAlwaysOnTop(bool enabled) {
-  if (player_window_mode_ == PlayerWindowMode::kMain || !player_host_) {
-    return false;
-  }
   if (player_window_mode_ == PlayerWindowMode::kPictureInPicture && !enabled) {
     NotifyPlayerWindowModeChanged();
     return false;
   }
-  HWND host = player_host_->GetHandle();
-  if (host == nullptr) return false;
-  if (!SetWindowPos(host, enabled ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+  HWND target = ActiveWindow();
+  if (target == nullptr) return false;
+  if (!SetWindowPos(target, enabled ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)) {
     return false;
   }
@@ -718,6 +725,8 @@ void FlutterWindow::ReturnPlayerViewToMain(bool close_requested) {
     SetWindowPos(host, HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   }
+  SetWindowPos(main_window, HWND_NOTOPMOST, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   player_window_mode_ = PlayerWindowMode::kMain;
   player_window_always_on_top_ = false;
   ShowWindow(main_window, IsZoomed(main_window) ? SW_SHOWMAXIMIZED

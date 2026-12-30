@@ -230,7 +230,10 @@ class _WindowsPlayerSpeedButtonState extends State<_WindowsPlayerSpeedButton> {
   @override
   void didUpdateWidget(covariant _WindowsPlayerSpeedButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_speed.value != widget.speed) _speed.value = widget.speed;
+    if (_speed.value == widget.speed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _speed.value = widget.speed;
+    });
   }
 
   @override
