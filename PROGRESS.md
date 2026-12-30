@@ -23,3 +23,9 @@
 - 全量测试 1036/91 → 1085/42 → 1105/22 → 1127/0（通过/失败），见 build/quality-full-3.log。分组核对播放器拆分后的方法、服务端分阶段请求、SQLite 迁移和设置入口。修复设置滚动条未绑定列表、导航按压与悬停反馈及退出确认。
 - Windows Flutter 测试进程在临时 SQLite 中写入 10000 部作品及文件耗时 366 ms。54 条一页遍历 186 页，唯一 ID 10000；首屏 18.745 ms，P50 15.777 ms，P95 19.382 ms，唯一标题查询 23.039 ms。进程 RSS 写入前 322560000 字节，写入后 365395968 字节，遍历后 367587328 字节。该测量包含测试进程和 ID 集合，未加载海报图像。见 build/quality-large.log。
 - MuMu Android 12 独立实例安装 dev.76 成功，冷启动 2583 ms，通过 content URI 打开 H.264 MKV，Exo 720p 播放进度可见。
+
+## dev.77 双端收尾
+
+- 全量回归 1134 项通过，0 失败。Windows Debug 和 Android arm64 Release 编译通过。拆分 ABI 构建沿用仓库 force-version-code-ignoring-abi 参数，MuMu 12 核对 versionCode 4039，测试签名回退后覆盖升级成功。
+- Windows 实拍三态导航、切换 MPV 与 MDK、320×220 画中画。无障碍桥仍有 AXTree 更新错误，官方稳定版 3.50.4 缺少上游 #195448 的父节点排序修复，保留现有保护。
+- MuMu 实测 Media3 定位和画中画、MPV 本地播放与后台暂停。锁屏未生效，远程播放、真实服务、多屏 DPI 和正式签名待验。
