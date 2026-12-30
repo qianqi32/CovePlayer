@@ -11,12 +11,14 @@ class PlayerDeviceStatus {
     this.batteryPercent,
     this.isCharging = false,
     this.receiveBytesPerSecond,
+    this.availableMemoryBytes,
     this.networkType = PlayerNetworkType.other,
   });
 
   final int? batteryPercent;
   final bool isCharging;
   final int? receiveBytesPerSecond;
+  final int? availableMemoryBytes;
   final PlayerNetworkType networkType;
 
   static String speedLabel(int value) {
@@ -33,6 +35,7 @@ class PlayerDeviceStatus {
         isCharging: value['isCharging'] as bool? ?? false,
         receiveBytesPerSecond: (value['receiveBytesPerSecond'] as num?)
             ?.toInt(),
+        availableMemoryBytes: (value['availableMemoryBytes'] as num?)?.toInt(),
         networkType: PlayerNetworkType.fromWireValue(
           value['networkType'] as String?,
         ),

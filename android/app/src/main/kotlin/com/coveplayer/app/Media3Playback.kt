@@ -445,7 +445,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val hls = isHlsSource(url, sourceMimeType)
         val adaptive = hls || isDashSource(url, sourceMimeType)
         val cacheKey = streamingCacheKey(cacheScopeKey, url)
-        val length = maximumBytes.coerceIn(0L, 8L * 1024 * 1024)
+        val length = maximumBytes.coerceIn(0L, 128L * 1024 * 1024)
         if (length == 0L) return "invalid_length"
         cancelPreload()
         val cancellation = AtomicBoolean(false)
@@ -1540,9 +1540,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         val (minBufferMs, maxBufferMs, bufferForPlaybackMs, bufferForPlaybackAfterRebufferMs) = when (preset) {
             "dataSaver" -> intArrayOf(5_000, 15_000, 750, 1_500)
             "lessStalls" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+            else -> intArrayOf(15_000, 60_000, 1_500, 3_000)
         }
-        val explicitMaximumMs = (bufferTimeLimitSeconds.coerceIn(15, 90) * 1_000)
+        val presetMaximumMs = if (hlsPrefetch) maxOf(maxBufferMs, 30_000) else maxBufferMs
+        val explicitMaximumMs = minOf(presetMaximumMs, bufferTimeLimitSeconds.coerceIn(15, 90) * 1_000)
         val requestedStartupMs = startupBufferSeconds.coerceIn(0, 15) * 1_000
         val boundedMinimumMs = minOf(
             maxOf(minBufferMs, requestedStartupMs, if (hlsPrefetch) 30_000 else 0),

@@ -1911,7 +1911,10 @@ class MainActivity : FlutterFragmentActivity() {
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
             else -> "other"
         }
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
         return mapOf(
+            "availableMemoryBytes" to if (memory.lowMemory) 0L else memory.availMem,
             "batteryPercent" to batteryPercent,
             "isCharging" to isCharging,
             "receiveBytesPerSecond" to receiveBytesPerSecond,

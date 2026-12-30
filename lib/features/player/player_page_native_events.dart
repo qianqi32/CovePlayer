@@ -157,8 +157,9 @@ extension _PlayerPageNativeEvents on _PlayerPageState {
       if (_nextPreloadAttemptId != null &&
           (snapshot.buffering ||
               (_inspectorSnapshot.bufferAhead < const Duration(seconds: 2) &&
-                  displayDuration - snapshot.position >
-                      const Duration(seconds: 2)))) {
+                  (displayDuration <= Duration.zero ||
+                      displayDuration - snapshot.position >
+                          const Duration(seconds: 2))))) {
         _cancelNextPreload(reason: 'current_buffer_low');
       } else if (_nextPreloadSession == null &&
           snapshot.playing &&

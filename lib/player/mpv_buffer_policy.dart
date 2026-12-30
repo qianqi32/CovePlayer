@@ -14,6 +14,7 @@ class MpvBufferPlan {
   List<List<String>> get commands => [
     ['set', 'demuxer-max-bytes', maxBytes.toString()],
     ['set', 'demuxer-max-back-bytes', maxBackBytes.toString()],
+    ['set', 'cache-secs', readAheadSeconds.toString()],
     ['set', 'demuxer-readahead-secs', readAheadSeconds.toString()],
   ];
 }
@@ -22,7 +23,7 @@ class MpvBufferPlan {
 class MpvBufferPolicy {
   MpvBufferPolicy._();
 
-  static const maximumBytes = 128 * 1024 * 1024;
+  static const maximumBytes = 256 * 1024 * 1024;
   static const maximumBackBytes = 16 * 1024 * 1024;
   static const maximumReadAheadSeconds = 90;
 
@@ -46,7 +47,7 @@ class MpvBufferPolicy {
   }) {
     final presetReadAhead = switch (preset) {
       BufferPreset.dataSaver => 5,
-      BufferPreset.balanced => 15,
+      BufferPreset.balanced => 60,
       BufferPreset.lessStalls => maximumReadAheadSeconds,
     };
     final boundedBytes = byteLimit.bytes.clamp(1, maximumBytes).toInt();

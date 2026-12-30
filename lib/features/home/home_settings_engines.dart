@@ -55,19 +55,23 @@ extension _HomeSettingsEngines on _SettingsTabState {
         icon: Icons.sd_storage_outlined,
         title: '在线磁盘缓存上限',
         value: preferences.mpvStreamingCacheSize,
-        choices: const [
-          CoveSettingsChoice(value: StreamingCacheSize.off, label: '关闭'),
-          CoveSettingsChoice(value: StreamingCacheSize.mb256, label: '256 MB'),
-          CoveSettingsChoice(value: StreamingCacheSize.mb512, label: '512 MB'),
-          CoveSettingsChoice(value: StreamingCacheSize.gb1, label: '1 GB'),
-          CoveSettingsChoice(value: StreamingCacheSize.gb2, label: '2 GB'),
+        choices: [
+          CoveSettingsChoice(
+            value: StreamingCacheSize.wifi,
+            label: isWindowsDesktop ? '自动 · 仅 Wi-Fi 2 GB' : '自动 · 仅 Wi-Fi 1 GB',
+          ),
+          const CoveSettingsChoice(value: StreamingCacheSize.off, label: '关闭'),
+          const CoveSettingsChoice(value: StreamingCacheSize.mb256, label: '256 MB'),
+          const CoveSettingsChoice(value: StreamingCacheSize.mb512, label: '512 MB'),
+          const CoveSettingsChoice(value: StreamingCacheSize.gb1, label: '1 GB'),
+          const CoveSettingsChoice(value: StreamingCacheSize.gb2, label: '2 GB'),
         ],
         onSelected: preferences.setMpvStreamingCacheSize,
       ),
       CoveSettingsSwitchTile(
         icon: Icons.skip_next_outlined,
         title: '下一集预加载',
-        subtitle: '启用在线磁盘缓存后，预读下一集直放文件的开头及续播位置附近的数据，最多 8 MiB',
+        subtitle: '仅在 Wi-Fi 下预读下一集，按码率、网速与可用内存分配 32～128 MiB；当前播放优先',
         enabled: preferences.mpvStreamingCacheSize != StreamingCacheSize.off,
         value:
             preferences.mpvPreloadNextEpisode &&
@@ -185,12 +189,16 @@ extension _HomeSettingsEngines on _SettingsTabState {
       choices: _SettingsTabState._bufferTimeLimitChoices,
       onSelected: preferences.setMpvBufferTimeLimit,
     ),
-    if (!grouped)
+    if (!grouped || isWindowsDesktop)
       CoveSettingsChoiceTile<BufferByteLimit>(
         icon: Icons.storage_outlined,
         title: context.l10n.text('缓冲容量上限'),
         value: preferences.mpvBufferByteLimit,
-        choices: _SettingsTabState._bufferByteLimitChoices,
+        choices: [
+          ..._SettingsTabState._bufferByteLimitChoices,
+          if (isWindowsDesktop)
+            const CoveSettingsChoice(value: BufferByteLimit.mib256, label: '256 MiB'),
+        ],
         onSelected: preferences.setMpvBufferByteLimit,
       ),
     if (!grouped) _enhancementTile(context),
@@ -680,7 +688,7 @@ extension _HomeSettingsEngines on _SettingsTabState {
             ? '需先开启磁盘缓存；已保存的预加载偏好会在下次播放时恢复'
             : preferences.exoClearCacheAfterPlayback
             ? '需关闭播放结束后清空磁盘缓存；已保存的预加载偏好会在下次播放时恢复'
-            : '播放就绪后预读下一集的直放文件，最多 8 MB；缓存设置下次播放生效',
+            : '仅在 Wi-Fi 下按码率、网速与可用内存预读 32～128 MiB，缓存设置下次播放生效',
       ),
       enabled:
           preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
@@ -696,6 +704,10 @@ extension _HomeSettingsEngines on _SettingsTabState {
       title: context.l10n.text('磁盘缓存大小'),
       value: preferences.exoStreamingCacheSize,
       choices: [
+        const CoveSettingsChoice(
+          value: StreamingCacheSize.wifi,
+          label: '自动 · 仅 Wi-Fi 1 GB',
+        ),
         CoveSettingsChoice(
           value: StreamingCacheSize.off,
           label: context.l10n.text('关闭'),

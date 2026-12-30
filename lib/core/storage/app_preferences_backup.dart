@@ -851,7 +851,7 @@ extension AppPreferencesBackup on AppPreferences {
         BufferTimeLimit.seconds60;
     _bufferByteLimit =
         _bufferByteLimitFor(value['bufferByteLimit'] as String?) ??
-        BufferByteLimit.mib64;
+        AppPreferences._defaultBufferLimit;
     _mpvBufferTimeLimit =
         _bufferTimeLimitFor(value['mpvBufferTimeLimit'] as String?) ??
         _bufferTimeLimit;

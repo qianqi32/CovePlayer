@@ -1414,6 +1414,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final value = await PlayerDeviceStatusReader.read();
     if (!mounted) return;
     setState(() => _deviceStatus = value);
+    if (_nextPreloadAttemptId != null && !_canSpendPreloadBudget) {
+      _cancelNextPreload(reason: 'resource_pressure');
+    } else if (_nextPreloadSession == null && _playing && _nextPreloadAvailable) {
+      unawaited(_preloadNextEpisode());
+    }
   }
 
   void _startDeviceStatusUpdates() {
@@ -1736,6 +1741,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const _actions = PlaybackChannels.actions;
   static int? _actionOwner;
   StreamSubscription<List<ConnectivityResult>>? _connections;
+  bool _networkReady = false;
   bool _cellular = false;
   bool _wifi = false;
   bool? _pipPlaying;

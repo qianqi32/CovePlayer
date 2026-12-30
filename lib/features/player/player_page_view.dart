@@ -48,7 +48,10 @@ extension _PlayerPageView on _PlayerPageState {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (_usesMpv)
+                      if (!_networkReady && !kIsWeb && (_isAndroid || _isWindows) &&
+                          _isServerPlayback && !_usesMdk && !_target.isLive)
+                        const SizedBox.shrink()
+                      else if (_usesMpv)
                         ClipRect(
                           child: Transform.scale(
                             scale: _videoZoom,
@@ -82,7 +85,7 @@ extension _PlayerPageView on _PlayerPageState {
                                       !_source.url.path.toLowerCase().endsWith('.mpd')
                                   ? _media3CacheScope(_activeServer, _target.itemId, _target.mediaSourceId)
                                   : null,
-                              streamingCacheLimit: _preferences.mpvStreamingCacheSize.bytes,
+                              streamingCacheLimit: _diskCacheBytes(_preferences.mpvStreamingCacheSize),
                               onPreloadReuse: () {
                                 if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
                                 _inspectorSnapshot = _inspectorSnapshot.copyWith(preloadRangeReused: true);
@@ -360,7 +363,7 @@ extension _PlayerPageView on _PlayerPageState {
                               boostDialogue: widget.preferences.playerUiPreferences.boostDialogue,
                               exoLibassEnabled: _preferences.exoLibassEnabled,
                               streamingCacheSizeBytes:
-                                  _preferences.exoStreamingCacheSize.bytes,
+                                  _diskCacheBytes(_preferences.exoStreamingCacheSize),
                               clearCacheAfterPlayback:
                                   _preferences.exoClearCacheAfterPlayback,
                               bufferTimeLimit: _preferences.exoBufferTimeLimit,

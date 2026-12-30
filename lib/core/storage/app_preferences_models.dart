@@ -183,6 +183,7 @@ enum PlayerTool {
 /// This cache is intentionally separate from offline downloads. Disabling it
 /// keeps the pre-existing network-only playback behavior.
 enum StreamingCacheSize {
+  wifi(0),
   off(0),
   mb256(256 * 1024 * 1024),
   mb512(512 * 1024 * 1024),
@@ -192,6 +193,12 @@ enum StreamingCacheSize {
   const StreamingCacheSize(this.bytes);
 
   final int bytes;
+
+  int limitBytes({required bool onWifi, required bool windows}) {
+    if (this != wifi) return bytes;
+    if (!onWifi) return 0;
+    return windows ? gb2.bytes : gb1.bytes;
+  }
 }
 
 /// Decoder choice is a request to the active backend, not a claim that a
@@ -253,7 +260,8 @@ enum BufferByteLimit {
   mib16(16 * 1024 * 1024),
   mib32(32 * 1024 * 1024),
   mib64(64 * 1024 * 1024),
-  mib128(128 * 1024 * 1024);
+  mib128(128 * 1024 * 1024),
+  mib256(256 * 1024 * 1024);
 
   const BufferByteLimit(this.bytes);
   final int bytes;
@@ -540,10 +548,10 @@ class PlaybackPreferences {
     this.exoLibassEnabled = true,
     this.backgroundPlaybackBehavior = BackgroundPlaybackBehavior.pause,
     this.mediaSessionEnabled = true,
-    this.mpvPreloadNextEpisode = false,
-    this.mpvStreamingCacheSize = StreamingCacheSize.off,
-    this.exoPreloadNextEpisode = false,
-    this.exoStreamingCacheSize = StreamingCacheSize.off,
+    this.mpvPreloadNextEpisode = true,
+    this.mpvStreamingCacheSize = StreamingCacheSize.wifi,
+    this.exoPreloadNextEpisode = true,
+    this.exoStreamingCacheSize = StreamingCacheSize.wifi,
     this.exoClearCacheAfterPlayback = false,
   }) : mpvBufferPreset =
            mpvBufferPreset ?? bufferPreset ?? BufferPreset.balanced,
@@ -564,11 +572,11 @@ class PlaybackPreferences {
        mpvBufferTimeLimit =
            mpvBufferTimeLimit ?? bufferTimeLimit ?? BufferTimeLimit.seconds60,
        mpvBufferByteLimit =
-           mpvBufferByteLimit ?? bufferByteLimit ?? BufferByteLimit.mib64,
+           mpvBufferByteLimit ?? bufferByteLimit ?? BufferByteLimit.mib128,
        exoBufferTimeLimit =
            exoBufferTimeLimit ?? bufferTimeLimit ?? BufferTimeLimit.seconds60,
        exoBufferByteLimit =
-           exoBufferByteLimit ?? bufferByteLimit ?? BufferByteLimit.mib64;
+           exoBufferByteLimit ?? bufferByteLimit ?? BufferByteLimit.mib128;
 
   final bool autoPlayNext;
   final SegmentSkipPolicy introSkipPolicy;

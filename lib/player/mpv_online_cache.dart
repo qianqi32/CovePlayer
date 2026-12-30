@@ -77,7 +77,7 @@ class MpvOnlineCache {
       status = '未启用或缺少可靠版本标识';
       return false;
     }
-    if (_preloaded.length > 64) _preloaded.clear();
+    if (_preloaded.length > 128) _preloaded.clear();
     _registered = true;
     _active++;
     _size = size;

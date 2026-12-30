@@ -120,13 +120,17 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playPrevious() => _switchTo(_queueIndex - 1);
   Future<void> _playNext() => _switchTo(_nextQueueIndex);
 
-  bool get _nextPreloadAvailable => _usesMpv
-      ? !kIsWeb &&
-            _preferences.mpvPreloadNextEpisode &&
-            _preferences.mpvStreamingCacheSize != StreamingCacheSize.off
-      : _preferences.exoPreloadNextEpisode &&
-            _preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
-            !_preferences.exoClearCacheAfterPlayback;
+  bool get _nextPreloadAvailable {
+    if (!_wifi || kIsWeb || _usesMdk) return false;
+    final settings = widget.preferences;
+    if (_usesMpv) {
+      return settings.mpvPreloadNextEpisode &&
+          settings.mpvStreamingCacheSize != StreamingCacheSize.off;
+    }
+    return _isAndroid && settings.exoPreloadNextEpisode &&
+        settings.exoStreamingCacheSize != StreamingCacheSize.off &&
+        !settings.exoClearCacheAfterPlayback;
+  }
 
   void _cancelNextPreload({
     bool keepPreparedSource = false,
@@ -164,7 +168,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       return;
     }
     final sessionId = _media3SessionId;
-    if (_nextPreloadSession == sessionId) return;
+    if (_nextPreloadSession == sessionId || !_canSpendPreloadBudget) return;
     if (!_usesMdk &&
         _nextPreloadAvailable &&
         _isServerPlayback &&
@@ -178,7 +182,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           _buffering ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
           (!bufferedToEnd &&
-              _inspectorSnapshot.bufferAhead < const Duration(seconds: 5))) {
+              (_inspectorSnapshot.bufferAhead < const Duration(seconds: 5) ||
+                  _waitingForBandwidth))) {
         return;
       }
     }
@@ -349,6 +354,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _recordNextPreload('skipped', reason: reason);
         return;
       }
+      final budget = _preloadBudget(target);
       if (_usesMpv) {
         final duration = target.mediaDuration;
         if (target.resumePosition > Duration.zero &&
@@ -363,14 +369,14 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           ),
           cache: MpvOnlineCache(
             _media3CacheScope(_activeServer, next.id, target.mediaSourceId),
-            _preferences.mpvStreamingCacheSize.bytes,
+            _diskCacheBytes(_preferences.mpvStreamingCacheSize),
           ),
         );
         _mpvPreloadRelay = relay;
         _recordNextPreload('started');
         try {
           final bytes = await relay.preload(
-            8 * 1024 * 1024,
+            budget,
             target.resumePosition,
             duration,
           );
@@ -397,7 +403,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           next.id,
           target.mediaSourceId,
         ),
-        maximumBytes: 8 * 1024 * 1024,
+        maximumBytes: budget,
         startPosition: target.resumePosition,
         ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
       );

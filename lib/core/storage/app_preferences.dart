@@ -659,10 +659,15 @@ class AppPreferences extends ChangeNotifier {
       BackgroundPlaybackBehavior.pause;
   bool _autoPictureInPicture = false;
   bool _mediaSessionEnabled = true;
-  bool _mpvPreloadNextEpisode = false;
-  StreamingCacheSize _mpvStreamingCacheSize = StreamingCacheSize.off;
-  bool _exoPreloadNextEpisode = false;
-  StreamingCacheSize _exoStreamingCacheSize = StreamingCacheSize.off;
+  static BufferByteLimit get _defaultBufferLimit =>
+      defaultTargetPlatform == TargetPlatform.windows
+      ? BufferByteLimit.mib256
+      : BufferByteLimit.mib128;
+
+  bool _mpvPreloadNextEpisode = true;
+  StreamingCacheSize _mpvStreamingCacheSize = StreamingCacheSize.wifi;
+  bool _exoPreloadNextEpisode = true;
+  StreamingCacheSize _exoStreamingCacheSize = StreamingCacheSize.wifi;
   bool _exoClearCacheAfterPlayback = false;
   SegmentSkipPolicy _introSkipPolicy = SegmentSkipPolicy.showButton;
   SegmentSkipPolicy _outroSkipPolicy = SegmentSkipPolicy.showButton;
@@ -745,11 +750,11 @@ class AppPreferences extends ChangeNotifier {
   DecoderPreference _exoAudioDecoderPreference = DecoderPreference.automatic;
   bool _exoLibassEnabled = true;
   BufferTimeLimit _bufferTimeLimit = BufferTimeLimit.seconds60;
-  BufferByteLimit _bufferByteLimit = BufferByteLimit.mib64;
+  BufferByteLimit _bufferByteLimit = _defaultBufferLimit;
   BufferTimeLimit _mpvBufferTimeLimit = BufferTimeLimit.seconds60;
-  BufferByteLimit _mpvBufferByteLimit = BufferByteLimit.mib64;
+  BufferByteLimit _mpvBufferByteLimit = _defaultBufferLimit;
   BufferTimeLimit _exoBufferTimeLimit = BufferTimeLimit.seconds60;
-  BufferByteLimit _exoBufferByteLimit = BufferByteLimit.mib64;
+  BufferByteLimit _exoBufferByteLimit = _defaultBufferLimit;
   AudioOutputMode _audioOutputMode = AudioOutputMode.automatic;
   MusicReplayGainMode _musicReplayGainMode = MusicReplayGainMode.off;
   MusicSoundPreferences _musicSoundPreferences = const MusicSoundPreferences();
@@ -1024,9 +1029,16 @@ class AppPreferences extends ChangeNotifier {
   BufferTimeLimit get bufferTimeLimit => _bufferTimeLimit;
   BufferByteLimit get bufferByteLimit => _bufferByteLimit;
   BufferTimeLimit get mpvBufferTimeLimit => _mpvBufferTimeLimit;
-  BufferByteLimit get mpvBufferByteLimit => _mpvBufferByteLimit;
+  BufferByteLimit get mpvBufferByteLimit =>
+      defaultTargetPlatform == TargetPlatform.android &&
+          _mpvBufferByteLimit == BufferByteLimit.mib256
+      ? BufferByteLimit.mib128
+      : _mpvBufferByteLimit;
   BufferTimeLimit get exoBufferTimeLimit => _exoBufferTimeLimit;
-  BufferByteLimit get exoBufferByteLimit => _exoBufferByteLimit;
+  BufferByteLimit get exoBufferByteLimit =>
+      _exoBufferByteLimit == BufferByteLimit.mib256
+      ? BufferByteLimit.mib128
+      : _exoBufferByteLimit;
   AudioOutputMode get audioOutputMode => _audioOutputMode;
   MusicReplayGainMode get musicReplayGainMode => _musicReplayGainMode;
   MusicSoundPreferences get musicSoundPreferences => _musicSoundPreferences;
@@ -1220,9 +1232,9 @@ class AppPreferences extends ChangeNotifier {
     exoVideoDecoderPreference: _exoVideoDecoderPreference,
     exoAudioDecoderPreference: _exoAudioDecoderPreference,
     mpvBufferTimeLimit: _mpvBufferTimeLimit,
-    mpvBufferByteLimit: _mpvBufferByteLimit,
+    mpvBufferByteLimit: mpvBufferByteLimit,
     exoBufferTimeLimit: _exoBufferTimeLimit,
-    exoBufferByteLimit: _exoBufferByteLimit,
+    exoBufferByteLimit: exoBufferByteLimit,
     audioOutputMode: _audioOutputMode,
     danmakuOpacity: _danmakuOpacity,
     danmakuBold: _danmakuBold,

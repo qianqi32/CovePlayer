@@ -3,15 +3,66 @@ part of 'player_page.dart';
 extension _PlayerPageNetworkMetadata on _PlayerPageState {
   int? get _mobileMb => _cellular ? widget.preferences.cellularMb : null;
 
+  int _diskCacheBytes(StreamingCacheSize size) =>
+      size.limitBytes(onWifi: _wifi, windows: _isWindows);
+
+  bool get _canSpendPreloadBudget =>
+      _wifi &&
+      _deviceStatus.networkType != PlayerNetworkType.cellular &&
+      (_deviceStatus.availableMemoryBytes ?? _minimumFreeBytes) >=
+          _minimumFreeBytes;
+
+  static const _mib = 1024 * 1024;
+  static const _minimumFreeBytes = 256 * _mib;
+
+  bool get _waitingForBandwidth {
+    final speed = _deviceStatus.receiveBytesPerSecond;
+    // 首次采样只有累计流量。最多等两次定时更新，避免无测速能力时一直等待。
+    if (speed == null) return (_deviceStatusTimer?.tick ?? 2) < 2;
+    final bitrate = _target.videoBitrate ?? _inspectorSnapshot.videoBitrate;
+    return speed > 0 &&
+        bitrate != null &&
+        speed * 8 <= bitrate &&
+        _inspectorSnapshot.bufferAhead < const Duration(seconds: 15);
+  }
+
+  // 以约 15 秒视频为目标，预读上限同时受可用内存和实测接收速率限制。
+  int _preloadBudget(PlaybackTarget next) {
+    final bitrate =
+        next.videoBitrate ??
+        _target.videoBitrate ??
+        _inspectorSnapshot.videoBitrate ??
+        _inspectorSnapshot.inputBitrate;
+    final speed = _deviceStatus.receiveBytesPerSecond;
+    final free = _deviceStatus.availableMemoryBytes;
+    final preset = _usesMpv
+        ? _preferences.mpvBufferPreset
+        : _preferences.exoBufferPreset;
+    if (preset == BufferPreset.dataSaver) return 32 * _mib;
+    final target = bitrate == null || bitrate <= 0
+        ? 64 * _mib
+        : bitrate * 15 ~/ 8;
+    // 当前影片缓冲已满时常出现零速率，采用保守预算。
+    final throughputLimit = speed == null || speed <= 0 ? 32 * _mib : speed * 8;
+    final memoryLimit = free == null ? 32 * _mib : free ~/ 16;
+    final bytes = math.min(target, math.min(throughputLimit, memoryLimit));
+    return (bytes ~/ _mib).clamp(32, 128) * _mib;
+  }
+
   void _networkChanged(List<ConnectivityResult> types) {
     if (!mounted || _isLeaving) return;
     final cellular = types.contains(ConnectivityResult.mobile);
     final wifi = !cellular && types.contains(ConnectivityResult.wifi);
-    if (_cellular != cellular || _wifi != wifi) {
+    if (!_networkReady || _cellular != cellular || _wifi != wifi) {
+      if (_wifi && !wifi && _nextPreloadSession != null) {
+        _cancelNextPreload(reason: 'wifi_disconnected');
+      }
       _cancelSeekThumbnail();
       _refreshView(() {
+        _networkReady = true;
         _cellular = cellular;
         _wifi = wifi;
+        _lastNextPreloadAvailable = _nextPreloadAvailable;
       });
     }
     _applyNetworkLimit();
@@ -47,12 +98,22 @@ extension _PlayerPageNetworkMetadata on _PlayerPageState {
     if (!_isAndroid && !_isWindows) return;
     try {
       final monitor = Connectivity();
-      final types = await monitor.checkConnectivity();
+      final types = await monitor.checkConnectivity().timeout(
+        const Duration(milliseconds: 500),
+        onTimeout: () => const <ConnectivityResult>[],
+      );
       if (!mounted || _isLeaving) return;
       _networkChanged(types);
-      _connections = monitor.onConnectivityChanged.listen(_networkChanged);
+      _connections = monitor.onConnectivityChanged.listen(
+        _networkChanged,
+        onError: (Object _) => _networkChanged(const []),
+      );
+    } on PlatformException {
+      return;
     } on MissingPluginException {
       return;
+    } finally {
+      if (!_networkReady) _networkChanged(const []);
     }
   }
 

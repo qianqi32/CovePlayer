@@ -384,19 +384,19 @@ extension AppPreferencesRestore on AppPreferences {
     _mediaSessionEnabled =
         values[AppPreferences._mediaSessionEnabledKey] != 'false';
     _mpvPreloadNextEpisode =
-        values[AppPreferences._mpvPreloadNextEpisodeKey] == 'true';
+        values[AppPreferences._mpvPreloadNextEpisodeKey] != 'false';
     _mpvStreamingCacheSize =
         _streamingCacheSizeFor(
           values[AppPreferences._mpvStreamingCacheSizeKey],
         ) ??
-        StreamingCacheSize.off;
+        StreamingCacheSize.wifi;
     _exoPreloadNextEpisode =
-        values[AppPreferences._exoPreloadNextEpisodeKey] == 'true';
+        values[AppPreferences._exoPreloadNextEpisodeKey] != 'false';
     _exoStreamingCacheSize =
         _streamingCacheSizeFor(
           values[AppPreferences._exoStreamingCacheSizeKey],
         ) ??
-        StreamingCacheSize.off;
+        StreamingCacheSize.wifi;
     _exoClearCacheAfterPlayback =
         values[AppPreferences._exoClearCacheAfterPlaybackKey] == 'true';
     _introSkipPolicy =
@@ -750,7 +750,7 @@ extension AppPreferencesRestore on AppPreferences {
         BufferTimeLimit.seconds60;
     _bufferByteLimit =
         _bufferByteLimitFor(values[AppPreferences._bufferByteLimitKey]) ??
-        BufferByteLimit.mib64;
+        AppPreferences._defaultBufferLimit;
     _mpvBufferTimeLimit =
         _bufferTimeLimitFor(values[AppPreferences._mpvBufferTimeLimitKey]) ??
         _bufferTimeLimit;

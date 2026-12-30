@@ -75,6 +75,13 @@ bool IsResizeHitTest(LRESULT hit_test) {
 flutter::EncodableValue ReadWindowsPlayerDeviceStatus() {
   flutter::EncodableMap values;
 
+  MEMORYSTATUSEX memory{};
+  memory.dwLength = sizeof(memory);
+  if (GlobalMemoryStatusEx(&memory)) {
+    values[flutter::EncodableValue("availableMemoryBytes")] =
+        flutter::EncodableValue(static_cast<int64_t>(memory.ullAvailPhys));
+  }
+
   SYSTEM_POWER_STATUS power_status{};
   if (GetSystemPowerStatus(&power_status) == TRUE &&
       power_status.BatteryLifePercent != 255) {
