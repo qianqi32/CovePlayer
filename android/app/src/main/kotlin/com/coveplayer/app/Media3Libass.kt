@@ -166,6 +166,10 @@ internal class Media3Libass(
         if (handler.hasTracks() && path != null) addFontFromFile(path)
     }
 
+    fun addExtractedFont(name: String, bytes: ByteArray) {
+        if (bytes.isNotEmpty()) handler.addFont(name, bytes)
+    }
+
     private fun addFontFromFile(path: String) {
         val file = File(path)
         try {

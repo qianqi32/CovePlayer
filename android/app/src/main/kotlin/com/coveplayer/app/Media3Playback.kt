@@ -168,6 +168,9 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var playbackMediaItem: MediaItem? = null
     private var playbackSourceBuilder: ((MediaItem) -> MediaSource)? = null
     private var libass: Media3Libass? = null
+    private val mkvFontExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var mkvFontCancellation: AtomicBoolean? = null
+    private var mkvFontTask: java.util.concurrent.Future<*>? = null
     private val normalization = AudioNormalizationEffect { _, tag, message -> Log.i(tag, message) }
     private var embeddedSubtitleOffsetSource: SubtitleOffsetMediaSource? = null
     private var sidecarSubtitleOffsetSources: List<SubtitleOffsetMediaSource> = emptyList()
@@ -871,6 +874,17 @@ internal class Media3Player : EventChannel.StreamHandler {
         preloadPolicy = if (onExtensionFailure != null) subtitlePolicy else null
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
+        if (ass != null && isRemoteMkv(url, sourceMimeType) && !offlineOnly) {
+            val cancellation = AtomicBoolean(false)
+            mkvFontCancellation = cancellation
+            mkvFontTask = Media3MkvFonts.schedule(
+                mkvFontExecutor,
+                url,
+                CoveNetworkPolicy.withUserAgent(mediaHeaders),
+                cancellation,
+                ass::addExtractedFont,
+            )
+        }
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
@@ -2205,6 +2219,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         playingSource = null
         libass?.release()
         libass = null
+        mkvFontCancellation?.set(true)
+        mkvFontTask?.cancel(true)
+        mkvFontCancellation = null
+        mkvFontTask = null
         releaseMusicSoundEffects()
         musicIsMusic = false
         exoPlayer = null
@@ -2804,6 +2822,14 @@ internal class Media3Player : EventChannel.StreamHandler {
         val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }
             .getOrDefault("")
         return subtitleMimeType(path.substringAfterLast('.', ""))
+    }
+
+    private fun isRemoteMkv(url: String, mimeType: String?): Boolean {
+        val scheme = Uri.parse(url).scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        val mime = mimeType?.lowercase().orEmpty()
+        return mime.contains("matroska") || mime.contains("mkv") ||
+            Uri.parse(url).path.orEmpty().endsWith(".mkv", ignoreCase = true)
     }
 
     private fun isHlsSource(url: String, mimeType: String?): Boolean {

@@ -792,9 +792,15 @@ class MainActivity : FlutterFragmentActivity() {
                         val owner = call.argument<String>("owner")
                         val fps = call.argument<Number>("fps")?.toDouble()
                         if (fps != null || owner == displayOwner) {
+                            displayModeHandler.removeCallbacks(delayedDisplayReset)
                             displayOwner = if (fps == null) null else owner
                             playbackFps = fps
-                            applyDisplayMode()
+                            if (fps == null) {
+                                // 等待视频 Surface 清理 HDR 信息帧后再恢复刷新率。
+                                displayModeHandler.postDelayed(delayedDisplayReset, 400L)
+                            } else {
+                                applyDisplayMode()
+                            }
                         }
                         result.success(null)
                     }
@@ -806,6 +812,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var displayOwner: String? = null
     private var playbackFps: Double? = null
     private var preferHighest = false
+    private val displayModeHandler = Handler(Looper.getMainLooper())
+    private val delayedDisplayReset = Runnable { applyDisplayMode() }
 
     private fun applyDisplayMode() {
         val display = windowManager.defaultDisplay
@@ -2004,6 +2012,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        displayModeHandler.removeCallbacks(delayedDisplayReset)
         authSignal?.cancel()
         finishSpaceAuth(false)
         if (::playbackActions.isInitialized) {
