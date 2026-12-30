@@ -1,8 +1,6 @@
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/material.dart';
 
-import '../app/cove_cupertino_scope.dart';
-import 'color.dart';
 import 'shape.dart';
 import 'surface.dart';
 import 'typography.dart';
@@ -35,14 +33,7 @@ class AppleMaterialTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = Theme.of(context);
     final dark = current.brightness == Brightness.dark;
-    final accent = context
-            .getInheritedWidgetOfExactType<CoveCupertinoGeneralScope>()
-            ?.preferences.accentColor ??
-        current.colorScheme.primary;
-    final scheme = coveColorScheme(
-      seedColor: accent,
-      brightness: current.brightness,
-    ).copyWith(
+    final scheme = current.colorScheme.copyWith(
       error: dark ? const Color(0xffff453a) : const Color(0xffff3b30),
     );
     final prismScheme =

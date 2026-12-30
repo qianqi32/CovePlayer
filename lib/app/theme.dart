@@ -19,11 +19,13 @@ abstract final class AppTheme {
     AppPaletteStyle paletteStyle = AppPaletteStyle.tonalSpot,
     AppColorSpec colorSpec = AppColorSpec.spec2021,
     bool materialDynamicColorEnabled = true,
+    CoveColorStyle themeColorStyle = CoveColorStyle.vivid,
   ]) => _build(
     Brightness.light,
     style,
     dynamicScheme,
     accentColor: accentColor,
+    themeColorStyle: themeColorStyle,
     motionPreference: motionPreference,
     pageTransition: pageTransition,
     paletteStyle: paletteStyle,
@@ -41,11 +43,13 @@ abstract final class AppTheme {
     AppPaletteStyle paletteStyle = AppPaletteStyle.tonalSpot,
     AppColorSpec colorSpec = AppColorSpec.spec2021,
     bool materialDynamicColorEnabled = true,
+    CoveColorStyle themeColorStyle = CoveColorStyle.vivid,
   }) => _build(
     Brightness.dark,
     style,
     dynamicScheme,
     accentColor: accentColor,
+    themeColorStyle: themeColorStyle,
     amoledDarkMode: amoledDarkMode,
     motionPreference: motionPreference,
     pageTransition: pageTransition,
@@ -58,6 +62,7 @@ abstract final class AppTheme {
     Brightness brightness,
     AppVisualStyle style,
     ColorScheme? dynamicScheme, {
+    required CoveColorStyle themeColorStyle,
     required Color? accentColor,
     bool amoledDarkMode = false,
     required AppMotionPreference motionPreference,
@@ -97,7 +102,14 @@ abstract final class AppTheme {
       isAmoled: isAmoled,
     );
     final accent = resolveCoveAccent(seed, brightness);
-    final scheme = usePlatformDynamic
+    final scheme = !androidMaterial || themeColorStyle != CoveColorStyle.vivid
+        ? coveColorScheme(
+            seedColor: usePlatformDynamic ? dynamicScheme.primary : seed,
+            brightness: brightness,
+            style: themeColorStyle,
+            oled: isAmoled,
+          )
+        : usePlatformDynamic
         ? generatedScheme
         : generatedScheme.copyWith(
             primary: accent.primary,

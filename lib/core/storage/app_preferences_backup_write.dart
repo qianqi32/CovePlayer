@@ -119,6 +119,8 @@ extension _BackupWrite on AppPreferences {
         key: AppPreferences._amoledDarkModeKey,
         value: _amoledDarkMode.toString(),
       ),
+      _storage.write(key: AppPreferences._playerFollowAccentKey, value: _playerFollowAccent.toString()),
+      _storage.write(key: AppPreferences._themeColorStyleKey, value: _themeColorStyle.name),
       _storage.write(key: AppPreferences._fontScaleKey, value: _fontScale.name),
       _storage.write(
         key: AppPreferences._rememberLibraryTabKey,

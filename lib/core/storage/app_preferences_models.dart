@@ -32,6 +32,8 @@ enum CupertinoBackgroundStyle { defaultColor, artwork, dynamicColor }
 ///
 /// These values intentionally mirror Flutter's public dynamic scheme variants
 /// without storing framework enum names directly in CovePlayer backups.
+enum CoveColorStyle { vivid, tinted, soft, monochrome }
+
 enum AppPaletteStyle {
   tonalSpot,
   fidelity,

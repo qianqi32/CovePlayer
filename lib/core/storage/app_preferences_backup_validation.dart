@@ -76,6 +76,8 @@ extension AppPreferencesBackupValidation on AppPreferences {
     _validateEnum(value, 'motionPreference', AppMotionPreference.values);
     _validateEnum(value, 'pageTransition', AppPageTransition.values);
     _validateBool(value, 'amoledDarkMode');
+    _validateBool(value, 'playerFollowAccent');
+    _validateEnum(value, 'themeColorStyle', CoveColorStyle.values);
     _validateEnum(value, 'fontScale', AppFontScale.values);
     _validateBool(value, 'rememberLibraryTab');
     _validateBool(value, 'rememberLibraryPosition');

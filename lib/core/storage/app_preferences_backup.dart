@@ -38,6 +38,8 @@ extension AppPreferencesBackup on AppPreferences {
     'motionPreference': _motionPreference.name,
     'pageTransition': _pageTransition.name,
     'amoledDarkMode': _amoledDarkMode,
+    'playerFollowAccent': _playerFollowAccent,
+    'themeColorStyle': _themeColorStyle.name,
     'fontScale': _fontScale.name,
     'rememberLibraryTab': _rememberLibraryTab,
     'rememberLibraryPosition': _rememberLibraryPosition,
@@ -442,6 +444,8 @@ extension AppPreferencesBackup on AppPreferences {
         _motionPreferenceFor(motionPreference) ?? _motionPreference;
     _pageTransition = _pageTransitionFor(pageTransition) ?? _pageTransition;
     _amoledDarkMode = value['amoledDarkMode'] as bool? ?? _amoledDarkMode;
+    _playerFollowAccent = value['playerFollowAccent'] as bool? ?? _playerFollowAccent;
+    _themeColorStyle = AppPreferences._enumFor(value['themeColorStyle'] as String?, CoveColorStyle.values) ?? _themeColorStyle;
     _fontScale = _fontScaleFor(value['fontScale'] as String?) ?? _fontScale;
     _rememberLibraryTab =
         value['rememberLibraryTab'] as bool? ?? _rememberLibraryTab;

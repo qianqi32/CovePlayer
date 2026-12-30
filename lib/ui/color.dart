@@ -12,6 +12,21 @@ import 'package:material_color_utilities/material_color_utilities.dart'
         SchemeTonalSpot,
         TonalPalette;
 
+import '../core/storage/app_preferences.dart'
+    show AppPreferences, CoveColorStyle;
+export '../core/storage/app_preferences.dart' show CoveColorStyle;
+
+ColorScheme playerColorScheme(AppPreferences preferences) => coveColorScheme(
+  seedColor: preferences.playerFollowAccent
+      ? preferences.accentColor ?? Colors.white
+      : Colors.white,
+  brightness: Brightness.dark,
+  style: preferences.playerFollowAccent
+      ? preferences.themeColorStyle
+      : CoveColorStyle.vivid,
+  oled: preferences.amoledDarkMode,
+);
+
 /// 黑白强调色随表面反转，彩色保留用户选择的原色。
 ({Color primary, Color onPrimary}) resolveCoveAccent(
   Color? accent,
@@ -29,15 +44,11 @@ import 'package:material_color_utilities/material_color_utilities.dart'
       : color;
   return (
     primary: primary,
-    onPrimary: ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+    onPrimary: primary.computeLuminance() < .179
         ? Colors.white
         : Colors.black,
   );
 }
-
-/// Cove 全局配色的四种风格。风格要改的是一眼能看到的东西(表面、primary、
-/// 选中态),而不是 Material 九个 variant 只动的 secondary/tertiary。
-enum CoveColorStyle { vivid, tinted, soft, monochrome }
 
 /// 由一个函数生成整套 [ColorScheme]:先取 Material scheme,再按需替换角色。
 ///
@@ -47,6 +58,7 @@ enum CoveColorStyle { vivid, tinted, soft, monochrome }
 ColorScheme coveColorScheme({
   required Color seedColor,
   required Brightness brightness,
+  bool oled = false,
   CoveColorStyle style = CoveColorStyle.vivid,
 }) {
   final dark = brightness == Brightness.dark;
@@ -136,8 +148,10 @@ ColorScheme coveColorScheme({
     inversePrimary: Color(MaterialDynamicColors.inversePrimary.getArgb(scheme)),
     shadow: Color(MaterialDynamicColors.shadow.getArgb(scheme)),
     scrim: Color(MaterialDynamicColors.scrim.getArgb(scheme)),
-    surface: plain
-        ? (dark ? Colors.black : Colors.white)
+    surface: dark && oled
+        ? Colors.black
+        : plain
+        ? (dark ? const Color(0xff121214) : Colors.white)
         : neutral(MaterialDynamicColors.surface, surface: true),
     surfaceBright: plain && !dark
         ? Colors.white

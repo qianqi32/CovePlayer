@@ -506,7 +506,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
               theme: AppTheme.light(
                 visualStyle,
                 useWindowsFluent || useCupertino ? null : lightDynamic,
-                useWindowsFluent ? null : _preferences.accentColor,
+                _preferences.accentColor,
                 _preferences.motionPreference,
                 _preferences.pageTransition,
                 useWindowsFluent || useCupertino
@@ -518,16 +518,16 @@ class _CovePlayerAppState extends State<CovePlayerApp>
                 useWindowsFluent || useCupertino
                     ? false
                     : _preferences.materialDynamicColorEnabled,
+                _preferences.themeColorStyle,
               ),
               darkTheme: AppTheme.dark(
                 style: visualStyle,
                 dynamicScheme: useWindowsFluent || useCupertino
                     ? null
                     : darkDynamic,
-                accentColor: useWindowsFluent ? null : _preferences.accentColor,
-                amoledDarkMode: useWindowsFluent || useCupertino
-                    ? false
-                    : _preferences.amoledDarkMode,
+                accentColor: _preferences.accentColor,
+                amoledDarkMode: _preferences.amoledDarkMode,
+                themeColorStyle: _preferences.themeColorStyle,
                 motionPreference: _preferences.motionPreference,
                 pageTransition: _preferences.pageTransition,
                 paletteStyle: useWindowsFluent || useCupertino
@@ -802,6 +802,8 @@ class _AppRootPreferences extends ChangeNotifier {
     preferences.motionPreference,
     preferences.pageTransition,
     preferences.amoledDarkMode,
+    preferences.themeColorStyle,
+    preferences.playerFollowAccent,
     preferences.fontScale,
     preferences.playerUiPreferences.interfaceScale,
     preferences.cupertinoFontPath,

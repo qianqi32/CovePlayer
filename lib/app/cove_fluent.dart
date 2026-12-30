@@ -259,12 +259,12 @@ class CoveWindowsFluentTheme extends StatelessWidget {
         materialTheme.textTheme.bodyMedium?.fontFamily == AppFontRuntime.family
         ? AppFontRuntime.family
         : coveWindowsFontFamily;
-    final pageBackground = CoveWindowsFluentTokens.pageBackground(brightness);
-    final micaBackground = CoveWindowsFluentTokens.micaBackground(brightness);
-    final paneBackground = CoveWindowsFluentTokens.paneBackground(brightness);
-    final contentSurface = CoveWindowsFluentTokens.contentSurface(brightness);
-    final contentSurfaceSecondary =
-        CoveWindowsFluentTokens.contentSurfaceSecondary(brightness);
+    final scheme = materialTheme.colorScheme;
+    final pageBackground = scheme.surface;
+    final micaBackground = scheme.surface;
+    final paneBackground = scheme.surfaceContainerLow;
+    final contentSurface = scheme.surfaceContainer;
+    final contentSurfaceSecondary = scheme.surfaceContainerHigh;
     final border = CoveWindowsFluentTokens.border(brightness);
     final windowsMaterialTheme = materialTheme.copyWith(
       tooltipTheme: const TooltipThemeData(
@@ -276,17 +276,6 @@ class CoveWindowsFluentTheme extends StatelessWidget {
       ),
       scaffoldBackgroundColor: pageBackground,
       colorScheme: materialTheme.colorScheme.copyWith(
-        primary: brightness == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF111114),
-        onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
-        secondary: brightness == Brightness.dark ? Colors.white : Colors.black,
-        secondaryContainer: brightness == Brightness.dark
-            ? Colors.white
-            : Colors.black,
-        onSecondaryContainer: brightness == Brightness.dark
-            ? Colors.black
-            : Colors.white,
         surface: pageBackground,
         surfaceContainerLowest: micaBackground,
         surfaceContainerLow: contentSurface,
@@ -309,7 +298,7 @@ class CoveWindowsFluentTheme extends StatelessWidget {
       child: fluent.FluentTheme(
         data: fluent.FluentThemeData(
           brightness: brightness,
-          accentColor: fluent.Colors.grey.toAccentColor(),
+          accentColor: scheme.primary.toAccentColor(),
           fontFamily: fontFamily,
           typography: fluentTypography,
           visualDensity: fluent.VisualDensity.standard,

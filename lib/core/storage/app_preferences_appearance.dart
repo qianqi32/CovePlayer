@@ -80,6 +80,30 @@ extension AppPreferencesAppearance on AppPreferences {
     await _writeAccentPreferences();
   }
 
+  Future<void> replaceAccentColor(Color original, Color value) async {
+    final previous = AppPreferences._opaqueArgb(original);
+    final next = AppPreferences._opaqueArgb(value);
+    if (!_accentColors.contains(previous)) return;
+    _accentColors = {for (final color in _accentColors) color == previous ? next : color}.toList();
+    _accentColor = next;
+    notifyListeners();
+    await _writeAccentPreferences();
+  }
+
+  Future<void> setPlayerFollowAccent(bool value) async {
+    if (_playerFollowAccent == value) return;
+    _playerFollowAccent = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._playerFollowAccentKey, value: value.toString());
+  }
+
+  Future<void> setThemeColorStyle(CoveColorStyle value) async {
+    if (_themeColorStyle == value) return;
+    _themeColorStyle = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._themeColorStyleKey, value: value.name);
+  }
+
   Future<void> addAccentColor(Color value) async {
     final nextColor = AppPreferences._opaqueArgb(value);
     if (_accentColors.contains(nextColor)) {

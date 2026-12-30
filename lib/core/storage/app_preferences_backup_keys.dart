@@ -115,6 +115,8 @@ const _localConfigurationKeys = <String>{
   'motionPreference',
   'pageTransition',
   'amoledDarkMode',
+  'playerFollowAccent',
+  'themeColorStyle',
   'fontScale',
   'rememberLibraryTab',
   'rememberLibraryPosition',

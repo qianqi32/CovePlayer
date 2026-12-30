@@ -137,6 +137,8 @@ class AppPreferences extends ChangeNotifier {
   static const _motionPreferenceKey = 'motion_preference';
   static const _pageTransitionKey = 'page_transition';
   static const _amoledDarkModeKey = 'amoled_dark_mode';
+  static const _playerFollowAccentKey = 'player_follow_accent';
+  static const _themeColorStyleKey = 'theme_color_style';
   static const _fontScaleKey = 'font_scale';
   static const _rememberLibraryTabKey = 'remember_library_tab';
   static const _rememberLibraryPositionKey = 'remember_library_position';
@@ -386,6 +388,8 @@ class AppPreferences extends ChangeNotifier {
     'motionPreference',
     'pageTransition',
     'amoledDarkMode',
+    'playerFollowAccent',
+    'themeColorStyle',
     'fontScale',
     'rememberLibraryTab',
     'rememberLibraryPosition',
@@ -606,6 +610,8 @@ class AppPreferences extends ChangeNotifier {
   AppMotionPreference _motionPreference = AppMotionPreference.standard;
   AppPageTransition _pageTransition = AppPageTransition.system;
   bool _amoledDarkMode = false;
+  bool _playerFollowAccent = true;
+  CoveColorStyle _themeColorStyle = CoveColorStyle.vivid;
   AppFontScale _fontScale = AppFontScale.standard;
   bool _rememberLibraryTab = false;
   bool _rememberLibraryPosition = false;
@@ -861,6 +867,8 @@ class AppPreferences extends ChangeNotifier {
   AppMotionPreference get motionPreference => _motionPreference;
   AppPageTransition get pageTransition => _pageTransition;
   bool get amoledDarkMode => _amoledDarkMode;
+  bool get playerFollowAccent => _playerFollowAccent;
+  CoveColorStyle get themeColorStyle => _themeColorStyle;
   AppFontScale get fontScale => _fontScale;
   bool get rememberLibraryTab => _rememberLibraryTab;
   bool get rememberLibraryPosition => _rememberLibraryPosition;

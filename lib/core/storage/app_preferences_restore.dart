@@ -11,6 +11,8 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._themeModeKey,
       AppPreferences._materialDynamicColorEnabledKey,
       AppPreferences._amoledDarkModeKey,
+      AppPreferences._playerFollowAccentKey,
+      AppPreferences._themeColorStyleKey,
       AppPreferences._fontScaleKey,
       AppPreferences._rememberLibraryTabKey,
       AppPreferences._rememberLibraryPositionKey,
@@ -263,6 +265,8 @@ extension AppPreferencesRestore on AppPreferences {
     _materialDynamicColorEnabled =
         values[AppPreferences._materialDynamicColorEnabledKey] != 'false';
     _amoledDarkMode = values[AppPreferences._amoledDarkModeKey] == 'true';
+    _playerFollowAccent = values[AppPreferences._playerFollowAccentKey] != 'false';
+    _themeColorStyle = AppPreferences._enumFor(values[AppPreferences._themeColorStyleKey], CoveColorStyle.values) ?? CoveColorStyle.vivid;
     _fontScale =
         _fontScaleFor(values[AppPreferences._fontScaleKey]) ??
         AppFontScale.standard;
