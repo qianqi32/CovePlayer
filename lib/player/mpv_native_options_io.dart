@@ -242,6 +242,13 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   }
   if (applyCustomConfiguration) {
     final options = MpvBufferPolicy.startupOptions(startupSpeedProfile, simpleStream: simpleStream);
+    options.addAll(const {
+      'vd-queue-enable': 'yes',
+      'vd-queue-max-samples': '12',
+      'vd-queue-max-secs': '0.5',
+      'vd-queue-max-bytes': '50331648',
+      'demuxer-hysteresis-secs': '1',
+    });
     for (final entry in options.entries) {
       if (!customConfig.options.any((option) => option.name == entry.key)) {
         await _applyOptionalCommand(nativePlayer, ['set', entry.key, entry.value]);

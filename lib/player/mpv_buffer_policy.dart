@@ -11,16 +11,21 @@ class MpvBufferPlan {
   final int maxBackBytes;
   final int readAheadSeconds;
 
+  List<List<String>> memoryCommands(int pressure) {
+    const floor = 32 * 1024 * 1024;
+    final forward = pressure == 2 && maxBytes > floor ? floor : maxBytes;
+    final back = switch (pressure) { 2 => 0, 1 => maxBackBytes ~/ 4, _ => maxBackBytes };
+    return [
+      ['set', 'demuxer-max-back-bytes', back.toString()],
+      ['set', 'demuxer-max-bytes', forward.toString()],
+    ];
+  }
+
   List<List<String>> get commands => [
     ['set', 'demuxer-max-bytes', maxBytes.toString()],
     ['set', 'demuxer-max-back-bytes', maxBackBytes.toString()],
     ['set', 'cache-secs', readAheadSeconds.toString()],
     ['set', 'demuxer-readahead-secs', readAheadSeconds.toString()],
-    ['set', 'vd-queue-enable', 'yes'],
-    ['set', 'vd-queue-max-samples', '12'],
-    ['set', 'vd-queue-max-secs', '0.5'],
-    ['set', 'vd-queue-max-bytes', '50331648'],
-    ['set', 'demuxer-hysteresis-secs', '1'],
   ];
 }
 

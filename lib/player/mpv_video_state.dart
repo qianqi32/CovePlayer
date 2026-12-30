@@ -40,6 +40,25 @@ class _MpvVideoState extends State<MpvVideo> {
   MpvCoreCapabilities _coreCapabilities = const MpvCoreCapabilities.unknown();
   bool? _lastNativeSecondaryVisible;
   late final MpvStreamRecovery _streamRecovery = MpvStreamRecovery();
+  Timer? _restoreBudget;
+  int _pressure = 0;
+
+  void _trimBuffer(int level) {
+    if (_disposed) return;
+    _restoreBudget?.cancel();
+    _pressure = level == 0 ? _pressure - 1 : math.max(_pressure, level >= 15 ? 2 : 1);
+    final plan = MpvBufferPolicy.resolve(widget.bufferPreset,
+      byteLimit: widget.bufferByteLimit, timeLimit: widget.bufferTimeLimit);
+    final native = _player.platform;
+    if (native is NativePlayer) {
+      for (final command in plan.memoryCommands(_pressure)) {
+        unawaited(native.command(command, throwOnError: false));
+      }
+    }
+    if (_pressure > 0) {
+      _restoreBudget = Timer(const Duration(seconds: 45), () => _trimBuffer(0));
+    }
+  }
 
   String? _renderPath;
   final _sampleClock = Stopwatch()..start();
@@ -92,6 +111,7 @@ class _MpvVideoState extends State<MpvVideo> {
     );
     _initialSubtitleSelectionRevision =
         widget.controller._subtitleSelectionRevision;
+    widget.controller.onMemoryPressure = _trimBuffer;
     unawaited(widget.controller.setAudioDelay(widget.audioDelayMilliseconds));
     _videoController = VideoController(
       _player,
@@ -143,51 +163,44 @@ class _MpvVideoState extends State<MpvVideo> {
       }),
     );
     _subscriptions.add(
-      _player.stream.completed.where((completed) => completed).listen((_) {
-        if (_reportedEnd) return;
-        final state = _player.state;
-        final duration = state.duration;
-        final remaining = duration - state.position;
-        if (duration <= Duration.zero) {
-          if (!_primaryMediaReady.isCompleted) {
-            _reportPrimaryMediaOpenFailure(
-              _pendingOpenFailureMessage(
-                'MPV primary media ended before it became ready',
-              ),
-            );
-          }
-          return;
-        }
-        if (_streamRecovery.shouldRecover(
-          position: state.position,
-          duration: duration,
-          remoteStream: widget.remoteDirect,
-        )) {
-          _streamRecovery.markRecoveryAttempt();
-          unawaited(_recoverFromUnexpectedEnd(state.position));
-          return;
-        }
-        _reportedEnd = true;
-        if (remaining <= const Duration(seconds: 5)) {
-          widget.onCompleted();
-        } else {
-          widget.onUnexpectedEnd(
-            PlaybackUnexpectedEnd(position: state.position, duration: duration),
-          );
-        }
-      }),
+      _player.stream.completed.where((completed) => completed).listen(_handleEnd),
     );
     _subscriptions.add(_player.stream.error.listen(_handlePlayerError));
     _open();
   }
 
-  Future<void> _recoverFromUnexpectedEnd(Duration position) async {
-    if (_disposed) return;
-    try {
-      await _player.seek(position);
-      await _player.play();
-    } on Object catch (error) {
-      if (!_disposed) widget.onError('网络流中断，重连失败：$error');
+  void _handleEnd(bool completed) {
+    if (_reportedEnd || _reportedOpenFailure || _disposed) return;
+    final state = _player.state;
+    final duration = state.duration;
+    final remaining = duration - state.position;
+    if (duration <= Duration.zero) {
+      if (!_primaryMediaReady.isCompleted) {
+        _reportPrimaryMediaOpenFailure(
+          _pendingOpenFailureMessage(
+            'MPV primary media ended before it became ready',
+          ),
+        );
+      }
+      return;
+    }
+    _reportedEnd = true;
+    _streamRecovery.cancelWatchdog();
+    if (remaining <= const Duration(seconds: 5)) {
+      widget.onCompleted();
+    } else {
+      widget.onUnexpectedEnd(
+        PlaybackUnexpectedEnd(
+          position: state.position,
+          duration: duration,
+          transportInterrupted: _streamRecovery.shouldRecover(
+            position: state.position,
+            duration: duration,
+            remoteStream: widget.remoteDirect ||
+                const {'http', 'https', 'smb'}.contains(widget.source.url.scheme),
+          ),
+        ),
+      );
     }
   }
 
@@ -419,6 +432,7 @@ class _MpvVideoState extends State<MpvVideo> {
   void dispose() {
     _disposed = true;
     _streamRecovery.dispose();
+    _restoreBudget?.cancel();
     unawaited(_tlsRelay?.dispose());
     unawaited(_disc?.dispose());
     if (!_primaryMediaReady.isCompleted) _primaryMediaReady.complete();

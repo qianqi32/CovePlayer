@@ -124,14 +124,14 @@ extension _MpvOpening on _MpvVideoState {
 
   void _handleMpvLog(PlayerLog log) {
     if (_disposed) return;
-    _streamRecovery.recordLog(log.text);
-    final normalizedLog = log.text.toLowerCase();
-    if (!_primaryMediaReady.isCompleted &&
-        (normalizedLog.contains('http error 503') ||
-            normalizedLog.contains('server returned 503'))) {
+    _streamRecovery.recordLog(log.prefix, log.text);
+    if (!_reportedFirstFrame && !widget.isMusic && !_reportedOpenFailure &&
+        log.prefix.startsWith('ffmpeg') && MpvNetworkPolicy.httpFailureStatus(log.text) == 503) {
       _streamRecovery.start503Watchdog(onTimeout: () {
-        if (_disposed || _primaryMediaReady.isCompleted || _reportedOpenFailure) return;
-        _reportPrimaryMediaOpenFailure('媒体服务器持续返回 503，已停止重连');
+        if (_disposed || _reportedFirstFrame || _reportedOpenFailure || _reportedEnd) return;
+        _reportedOpenFailure = true;
+        unawaited(_player.stop());
+        widget.onError('HTTP error 503：等待首帧超时，请重试');
       });
     }
     final level = log.level.trim().toLowerCase();

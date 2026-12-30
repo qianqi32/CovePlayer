@@ -39,6 +39,7 @@ part 'mpv_video_diagnostics.dart';
 part 'mpv_video_tracks.dart';
 
 class MpvVideoController implements NativeVideoController {
+  ValueChanged<int>? onMemoryPressure;
   Player? _player;
   bool _pausedBeforeOpen = false;
   bool get playWhenOpened => !_pausedBeforeOpen;
@@ -267,6 +268,7 @@ class MpvVideoController implements NativeVideoController {
 
   void _detach(Player player) {
     if (!identical(_player, player)) return;
+    onMemoryPressure = null;
     _attachmentGeneration += 1;
     _pausedBeforeOpen = false;
     _player = null;

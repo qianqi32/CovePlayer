@@ -1566,15 +1566,6 @@ internal class Media3Player : EventChannel.StreamHandler {
 
     @Volatile var mobileLimitBytes = 0
 
-    fun onMemoryPressure(level: Int) {
-        mobileLimitBytes = when {
-            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> 32 * 1024 * 1024
-            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> 64 * 1024 * 1024
-            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> 96 * 1024 * 1024
-            else -> 0
-        }
-    }
-
     private fun loadControlFor(
         context: Context, url: String, offlineOnly: Boolean, profile: String,
         preset: String,

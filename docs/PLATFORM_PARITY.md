@@ -4,6 +4,7 @@
 
 | 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
+| MPV 网络恢复 | 断流重连、首帧前 503 超时、解码队列，Android 低内存通知分级收缩缓存 | 共用 MPV 网络恢复和解码策略，系统内存回调仅 Android 提供 |
 | Android 原生视频输出 | Media3 拖动时启用 scrubbing，首帧后按 Range 读取远程 MKV 字体，退出播放延迟 400ms 恢复刷新率 | Media3 和 Android 窗口显示模式为平台专属，桌面使用 MPV / MDK |
 | 本地与 NAS | 文件夹加入媒体库、分页海报墙、搜索、筛选排序 | 资源库 → Cinema 海报墙，聚合搜索可查媒体库。两端共享分页、季集和版本选择。支持本地、SMB、WebDAV 加库，两端库菜单提供增量扫描、失败重试、同协议 NAS 连接重新关联和匹配管理，详情可播片 |
 | Forward | 组件中心，Android WebView | 资源库 → Forward 组件中心，隐藏 WebView2。两端共享 assets/scripts/forward.js、待安装确认、重试、忽略和详情线路、剧集播放 |

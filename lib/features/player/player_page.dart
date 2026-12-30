@@ -123,6 +123,7 @@ import '../../player/subtitle_layout_policy.dart';
 import '../../player/subtitle_playback_policy.dart';
 import '../../player/subtitle_font_store.dart';
 import '../../player/mpv_network_policy.dart';
+import '../../player/mpv_stream_recovery.dart';
 import '../../player/mpv_online_cache.dart';
 import '../../player/mpv_tls_relay.dart';
 import '../../player/mpv_native_options_result.dart';
@@ -824,8 +825,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Stopwatch? _episodeSwitchTimer;
   Duration _media3StartupDeadline = Duration.zero;
   var _startupTimeoutRetryUsed = false;
-  var _automaticPrematureEndRecoveryAttempts = 0;
-  Duration? _prematureEndRecoveryBaseline;
+  final _recoveryBudget = StreamRecoveryBudget();
   final Set<String> _attemptedMediaSourceIds = {};
   bool _triedAlternateRoute = false;
   bool _episodeSwipe = false;
@@ -1503,6 +1503,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _actions.setMethodCallHandler((call) async {
         if (!mounted || _isLeaving) return;
         switch (call.method) {
+          case 'memoryPressure':
+            if (_usesMpv) _mpvController.onMemoryPressure?.call(call.arguments as int);
           case 'toggle':
             _togglePlayback();
           case 'forward':

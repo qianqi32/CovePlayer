@@ -33,8 +33,9 @@ extension _MpvDiagnostics on _MpvVideoState {
       if (!_reportedFirstFrame) {
         _reportedFirstFrame = true;
         _streamRecovery.cancelWatchdog();
-        _streamRecovery.markStablePlayback();
         widget.onFirstFrame();
+        final native = _player.platform;
+        if (!_readingDecodeStats && native is NativePlayer) unawaited(_sampleDecodeStats(native));
       }
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_rendered',
@@ -80,8 +81,13 @@ extension _MpvDiagnostics on _MpvVideoState {
         read('current-vo'),
         read('video-frame-info/interlaced'),
         read('cache-speed'),
+        if (_streamRecovery.fileSize == null) read('file-size'),
+        if (_streamRecovery.format == null) read('file-format'),
       ]);
       if (_disposed || _reportedOpenFailure) return;
+      var index = 8;
+      _streamRecovery.fileSize ??= int.tryParse(values[index++] ?? '');
+      _streamRecovery.format ??= values[index];
       _hardware = switch (values[0]) {
         null => null,
         'no' => false,
@@ -106,7 +112,6 @@ extension _MpvDiagnostics on _MpvVideoState {
           (values[6] == 'yes' || values[6] == 'no')) {
         _reportedFirstFrame = true;
         _streamRecovery.cancelWatchdog();
-        _streamRecovery.markStablePlayback();
         widget.onFirstFrame();
       }
       _emitSnapshot();

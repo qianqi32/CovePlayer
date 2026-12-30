@@ -92,7 +92,9 @@ class PlaybackVideoSnapshot {
 
 /// 保留结束位置，供播放会话区分正常完成和媒体流提前结束。
 class PlaybackUnexpectedEnd {
-  const PlaybackUnexpectedEnd({required this.position, required this.duration});
+  const PlaybackUnexpectedEnd({required this.position, required this.duration, this.transportInterrupted = false});
+
+  final bool transportInterrupted;
 
   final Duration position;
   final Duration duration;

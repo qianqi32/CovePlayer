@@ -2013,7 +2013,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (::media3Player.isInitialized) media3Player.onMemoryPressure(level)
+        // UI_HIDDEN 仅表示切到后台，不能视作内存告急。
+        if (::playbackActions.isInitialized && (level in 10..15 || level >= 40)) {
+            playbackActions.invokeMethod("memoryPressure", level)
+        }
     }
 
     override fun onDestroy() {

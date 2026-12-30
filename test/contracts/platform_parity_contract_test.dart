@@ -19,6 +19,13 @@ void main() {
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
+  test('MPV 主流中断走双端恢复，Android 内存事件转发至 MPV', () {
+    requires('$android/MainActivity.kt', ['invokeMethod("memoryPressure", level)']);
+    requires('$player/player_page.dart', ['_mpvController.onMemoryPressure']);
+    requires('$player/player_page_completion_recovery.dart', ['end.transportInterrupted', '_recoveryBudget.available']);
+    requires('lib/player/mpv_video_opening.dart', ['start503Watchdog', '_player.stop()']);
+  });
+
   test('Media3 手势结束、滑块结束、取消和销毁都复位拖拽模式', () {
     final gestures = source('$player/player_page_interactions.dart');
     for (final name in ['_onGestureSeekEnd', '_onSliderSeekEnd', '_cancelTransientPlayerInteractions']) {

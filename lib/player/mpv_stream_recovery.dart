@@ -1,33 +1,59 @@
 import 'dart:async';
 
-class MpvStreamRecovery {
-  MpvStreamRecovery({this.maxAttempts = 2});
-  final int maxAttempts;
-  var _attempts = 0;
-  var _transportError = false;
-  Timer? _watchdog;
+class StreamRecoveryBudget {
+  int _attempts = 0;
+  Duration? _baseline;
 
-  void recordLog(String message) {
-    final lower = message.toLowerCase();
-    if (lower.contains('ffmpeg') || lower.contains('connection reset') ||
-        lower.contains('broken pipe') || lower.contains('read error') ||
-        lower.contains('http error 503') || lower.contains('server returned 503')) {
+  bool get available => _attempts < 2;
+
+  void record(Duration position) {
+    _attempts++;
+    _baseline = position;
+  }
+
+  bool progress(Duration position) {
+    final baseline = _baseline;
+    if (baseline == null || position - baseline < const Duration(seconds: 30)) return false;
+    reset();
+    return true;
+  }
+
+  void reset() {
+    _attempts = 0;
+    _baseline = null;
+  }
+}
+
+class MpvStreamRecovery {
+  Timer? _watchdog;
+  bool _transportError = false;
+  int? fileSize;
+  String? format;
+
+  void recordLog(String prefix, String message) {
+    if (!prefix.startsWith('ffmpeg')) return;
+    if (RegExp('connection reset|broken pipe|read error|read interrupted|input/output error|stream ends prematurely|connection timed out|error in the pull function', caseSensitive: false).hasMatch(message)) {
       _transportError = true;
     }
   }
 
   bool shouldRecover({required Duration position, required Duration duration, required bool remoteStream}) {
-    if (!remoteStream || !_transportError || duration <= Duration.zero) return false;
-    final progress = position.inMilliseconds / duration.inMilliseconds;
-    return duration - position > const Duration(seconds: 5) && progress < .97 && _attempts < maxAttempts;
+    final container = format?.toLowerCase();
+    return remoteStream && _transportError && (fileSize ?? 0) > 0 &&
+        container != null && container.isNotEmpty &&
+        !{'null', 'hls', 'dash', 'image2', 'playlist'}.contains(container) &&
+        position > Duration.zero && duration - position > const Duration(seconds: 5) &&
+        position.inMilliseconds < duration.inMilliseconds * .97;
   }
 
-  void markRecoveryAttempt() => _attempts++;
-  void markStablePlayback() { _attempts = 0; _transportError = false; }
-  void start503Watchdog({Duration timeout = const Duration(seconds: 20), required void Function() onTimeout}) {
-    _watchdog?.cancel();
-    _watchdog = Timer(timeout, onTimeout);
+  void start503Watchdog({required void Function() onTimeout}) {
+    _watchdog ??= Timer(const Duration(seconds: 20), onTimeout);
   }
-  void cancelWatchdog() { _watchdog?.cancel(); _watchdog = null; }
+
+  void cancelWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = null;
+  }
+
   void dispose() => cancelWatchdog();
 }
