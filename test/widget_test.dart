@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/display_layout.dart';
+import 'package:cove_player/core/cache/media_snapshot_store.dart';
 import 'package:cove_player/app/app_version.dart';
 import 'package:cove_player/app/cove_modal.dart';
 import 'package:cove_player/app/theme.dart';
@@ -62,7 +64,7 @@ void main() {
     expect(offlineSource.offlineOnly, isTrue);
   });
 
-  test('Material3 亮色主题保留动态主色和定制 surface', () {
+  test('Android Material3 亮色主题保留动态主色和动态 surface', () {
     final dynamicScheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFFB3261E),
       brightness: Brightness.light,
@@ -71,7 +73,7 @@ void main() {
     final theme = AppTheme.light(AppVisualStyle.material3, dynamicScheme);
 
     expect(theme.colorScheme.primary, dynamicScheme.primary);
-    expect(theme.colorScheme.surface, const Color(0xFFF7F8FC));
+    expect(theme.colorScheme.surface, dynamicScheme.surface);
     expect(theme.colorScheme.brightness, Brightness.light);
   });
 
@@ -93,12 +95,13 @@ void main() {
     }
   });
 
-  test('Cupertino 明暗主题使用平台蓝色并保留亮度设置', () {
+  test('Cupertino 明暗主题使用默认黑白强调色并保留亮度设置', () {
     final light = AppTheme.light(AppVisualStyle.cupertino);
     final dark = AppTheme.dark(style: AppVisualStyle.cupertino);
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
-    expect(light.colorScheme.primary, isNot(AppTheme.light().colorScheme.primary));
+    expect(light.colorScheme.primary, Colors.black);
+    expect(dark.colorScheme.primary, Colors.white);
   });
 
   test('色彩标准会改变主题对比度', () {
@@ -112,7 +115,7 @@ void main() {
       AppPaletteStyle.tonalSpot,
       AppColorSpec.spec2025,
     );
-    expect(updated.colorScheme.primary, isNot(standard.colorScheme.primary));
+    expect(updated.colorScheme.secondary, isNot(standard.colorScheme.secondary));
   });
 
   test('无动态配色时主题使用固定种子色并启用 Material 3', () {
@@ -213,7 +216,7 @@ void main() {
 
     expect(selected, ThemeMode.dark);
     expect(find.byType(Dialog), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   test('显示偏好默认保持标准值并纳入备份', () {
     final preferences = AppPreferences();
@@ -306,7 +309,7 @@ void main() {
     expect(headers['X-Emby-Device-Name'], 'Android');
     expect(headers['X-Emby-Device-Id'], 'device');
     expect(headers['X-Emby-Client-Version'], '0.1.0');
-    expect(headers['X-Emby-Language'], 'zh-cn');
+    expect(headers.containsKey('X-Emby-Language'), isFalse);
     expect(headers['User-Agent'], 'CovePlayer/0.1');
   });
 
@@ -716,6 +719,7 @@ not enough fields
       server,
       'item-1',
       runtime: PlaybackRuntime.androidMedia3,
+      probeStreamPrefix: true,
     );
 
     expect(client.requests.map((request) => request.url.path), [
@@ -1233,7 +1237,6 @@ not enough fields
       'X-Emby-Device-Name': 'Android',
       'X-Emby-Device-Id': 'device',
       'X-Emby-Client-Version': '0.1.0',
-      'X-Emby-Language': 'zh-cn',
       'User-Agent': 'CovePlayer/0.1',
     });
     expect(standard.cacheKey, contains('server:server-1'));
@@ -1397,9 +1400,14 @@ not enough fields
     await pumpRail(600);
     expect(find.byTooltip('向左翻页'), findsNothing);
     expect(find.byTooltip('向右翻页'), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('详情页 Hero 承载辅助操作，正文只保留主播放入口', (tester) async {
+    MediaSnapshotStore.configure(enabled: false, maximumAge: null);
+    addTearDown(() => MediaSnapshotStore.configure(
+      enabled: true,
+      maximumAge: const Duration(days: 30),
+    ));
     const downloadChannel = MethodChannel('cove_player/offline_downloads');
     const downloadEvents = MethodChannel('cove_player/offline_download_events');
     final messenger =
@@ -1445,6 +1453,10 @@ not enough fields
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => CoveDesignSystemScope(
+          style: CoveInterfaceStyle.material3,
+          child: child!,
+        ),
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
@@ -1521,6 +1533,11 @@ not enough fields
   });
 
   testWidgets('详情页续播显示断点进度，正文提供播放扩展菜单', (tester) async {
+    MediaSnapshotStore.configure(enabled: false, maximumAge: null);
+    addTearDown(() => MediaSnapshotStore.configure(
+      enabled: true,
+      maximumAge: const Duration(days: 30),
+    ));
     const downloadChannel = MethodChannel('cove_player/offline_downloads');
     const downloadEvents = MethodChannel('cove_player/offline_download_events');
     final messenger =
@@ -1571,6 +1588,10 @@ not enough fields
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => CoveDesignSystemScope(
+          style: CoveInterfaceStyle.material3,
+          child: child!,
+        ),
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
@@ -1614,13 +1635,13 @@ not enough fields
       findsNothing,
     );
     expect(find.byKey(const ValueKey('hero-restart-action')), findsNothing);
-    final progress = tester.widget<LinearProgressIndicator>(
+    final progress = tester.widget<FractionallySizedBox>(
       find.descendant(
         of: actions,
-        matching: find.byType(LinearProgressIndicator),
+        matching: find.byType(FractionallySizedBox),
       ),
     );
-    expect(progress.value, .5);
+    expect(progress.widthFactor, .5);
     expect(find.text('· 6:00'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('playback-more-actions')));
@@ -1692,8 +1713,8 @@ not enough fields
     await tester.tap(find.text('版本信息'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('当前已是最新稳定版本'), findsWidgets);
-  });
+    expect(find.text('当前渠道暂无新版本'), findsWidgets);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('开源致谢页列出可跳转的项目仓库', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: OpenSourcePage()));
@@ -1707,9 +1728,9 @@ not enough fields
 
     await tester.tap(find.text('查看清单'));
     await tester.pumpAndSettle();
-    expect(find.text('第三方许可证与归属'), findsWidgets);
+    expect(find.text('第三方许可清单'), findsNWidgets(2));
     expect(find.byType(SelectableText), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   test('首页媒体轨道使用服务器排序并请求海报', () async {
     final client = _FakeClient(

@@ -1,3 +1,4 @@
+import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/core/storage/session_store.dart';
 import 'package:cove_player/features/home/home_page.dart';
@@ -84,16 +85,24 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: HomePage(sessionController: session, preferences: preferences),
+        home: AppDisplayLayoutScope(
+          media: MediaBrowseLayout.fromPreferences(preferences),
+          imageQuality: preferences.imageQuality,
+          child: HomePage(sessionController: session, preferences: preferences),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('图片与缓存'));
+    await Scrollable.ensureVisible(tester.element(find.text('缓存')), alignment: .4);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('缓存'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('图片缓存上限'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('图片缓存上限'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
@@ -108,5 +117,5 @@ void main() {
 
     expect(preferences.imageCacheLimit, ImageCacheLimit.gb1);
     expect(find.byType(MenuItemButton), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

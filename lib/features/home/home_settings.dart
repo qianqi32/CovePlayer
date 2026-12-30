@@ -109,6 +109,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   Widget _buildOverview(BuildContext context) {
     return Scrollbar(
       child: ListView(
+        primary: true,
         padding: EdgeInsets.only(
           top: CoveDesign.space16,
           bottom:

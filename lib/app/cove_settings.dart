@@ -207,6 +207,7 @@ if(subtitle!=null)...[
         appBar: AppBar(title: Text(title), actions: actions),
         body: Scrollbar(
           child: ListView(
+            primary: true,
             // Rows already own their 16dp inset. Keep the scroll view edge-to-edge
             // so the first setting does not sit 36dp away from the screen edge.
             padding: EdgeInsets.only(

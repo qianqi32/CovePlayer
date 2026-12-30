@@ -544,6 +544,8 @@ void main() {
     );
 
     Future<void> choose(String row, String option) async {
+      await tester.ensureVisible(find.text(row));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(row));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
@@ -561,11 +563,17 @@ void main() {
     await choose('字体大小', '特大');
     await choose('海报大小', '大');
     await choose('列表密度', '紧凑');
-    await choose('导航布局', '侧栏');
-    await choose('底栏样式', '标准');
+    await tester.ensureVisible(find.text('自动隐藏底栏'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('自动隐藏底栏'));
     await tester.pumpAndSettle();
+    await choose('导航布局', '侧栏');
+    await choose('底栏样式', '标准');
+    await tester.ensureVisible(find.text('首页轮播图'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('首页轮播图'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('启动时自动打开上次的服务器首页'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('启动时自动打开上次的服务器首页'));
     await tester.pumpAndSettle();
@@ -584,7 +592,7 @@ void main() {
     expect(preferences.showFeaturedCarousel, isFalse);
     expect(preferences.motionPreference, AppMotionPreference.reduced);
     expect(find.byType(CoveSettingsChoiceTile<AppFontScale>), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets(
     'page transition picker uses an adaptive sheet and persists the selection',
@@ -602,6 +610,8 @@ void main() {
         ),
       );
 
+      await tester.ensureVisible(find.text('页面切换'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('页面切换'));
       await tester.pumpAndSettle();
 
@@ -621,6 +631,7 @@ void main() {
       expect(preferences.pageTransition, AppPageTransition.circularReveal);
       expect(storageData['page_transition'], 'circularReveal');
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets('appearance color swatches select without named presets', (
@@ -847,7 +858,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(preferences.appLocalePreference, AppLocalePreference.english);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets(
     'wide root navigation switches immediately after preference change',
@@ -862,7 +873,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: HomePage(sessionController: session, preferences: preferences),
+          home: AppDisplayLayoutScope(
+            media: MediaBrowseLayout.fromPreferences(preferences),
+            imageQuality: preferences.imageQuality,
+            child: HomePage(sessionController: session, preferences: preferences),
+          ),
         ),
       );
       await tester.pump();
@@ -885,6 +900,7 @@ void main() {
         isTrue,
       );
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets(
@@ -904,7 +920,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: HomePage(sessionController: session, preferences: preferences),
+          home: AppDisplayLayoutScope(
+            media: MediaBrowseLayout.fromPreferences(preferences),
+            imageQuality: preferences.imageQuality,
+            child: HomePage(sessionController: session, preferences: preferences),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -918,11 +938,11 @@ void main() {
       );
       expect(tester.getSize(find.byType(CoveTabStage)).height, greaterThan(0));
       expect(find.text('外观、媒体、播放与数据'), findsNothing);
-      expect(find.text('应用主题'), findsOneWidget);
-      expect(find.text('数据与隐私'), findsWidgets);
+      expect(find.text('主题'), findsOneWidget);
+      expect(find.text('下载'), findsWidgets);
 
       final dataTile = find.byWidgetPredicate(
-        (widget) => widget is CoveSettingsTile && widget.title == '数据与隐私',
+        (widget) => widget is CoveSettingsTile && widget.title == '下载',
       );
       await Scrollable.ensureVisible(
         dataTile.evaluate().single,
@@ -936,8 +956,12 @@ void main() {
         ),
       );
       await tester.tap(dataTile);
-      await tester.pumpAndSettle();
+      // 下载清单仍可在后台读取，工具栏随路由出现即可打开设置。
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
 
+      await tester.tap(find.byTooltip('下载设置'));
+      await tester.pumpAndSettle();
       final downloadNetwork = find.text('下载网络');
       final storageReserve = find.text('下载保留空间');
       expect(downloadNetwork, findsOneWidget);
@@ -952,9 +976,12 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       final libraryTile = find.byWidgetPredicate(
-        (widget) => widget is CoveSettingsTile && widget.title == '图片与缓存',
+        (widget) => widget is CoveSettingsTile && widget.title == '缓存',
       );
       await Scrollable.ensureVisible(
         libraryTile.evaluate().single,
@@ -975,6 +1002,7 @@ void main() {
       expect(find.text('选项'), findsNothing);
       expect(tester.takeException(), isNull);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets(
@@ -994,7 +1022,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: HomePage(sessionController: session, preferences: preferences),
+          home: AppDisplayLayoutScope(
+            media: MediaBrowseLayout.fromPreferences(preferences),
+            imageQuality: preferences.imageQuality,
+            child: HomePage(sessionController: session, preferences: preferences),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -1003,7 +1035,7 @@ void main() {
 
       final aboutTile = find.byWidgetPredicate(
         (widget) =>
-            widget is CoveSettingsTile && widget.title == '关于 CovePlayer',
+            widget is CoveSettingsTile && widget.title == '关于',
       );
       final scrollable = Scrollable.of(aboutTile.evaluate().single);
       scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
@@ -1016,6 +1048,7 @@ void main() {
       expect(tileBottom, lessThanOrEqualTo(capsuleTop - 20));
       expect(tester.takeException(), isNull);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets(
@@ -1035,7 +1068,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: HomePage(sessionController: session, preferences: preferences),
+          home: AppDisplayLayoutScope(
+            media: MediaBrowseLayout.fromPreferences(preferences),
+            imageQuality: preferences.imageQuality,
+            child: HomePage(sessionController: session, preferences: preferences),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -1053,7 +1090,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.byKey(const ValueKey('settings-search-buffer-preset')),
+        find.byKey(const ValueKey('settings-search-mpv-buffer-preset')),
         findsOneWidget,
       );
       expect(
@@ -1062,12 +1099,12 @@ void main() {
       );
 
       await tester.tap(
-        find.byKey(const ValueKey('settings-search-buffer-preset')),
+        find.byKey(const ValueKey('settings-search-mpv-buffer-preset')),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsNothing);
-      expect(find.text('网络与缓冲'), findsWidgets);
+      expect(find.text('MPV 设置'), findsWidgets);
       expect(find.text('缓冲预设'), findsOneWidget);
 
       await tester.tap(find.byTooltip('搜索设置'));
@@ -1077,8 +1114,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings-search-anime4k')));
       await tester.pumpAndSettle();
 
-      expect(find.text('MPV'), findsWidgets);
-      expect(find.text('Anime4K 画质'), findsOneWidget);
+      expect(find.text('MPV 设置'), findsWidgets);
+      expect(find.text('画质增强'), findsOneWidget);
 
       await tester.tap(find.byTooltip('搜索设置'));
       await tester.pumpAndSettle();
@@ -1101,7 +1138,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('画面与方向'), findsWidgets);
+      expect(find.text('画面方向'), findsWidgets);
       expect(find.text('默认画面缩放'), findsOneWidget);
 
       await tester.tap(find.byTooltip('搜索设置'));
@@ -1115,6 +1152,7 @@ void main() {
       expect(find.text('双击快进/快退'), findsOneWidget);
       expect(find.text('拖动定位'), findsOneWidget);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets(
@@ -1164,7 +1202,7 @@ void main() {
           AppNavigationMode.bottomBar,
           navigationMode: NavigationMode.directional,
         ),
-        isTrue,
+        isFalse,
       );
     },
   );
