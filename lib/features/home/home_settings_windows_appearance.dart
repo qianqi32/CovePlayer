@@ -2,78 +2,76 @@ part of 'home_page.dart';
 
 extension _DesktopAppearance on _SettingsTabState {
   Widget _desktopAppearance(BuildContext context, {bool compact = false}) =>
-      CoveDesktopSurface(
-        radius: 20,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            _desktopChoice(
-              '主题模式',
-              {
-                ThemeMode.light: '浅色',
-                ThemeMode.dark: '深色',
-                ThemeMode.system: '跟随系统',
-              },
-              preferences.themeMode,
-              preferences.setThemeMode,
-            ),
-            _desktopChoice(
-              '三态导航',
-              {
-                DesktopNavigation.islands: '浮岛',
-                DesktopNavigation.frameless: '无框',
-                DesktopNavigation.sidebar: '侧栏',
-              },
-              preferences.desktopNavigation,
-              preferences.setDesktopNavigation,
-            ),
-            if (!compact) ...[
-              _desktopChoice(
-                '界面字号',
-                {
-                  AppFontScale.small: '小',
-                  AppFontScale.standard: '标准',
-                  AppFontScale.large: '大',
-                  AppFontScale.extraLarge: '特大',
-                },
-                preferences.fontScale,
-                preferences.setFontScale,
-              ),
-              _scaleTile(),
-              CoveSettingsTile(
-                icon: Icons.view_agenda_outlined,
-                title: '空栏目自动折叠',
-                trailing: CoveDesktopSwitch(
-                  checked: preferences.collapseEmptyRows,
-                  onChanged: preferences.setCollapseEmptyRows,
-                ),
-              ),
-              const Text('媒体规格徽章预览'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final spec in [
-                    '4K',
-                    'Dolby Vision',
-                    'HDR10',
-                    'HEVC',
-                    'MKV',
-                  ])
-                    CoveDesktopGlassPill(
-                      radius: 8,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      child: Text(spec),
-                    ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (!compact) ThemeCustomization(preferences, desktop: true),
+          CoveDesktopSurface(
+            radius: 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                if (compact) ...[
+                  _desktopChoice(
+                    '主题模式',
+                    {
+                      ThemeMode.light: '浅色',
+                      ThemeMode.dark: '深色',
+                      ThemeMode.system: '跟随系统',
+                    },
+                    preferences.themeMode,
+                    preferences.setThemeMode,
+                  ),
+                  _desktopChoice(
+                    '三态导航',
+                    {
+                      DesktopNavigation.islands: '浮岛',
+                      DesktopNavigation.frameless: '无框',
+                      DesktopNavigation.sidebar: '侧栏',
+                    },
+                    preferences.desktopNavigation,
+                    preferences.setDesktopNavigation,
+                  ),
                 ],
-              ),
-            ],
-          ],
-        ),
+                if (!compact) ...[
+                  _scaleTile(),
+                  CoveSettingsTile(
+                    icon: Icons.view_agenda_outlined,
+                    title: '空栏目自动折叠',
+                    trailing: CoveDesktopSwitch(
+                      checked: preferences.collapseEmptyRows,
+                      onChanged: preferences.setCollapseEmptyRows,
+                    ),
+                  ),
+                  const Text('媒体规格徽章预览'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final spec in [
+                        '4K',
+                        'Dolby Vision',
+                        'HDR10',
+                        'HEVC',
+                        'MKV',
+                      ])
+                        CoveDesktopGlassPill(
+                          radius: 8,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          child: Text(spec),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       );
   Widget _desktopChoice<T extends Object>(
     String title,

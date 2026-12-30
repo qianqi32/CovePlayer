@@ -55,10 +55,69 @@ class AppleNavigationDock extends StatelessWidget {
     );
   }
 
+  Widget _fixedBar(BuildContext context, ColorScheme scheme) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 190),
+        offset: hidden ? const Offset(0, 1) : Offset.zero,
+        child: Material(
+          color: scheme.surface,
+          elevation: 4,
+          child: SafeArea(
+            top: false,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                if (collapsed)
+                  IconButton(
+                    tooltip: context.l10n.text('展开导航'),
+                    onPressed: onExpand,
+                    icon: _icon(index, scheme.primary, 24),
+                  )
+                else
+                  for (var i = 0; i < _destinationCount; i++)
+                    Expanded(
+                      child: Semantics(
+                        selected: index == i,
+                        child: IconButton(
+                          tooltip:
+                              destinations?[i].label ??
+                              context.l10n.text(_destinations[i]),
+                          onPressed: () => onChanged(i),
+                          icon: _icon(
+                            i,
+                            index == i
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                            24,
+                          ),
+                        ),
+                      ),
+                    ),
+                IconButton(
+                  tooltip: context.l10n.text('搜索媒体'),
+                  onPressed: onSearch,
+                  icon: CoveDockIcon.search(color: scheme.onSurface),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
     final scheme = Theme.of(context).colorScheme;
+    if (CoveCupertinoGeneralScope.maybeOf(context)?.bottomNavigationStyle ==
+        AppBottomNavigationStyle.standard) {
+      return _fixedBar(context, scheme);
+    }
     final glass =
         CoveCupertinoGeneralScope.maybeOf(context)?.cupertinoGlassStyle !=
         CupertinoGlassStyle.none;
@@ -100,18 +159,19 @@ class AppleNavigationDock extends StatelessWidget {
     final reducedMotion = !CoveMotion.spatial(context);
     final liquid = prism.LiquidGlassScope.of(context);
     final inherited = prism.ColorScheme.of(context);
-    final colors = (inherited.brightness == brightness
-            ? inherited
-            : prism.ColorScheme.fromSeed(
-                seedColor: selectedInk,
-                brightness: brightness,
-              ))
-        .copyWith(
-          brightness: brightness,
-          onSurfaceVariant: idle,
-          primary: selectedInk,
-          onPrimary: accent.onPrimary,
-        );
+    final colors =
+        (inherited.brightness == brightness
+                ? inherited
+                : prism.ColorScheme.fromSeed(
+                    seedColor: selectedInk,
+                    brightness: brightness,
+                  ))
+            .copyWith(
+              brightness: brightness,
+              onSurfaceVariant: idle,
+              primary: selectedInk,
+              onPrimary: accent.onPrimary,
+            );
     Widget panel(String role, Widget child) {
       if (liquid) {
         return prism.ElasticPress(
