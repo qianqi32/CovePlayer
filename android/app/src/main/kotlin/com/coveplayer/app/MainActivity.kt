@@ -867,6 +867,27 @@ class MainActivity : FlutterFragmentActivity() {
                     "audio/eac3", "audio/eac3-joc" -> audio += "eac3"
                 }
             }
+        if (runCatching { androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable() }.getOrDefault(false)) {
+            val ffmpegAudio = listOf(
+                "audio/mp4a-latm" to "aac",
+                "audio/mpeg" to "mp3",
+                "audio/opus" to "opus",
+                "audio/flac" to "flac",
+                "audio/vorbis" to "vorbis",
+                "audio/ac3" to "ac3",
+                "audio/eac3" to "eac3",
+                "audio/eac3-joc" to "eac3",
+                "audio/vnd.dts" to "dts",
+                "audio/vnd.dts.hd" to "dts",
+                "audio/true-hd" to "truehd",
+                "audio/alac" to "alac",
+            )
+            for ((mime, codec) in ffmpegAudio) {
+                if (runCatching { androidx.media3.decoder.ffmpeg.FfmpegLibrary.supportsFormat(mime) }.getOrDefault(false)) {
+                    audio += codec
+                }
+            }
+        }
         val profiles = buildList {
             if (DoviBridge.canPlayDolbyVisionP5()) add("dv5")
             if (DoviBridge.displaySupportsDolbyVision(this@MainActivity)) {

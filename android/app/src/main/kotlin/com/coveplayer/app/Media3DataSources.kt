@@ -2,6 +2,7 @@ package com.coveplayer.app
 
 import android.net.Uri
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -193,13 +194,64 @@ internal class PrimaryMediaHeadersDataSourceFactory(
             .setAllowCrossProtocolRedirects(true)
     }
 
+    private val redirectCache = SessionRedirectCache(primaryUrl)
+
     override fun createDataSource(): DataSource =
         PrimaryMediaHeadersDataSource(
             delegate = httpFactory.createDataSource(),
             primaryUrl = primaryUrl,
             headers = headers,
+            redirectCache = redirectCache,
             onPrimaryResponse = onPrimaryResponse,
         )
+}
+
+private class SessionRedirectCache(private val primaryUrl: String) {
+    @Volatile
+    private var entry: Pair<Uri, Long>? = null
+
+    fun get(): Uri? {
+        val current = entry ?: return null
+        if (SystemClock.elapsedRealtime() >= current.second) {
+            entry = null
+            return null
+        }
+        return current.first
+    }
+
+    fun record(finalUri: Uri, responseHeaders: Map<String, List<String>>) {
+        val scheme = finalUri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return
+        if (!finalUri.userInfo.isNullOrEmpty() || finalUri.toString() == primaryUrl) return
+        val cacheControl = responseHeaders.entries
+            .firstOrNull { it.key.equals("Cache-Control", true) }
+            ?.value?.joinToString(",")?.lowercase().orEmpty()
+        val maxAgeSeconds = Regex("""(?:^|,)\s*max-age\s*=\s*"?(\d+)""")
+            .find(cacheControl)?.groupValues?.getOrNull(1)?.toLongOrNull()
+        val ttlMs = if (maxAgeSeconds != null) {
+            (maxAgeSeconds - 15L).coerceIn(15L, 90L) * 1000L
+        } else {
+            90_000L
+        }
+        entry = finalUri to (SystemClock.elapsedRealtime() + ttlMs)
+    }
+
+    fun invalidate(uri: Uri) {
+        val current = entry
+        if (current?.first == uri) {
+            entry = null
+        }
+    }
+}
+
+private fun isSameOrigin(first: Uri, second: Uri): Boolean {
+    val firstScheme = first.scheme?.lowercase() ?: return false
+    val secondScheme = second.scheme?.lowercase() ?: return false
+    val firstPort = if (first.port != -1) first.port else if (firstScheme == "https") 443 else 80
+    val secondPort = if (second.port != -1) second.port else if (secondScheme == "https") 443 else 80
+    return firstScheme == secondScheme &&
+        first.host.equals(second.host, ignoreCase = true) &&
+        firstPort == secondPort
 }
 
 internal object CoveMediaHttp2 {
@@ -233,53 +285,70 @@ private class PrimaryMediaHeadersDataSource(
     private val delegate: DataSource,
     private val primaryUrl: String,
     private val headers: Map<String, String>,
+    private val redirectCache: SessionRedirectCache,
     private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)?,
 ) : DataSource {
     override fun addTransferListener(transferListener: TransferListener) {
         delegate.addTransferListener(transferListener)
     }
 
+    private fun applyHeaders(http: HttpDataSource?, attachSessionHeaders: Boolean) {
+        http?.clearAllRequestProperties()
+        if (http == null) return
+        if (attachSessionHeaders) {
+            headers.forEach { (name, value) -> http.setRequestProperty(name, value) }
+        }
+        http.setRequestProperty("User-Agent", CoveNetworkPolicy.USER_AGENT)
+        // Media3 relies on byte ranges for seeking. A compressed response
+        // can make the server's byte offsets meaningless and leave the
+        // player advancing without producing a decodable video frame.
+        http.setRequestProperty("Accept-Encoding", "identity")
+    }
+
     override fun open(dataSpec: DataSpec): Long {
         val http = delegate as? HttpDataSource
-        http?.clearAllRequestProperties()
         val isPrimary = dataSpec.uri.toString() == primaryUrl
+        val cachedRedirect = if (isPrimary && http != null) redirectCache.get() else null
         Log.i(
             TAG,
             "open uri=${diagnosticUri(dataSpec.uri)} position=${dataSpec.position} length=${dataSpec.length} " +
-                "primary=$isPrimary headers=${if (isPrimary) headers.keys.joinToString(",") else "none"}",
+                "primary=$isPrimary cachedRedirect=${cachedRedirect != null} " +
+                "headers=${if (isPrimary) headers.keys.joinToString(",") else "none"}",
         )
-        if (http != null && isPrimary) {
-            headers.forEach { (name, value) -> http.setRequestProperty(name, value) }
-            http.setRequestProperty("User-Agent", CoveNetworkPolicy.USER_AGENT)
-            // Media3 relies on byte ranges for seeking. A compressed response
-            // can make the server's byte offsets meaningless and leave the
-            // player advancing without producing a decodable video frame.
-            http.setRequestProperty("Accept-Encoding", "identity")
+        if (isPrimary && cachedRedirect != null) {
+            val sameOrigin = isSameOrigin(dataSpec.uri, cachedRedirect)
+            applyHeaders(http, attachSessionHeaders = sameOrigin)
+            val redirectSpec = dataSpec.buildUpon().setUri(cachedRedirect).build()
+            try {
+                val length = delegate.open(redirectSpec)
+                emitPrimaryResponse(dataSpec, http, length, usedCachedRedirect = true)
+                return length
+            } catch (error: Throwable) {
+                Log.w(TAG, "cached_redirect_failed errorType=${error::class.java.name}")
+                redirectCache.invalidate(cachedRedirect)
+                runCatching { delegate.close() }
+            }
+        }
+        if (isPrimary) {
+            applyHeaders(http, attachSessionHeaders = true)
+        } else {
+            http?.clearAllRequestProperties()
         }
         return try {
             val length = delegate.open(dataSpec)
-            if (isPrimary && http != null && onPrimaryResponse != null) {
+            if (isPrimary && http != null) {
                 val finalUri = http.uri
-                val contentType = http.responseHeaders.entries
-                    .firstOrNull { it.key.equals("Content-Type", true) }
-                    ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase()
-                onPrimaryResponse(
-                    mapOf(
-                        "type" to "primaryHttpResponse",
-                        "responseCode" to http.responseCode,
-                        "contentType" to contentType?.takeIf { it.matches(MIME_TYPE) },
-                        "initialScheme" to dataSpec.uri.scheme,
-                        "finalScheme" to finalUri?.scheme,
-                        "urlChanged" to finalUri?.let { it != dataSpec.uri },
-                        "rangeRequested" to (dataSpec.position > 0 || dataSpec.length >= 0),
-                    ),
+                if (finalUri != null && finalUri != dataSpec.uri) {
+                    redirectCache.record(finalUri, http.responseHeaders)
+                }
+                emitPrimaryResponse(dataSpec, http, length, usedCachedRedirect = false)
+            } else {
+                Log.i(
+                    TAG,
+                    "response uri=${diagnosticUri(delegate.uri)} length=$length " +
+                        "headers=${diagnosticResponseHeaders(delegate.responseHeaders)}",
                 )
             }
-            Log.i(
-                TAG,
-                "response uri=${diagnosticUri(delegate.uri)} length=$length " +
-                    "headers=${diagnosticResponseHeaders(delegate.responseHeaders)}",
-            )
             length
         } catch (error: Throwable) {
             Log.e(
@@ -290,6 +359,37 @@ private class PrimaryMediaHeadersDataSource(
             )
             throw error
         }
+    }
+
+    private fun emitPrimaryResponse(
+        dataSpec: DataSpec,
+        http: HttpDataSource?,
+        length: Long,
+        usedCachedRedirect: Boolean,
+    ) {
+        val initialUri = dataSpec.uri
+        if (http != null && onPrimaryResponse != null) {
+            val finalUri = http.uri
+            val contentType = http.responseHeaders.entries
+                .firstOrNull { it.key.equals("Content-Type", true) }
+                ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase()
+            onPrimaryResponse(
+                mapOf(
+                    "type" to "primaryHttpResponse",
+                    "responseCode" to http.responseCode,
+                    "contentType" to contentType?.takeIf { it.matches(MIME_TYPE) },
+                    "initialScheme" to initialUri.scheme,
+                    "finalScheme" to finalUri?.scheme,
+                    "urlChanged" to (usedCachedRedirect || finalUri?.let { it != initialUri } == true),
+                    "rangeRequested" to (dataSpec.position > 0 || dataSpec.length >= 0),
+                ),
+            )
+        }
+        Log.i(
+            TAG,
+            "response uri=${diagnosticUri(delegate.uri)} length=$length cachedRedirect=$usedCachedRedirect " +
+                "headers=${diagnosticResponseHeaders(delegate.responseHeaders)}",
+        )
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =

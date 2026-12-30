@@ -621,7 +621,7 @@ Future<void> _applySubtitlePositionAndScale(
     'sub-pos',
     primaryPos.toStringAsFixed(1),
   ]);
-  if (!probed ||
+  if (probed &&
       coreCapabilities.supports(MpvCoreCapability.secondarySubtitleScale)) {
     await _applyOptionalCommand(nativePlayer, [
       'set',
@@ -705,11 +705,6 @@ Future<void> _applySubtitlePresentation(
     'set',
     'sub-ass-force-margins',
     'no',
-  ]);
-  await _applyOptionalCommand(nativePlayer, const [
-    'set',
-    'sub-ass-vsfilter-aspect-compat',
-    'yes',
   ]);
   await _applyOptionalCommand(nativePlayer, [
     'set',
