@@ -228,7 +228,7 @@ void main() {
 
   test('episode playback uses its own completed download cache key', () {
     final playback = File(
-      'lib/features/library/media_detail_playback_actions.dart',
+      'lib/features/library/media_detail_negotiation.dart',
     ).readAsStringSync();
     final detailPage = File('lib/features/library/media_detail_page.dart')
         .readAsStringSync();

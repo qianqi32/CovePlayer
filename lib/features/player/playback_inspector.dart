@@ -57,6 +57,7 @@ class PlaybackInspectorSnapshot {
     this.preloadReason,
     this.preloadBytes,
     this.preloadNegotiationMs,
+    this.startupMetrics = const {},
     this.switchFirstFrameMs,
     this.preloadTakeover,
     this.preloadRangeReused = false,
@@ -125,6 +126,7 @@ class PlaybackInspectorSnapshot {
   final String? preloadReason;
   final int? preloadBytes;
   final int? preloadNegotiationMs;
+  final Map<String, Object> startupMetrics;
   final int? switchFirstFrameMs;
   final String? preloadTakeover;
   final bool preloadRangeReused;
@@ -201,6 +203,7 @@ class PlaybackInspectorSnapshot {
     String? preloadReason,
     int? preloadBytes,
     int? preloadNegotiationMs,
+    Map<String, Object>? startupMetrics,
     int? switchFirstFrameMs,
     String? preloadTakeover,
     bool resetPreloadTiming = false,
@@ -258,6 +261,7 @@ class PlaybackInspectorSnapshot {
     preloadNegotiationMs: resetPreloadTiming
         ? null
         : preloadNegotiationMs ?? this.preloadNegotiationMs,
+    startupMetrics: startupMetrics ?? this.startupMetrics,
     switchFirstFrameMs: switchFirstFrameMs ?? this.switchFirstFrameMs,
     preloadTakeover: preloadTakeover ?? this.preloadTakeover,
     preloadRangeReused: preloadRangeReused ?? this.preloadRangeReused,
@@ -598,6 +602,7 @@ class PlaybackSupportBundle {
     'Next preload bytes: ${snapshot.preloadBytes ?? unavailable}',
     'Media source takeover: ${_safeTechnicalValue(snapshot.preloadTakeover)}',
     'Next preload negotiation (ms): ${snapshot.preloadNegotiationMs ?? unavailable}',
+    for (final metric in snapshot.startupMetrics.entries) '${metric.key}: ${metric.value}',
     'Episode switch to first frame (ms): ${snapshot.switchFirstFrameMs ?? unavailable}',
     'Current playback read cached data within the preloaded range: ${snapshot.preloadRangeReused ? 'observed' : unavailable}',
     'Network status: $unavailable',

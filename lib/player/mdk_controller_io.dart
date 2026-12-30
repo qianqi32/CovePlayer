@@ -232,8 +232,7 @@ class _MdkController extends MdkVideoController {
       final path = url.path.toLowerCase();
       final segmented = path.endsWith('.m3u8') || path.endsWith('.mpd');
       if (remote && !segmented) {
-        // STRM 重定向地址可能只允许一次读取，每次定位从服务器重新协商 Range。
-        final local = _relay = MpvTlsRelay(url, requestHeaders);
+        final local = _relay = MpvTlsRelay(url, requestHeaders, startup: source.startup);
         try {
           uri = await local.open();
           player.setProperty('avio.seekable', '1');
@@ -254,6 +253,7 @@ class _MdkController extends MdkVideoController {
       }
       if (!_owns(player, generation)) return;
       player.setProperty('avio.headers', _relay == null ? '$headers\r\n' : 'Accept-Encoding: identity\r\n');
+      source.startup?.opening();
       player.media = uri.toString();
       final preparation = Platform.isWindows
           ? player.prepare(

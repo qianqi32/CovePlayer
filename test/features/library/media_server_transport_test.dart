@@ -34,7 +34,7 @@ void main() {
 
   test('detail playback only falls back from marked transport failures', () {
     final detailPage = File(
-      'lib/features/library/media_detail_playback_actions.dart',
+      'lib/features/library/media_detail_negotiation.dart',
     ).readAsStringSync();
 
     expect(

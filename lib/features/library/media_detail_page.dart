@@ -108,6 +108,7 @@ part 'media_detail_hero.dart';
 part 'media_detail_other_sources.dart';
 part 'media_detail_data_actions.dart';
 part 'media_detail_playback_actions.dart';
+part 'media_detail_negotiation.dart';
 part 'media_detail_cast_actions.dart';
 part 'media_detail_media_actions.dart';
 

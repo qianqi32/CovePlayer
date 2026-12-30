@@ -126,6 +126,7 @@ extension _MpvOptions on _MpvVideoState {
       final anime4kPlan = await _queueNativeOptions(
         () => applyMpvNativeOptions(
           _player,
+          deferPresentation: (apply) => _presentation = apply,
           anime4kMode: widget.anime4kMode,
           customConfiguration: widget.customConfiguration,
           gpuNextEnabled: widget.gpuNextEnabled,
@@ -165,8 +166,10 @@ extension _MpvOptions on _MpvVideoState {
       if (!_disposed &&
           mounted &&
           optionsGeneration == _nativeOptionsGeneration) {
-        widget.controller.recordAnime4kPlan(anime4kPlan.anime4kPlan);
-        widget.onAnime4kPlan(anime4kPlan.anime4kPlan);
+        if (_presentation == null) {
+          widget.controller.recordAnime4kPlan(anime4kPlan.anime4kPlan);
+          widget.onAnime4kPlan(anime4kPlan.anime4kPlan);
+        }
         if (anime4kPlan.hasRejectedConfiguration) {
           _recordRejectedMpvConfiguration(
             anime4kPlan.rejectedConfigurationLines.length,

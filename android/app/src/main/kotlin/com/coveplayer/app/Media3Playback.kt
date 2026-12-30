@@ -1332,6 +1332,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             "reason" to takeover,
         ))
         player.setMediaSource(initialSource)
+        emit(player, session, mapOf("type" to "engineOpening"))
         player.prepare()
         Log.i(TAG, "prepare_called session=${session.id}")
         if (startPositionMs > 0) player.seekTo(startPositionMs)

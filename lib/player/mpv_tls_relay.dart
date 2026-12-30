@@ -4,10 +4,12 @@ import '../core/network/cove_http_client.dart';
 import '../core/network/webdav_range_proxy.dart';
 import 'mpv_network_policy.dart';
 import 'mpv_online_cache.dart';
+import 'playback_startup.dart';
 
 /// MPV 的 TLS 握手被对端拒绝时，用应用的 HTTPS 客户端读取同一媒体。
 class MpvTlsRelay {
-  MpvTlsRelay(this._source, this._headers, {this.cache});
+  MpvTlsRelay(this._source, this._headers, {this.cache, this.startup});
+  final PlaybackStartup? startup;
 
   final MpvOnlineCache? cache;
   bool _caching = false;
@@ -79,6 +81,7 @@ class MpvTlsRelay {
       final response = await _client
           .send(request)
           .timeout(MpvNetworkPolicy.initialReadTimeout);
+      startup?.response();
       final contentRange = response.headers['content-range'] ?? '';
       final size = int.tryParse(contentRange.split('/').last);
       // 只有已确认长度的完整读取才能直接使用 200，避免拖动后读到文件开头。

@@ -530,6 +530,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         switchingServer || nextQueue[index].id != _currentItem?.id
         ? (Stopwatch()..start())
         : null;
+    final startup = PlaybackStartup(switchTimer);
     _stopAiTranslation();
     final switchingToNext =
         !switchingServer &&
@@ -702,7 +703,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       }
       int? bitrateOverrideMbps = _sessionMaxStreamingBitrateMbps;
       Future<PlaybackTarget> resolveSwitchTarget(int? maxBitrateMbps) =>
-          _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
+          startup.negotiate(() => _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
             return _repository.playbackTarget(
               targetServer,
               item.id,
@@ -717,7 +718,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                   ? null
                   : savedSelection.source,
             );
-          });
+          }));
       late PlaybackTarget target;
       try {
         target = await resolveSwitchTarget(bitrateOverrideMbps);
@@ -878,6 +879,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _previousPlaybackSource = previousSource;
         _clearNonMpvSecondarySubtitle();
         _source = PlayerSource(
+          startup: startup,
           url: target.source,
           title: item.title,
           subtitle: nextQueue.length < 2

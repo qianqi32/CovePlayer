@@ -124,6 +124,7 @@ extension _PlayerPageEvents on _PlayerPageState {
               preloadReason: _inspectorSnapshot.preloadReason,
               preloadBytes: _inspectorSnapshot.preloadBytes,
               preloadNegotiationMs: _inspectorSnapshot.preloadNegotiationMs,
+              startupMetrics: _inspectorSnapshot.startupMetrics,
               switchFirstFrameMs: _inspectorSnapshot.switchFirstFrameMs,
               preloadTakeover: _inspectorSnapshot.preloadTakeover,
               preloadRangeReused: _inspectorSnapshot.preloadRangeReused,
@@ -267,7 +268,10 @@ extension _PlayerPageEvents on _PlayerPageState {
             }
           }
         }
+      case 'engineOpening':
+        _source.startup?.opening();
       case 'primaryHttpResponse':
+        _source.startup?.response();
         RuntimeDiagnosticLog.instance.record(
           level: event['contentType'] == 'text/html'
               ? RuntimeDiagnosticLevel.warning

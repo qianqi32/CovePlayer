@@ -33,6 +33,7 @@ void main() {
     _projectFile('lib/features/library/media_detail_page.dart'),
     _projectFile('lib/features/library/media_detail_cast_actions.dart'),
     _projectFile('lib/features/library/media_detail_playback_actions.dart'),
+    _projectFile('lib/features/library/media_detail_negotiation.dart'),
   ].join('\n');
   final castOptions = _projectFile(
     'android/app/src/main/kotlin/com/coveplayer/app/CoveCastOptionsProvider.kt',

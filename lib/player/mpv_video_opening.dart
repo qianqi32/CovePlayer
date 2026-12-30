@@ -40,23 +40,21 @@ extension _MpvOpening on _MpvVideoState {
         !widget.isMusic) {
       native.onPreloaded = () => _routeDolbyVision(native);
     }
+    widget.source.startup?.opening();
     final opening = _player.open(
       Media(mediaUrl, httpHeaders: requestHeaders, start: widget.startPosition),
       play: widget.controller.playWhenOpened,
     );
     _openingMedia = opening;
+    final apply = _presentation;
+    _presentation = null;
+    if (apply != null) unawaited(_finishPresentation(apply));
     try {
       await opening;
     } finally {
       if (identical(_openingMedia, opening)) _openingMedia = null;
     }
-    await _nativeOptionsUpdate;
     if (_disposed) return;
-    if (!kIsWeb &&
-        !widget.ignoreInvalidCertificates &&
-        !_tlsVerificationApplied) {
-      return;
-    }
     openStopwatch.stop();
     RuntimeDiagnosticLog.instance.record(
       level: RuntimeDiagnosticLevel.info,
@@ -65,20 +63,45 @@ extension _MpvOpening on _MpvVideoState {
       fields: {'elapsed_ms': openStopwatch.elapsedMilliseconds},
     );
     if (_disposed) return;
+    _emitTracks();
+    unawaited(_loadExternalAudioTracksAfterReady());
+    unawaited(_loadPreferredExternalSubtitleAfterReady());
+    unawaited(_probeCapabilities());
+    unawaited(_syncSecondarySubtitleVisibility());
+    try {
+      await _player.setRate(widget.speed);
+    } catch (_) {
+      // 倍速失败不影响开流。
+    }
+  }
+
+  Future<void> _finishPresentation(Future<MpvNativeOptionsResult> Function() apply) async {
+    final generation = _nativeOptionsGeneration;
+    try {
+      final result = await _queueNativeOptions(apply);
+      if (_disposed || generation != _nativeOptionsGeneration) return;
+      widget.controller.recordAnime4kPlan(result.anime4kPlan);
+      widget.onAnime4kPlan(result.anime4kPlan);
+      if (result.optionIssues.contains(MpvNativeOptionIssue.replayGain)) {
+        widget.onNativeOptionsWarning?.call(result);
+      }
+    } on Object catch (error) {
+      if (_disposed) return;
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback,
+        event: 'mpv_presentation_failed',
+        fields: {'error_type': error.runtimeType},
+      );
+    }
+  }
+
+  Future<void> _probeCapabilities() async {
     final coreCapabilities = await MpvCoreCapabilities.probe(_player);
     if (_disposed) return;
     _coreCapabilities = coreCapabilities;
     widget.controller._coreCapabilities = coreCapabilities;
     widget.onCoreCapabilities(coreCapabilities);
-    unawaited(_syncSecondarySubtitleVisibility());
-    try {
-      await _player.setRate(widget.speed);
-    } catch (_) {
-      // Playback must not depend on an optional rate command.
-    }
-    _emitTracks();
-    unawaited(_loadExternalAudioTracksAfterReady());
-    unawaited(_loadPreferredExternalSubtitleAfterReady());
   }
 
   String _diagnosticSourceKind(Uri uri) {

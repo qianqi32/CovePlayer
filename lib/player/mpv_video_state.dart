@@ -32,6 +32,7 @@ class _MpvVideoState extends State<MpvVideo> {
   var _videoAudioFilterApplied = false;
   Future<void> _musicSoundUpdate = Future.value();
   Future<void> _videoAudioUpdate = Future.value();
+  Future<MpvNativeOptionsResult> Function()? _presentation;
   Future<void> _nativeOptionsUpdate = Future.value();
   Future<void>? _openingMedia;
   var _nativeOptionsGeneration = 0;
@@ -231,7 +232,7 @@ class _MpvVideoState extends State<MpvVideo> {
           return;
         }
       } else if (widget.useTlsRelay || cache != null) {
-        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache);
+        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache, startup: widget.source.startup);
         _tlsRelay = relay;
         try {
           mediaUrl = await relay.open();

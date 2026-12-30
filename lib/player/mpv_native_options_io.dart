@@ -18,6 +18,7 @@ import 'subtitle_playback_policy.dart';
 
 Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   Player player, {
+  void Function(Future<MpvNativeOptionsResult> Function())? deferPresentation,
   required Anime4kMode anime4kMode,
   required String customConfiguration,
   required bool gpuNextEnabled,
@@ -72,6 +73,9 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       rejectedConfigurationLines: customConfig.rejectedLines,
     );
   }
+  if (Platform.isAndroid && !ignoreInvalidCertificates) {
+    _materializeTlsCaBundle().ignore();
+  }
   for (final option in customConfig.options) {
     try {
       await nativePlayer.command([
@@ -85,29 +89,6 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   }
   if (Platform.isAndroid) {
     await nativePlayer.command(const ['set', 'cache-on-disk', 'no']);
-  }
-  try {
-    await nativePlayer.command([
-      'set',
-      'replaygain',
-      musicReplayGainMode == MusicReplayGainMode.off
-          ? 'no'
-          : musicReplayGainMode.name,
-    ], throwOnError: true);
-  } on Object catch (error) {
-    RuntimeDiagnosticLog.instance.record(
-      level: RuntimeDiagnosticLevel.warning,
-      category: RuntimeDiagnosticCategory.playback,
-      event: 'music_replaygain_unavailable',
-      fields: {
-        'requested': musicReplayGainMode.name,
-        'error_type': error.runtimeType.toString(),
-      },
-    );
-    if (musicReplayGainMode != MusicReplayGainMode.off ||
-        reportReplayGainOffFailure) {
-      optionIssues.add(MpvNativeOptionIssue.replayGain);
-    }
   }
   if (dolbyVisionFixEnabled && !Platform.isWindows && !Platform.isAndroid) {
     await _applyOptionalCommand(nativePlayer, const ['set', 'vo', 'gpu-next']);
@@ -169,11 +150,6 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     'set',
     'vd-lavc-skiploopfilter',
     fastDecodeEnabled ? 'nonkey' : 'default',
-  ]);
-  await _applyOptionalCommand(nativePlayer, [
-    'set',
-    'stretch-image-subs-to-screen',
-    stretchImageSubtitlesEnabled ? 'yes' : 'no',
   ]);
   if (dolbyVisionFixEnabled) {
     for (final option in const {
@@ -284,37 +260,74 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     audioOutputMode == AudioOutputMode.stereo ? 'stereo' : 'auto',
   ]);
 
-  final plan = await _applyAnime4kShaders(
-    nativePlayer,
-    Anime4kPolicy.resolve(anime4kMode, runtimeIssue: runtimeIssue),
-  );
+  Future<MpvNativeOptionsResult> presentation() async {
+    try {
+      await nativePlayer.command([
+        'set',
+        'replaygain',
+        musicReplayGainMode == MusicReplayGainMode.off
+            ? 'no'
+            : musicReplayGainMode.name,
+      ], throwOnError: true);
+    } on Object catch (error) {
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback,
+        event: 'music_replaygain_unavailable',
+        fields: {
+          'requested': musicReplayGainMode.name,
+          'error_type': error.runtimeType.toString(),
+        },
+      );
+      if (musicReplayGainMode != MusicReplayGainMode.off ||
+          reportReplayGainOffFailure) {
+        optionIssues.add(MpvNativeOptionIssue.replayGain);
+      }
+    }
+    await _applyOptionalCommand(nativePlayer, [
+      'set',
+      'stretch-image-subs-to-screen',
+      stretchImageSubtitlesEnabled ? 'yes' : 'no',
+    ]);
+    final plan = await _applyAnime4kShaders(
+      nativePlayer,
+      Anime4kPolicy.resolve(anime4kMode, runtimeIssue: runtimeIssue),
+    );
 
-  await _applySubtitlePositionAndScale(
-    nativePlayer,
-    subtitleScale: subtitleScale,
-    secondarySubtitleScale: secondarySubtitleScale,
-    secondarySubtitlePosition: secondarySubtitlePosition,
-    secondaryAssOverride: secondaryAssOverride,
-    subtitleBottomPadding: subtitleBottomPadding,
-    coreCapabilities: coreCapabilities,
-  );
-  await _applySubtitlePresentation(
-    nativePlayer,
-    subtitleScale,
-    subtitleBold,
-    subtitleColor,
-    subtitleOpacity,
-    subtitleOutlineSize,
-    subtitleShadowOffset,
-    subtitleBackgroundColor,
-    subtitleBackgroundOpacity,
-    subtitleFontPath,
-    subtitleFontFamily,
-    primaryAssOverride,
-  );
-  await _applySubtitleDelay(nativePlayer, subtitleDelayMilliseconds);
+    await _applySubtitlePositionAndScale(
+      nativePlayer,
+      subtitleScale: subtitleScale,
+      secondarySubtitleScale: secondarySubtitleScale,
+      secondarySubtitlePosition: secondarySubtitlePosition,
+      secondaryAssOverride: secondaryAssOverride,
+      subtitleBottomPadding: subtitleBottomPadding,
+      coreCapabilities: coreCapabilities,
+    );
+    await _applySubtitlePresentation(
+      nativePlayer,
+      subtitleScale,
+      subtitleBold,
+      subtitleColor,
+      subtitleOpacity,
+      subtitleOutlineSize,
+      subtitleShadowOffset,
+      subtitleBackgroundColor,
+      subtitleBackgroundOpacity,
+      subtitleFontPath,
+      subtitleFontFamily,
+      primaryAssOverride,
+    );
+    await _applySubtitleDelay(nativePlayer, subtitleDelayMilliseconds);
+    return MpvNativeOptionsResult(
+      anime4kPlan: plan,
+      rejectedConfigurationLines: rejectedConfigurationLines,
+      optionIssues: List.unmodifiable(optionIssues),
+    );
+  }
+  if (deferPresentation == null) return presentation();
+  deferPresentation(presentation);
   return MpvNativeOptionsResult(
-    anime4kPlan: plan,
+    anime4kPlan: Anime4kPolicy.resolve(anime4kMode, runtimeIssue: runtimeIssue),
     rejectedConfigurationLines: rejectedConfigurationLines,
     optionIssues: List.unmodifiable(optionIssues),
   );
@@ -814,7 +827,11 @@ Future<File> _materializeShader(Anime4kShaderAsset asset) async {
 const _tlsCaBundleAsset = 'assets/certs/cacert.pem';
 File? _cachedTlsCaBundle;
 
-Future<File> _materializeTlsCaBundle() async {
+Future<File>? _caWrite;
+Future<File> _materializeTlsCaBundle() =>
+    _caWrite ??= _writeTlsCaBundle().whenComplete(() => _caWrite = null);
+
+Future<File> _writeTlsCaBundle() async {
   final cached = _cachedTlsCaBundle;
   if (cached != null && await cached.exists() && await cached.length() > 0) {
     return cached;

@@ -25,6 +25,18 @@ extension _PlayerPageWatchProgress on _PlayerPageState {
 
   void _markPrimaryFirstFrameRendered() {
     if (_primaryFirstFrameRendered) return;
+    final startup = _source.startup;
+    if (startup != null) {
+      startup.headCache = startup.headCache || _inspectorSnapshot.preloadRangeReused == true;
+      final metrics = startup.finish();
+      _inspectorSnapshot = _inspectorSnapshot.copyWith(startupMetrics: metrics);
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.info,
+        category: RuntimeDiagnosticCategory.playback,
+        event: 'playback_startup',
+        fields: {'engine': _engineLabel, ...metrics},
+      );
+    }
     if (mounted && _isAndroid) {
       _refreshView(() => _primaryFirstFrameRendered = true);
     } else {

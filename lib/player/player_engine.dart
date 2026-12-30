@@ -1,6 +1,9 @@
 import '../core/domain/danmaku_models.dart';
 import '../core/domain/media_source.dart';
 
+import 'playback_startup.dart';
+export 'playback_startup.dart';
+
 enum PlayerEngineType { media3, mpv, mdk }
 
 const playerMinimumSpeed = 0.25;
@@ -81,7 +84,10 @@ abstract interface class PlayerCommandExecutor {
 }
 
 class PlayerSource {
+  final PlaybackStartup? startup;
+
   const PlayerSource({
+    this.startup,
     required this.url,
     this.title = '未命名媒体',
     this.subtitle,
@@ -118,6 +124,7 @@ class PlayerSource {
   final bool offlineOnly;
 
   PlayerSource copyWith({
+    PlaybackStartup? startup,
     Uri? url,
     String? title,
     String? subtitle,
@@ -133,6 +140,7 @@ class PlayerSource {
     String? offlineCacheKey,
     bool? offlineOnly,
   }) => PlayerSource(
+    startup: startup ?? this.startup,
     url: url ?? this.url,
     title: title ?? this.title,
     subtitle: subtitle ?? this.subtitle,

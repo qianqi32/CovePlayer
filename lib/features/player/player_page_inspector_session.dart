@@ -8,6 +8,9 @@ extension _PlayerPageInspectorSession on _PlayerPageState {
       _engine = PlayerEnginePreference.mpv;
     }
     _episodeSwitchTimer = _usesMdk ? null : switchTimer;
+    final startup = _source.startup ?? PlaybackStartup(switchTimer);
+    _source = _source.copyWith(startup: startup);
+    startup.beginEngine();
     _resetAutomaticSubtitleSession();
     final resolution = resolveCurrentPlaybackRuntime(widget.engine);
     final reason = _inspectorHasStarted
@@ -49,6 +52,7 @@ extension _PlayerPageInspectorSession on _PlayerPageState {
 
   void _resetInspectorSnapshot({bool clearDiagnostics = false}) {
     _episodeSwitchTimer = null;
+    _source = _source.copyWith(startup: PlaybackStartup()..beginEngine());
     _resetAutomaticSubtitleSession();
     _inspectorSnapshot =
         PlaybackInspectorSnapshot.initial(
