@@ -466,6 +466,10 @@ extension _BackupWrite on AppPreferences {
         value: '$_exoStartupBufferSeconds',
       ),
       _storage.write(
+        key: AppPreferences._exoLibassEnabledKey,
+        value: '$_exoLibassEnabled',
+      ),
+      _storage.write(
         key: AppPreferences._exoHlsPrefetchEnabledKey,
         value: '$_exoHlsPrefetchEnabled',
       ),

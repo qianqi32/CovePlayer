@@ -67,7 +67,10 @@ extension AppPreferencesAi on AppPreferences {
         !const {10, 20, 30, 40}.contains(value['batchSize']) ||
         (value['customPrompt'] as String).length > 2000 ||
         (speechUrl.isEmpty != speechModel.isEmpty) ||
-        (speechUrl.isNotEmpty && !validUrl(speechUrl)) ||
+        (speechUrl.isNotEmpty &&
+            (!validUrl(speechUrl) ||
+                Uri.parse(speechUrl).scheme != 'https' ||
+                speechModel.trim().isEmpty)) ||
         speechModel.length > 128 ||
         (value['speechKey'] as String).length > 2048 ||
         !const {'', 'zh', 'en', 'ja', 'ko'}.contains(value['speechLanguage'])) {
@@ -77,11 +80,24 @@ extension AppPreferencesAi on AppPreferences {
 
   Future<void> restoreAiSubtitleBackupJson(Map<String, dynamic> value) async {
     validateAiSubtitleBackupJson(value);
-    await setAiSubtitleTranslationService(
-      apiBaseUrl: value['translationUrl'] as String,
-      model: value['translationModel'] as String,
-      apiKey: value['translationKey'] as String,
-    );
+    final url = _endpoint((value['translationUrl'] as String).trim());
+    final model = (value['translationModel'] as String).trim();
+    final existing = _aiProfiles.where(
+      (profile) => _endpoint(profile.url) == url && profile.model == model,
+    ).firstOrNull;
+    if (existing != null) {
+      final key = (value['translationKey'] as String).trim();
+      await _saveProfiles(
+        [existing, ..._aiProfiles.where((p) => p != existing)],
+        keys: {..._profileKeys, existing.keySlot: key, existing.fallback: key},
+      );
+    } else {
+      await setAiSubtitleTranslationService(
+        apiBaseUrl: url,
+        model: model,
+        apiKey: value['translationKey'] as String,
+      );
+    }
     await setAiSubtitlePresentation(
       targetLanguage: value['targetLanguage'] as String,
       bilingual: value['bilingual'] as bool,

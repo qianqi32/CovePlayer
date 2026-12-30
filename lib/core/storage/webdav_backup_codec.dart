@@ -50,11 +50,18 @@ extension WebDavBackupCodec on WebDavBackupService {
         iterations: WebDavBackupService._kdfIterations,
         bits: 256,
       ).deriveKeyFromPassword(password: passphrase, nonce: parts.salt);
-      final plain = await AesGcm.with256bits().decrypt(
-        SecretBox(parts.ciphertext, nonce: parts.nonce, mac: Mac(parts.mac)),
-        secretKey: key,
-        aad: _backupAad,
+      final box = SecretBox(
+        parts.ciphertext,
+        nonce: parts.nonce,
+        mac: Mac(parts.mac),
       );
+      final cipher = AesGcm.with256bits();
+      late final List<int> plain;
+      try {
+        plain = await cipher.decrypt(box, secretKey: key, aad: _backupAad);
+      } on SecretBoxAuthenticationError {
+        plain = await cipher.decrypt(box, secretKey: key, aad: _legacyBackupAad);
+      }
       return _normalizeBackupDocument(
         WebDavBackupService._jsonObject(jsonDecode(utf8.decode(plain))),
       );
@@ -66,7 +73,16 @@ extension WebDavBackupCodec on WebDavBackupService {
   }
 
   List<int> get _backupAad => utf8.encode(
-    '$WebDavBackupService.encryptedBackupFormat:$WebDavBackupService._encryptedBackupVersion:$WebDavBackupService._kdfName:$WebDavBackupService._kdfIterations:$WebDavBackupService._cipherName',
+    '${WebDavBackupService.encryptedBackupFormat}:'
+    '${WebDavBackupService._encryptedBackupVersion}:'
+    '${WebDavBackupService._kdfName}:${WebDavBackupService._kdfIterations}:'
+    '${WebDavBackupService._cipherName}',
+  );
+
+  // 旧版插值只展开了类名，兼容读取时固定旧字节，避免受混淆影响。
+  List<int> get _legacyBackupAad => utf8.encode(
+    'WebDavBackupService.encryptedBackupFormat:WebDavBackupService._encryptedBackupVersion:'
+    'WebDavBackupService._kdfName:WebDavBackupService._kdfIterations:WebDavBackupService._cipherName',
   );
 
   ({List<int> salt, List<int> nonce, List<int> ciphertext, List<int> mac})

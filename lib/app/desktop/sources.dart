@@ -65,7 +65,6 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
         key: ValueKey('windows-server-${server.id}'),
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          Navigator.pop(context);
           server.onSelected();
         },
         child: AnimatedContainer(
@@ -171,7 +170,6 @@ const SizedBox(width:10),
               destructive: action.destructive,
               separatorBefore: action.separatorBefore,
               onPressed: () {
-                Navigator.pop(context);
                 action.onPressed?.call();
               },
             ),

@@ -208,7 +208,6 @@ class CovePortableSecureStorage extends FlutterSecureStoragePlatform {
 
     final temporary = File('${_file.path}.tmp');
     await temporary.writeAsBytes(encrypted, flush: true);
-    if (await _file.exists()) await _file.delete();
     await temporary.rename(_file.path);
   }
 

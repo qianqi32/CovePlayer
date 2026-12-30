@@ -83,6 +83,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._exoBufferPresetKey,
       AppPreferences._exoStartupBufferSecondsKey,
       AppPreferences._exoHlsPrefetchEnabledKey,
+      AppPreferences._exoLibassEnabledKey,
       AppPreferences._accentColorKey,
       AppPreferences._accentColorsKey,
       AppPreferences._navigationModeKey,

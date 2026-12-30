@@ -41,6 +41,44 @@ void main() {
         as Map<String, dynamic>;
   }
 
+  test('Exo libass 偏好重启与导入后保持关闭，预检拒绝非布尔值', () async {
+    await preferences.setExoLibassEnabled(false);
+    final reopened = AppPreferences();
+    await reopened.restore();
+    expect(reopened.exoLibassEnabled, isFalse);
+    final saved = reopened.toBackupJson();
+    await reopened.setExoLibassEnabled(true);
+    await reopened.restoreBackupJson(saved);
+    final restored = AppPreferences();
+    await restored.restore();
+    expect(restored.exoLibassEnabled, isFalse);
+    expect(
+      () => restored.validateBackupJson({...saved, 'exoLibassEnabled': 1}),
+      throwsFormatException,
+    );
+  });
+
+  test('恢复已有 AI 字幕配置时切换到原记录，拒绝 HTTP 语音服务', () async {
+    for (final model in ['first', 'second']) {
+      await preferences.setAiSubtitleTranslationService(
+        add: true,
+        apiBaseUrl: 'https://ai.example/v1',
+        model: model,
+        apiKey: '',
+      );
+    }
+    final data = preferences.exportAiSubtitleBackupJson();
+    await preferences.restoreAiSubtitleBackupJson({...data, 'translationModel': 'first'});
+    expect(preferences.aiSubtitleModel, 'first');
+    expect(preferences.aiProfileLabels, hasLength(2));
+    expect(
+      () => preferences.validateAiSubtitleBackupJson({
+        ...data, 'speechUrl': 'http://localhost', 'speechModel': 'local',
+      }),
+      throwsFormatException,
+    );
+  });
+
   test(
     'preflight returns immutable validated values without restoring them',
     () {

@@ -94,7 +94,7 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
     if (!confirmed || !mounted) return;
 
     _updateState(() => _busy = true);
-    final previousPreferences = widget.preferences.toBackupJson();
+    late final Map<String, Object?> previousPreferences;
     final previousProxyRoutes = widget.preferences
         .exportProxyRoutesBackupJson();
     final previousAiSubtitle = widget.preferences.exportAiSubtitleBackupJson();
@@ -124,10 +124,19 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
             .exportServerPlaybackHistory();
       }
       if (preflight.hasPreferences) {
+        await widget.preferences.catalogs?.refresh();
+        if (!mounted) return;
+        previousPreferences = widget.preferences.toBackupJson();
         preferencesChanged = true;
-        await widget.preferences.restoreSelectedBackupJson(
-          preflight.preferences,
-        );
+        try {
+          await widget.preferences.restoreSelectedBackupJson(
+            preflight.preferences,
+          );
+        } on CatalogChangedDuringSync {
+          // 目录冲突发生在写入前，保留同步期间的本地更改。
+          preferencesChanged = false;
+          rethrow;
+        }
       }
       if (preflight.proxyRoutes != null) {
         proxyChanged = true;
@@ -190,6 +199,13 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
           rollbackSucceeded = false;
         }
       }
+      if (preferencesChanged) {
+        try {
+          await widget.preferences.restoreBackupJson(previousPreferences);
+        } on Object {
+          rollbackSucceeded = false;
+        }
+      }
       if (aiSubtitleChanged) {
         try {
           await widget.preferences.restoreAiSubtitleBackupJson(
@@ -204,13 +220,6 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
           await widget.preferences.restoreProxyRoutesBackupJson(
             previousProxyRoutes,
           );
-        } on Object {
-          rollbackSucceeded = false;
-        }
-      }
-      if (preferencesChanged) {
-        try {
-          await widget.preferences.restoreBackupJson(previousPreferences);
         } on Object {
           rollbackSucceeded = false;
         }
@@ -384,6 +393,8 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
 
     _updateState(() => _busy = true);
     try {
+      await widget.preferences.catalogs?.refresh();
+      if (!mounted) return;
       await widget.preferences.restoreBackupJson({
         ...preflight.preferences,
         'danmakuSeasonOffsets': widget.preferences
