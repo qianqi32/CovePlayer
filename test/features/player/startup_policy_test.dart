@@ -44,7 +44,15 @@ void main() {
           simpleStream: simple,
         );
         expect(result['cache-pause-initial'], stable ? 'yes' : 'no');
-        expect(result.containsKey('demuxer-lavf-probesize'), !stable && simple);
+        final fast = profile == StartupSpeedProfile.fast;
+        expect(
+          result['demuxer-lavf-probesize'],
+          stable || !simple ? null : (fast ? '1500000' : '3000000'),
+        );
+        expect(
+          result['demuxer-lavf-analyzeduration'],
+          stable || !simple ? null : (fast ? '1.5' : '3'),
+        );
         expect(
           result.containsKey('demuxer-lavf-analyzeduration'),
           !stable && simple,

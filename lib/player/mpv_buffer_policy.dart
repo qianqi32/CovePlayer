@@ -31,14 +31,15 @@ class MpvBufferPolicy {
     StartupSpeedProfile profile, {
     required bool simpleStream,
   }) {
+    final fast = profile == StartupSpeedProfile.fast;
     final stable = profile == StartupSpeedProfile.stable;
     return {
       'cache-pause-initial': stable ? 'yes' : 'no',
       if (stable) 'cache-pause-wait': '2.5',
       if (!stable && simpleStream) ...{
         // libmpv 的 analyzeduration 单位为秒，FFmpeg 底层才使用微秒。
-        'demuxer-lavf-probesize': '1500000',
-        'demuxer-lavf-analyzeduration': '1.5',
+        'demuxer-lavf-probesize': fast ? '1500000' : '3000000',
+        'demuxer-lavf-analyzeduration': fast ? '1.5' : '3',
       },
     };
   }

@@ -12,7 +12,7 @@
    ```yaml
    version: <versionName>+<buildNumber>
    ```
-   例：`version: 0.2.0-dev.3+88` 或正式版 `version: 0.2.0+89`。
+   例：`version: 0.1.2-dev.83+4045` 或正式版 `version: 0.2.0+4046`。
 
 2. **`lib/app/app_version.dart`**
    ```dart

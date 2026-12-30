@@ -1525,11 +1525,10 @@ not enough fields
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('取消收藏'), findsOneWidget);
-    expect(client.requests.last.method, 'POST');
-    expect(
-      client.requests.last.url.path,
-      '/Users/user-1/FavoriteItems/movie-1',
+    final favorite = client.requests.singleWhere(
+      (request) => request.url.path == '/Users/user-1/FavoriteItems/movie-1',
     );
+    expect(favorite.method, 'POST');
   });
 
   testWidgets('详情页续播显示断点进度，正文提供播放扩展菜单', (tester) async {

@@ -805,7 +805,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   var _nativePrimaryMediaOpened = false;
   int? _mpvTlsRetryRun;
   var _media3PrimaryMediaOpened = false;
-  ({PlaybackTarget target,DateTime expires,PlaybackRuntime runtime,int? bitrate,PlaybackSourceFingerprint? version})? _preparedEpisode;
+  ({
+    PlaybackTarget target,
+    DateTime expires,
+    PlaybackRuntime runtime,
+    String? version,
+  })? _preparedEpisode;
   String? _nextPreloadSession;
   int? _nextPreloadAttemptId;
   MpvTlsRelay? _mpvPreloadRelay;

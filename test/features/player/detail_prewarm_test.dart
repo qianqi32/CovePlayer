@@ -1,5 +1,11 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
+
+import 'package:cove_player/core/storage/app_preferences.dart';
+import 'package:cove_player/features/library/media_server_repository.dart';
+import 'package:cove_player/player/mpv_online_cache.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:cove_player/core/network/playback_preload_gate.dart';
 import 'package:cove_player/features/player/playback_prewarm_controller.dart';
@@ -10,6 +16,65 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('网络切换后用新码率上限校验预热结果', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = AppPreferences();
+    await prefs.setMobileMaxBitrateMbps(8);
+    var wifi = true;
+    final repo = MediaServerRepository(isWifiConnection: () async => wifi);
+    addTearDown(repo.dispose);
+    final settings = prefs.playbackPreferences();
+    expect(await repo.networkBitrateMbps(settings), 120);
+    wifi = false;
+    expect(await repo.networkBitrateMbps(settings), 8);
+  });
+  test('MPV 更换会话参数后接管已落盘首段，账号和版本隔离', () async {
+    final root = await Directory.systemTemp.createTemp('cove-head-');
+    addTearDown(() => root.delete(recursive: true));
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(paths, (_) async => root.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    const block = MpvOnlineCache.blockSize;
+    var downloads = 0;
+    var hits = 0;
+    MpvTlsRelay relay(String scope, String session, String tag) => MpvTlsRelay(
+      Uri.https('media.invalid', '/stream', {
+        'PlaySessionId': session,
+        'Tag': tag,
+      }),
+      {},
+      cache: MpvOnlineCache(scope, 4 * block, onReuse: () => hits++),
+      client: MockClient((request) async {
+        final probe = request.headers['range'] == 'bytes=1-1';
+        if (!probe) downloads++;
+        return http.Response.bytes(
+          Uint8List(probe ? 1 : block),
+          206,
+          headers: {
+            'content-range': probe
+                ? 'bytes 1-1/$block'
+                : 'bytes 0-${block - 1}/$block',
+            'etag': '"fixture"',
+          },
+        );
+      }),
+    );
+    final warm = relay('one', 'a', 'v1');
+    await warm.preloadHead(block);
+    await warm.dispose();
+    expect(downloads, 1);
+    for (final (scope, tag) in [('one', 'v1'), ('two', 'v1'), ('one', 'v2')]) {
+      final player = relay(scope, 'b', tag);
+      await player.probeSize();
+      await (await player.readBytes(0, 16)).drain<void>();
+      await player.dispose();
+      expect(hits, 1);
+    }
+    expect(downloads, 3);
+  });
   final target = PlaybackTarget(
     itemId: 'movie',
     mediaSourceId: 'version',

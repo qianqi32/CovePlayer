@@ -265,6 +265,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           sessionId != _media3SessionId ||
           _nextQueueIndex >= _queue.length ||
           _queue[_nextQueueIndex].id != next.id) {
+        if (generation == _nextPreloadGeneration) {
+          PlaybackPreloadGate.release(this);
+        }
         return;
       }
       _inspectorSnapshot = _inspectorSnapshot.copyWith(
@@ -361,9 +364,14 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _recordNextPreload('skipped', reason: reason);
         return;
       }
-      _preparedEpisode = (target: target,expires:DateTime.now().add(const Duration(seconds:45)),
-        runtime:_runtime,bitrate:_sessionMaxStreamingBitrateMbps,
-        version:savedSelection.sourceDefault == true ? null : savedSelection.source);
+      _preparedEpisode = (
+        target: target,
+        expires: DateTime.now().add(const Duration(seconds: 45)),
+        runtime: _runtime,
+        version: savedSelection.sourceDefault == true
+            ? null
+            : savedSelection.source?.toJson().toString(),
+      );
       final budget = _preloadBudget(target);
       if (_usesMpv) {
         final duration = target.mediaDuration;
@@ -747,9 +755,17 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           }));
       late PlaybackTarget target;
       try {
-        if (prepared != null && prepared.target.itemId == item.id &&
-            prepared.runtime == _runtime && prepared.bitrate == bitrateOverrideMbps &&
-            prepared.version == (savedSelection.sourceDefault == true ? null : savedSelection.source) &&
+        final version = savedSelection.sourceDefault == true
+            ? null
+            : savedSelection.source?.toJson().toString();
+        final limit = bitrateOverrideMbps ?? (_wifi
+            ? _preferences.wifiMaxBitrateMbps
+            : _preferences.mobileMaxBitrateMbps);
+        if (prepared != null &&
+            prepared.target.itemId == item.id &&
+            prepared.runtime == _runtime &&
+            prepared.target.negotiatedLimitMbps == limit &&
+            prepared.version == version &&
             DateTime.now().isBefore(prepared.expires)) {
           startup.negotiationMs = 0;
           target = prepared.target.copyWith(resumePosition: startPosition ?? simklPlayback?.position);

@@ -41,11 +41,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
             : '',
       );
     }
-    final isWifi = await _isWifi();
-    final configuredMaxBitrateMbps = isWifi
-        ? preferences?.wifiMaxBitrateMbps ?? 120
-        : preferences?.mobileMaxBitrateMbps ?? 120;
-    final maxBitrateMbps = maxStreamingBitrateMbps ?? configuredMaxBitrateMbps;
+    final maxBitrateMbps = maxStreamingBitrateMbps ??
+        await networkBitrateMbps(preferences);
     if (maxBitrateMbps <= 0) {
       throw ArgumentError.value(
         maxStreamingBitrateMbps,
@@ -305,6 +302,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       // Jellyfin/Emby do not consistently echo StartTimeTicks as
       // StartPositionTicks in PlaybackInfo. The requested start position is
       // therefore the authoritative value for this playback session.
+      negotiatedLimitMbps: maxBitrateMbps,
       resumePosition: startPosition ?? target.resumePosition,
     );
   }
@@ -423,11 +421,14 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     }
   }
 
-  Future<bool> _isWifi() async {
+  Future<int> networkBitrateMbps(PlaybackPreferences? preferences) async {
+    final wifi = preferences?.wifiMaxBitrateMbps ?? 120;
+    final mobile = preferences?.mobileMaxBitrateMbps ?? 120;
+    if (wifi == mobile) return wifi;
     try {
-      return await _isWifiConnection();
+      return await _isWifiConnection() ? wifi : mobile;
     } on Object {
-      return false;
+      return mobile;
     }
   }
 

@@ -63,6 +63,7 @@ class PlaybackTarget {
     this.reportServerUrl = '',
     this.videoWidth,
     this.videoHeight,
+    this.negotiatedLimitMbps,
     this.videoBitrate,
     this.videoHdrFormat,
     this.transcodingReasons = const [],
@@ -116,6 +117,7 @@ class PlaybackTarget {
   final String reportServerUrl;
   final int? videoWidth;
   final int? videoHeight;
+  final int? negotiatedLimitMbps;
   final int? videoBitrate;
   final String? videoHdrFormat;
   final List<String> transcodingReasons;
@@ -231,6 +233,7 @@ class PlaybackTarget {
     String? reportServerUrl,
     int? videoWidth,
     int? videoHeight,
+    int? negotiatedLimitMbps,
     int? videoBitrate,
     String? videoHdrFormat,
     List<String>? transcodingReasons,
@@ -264,6 +267,7 @@ class PlaybackTarget {
     reportServerUrl: reportServerUrl ?? this.reportServerUrl,
     videoWidth: videoWidth ?? this.videoWidth,
     videoHeight: videoHeight ?? this.videoHeight,
+    negotiatedLimitMbps: negotiatedLimitMbps ?? this.negotiatedLimitMbps,
     videoBitrate: videoBitrate ?? this.videoBitrate,
     videoHdrFormat: videoHdrFormat ?? this.videoHdrFormat,
     transcodingReasons: transcodingReasons ?? this.transcodingReasons,

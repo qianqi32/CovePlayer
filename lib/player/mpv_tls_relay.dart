@@ -169,7 +169,12 @@ class MpvTlsRelay {
           expectedSize,
         );
         startup?.redirectCache = true;
-        return response;
+        return http.StreamedResponse(
+          _readCachedBody(response, cached, start, endExclusive, expectedSize),
+          response.statusCode,
+          headers: response.headers,
+          contentLength: response.contentLength,
+        );
       } on Object catch (error) {
         if (identical(cached, _resolvedUrl)) _resolvedUrl = null;
         if (_disposed || error is StateError || error is FormatException) {
@@ -184,6 +189,54 @@ class MpvTlsRelay {
     return _follow(_source, start, endExclusive, expectedSize);
   }
 
+  Stream<List<int>> _readCachedBody(
+    http.StreamedResponse response,
+    Uri cached,
+    int start,
+    int end,
+    int? size,
+  ) async* {
+    var offset = start;
+    final tag = response.headers['etag'];
+    try {
+      await for (final chunk in response.stream.timeout(
+        MpvNetworkPolicy.initialReadTimeout,
+      )) {
+        offset += chunk.length;
+        if (offset > end) throw StateError('播放分段超过请求长度');
+        yield chunk;
+      }
+      if (offset == end) return;
+      throw http.ClientException('播放分段不完整');
+    } on Exception {
+      if (identical(cached, _resolvedUrl)) _resolvedUrl = null;
+      // 已交付的字节不能撤回。只有长度和强 ETag 都可验证时才拼接剩余部分。
+      if (_disposed ||
+          offset >= end ||
+          (offset > start &&
+              (size == null ||
+                  tag == null ||
+                  !tag.startsWith('"') ||
+                  !tag.endsWith('"')))) {
+        rethrow;
+      }
+    }
+    final resumed = await _follow(_source, offset, end, size);
+    if (offset > start && resumed.headers['etag'] != tag) {
+      _resolvedUrl = null;
+      await resumed.stream.listen(null).cancel();
+      throw StateError('播放分段版本已变化');
+    }
+    await for (final chunk in resumed.stream.timeout(
+      MpvNetworkPolicy.initialReadTimeout,
+    )) {
+      offset += chunk.length;
+      if (offset > end) throw StateError('播放分段超过请求长度');
+      yield chunk;
+    }
+    if (offset != end) throw http.ClientException('回源分段不完整');
+  }
+
   Future<http.StreamedResponse> _follow(
     Uri url,
     int start,
@@ -194,6 +247,7 @@ class MpvTlsRelay {
     var allowed = true;
     final range = '$start-${endExclusive - 1}';
     for (var redirects = 0; redirects <= 5; redirects++) {
+      if (_disposed) throw StateError('MPV 播放已结束');
       final request = http.Request('GET', url)..followRedirects = false;
       // 跨域只发送播放所需的通用头，避免把服务器会话凭据传给 CDN。
       request.headers.addAll(

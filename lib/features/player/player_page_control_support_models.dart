@@ -232,6 +232,8 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   List<MapEntry<String, String>> _networkFields(CoveLocalizations text) =>
       _fields([
         MapEntry(text.text('网络路由'), _technical(snapshot.networkRoute)),
+        for (final entry in snapshot.startupMetrics.entries)
+          MapEntry(entry.key, entry.value is int ? '${entry.value} ms' : entry.value.toString()),
         if (snapshot.switchFirstFrameMs != null)
           MapEntry(text.text('切集至首帧'), '${snapshot.switchFirstFrameMs} ms'),
         if (snapshot.preloadNegotiationMs != null)

@@ -93,7 +93,13 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       warmed != null &&
       !preferences.privatePlayback &&
       preferences.detailPrewarmEnabled &&
-      warmed.itemId == item.id;
+      warmed.itemId == item.id &&
+      warmed.negotiatedLimitMbps ==
+          (sessionMaxBitrateMbps ??
+              await repository.networkBitrateMbps(
+                preferences.playbackPreferences(),
+              ));
+  if (!context.mounted || abort?.isCompleted == true) return null;
   startup.detailPrewarm = reuse;
   if (reuse) startup.negotiationMs = 0;
   final pending = reuse

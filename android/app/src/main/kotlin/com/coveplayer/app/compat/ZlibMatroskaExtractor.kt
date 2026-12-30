@@ -43,8 +43,9 @@ import java.util.zip.Inflater
  */
 class ZlibMatroskaExtractor(
   subtitleParserFactory: SubtitleParser.Factory,
-  assHandler: AssHandler
-) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
+  assHandler: AssHandler,
+  flags: Int
+) : AssMatroskaExtractor(subtitleParserFactory, assHandler, flags) {
 
   companion object {
     private const val TAG = "ZlibMkvExtractor"
