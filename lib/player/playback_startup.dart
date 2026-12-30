@@ -33,7 +33,9 @@ class PlaybackStartup {
     return Map.unmodifiable({
       't_negotiate': negotiationMs ?? 'n/a',
       't_engine_init': engine == null || open == null ? 'n/a' : open - engine,
-      't_http_response': http == null ? 'n/a' : http - (open != null && open <= http ? open : engine ?? 0),
+      't_http_response': http == null
+          ? 'n/a'
+          : http - (open != null && open <= http ? open : engine ?? 0),
       't_first_frame': open == null ? 'n/a' : total - open,
       't_total': total,
       'detail_prewarm': detailPrewarm,

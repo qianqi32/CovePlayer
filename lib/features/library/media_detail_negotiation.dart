@@ -55,7 +55,9 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       mediaSourceId == null && remembered.sourceDefault != true
       ? remembered.source
       : null;
-  final serverPosition = fromBeginning ? Duration.zero : _resumePositionFor(item);
+  final serverPosition = fromBeginning
+      ? Duration.zero
+      : _resumePositionFor(item);
   final offlineDownloadId = OfflineDownloads.idFor(targetServer.id, item.id);
   var offlineCacheId = offlineDownloadId;
   late PlaybackTarget target;
@@ -70,21 +72,26 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
   Future<PlaybackTarget> negotiate(
     PlayerEnginePreference engine, {
     int? maxBitrateMbps,
-  }) => startup.negotiate(() => repository.playbackTarget(
-    targetServer,
-    item.id,
-    preferences: preferences.playbackPreferences(),
-    runtime: resolveCurrentPlaybackRuntime(engine).runtime,
-    mediaSourceFingerprint: preferredVersion,
-    maxStreamingBitrateMbps: maxBitrateMbps,
-    mediaSourceId: mediaSourceId,
-    audioStreamIndex: audioStreamIndex,
-    subtitleStreamIndex: subtitleStreamIndex,
-    startPosition: position,
-    abortTrigger: abort?.future,
-  ));
+  }) => startup.negotiate(
+    () => repository.playbackTarget(
+      targetServer,
+      item.id,
+      preferences: preferences.playbackPreferences(),
+      runtime: resolveCurrentPlaybackRuntime(engine).runtime,
+      mediaSourceFingerprint: preferredVersion,
+      maxStreamingBitrateMbps: maxBitrateMbps,
+      mediaSourceId: mediaSourceId,
+      audioStreamIndex: audioStreamIndex,
+      subtitleStreamIndex: subtitleStreamIndex,
+      startPosition: position,
+      abortTrigger: abort?.future,
+    ),
+  );
   // 先监听协商错误，避免等待进度选择时产生未处理的异步异常。
-  final pending = negotiate(playbackEngine, maxBitrateMbps: sessionMaxBitrateMbps);
+  final pending = negotiate(
+    playbackEngine,
+    maxBitrateMbps: sessionMaxBitrateMbps,
+  );
   pending.ignore();
   final simklPlayback = preferences.privatePlayback
       ? SimklPlaybackSelection(position: serverPosition)
@@ -107,7 +114,10 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       target = await pending;
       if (position != serverPosition && position != null) {
         target = target.playMethod == 'Transcode'
-            ? await negotiate(playbackEngine, maxBitrateMbps: sessionMaxBitrateMbps)
+            ? await negotiate(
+                playbackEngine,
+                maxBitrateMbps: sessionMaxBitrateMbps,
+              )
             : target.copyWith(resumePosition: position);
       }
     } on PlaybackBitrateLimitException catch (error) {
@@ -180,7 +190,9 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       playMethod: 'DirectPlay',
       source: source,
       headers: const {},
-      externalSubtitles: await OfflineDownloadManifestStore.shared.subtitles(offlineCacheId),
+      externalSubtitles: await OfflineDownloadManifestStore.shared.subtitles(
+        offlineCacheId,
+      ),
       resumePosition:
           await OfflinePlaybackProgress.shared.resumePosition(
             targetServer,
@@ -234,7 +246,9 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
     PlaybackSubtitleMode.automatic,
     subtitlesDisabled: subtitleSelectionDisabled,
   );
-  final primarySidecar = resolvedTarget.playbackSidecar(effectiveSubtitleStreamIndex);
+  final primarySidecar = resolvedTarget.playbackSidecar(
+    effectiveSubtitleStreamIndex,
+  );
   final artworkServer = resolvedTarget.reportServerUrl.trim().isEmpty
       ? targetServer
       : targetServer.copyWith(url: resolvedTarget.reportServerUrl);
@@ -257,7 +271,8 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
       offlineOnly: isOfflineFallback,
       externalSubtitles: resolvedTarget.externalSubtitles
           .followedBy([
-            if (primarySidecar != null && isTextSubtitleCodec(primarySidecar.codec))
+            if (primarySidecar != null &&
+                isTextSubtitleCodec(primarySidecar.codec))
               primarySidecar,
             ?resolvedTarget.playbackSidecar(secondarySubtitleStreamIndex),
           ])

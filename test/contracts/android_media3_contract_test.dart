@@ -66,9 +66,7 @@ void main() {
     expect(activity, contains('throw OfflineCacheMissException()'));
     expect(
       activity,
-      contains(
-        'if (offlineOnly) setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)',
-      ),
+      isNot(contains('CacheDataSource.FLAG_BLOCK_ON_CACHE')),
     );
   });
 

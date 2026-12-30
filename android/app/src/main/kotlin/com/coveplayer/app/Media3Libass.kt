@@ -14,7 +14,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
@@ -206,8 +205,8 @@ internal class Media3Libass(
 }
 
 @UnstableApi
-internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
-    val defaults = DefaultExtractorsFactory().setSubtitleParserFactory(parser)
+internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?, remote: Boolean = true): ExtractorsFactory {
+    val defaults = streamingExtractors(remote).setSubtitleParserFactory(parser)
     val mode = DoviBridge.getConversionMode(context)
     return ExtractorsFactory {
         defaults.createExtractors().map { extractor ->

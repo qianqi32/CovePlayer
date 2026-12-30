@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 
 import '../core/network/cove_http_client.dart';
@@ -8,7 +10,23 @@ import 'playback_startup.dart';
 
 /// MPV 的 TLS 握手被对端拒绝时，用应用的 HTTPS 客户端读取同一媒体。
 class MpvTlsRelay {
-  MpvTlsRelay(this._source, this._headers, {this.cache, this.startup});
+  MpvTlsRelay(
+    this._source,
+    this._headers, {
+    this.cache,
+    this.startup,
+    this.onStatus,
+    http.Client? client,
+    DateTime Function()? now,
+  }) : _client = client ?? CoveNetworkSecurity.createClient(),
+       _now = now ?? DateTime.now;
+
+  final void Function(int)? onStatus;
+  final DateTime Function() _now;
+  Uri? _resolvedUrl;
+  DateTime? _expires;
+  Future<void>? _probing;
+
   final PlaybackStartup? startup;
 
   final MpvOnlineCache? cache;
@@ -17,7 +35,7 @@ class MpvTlsRelay {
 
   final Uri _source;
   final Map<String, String> _headers;
-  final _client = CoveNetworkSecurity.createClient();
+  final http.Client _client;
   WebDavRangeProxy? _proxy;
   bool _disposed = false;
 
@@ -27,14 +45,28 @@ class MpvTlsRelay {
     return cache!.preload(budget, position, duration);
   }
 
-  Future<void> _probe() async {
+  Future<void> _probe() =>
+      _probing ??= _prepareRange().onError((Object e, StackTrace stack) {
+        _probing = null;
+        Error.throwWithStackTrace(e, stack);
+      });
+
+  Future<void> _prepareRange() async {
     // 部分上游把从零开始的请求当作整文件下载，用非零偏移确认可定位性。
     final probe = await _readRange(1, 2);
     await probe.stream.listen(null).cancel();
     final size = int.parse(probe.headers['content-range']!.split('/').last);
     if (_disposed) throw StateError('MPV 播放已结束');
     _size = size;
-    _caching = await cache?.prepare(_source, _headers, probe.headers, size, _readRange) ?? false;
+    _caching =
+        await cache?.prepare(
+          _source,
+          _headers,
+          probe.headers,
+          size,
+          _readRange,
+        ) ??
+        false;
   }
 
   Future<int> probeSize() async {
@@ -56,7 +88,8 @@ class MpvTlsRelay {
     final file = WebDavProxyFile(name: _source.path, size: size);
     final proxy = WebDavRangeProxy(
       stat: (_) async => file,
-      openRead: (_, {start, endExclusive}) => readBytes(start ?? 0, endExclusive ?? size),
+      openRead: (_, {start, endExclusive}) =>
+          readBytes(start ?? 0, endExclusive ?? size),
     );
     _proxy = proxy;
     return proxy.urlFor(_source);
@@ -67,7 +100,40 @@ class MpvTlsRelay {
     int endExclusive, [
     int? expectedSize,
   ]) async {
-    var url = _source;
+    if (_disposed) throw StateError('MPV 播放已结束');
+    final cached = _resolvedUrl;
+    if (cached != null && _now().isBefore(_expires!)) {
+      try {
+        final response = await _follow(
+          cached,
+          start,
+          endExclusive,
+          expectedSize,
+        );
+        startup?.redirectCache = true;
+        return response;
+      } on Object catch (error) {
+        if (identical(cached, _resolvedUrl)) _resolvedUrl = null;
+        if (_disposed || error is StateError || error is FormatException) {
+          rethrow;
+        }
+        if (error is _RangeFailure &&
+            !const {401, 403, 404, 410}.contains(error.status)) {
+          rethrow;
+        }
+      }
+    }
+    return _follow(_source, start, endExclusive, expectedSize);
+  }
+
+  Future<http.StreamedResponse> _follow(
+    Uri url,
+    int start,
+    int endExclusive,
+    int? expectedSize,
+  ) async {
+    DateTime? deadline;
+    var allowed = true;
     final range = '$start-${endExclusive - 1}';
     for (var redirects = 0; redirects <= 5; redirects++) {
       final request = http.Request('GET', url)..followRedirects = false;
@@ -82,28 +148,47 @@ class MpvTlsRelay {
           .send(request)
           .timeout(MpvNetworkPolicy.initialReadTimeout);
       startup?.response();
+      onStatus?.call(response.statusCode);
+      final policy = (response.headers['cache-control'] ?? '').toLowerCase();
+      if (RegExp(r'\bno-(store|cache)\b').hasMatch(policy)) allowed = false;
+      final match = RegExp(r'(?:^|,)\s*max-age\s*=\s*"?(\d+)')
+          .firstMatch(policy);
+      final seconds = match == null ? 120 : int.tryParse(match[1]!) ?? 0;
+      final ttl =
+          seconds.clamp(0, 3600) -
+          30 -
+          (int.tryParse(response.headers['age'] ?? '') ?? 0).clamp(0, 3600);
+      final expires = _now().add(Duration(seconds: ttl));
+      if (deadline == null || expires.isBefore(deadline)) deadline = expires;
       final contentRange = response.headers['content-range'] ?? '';
       final size = int.tryParse(contentRange.split('/').last);
       // 只有已确认长度的完整读取才能直接使用 200，避免拖动后读到文件开头。
       if (response.statusCode == 200 &&
-          start == 0 &&
-          endExclusive == expectedSize &&
-          response.contentLength == expectedSize &&
-          contentRange.isEmpty) {
-        return response;
-      }
-      if (response.statusCode == 206 &&
-          size != null &&
-          size >= endExclusive &&
-          (expectedSize == null || size == expectedSize) &&
-          contentRange.toLowerCase() == 'bytes $range/$size') {
+              start == 0 &&
+              endExclusive == expectedSize &&
+              response.contentLength == expectedSize &&
+              contentRange.isEmpty ||
+          response.statusCode == 206 &&
+              size != null &&
+              size >= endExclusive &&
+              (expectedSize == null || size == expectedSize) &&
+              contentRange.toLowerCase() == 'bytes $range/$size') {
+        if (!allowed) {
+          _resolvedUrl = null;
+        } else if (redirects > 0 &&
+            url != _source &&
+            deadline.isAfter(_now())) {
+          _resolvedUrl = url;
+          _expires = deadline;
+        }
+
         return response;
       }
       await response.stream.listen(null).cancel();
       final location = response.headers['location'];
       if (!const {301, 302, 303, 307, 308}.contains(response.statusCode) ||
           location == null) {
-        throw StateError('MPV 分段读取失败（HTTP ${response.statusCode}）');
+        throw _RangeFailure(response.statusCode);
       }
       url = url.resolve(location);
       if (url.scheme != 'https' || url.userInfo.isNotEmpty) {
@@ -116,8 +201,16 @@ class MpvTlsRelay {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _resolvedUrl = null;
     cache?.close();
     _client.close();
     await _proxy?.dispose();
   }
+}
+
+class _RangeFailure implements Exception {
+  const _RangeFailure(this.status);
+  final int status;
+  @override
+  String toString() => 'MPV 分段读取失败（HTTP $status）';
 }

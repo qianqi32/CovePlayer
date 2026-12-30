@@ -131,6 +131,9 @@ internal class CoveMediaProxyRoute private constructor(
     }
 }
 
+private val mediaConnectionPool = okhttp3.ConnectionPool()
+private val mediaClient by lazy { OkHttpClient.Builder().connectionPool(mediaConnectionPool).build() }
+
 /** Applies negotiated headers only to the primary media URI. */
 internal class PrimaryMediaHeadersDataSourceFactory(
     private val primaryUrl: String,
@@ -143,8 +146,8 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     private val httpFactory: HttpDataSource.Factory = if (
         ignoreInvalidCertificates || mediaProxyRoute.mode != "system" || http2Enabled
     ) {
-        val base = if (ignoreInvalidCertificates) insecureHttpClient() else OkHttpClient()
-        val builder = mediaProxyRoute.configure(base.newBuilder())
+        val base = if (ignoreInvalidCertificates) insecureHttpClient() else mediaClient
+        val builder = mediaProxyRoute.configure(base.newBuilder().connectionPool(mediaConnectionPool))
         builder.addNetworkInterceptor { chain ->
             val request = chain.request()
             val target = request.url
@@ -184,7 +187,7 @@ internal object CoveMediaHttp2 {
         .getBoolean("media_http2_enabled", false)
 
     fun factory(context: Context): HttpDataSource.Factory =
-        if (enabled(context)) OkHttpDataSource.Factory(OkHttpClient())
+        if (enabled(context)) OkHttpDataSource.Factory(mediaClient)
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
         else DefaultHttpDataSource.Factory().setUserAgent(CoveNetworkPolicy.USER_AGENT)
 }

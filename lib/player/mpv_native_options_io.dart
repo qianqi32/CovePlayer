@@ -73,6 +73,18 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       rejectedConfigurationLines: customConfig.rejectedLines,
     );
   }
+  if (applyCustomConfiguration && !customConfig.options.any((option) => option.name.startsWith('gpu-shader-cache'))) {
+    try {
+      final root = await AppDataDirectory.shared.root();
+      final shaders = Directory('${root.cacheDirectory.path}/mpv-shaders');
+      await shaders.create(recursive: true);
+      await _applyOptionalCommand(nativePlayer, ['set', 'gpu-shader-cache-dir', shaders.path]);
+      await _applyOptionalCommand(nativePlayer, const ['set', 'gpu-shader-cache', 'yes']);
+    } on FileSystemException {
+      RuntimeDiagnosticLog.instance.record(level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback, event: 'shader_cache_unavailable');
+    }
+  }
   if (Platform.isAndroid && !ignoreInvalidCertificates) {
     _materializeTlsCaBundle().ignore();
   }
@@ -518,7 +530,7 @@ Future<void> applyMpvNetworkRequestOptions(
   final nativePlayer = player.platform;
   if (nativePlayer is! NativePlayer) return;
   if (hdr) await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
-  if (source != null && (reconnect || skipDurationProbe) &&
+  if (source != null &&
       const {'http', 'https'}.contains(source.scheme)) {
     try {
       final current = await nativePlayer.getProperty('demuxer-lavf-o');

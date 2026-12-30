@@ -420,7 +420,7 @@ internal class Media3Player : EventChannel.StreamHandler {
 
     private fun streamingCacheKey(scope: String, url: String): String {
         // 该缓存键不包含可能含凭据的原始 URL，且同一输入跨进程保持稳定。
-        val source = "${scope.length}:$scope$url"
+        val source = "${scope.length}:$scope${stableStreamUrl(url)}"
         return java.util.UUID.nameUUIDFromBytes(source.toByteArray(Charsets.UTF_8)).toString()
     }
 
@@ -801,7 +801,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     if (offlineOnly) OfflineCacheOnlyDataSourceFactory() else upstreamFactory,
                 )
                 .apply {
-                    if (offlineOnly) setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)
+                    setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                 }
                 .setCacheKeyFactory { offlineCacheKey }
         } else if (onlineCache != null) {
@@ -856,10 +856,11 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
+        val remote = !offlineOnly && Uri.parse(url).scheme in setOf("http", "https")
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
-            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass)
-            else -> androidx.media3.extractor.DefaultExtractorsFactory()
+            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass, remote)
+            else -> streamingExtractors(false)
         }
         val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
             .setSubtitleParserFactory(subtitleParserFactory)
@@ -867,6 +868,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val defaultRenderers = if (onExtensionFailure == null)
             DefaultRenderersFactory(context)
                 .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
+                .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
                 .setMediaCodecSelector(playbackCodecSelector(
                     videoDecoderPreference, audioDecoderPreference, excludedDecoders, extensions = false,
                 ))
@@ -1527,6 +1529,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain)
             .setMediaCodecSelector(selector)
             .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
+            .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
     }
 
     @Volatile var mobileLimitBytes = 0

@@ -34,6 +34,7 @@ class MpvNetworkPolicy {
     if (!const {'http', 'https'}.contains(source.scheme)) return null;
     final keys = current.split(',').map((part) => part.split('=').first.trim()).toSet();
     final additions = [
+      if (!keys.contains('multiple_requests')) 'multiple_requests=1',
       if (enabled && !keys.contains('reconnect')) 'reconnect=1',
       if (enabled && !keys.contains('reconnect_streamed')) 'reconnect_streamed=1',
       if (enabled && !keys.contains('reconnect_delay_max')) 'reconnect_delay_max=5',

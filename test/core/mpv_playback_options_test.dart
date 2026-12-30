@@ -17,7 +17,7 @@ void main() {
     );
     expect(
       merged,
-      'foo=2,reconnect_delay_max=8,reconnect=0,reconnect_streamed=1',
+      'foo=2,reconnect_delay_max=8,reconnect=0,multiple_requests=1,reconnect_streamed=1',
     );
     expect(
       MpvNetworkPolicy.reconnectOptions(network, merged!, enabled: true),
@@ -25,7 +25,7 @@ void main() {
     );
     expect(
       MpvNetworkPolicy.reconnectOptions(network, '', enabled: false),
-      isNull,
+      'multiple_requests=1',
     );
     expect(
       MpvNetworkPolicy.reconnectOptions(
@@ -41,7 +41,7 @@ void main() {
         '',
         enabled: true,
       ),
-      'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5',
+      'multiple_requests=1,reconnect=1,reconnect_streamed=1,reconnect_delay_max=5',
     );
   });
   test('旧杜比视界开关迁移和三档重连偏好持久化', () async {
