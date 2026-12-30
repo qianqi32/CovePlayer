@@ -19,6 +19,20 @@ void main() {
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
+  test('本地和 NAS 海报墙在两端共用分页查询和播放队列', () {
+    const scraped = 'lib/features/scraped_library';
+    requires('$scraped/scraped_library_pages.dart', [
+      'ScrapedWallController(', 'if (isWindowsDesktop) return _desktopWall()',
+      'CupertinoSearchTextField(', 'wall.loadMore()',
+    ]);
+    requires('$scraped/scraped_wall_windows.dart', [
+      'SliverGrid.builder(', 'wall.works[index]', 'ScrapedWorkDetailPage(',
+    ]);
+    requires('$scraped/scraped_work_detail_page.dart', [
+      'LocalMediaPlayerPage(', 'MediaQueue(', 'playSelected', '_desktopDetail(',
+    ]);
+  });
+
   test('文件服务、命令面板、搜索和详情共用业务入口', () {
     requires('$home/desktop_resources_page.dart',['ServerLibrarySummaryController(', 'EmbyDomainRoutesRepository(', 'DesktopBackupAction.exportLocal','DesktopBackupAction.importLocal']);
 requires('$home/desktop_aggregate_page.dart',['继续播放','聚合收藏','追剧日历','按时间混排','TraktCalendarView(']);

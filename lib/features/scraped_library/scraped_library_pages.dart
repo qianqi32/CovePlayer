@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart' as m;
+
+import '../../app/cove_fluent.dart';
+import '../../app/platform_interactions.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_design_system.dart' show CoveMenuAction, CoveMenuButton;
 import 'scraped_add_library_sheet.dart';
@@ -8,6 +12,8 @@ import 'scraped_ui.dart';
 import 'scraped_wall_controller.dart';
 import 'scraped_wall_query.dart';
 import 'scraped_work_detail_page.dart';
+
+part 'scraped_wall_windows.dart';
 
 class ScrapedLibrariesSection extends StatefulWidget {
   const ScrapedLibrariesSection(
@@ -72,6 +78,46 @@ class _SectionState extends State<ScrapedLibrariesSection> {
                 ),
         );
       }
+      if (isWindowsDesktop) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              for (final config in libraries)
+                SizedBox(
+                  width: 240,
+                  child: Column(
+                    children: [
+                      m.ListTile(
+                        tileColor: desktopSoftFill(context),
+                        shape: m.RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        title: Text(
+                          config.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${config.sourceLabel} · ${config.itemCount} 部',
+                        ),
+                        trailing: _LibraryMenu(config, prefs),
+                        onTap: () => openScrapedPage<void>(
+                          context,
+                          prefs,
+                          ScrapedLibraryPage(config, prefs),
+                        ),
+                      ),
+                      ScanProgress(config.id),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child: Column(
@@ -131,11 +177,17 @@ class _LibraryMenu extends StatelessWidget {
     return ListenableBuilder(
       listenable: job,
       builder: (context, _) => CoveMenuButton(
-        builder: (context, open, _) => CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: open,
-          child: const Icon(CupertinoIcons.ellipsis_circle),
-        ),
+        builder: (context, open, _) => isWindowsDesktop
+            ? m.IconButton(
+                tooltip: '管理媒体库',
+                onPressed: open,
+                icon: const Icon(m.Icons.more_horiz),
+              )
+            : CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: open,
+                child: const Icon(CupertinoIcons.ellipsis_circle),
+              ),
         actions: [
           CoveMenuAction(
             label: '增量扫描',
@@ -266,6 +318,7 @@ class _WallState extends State<ScrapedLibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isWindowsDesktop) return _desktopWall();
     final results = wall.works;
     final columns = (MediaQuery.sizeOf(context).width / 116).floor().clamp(
       2,

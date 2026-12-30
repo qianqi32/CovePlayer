@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' as m;
+
+import '../../app/cove_fluent.dart';
+import '../../app/platform_interactions.dart';
 import '../../app/cove_motion.dart';
 import '../../app/router.dart';
 import '../library/android_document_tree_source.dart';
@@ -92,7 +96,7 @@ class ScrapedWorkDetailPage extends StatefulWidget {
 
 class _DetailState extends State<ScrapedWorkDetailPage> {
   late final w = widget.work;
-  late final data = load();
+  late var data = load();
   int? season, episode;
   String? selected, error;
   bool playing = false;
@@ -179,22 +183,24 @@ class _DetailState extends State<ScrapedWorkDetailPage> {
     scrollDirection: Axis.horizontal,
     child: Row(spacing: 8, children: children.toList()),
   );
-  Widget chip(String label, bool active, VoidCallback tap) => CupertinoButton(
-    color: active
-        ? CupertinoTheme.of(context).primaryColor
-        : CupertinoColors.secondarySystemFill.resolveFrom(context),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    onPressed: tap,
-    child: Text(
-      label,
-      style: TextStyle(
-        color: active
-            ? CupertinoTheme.of(context).primaryContrastingColor
-            : CupertinoColors.label.resolveFrom(context),
-        fontSize: 14,
-      ),
-    ),
-  );
+  Widget chip(String label, bool active, VoidCallback tap) => isWindowsDesktop
+      ? CoveDesktopPill(selected: active, onPressed: tap, child: Text(label))
+      : CupertinoButton(
+          color: active
+              ? CupertinoTheme.of(context).primaryColor
+              : CupertinoColors.secondarySystemFill.resolveFrom(context),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          onPressed: tap,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active
+                  ? CupertinoTheme.of(context).primaryContrastingColor
+                  : CupertinoColors.label.resolveFrom(context),
+              fontSize: 14,
+            ),
+          ),
+        );
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: data,
@@ -209,6 +215,82 @@ class _DetailState extends State<ScrapedWorkDetailPage> {
       final file =
           versions.where((f) => f.id == selected).firstOrNull ??
           versions.firstOrNull;
+      final playSelected = file == null || playing
+          ? null
+          : () => play(
+              file,
+              episodes.isEmpty
+                  ? [file]
+                  : [
+                      for (final n in episodes)
+                        n == number
+                            ? file
+                            : inSeason.firstWhere((f) => f.episodeNumber == n),
+                    ],
+            );
+      final controls = <Widget>[
+        if (snapshot.hasError || error != null) ...[
+          Text('${error ?? snapshot.error}'),
+          m.TextButton(
+            onPressed: snapshot.hasError
+                ? () => setState(() => data = load())
+                : playSelected,
+            child: const Text('重试'),
+          ),
+        ],
+        if (seasons.isNotEmpty)
+          rail(
+            seasons.map(
+              (s) => chip(
+                '第 $s 季',
+                s == current,
+                () => setState(() {
+                  season = s;
+                  episode = null;
+                  selected = null;
+                }),
+              ),
+            ),
+          ),
+        if (episodes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          rail(
+            episodes.map(
+              (e) => chip(
+                '第 $e 集',
+                e == number,
+                () => setState(() {
+                  episode = e;
+                  selected = null;
+                }),
+              ),
+            ),
+          ),
+        ],
+        if (file != null) ...[
+          if (file.episodeTitle != null) LibraryNotice(file.episodeTitle!),
+          if (file.episodeOverview != null) Text(file.episodeOverview!),
+          const SizedBox(height: 12),
+          rail(
+            versions.map(
+              (f) => chip(
+                f.versionLabel?.isNotEmpty == true
+                    ? f.versionLabel!
+                    : f.fileName,
+                f == file,
+                () => setState(() => selected = f.id),
+              ),
+            ),
+          ),
+          LibraryNotice(file.fileName),
+          if (!isWindowsDesktop)
+            CupertinoButton.filled(
+              onPressed: playSelected,
+              child: const Text('播放'),
+            ),
+        ],
+      ];
+      if (isWindowsDesktop) return _desktopDetail(controls, playSelected);
       return CoveCupertinoPage(
         title: w.title,
         role: CoveCupertinoPageRole.standard,
@@ -248,74 +330,97 @@ class _DetailState extends State<ScrapedWorkDetailPage> {
             ],
           ),
           if (w.overview != null) LibraryNotice(w.overview!),
-          if (snapshot.hasError || error != null)
-            LibraryNotice('${error ?? snapshot.error}'),
-          if (seasons.isNotEmpty)
-            rail(
-              seasons.map(
-                (s) => chip(
-                  '第 $s 季',
-                  s == current,
-                  () => setState(() {
-                    season = s;
-                    episode = null;
-                    selected = null;
-                  }),
-                ),
-              ),
-            ),
-          if (episodes.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            rail(
-              episodes.map(
-                (e) => chip(
-                  '第 $e 集',
-                  e == number,
-                  () => setState(() {
-                    episode = e;
-                    selected = null;
-                  }),
-                ),
-              ),
-            ),
-          ],
-          if (file != null) ...[
-            if (file.episodeTitle != null) LibraryNotice(file.episodeTitle!),
-            if (file.episodeOverview != null) Text(file.episodeOverview!),
-            const SizedBox(height: 12),
-            rail(
-              versions.map(
-                (f) => chip(
-                  f.versionLabel?.isNotEmpty == true
-                      ? f.versionLabel!
-                      : f.fileName,
-                  f == file,
-                  () => setState(() => selected = f.id),
-                ),
-              ),
-            ),
-            LibraryNotice(file.fileName),
-            CupertinoButton.filled(
-              onPressed: playing
-                  ? null
-                  : () => play(
-                      file,
-                      episodes.isEmpty
-                          ? [file]
-                          : [
-                              for (final n in episodes)
-                                n == number
-                                    ? file
-                                    : inSeason.firstWhere(
-                                        (f) => f.episodeNumber == n,
-                                      ),
-                            ],
-                    ),
-              child: const Text('播放'),
-            ),
-          ],
+          ...controls,
         ],
       );
     },
   );
+
+  Widget _desktopDetail(List<Widget> controls, VoidCallback? playSelected) {
+    final theme = m.Theme.of(context);
+    return CoveDesktopPage(
+      title: w.title,
+      actions: const [],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              children: [
+                Positioned.fill(child: ScrapedArtwork(w, wide: true)),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          m.Colors.black.withValues(alpha: .9),
+                          m.Colors.black54,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Row(
+                    children: [
+                      if (MediaQuery.sizeOf(context).width >= 580) ...[
+                        SizedBox(
+                          width: 162,
+                          height: 243,
+                          child: ScrapedArtwork(w),
+                        ),
+                        const SizedBox(width: 24),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              w.title,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: m.Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              [
+                                if (w.year != null) '${w.year}',
+                                if (w.rating case final rating?)
+                                  '★ ${rating.toStringAsFixed(1)}',
+                                ...w.genres,
+                              ].join(' · '),
+                              style: const TextStyle(color: m.Colors.white70),
+                            ),
+                            const SizedBox(height: 24),
+                            m.FilledButton.icon(
+                              onPressed: playSelected,
+                              icon: const Icon(m.Icons.play_arrow_rounded),
+                              label: Text(playing ? '正在打开' : '开始播放'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          ...controls,
+          if (w.overview case final overview?)
+            Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: Text(
+                overview,
+                style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
