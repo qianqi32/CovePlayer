@@ -67,10 +67,15 @@ void main() {
   );
 
   test(
-    'no-usable-source fixture ends negotiation with a bounded error',
+    'missing URLs allow static playback but explicitly unsupported streams fail',
     () async {
       final fixture = await _fixture('playback_info_no_usable_source.json');
 
+      final fallback = resolver.fromPlaybackInfo(_server, 'item-unavailable', fixture);
+      expect(fallback.playMethod, 'DirectPlay');
+      expect(fallback.source.path, startsWith('/Videos/item-unavailable/stream'));
+      final source = (fixture['MediaSources'] as List).single as Map<String, dynamic>;
+      source['DirectStreamUrl'] = '/Videos/item-unavailable/unsupported';
       expect(
         () => resolver.fromPlaybackInfo(_server, 'item-unavailable', fixture),
         throwsA(
@@ -106,7 +111,7 @@ void main() {
       );
 
       final activity = File(
-        'android/app/src/main/kotlin/com/coveplayer/app/MainActivity.kt',
+        'android/app/src/main/kotlin/com/coveplayer/app/Media3StreamingCache.kt',
       ).readAsStringSync();
       expect(activity, contains('return delegate.open(dataSpec)'));
       expect(activity, isNot(contains('dataSpec.position == 0')));

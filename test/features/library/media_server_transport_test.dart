@@ -34,7 +34,7 @@ void main() {
 
   test('detail playback only falls back from marked transport failures', () {
     final detailPage = File(
-      'lib/features/library/media_detail_page.dart',
+      'lib/features/library/media_detail_playback_actions.dart',
     ).readAsStringSync();
 
     expect(
@@ -225,7 +225,10 @@ class _PlaybackInfoOnlyClient extends http.BaseClient {
         utf8.encode(
           jsonEncode({
             'MediaSources': [
-              {'DirectStreamUrl': '/Videos/movie-1/stream.mp4'},
+              {
+                'SupportsDirectStream': true,
+                'DirectStreamUrl': '/Videos/movie-1/stream.mp4',
+              },
             ],
           }),
         ),

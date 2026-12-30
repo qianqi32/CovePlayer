@@ -106,13 +106,19 @@ void main() {
           final trickplayJpeg = File(
             'assets/images/cove_logo.jpg',
           ).readAsBytesSync();
+          final items = flavor.path(flavor.kind == ServerKind.jellyfin
+              ? '/Items'
+              : '/Users/user-1/Items');
+          final views = flavor.path(flavor.kind == ServerKind.jellyfin
+              ? '/UserViews'
+              : '/Users/user-1/Views');
           final client = MockClient((request) async {
             requests.add(request);
             expect(request.headers['X-Emby-Token'], 'token');
             expect(request.headers['Authorization'], contains('Token="token"'));
             final path = request.url.path;
             if (request.method == 'GET' &&
-                path == flavor.path('/Users/user-1/Views')) {
+                path == views) {
               return _itemsResponse([
                 {
                   'Id': 'library-1',
@@ -131,12 +137,12 @@ void main() {
               });
             }
             if (request.method == 'GET' &&
-                path == flavor.path('/Users/user-1/Items') &&
+                path == items &&
                 request.url.queryParameters['SearchTerm'] == 'Movie') {
               return _itemsResponse([_movieJson]);
             }
             if (request.method == 'GET' &&
-                path == flavor.path('/Users/user-1/Items/movie-1')) {
+                path == '$items/movie-1') {
               return _jsonResponse(_folderDetailJson);
             }
             if (request.method == 'GET' && path == flavor.path('/Items')) {
@@ -247,7 +253,7 @@ void main() {
           expect(detail.id, 'movie-1');
           expect(detail.imageBaseUrl, flavor.baseUrl);
           expect(image.path, flavor.path('/Items/movie-1/Images/Primary'));
-          expect(image.queryParameters['api_key'], 'token');
+          expect(image.queryParameters.containsKey('api_key'), isFalse);
           expect(target.reportServerUrl, flavor.baseUrl);
           expect(
             preview,
@@ -255,7 +261,7 @@ void main() {
           );
 
           final paths = requests.map((request) => request.url.path).toList();
-          expect(paths, contains(flavor.path('/Users/user-1/Views')));
+          expect(paths, contains(views));
           expect(paths, contains(flavor.path('/Items/Counts')));
           expect(paths, contains(flavor.path('/Items/movie-1/PlaybackInfo')));
           expect(paths, contains(flavor.path('/Sessions/Playing')));

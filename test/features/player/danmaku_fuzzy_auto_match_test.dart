@@ -76,47 +76,51 @@ void main() {
       );
     });
 
-    test('auto-selects best candidate across isMatched=false, search results, and multi-platform candidates', () {
+    test('同分平台候选保留人工选择，唯一有效候选可自动匹配', () {
       const request = DanmuApiRequest(
         title: '斗罗大陆2 绝世唐门',
         season: 1,
         episode: 5,
       );
 
+      const candidates = [
+        DanmuApiMatchCandidate(
+          episodeId: 1001,
+          label: '第 5 集 预告片',
+          animeTitle: '斗罗大陆Ⅱ 绝世唐门',
+          episodeTitle: '精彩免费试看',
+          automaticMatch: false,
+        ),
+        DanmuApiMatchCandidate(
+          episodeId: 1002,
+          label: '第 6 集',
+          animeTitle: '斗罗大陆Ⅱ 绝世唐门',
+          episodeTitle: '第 6 集',
+          automaticMatch: true,
+        ),
+        DanmuApiMatchCandidate(
+          episodeId: 1003,
+          label: '[qq] 斗罗大陆Ⅱ 绝世唐门 - 第5集',
+          animeTitle: '[qq] 斗罗大陆Ⅱ 绝世唐门',
+          episodeTitle: '第5集',
+          automaticMatch: false,
+        ),
+        DanmuApiMatchCandidate(
+          episodeId: 1004,
+          label: '[iqiyi] 斗罗大陆2 绝世唐门 - 第5集',
+          animeTitle: '[iqiyi] 斗罗大陆2 绝世唐门',
+          episodeTitle: '第5集',
+          automaticMatch: false,
+        ),
+      ];
+      expect(matcher.selectBestAutomaticCandidate(
+        request: request,
+        candidates: candidates,
+      ), isNull);
       final picked = matcher.selectBestAutomaticCandidate(
         request: request,
-        candidates: const [
-          DanmuApiMatchCandidate(
-            episodeId: 1001,
-            label: '第 5 集 预告片',
-            animeTitle: '斗罗大陆Ⅱ 绝世唐门',
-            episodeTitle: '精彩免费试看',
-            automaticMatch: false,
-          ),
-          DanmuApiMatchCandidate(
-            episodeId: 1002,
-            label: '第 6 集',
-            animeTitle: '斗罗大陆Ⅱ 绝世唐门',
-            episodeTitle: '第 6 集',
-            automaticMatch: true,
-          ),
-          DanmuApiMatchCandidate(
-            episodeId: 1003,
-            label: '[qq] 斗罗大陆Ⅱ 绝世唐门 - 第5集',
-            animeTitle: '[qq] 斗罗大陆Ⅱ 绝世唐门',
-            episodeTitle: '第5集',
-            automaticMatch: false,
-          ),
-          DanmuApiMatchCandidate(
-            episodeId: 1004,
-            label: '[iqiyi] 斗罗大陆2 绝世唐门 - 第5集',
-            animeTitle: '[iqiyi] 斗罗大陆2 绝世唐门',
-            episodeTitle: '第5集',
-            automaticMatch: false,
-          ),
-        ],
+        candidates: candidates.take(3).toList(),
       );
-
       expect(picked?.episodeId, 1003);
     });
 

@@ -45,11 +45,13 @@ void main() {
           _embyServer,
           'episode-1',
           runtime: PlaybackRuntime.androidMedia3,
+          probeStreamPrefix: true,
         );
         final second = await repository.playbackTarget(
           _embyServer,
           'episode-2',
           runtime: PlaybackRuntime.androidMedia3,
+          probeStreamPrefix: true,
         );
 
         expect(first.source.path, '/emby/Videos/episode-1/stream.mp4');

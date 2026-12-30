@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cove_player/core/cache/media_snapshot_store.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/app/router.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
@@ -270,9 +271,9 @@ void main() {
     expect(target.mediaSourceId, 'h264-mp4');
     expect(target.source.path, '/Videos/movie-1/original.mp4');
     expect(target.source.queryParameters['api_key'], 'token');
-    expect(target.mediaHeaders, const {'User-Agent': 'CovePlayer/0.1'});
-    expect(target.mediaHeaders.containsKey('X-Emby-Token'), isFalse);
-    expect(target.mediaHeaders.containsKey('Authorization'), isFalse);
+    expect(target.mediaHeaders['User-Agent'], 'CovePlayer/0.1');
+    expect(target.mediaHeaders['X-Emby-Token'], _server.token);
+    expect(target.mediaHeaders['Authorization'], target.headers['Authorization']);
     expect(target.headers['X-Emby-Token'], 'token');
   });
 
@@ -956,7 +957,7 @@ void main() {
     expect(body.containsKey('PlaySessionId'), isFalse);
     expect(routed?.target.mediaSourceId, 'source-2');
     expect(routed?.target.playSessionId, 'selected-session');
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('详情通过下拉列表选择版本、音轨和字幕', (tester) async {
     _mockOfflineDownloads();
@@ -1018,7 +1019,6 @@ void main() {
   });
 
   testWidgets('Windows 详情首屏可切换媒体源并同步轨道', (tester) async {
-    MediaSnapshotStore.configure(enabled:false,maximumAge:Duration.zero);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view
@@ -1083,7 +1083,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is RichText &&
-            widget.text.toPlainText().contains('分辨率  3840 × 2160'),
+            widget.text.toPlainText().contains('分辨率  3840x2160'),
       ),
       findsOneWidget,
     );
@@ -1091,7 +1091,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is RichText &&
-            widget.text.toPlainText().contains('视频编码  HEVC'),
+            widget.text.toPlainText().contains('编码  hevc'),
       ),
       findsOneWidget,
     );
@@ -1168,7 +1168,7 @@ void main() {
     expect(find.text('示例影片'), findsAtLeastNWidgets(1));
     expect(find.textContaining('播放信息请求失败'), findsOneWidget);
     expect(routed, isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
 
 const _twoVersions = <Map<String, dynamic>>[
@@ -1183,6 +1183,12 @@ const _twoVersions = <Map<String, dynamic>>[
         'Index': 1,
         'Type': 'Audio',
         'DisplayTitle': 'English stereo',
+        'Codec': 'aac',
+      },
+      {
+        'Index': 5,
+        'Type': 'Audio',
+        'DisplayTitle': 'Commentary',
         'Codec': 'aac',
       },
       {
@@ -1251,6 +1257,15 @@ Widget _detailHarness({
   required MediaServerRepository repository,
   ValueChanged<PlayerRouteArguments>? onPlayerRoute,
 }) => MaterialApp(
+  builder: (context, child) => CoveDesignSystemScope(
+    style: defaultTargetPlatform == TargetPlatform.windows
+        ? CoveInterfaceStyle.fluent
+        : CoveInterfaceStyle.material3,
+    child: MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child!,
+    ),
+  ),
   localizationsDelegates: const [fluent.FluentLocalizations.delegate,GlobalMaterialLocalizations.delegate,GlobalWidgetsLocalizations.delegate],
   onGenerateRoute: (settings) {
     if (settings.name == AppRoutes.player) {
@@ -1270,13 +1285,18 @@ Widget _detailHarness({
         type: 'Movie',
         isFolder: false,
       ),
-      preferences: AppPreferences(),
+      preferences: AppPreferences()..setPrivatePlayback(true),
       repository: repository,
     ),
   ),
 );
 
 void _mockOfflineDownloads() {
+  MediaSnapshotStore.configure(enabled: false, maximumAge: null);
+  addTearDown(() => MediaSnapshotStore.configure(
+    enabled: true,
+    maximumAge: const Duration(days: 30),
+  ));
   const downloads = MethodChannel('cove_player/offline_downloads');
   const events = MethodChannel('cove_player/offline_download_events');
   final messenger =

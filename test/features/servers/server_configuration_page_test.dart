@@ -5,7 +5,6 @@ import 'package:cove_player/features/servers/server.dart';
 import 'package:cove_player/features/servers/server_authenticator.dart';
 import 'package:cove_player/features/servers/server_configuration_page.dart';
 import 'package:cove_player/features/servers/session_controller.dart';
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,19 +52,13 @@ void main() {
     expect(find.text('服务器线路'), findsOneWidget);
     expect(find.text('观看记录'), findsOneWidget);
     expect(find.text('媒体库统计'), findsOneWidget);
-    final strmSwitchFinder = find.byWidgetPredicate(
-      (widget) => widget is Switch || widget is fluent.ToggleSwitch,
+    final tile = tester.widget<CoveSettingsTile>(
+      find.byWidgetPredicate(
+        (widget) => widget is CoveSettingsTile && widget.title == 'STRM 直链播放',
+      ),
     );
-    expect(strmSwitchFinder, findsOneWidget);
-    final strmSwitch = tester.widget<Widget>(strmSwitchFinder);
-    if (strmSwitch is Switch) {
-      expect(strmSwitch.value, isTrue);
-      expect(strmSwitch.onChanged, isNull);
-    } else {
-      final fluentSwitch = strmSwitch as fluent.ToggleSwitch;
-      expect(fluentSwitch.checked, isTrue);
-      expect(fluentSwitch.onChanged, isNull);
-    }
+    expect(tile.value, '自动检测');
+    expect(tile.onTap, isNull);
   });
 
   testWidgets('server routes stay unavailable for Jellyfin', (tester) async {
@@ -88,6 +81,6 @@ void main() {
       ),
     );
     expect(routeTile.enabled, isFalse);
-    expect(routeTile.value, '仅 Emby');
+    expect(routeTile.value, '仅 Emby 和 Plex');
   });
 }

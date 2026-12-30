@@ -366,15 +366,25 @@ void main() {
       final similar = await repository.similarItems(rootServer, 'movie-1');
       final chapters = await repository.chapters(rootServer, 'movie-1');
       final segments = await repository.mediaSegments(rootServer, 'movie-1');
-      final series = await repository.detail(rootServer, 'series-1');
-      final playlist = await repository.detail(rootServer, 'playlist-1');
-      final boxSet = await repository.detail(rootServer, 'box-1');
+      final series = await repository.detailHierarchy(
+        rootServer,
+        await repository.detail(rootServer, 'series-1'),
+      );
+      final playlist = await repository.detailHierarchy(
+        rootServer,
+        await repository.detail(rootServer, 'playlist-1'),
+      );
+      final boxSet = await repository.detailHierarchy(
+        rootServer,
+        await repository.detail(rootServer, 'box-1'),
+      );
 
       expect(similar.single.id, 'similar-1');
       expect(chapters.single.name, 'Opening');
       expect(segments.single.type, 'Intro');
       expect(series.seasons.single.id, 'season-1');
-      expect(series.children.single.id, 'episode-1');
+      final queue = await repository.playableEpisodesFor(rootServer, series);
+      expect(queue.single.id, 'episode-1');
       expect(playlist.children.single.id, 'playlist-item-1');
       expect(boxSet.children.single.id, 'box-item-1');
 

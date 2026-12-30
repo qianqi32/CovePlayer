@@ -1,21 +1,18 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contracts/player_library_source.dart';
+
 void main() {
-  final source = File(
-    'lib/features/home/server_home_page.dart',
-  ).readAsStringSync();
+  final source = readDartLibrary('lib/features/home/server_home_page.dart');
 
   test('Android phone recommendations use an immersive Hero branch', () {
     expect(source, contains('defaultTargetPlatform == TargetPlatform.android'));
     expect(source, contains('mediaQuery.orientation == Orientation.portrait'));
     expect(source, contains('mediaQuery.size.shortestSide < 600'));
     expect(source, contains('static const _mobileViewportFraction = 1.0;'));
-    expect(source, contains('static const _mobileHeroAspectRatio = .66;'));
     expect(
       source,
-      contains('(width / _mobileHeroAspectRatio).clamp(540.0, 700.0)'),
+      contains('(width * .94).clamp(0.0, viewportSize.height * .54)'),
     );
     expect(
       source,
@@ -46,14 +43,14 @@ void main() {
     expect(source, contains('SystemUiMode.edgeToEdge'));
     expect(source, contains('extendBodyBehindAppBar: immersiveHero'));
     expect(source, contains('class _AndroidFeaturedMedia'));
-    expect(source, contains('item.primaryImageTag?.trim().isNotEmpty == true'));
-    expect(source, contains('item.primaryImageAspectRatio'));
+    expect(source, contains('item.backdropImageTag?.trim().isNotEmpty == true'));
+    expect(source, contains('MediaImageRequest.primary('));
     expect(source, contains('MediaImageRequest.logo('));
     expect(source, contains('item.rating'));
     expect(source, contains('item.officialRating'));
     expect(source, contains('item.genres'));
     expect(source, contains('item.overview?.trim()'));
-    expect(source, contains('alignment: Alignment.bottomCenter'));
+    expect(source, contains('end: Alignment.bottomCenter'));
     expect(source, contains('filterQuality: FilterQuality.high'));
     expect(source, contains('maxLines: 2'));
   });
