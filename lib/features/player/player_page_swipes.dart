@@ -149,9 +149,9 @@ extension _PlayerPageSwipes on _PlayerPageState {
 
     switch (gesture) {
       case _SinglePointerGesture.seek:
-        _cancelHorizontalSeek =
-            _isAndroid &&
-            _singlePointerStart.dy - details.localFocalPoint.dy > 55;
+        final cancel = _isAndroid && seekCancelCorner(details.localFocalPoint, MediaQuery.sizeOf(context));
+        if (cancel && !_cancelHorizontalSeek) _hapticFeedback();
+        _cancelHorizontalSeek = cancel;
         _onGestureSeekUpdate(delta.dx, MediaQuery.sizeOf(context).width);
       case _SinglePointerGesture.vertical:
         _onVerticalGestureUpdate(delta.dy, MediaQuery.sizeOf(context).height);

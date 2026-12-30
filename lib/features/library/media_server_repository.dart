@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../core/network/playback_preload_gate.dart';
+import '../../core/network/origin_traffic_gate.dart';
 import 'dart:convert';
 import 'dart:math' show max;
 

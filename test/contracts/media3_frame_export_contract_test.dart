@@ -139,15 +139,17 @@ void main() {
   );
 
   test(
-    'MPV and Windows export the native video frame through a save dialog',
+    'MPV 与 Windows 截图直接保存并显示预览',
     () {
       final playerPage = readPlayerLibrary();
       final mpvVideo = _projectFile('lib/player/mpv_video.dart');
 
       expect(playerPage, contains('await _exportNativeFrame()'));
-      expect(playerPage, contains('getSaveLocation('));
-      expect(playerPage, contains('XFile.fromData('));
-      expect(playerPage, contains("mimeType: 'image/png'"));
+      final preview = _projectFile('lib/features/player/frame_preview.dart');
+      expect(playerPage, contains('await saveDesktopFrame('));
+      expect(playerPage, contains('showFramePreview('));
+      expect(preview, contains('XFile.fromData('));
+      expect(preview, contains("mimeType: 'image/png'"));
       expect(playerPage, contains('_usesNativeVideo && (_isWindows || _isAndroid)'));
       expect(playerPage, contains('await _nativeController.screenshot()'));
       expect(playerPage, contains('!_source.offlineOnly'));

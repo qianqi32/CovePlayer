@@ -1,42 +1,166 @@
 import 'dart:async';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+
+Duration? parseRetryAfter(String? value, DateTime now) {
+  final normalized = value?.trim();
+  if (normalized == null || normalized.isEmpty) return null;
+  final seconds = int.tryParse(normalized);
+  if (seconds != null) {
+    return seconds <= 0 ? Duration.zero : Duration(seconds: min(seconds, 120));
+  }
+  final match = RegExp(
+    r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
+    r'(\d{2}):(\d{2}):(\d{2})\s+GMT$',
+  ).firstMatch(normalized);
+  if (match == null) return null;
+  const months = {
+    'jan': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'aug': 8,
+    'sep': 9,
+    'oct': 10,
+    'nov': 11,
+    'dec': 12,
+  };
+  final month = months[match.group(2)!.toLowerCase()];
+  if (month == null) return null;
+  final date = DateTime.utc(
+    int.parse(match.group(3)!),
+    month,
+    int.parse(match.group(1)!),
+    int.parse(match.group(4)!),
+    int.parse(match.group(5)!),
+    int.parse(match.group(6)!),
+  );
+  final duration = date.difference(now.toUtc());
+  return duration.isNegative ? Duration.zero : duration;
+}
 
 class OriginTrafficGate {
-  OriginTrafficGate._();
-  static final instance = OriginTrafficGate._();
-  final _active = <String, int>{};
+  static final instance = OriginTrafficGate();
+  final _queues = <(String, bool), _OriginQueue>{};
   final _cooldowns = <String, DateTime>{};
-  final _waiters = <String, List<Completer<void>>>{};
+  final _failures = <String, int>{};
+  final _servers = <String, String>{};
+  void Function(String origin)? onCooldown;
 
-  Future<T> run<T>(String origin, Future<T> Function() action, {bool image = false}) async {
-    final key = _key(origin, image);
-    final until = _cooldowns[origin];
-    if (until != null && until.isAfter(DateTime.now())) await Future<void>.delayed(until.difference(DateTime.now()));
-    final limit = image ? 6 : 3;
-    while ((_active[key] ?? 0) >= limit) {
-      final waiter = Completer<void>();
-      (_waiters[key] ??= <Completer<void>>[]).add(waiter);
-      await waiter.future;
+  void bind(String server, Uri uri) => _servers[server] = uri.origin;
+  String? originFor(String server) => _servers[server];
+
+  Duration remaining(String origin) {
+    final delay = _cooldowns[origin]?.difference(DateTime.now());
+    if (delay == null || delay.isNegative) {
+      _cooldowns.remove(origin);
+      return Duration.zero;
     }
-    _active[key] = (_active[key] ?? 0) + 1;
+    return delay;
+  }
+
+  void response(Uri uri, int status, String? retryAfter) {
+    final key = uri.origin;
+    if (status != 429 && !(status == 503 && retryAfter != null)) {
+      if (status < 400 && remaining(key) == Duration.zero) _failures.remove(key);
+      return;
+    }
+    final now = DateTime.now();
+    final exponent = _failures[key] ?? 0;
+    _failures[key] = min(exponent + 1, 5);
+    final delay = parseRetryAfter(retryAfter, now) ??
+        Duration(milliseconds: (5000 << exponent) + Random().nextInt(1000));
+    final end = now.add(Duration(milliseconds: delay.inMilliseconds.clamp(5000, 120000)));
+    if (_cooldowns[key]?.isAfter(end) != true) _cooldowns[key] = end;
+    onCooldown?.call(key);
+  }
+
+  Future<T> run<T>(Uri uri, Future<T> Function() request, {
+    bool image = false, bool playback = false, bool background = false, Future<void>? abort,
+  }) async {
+    if (background || image) {
+      while (remaining(uri.origin) > Duration.zero) {
+        final delay = Future<void>.delayed(remaining(uri.origin));
+        if (abort == null) {
+          await delay;
+        } else if (await Future.any([delay.then((_) => false), abort.then((_) => true)])) {
+          throw http.RequestAbortedException(uri);
+        }
+      }
+    }
+    final key = (uri.origin, image);
+    final queue = _queues.putIfAbsent(key, () => _OriginQueue(image));
+    final ticket = Completer<void>();
+    final waiting = playback ? queue.priority : queue.normal;
+    waiting.add(ticket);
+    abort?.then((_) {
+      if (waiting.remove(ticket)) ticket.completeError(http.RequestAbortedException(uri));
+    });
+    queue.pump();
+    await ticket.future;
+    if ((background || image) && remaining(uri.origin) > Duration.zero) {
+      queue.active--;
+      queue.pump();
+      return run(uri, request, image: image, background: background, abort: abort);
+    }
     try {
-      return await action();
+      return await request();
     } finally {
-      _active[key] = ((_active[key] ?? 1) - 1).clamp(0, limit);
-      final waiter = _waiters[key]?.isNotEmpty == true ? _waiters[key]!.removeAt(0) : null;
-      if (waiter != null && !waiter.isCompleted) waiter.complete();
+      queue.active--;
+      queue.pump();
+      if (queue.active == 0 && !queue.scheduled && queue.next.isBefore(DateTime.now())) _queues.remove(key);
     }
   }
+}
 
-  void coolDown(String origin, Duration duration) {
-    final bounded = duration < const Duration(seconds: 5)
-        ? const Duration(seconds: 5)
-        : duration > const Duration(seconds: 120)
-        ? const Duration(seconds: 120)
-        : duration;
-    final until = DateTime.now().add(bounded);
-    final current = _cooldowns[origin];
-    if (current == null || until.isAfter(current)) _cooldowns[origin] = until;
+class _OriginQueue {
+  _OriginQueue(this.image);
+  final bool image;
+  final normal = <Completer<void>>[];
+  final priority = <Completer<void>>[];
+  var active = 0;
+  var scheduled = false;
+  var next = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void pump() {
+    while (active < (image ? 6 : 3) && (normal.isNotEmpty || priority.isNotEmpty)) {
+      final delay = next.difference(DateTime.now());
+      if (priority.isEmpty && delay > Duration.zero) {
+        if (!scheduled) {
+          scheduled = true;
+          Timer(delay, () {
+            scheduled = false;
+            pump();
+          });
+        }
+        return;
+      }
+      if (!image) next = DateTime.now().add(const Duration(milliseconds: 65));
+      active++;
+      (priority.isEmpty ? normal : priority).removeAt(0).complete();
+    }
+  }
+}
+
+class OriginImageClient extends http.BaseClient {
+  final _client = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    final gate = OriginTrafficGate.instance;
+    return gate.run(request.url, () async {
+      final response = await _client.send(request);
+      gate.response(request.url, response.statusCode, response.headers['retry-after']);
+      final bytes = await response.stream.toBytes();
+      return http.StreamedResponse(Stream.value(bytes), response.statusCode,
+          contentLength: bytes.length, headers: response.headers, request: request);
+    }, image: true);
   }
 
-  String _key(String origin, bool image) => '$origin|image';
+  @override
+  void close() => _client.close();
 }

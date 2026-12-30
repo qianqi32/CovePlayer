@@ -15,6 +15,12 @@ void requires(String path, List<String> references) {
 
 void main() {
   const home = 'lib/features/home';
+  test('两端共享字幕策略与截图预览', () {
+    requires('$home/home_settings_tracks.dart', ['foreignSubtitlesOnly']);
+    requires('lib/features/player/player_page_track_defaults.dart', ['foreignSubtitleLanguage(']);
+    requires('lib/features/player/frame_preview.dart', ['frameAction', 'launchUrl', 'Duration(seconds: 5)']);
+    requires('lib/core/cache/cove_image_cache_config_io.dart', ['OriginImageClient()']);
+  });
   const player = 'lib/features/player';
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';

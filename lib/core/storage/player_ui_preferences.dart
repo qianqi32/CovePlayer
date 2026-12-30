@@ -70,6 +70,7 @@ class PlayerUiPreferences {
     this.showSeekThumbnail = true,
     this.chapterDisplayMode = PlayerChapterDisplayMode.full,
     this.matchFrameRate = false,
+    this.foreignSubtitlesOnly = false,
     this.normalizeMovies = false,
     this.boostDialogue = false,
     this.offlineLimitGb = 0,
@@ -167,6 +168,7 @@ class PlayerUiPreferences {
   final bool showSeekThumbnail;
   final PlayerChapterDisplayMode chapterDisplayMode;
   final bool matchFrameRate;
+  final bool foreignSubtitlesOnly;
   final bool normalizeMovies;
   final bool boostDialogue;
   final int offlineLimitGb;
@@ -237,6 +239,7 @@ class PlayerUiPreferences {
     bool? showSeekThumbnail,
     PlayerChapterDisplayMode? chapterDisplayMode,
     bool? matchFrameRate,
+    bool? foreignSubtitlesOnly,
     bool? normalizeMovies,
     bool? boostDialogue,
     int? offlineLimitGb,
@@ -326,6 +329,7 @@ class PlayerUiPreferences {
     showSeekThumbnail: showSeekThumbnail ?? this.showSeekThumbnail,
     chapterDisplayMode: chapterDisplayMode ?? this.chapterDisplayMode,
     matchFrameRate: matchFrameRate ?? this.matchFrameRate,
+    foreignSubtitlesOnly: foreignSubtitlesOnly ?? this.foreignSubtitlesOnly,
     normalizeMovies: normalizeMovies ?? this.normalizeMovies,
     boostDialogue: boostDialogue ?? this.boostDialogue,
     offlineLimitGb: offlineLimitGb ?? this.offlineLimitGb,
@@ -399,6 +403,7 @@ class PlayerUiPreferences {
     'showSeekThumbnail': showSeekThumbnail,
     'chapterDisplayMode': chapterDisplayMode.name,
     'matchFrameRate': matchFrameRate,
+    'foreignSubtitlesOnly': foreignSubtitlesOnly,
     'normalizeMovies': normalizeMovies,
     'boostDialogue': boostDialogue,
     'offlineLimitGb': offlineLimitGb,
@@ -450,6 +455,7 @@ class PlayerUiPreferences {
 
   static PlayerUiPreferences? fromJson(Object? value) {
     if (value is! Map) return null;
+    if (value.containsKey('foreignSubtitlesOnly') && value['foreignSubtitlesOnly'] is! bool) return null;
     if (value case {'rewindSeconds': int rewind, 'forwardSeconds': int forward}
         when rewind >= 1 && rewind <= 60 && forward >= 1 && forward <= 60) {
       return _decode(value, rewind, forward);
@@ -588,6 +594,7 @@ class PlayerUiPreferences {
         PlayerChapterDisplayMode.full,
       ),
       matchFrameRate: readBool('matchFrameRate', false),
+      foreignSubtitlesOnly: readBool('foreignSubtitlesOnly', false),
       normalizeMovies: readBool('normalizeMovies', false),
       boostDialogue: readBool('boostDialogue', false),
       offlineLimitGb:
@@ -701,6 +708,7 @@ class PlayerUiPreferences {
           showSeekThumbnail == other.showSeekThumbnail &&
           chapterDisplayMode == other.chapterDisplayMode &&
           matchFrameRate == other.matchFrameRate &&
+          foreignSubtitlesOnly == other.foreignSubtitlesOnly &&
           normalizeMovies == other.normalizeMovies &&
           boostDialogue == other.boostDialogue &&
           offlineLimitGb == other.offlineLimitGb &&
@@ -766,6 +774,7 @@ class PlayerUiPreferences {
     showSeekThumbnail,
     chapterDisplayMode,
     matchFrameRate,
+    foreignSubtitlesOnly,
     normalizeMovies,
     boostDialogue,
     offlineLimitGb,

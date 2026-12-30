@@ -55,19 +55,8 @@ extension _PlayerPageDialogs on _PlayerPageState {
     final fileName =
         'CovePlayer-frame-${DateTime.now().millisecondsSinceEpoch}.png';
     try {
-      final location = await getSaveLocation(
-        suggestedName: fileName,
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'PNG image', extensions: ['png']),
-        ],
-      );
-      if (location == null) {
-        _showFrameExportMessage('已取消导出当前帧');
-        return;
-      }
-      final file = XFile.fromData(bytes, mimeType: 'image/png', name: fileName);
-      await file.saveTo(location.path);
-      _showFrameExportMessage('已保存当前帧');
+      final uri = await saveDesktopFrame(bytes, fileName);
+      if (mounted) showFramePreview(context, bytes, uri);
     } on Object {
       _showFrameExportMessage('导出当前帧失败');
     }

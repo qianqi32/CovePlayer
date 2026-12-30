@@ -4,6 +4,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'crowd_segments.dart';
 import 'playback_prewarm_controller.dart';
+import 'viewing_policy.dart';
+import 'frame_preview.dart';
 import 'watch_stats.dart';
 import 'video_quality_selector.dart';
 import '../../player/playback_channels.dart';
@@ -1503,6 +1505,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _actions.setMethodCallHandler((call) async {
         if (!mounted || _isLeaving) return;
         switch (call.method) {
+          case 'framePreview':
+            final data = call.arguments as Map;
+            showFramePreview(context, data['preview'] as Uint8List, Uri.parse(data['uri'] as String));
           case 'memoryPressure':
             if (_usesMpv) _mpvController.onMemoryPressure?.call(call.arguments as int);
           case 'toggle':

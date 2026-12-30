@@ -219,6 +219,14 @@ extension _HomeSettingsTracks on _SettingsTabState {
       onChanged: preferences.setRememberSubtitleTrack,
     ),
     _trackLanguageTile(context, audio: false),
+    CoveSettingsSwitchTile(
+      icon: Icons.translate_rounded,
+      title: context.l10n.text('仅外语自动开启字幕'),
+      value: preferences.playerUiPreferences.foreignSubtitlesOnly,
+      onChanged: (value) => preferences.setPlayerUiPreferences(
+        preferences.playerUiPreferences.copyWith(foreignSubtitlesOnly: value),
+      ),
+    ),
     if (!kIsWeb)
       CoveSettingsChoiceTile<SubtitleChineseConversionPreference>(
         icon: Icons.translate_rounded,

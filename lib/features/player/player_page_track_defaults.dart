@@ -166,11 +166,25 @@ extension _PlayerPageTrackDefaults on _PlayerPageState {
       if (audio != null) _selectTrack('audio', audio, revealControls: false);
     }
     if (!_appliedSubtitleLanguage && _subtitleTracks.isNotEmpty) {
+      var language = _preferences.subtitleLanguage;
+      if (widget.preferences.playerUiPreferences.foreignSubtitlesOnly) {
+        final audio = _audioTracks.where((track) => track.selected).firstOrNull;
+        if (audio == null) return;
+        final choice = foreignSubtitleLanguage(
+          preferred: language,
+          locale: Localizations.localeOf(context).languageCode,
+          audio: audio.language,
+          label: audio.label,
+        );
+        if (choice == TrackLanguagePreference.system) {
+          _appliedSubtitleLanguage = true;
+          _selectTrack('subtitle', null, revealControls: false);
+          return;
+        }
+        language = choice ?? language;
+      }
       _appliedSubtitleLanguage = true;
-      final subtitle = _firstMatchingTrack(
-        _subtitleTracks,
-        _preferences.subtitleLanguage,
-      );
+      final subtitle = _firstMatchingTrack(_subtitleTracks, language);
       if (subtitle != null && (!_usesMdk || subtitle.id != null)) {
         _selectTrack('subtitle', subtitle, revealControls: false);
       }

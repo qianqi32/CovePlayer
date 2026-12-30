@@ -32,7 +32,7 @@ class HomeRequestQueue {
       }
       final response = await request();
       if (response.statusCode == 429) {
-        final delay = _retryAfter(response.headers['retry-after'], now());
+        final delay = parseRetryAfter(response.headers['retry-after'], now());
         if (delay != null && delay > Duration.zero) {
           final next = now().add(delay);
           if (_limits[key]?.isAfter(next) != true) _limits[key] = next;
@@ -47,46 +47,6 @@ class HomeRequestQueue {
       }
     }
   }
-}
-
-Duration? _retryAfter(String? value, DateTime now) {
-  final normalized = value?.trim();
-  if (normalized == null || normalized.isEmpty) return null;
-  final seconds = int.tryParse(normalized);
-  if (seconds != null) {
-    return seconds <= 0 ? Duration.zero : Duration(seconds: seconds);
-  }
-  final match = RegExp(
-    r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
-    r'(\d{2}):(\d{2}):(\d{2})\s+GMT$',
-  ).firstMatch(normalized);
-  if (match == null) return null;
-  const months = {
-    'jan': 1,
-    'feb': 2,
-    'mar': 3,
-    'apr': 4,
-    'may': 5,
-    'jun': 6,
-    'jul': 7,
-    'aug': 8,
-    'sep': 9,
-    'oct': 10,
-    'nov': 11,
-    'dec': 12,
-  };
-  final month = months[match.group(2)!.toLowerCase()];
-  if (month == null) return null;
-  final date = DateTime.utc(
-    int.parse(match.group(3)!),
-    month,
-    int.parse(match.group(1)!),
-    int.parse(match.group(4)!),
-    int.parse(match.group(5)!),
-    int.parse(match.group(6)!),
-  );
-  final duration = date.difference(now.toUtc());
-  return duration.isNegative ? Duration.zero : duration;
 }
 
 extension MediaServerRepositoryRequests on MediaServerRepository {
@@ -465,7 +425,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
 
   MediaServerException _responseException(http.Response response) {
     final retryAfter = response.statusCode == 429 || response.statusCode == 503
-        ? _retryAfter(response.headers['retry-after'], _now())
+        ? parseRetryAfter(response.headers['retry-after'], _now())
         : null;
     return MediaServerException(
       '请求失败：${serverHttpErrorMessage(response.statusCode)}',
@@ -541,7 +501,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
           cacheServer: server,
         );
         if (response.statusCode == 429) {
-          final retryAfter = _retryAfter(response.headers['retry-after'], _now());
+          final retryAfter = parseRetryAfter(response.headers['retry-after'], _now());
           if (retryAfter != null && retryAfter > Duration.zero) {
             _serverRateLimits[sessionKey] = _now().add(retryAfter);
           }
@@ -839,7 +799,10 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         ? _disposeAbort.future
         : Future.any([_disposeAbort.future, abortTrigger]);
     try {
-      Future<http.Response> send() => sendAbortableHttpRequest(
+      final gate = OriginTrafficGate.instance;
+      gate.bind(server.id, uri);
+      Future<http.Response> send() => gate.run(uri, () async {
+        final response = await sendAbortableHttpRequest(
         client: _client,
         method: method,
         uri: uri,
@@ -848,9 +811,13 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         headers: headers,
         body: body,
         abortTrigger: combinedAbort,
-      );
+        );
+        gate.response(uri, response.statusCode, response.headers['retry-after']);
+        return response;
+      }, playback: uri.path.toLowerCase().endsWith('/playbackinfo'),
+          background: homeRequests != null, abort: combinedAbort);
       final response = await (homeRequests?.send(server, combinedAbort, send, _now) ?? send());
-      PlaybackPreloadGate.status(server.id, response.statusCode);
+      if (response.statusCode == 403) PlaybackPreloadGate.status(server.id, 403);
       return response;
     } on AbortableHttpTimeoutException {
       throw const MediaServerException(

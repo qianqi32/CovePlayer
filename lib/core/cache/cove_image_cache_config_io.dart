@@ -5,6 +5,7 @@ import 'package:file/local.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../storage/app_data_directory.dart';
+import '../network/origin_traffic_gate.dart';
 
 Config createCoveImageCacheConfig({
   required String cacheKey,
@@ -15,6 +16,7 @@ Config createCoveImageCacheConfig({
   if (portableRoot == null) {
     return Config(
       cacheKey,
+      fileService: HttpFileService(httpClient: OriginImageClient()),
       stalePeriod: stalePeriod,
       maxNrOfCacheObjects: maxNrOfCacheObjects,
     );
@@ -27,6 +29,7 @@ Config createCoveImageCacheConfig({
   directory.createSync(recursive: true);
   return Config(
     cacheKey,
+    fileService: HttpFileService(httpClient: OriginImageClient()),
     stalePeriod: stalePeriod,
     maxNrOfCacheObjects: maxNrOfCacheObjects,
     repo: JsonCacheInfoRepository.withFile(

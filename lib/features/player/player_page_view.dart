@@ -865,7 +865,7 @@ extension _PlayerPageView on _PlayerPageState {
                                 ),
                                 child: Text(
                                   _cancelHorizontalSeek
-                                      ? context.l10n.text('松手取消跳转')
+                                      ? context.l10n.text('松开手指，取消进退')
                                       : _seekGestureLabel!,
                                   style: TextStyle(
                                     color: _cancelHorizontalSeek ? Colors.amber : Colors.white,

@@ -1416,6 +1416,14 @@ class MainActivity : FlutterFragmentActivity() {
                         val positionMs = (call.argument<Number>("positionMs") ?: 0).toLong()
                         media3Player.thumbnail(positionMs.coerceAtLeast(0), result)
                     }
+                    "frameAction" -> {
+                        try {
+                            FrameGallery.open(this, Uri.parse(call.argument<String>("uri")!!), call.argument<Boolean>("share") == true)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("frame", "无法打开截图", null)
+                        }
+                    }
                     "exportFrame" -> {
                         val positionMs = (call.argument<Number>("positionMs") ?: 0).toLong()
                         exportFrame(positionMs.coerceAtLeast(0), result)
@@ -2111,6 +2119,10 @@ class MainActivity : FlutterFragmentActivity() {
                             if (bitmap == null) {
                                 finishFrameExport("failed")
                             } else {
+                                if (Build.VERSION.SDK_INT >= 29) {
+                                    saveGalleryFrame(bitmap, generation)
+                                    return@runOnUiThread
+                                }
                                 pendingFrameExport = PendingFrameExport(bitmap)
                                 try {
                                     launchFrameDocument(suggestedFrameFilename())
@@ -2145,11 +2157,33 @@ class MainActivity : FlutterFragmentActivity() {
         }
         frameExportInProgress = true
         activeFrameExportResult = result
+        if (Build.VERSION.SDK_INT >= 29) {
+            saveGalleryFrame(bitmap, ++frameExportGeneration)
+            return
+        }
         pendingFrameExport = PendingFrameExport(bitmap)
         try {
             launchFrameDocument(suggestedFrameFilename())
         } catch (error: Exception) {
             finishFrameExport("failed")
+        }
+    }
+
+    private fun saveGalleryFrame(bitmap: android.graphics.Bitmap, generation: Long) {
+        mediaOpenExecutor.execute {
+            val saved = try {
+                FrameGallery.save(applicationContext, bitmap)
+            } catch (error: Exception) {
+                null
+            } finally {
+                bitmap.recycle()
+            }
+            runOnUiThread {
+                if (generation == frameExportGeneration) {
+                    if (saved != null) playbackActions.invokeMethod("framePreview", saved)
+                    finishFrameExport(if (saved == null) "failed" else "saved")
+                }
+            }
         }
     }
 

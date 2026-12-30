@@ -8,6 +8,7 @@ extension _HomeSettingsCupertinoPlayer on _SettingsTabState {
       sections: (pageContext) {
         const selectionTitles = {
           '记住字幕',
+          '仅外语自动开启字幕',
           '默认字幕语言',
           '默认次字幕语言',
           '自动字幕简繁转换',
