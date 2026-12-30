@@ -21,6 +21,8 @@ internal class VolumeGainProcessor : BaseAudioProcessor() {
         if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat else AudioFormat.NOT_SET
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // 管线排空时输入和初始输出可能是同一个 EMPTY_BUFFER，不能对自身执行 put。
+        if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val factor = gain
         if (factor == 1.0) {

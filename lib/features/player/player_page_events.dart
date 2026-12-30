@@ -545,7 +545,11 @@ extension _PlayerPageEvents on _PlayerPageState {
           unawaited(_refreshPlaybackTarget());
           return;
         }
-        if (_fallbackRemoteDirectSource(failureCategory: category)) return;
+        // 内核运行时异常不能作为远程直链失效的依据。
+        if (event['errorCodeName'] != 'ERROR_CODE_FAILED_RUNTIME_CHECK' &&
+            _fallbackRemoteDirectSource(failureCategory: category)) {
+          return;
+        }
         if ((category == 'decoder' || !_primaryMediaOpened ||
                 (category == 'unknown' && _target.isRemoteTransportStream)) &&
             _tryEngineFallback(category ?? 'startup')) {
