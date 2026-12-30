@@ -112,60 +112,7 @@ extension _PlayerPageStartup on _PlayerPageState {
         _armPrimaryMediaStartupTimeout();
         return;
       }
-      _recordPlaybackDiagnostic(
-        '加载超时，未收到视频画面',
-        category: 'first_frame_timeout',
-        failureStage: 'first-frame',
-      );
-      RuntimeDiagnosticLog.instance.record(
-        level: RuntimeDiagnosticLevel.warning,
-        category: RuntimeDiagnosticCategory.playback,
-        event: 'playback_first_frame_timeout',
-        fields: {
-          'engine': _engineLabel,
-          'play_method': _target.playMethod,
-          'media_opened': _primaryMediaOpened,
-          'action': _startupTimeoutRetryUsed
-              ? 'other_source_or_error'
-              : 'recover_startup',
-          'fallback_engine': widget.preferences.playbackFallbackEngine.name,
-        },
-      );
-      if (_pendingDecoder != null) {
-        _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
-        return;
-      }
-      if (!_startupTimeoutRetryUsed) {
-        _startupTimeoutRetryUsed = true;
-        if (!_tryEngineFallback('first_frame_timeout')) {
-          unawaited(
-            _refreshPlaybackTarget(
-              retryReason: '播放启动超时，未收到首帧',
-              forceTranscode: false,
-            ),
-          );
-        }
-      } else {
-        if (!_tryNextMediaSourceFallback('播放启动超时')) {
-          if (_previousPlaybackSource != null) {
-            final replacement = _playbackRuns.beginReplacement();
-            unawaited(() async {
-              if (await _finishFailedPlaybackReplacement(
-                replacement,
-                _position,
-              )) {
-                _showPlaybackError(
-                  '加载超时，未收到视频画面',
-                  category: 'first_frame_timeout',
-                );
-                _revealControls();
-              }
-            }());
-          } else {
-            _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
-          }
-        }
-      }
+      _handlePrimaryFirstFrameTimeout();
     });
   }
 
@@ -176,6 +123,94 @@ extension _PlayerPageStartup on _PlayerPageState {
     _armPrimaryMediaStartupTimeout(
       retryDelay: Duration(milliseconds: delayMs.clamp(0, 30000)),
     );
+  }
+
+  void _armMedia3ReadyNoFrameTimeout() {
+    if (_startupSuspended ||
+        _usesNativeVideo ||
+        !_isServerPlayback ||
+        _isLeaving ||
+        !_acceptsPlaybackEvents ||
+        _primaryFirstFrameRendered ||
+        _isCurrentQueueItemAudio) {
+      return;
+    }
+    const shortTimeout = Duration(seconds: 8);
+    final elapsed = _media3StartupElapsed.elapsed;
+    if (_primaryMediaStartupTimer?.isActive == true &&
+        _media3StartupDeadline - elapsed <= shortTimeout) {
+      return;
+    }
+    final run = _playbackRuns.run;
+    _primaryMediaStartupTimer?.cancel();
+    _media3StartupDeadline = elapsed + shortTimeout;
+    _primaryMediaStartupTimer = Timer(shortTimeout, () {
+      if (!mounted ||
+          _isLeaving ||
+          run != _playbackRuns.run ||
+          !_acceptsPlaybackEvents ||
+          _primaryFirstFrameRendered ||
+          _buffering) {
+        return;
+      }
+      if (_refreshingStream || _switchingItem || _switchingEngine) {
+        _armMedia3ReadyNoFrameTimeout();
+        return;
+      }
+      _handlePrimaryFirstFrameTimeout();
+    });
+  }
+
+  void _handlePrimaryFirstFrameTimeout() {
+    _recordPlaybackDiagnostic(
+      '加载超时，未收到视频画面',
+      category: 'first_frame_timeout',
+      failureStage: 'first-frame',
+    );
+    RuntimeDiagnosticLog.instance.record(
+      level: RuntimeDiagnosticLevel.warning,
+      category: RuntimeDiagnosticCategory.playback,
+      event: 'playback_first_frame_timeout',
+      fields: {
+        'engine': _engineLabel,
+        'play_method': _target.playMethod,
+        'media_opened': _primaryMediaOpened,
+        'action': _startupTimeoutRetryUsed
+            ? 'other_source_or_error'
+            : 'recover_startup',
+        'fallback_engine': widget.preferences.playbackFallbackEngine.name,
+      },
+    );
+    if (_pendingDecoder != null) {
+      _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
+      return;
+    }
+    if (!_startupTimeoutRetryUsed) {
+      _startupTimeoutRetryUsed = true;
+      if (!_tryEngineFallback('first_frame_timeout')) {
+        unawaited(
+          _refreshPlaybackTarget(
+            retryReason: '播放启动超时，未收到首帧',
+            forceTranscode: false,
+          ),
+        );
+      }
+    } else if (!_tryNextMediaSourceFallback('播放启动超时')) {
+      if (_previousPlaybackSource != null) {
+        final replacement = _playbackRuns.beginReplacement();
+        unawaited(() async {
+          if (await _finishFailedPlaybackReplacement(replacement, _position)) {
+            _showPlaybackError(
+              '加载超时，未收到视频画面',
+              category: 'first_frame_timeout',
+            );
+            _revealControls();
+          }
+        }());
+      } else {
+        _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
+      }
+    }
   }
 
   String? get _sourceDvDetails {

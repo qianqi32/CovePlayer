@@ -138,10 +138,10 @@ void main() {
         final video = capabilities.directPlayProfiles.first;
 
         expect(video['Container'], switch (runtime) {
-          PlaybackRuntime.androidMedia3 => 'mp4,mkv,webm,ts,m4v',
+          PlaybackRuntime.androidMedia3 => 'mp4,mkv,webm,ts,mpegts,m2ts,m4v',
           PlaybackRuntime.androidCast => 'mp4,webm',
           PlaybackRuntime.webBrowser => 'mp4,webm,ogg',
-          _ => 'mp4,mkv,webm,ts,m4v,mov,avi',
+          _ => 'mp4,mkv,webm,ts,mpegts,m2ts,m4v,mov,avi,flv,wmv,asf,rmvb',
         });
         expect((video['VideoCodec'] as String).split(','), contains('h264'));
         expect((video['AudioCodec'] as String).split(','), contains('aac'));
@@ -150,6 +150,14 @@ void main() {
           {'Format': 'vtt', 'Method': 'External'},
           {'Format': 'ass', 'Method': 'External'},
         ]));
+        if (runtime == PlaybackRuntime.androidMpv) {
+          final containers = (video['Container'] as String).split(',');
+          expect(containers, containsAll(['mpegts', 'm2ts']));
+          expect(capabilities.subtitleProfiles, containsAll([
+            {'Format': 'pgssub', 'Method': 'Embed'},
+            {'Format': 'vobsub', 'Method': 'Embed'},
+          ]));
+        }
       }
     });
 

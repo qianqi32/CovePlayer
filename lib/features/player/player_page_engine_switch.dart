@@ -220,21 +220,32 @@ onTap: () =>
         retainLocalPlayback: true,
       );
       if (!stopped || !_ownsPlaybackReplacement(replacement)) return;
+      Future<PlaybackTarget> resolveForEngine({required bool pinned}) =>
+          _repository.playbackTarget(
+            _activeServer,
+            itemId,
+            routeUrl: _playbackRouteUrl,
+            preferences: _preferences,
+            runtime: runtime,
+            mediaSourceId: pinned && mediaSourceId.isNotEmpty
+                ? mediaSourceId
+                : null,
+            mediaSourceFingerprint: _preferredSourceFingerprint,
+            audioStreamIndex: selectedAudioStream?.index,
+            subtitleStreamIndex: pinned ? selectedSubtitleStream?.index : null,
+            startPosition: position,
+            enableDirectPlay: true,
+          );
       final target = (_isLocalPlayback || _source.offlineOnly)
           ? _target
-          : await _repository.playbackTarget(
-              _activeServer,
-              itemId,
-              routeUrl: _playbackRouteUrl,
-              preferences: _preferences,
-              runtime: runtime,
-              mediaSourceId: mediaSourceId.isEmpty ? null : mediaSourceId,
-              mediaSourceFingerprint: _preferredSourceFingerprint,
-              audioStreamIndex: selectedAudioStream?.index,
-              subtitleStreamIndex: selectedSubtitleStream?.index,
-              startPosition: position,
-              enableDirectPlay: !_remoteDirectFallbackAttempted,
-            );
+          : await () async {
+              try {
+                return await resolveForEngine(pinned: true);
+              } on PlaybackException {
+                if (mediaSourceId.isEmpty) rethrow;
+                return resolveForEngine(pinned: false);
+              }
+            }();
       if (!_ownsPlaybackReplacement(replacement)) return;
       final switchedTarget = target.copyWith(resumePosition: position);
       if (!_playbackRuns.commit(replacement)) return;
@@ -325,6 +336,7 @@ onTap: () =>
         _appliedInitialAudioSelection = false;
         _appliedInitialSubtitleSelection = false;
         _refreshedCurrentStream = false;
+        _remoteDirectFallbackAttempted = false;
         _resetInspectorSnapshot();
         _inspectorSnapshot = _inspectorSnapshot.copyWith(engineReason: reason);
       });

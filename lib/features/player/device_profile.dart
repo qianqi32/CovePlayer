@@ -205,7 +205,7 @@ DeviceProfileCapabilities interoperabilityFloorFor(
     PlaybackRuntime.windowsMpv => [
       {
         'Type': 'Video',
-        'Container': 'mp4,mkv,webm,ts,m4v,mov,avi',
+        'Container': 'mp4,mkv,webm,ts,mpegts,m2ts,m4v,mov,avi,flv,wmv,asf,rmvb',
         'VideoCodec': codecs(const {
           'h264',
           'hevc',
@@ -244,7 +244,7 @@ DeviceProfileCapabilities interoperabilityFloorFor(
     PlaybackRuntime.androidMedia3 => [
       {
         'Type': 'Video',
-        'Container': 'mp4,mkv,webm,ts,m4v',
+        'Container': 'mp4,mkv,webm,ts,mpegts,m2ts,m4v',
         'VideoCodec': codecs(media3VideoCodecs, excludedVideoCodecs),
         'AudioCodec': codecs(media3AudioCodecs, excludedAudioCodecs),
       },
@@ -294,7 +294,7 @@ DeviceProfileCapabilities interoperabilityFloorFor(
         'smi',
       ])
         {'Format': format, 'Method': 'External'},
-    if (!burnSubtitles && runtime != PlaybackRuntime.androidMpv)
+    if (!burnSubtitles)
       for (final format in const [
         'pgssub',
         'pgs',

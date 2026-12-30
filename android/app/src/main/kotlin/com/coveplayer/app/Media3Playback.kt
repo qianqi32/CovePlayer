@@ -1258,7 +1258,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     session,
                     mapOf(
                         "type" to "loadError",
-                        "errorType" to generateSequence<Throwable>(error) { it.cause }.take(12).last().javaClass.simpleName,
+                        "errorType" to diagnosticLoadErrorType(error),
                         "category" to category,
                         "resourceKind" to resourceKind,
                         "stage" to if (isPrimary) {
@@ -1370,11 +1370,14 @@ internal class Media3Player : EventChannel.StreamHandler {
             "type" to if (preparedSource != null) "preload_takeover_hit" else "preload_takeover_fallback",
             "reason" to takeover,
         ))
-        player.setMediaSource(initialSource)
+        if (startPositionMs > 0) {
+            player.setMediaSource(initialSource, startPositionMs)
+        } else {
+            player.setMediaSource(initialSource)
+        }
         emit(player, session, mapOf("type" to "engineOpening"))
         player.prepare()
         Log.i(TAG, "prepare_called session=${session.id}")
-        if (startPositionMs > 0) player.seekTo(startPositionMs)
         player.playWhenReady = true
         startPlaybackSnapshots(player, session)
         if (mediaSessionEnabled) {
@@ -2822,6 +2825,32 @@ internal class Media3Player : EventChannel.StreamHandler {
             cause = cause.cause
         }
         return false
+    }
+
+    private fun diagnosticLoadErrorType(error: Throwable): String {
+        val chain = generateSequence<Throwable>(error) { it.cause }.take(12).toList().asReversed()
+        for (cause in chain) {
+            when (cause) {
+                is java.net.SocketTimeoutException -> return "SocketTimeoutException"
+                is java.net.ConnectException -> return "ConnectException"
+                is UnknownHostException -> return "UnknownHostException"
+                is javax.net.ssl.SSLHandshakeException -> return "SSLHandshakeException"
+                is javax.net.ssl.SSLException -> return "SSLException"
+                is java.io.EOFException -> return "EOFException"
+                is SocketException -> return "SocketException"
+                is InterruptedIOException -> return "InterruptedIOException"
+                is HttpDataSource.InvalidResponseCodeException -> return "InvalidResponseCodeException"
+                is HttpDataSource.InvalidContentTypeException -> return "InvalidContentTypeException"
+                is HttpDataSource.CleartextNotPermittedException -> return "CleartextNotPermittedException"
+                is HttpDataSource.HttpDataSourceException -> return "HttpDataSourceException"
+                is androidx.media3.datasource.cache.Cache.CacheException -> return "CacheException"
+                is androidx.media3.exoplayer.source.UnrecognizedInputFormatException -> return "UnrecognizedInputFormatException"
+                is androidx.media3.common.ParserException -> return "ParserException"
+                is IOException -> return "IOException"
+            }
+        }
+        val simpleName = chain.firstOrNull()?.javaClass?.simpleName.orEmpty()
+        return if (simpleName.length > 2) simpleName else "UnknownIOException"
     }
 
     private fun causeTypes(error: Throwable): String {

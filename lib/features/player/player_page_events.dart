@@ -244,6 +244,8 @@ extension _PlayerPageEvents on _PlayerPageState {
             _media3PrimaryMediaOpened = true;
             if (_playing && _isCurrentQueueItemAudio) {
               _markPrimaryFirstFrameRendered();
+            } else if (!_primaryFirstFrameRendered && !_isCurrentQueueItemAudio) {
+              _armMedia3ReadyNoFrameTimeout();
             }
             _loadDuration();
             unawaited(_preloadNextEpisode());

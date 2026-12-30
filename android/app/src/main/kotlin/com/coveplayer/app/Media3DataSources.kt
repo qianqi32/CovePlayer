@@ -160,8 +160,8 @@ internal fun primaryMediaClient(
 
 private val mediaConnectionPool = okhttp3.ConnectionPool()
 private val mediaClient by lazy { OkHttpClient.Builder()
-    .connectTimeout(15, TimeUnit.SECONDS)
-    .readTimeout(25, TimeUnit.SECONDS)
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(20, TimeUnit.SECONDS)
     .writeTimeout(15, TimeUnit.SECONDS)
     .connectionPool(mediaConnectionPool)
     .build() }
@@ -187,8 +187,8 @@ internal class PrimaryMediaHeadersDataSourceFactory(
         // redirect the actual file to an HTTP object-store URL. Media3 rejects
         // this cross-protocol redirect by default, leaving playback at 307.
         DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(25_000)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(20_000)
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
     }
@@ -210,8 +210,8 @@ internal object CoveMediaHttp2 {
         if (enabled(context)) OkHttpDataSource.Factory(mediaClient)
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
         else DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(25_000).setUserAgent(CoveNetworkPolicy.USER_AGENT)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(20_000).setUserAgent(CoveNetworkPolicy.USER_AGENT)
 }
 
 private fun insecureHttpClient(): OkHttpClient {

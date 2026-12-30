@@ -835,6 +835,53 @@ void main() {
     expect(target.source.path, '/Videos/movie-1/original.mkv');
   });
 
+  test('Android MPV 可直接播放带内封 PGS 字幕或 mpegts 容器的无转码源', () async {
+    final client = _FakeClient(
+      _jsonResponse({
+        'PlaySessionId': 'android-mpv-mpegts-pgs',
+        'MediaSources': [
+          {
+            'Id': 'mpegts-pgs-source',
+            'Container': 'mpegts',
+            'VideoCodec': 'h264',
+            'SupportsDirectPlay': true,
+            'SupportsDirectStream': true,
+            'SupportsTranscoding': false,
+            'DirectStreamUrl': '/Videos/movie-1/original.ts',
+            'MediaStreams': [
+              {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+              {'Type': 'Audio', 'Codec': 'aac', 'Index': 1, 'IsDefault': true},
+              {
+                'Type': 'Subtitle',
+                'Codec': 'pgssub',
+                'Index': 2,
+                'IsExternal': false,
+                'IsDefault': true,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    final repository = MediaServerRepository(
+      client: client,
+      isWifiConnection: () async => true,
+    );
+    addTearDown(repository.dispose);
+
+    final target = await repository.playbackTarget(
+      _server,
+      'movie-1',
+      runtime: PlaybackRuntime.androidMpv,
+      mediaSourceId: 'mpegts-pgs-source',
+      subtitleStreamIndex: 2,
+    );
+
+    expect(target.playMethod, 'DirectStream');
+    expect(target.mediaSourceId, 'mpegts-pgs-source');
+    expect(target.source.path, '/Videos/movie-1/original.ts');
+  });
+
   test('选择版本后的所有会话上报都保留媒体来源', () async {
     final client = _FakeClient.responses([
       _jsonResponse({}),
