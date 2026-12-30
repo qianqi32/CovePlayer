@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cove_player/features/library/media_item.dart';
@@ -5,6 +6,7 @@ import 'package:cove_player/features/library/media_server_repository.dart';
 import 'package:cove_player/features/servers/server.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 const _emby = Server(
   id: 'emby-1',
@@ -27,6 +29,41 @@ const _jellyfin = Server(
 );
 
 void main() {
+  for (final server in [_emby, _jellyfin]) {
+    test('收藏分页去重与中途取消 ${server.kind}', () async {
+      final offsets = <int>[];
+      Completer<void>? cancel;
+      final repository = MediaServerRepository(
+        client: MockClient((request) async {
+          final query = request.url.queryParameters;
+          final offset = int.parse(query['StartIndex']!);
+          offsets.add(offset);
+          expect(query['Limit'], '100');
+          expect(query['Filters'], 'IsFavorite');
+          if (offset == 100) cancel?.complete();
+          return http.Response(jsonEncode({
+            'TotalRecordCount': 151,
+            'Items': [
+              for (var i = offset; i < offset + 100 && i < 151; i++)
+                {'Id': '${i == 150 ? 0 : i}', 'Name': 'Movie $i', 'Type': 'Movie'},
+            ],
+          }), 200);
+        }),
+      );
+      addTearDown(repository.dispose);
+      final items = await repository.favorites(server);
+      expect(items, hasLength(150));
+      expect(items.map((item) => item.id).toSet(), hasLength(150));
+      expect(offsets, [0, 100]);
+      cancel = Completer<void>();
+      await expectLater(
+        repository.favorites(server, abortTrigger: cancel.future),
+        throwsA(isA<http.RequestAbortedException>()),
+      );
+      expect(offsets, [0, 100, 0, 100]);
+    });
+  }
+
   test('媒体用户数据与快照保留已看状态', () {
     final item = MediaItem.fromJson({
       'Id': 'item-1',

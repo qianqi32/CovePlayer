@@ -82,6 +82,7 @@ class SmbMediaSource
   final DirectoryListingCache<String, SmbEntry> _directoryCache =
       DirectoryListingCache<String, SmbEntry>();
   final Map<String, SmbEntry> _known = {};
+  final Map<String, Future<Uri>> _imageUriCache = {};
   late final String _proxyToken;
   var _disposed = false;
   var _lifecycleGeneration = 0;
@@ -213,7 +214,21 @@ class SmbMediaSource
         continue;
       }
       if (names.contains(_stem(entry.name).toLowerCase())) {
-        return MediaImage(uri: await _proxy.urlFor(_proxyToken, entry.path));
+        final path = _normalizeSmbPath(entry.path);
+        final pending = _imageUriCache.putIfAbsent(
+          path,
+          () => _proxy.urlFor(_proxyToken, path),
+        );
+        try {
+          final uri = await pending;
+          _ensureActive();
+          return MediaImage(uri: uri);
+        } catch (_) {
+          if (identical(_imageUriCache[path], pending)) {
+            _imageUriCache.remove(path);
+          }
+          rethrow;
+        }
       }
     }
     return null;
@@ -576,6 +591,7 @@ class SmbMediaSource
     _directoryCache.clear();
     _known.clear();
     cancelPendingRequests();
+    _imageUriCache.clear();
     _proxy.unregister(_proxyToken);
     if (_ownsProxy) unawaited(_proxy.dispose());
   }

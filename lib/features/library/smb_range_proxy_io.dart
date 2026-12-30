@@ -342,7 +342,8 @@ class SmbRangeProxy {
         endInclusive < start) {
       return null;
     }
-    return (start, (endInclusive + 1).clamp(start, length));
+    final endExclusive = endInclusive >= length - 1 ? length : endInclusive + 1;
+    return (start, endExclusive);
   }
 
   String _contentType(String name) => switch (_extension(name)) {

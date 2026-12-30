@@ -107,7 +107,14 @@ void main() {
     await client.started.future;
     transport.cancelPendingRequests();
 
-    await expectLater(request, throwsA(isA<http.RequestAbortedException>()));
+    await expectLater(
+      request,
+      throwsA(isA<MediaSourceException>().having(
+        (error) => error.message,
+        'message',
+        'The WebDAV request was canceled.',
+      )),
+    );
     expect(client.aborted, isTrue);
   });
 
@@ -281,6 +288,12 @@ void main() {
     final backend = _FakeSmbBackend(
       {
         '/share': [
+          const SmbEntry(
+            path: '/share/poster.jpg',
+            name: 'poster.jpg',
+            isDirectory: false,
+            size: 2,
+          ),
           SmbEntry(
             path: '/share/Movie.mp4',
             name: 'Movie.mp4',
@@ -309,7 +322,7 @@ void main() {
         '/share/Second.mkv': utf8.encode('second'),
       },
     );
-    final proxy = SmbRangeProxy();
+    final proxy = _CountingSmbProxy();
     final source = SmbMediaSource(
       connection: RemoteMediaConnection(
         id: 'smb-source-id',
@@ -331,6 +344,12 @@ void main() {
     });
     final page = await source.browse(const MediaBrowseRequest());
     final movie = page.items.firstWhere((entry) => entry.title == 'Movie.mp4');
+    Future<MediaImage?> cover() =>
+        source.imageFor(movie.ref, kind: MediaImageKind.primary);
+    await expectLater(cover(), throwsStateError);
+    final images = await Future.wait([cover(), cover(), cover()]);
+    expect(images.map((image) => image!.uri).toSet(), hasLength(1));
+    expect(proxy.allocated, 1);
     final playback = await source.resolvePlayback(movie.ref);
     final requestTarget = playback.uri.hasQuery
         ? '${playback.uri.path}?${playback.uri.query}'
@@ -355,6 +374,14 @@ void main() {
     expect(responseHeaders, startsWith('http/1.1 206'));
     expect(responseHeaders, contains('\r\ncontent-range: bytes 2-5/10'));
     expect(responseBody, '2345');
+    final maximum = await Socket.connect(playback.uri.host, playback.uri.port);
+    maximum.write('GET $requestTarget HTTP/1.1\r\n'
+        'Host: ${playback.uri.authority}\r\n'
+        'Range: bytes=0-9223372036854775807\r\nConnection: close\r\n\r\n');
+    await maximum.flush();
+    final full = await latin1.decoder.bind(maximum).join();
+    expect(full.toLowerCase(), contains('content-range: bytes 0-9/10'));
+    expect(full, endsWith('0123456789'));
     expect(playback.externalSubtitles.single.uri.scheme, 'file');
     expect((await source.queueFor(movie.ref)).items, hasLength(2));
 
@@ -624,7 +651,7 @@ void main() {
       );
       expect(await _proxyStatus(playback.uri), HttpStatus.ok);
       expect(await _proxyStatus(goodTrack.uri), HttpStatus.ok);
-      expect(await _proxyStatus(badTrack.uri), HttpStatus.internalServerError);
+      expect(await _proxyStatus(badTrack.uri), HttpStatus.badGateway);
     },
   );
 }
@@ -790,6 +817,22 @@ class _DelayedWebDavTransport implements WebDavTransport {
 
   @override
   void dispose() {}
+}
+
+class _CountingSmbProxy extends SmbRangeProxy {
+  var allocated = 0;
+  var failFirst = true;
+
+  @override
+  Future<Uri> urlFor(String token, String path) async {
+    if (failFirst) {
+      failFirst = false;
+      throw StateError('临时失败');
+    }
+    final uri = await super.urlFor(token, path);
+    allocated++;
+    return uri;
+  }
 }
 
 class _FakeSmbBackend implements SmbBackend {
