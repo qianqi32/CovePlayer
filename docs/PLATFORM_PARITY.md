@@ -4,7 +4,7 @@
 
 | 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
-| 本地与 NAS | 文件夹加入媒体库、分页海报墙、搜索、筛选排序 | 资源库 → Cinema 海报墙，聚合搜索可查媒体库。两端共享分页、季集和版本选择。支持本地、SMB、WebDAV 加库，库菜单提供增量扫描和匹配管理，详情可播片 |
+| 本地与 NAS | 文件夹加入媒体库、分页海报墙、搜索、筛选排序 | 资源库 → Cinema 海报墙，聚合搜索可查媒体库。两端共享分页、季集和版本选择。支持本地、SMB、WebDAV 加库，两端库菜单提供增量扫描、失败重试、同协议 NAS 连接重新关联和匹配管理，详情可播片 |
 | Forward | 组件中心，Android WebView | 资源库 → Forward 组件中心，隐藏 WebView2。两端共享 assets/scripts/forward.js、待安装确认、重试、忽略和详情线路、剧集播放 |
 | 聚合视界 | 观看、收藏与日历 | 首页旁的聚合视界可按服务器或时间浏览续播、筛选收藏、查看日历。资源库集中管理媒体源、线路、配置与缓存 |
 | 追剧 | 服务 → 同步 | 备份与同步 → 同步服务。两端均提供 Trakt、DuckLog、Simkl、WeTrakr、Bangumi、AniList。Windows 的 Simkl 与 WeTrakr 支持浏览器和设备码 |

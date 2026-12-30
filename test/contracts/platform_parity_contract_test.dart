@@ -24,6 +24,7 @@ void main() {
     requires('$scraped/scraped_library_pages.dart', [
       'ScrapedWallController(', 'if (isWindowsDesktop) return _desktopWall()',
       'CupertinoSearchTextField(', 'wall.loadMore()',
+      '重试扫描', '重新关联', 'await store.relink(current, connection)',
     ]);
     requires('$scraped/scraped_wall_windows.dart', [
       'SliverGrid.builder(', 'wall.works[index]', 'ScrapedWorkDetailPage(',

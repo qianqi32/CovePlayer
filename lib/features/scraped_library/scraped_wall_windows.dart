@@ -6,7 +6,8 @@ extension _DesktopWall on _WallState {
     return CoveDesktopPage(
       title: library?.name ?? '本地与 NAS 媒体库',
       actions: [
-        if (library != null) _LibraryMenu(library, widget.prefs),
+        if (library != null)
+          _LibraryMenu(library, widget.prefs, allowRelink: false),
         m.IconButton(
           tooltip: '刷新',
           onPressed: wall.refresh,

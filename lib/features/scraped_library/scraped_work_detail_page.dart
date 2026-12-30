@@ -26,7 +26,10 @@ class _ArtworkState extends State<ScrapedArtwork> {
   @override
   void didUpdateWidget(ScrapedArtwork old) {
     super.didUpdateWidget(old);
-    if (old.work.id != widget.work.id ||
+    if (old.wide != widget.wide ||
+        old.work.localPosterPath != widget.work.localPosterPath ||
+        old.work.localBackdropPath != widget.work.localBackdropPath ||
+        old.work.id != widget.work.id ||
         old.work.updatedAt != widget.work.updatedAt) {
       local = load();
     }
@@ -171,8 +174,8 @@ class _DetailState extends State<ScrapedWorkDetailPage> {
       );
       await Navigator.of(context, rootNavigator: true).push(route);
       await route.completed;
-    } catch (e) {
-      error = e.toString();
+    } on Object {
+      error = '无法打开媒体，请检查文件或来源连接后重试';
     } finally {
       source?.dispose();
       if (mounted) setState(() => playing = false);

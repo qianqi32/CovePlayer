@@ -65,7 +65,9 @@ class ScrapedLibraryScanner extends ChangeNotifier {
       metadata = ScrapedMetadata.forLibrary(latest, preferences);
       await scan(store, metadata, refresh: refresh);
     } catch (e) {
-      error = e.toString();
+      error = config.sourceKind == ScrapedSourceKind.local
+          ? e.toString()
+          : '扫描失败，请检查来源连接和元数据配置后重试';
       notifyListeners();
     } finally {
       metadata?.client.dispose();
@@ -89,6 +91,9 @@ class ScrapedLibraryScanner extends ChangeNotifier {
     try {
       final library = await store.library(config.id);
       if (library == null) throw StateError('媒体库已移除');
+      if (library.connectionId != config.connectionId || library.rootPath != config.rootPath) {
+        throw StateError('媒体库来源已更改，请重新扫描');
+      }
       source = await ScrapedSource.open(config);
       final directory = ScrapedDirectory(source, config, _checkpoint);
       await directory.collect();

@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' as m;
 
+import '../../app/cove_feedback.dart';
 import '../../app/cove_fluent.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/cove_modal.dart';
 import '../../app/cove_design_system.dart' show CoveMenuAction, CoveMenuButton;
+import '../library/remote_media_connection.dart';
+import 'scraped_relink.dart';
+import 'scraped_source.dart';
 import 'scraped_add_library_sheet.dart';
 import 'scraped_match_manager_page.dart';
 import 'scraped_ui.dart';
@@ -168,7 +172,56 @@ class _SectionState extends State<ScrapedLibrariesSection> {
 }
 
 class _LibraryMenu extends StatelessWidget {
-  const _LibraryMenu(this.config, this.prefs);
+  const _LibraryMenu(this.config, this.prefs, {this.allowRelink = true});
+  final bool allowRelink;
+
+  Future<void> _relink(BuildContext context) async {
+    try {
+      final store = await ScrapedLibraryStore.open();
+      final current = await store.library(config.id);
+      if (current == null) throw StateError('媒体库已移除');
+      final protocol = current.sourceKind == ScrapedSourceKind.smb
+          ? RemoteMediaProtocol.smb
+          : RemoteMediaProtocol.webDav;
+      final connections = await RemoteMediaConnectionStore().read();
+      if (!context.mounted) return;
+      final options = connections.where((c) => c.protocol == protocol);
+      if (options.isEmpty) {
+        showCoveFeedback(context, '请先在远程媒体中添加同协议连接');
+        return;
+      }
+      final connection = await showCoveChoiceDialog<RemoteMediaConnection>(
+        context,
+        title: '重新关联',
+        subtitle: '选择包含相同目录结构的连接，保留已有匹配和版本。',
+        value: options.where((c) => c.id == current.connectionId).firstOrNull,
+        choices: [
+          for (final c in options) CoveChoiceOption(value: c, label: c.name),
+        ],
+      );
+      if (connection == null || !context.mounted) return;
+      final target = relinkTarget(current, connection);
+      final source = await ScrapedSource.open(target);
+      try {
+        await source.list(target.rootPath);
+      } finally {
+        source.dispose();
+      }
+      if (!context.mounted) return;
+      if (ScrapedLibraryScanner.of(current.id).running) throw StateError('扫描中');
+      await store.relink(current, connection);
+      if (context.mounted) showCoveFeedback(context, '已重新关联媒体库');
+    } on Object {
+      if (context.mounted) {
+        showCoveFeedback(
+          context,
+          '关联失败，请检查连接、目录和扫描状态后重试',
+          severity: CoveFeedbackSeverity.error,
+        );
+      }
+    }
+  }
+
   final ScrapedLibraryConfig config;
   final AppPreferences prefs;
   @override
@@ -190,7 +243,7 @@ class _LibraryMenu extends StatelessWidget {
               ),
         actions: [
           CoveMenuAction(
-            label: '增量扫描',
+            label: job.error.isEmpty ? '增量扫描' : '重试扫描',
             onPressed: job.running ? null : () => job.start(config, prefs),
           ),
           CoveMenuAction(
@@ -203,6 +256,13 @@ class _LibraryMenu extends StatelessWidget {
                     ScrapedMatchManagerPage(config, prefs),
                   ),
           ),
+          if (allowRelink &&
+              config.sourceKind != ScrapedSourceKind.local &&
+              config.sourceRoot?.isNotEmpty == true)
+            CoveMenuAction(
+              label: '重新关联',
+              onPressed: job.running ? null : () => _relink(context),
+            ),
           CoveMenuAction(
             label: '编辑配置',
             onPressed: job.running
