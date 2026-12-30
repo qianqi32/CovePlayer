@@ -186,7 +186,7 @@ class _FolderGroupCard extends StatelessWidget {
                   Icon(
                     CupertinoIcons.folder_fill,
                     size: 24,
-                    color: CupertinoColors.systemBlue.resolveFrom(context),
+                    color: material.Theme.of(context).colorScheme.primary,
                   ),
               ],
             ),

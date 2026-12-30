@@ -60,8 +60,8 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
     final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
     final color = enabled
         ? selected
-              ? material.Theme.of(context).colorScheme.primary
-              : CupertinoColors.secondaryLabel.resolveFrom(context)
+              ? material.Theme.of(context).colorScheme.onPrimaryContainer
+              : material.Theme.of(context).colorScheme.onSurfaceVariant
         : CupertinoColors.tertiaryLabel.resolveFrom(context);
     return material.SizedBox(
       height: 32,
@@ -202,18 +202,8 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
                 heightFactor: 1,
                 child: material.DecoratedBox(
                   decoration: material.ShapeDecoration(
-                    color:
-                        (dark
-                                ? const material.Color(0xFF636366)
-                                : CupertinoColors.white)
-                            .withValues(alpha: onChanged == null ? .6 : 1),
-                    shadows: const [
-                      material.BoxShadow(
-                        color: material.Color(0x1A000000),
-                        blurRadius: 6,
-                        offset: material.Offset(0, 2),
-                      ),
-                    ],
+                    color: material.Theme.of(context).colorScheme.primaryContainer
+                        .withValues(alpha: onChanged == null ? .6 : 1),
                     shape: material.RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -281,10 +271,7 @@ class CoveSelectionChip extends material.StatelessWidget {
           ),
           minimumSize: material.Size.zero,
           color: selected
-              ? CoveCupertinoLayout.usesAndroidStyle(context)
-                    ? CoveCupertinoColors.selectionAccent(context)
-                          .withValues(alpha: .14)
-                    : material.Theme.of(context).colorScheme.primary
+              ? material.Theme.of(context).colorScheme.primaryContainer
               : CupertinoColors.tertiarySystemFill.resolveFrom(context),
           borderRadius: BorderRadius.circular(16),
           onPressed: onPressed,
@@ -294,9 +281,7 @@ class CoveSelectionChip extends material.StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: selected
-                  ? CoveCupertinoLayout.usesAndroidStyle(context)
-                        ? CoveCupertinoColors.selectionAccent(context)
-                        : material.Theme.of(context).colorScheme.onPrimary
+                  ? material.Theme.of(context).colorScheme.onPrimaryContainer
                   : CupertinoColors.label.resolveFrom(context),
             ),
           ),

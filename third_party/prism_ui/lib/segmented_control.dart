@@ -370,8 +370,8 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
               child: _stack(
                 regular: regular,
                 labels: labels,
-                restingInk: colorScheme.onSurface,
-                glassInk: colorScheme.onSurface,
+                restingInk: colorScheme.onPrimaryContainer,
+                glassInk: colorScheme.onPrimaryContainer,
                 shown: index >= 0,
               ),
             );
@@ -652,9 +652,7 @@ class _Thumb extends StatelessWidget {
     return IgnorePointer(
       child: LensGlass(
         lift: glassLift,
-        fill: colorScheme.brightness == Brightness.dark
-            ? const Color(0xFF636366)
-            : const Color(0xFFFFFFFF),
+        fill: colorScheme.primaryContainer,
         // The lens's parting of colors shows as blotches where the track's
         // edges bend around its corners.
         dispersion: 0,

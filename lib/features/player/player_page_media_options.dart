@@ -8,6 +8,7 @@ extension _PlayerPageMediaOptions on _PlayerControlLayer {
       : _withControlPanel(() async {
           final position = _playerMenuPosition(anchorContext);
           if (position == null) return;
+          final activeColor = playerColorScheme(preferences).primary;
           final appleTouch = _isCupertinoAndroidPlayer(anchorContext);
           final selected = await _showPlayerTouchMenu<String>(
             context: anchorContext,
@@ -39,15 +40,15 @@ extension _PlayerPageMediaOptions on _PlayerControlLayer {
                                     ? _playerTouchMenuLabel(menuContext)
                                     : TextStyle(
                                         color: value == speed
-                                            ? const Color(0xFF53A4FF)
+                                            ? activeColor
                                             : Colors.white,
                                       ),
                               ),
                             ),
                             if (value == speed)
-                              const Icon(
+                              Icon(
                                 Icons.check_rounded,
-                                color: Color(0xFF53A4FF),
+                                color: activeColor,
                                 size: 20,
                               ),
                           ],
@@ -411,6 +412,278 @@ extension _PlayerPageMediaOptions on _PlayerControlLayer {
       },
     ),
   );
+
+  Future<void> _showTouchSubtitleMenu(BuildContext anchorContext) =>
+      CoveCupertinoLayout.usesAndroidPhoneLayout(anchorContext) &&
+          _isCupertinoAndroidPlayer(anchorContext)
+      ? _showTrackPicker(
+          anchorContext,
+          icon: CupertinoIcons.captions_bubble,
+          title: anchorContext.l10n.text('字幕轨道'),
+          currentTracks: currentSubtitleTracks,
+          allowNone: true,
+          onSelect: onSelectSubtitle,
+          includeSubtitleActions: true,
+        )
+      : _withControlPanel(() async {
+        final position = _playerMenuPosition(anchorContext);
+        if (position == null) return;
+        final text = anchorContext.l10n;
+        final activeColor = playerColorScheme(preferences).primary;
+        final appleTouch = _isCupertinoAndroidPlayer(anchorContext);
+        final maxMenuHeight = MediaQuery.sizeOf(anchorContext).height * .75;
+        var expanded = appleTouch;
+        while (anchorContext.mounted) {
+          final tracks = currentSubtitleTracks()
+              .where((track) => !track.secondaryOnly)
+              .toList(growable: false);
+          final current = tracks.where((track) => track.selected).firstOrNull;
+          if (!anchorContext.mounted) return;
+          final selected = await _showPlayerTouchMenu<int>(
+            context: anchorContext,
+            position: position,
+            constraints: BoxConstraints(
+              minWidth: 220,
+              maxWidth: appleTouch ? 250 : 290,
+              maxHeight: maxMenuHeight,
+            ),
+            builder: (menuContext) => SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (appleTouch)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          text.text('字幕轨道'),
+                          style: CoveTextStyle.footnote
+                              .of(menuContext, emphasized: true)
+                              .copyWith(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                  if (tracks.isNotEmpty && !appleTouch)
+                    CoveCupertinoGlassMenuRow(
+                      onPressed: () => Navigator.of(menuContext).pop(-4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                current?.label ?? text.text('选择字幕'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            Icon(
+                              expanded
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              color: Colors.white70,
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (expanded)
+                    for (var index = 0; index < tracks.length; index++)
+                      CoveCupertinoGlassMenuRow(
+                        enabled: tracks[index].selectable,
+                        onPressed: () => Navigator.of(menuContext).pop(index),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: appleTouch ? 8 : 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      tracks[index].label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: appleTouch
+                                          ? _playerTouchMenuLabel(menuContext)
+                                          : TextStyle(
+                                              color: !tracks[index].selectable
+                                                  ? Colors.white54
+                                                  : tracks[index].selected
+                                                  ? activeColor
+                                                  : Colors.white,
+                                            ),
+                                    ),
+                                    if (appleTouch &&
+                                        tracks[index].language
+                                                ?.trim()
+                                                .isNotEmpty ==
+                                            true)
+                                      Text(
+                                        tracks[index].language!
+                                            .trim()
+                                            .toUpperCase(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: CoveTextStyle.caption2
+                                            .of(menuContext)
+                                            .copyWith(color: Colors.white54),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (tracks[index].selected)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 20,
+                                  color: activeColor,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  if (tracks.isNotEmpty) const CoveCupertinoMenuDivider(),
+                  CoveCupertinoGlassMenuRow(
+                    onPressed: () => Navigator.of(menuContext).pop(-1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.visibility_off_outlined,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              text.text('关闭'),
+                              style: appleTouch
+                                  ? _playerTouchMenuLabel(menuContext)
+                                  : const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!isLocalPlayback || !kIsWeb)
+                    CoveCupertinoGlassMenuRow(
+                      enabled: !subtitleOperationInProgress(),
+                      onPressed: () => Navigator.of(menuContext).pop(-2),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.search_rounded,
+                              color: subtitleOperationInProgress()
+                                  ? Colors.white54
+                                  : Colors.white,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                text.text('在线搜索字幕'),
+                                style: appleTouch
+                                    ? _playerTouchMenuLabel(menuContext)
+                                    : TextStyle(
+                                        color: subtitleOperationInProgress()
+                                            ? Colors.white54
+                                            : Colors.white,
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  CoveCupertinoGlassMenuRow(
+                    onPressed: () => Navigator.of(menuContext).pop(-3),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.settings_outlined,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              text.text('字幕设置'),
+                              style: appleTouch
+                                  ? _playerTouchMenuLabel(menuContext)
+                                  : const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (selected == null || !anchorContext.mounted) return;
+          if (selected == -4) {
+            expanded = !expanded;
+            continue;
+          }
+          if (selected >= 0) {
+            final chosen = tracks[selected];
+            final available = currentSubtitleTracks()
+                .where(
+                  (track) =>
+                      !track.secondaryOnly &&
+                      track.groupIndex == chosen.groupIndex &&
+                      track.trackIndex == chosen.trackIndex &&
+                      track.id == chosen.id &&
+                      track.streamIndex == chosen.streamIndex &&
+                      track.label == chosen.label &&
+                      track.language == chosen.language,
+                )
+                .firstOrNull;
+            if (available == null || !available.selectable) {
+              showCoveFeedback(
+                anchorContext,
+                text.text('轨道列表已更新，请重新选择'),
+                severity: CoveFeedbackSeverity.warning,
+              );
+              return;
+            }
+            onSelectSubtitle(available);
+          } else if (selected == -1) {
+            onSelectSubtitle(null);
+          } else if (selected == -2) {
+            await onSearchRemoteSubtitles();
+          } else {
+            await _showSubtitlePanel(anchorContext);
+          }
+          return;
+        }
+      });
 
   Future<void> _showSubtitleModePicker(
     BuildContext context,

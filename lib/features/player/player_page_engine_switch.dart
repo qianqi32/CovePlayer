@@ -18,6 +18,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
         ? _playerMenuPosition(anchorContext)
         : null;
     if (position != null && anchorContext != null) {
+      final activeColor = playerColorScheme(widget.preferences).primary;
       final menuWidth = _playerTouchMenuWidth(anchorContext);
       final selected = await showCoveCupertinoGlassMenu<PlayerEnginePreference>(
         context: anchorContext,
@@ -55,16 +56,16 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                             choiceLabel(choice),
                             style: TextStyle(
                               color: choice == _engine
-                                  ? const Color(0xFF53A4FF)
+                                  ? activeColor
                                   : Colors.white,
                               fontSize: 15,
                             ),
                           ),
                         ),
                         if (choice == _engine)
-                          const Icon(
+                          Icon(
                             Icons.check_rounded,
-                            color: Color(0xFF53A4FF),
+                            color: activeColor,
                             size: 20,
                           ),
                       ],

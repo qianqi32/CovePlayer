@@ -100,7 +100,7 @@ class CinemaButton extends StatelessWidget {
       textStyle: const TextStyle(color: Colors.white, fontSize: 13),
       child: Material(
         shape: const CircleBorder(),
-        color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+        color: selected ? Theme.of(context).colorScheme.primaryContainer : Colors.transparent,
         child: InkWell(
           customBorder: const CircleBorder(),
           hoverColor: destructive
@@ -115,7 +115,7 @@ class CinemaButton extends StatelessWidget {
               color: action == null
                   ? ink.withValues(alpha: .38)
                   : selected
-                  ? Theme.of(context).colorScheme.onPrimary
+                  ? Theme.of(context).colorScheme.onPrimaryContainer
                   : ink,
             ),
           ),

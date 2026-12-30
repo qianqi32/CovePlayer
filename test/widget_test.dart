@@ -64,7 +64,7 @@ void main() {
     expect(offlineSource.offlineOnly, isTrue);
   });
 
-  test('Android Material3 亮色主题保留动态主色和动态 surface', () {
+  test('Android Material3 亮色主题保留动态主色与中性表面', () {
     final dynamicScheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFFB3261E),
       brightness: Brightness.light,
@@ -73,7 +73,7 @@ void main() {
     final theme = AppTheme.light(AppVisualStyle.material3, dynamicScheme);
 
     expect(theme.colorScheme.primary, dynamicScheme.primary);
-    expect(theme.colorScheme.surface, dynamicScheme.surface);
+    expect(theme.colorScheme.surface, Colors.white);
     expect(theme.colorScheme.brightness, Brightness.light);
   });
 

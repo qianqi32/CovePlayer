@@ -7,6 +7,7 @@ import '../../ui/cove_cupertino_switch.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/foundation.dart';
 
 import '../../app/cove_feedback.dart';
@@ -389,14 +390,14 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF007AFF),
+                        color: Theme.of(context).colorScheme.primaryContainer,
                         borderRadius: BorderRadius.circular(9),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(
+                      child: Icon(
                         CupertinoIcons.arrow_clockwise,
                         size: 17,
-                        color: CupertinoColors.white,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
                     title: Text(Uri.parse(link).host),

@@ -7,9 +7,6 @@ import 'cove_design.dart';
 import 'cove_motion.dart';
 
 abstract final class AppTheme {
-  static const _lightSurface = Color(0xFFF7F8FC);
-  static const _darkSurface = Color(0xFF111419);
-
   static ThemeData light([
     AppVisualStyle style = AppVisualStyle.material3,
     ColorScheme? dynamicScheme,
@@ -78,11 +75,6 @@ abstract final class AppTheme {
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
         style == AppVisualStyle.material3;
-    final fixedSurface = isAmoled
-        ? Colors.black
-        : isDark
-        ? _darkSurface
-        : _lightSurface;
     final usePlatformDynamic =
         materialDynamicColorEnabled &&
         accentColor == null &&
@@ -92,30 +84,42 @@ abstract final class AppTheme {
         usePlatformDynamic &&
         paletteStyle == AppPaletteStyle.tonalSpot &&
         colorSpec == AppColorSpec.spec2021;
-    final generatedScheme = _scheme(
+    final base = coveColorScheme(
+      seedColor: usePlatformDynamic ? dynamicScheme.primary : seed,
       brightness: brightness,
-      seed: usePlatformDynamic ? dynamicScheme.primary : seed,
-      surface: androidMaterial ? null : fixedSurface,
-      dynamicScheme: useDirectDynamic ? dynamicScheme : null,
-      dynamicSchemeVariant: dynamicSchemeVariant,
-      colorSpec: colorSpec,
-      isAmoled: isAmoled,
+      style: themeColorStyle,
+      oled: isAmoled,
     );
-    final accent = resolveCoveAccent(seed, brightness);
-    final scheme = !androidMaterial || themeColorStyle != CoveColorStyle.vivid
-        ? coveColorScheme(
-            seedColor: usePlatformDynamic ? dynamicScheme.primary : seed,
+    final scheme =
+        androidMaterial &&
+            themeColorStyle == CoveColorStyle.vivid &&
+            (usePlatformDynamic ||
+                paletteStyle != AppPaletteStyle.tonalSpot ||
+                colorSpec != AppColorSpec.spec2021)
+        ? _scheme(
             brightness: brightness,
-            style: themeColorStyle,
-            oled: isAmoled,
+            seed: usePlatformDynamic ? dynamicScheme.primary : seed,
+            dynamicScheme: useDirectDynamic ? dynamicScheme : null,
+            dynamicSchemeVariant: dynamicSchemeVariant,
+            colorSpec: colorSpec,
+          ).copyWith(
+            primary: base.primary,
+            onPrimary: base.onPrimary,
+            primaryContainer: base.primaryContainer,
+            onPrimaryContainer: base.onPrimaryContainer,
+            secondaryContainer: base.primaryContainer,
+            onSecondaryContainer: base.onPrimaryContainer,
+            surface: base.surface,
+            surfaceBright: base.surfaceBright,
+            surfaceDim: base.surfaceDim,
+            surfaceContainerLowest: base.surfaceContainerLowest,
+            surfaceContainerLow: base.surfaceContainerLow,
+            surfaceContainer: base.surfaceContainer,
+            surfaceContainerHigh: base.surfaceContainerHigh,
+            surfaceContainerHighest: base.surfaceContainerHighest,
+            surfaceTint: Colors.transparent,
           )
-        : usePlatformDynamic
-        ? generatedScheme
-        : generatedScheme.copyWith(
-            primary: accent.primary,
-            onPrimary: accent.onPrimary,
-            surfaceTint: accent.primary,
-          );
+        : base;
     final surface = scheme.surface;
     final onSurface = androidMaterial
         ? scheme.onSurface
@@ -250,6 +254,10 @@ abstract final class AppTheme {
         trackOutlineColor: WidgetStatePropertyAll(scheme.outlineVariant),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CoveDesign.contentSurfaceRadius),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
         filled: true,
         fillColor: isAmoled
             ? const Color(0xFF0C0C0C)
@@ -287,33 +295,17 @@ abstract final class AppTheme {
   static ColorScheme _scheme({
     required Brightness brightness,
     required Color seed,
-    required Color? surface,
     required ColorScheme? dynamicScheme,
     required DynamicSchemeVariant dynamicSchemeVariant,
     required AppColorSpec colorSpec,
-    required bool isAmoled,
   }) {
-    final scheme =
-        dynamicScheme?.copyWith(brightness: brightness, surface: surface) ??
+    return dynamicScheme?.copyWith(brightness: brightness) ??
         ColorScheme.fromSeed(
           seedColor: seed,
           brightness: brightness,
-          surface: surface,
           dynamicSchemeVariant: dynamicSchemeVariant,
           contrastLevel: colorSpec == AppColorSpec.spec2025 ? .1 : 0,
         );
-    if (!isAmoled) return scheme;
-
-    return scheme.copyWith(
-      surface: Colors.black,
-      surfaceDim: Colors.black,
-      surfaceBright: const Color(0xFF121212),
-      surfaceContainerLowest: Colors.black,
-      surfaceContainerLow: const Color(0xFF050505),
-      surfaceContainer: const Color(0xFF080808),
-      surfaceContainerHigh: const Color(0xFF0C0C0C),
-      surfaceContainerHighest: const Color(0xFF121212),
-    );
   }
 
   static DynamicSchemeVariant _dynamicSchemeVariant(AppPaletteStyle style) =>

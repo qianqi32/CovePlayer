@@ -280,7 +280,7 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
             value: _ResourceAddAction.local,
             label: context.l10n.text('本地文件'),
             leading: _sourceFolderIcon(
-              CupertinoColors.systemBlue.resolveFrom(context),
+              material.Theme.of(context).colorScheme.primary,
             ),
           ),
         ],

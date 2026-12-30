@@ -136,7 +136,7 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
     required bool selected,
     required VoidCallback onPressed,
   }) {
-    final labelColor = CupertinoColors.label.resolveFrom(context);
+    final scheme = material.Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: selected,
@@ -145,7 +145,7 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
         minimumSize: const Size(0, 32),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         color: selected
-            ? labelColor.withValues(alpha: .13)
+            ? scheme.primaryContainer
             : CupertinoColors.tertiarySystemFill.resolveFrom(context),
         borderRadius: BorderRadius.circular(999),
         onPressed: onPressed,
@@ -154,7 +154,7 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
           style: TextStyle(
             fontSize: 12.5,
             color: selected
-                ? labelColor
+                ? scheme.onPrimaryContainer
                 : CupertinoColors.secondaryLabel.resolveFrom(context),
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           ),
@@ -460,7 +460,7 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
       return _CupertinoFileSourceCard(
         grid: !listMode,
         icon: CupertinoIcons.folder_fill,
-        tint: CupertinoColors.systemBlue,
+        tint: material.Theme.of(context).colorScheme.primary,
         title: '本地文件',
         detail: _localSourceLabel(),
         onOpen: _openLocal,

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
-    show ReorderableDragStartListener, ReorderableListView;
+    show Theme, ReorderableDragStartListener, ReorderableListView;
 import 'package:flutter/services.dart';
 
 import '../../ui/cove_poster_image.dart';
@@ -729,7 +729,7 @@ class _CupertinoHomePageManagerSheetState
                 icon: CupertinoIcons.plus,
                 leading: _tintedBadge(
                   CupertinoIcons.plus,
-                  const Color(0xFF007AFF),
+                  Theme.of(context).colorScheme.primary,
                 ),
                 title: '空白页面',
                 last: false,

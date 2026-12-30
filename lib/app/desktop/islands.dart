@@ -41,9 +41,9 @@ extension _Islands on _CoveWindowsNavigationViewState {
     final ink = Theme.of(context).brightness == Brightness.dark
         ? Colors.white
         : Colors.black;
-    final fill = Theme.of(context).colorScheme.primary;
+    final fill = Theme.of(context).colorScheme.primaryContainer;
     final color = selected
-        ? Theme.of(context).colorScheme.onPrimary
+        ? Theme.of(context).colorScheme.onPrimaryContainer
         : ink;
     final label = widget.destinations.length == 3
         ? widget.destinations[index].label

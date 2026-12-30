@@ -56,6 +56,7 @@ class AppleNavigationDock extends StatelessWidget {
   }
 
   Widget _fixedBar(BuildContext context, ColorScheme scheme) {
+    final search = context.l10n.text('搜索');
     return Positioned(
       left: 0,
       right: 0,
@@ -63,44 +64,93 @@ class AppleNavigationDock extends StatelessWidget {
       child: AnimatedSlide(
         duration: const Duration(milliseconds: 190),
         offset: hidden ? const Offset(0, 1) : Offset.zero,
-        child: Material(
-          color: scheme.surface,
-          elevation: 4,
-          child: SafeArea(
-            top: false,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                if (collapsed)
-                  IconButton(
-                    tooltip: context.l10n.text('展开导航'),
-                    onPressed: onExpand,
-                    icon: _icon(index, scheme.primary, 24),
-                  )
-                else
-                  for (var i = 0; i < _destinationCount; i++)
-                    Expanded(
-                      child: Semantics(
-                        selected: index == i,
+        child: ExcludeSemantics(
+          excluding: hidden,
+          child: Material(
+            color: scheme.surface,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: scheme.coveHairline, width: .5),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    if (collapsed)
+                      Expanded(
                         child: IconButton(
-                          tooltip:
-                              destinations?[i].label ??
-                              context.l10n.text(_destinations[i]),
-                          onPressed: () => onChanged(i),
-                          icon: _icon(
-                            i,
-                            index == i
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                            24,
-                          ),
+                          tooltip: context.l10n.text('展开导航'),
+                          onPressed: onExpand,
+                          icon: _icon(index, scheme.primary, 24),
                         ),
-                      ),
-                    ),
-                IconButton(
-                  tooltip: context.l10n.text('搜索媒体'),
-                  onPressed: onSearch,
-                  icon: CoveDockIcon.search(color: scheme.onSurface),
+                      )
+                    else
+                      for (var i = 0; i < _destinationCount; i++)
+                        _fixedItem(
+                          context,
+                          i,
+                          destinations?[i].label ??
+                              context.l10n.text(_destinations[i]),
+                          () => onChanged(i),
+                        ),
+                    _fixedItem(context, null, search, onSearch),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fixedItem(
+    BuildContext context,
+    int? slot,
+    String label,
+    VoidCallback onTap,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = slot == index;
+    final ink = selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 54,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: selected
+                        ? scheme.primaryContainer
+                        : Colors.transparent,
+                  ),
+                  child: slot == null
+                      ? CoveDockIcon.search(color: ink, size: 22)
+                      : _icon(slot, ink, 22),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: selected ? scheme.primary : ink,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ],
             ),
@@ -123,7 +173,9 @@ class AppleNavigationDock extends StatelessWidget {
         CupertinoGlassStyle.none;
     final onMedia = glass && this.onMedia;
     final brightness = onMedia ? Brightness.dark : Theme.of(context).brightness;
-    final accent = resolveCoveAccent(scheme.primary, brightness);
+    final accent = brightness == scheme.brightness
+        ? (primary: scheme.primary, onPrimary: scheme.onPrimary)
+        : resolveCoveAccent(scheme.primary, brightness);
     final panelFill = onMedia
         ? CoveCupertinoColors.mediaFloatingSurface
         : !glass

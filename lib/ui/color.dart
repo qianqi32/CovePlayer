@@ -9,7 +9,6 @@ import 'package:material_color_utilities/material_color_utilities.dart'
         MaterialDynamicColors,
         SchemeContent,
         SchemeMonochrome,
-        SchemeTonalSpot,
         TonalPalette;
 
 import '../core/storage/app_preferences.dart'
@@ -27,34 +26,35 @@ ColorScheme playerColorScheme(AppPreferences preferences) => coveColorScheme(
   oled: preferences.amoledDarkMode,
 );
 
-/// 黑白强调色随表面反转，彩色保留用户选择的原色。
+/// 黑白随明暗反转。彩色用 HCT 控制文字和图标在中性表面上的对比度。
 ({Color primary, Color onPrimary}) resolveCoveAccent(
   Color? accent,
-  Brightness brightness,
-) {
+  Brightness brightness, {
+  CoveColorStyle style = CoveColorStyle.vivid,
+}) {
+  final dark = brightness == Brightness.dark;
   final color = accent ?? Colors.black;
-  final mono =
-      color.toARGB32() == 0xFFFFFFFF ||
-      (color.computeLuminance() < .06 &&
-          math.max(color.r, math.max(color.g, color.b)) -
-                  math.min(color.r, math.min(color.g, color.b)) <
-              .08);
-  final primary = mono
-      ? (brightness == Brightness.dark ? Colors.white : Colors.black)
-      : color;
-  return (
-    primary: primary,
-    onPrimary: primary.computeLuminance() < .179
-        ? Colors.white
-        : Colors.black,
-  );
+  if (style == CoveColorStyle.monochrome || _classic(color)) {
+    return (
+      primary: dark ? Colors.white : Colors.black,
+      onPrimary: dark ? Colors.black : Colors.white,
+    );
+  }
+  final seed = Hct.fromInt(color.toARGB32());
+  final chroma = style == CoveColorStyle.soft
+      ? math.min(32.0, seed.chroma * .55)
+      : seed.chroma;
+  // 留出 sRGB 量化余量，亮色上限兼顾白色按钮文字的 4.5:1 对比度。
+  final tone = dark
+      ? clampDouble(seed.tone, 68.5, 81.5)
+      : clampDouble(seed.tone, 34.5, 49);
+  final primary = Color(Hct.from(seed.hue, chroma, tone).toInt());
+  return (primary: primary, onPrimary: dark ? Colors.black : Colors.white);
 }
 
-/// 由一个函数生成整套 [ColorScheme]:先取 Material scheme,再按需替换角色。
-///
-/// - 中性色使用零彩度，只有 tinted 的表面跟随种子色相。
-/// - 鲜明与染色模式直接使用解析后的强调色，内文根据亮度反色。
-/// - 暗色表面阶梯 tone 15/21/27 对齐 iOS 27 分组卡片,步距约亮色 2.3 倍。
+bool _classic(Color color) =>
+    color.toARGB32() == 0xff000000 || color.toARGB32() == 0xffffffff;
+
 ColorScheme coveColorScheme({
   required Color seedColor,
   required Brightness brightness,
@@ -62,77 +62,51 @@ ColorScheme coveColorScheme({
   CoveColorStyle style = CoveColorStyle.vivid,
 }) {
   final dark = brightness == Brightness.dark;
-  final seed = Hct.fromInt(seedColor.toARGB32());
-  final scheme = switch (style) {
-    CoveColorStyle.vivid || CoveColorStyle.tinted => SchemeContent(
-      sourceColorHct: seed,
-      isDark: dark,
-      contrastLevel: 0,
-    ),
-    CoveColorStyle.soft => SchemeTonalSpot(
-      sourceColorHct: seed,
-      isDark: dark,
-      contrastLevel: 0,
-    ),
-    CoveColorStyle.monochrome => SchemeMonochrome(
-      sourceColorHct: seed,
-      isDark: dark,
-      contrastLevel: 0,
-    ),
-  };
+  final classic = _classic(seedColor) || style == CoveColorStyle.monochrome;
+  final seed = Hct.fromInt(classic ? 0xff000000 : seedColor.toARGB32());
+  final scheme = classic
+      ? SchemeMonochrome(sourceColorHct: seed, isDark: dark, contrastLevel: 0)
+      : SchemeContent(sourceColorHct: seed, isDark: dark, contrastLevel: 0);
+  final accent = resolveCoveAccent(seedColor, brightness, style: style);
+  final chroma = style == CoveColorStyle.soft ? 12.0 : 22.0;
+  final palette = TonalPalette.of(seed.hue, math.min(seed.chroma, chroma));
+  final container = classic
+      ? Color(dark ? 0xff28282e : 0xffeaeaee)
+      : Color(palette.get(dark ? 26 : 92));
+  final onContainer = classic
+      ? Color(dark ? 0xffeaeaee : 0xff28282e)
+      : Color(palette.get(dark ? 90 : 26));
+  final plain = classic || style != CoveColorStyle.tinted;
+  final tintChroma = plain ? 0.0 : math.min(seed.chroma / 6, 7.5);
 
-  // primaryContainer 从 primary 的色板取(封 chroma),不从 seed 自身 tone 取:
-  // 黄 seed 会填出一块纯黄,红 seed 看着像报错。
-  final primaryPalette = scheme.primaryPalette;
-  final containerPalette = TonalPalette.of(
-    primaryPalette.hue,
-    math.min(primaryPalette.chroma, _primaryContainerChroma),
-  );
-
-  // tinted 风格:全表面统一 seed 色相、chroma 收到种子的 1/6,封顶 10。
-  final tintChroma = style == CoveColorStyle.tinted
-      ? math.min(seed.chroma / _tintDivisor, _maxTintChroma)
-      : 0.0;
-
-  Color neutral(DynamicColor role, {double? darkTone, bool surface = false}) {
+  Color neutral(
+    DynamicColor role, {
+    double? darkTone,
+    bool surface = false,
+    int oledGray = 0,
+  }) {
+    if (dark && oled && surface && plain) {
+      return Color.fromARGB(255, oledGray, oledGray, oledGray);
+    }
     final tone = (dark ? darkTone : null) ?? role.getTone(scheme);
     return Color(Hct.from(seed.hue, surface ? tintChroma : 0, tone).toInt());
   }
 
-  final plain = style != CoveColorStyle.tinted;
-  final accent = resolveCoveAccent(seedColor, brightness);
-  final useSeedAccent =
-      style == CoveColorStyle.vivid || style == CoveColorStyle.tinted;
-  final primary = useSeedAccent
-      ? accent.primary
-      : Color(MaterialDynamicColors.primary.getArgb(scheme));
-  final onPrimary = useSeedAccent
-      ? accent.onPrimary
-      : Color(MaterialDynamicColors.onPrimary.getArgb(scheme));
-
   return ColorScheme(
     brightness: brightness,
-    primary: primary,
-    onPrimary: onPrimary,
-    surfaceTint: plain ? Colors.transparent : primary,
-    primaryContainer: Color(containerPalette.get(dark ? 30 : 90)),
-    onPrimaryContainer: Color(containerPalette.get(dark ? 90 : 30)),
-    secondary: Color(MaterialDynamicColors.secondary.getArgb(scheme)),
-    onSecondary: Color(MaterialDynamicColors.onSecondary.getArgb(scheme)),
-    secondaryContainer: Color(
-      MaterialDynamicColors.secondaryContainer.getArgb(scheme),
-    ),
-    onSecondaryContainer: Color(
-      MaterialDynamicColors.onSecondaryContainer.getArgb(scheme),
-    ),
-    tertiary: Color(MaterialDynamicColors.tertiary.getArgb(scheme)),
-    onTertiary: Color(MaterialDynamicColors.onTertiary.getArgb(scheme)),
-    tertiaryContainer: Color(
-      MaterialDynamicColors.tertiaryContainer.getArgb(scheme),
-    ),
-    onTertiaryContainer: Color(
-      MaterialDynamicColors.onTertiaryContainer.getArgb(scheme),
-    ),
+    primary: accent.primary,
+    onPrimary: accent.onPrimary,
+    surfaceTint: Colors.transparent,
+    primaryContainer: container,
+    onPrimaryContainer: onContainer,
+    secondary: accent.primary,
+    onSecondary: accent.onPrimary,
+    secondaryContainer: container,
+    onSecondaryContainer: onContainer,
+    tertiary: accent.primary,
+    onTertiary: accent.onPrimary,
+    tertiaryContainer: container,
+    onTertiaryContainer: onContainer,
     error: Color(MaterialDynamicColors.error.getArgb(scheme)),
     onError: Color(MaterialDynamicColors.onError.getArgb(scheme)),
     errorContainer: Color(MaterialDynamicColors.errorContainer.getArgb(scheme)),
@@ -151,11 +125,15 @@ ColorScheme coveColorScheme({
     surface: dark && oled
         ? Colors.black
         : plain
-        ? (dark ? const Color(0xff121214) : Colors.white)
+        ? (dark ? const Color(0xff121212) : Colors.white)
         : neutral(MaterialDynamicColors.surface, surface: true),
     surfaceBright: plain && !dark
         ? Colors.white
-        : neutral(MaterialDynamicColors.surfaceBright, surface: true),
+        : neutral(
+            MaterialDynamicColors.surfaceBright,
+            surface: true,
+            oledGray: 18,
+          ),
     surfaceDim: neutral(MaterialDynamicColors.surfaceDim, surface: true),
     surfaceContainerLowest: neutral(
       MaterialDynamicColors.surfaceContainerLowest,
@@ -164,30 +142,31 @@ ColorScheme coveColorScheme({
     surfaceContainerLow: neutral(
       MaterialDynamicColors.surfaceContainerLow,
       surface: true,
+      oledGray: 5,
     ),
     surfaceContainer: plain && !dark
         ? const Color(0xFFF2F2F2)
         : neutral(
             MaterialDynamicColors.surfaceContainer,
             surface: true,
+            oledGray: 8,
             darkTone: _darkCardTone,
           ),
     surfaceContainerHigh: neutral(
       MaterialDynamicColors.surfaceContainerHigh,
       surface: true,
+      oledGray: 12,
       darkTone: _darkBlockTone,
     ),
     surfaceContainerHighest: neutral(
       MaterialDynamicColors.surfaceContainerHighest,
       surface: true,
+      oledGray: 18,
       darkTone: _darkInsetTone,
     ),
   );
 }
 
-const _tintDivisor = 6.0;
-const _maxTintChroma = 10.0;
-const _primaryContainerChroma = 48.0;
 const _darkCardTone = 15.0;
 const _darkBlockTone = 21.0;
 const _darkInsetTone = 27.0;

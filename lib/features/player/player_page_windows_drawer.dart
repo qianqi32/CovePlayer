@@ -267,7 +267,7 @@ class _DrawerTabPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         decoration: BoxDecoration(
           color: selected
-              ? Theme.of(context).colorScheme.primary
+              ? Theme.of(context).colorScheme.primaryContainer
               : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(999),
         ),
@@ -277,7 +277,7 @@ class _DrawerTabPill extends StatelessWidget {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: selected
-                ? Theme.of(context).colorScheme.onPrimary
+                ? Theme.of(context).colorScheme.onPrimaryContainer
                 : Colors.white70,
           ),
         ),
@@ -437,7 +437,7 @@ class _DrawerTrackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: selected
-        ? Theme.of(context).colorScheme.primary
+        ? Theme.of(context).colorScheme.primaryContainer
         : Colors.white.withValues(alpha: .08),
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
@@ -453,7 +453,7 @@ class _DrawerTrackRow extends StatelessWidget {
                   ? Icon(
                       Icons.check_rounded,
                       size: 15,
-                      color: Theme.of(context).colorScheme.onPrimary,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
                     )
                   : null,
             ),
@@ -467,7 +467,7 @@ class _DrawerTrackRow extends StatelessWidget {
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color: selected
-                      ? Theme.of(context).colorScheme.onPrimary
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
                       : Colors.white70,
                 ),
               ),
@@ -479,7 +479,7 @@ class _DrawerTrackRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   color: selected
-                      ? Theme.of(context).colorScheme.onPrimary
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
                             .withValues(alpha: .72)
                       : Colors.white54,
                 ),

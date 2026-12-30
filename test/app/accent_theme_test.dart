@@ -42,7 +42,67 @@ Iterable<Color?> _fills(WidgetTester tester, Finder parent) => tester
     .map((shape) => shape.color);
 
 void main() {
-  test('鲜明主题的表面、文字和轮廓使用 HCT 零彩度，强调色保持原值', () {
+  test('明黄、亮青和深蓝紫的明暗色阶、按钮及选中态对比度', () {
+    double contrast(Color a, Color b) {
+      final values = [a.computeLuminance(), b.computeLuminance()]..sort();
+      return (values.last + .05) / (values.first + .05);
+    }
+
+    for (final b in Brightness.values) {
+      final dark = b == Brightness.dark;
+      for (final color in [Colors.black, Colors.white]) {
+        final scheme = coveColorScheme(seedColor: color, brightness: b);
+        expect(scheme.primary, dark ? Colors.white : Colors.black);
+        expect(scheme.primaryContainer, Color(dark ? 0xff28282e : 0xffeaeaee));
+      }
+      for (final seed in const [
+        Color(0xffffff00),
+        Color(0xff00ffff),
+        Color(0xff000066),
+        Color(0xff32005c),
+      ]) {
+        ColorScheme palette(CoveColorStyle style) =>
+            coveColorScheme(seedColor: seed, brightness: b, style: style);
+        final vivid = palette(CoveColorStyle.vivid);
+        final soft = palette(CoveColorStyle.soft);
+        final tinted = palette(CoveColorStyle.tinted);
+        expect(
+          palette(CoveColorStyle.monochrome).primary,
+          dark ? Colors.white : Colors.black,
+        );
+        expect(soft.surface, vivid.surface);
+        expect(
+          Hct.fromInt(soft.primary.toARGB32()).chroma,
+          lessThan(Hct.fromInt(vivid.primary.toARGB32()).chroma),
+        );
+        expect(tinted.surfaceContainer, isNot(vivid.surfaceContainer));
+        for (final scheme in [soft, vivid, tinted]) {
+          expect(
+            scheme.primary.coveTone,
+            dark ? inInclusiveRange(68, 82) : inInclusiveRange(34, 52),
+          );
+          expect(
+            scheme.primaryContainer.coveTone,
+            dark ? inInclusiveRange(24, 30) : inInclusiveRange(90, 93),
+          );
+          expect(
+            scheme.onPrimaryContainer.coveTone,
+            dark ? inInclusiveRange(88, 92) : inInclusiveRange(24, 30),
+          );
+          expect(
+            contrast(scheme.primary, scheme.onPrimary),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrast(scheme.primaryContainer, scheme.onPrimaryContainer),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      }
+    }
+  });
+
+  test('鲜明主题的表面、文字和轮廓使用 HCT 零彩度，强调色位于可读色阶', () {
     for (final brightness in Brightness.values) {
       for (final seed in const [Color(0xFFF44336), Color(0xFFFFEB3B)]) {
         final scheme = coveColorScheme(
@@ -50,7 +110,12 @@ void main() {
           brightness: brightness,
           style: CoveColorStyle.vivid,
         );
-        expect(scheme.primary, seed);
+        expect(
+          scheme.primary.coveTone,
+          brightness == Brightness.dark
+              ? inInclusiveRange(68, 82)
+              : inInclusiveRange(34, 52),
+        );
         for (final color in [
           scheme.surface,
           scheme.surfaceBright,
@@ -108,7 +173,10 @@ void main() {
       final fill = tester.widget<ColoredBox>(
         find.descendant(of: backdrop, matching: find.byType(ColoredBox)),
       );
-      expect(fill.color, dark ? Colors.black : const Color(0xFFF2F2F2));
+      expect(
+        fill.color,
+        dark ? const Color(0xff121212) : const Color(0xFFF2F2F2),
+      );
       final icon = tester.widget<Icon>(find.byIcon(CupertinoIcons.add));
       expect(icon.color?.toARGB32(), dark ? 0xFFFFFFFF : 0xFF000000);
     }
@@ -128,7 +196,9 @@ void main() {
   testWidgets('深色主题下黑色色球保留选中描边', (tester) async {
     await tester.pumpWidget(
       _host(
-        CupertinoAppearanceSheet(preferences: AppPreferences()),
+        SingleChildScrollView(
+          child: CupertinoAppearanceSheet(preferences: AppPreferences()),
+        ),
         dark: true,
       ),
     );
@@ -182,7 +252,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final expected = accent ?? (dark ? Colors.white : Colors.black);
+      final expected = resolveCoveAccent(
+        accent,
+        dark ? Brightness.dark : Brightness.light,
+      ).primary;
       final contrast =
           ThemeData.estimateBrightnessForColor(expected) == Brightness.dark
           ? Colors.white

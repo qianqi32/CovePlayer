@@ -16,11 +16,8 @@ class _WindowsWorkspaceCategoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? Colors.white : Colors.black;
-    final fg = selected
-        ? (dark ? Colors.black : Colors.white)
-        : Theme.of(context).colorScheme.onSurface;
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
     return Semantics(
       button: true,
       selected: selected,
@@ -28,7 +25,7 @@ class _WindowsWorkspaceCategoryButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(
-          color: selected ? ink : Colors.transparent,
+          color: selected ? scheme.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),

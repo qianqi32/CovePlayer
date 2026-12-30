@@ -255,9 +255,9 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
                                           isDense: true,
                                           hintText: '搜索设置',
                                           focusedBorder:
-                                              const OutlineInputBorder(
-                                                borderSide: BorderSide.none,
-                                                borderRadius: BorderRadius.all(
+                                              OutlineInputBorder(
+                                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+                                                borderRadius: const BorderRadius.all(
                                                   Radius.circular(999),
                                                 ),
                                               ),

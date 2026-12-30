@@ -82,7 +82,7 @@ class AppleSegmentedControl<T extends Object> extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 32),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: ShapeDecoration(
-                color: selected ? scheme.surfaceBright : Colors.transparent,
+                color: selected ? scheme.primaryContainer : Colors.transparent,
                 shape: CoveShape.sm,
               ),
               child: Center(
@@ -94,7 +94,7 @@ class AppleSegmentedControl<T extends Object> extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: CoveTextStyle.footnote
                       .of(context, emphasized: selected)
-                      .copyWith(color: scheme.onSurface),
+                      .copyWith(color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant),
                 ),
               ),
             ),

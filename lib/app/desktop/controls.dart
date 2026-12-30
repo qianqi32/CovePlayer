@@ -31,12 +31,12 @@ class CoveDesktopPill extends StatelessWidget {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           backgroundColor: selected
-              ? Theme.of(context).colorScheme.primary
+              ? Theme.of(context).colorScheme.primaryContainer
               : grouped
               ? Colors.transparent
               : desktopSoftFill(context),
           foregroundColor: selected
-              ? Theme.of(context).colorScheme.onPrimary
+              ? Theme.of(context).colorScheme.onPrimaryContainer
               : ink,
           shape: const StadiumBorder(),
           side: BorderSide.none,
