@@ -19,6 +19,19 @@ void main() {
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
+  test('Media3 手势结束、滑块结束、取消和销毁都复位拖拽模式', () {
+    final gestures = source('$player/player_page_interactions.dart');
+    for (final name in ['_onGestureSeekEnd', '_onSliderSeekEnd', '_cancelTransientPlayerInteractions']) {
+      final start = gestures.indexOf(' $name(');
+      expect(start, greaterThanOrEqualTo(0));
+      expect(gestures.substring(start, gestures.indexOf('\n  }', start)),
+          contains("'setScrubbingMode', {'enabled': false}"));
+    }
+    requires('$player/player_page.dart', ["'setScrubbingMode', {'enabled': false}"]);
+    requires('$android/Media3Playback.kt', ['setScrubbingModeEnabled(enabled)', 'Media3MkvFonts.schedule(']);
+    requires('$android/MainActivity.kt', ['postDelayed(delayedDisplayReset, 400L)']);
+  });
+
   test('双端共享起播与预加载分组，内核接收策略', () {
     requires('$home/home_settings_cupertino_player.dart', ['_startupSection()']);
     requires('$home/home_settings_player_directory.dart', ['_startupSection()', '起播与预加载',

@@ -17,7 +17,8 @@ extension _PlayerPageInspectorSession on _PlayerPageState {
         ? _inspectorSnapshot.engineReason
         : widget.initialEngineReason ??
               (resolution.fallbackApplied ? 'platform_fallback' : null);
-    _matchRefreshRate(null);
+    // 内核切换期间沿用当前帧率，直到新内核上报有效值。
+    if (!_switchingEngine) _matchRefreshRate(null);
     _inspectorHasStarted = true;
     _inspectorSnapshot =
         PlaybackInspectorSnapshot.initial(

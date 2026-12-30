@@ -532,11 +532,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   Future<void> _onGestureSeekEnd() async {
+    if (!_usesNativeVideo) {
+      unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+    }
     if (!_canUseTouchGestures) return;
     final preview = _seekPreview;
     if (_gestureSeekStart == null || preview == null) return;
     if (_cancelHorizontalSeek) {
-      if (!_usesNativeVideo) await Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false});
       _clearSeekPreview();
       return;
     }

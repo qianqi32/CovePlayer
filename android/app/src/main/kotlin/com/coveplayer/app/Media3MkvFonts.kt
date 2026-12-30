@@ -21,12 +21,18 @@ internal object Media3MkvFonts {
     data class FontRange(val name: String, val mime: String?, val start: Long, val length: Long)
 
     fun schedule(executor: ExecutorService, url: String, headers: Map<String, String>, cancelled: AtomicBoolean, register: (String, ByteArray) -> Unit): Future<*> =
-        executor.submit { runCatching { extract(url, headers, cancelled, register) } }
+        executor.submit {
+            try {
+                extract(url, headers, cancelled, register)
+            } catch (error: java.io.IOException) {
+                if (!cancelled.get()) android.util.Log.w("Media3MkvFonts", error.javaClass.simpleName)
+            }
+        }
 
-    private fun extract(url: String, headers: Map<String, String>, cancelled: AtomicBoolean, register: (String, ByteArray) -> Unit) {
+    internal fun extract(url: String, headers: Map<String, String>, cancelled: AtomicBoolean, register: (String, ByteArray) -> Unit) {
         if (cancelled.get()) return
-        val header = requestRange(url, headers, 0, HEADER_BYTES - 1) ?: return
-        val attachments = locateAttachments(header) ?: return
+        val header = requestRange(url, headers, 0, HEADER_BYTES - 1L) ?: return
+        val attachments = locateAttachments(header) { offset -> requestRange(url, headers, offset, offset + 11) } ?: return
         if (attachments.length <= 0 || attachments.length > MAX_TOTAL_BYTES) return
         val block = if (attachments.start >= header.size || attachments.start + attachments.length > header.size) {
             requestRange(url, headers, attachments.start, attachments.start + attachments.length - 1) ?: return
@@ -36,8 +42,8 @@ internal object Media3MkvFonts {
         for (font in parseFonts(block, attachments.start)) {
             if (cancelled.get() || count >= MAX_FONTS || total >= MAX_TOTAL_BYTES) return
             if (font.length <= 0 || font.length > MAX_TOTAL_BYTES - total || !isFont(font.name, font.mime)) continue
-            val bytes = requestRange(url, headers, font.start, font.start + font.length - 1) ?: continue
-            if (bytes.size.toLong() != font.length) continue
+            val start = (font.start - attachments.start).toInt()
+            val bytes = block.copyOfRange(start, start + font.length.toInt())
             if (cancelled.get()) return
             register(font.name, bytes)
             total += bytes.size
@@ -48,19 +54,22 @@ internal object Media3MkvFonts {
     private fun requestRange(url: String, headers: Map<String, String>, start: Long, end: Long): ByteArray? {
         val connection = (URL(url).openConnection() as? HttpURLConnection) ?: return null
         return try {
+            connection.instanceFollowRedirects = false
+            headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
             connection.requestMethod = "GET"
             connection.setRequestProperty("Range", "bytes=$start-$end")
             connection.setRequestProperty("Accept-Encoding", "identity")
-            headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
             connection.connectTimeout = 8_000
             connection.readTimeout = 12_000
             connection.connect()
             // 服务器不支持 Range 时绝不能退化成下载整部影片。
             if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) return null
+            if (connection.getHeaderField("Content-Range")?.startsWith("bytes $start-") != true) return null
             connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream((end - start + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 val buffer = ByteArray(32 * 1024)
                 while (true) {
+                    if (Thread.currentThread().isInterrupted) return null
                     val read = input.read(buffer)
                     if (read < 0) break
                     if (read == 0) continue
@@ -72,54 +81,81 @@ internal object Media3MkvFonts {
         } finally { connection.disconnect() }
     }
 
-    private fun locateAttachments(bytes: ByteArray): Block? {
-        var index = 0
-        while (index + 4 < bytes.size) {
-            if (readId(bytes, index) == ATTACHMENTS_ID) {
-                val size = readVint(bytes, index + idLength(bytes, index)) ?: return null
-                val dataStart = index + idLength(bytes, index) + size.second
-                return Block(dataStart.toLong(), size.first)
+    private data class Element(val id: Long, val start: Int, val size: Long) {
+        val end get() = start + size
+    }
+
+    private fun ByteArray.element(at: Int): Element? {
+        if (at !in indices || this[at].toInt() and 0xf0 == 0) return null
+        val size = readVint(this, at + idLength(this, at)) ?: return null
+        return Element(readId(this, at), at + idLength(this, at) + size.second, size.first)
+    }
+
+    private fun ByteArray.children(parent: Element) = sequence {
+        var cursor = parent.start
+        while (cursor < parent.end) {
+            val child = element(cursor) ?: break
+            if (child.end > parent.end || child.end > size) break
+            yield(child)
+            cursor = child.end.toInt()
+        }
+    }
+
+    private fun locateAttachments(head: ByteArray, probe: (Long) -> ByteArray?): Block? {
+        var item = head.element(0) ?: return null
+        while (item.id != 0x18538067L) {
+            if (item.end >= head.size) return null
+            item = head.element(item.end.toInt()) ?: return null
+        }
+        val segment = item
+        var cursor = segment.start
+        while (cursor < segment.end) {
+            val entry = head.element(cursor) ?: return null
+            if (entry.end > segment.end) return null
+            if (entry.id == ATTACHMENTS_ID) return Block(entry.start.toLong(), entry.size)
+            if (entry.end > head.size) return null
+            if (entry.id == 0x114D9B74L) {
+                for (seek in head.children(entry).filter { it.id == 0x4DBBL }) {
+                    val fields = head.children(seek)
+                    val id = fields.firstOrNull { it.id == 0x53ABL && it.size == 4L } ?: continue
+                    if (readId(head, id.start) != ATTACHMENTS_ID) continue
+                    val pos = fields.firstOrNull { it.id == 0x53ACL && it.size in 1..8 } ?: continue
+                    var relative = 0L
+                    for (i in pos.start until pos.end.toInt()) relative = (relative shl 8) or (head[i].toLong() and 255)
+                    if (relative !in 0 until segment.size) return null
+                    val offset = relative + segment.start
+                    val block = probe(offset)?.element(0) ?: return null
+                    if (block.id != ATTACHMENTS_ID || offset + block.end > segment.end) return null
+                    return Block(offset + block.start, block.size)
+                }
             }
-            index++
+            cursor = entry.end.toInt()
         }
         return null
     }
 
     private fun parseFonts(bytes: ByteArray, absoluteStart: Long): List<FontRange> {
         val result = mutableListOf<FontRange>()
-        var index = 0
-        while (index + 4 < bytes.size) {
-            if (readId(bytes, index) != ATTACHED_FILE_ID) { index++; continue }
-            val size = readVint(bytes, index + idLength(bytes, index)) ?: break
-            val start = index + idLength(bytes, index) + size.second
-            val end = (start + size.first).coerceAtMost(bytes.size.toLong()).toInt()
-            var cursor = start
-            var name = "font-$index.ttf"
-            var mime: String? = null
-            var dataStart = -1L
-            var dataLength = 0L
-            while (cursor + 2 < end) {
-                val id = readId(bytes, cursor)
-                val idLen = idLength(bytes, cursor)
-                val child = readVint(bytes, cursor + idLen) ?: break
-                val valueStart = cursor + idLen + child.second
-                val valueEnd = (valueStart + child.first).coerceAtMost(end.toLong()).toInt()
-                when (id) {
-                    FILE_NAME_ID -> name = bytes.copyOfRange(valueStart, valueEnd).toString(Charsets.UTF_8)
-                    FILE_MIME_ID -> mime = bytes.copyOfRange(valueStart, valueEnd).toString(Charsets.UTF_8)
-                    FILE_DATA_ID -> { dataStart = absoluteStart + valueStart; dataLength = child.first }
-                }
-                cursor = valueEnd
+        for (file in bytes.children(Element(0, 0, bytes.size.toLong()))) {
+            if (file.id != ATTACHED_FILE_ID) continue
+            val fields = bytes.children(file)
+            fun text(id: Long): String {
+                val field = fields.firstOrNull { it.id == id && it.size in 1..1024 } ?: return ""
+                return String(bytes, field.start, field.size.toInt(), Charsets.UTF_8).trimEnd(0.toChar())
             }
-            if (dataStart >= 0) result += FontRange(name, mime, dataStart, dataLength)
-            index = end
+            val name = text(FILE_NAME_ID).substringAfterLast('/').substringAfterLast(92.toChar())
+            val mime = text(FILE_MIME_ID)
+            if (name.isBlank() || !isFont(name, mime)) continue
+            val data = fields.firstOrNull { it.id == FILE_DATA_ID && it.size > 0 } ?: continue
+            result += FontRange(name, mime, absoluteStart + data.start, data.size)
+            if (result.size == MAX_FONTS) break
         }
         return result
     }
 
     private fun isFont(name: String, mime: String?): Boolean {
         val lower = name.lowercase()
-        return mime?.lowercase()?.let { it.contains("font") || it == "application/octet-stream" } == true ||
+        return mime?.lowercase()?.let { it.startsWith("font/") || it.startsWith("application/x-font") || it == "application/vnd.ms-opentype" } == true ||
             listOf(".ttf", ".otf", ".ttc", ".pfb", ".woff", ".woff2").any(lower::endsWith)
     }
 
@@ -127,7 +163,7 @@ internal object Media3MkvFonts {
 
     private fun readId(bytes: ByteArray, offset: Int): Long {
         var value = 0L
-        for (i in 0 until minOf(4, bytes.size - offset)) value = (value shl 8) or (bytes[offset + i].toLong() and 0xff)
+        for (i in 0 until minOf(idLength(bytes, offset), bytes.size - offset)) value = (value shl 8) or (bytes[offset + i].toLong() and 0xff)
         return value
     }
 
@@ -145,6 +181,8 @@ internal object Media3MkvFonts {
         if (length > 8 || offset + length > bytes.size) return null
         var value = (first and (mask - 1)).toLong()
         for (i in 1 until length) value = (value shl 8) or (bytes[offset + i].toLong() and 0xff)
+        // 全 1 表示未知长度，允许流式 Segment 延伸到文件末尾。
+        if (value == (1L shl (7 * length)) - 1) value = 1L shl 56
         return value to length
     }
 }

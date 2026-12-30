@@ -874,17 +874,6 @@ internal class Media3Player : EventChannel.StreamHandler {
         preloadPolicy = if (onExtensionFailure != null) subtitlePolicy else null
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
-        if (ass != null && isRemoteMkv(url, sourceMimeType) && !offlineOnly) {
-            val cancellation = AtomicBoolean(false)
-            mkvFontCancellation = cancellation
-            mkvFontTask = Media3MkvFonts.schedule(
-                mkvFontExecutor,
-                url,
-                CoveNetworkPolicy.withUserAgent(mediaHeaders),
-                cancellation,
-                ass::addExtractedFont,
-            )
-        }
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
@@ -966,6 +955,19 @@ internal class Media3Player : EventChannel.StreamHandler {
             }
             override fun onRenderedFirstFrame() {
                 if (!isCurrentSession(player, session)) return
+                if (!renderedVideo && ass != null && isRemoteMkv(url, sourceMimeType) && !offlineOnly) {
+                    val cancellation = AtomicBoolean(false)
+                    mkvFontCancellation = cancellation
+                    mkvFontTask = Media3MkvFonts.schedule(
+                        mkvFontExecutor,
+                        url,
+                        CoveNetworkPolicy.withUserAgent(mediaHeaders),
+                        cancellation,
+                        { name, bytes -> retryHandler.post {
+                            if (!cancellation.get() && libass === ass) ass.addExtractedFont(name, bytes)
+                        } },
+                    )
+                }
                 renderedVideo = true
                 if (firstFrameAtMs == null) firstFrameAtMs = SystemClock.elapsedRealtime()
                 Log.i(TAG, "first_frame session=${session.id} positionMs=${player.currentPosition}")
@@ -2226,12 +2228,12 @@ internal class Media3Player : EventChannel.StreamHandler {
         player?.release()
         playingSource?.release()
         playingSource = null
-        libass?.release()
-        libass = null
         mkvFontCancellation?.set(true)
         mkvFontTask?.cancel(true)
         mkvFontCancellation = null
         mkvFontTask = null
+        libass?.release()
+        libass = null
         releaseMusicSoundEffects()
         musicIsMusic = false
         exoPlayer = null
