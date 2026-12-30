@@ -137,6 +137,8 @@ CI 执行架构检查、格式检查、静态分析和测试。只修改文档�
 
 Release 工作流从 Actions Secrets 读取 `COVE_TMDB_READ_ACCESS_TOKEN`、`COVE_TRAKT_CLIENT_ID`、`COVE_TRAKT_CLIENT_SECRET`、`COVE_SIMKL_CLIENT_ID`、`COVE_DANDAN_PLAY_APP_ID` 和 `COVE_DANDAN_PLAY_APP_SECRET`。Trakt 和弹弹 Play 各自的两项必须成对填写。未配置的服务不内置凭据。Simkl 回调地址为 `coveplayer://oauth/simkl`。Android 和 Windows 构建使用 AES-GCM 打包配置，解密材料也会随客户端分发，只能避免直接明文存放。仅配置服务商允许分发的应用信息。
 
+手动运行 Release 选择 publish=preview_build，按 pubspec.yaml 的尝鲜版本号生成正式签名 Android 包和 Windows 包，仅上传 Actions 产物。此模式要求 TMDB、Trakt、弹弹 Play、Simkl 和 Sentry 配置完整。
+
 手动运行 Release 默认只生成测试签名包。在 main 上保持 publish=none 并勾选 signed_android 可只生成正式签名 Android 验收包，从 android-apks 下载。验收包不发版。签名验收和公开发布要求四项签名 Secrets 齐全，否则停止。
 
 在 main 手动选择 publish=preview 会发布 GitHub 预发布版，如 0.1.1-dev.9；publish=stable 会立即发布正式版（也用于紧急修复）。目标版本取 GitHub 最新正式版的补丁号加一。也可推送更高的 vX.Y.Z 正式标签指定版本。公开发布自动生成 GitHub 更新说明，只有正式版标记 Latest。

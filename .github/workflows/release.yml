@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: '公开发布（stable 立即发布正式版，含紧急修复）'
+        description: 'preview_build 仅构建签名尝鲜包，preview 和 stable 公开发布'
         type: choice
-        options: [none, preview, stable]
+        options: [none, preview_build, preview, stable]
         default: none
       release_notes:
         description: 中文更新日志（可选，支持 Markdown）
@@ -110,7 +110,7 @@ jobs:
           flutter analyze
 
       - name: Restore optional release signing key
-        if: needs.plan.outputs.publish == 'true' || inputs.signed_android
+        if: needs.plan.outputs.publish == 'true' || inputs.signed_android || inputs.publish == 'preview_build'
         id: signing
         shell: bash
         env:
@@ -136,6 +136,7 @@ jobs:
       - name: Prepare service configuration
         shell: bash
         env: &service-config
+          COVE_REQUIRE_SERVICES: ${{ inputs.publish == 'preview_build' }}
           COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
           COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
           COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}

@@ -6,7 +6,14 @@ import 'package:cryptography/cryptography.dart';
 Future<void> main(List<String> args) async {
   final output = File(args.first);
   final env = Platform.environment;
-  String read(String name) => env[name]?.trim() ?? '';
+  String read(String name) {
+    final value = env[name]?.trim() ?? '';
+    if (env['COVE_REQUIRE_SERVICES'] == 'true' && value.isEmpty) {
+      throw StateError('缺少构建配置 $name');
+    }
+    return value;
+  }
+
   final Map<String, dynamic> services;
   if (args.contains('--stdin')) {
     services = jsonDecode(

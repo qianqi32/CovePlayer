@@ -79,7 +79,7 @@ async function plan({github, context, core}) {
   const weekly = context.eventName === 'schedule';
   const operation = tag || weekly ? 'stable'
     : context.eventName === 'push' ? 'preview' : inputs.publish || 'none';
-  if (!['stable', 'preview', 'none'].includes(operation)) throw new Error('未知发布方式');
+  if (!['stable', 'preview', 'preview_build', 'none'].includes(operation)) throw new Error('未知发布方式');
   if (operation !== 'none' && signedAndroid) {
     throw new Error('验收包不能同时公开发布');
   }
@@ -87,7 +87,7 @@ async function plan({github, context, core}) {
     throw new Error('手动签名和发布仅允许 main');
   }
   const {stable, next} = await versions(github, repo);
-  const build = 6 + Number(process.env.GITHUB_RUN_NUMBER);
+  let build = 6 + Number(process.env.GITHUB_RUN_NUMBER);
   let version = next;
   let source = context.sha;
   let stage = operation;
@@ -100,6 +100,15 @@ async function plan({github, context, core}) {
     if (!latest || Date.now() - Date.parse(latest.published_at) < 3 * 86400000) return;
     source = await verifiedSource(github, repo, latest);
     if (!source) return;
+  } else if (operation === 'preview_build') {
+    const pubspec = require('node:fs').readFileSync('pubspec.yaml', 'utf8');
+    const declared = /^version: (\d+\.\d+\.\d+-dev\.\d+)\+(\d+)\s*$/m.exec(pubspec);
+    if (!declared || !declared[1].startsWith(next + '-dev.')) {
+      throw new Error('请先在 pubspec.yaml 设置下一版尝鲜版本号和构建号');
+    }
+    version = declared[1];
+    build = Number(declared[2]);
+    stage = 'preview';
   } else if (operation === 'preview') {
     version += '-dev.' + build;
   } else if (operation === 'none') {
@@ -110,7 +119,7 @@ async function plan({github, context, core}) {
   core.setOutput('version', version);
   core.setOutput('build', build);
   core.setOutput('stage', stage);
-  core.setOutput('publish', operation !== 'none');
+  core.setOutput('publish', operation === 'stable' || operation === 'preview');
 }
 
 module.exports = {plan, updateChannels};
