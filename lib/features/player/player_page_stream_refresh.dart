@@ -134,6 +134,9 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
             startPosition: resumePosition,
             maxStreamingBitrateMbps: maxBitrateMbps,
             subtitleMode: requestedSubtitleMode,
+            failedRedirect: forceServerFallback &&
+                    (_target.playMethod == 'DirectStream' || _isEmyaRedirectSource(_target.source))
+                ? _target.source : null,
             enableDirectPlay:
                 !forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode,
             forceTranscode:

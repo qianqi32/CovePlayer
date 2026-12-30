@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../core/network/cove_http_client.dart';
 import '../core/network/webdav_range_proxy.dart';
 import 'mpv_network_policy.dart';
+import 'relay_socket_stub.dart' if (dart.library.io) 'relay_socket_io.dart';
 import 'mpv_online_cache.dart';
 import 'playback_startup.dart';
 
@@ -133,10 +134,20 @@ class MpvTlsRelay {
   }
 
   Future<Stream<List<int>>> readBytes(int start, int endExclusive) async {
-    if (_disposed) throw StateError('MPV 播放已结束');
-    if (_caching) return cache!.read(start, endExclusive);
-    final response = await _readRange(start, endExclusive, _size);
-    return response.stream.timeout(MpvNetworkPolicy.initialReadTimeout);
+    if (_disposed) return const Stream.empty();
+    try {
+      final stream = _caching ? cache!.read(start, endExclusive)
+          : (await _readRange(start, endExclusive, _size)).stream.timeout(MpvNetworkPolicy.initialReadTimeout);
+      return stream.handleError((Object error) {}, test: _isShutdownError);
+    } on Object catch (error) {
+      if (_isShutdownError(error)) return const Stream.empty();
+      rethrow;
+    }
+  }
+
+  bool _isShutdownError(Object? error) {
+    return _disposed && error != null && (error is http.ClientException || error is StateError ||
+        isRelaySocketError(error));
   }
 
   Future<Uri> open() async {
@@ -312,9 +323,12 @@ class MpvTlsRelay {
     if (_disposed) return;
     _disposed = true;
     _resolvedUrl = null;
-    cache?.close();
-    _client.close();
-    await _proxy?.dispose();
+    try {
+      await _proxy?.dispose();
+    } finally {
+      cache?.close();
+      _client.close();
+    }
   }
 }
 

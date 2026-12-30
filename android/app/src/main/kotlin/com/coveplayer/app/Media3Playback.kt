@@ -965,6 +965,8 @@ internal class Media3Player : EventChannel.StreamHandler {
                         url,
                         CoveNetworkPolicy.withUserAgent(mediaHeaders),
                         cancellation,
+                        primaryMediaClient(url, mediaHeaders, ignoreInvalidCertificates,
+                            mediaProxyRoute, CoveMediaHttp2.enabled(context)),
                         { name, bytes -> retryHandler.post {
                             if (!cancellation.get() && libass === ass) ass.addExtractedFont(name, bytes)
                         } },
@@ -1256,6 +1258,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     session,
                     mapOf(
                         "type" to "loadError",
+                        "errorType" to generateSequence<Throwable>(error) { it.cause }.take(12).last().javaClass.simpleName,
                         "category" to category,
                         "resourceKind" to resourceKind,
                         "stage" to if (isPrimary) {

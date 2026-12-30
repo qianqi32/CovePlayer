@@ -1321,7 +1321,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   bool get _canFallbackRemoteDirectSource =>
       _target.isRemoteDirectSource &&
-      _target.serverFallbackAvailable &&
+      (_target.serverFallbackAvailable || _target.playMethod == 'DirectPlay') &&
       !_remoteDirectFallbackAttempted &&
       (!_primaryMediaOpened || _isEmyaRedirectSource(_target.source));
 

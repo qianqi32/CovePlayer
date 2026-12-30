@@ -11,6 +11,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import okhttp3.Protocol
 import okhttp3.Credentials
 import java.io.IOException
@@ -131,8 +132,39 @@ internal class CoveMediaProxyRoute private constructor(
     }
 }
 
+internal fun primaryMediaClient(
+    primaryUrl: String,
+    headers: Map<String, String>,
+    ignoreInvalidCertificates: Boolean,
+    mediaProxyRoute: CoveMediaProxyRoute,
+    http2Enabled: Boolean,
+): OkHttpClient {
+    val base = if (ignoreInvalidCertificates) insecureHttpClient() else mediaClient
+    val builder = mediaProxyRoute.configure(base.newBuilder().connectionPool(mediaConnectionPool))
+    builder.addNetworkInterceptor { chain ->
+        val request = chain.request()
+        val target = request.url
+        val origin = Uri.parse(primaryUrl)
+        val sameOrigin = target.host.equals(origin.host, true) && target.scheme == origin.scheme &&
+            target.port == (if (origin.port != -1) origin.port else if (origin.scheme == "https") 443 else 80)
+        if (sameOrigin) chain.proceed(request) else {
+            val safe = request.newBuilder()
+            headers.keys.filterNot { it.equals("User-Agent", true) || it.equals("Accept-Encoding", true) }
+                .forEach { safe.removeHeader(it) }
+            chain.proceed(safe.build())
+        }
+    }
+    if (!http2Enabled) builder.protocols(listOf(Protocol.HTTP_1_1))
+    return builder.followSslRedirects(true).build()
+}
+
 private val mediaConnectionPool = okhttp3.ConnectionPool()
-private val mediaClient by lazy { OkHttpClient.Builder().connectionPool(mediaConnectionPool).build() }
+private val mediaClient by lazy { OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(25, TimeUnit.SECONDS)
+    .writeTimeout(15, TimeUnit.SECONDS)
+    .connectionPool(mediaConnectionPool)
+    .build() }
 
 /** Applies negotiated headers only to the primary media URI. */
 internal class PrimaryMediaHeadersDataSourceFactory(
@@ -146,29 +178,17 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     private val httpFactory: HttpDataSource.Factory = if (
         ignoreInvalidCertificates || mediaProxyRoute.mode != "system" || http2Enabled
     ) {
-        val base = if (ignoreInvalidCertificates) insecureHttpClient() else mediaClient
-        val builder = mediaProxyRoute.configure(base.newBuilder().connectionPool(mediaConnectionPool))
-        builder.addNetworkInterceptor { chain ->
-            val request = chain.request()
-            val target = request.url
-            val origin = Uri.parse(primaryUrl)
-            val sameOrigin = target.host.equals(origin.host, true) && target.scheme == origin.scheme &&
-                target.port == (if (origin.port != -1) origin.port else if (origin.scheme == "https") 443 else 80)
-            if (sameOrigin) chain.proceed(request) else {
-                val safe = request.newBuilder()
-                headers.keys.filterNot { it.equals("User-Agent", true) || it.equals("Accept-Encoding", true) }
-                    .forEach { safe.removeHeader(it) }
-                chain.proceed(safe.build())
-            }
-        }
-        if (!http2Enabled) builder.protocols(listOf(Protocol.HTTP_1_1))
-        OkHttpDataSource.Factory(builder.followSslRedirects(true).build())
+        OkHttpDataSource.Factory(
+            primaryMediaClient(primaryUrl, headers, ignoreInvalidCertificates, mediaProxyRoute, http2Enabled),
+        )
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
     } else {
         // Some STRM/Emby gateways expose the authenticated HTTPS endpoint but
         // redirect the actual file to an HTTP object-store URL. Media3 rejects
         // this cross-protocol redirect by default, leaving playback at 307.
         DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(25_000)
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
     }
@@ -189,7 +209,9 @@ internal object CoveMediaHttp2 {
     fun factory(context: Context): HttpDataSource.Factory =
         if (enabled(context)) OkHttpDataSource.Factory(mediaClient)
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
-        else DefaultHttpDataSource.Factory().setUserAgent(CoveNetworkPolicy.USER_AGENT)
+        else DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(25_000).setUserAgent(CoveNetworkPolicy.USER_AGENT)
 }
 
 private fun insecureHttpClient(): OkHttpClient {
@@ -201,7 +223,7 @@ private fun insecureHttpClient(): OkHttpClient {
     val sslContext = SSLContext.getInstance("TLS").apply {
         init(null, arrayOf(trustManager), SecureRandom())
     }
-    return OkHttpClient.Builder()
+    return mediaClient.newBuilder()
         .sslSocketFactory(sslContext.socketFactory, trustManager)
         .hostnameVerifier { _, _ -> true }
         .build()

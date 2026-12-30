@@ -9,3 +9,5 @@ import 'player_setting_models.dart';
 
 part 'playback_target_models.dart';
 part 'playback_target_resolver.dart';
+part 'playback_remote_sources.dart';
+part 'playback_stream_selection.dart';

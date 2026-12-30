@@ -313,6 +313,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             'resource_kind': event['resourceKind'],
             'http_status': event['responseCode'],
             'load_canceled': event['loadCanceled'],
+            'error_type': event['errorType'],
           },
         );
       case 'loadRetry':
@@ -539,6 +540,11 @@ extension _PlayerPageEvents on _PlayerPageState {
             'after_first_frame': event['renderedVideo'],
           },
         );
+        if (category == 'stream_expired' && !_refreshedCurrentStream) {
+          _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
+          unawaited(_refreshPlaybackTarget());
+          return;
+        }
         if (_fallbackRemoteDirectSource(failureCategory: category)) return;
         if ((category == 'decoder' || !_primaryMediaOpened ||
                 (category == 'unknown' && _target.isRemoteTransportStream)) &&
@@ -546,11 +552,6 @@ extension _PlayerPageEvents on _PlayerPageState {
           return;
         }
         void recover() {
-          if (category == 'stream_expired' && !_refreshedCurrentStream) {
-            _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
-            _refreshPlaybackTarget();
-            return;
-          }
           if (_tryNextMediaSourceFallback(
             event['message'] as String? ?? 'Media3 未能打开当前媒体源',
             allowRoute: category == 'network' || category == 'stream_expired',

@@ -48,7 +48,8 @@ class _ServerIconPageState extends State<ServerIconPage> {
 
   final _fetching = <String>{};
 
-  void _selectPack(int index) {
+  void _selectPack(int requested) {
+    final index = requested.clamp(0, _packs.length);
     setState(() {
       _selectedTab = index;
       _searchController.clear();
@@ -332,7 +333,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Widget _buildCupertinoPage(List<ServerIconEntry> localIcons) {
-    final selectedPack = _selectedTab == 0 ? null : _packs[_selectedTab - 1];
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
     final background = CoveCupertinoColors.background(context);
     final titleStyle = CoveCupertinoTypography.navigationTitle(context);
     return CupertinoPageScaffold(
@@ -434,7 +435,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Widget _buildCupertinoSheet(List<ServerIconEntry> localIcons) {
-    final selectedPack = _selectedTab == 0 ? null : _packs[_selectedTab - 1];
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
     return DefaultTextStyle(
       style: CupertinoTheme.of(context).textTheme.textStyle
           .copyWith(decoration: TextDecoration.none),
@@ -533,12 +534,12 @@ class _ServerIconPageState extends State<ServerIconPage> {
         Expanded(child: tabs),
       ],
     );
-    final selectedPack = _selectedTab == 0 ? null : _packs[_selectedTab - 1];
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
     if (isWindowsDesktop) {
       final height = (MediaQuery.sizeOf(context).height - 190)
           .clamp(340.0, 560.0)
           .toDouble();
-      final selectedBody = _selectedTab == 0
+      final selectedBody = selectedPack == null
           ? _IconGrid(
               icons: localIcons,
               selectedIcon: _selectedIcon,
@@ -546,7 +547,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
               onSelected: _selectIcon,
             )
           : _IconPackView(
-              pack: selectedPack!,
+              pack: selectedPack,
               selectedIcon: _selectedIcon,
               query: _searchController.text,
               onSelected: _selectIcon,
@@ -566,7 +567,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
                         children: [
                           Expanded(
                             child: DropdownButton<int>(
-                              value: _selectedTab,
+                              value: selectedPack == null ? 0 : _selectedTab,
                               isExpanded: true,
                               items: [
                                 DropdownMenuItem(
@@ -645,7 +646,7 @@ class _ServerIconPageState extends State<ServerIconPage> {
     }
     return DefaultTabController(
       key: ValueKey((_packs.length, _selectedTab)),
-      initialIndex: _selectedTab,
+      initialIndex: selectedPack == null ? 0 : _selectedTab,
       length: 1 + _packs.length,
       child: Scaffold(
         appBar: AppBar(

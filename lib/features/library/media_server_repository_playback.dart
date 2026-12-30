@@ -20,6 +20,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     int? maxStreamingBitrateMbps,
     PlaybackSubtitleMode subtitleMode = PlaybackSubtitleMode.automatic,
     bool enableDirectPlay = true,
+    Uri? failedRedirect,
     bool forceTranscode = false,
     bool preloadOnly = false,
     bool probeStreamPrefix = false,
@@ -113,7 +114,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         'SubtitleStreamIndex': ?subtitleStreamIndex,
         'SubtitleMethod': ?subtitleMode.wireValue,
         'EnableDirectPlay': enableDirectPlay && !transcodeRequested,
-        'EnableDirectStream': !transcodeRequested && !preloadOnly,
+        'EnableDirectStream': !transcodeRequested,
         'EnableTranscoding': !preloadOnly,
         if (transcodeRequested) 'AllowVideoStreamCopy': false,
         if (transcodeRequested) 'AllowAudioStreamCopy': false,
@@ -167,7 +168,6 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       candidate = await requestPlaybackInfo({
         'UserId': server.userId,
         'AutoOpenLiveStream': !preloadOnly,
-        if (preloadOnly) 'EnableDirectStream': false,
         if (preloadOnly) 'EnableTranscoding': false,
         'MediaSourceId': ?requestedMediaSourceId,
       });
@@ -242,7 +242,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       Server serverForResolution,
       Map<String, dynamic> json,
       DeviceProfileCapabilities? profileCapabilities,
-    ) => const PlaybackResolver().fromPlaybackInfo(
+    ) => PlaybackResolver(failedRedirect: failedRedirect).fromPlaybackInfo(
       serverForResolution,
       itemId,
       json,

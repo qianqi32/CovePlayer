@@ -1,8 +1,7 @@
 package com.coveplayer.app
 
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,22 +19,22 @@ internal object Media3MkvFonts {
 
     data class FontRange(val name: String, val mime: String?, val start: Long, val length: Long)
 
-    fun schedule(executor: ExecutorService, url: String, headers: Map<String, String>, cancelled: AtomicBoolean, register: (String, ByteArray) -> Unit): Future<*> =
+    fun schedule(executor: ExecutorService, url: String, headers: Map<String, String>, cancelled: AtomicBoolean, client: OkHttpClient, register: (String, ByteArray) -> Unit): Future<*> =
         executor.submit {
             try {
-                extract(url, headers, cancelled, register)
+                extract(url, headers, cancelled, client, register)
             } catch (error: java.io.IOException) {
                 if (!cancelled.get()) android.util.Log.w("Media3MkvFonts", error.javaClass.simpleName)
             }
         }
 
-    internal fun extract(url: String, headers: Map<String, String>, cancelled: AtomicBoolean, register: (String, ByteArray) -> Unit) {
+    internal fun extract(url: String, headers: Map<String, String>, cancelled: AtomicBoolean, client: OkHttpClient = OkHttpClient(), register: (String, ByteArray) -> Unit) {
         if (cancelled.get()) return
-        val header = requestRange(url, headers, 0, HEADER_BYTES - 1L) ?: return
-        val attachments = locateAttachments(header) { offset -> requestRange(url, headers, offset, offset + 11) } ?: return
+        val header = requestRange(client, url, headers, 0, HEADER_BYTES - 1L) ?: return
+        val attachments = locateAttachments(header) { offset -> requestRange(client, url, headers, offset, offset + 11) } ?: return
         if (attachments.length <= 0 || attachments.length > MAX_TOTAL_BYTES) return
         val block = if (attachments.start >= header.size || attachments.start + attachments.length > header.size) {
-            requestRange(url, headers, attachments.start, attachments.start + attachments.length - 1) ?: return
+            requestRange(client, url, headers, attachments.start, attachments.start + attachments.length - 1) ?: return
         } else header.copyOfRange(attachments.start.toInt(), (attachments.start + attachments.length).toInt())
         var total = 0L
         var count = 0
@@ -51,34 +50,38 @@ internal object Media3MkvFonts {
         }
     }
 
-    private fun requestRange(url: String, headers: Map<String, String>, start: Long, end: Long): ByteArray? {
-        val connection = (URL(url).openConnection() as? HttpURLConnection) ?: return null
-        return try {
-            connection.instanceFollowRedirects = false
-            headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("Range", "bytes=$start-$end")
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 12_000
-            connection.connect()
-            // 服务器不支持 Range 时绝不能退化成下载整部影片。
-            if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) return null
-            if (connection.getHeaderField("Content-Range")?.startsWith("bytes $start-") != true) return null
-            connection.inputStream.use { input ->
-                val output = ByteArrayOutputStream((end - start + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                val buffer = ByteArray(32 * 1024)
-                while (true) {
-                    if (Thread.currentThread().isInterrupted) return null
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    if (read == 0) continue
-                    output.write(buffer, 0, read)
-                    if (output.size().toLong() > end - start + 1) return null
-                }
-                output.toByteArray()
+    private fun requestRange(
+        client: OkHttpClient, url: String, headers: Map<String, String>, start: Long, end: Long,
+    ): ByteArray? {
+        if (Thread.currentThread().isInterrupted) return null
+        val request = Request.Builder().url(url)
+            .apply { headers.forEach { (key, value) -> header(key, value) } }
+            .header("Range", "bytes=$start-$end")
+            .header("Accept-Encoding", "identity")
+            .build()
+        val call = client.newCall(request)
+        call.execute().use { response ->
+            val range = response.header("Content-Range")
+            if (response.code != 206 || range == null || !range.startsWith("bytes $start-")) {
+                call.cancel()
+                return null
             }
-        } finally { connection.disconnect() }
+            val last = range.substringAfter('-').substringBefore('/').toLongOrNull() ?: return null
+            if (last !in start..end) return null
+            val bytes = ByteArray((last - start + 1).toInt())
+            val input = response.body?.byteStream() ?: return null
+            var offset = 0
+            while (offset < bytes.size) {
+                if (Thread.currentThread().isInterrupted) {
+                    call.cancel()
+                    return null
+                }
+                val count = input.read(bytes, offset, bytes.size - offset)
+                if (count < 0) return null
+                offset += count
+            }
+            return bytes
+        }
     }
 
     private data class Element(val id: Long, val start: Int, val size: Long) {
