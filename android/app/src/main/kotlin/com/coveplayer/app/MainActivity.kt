@@ -2011,6 +2011,11 @@ class MainActivity : FlutterFragmentActivity() {
         )
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::media3Player.isInitialized) media3Player.onMemoryPressure(level)
+    }
+
     override fun onDestroy() {
         displayModeHandler.removeCallbacks(delayedDisplayReset)
         authSignal?.cancel()
