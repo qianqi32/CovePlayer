@@ -19,6 +19,12 @@ void main() {
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
+  test('双端网络恢复后重试媒体快照', () {
+    requires('lib/app/app.dart', [
+      'onConnectivityChanged', 'MediaSwrController.retryFailedRefreshes()',
+    ]);
+  });
+
   test('本地和 NAS 海报墙在两端共用分页查询和播放队列', () {
     const scraped = 'lib/features/scraped_library';
     requires('$scraped/scraped_library_pages.dart', [

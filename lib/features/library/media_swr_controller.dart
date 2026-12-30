@@ -19,6 +19,14 @@ class MediaSwrController<T> extends ChangeNotifier {
   }) : assert(_resourceKey.isNotEmpty),
        _store = store ?? MediaSnapshotStore();
 
+  static final _failedRefreshes = <Future<void> Function()>{};
+
+  static void retryFailedRefreshes() {
+    for (final retry in _failedRefreshes.toList()) {
+      unawaited(retry());
+    }
+  }
+
   final Server _server;
   final String _resourceKey;
   final Future<T> Function() _fetch;
@@ -87,6 +95,7 @@ class MediaSwrController<T> extends ChangeNotifier {
     final inFlight = _refreshFuture;
     if (inFlight != null) return inFlight;
 
+    _failedRefreshes.remove(this.refresh);
     final generation = ++_refreshGeneration;
     late final Future<void> refresh;
     refresh = _refresh(generation).whenComplete(() {
@@ -102,6 +111,7 @@ class MediaSwrController<T> extends ChangeNotifier {
   Future<void> update(T Function(T current) transform) async {
     final current = _data;
     if (_isDisposed || current == null) return;
+    _failedRefreshes.remove(refresh);
     _refreshGeneration++;
     _abortRefresh();
     _refreshFuture = null;
@@ -145,6 +155,7 @@ class MediaSwrController<T> extends ChangeNotifier {
       _refreshError = null;
     } catch (error) {
       if (_isDisposed || generation != _refreshGeneration) return;
+      _failedRefreshes.add(refresh);
       if (!hasData) {
         _error = error;
         changed = true;
@@ -184,6 +195,7 @@ class MediaSwrController<T> extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _failedRefreshes.remove(refresh);
     _refreshGeneration++;
     _abortRefresh();
     _isLoading = false;

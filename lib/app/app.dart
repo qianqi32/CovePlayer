@@ -26,6 +26,7 @@ import '../core/network/cove_http_client.dart';
 import '../core/update/release_update_checker.dart';
 import 'app_version.dart';
 import '../features/library/android_media_open_coordinator.dart';
+import '../features/library/media_swr_controller.dart';
 import '../features/library/windows_media_open_coordinator.dart';
 import '../features/player/offline_download.dart';
 import '../features/player/offline_playback_progress.dart';
@@ -117,6 +118,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       connections,
     ) {
       if (connections.any((result) => result != ConnectivityResult.none)) {
+        MediaSwrController.retryFailedRefreshes();
         _syncOfflineProgress();
         _retryActivitySync();
         if (OfflineDownloads.isSupported) {
@@ -235,6 +237,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
         }
         _webDavAutoSync.onAppResumed();
         _retryActivitySync();
+        MediaSwrController.retryFailedRefreshes();
         _syncOfflineProgress();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:

@@ -16,6 +16,42 @@ const _server = Server(
 );
 
 void main() {
+  test('恢复连接只重试失败页面，保留快照且合并重复通知', () async {
+    var attempts = 0;
+    final response = Completer<List<String>>();
+    final controller = _controller(
+      _FakeSnapshotStore(cached: {'items': ['old']}),
+      () async {
+        if (++attempts == 1) throw StateError('offline');
+        return response.future;
+      },
+    );
+    await controller.load();
+    MediaSwrController.retryFailedRefreshes();
+    MediaSwrController.retryFailedRefreshes();
+    expect(attempts, 2);
+    expect(controller.data, ['old']);
+    response.complete(['new']);
+    await controller.refresh();
+    expect(controller.data, ['new']);
+    expect(controller.refreshError, isNull);
+    MediaSwrController.retryFailedRefreshes();
+    expect(attempts, 2);
+    controller.dispose();
+  });
+
+  test('首次加载失败且页面已销毁时恢复连接不发请求', () async {
+    var calls = 0;
+    final controller = _controller(_FakeSnapshotStore(), () async {
+      calls++;
+      throw StateError('offline');
+    });
+    await controller.load();
+    controller.dispose();
+    MediaSwrController.retryFailedRefreshes();
+    expect(calls, 1);
+  });
+
   test('先展示快照，仅在后台内容变化时通知', () async {
     final store = _FakeSnapshotStore(
       cached: {
