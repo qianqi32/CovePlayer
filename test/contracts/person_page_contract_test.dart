@@ -17,8 +17,8 @@ void main() {
 
   test('person page uses a dynamic hero and server-scoped work groups', () {
     expect(source, contains('class _PersonHero extends StatelessWidget'));
-    expect(source, contains('ColorScheme.fromImageProvider'));
-    expect(source, contains('var _artworkGeneration = 0;'));
+    expect(source, contains('final gradient = _imageLoaded'));
+    expect(source, contains('oldWidget.image?.cacheKey != widget.image?.cacheKey'));
     expect(source, contains("item.type == 'Movie'"));
     expect(source, contains("item.type == 'Series'"));
     expect(source, contains("item.type == 'Episode'"));

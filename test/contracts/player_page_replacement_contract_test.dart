@@ -10,14 +10,15 @@ void main() {
   test('the active player control layer separates direct and more actions', () {
     final controls = _classBody(playerPage, '_PlayerControlLayer');
 
-    expect(controls, contains('_showMorePanel(context)'));
+    expect(controls, contains('_buildMoreMenuButton('));
     expect(controls, contains('_showSpeedPicker(context)'));
     expect(controls, contains('_showResizeModePicker(context)'));
-    expect(controls, contains('showCoveAdaptiveSheet<void>'));
+    expect(controls, contains('_showPlayerPanel<void>'));
+    expect(playerPage, contains('showCoveAdaptiveSheet<T>(context, builder: builder)'));
     expect(controls, contains('Icons.audiotrack_rounded'));
     expect(controls, contains('Icons.subtitles_outlined'));
-    expect(controls, contains('Icons.replay_10_rounded'));
-    expect(controls, contains('Icons.forward_10_rounded'));
+    expect(controls, contains('CovePlayerGlyph.rewind'));
+    expect(controls, contains('CovePlayerGlyph.forward'));
     expect(controls, contains('Icons.memory_outlined'));
     expect(controls, isNot(contains('PopupMenuButton')));
   });
@@ -88,21 +89,21 @@ void main() {
 
     expect(fallback, contains('_canFallbackRemoteDirectSource'));
     expect(fallback, contains('forceServerFallback: true'));
-    expect(fallback, contains("retryReason: 'STRM 直连失败'"));
+    expect(fallback, contains("retryReason: 'STRM 直连失败，切换到服务器播放'"));
     expect(
       refresh,
-      contains('enableDirectPlay: !_remoteDirectFallbackAttempted'),
+      contains('!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode'),
     );
     expect(refresh, contains('forceTranscode:'));
-    expect(refresh, contains('_isEmyaRedirectSource(_target.source)'));
+    expect(playerPage, contains('_isEmyaRedirectSource(_target.source)'));
     expect(
       media3Events,
-      contains('if (_fallbackRemoteDirectSource()) return;'),
+      contains('if (_fallbackRemoteDirectSource(failureCategory: category)) return;'),
     );
     expect(
-      _methodBody(playerPage, '_onPlaybackUnexpectedEnd'),
+      _methodBody(playerPage, '_tryAutomaticPrematureEndRecovery'),
       contains(
-        'if (!_isLocalPlayback && _fallbackRemoteDirectSource()) return;',
+        'if (_isServerPlayback && _fallbackRemoteDirectSource())',
       ),
     );
 
@@ -135,10 +136,13 @@ void main() {
         stopForReplacement,
         contains('if (!_ownsPlaybackReplacement(replacement)) return false;'),
       );
-      expect(stopForReplacement, contains('await _reportStopped(position);'));
-      expect(stopForReplacement, contains("await _control('stop');"));
+      expect(stopForReplacement, contains('_endPlaybackForReplacement('));
+      final stop = _methodBody(playerPage, '_endPlaybackForReplacement');
+      expect(stop, contains('_nativeReportingSnapshot(position: position)'));
+      expect(stop, contains('await _stopNativeReporter(reporter, snapshot!);'));
+      expect(stop, contains("await _control('stop');"));
 
-      for (final method in ['dispose', '_leavePlayer']) {
+      for (final method in ['dispose', '_leavePlayerNow']) {
         expect(
           _methodBody(playerPage, method),
           contains('_playbackRuns.invalidatePendingReplacements();'),
@@ -189,7 +193,7 @@ void main() {
 
     expect(
       RegExp(r'await _finishFailedPlaybackReplacement\(').allMatches(refresh),
-      hasLength(2),
+      hasLength(3),
     );
     expect(finishFailure, contains('_endCurrentPlaybackForReplacement('));
     expect(finishFailure, contains('_terminalPlaybackRun = replacement.run'));
@@ -202,10 +206,10 @@ void main() {
     for (final method in [
       '_handleEvent',
       '_onPlaybackVideoSnapshot',
-      '_onMpvTracks',
-      '_onMpvCompleted',
+      '_onPlaybackVideoTracks',
+      '_onNativeCompleted',
       '_onPlaybackUnexpectedEnd',
-      '_finishMpvCompletion',
+      '_finishNativeCompletion',
       '_onNativeError',
     ]) {
       expect(
@@ -235,16 +239,18 @@ void main() {
     expect(mpvError, contains('MpvNetworkPolicy.classifyOpenFailure('));
     expect(mpvError, contains('playMethod: _target.playMethod'));
     expect(mpvError, contains("failure.category == 'stream_expired'"));
-    expect(mpvError, contains("event: 'mpv_source_open_failed'"));
+    expect(mpvError, contains("event: 'native_source_open_failed'"));
     expect(mpvError, contains("'emya_redirect_source'"));
     expect(mpvError, contains("'error': PlaybackDiagnostic.redact("));
-    expect(mpvError, contains('shouldRenegotiateBeforeReady(failure)'));
-    expect(mpvError, contains('!_refreshedCurrentStream'));
-    expect(mpvError, contains('_playbackRuns.beginReplacement()'));
-    expect(mpvError, contains('_finishNativeError('));
+    expect(mpvError, contains('_recoverNativeOpenFailure('));
+    final recovery = _methodBody(playerPage, '_recoverNativeOpenFailure');
+    expect(recovery, contains('shouldRenegotiateBeforeReady(failure)'));
+    expect(recovery, contains('!_refreshedCurrentStream'));
+    expect(recovery, contains('_playbackRuns.beginReplacement()'));
+    expect(recovery, contains('_finishNativeError('));
     final prematureEnd = _methodBody(playerPage, '_onPlaybackUnexpectedEnd');
-    expect(prematureEnd, contains("event: 'mpv_premature_end'"));
-    expect(prematureEnd, contains("retryReason: 'MPV 媒体流提前结束'"));
+    expect(prematureEnd, contains("event: 'playback_premature_end'"));
+    expect(prematureEnd, contains("_tryAutomaticPrematureEndRecovery(end.position)"));
     expect(prematureEnd, contains('MpvNetworkPolicy.prematureStreamEnd('));
     expect(prematureEnd, contains('_finishNativeError('));
     final finishMpvError = _methodBody(playerPage, '_finishNativeError');
@@ -262,23 +268,23 @@ void main() {
     expect(feedback, contains("category == 'unknown'"));
     expect(feedback, contains("'stream_ended'"));
     expect(feedback, contains("context.l10n.text('改用 MPV 重试')"));
-    expect(feedback, contains("context.l10n.text('重新协商播放地址')"));
-    expect(feedback, contains('onPressed: _switchToMpv'));
+    expect(feedback, contains("context.l10n.text('重新加载')"));
+    expect(feedback, contains("_switchToMpv(reason: 'manual')"));
     expect(feedback, contains('_refreshPlaybackTarget()'));
   });
 
   test('MPV subtitle load errors do not replace the primary playback run', () {
     final mpvError = _methodBody(playerPage, '_onNativeError');
     expect(mpvError, contains("failure.category == 'subtitle'"));
-    expect(mpvError, contains('_mpvPrimaryMediaOpened'));
-    expect(mpvError, contains("event: 'mpv_subtitle_load_failed'"));
+    expect(mpvError, contains('_nativePrimaryMediaOpened'));
+    expect(mpvError, contains("event: 'native_subtitle_load_failed'"));
 
     final mpvSnapshot = _methodBody(playerPage, '_onPlaybackVideoSnapshot');
     expect(mpvSnapshot, contains('hasMediaReadyEvidence'));
     expect(mpvSnapshot, contains('snapshot.mediaReady'));
     expect(mpvSnapshot, contains('snapshot.videoWidth ?? 0'));
     expect(mpvSnapshot, contains('snapshot.audioCodec?.isNotEmpty == true'));
-    expect(mpvSnapshot, contains('_mpvDisplayDuration(snapshot.duration)'));
+    expect(mpvSnapshot, contains('_nativeDisplayDuration(snapshot.duration)'));
     expect(mpvSnapshot, contains('_duration = displayDuration'));
     expect(mpvSnapshot, contains('duration: displayDuration'));
   });
@@ -291,7 +297,7 @@ void main() {
       final mpvError = _methodBody(playerPage, '_finishNativeError');
 
       expect(lifecycle, contains('_cancelTransientPlayerInteractions();'));
-      expect(lifecycle, contains('if (_isLocalPlayback)'));
+      expect(lifecycle, contains('if (_isLocalPlayback || _source.offlineOnly)'));
       expect(lifecycle, contains('!_acceptsPlaybackEvents'));
       expect(
         lifecycle,
@@ -301,7 +307,8 @@ void main() {
         lifecycle,
         contains("_refreshPlaybackTarget(retryReason: '网络恢复')"),
       );
-      expect(lifecycle, isNot(contains("_control('pause')")));
+      expect(lifecycle, contains('BackgroundPlaybackBehavior.pause'));
+      expect(lifecycle, contains("_control('pause')"));
       expect(
         media3Events,
         matches(
@@ -322,12 +329,13 @@ void main() {
   test('the player control layer owns the three interaction zones', () {
     final controls = _classBody(playerPage, '_PlayerControlLayer');
 
-    expect(controls, contains('_showMorePanel(context)'));
+    expect(controls, contains('_buildMoreMenuButton('));
     expect(controls, contains('_showSpeedPicker(context)'));
     expect(controls, contains('_showResizeModePicker(context)'));
-    expect(controls, contains('showCoveAdaptiveSheet<void>'));
+    expect(controls, contains('_showPlayerPanel<void>'));
+    expect(playerPage, contains('showCoveAdaptiveSheet<T>(context, builder: builder)'));
     expect(controls, contains('Icons.audiotrack_rounded'));
-    expect(controls, contains('Icons.replay_10_rounded'));
+    expect(controls, contains('CovePlayerGlyph.rewind'));
     expect(controls, contains('Icons.aspect_ratio_rounded'));
     expect(controls, isNot(contains('PopupMenuButton')));
     expect(controls, isNot(contains('required this.onStop')));
@@ -350,12 +358,12 @@ void main() {
       );
       expect(
         controls,
-        matches(RegExp(r'onChangeEnd:\s*canSeek && !isTv\s*\?\s*onSeekEnd\s*:\s*null')),
+        matches(RegExp(r'onSeekEnd:\s*canSeek\s*\?\s*onSeekEnd\s*:\s*null')),
       );
       expect(controls, contains('LinearProgressIndicator('));
       expect(controls, contains("text.text('总时长未知')"));
       expect(controls, contains("text.text('总时长未知，正在加载')"));
-      expect(controls, isNot(contains('required this.title')));
+      expect(controls, contains('required this.title'));
     },
   );
 
@@ -363,16 +371,12 @@ void main() {
     final controls = _classBody(playerPage, '_PlayerControlLayer');
 
     expect(controls, contains('Icons.skip_previous_rounded'));
-    expect(controls, contains('Icons.replay_10_rounded'));
-    expect(controls, contains('Icons.play_circle_fill_rounded'));
-    expect(controls, contains('Icons.forward_10_rounded'));
-    expect(
-      controls,
-      contains('iconSize: 32'),
-      reason: 'Every transport icon is 32dp.',
-    );
-    expect(RegExp('iconSize: 32').allMatches(controls), hasLength(5));
-    expect(controls, isNot(contains('iconSize: 56')));
+    expect(controls, contains('CovePlayerGlyph.rewind'));
+    expect(controls, contains('Icons.play_arrow_rounded'));
+    expect(controls, contains('CovePlayerGlyph.forward'));
+    expect(controls, contains('prominent: true,\n      onPressed: onPlayPause'));
+    expect(controls, contains('onPressed: onRewind'));
+    expect(controls, contains('onPressed: onForward'));
   });
 
   test('player status uses the active network transport icon', () {
@@ -394,21 +398,22 @@ void main() {
 
       expect(controls, contains('Icons.audiotrack_rounded'));
       expect(controls, contains('Icons.subtitles_outlined'));
-      expect(controls, contains('Icons.replay_10_rounded'));
-      expect(controls, contains('Icons.forward_10_rounded'));
+      expect(controls, contains('CovePlayerGlyph.rewind'));
+      expect(controls, contains('CovePlayerGlyph.forward'));
       expect(controls, contains('Icons.memory_outlined'));
       expect(controls, contains('_showTrackPicker('));
-      expect(controls, contains('_showMorePanel('));
+      expect(controls, contains('_moreActions('));
     },
   );
 
   test('track picker separates cancel from explicit subtitle disable', () {
     final picker = _methodBody(playerPage, '_showTrackPicker');
 
-    expect(picker, contains('showCoveAdaptiveSheet<_TrackPickerChoice>'));
+    expect(picker, contains('_showPlayerPanel<_TrackPickerChoice>'));
     expect(picker, contains('_TrackPickerChoice.none()'));
     expect(picker, contains('_TrackPickerChoice.track(track)'));
-    expect(picker, contains('if (choice != null) onSelect(choice.track)'));
+    expect(picker, contains('if (choice == null || !context.mounted) return;'));
+    expect(picker, matches(RegExp(r'if \(chosen == null\) \{\s*onSelect\(null\)')));
     expect(picker, isNot(contains('choice != null || allowNone')));
   });
 
@@ -460,7 +465,7 @@ void main() {
       contains("DateTime.now().add(const Duration(seconds: 5))"),
     );
     expect(playerPage, contains('_seekGestureLabel'));
-    expect(playerPage, contains('HapticFeedback.selectionClick()'));
+    expect(playerPage, contains('CoveHaptics.selection()'));
   });
 
   test(
@@ -481,7 +486,7 @@ void main() {
         '_refreshPlaybackTarget',
         '_switchTo',
         '_switchPlaybackEngine',
-        '_leavePlayer',
+        '_leavePlayerNow',
         'dispose',
       ]) {
         expect(
@@ -496,7 +501,7 @@ void main() {
         contains('if (locking) _cancelTransientPlayerInteractions()'),
       );
       expect(playerPage, contains('final touchGesturesEnabled ='));
-      expect(playerPage, contains('!supportsDesktopPointerInteractions'));
+      expect(playerPage, contains('(_isAndroid || _isWindows) && _canUseTouchGestures'));
     },
   );
 
@@ -512,7 +517,7 @@ void main() {
     expect(playerPage, contains("onSeekEnd: _onSliderSeekEnd"));
     final start = _methodBody(playerPage, '_onSliderSeekStart');
     expect(start, contains('_seekPreview = _seekSliderStart'));
-    expect(start, contains('setState(()'));
+    expect(start, contains('_updatePlayerState(()'));
     final end = _methodBody(playerPage, '_onSliderSeekEnd');
     expect(end, contains('_hapticFeedback();'));
     expect(end, contains('await _commitSeek(value);'));
@@ -523,11 +528,11 @@ void main() {
 
     expect(end, contains('if (updateUi) _hapticFeedback();'));
     expect(end, contains('if (updateUi && mounted)'));
-    expect(end, contains("_control('setSpeed', {'speed': _speed})"));
+    expect(end, contains("_dispatchSpeed(_speed)"));
     expect(playerPage, contains('onLongPressMoveUpdate:'));
     expect(
       _methodBody(playerPage, '_updateLongPressSpeed'),
-      contains('details.offsetFromOrigin.dy'),
+      contains('details.offsetFromOrigin.dx'),
     );
     expect(
       _methodBody(playerPage, '_updateLongPressSpeed'),
@@ -555,12 +560,13 @@ void main() {
       expect(playerPage, contains('case PlayerShortcutCommand.frameForward:'));
       expect(
         playerPage,
-        contains('onTap: () => unawaited(onFrameStepForward())'),
+        contains('onPressed: () => unawaited(onFrameStepForward())'),
       );
       expect(
         _methodBody(playerPage, '_startLongPressSpeed'),
-        contains('_dispatchSpeed(preferences.longPressSpeed)'),
+        contains('_applyLongPressSpeed(speed)'),
       );
+      expect(_methodBody(playerPage, '_applyLongPressSpeed'), contains('_dispatchSpeed(speed)'));
       expect(
         _methodBody(playerPage, '_stepFrame'),
         contains("_control('frameStep', {'backward': backward})"),
@@ -577,9 +583,10 @@ void main() {
     expect(playerPage, contains('clearVideoZoom: true'));
   });
 
-  test('the player gives Android TV the initial remote focus', () {
+  test('Windows player receives keyboard focus outside Tab traversal', () {
     expect(playerPage, contains('focusNode: _remoteFocusNode'));
-    expect(playerPage, contains('autofocus: isTv'));
+    expect(playerPage, contains('autofocus: _isWindows'));
+    expect(playerPage, contains('skipTraversal: _isWindows'));
   });
 
   test('danmaku API loading follows the first enabled endpoint priority', () {
@@ -617,7 +624,7 @@ void main() {
     expect(
       playerPage,
       contains(
-        'if (type == \'audio\' || track == null || selectedStream != null)',
+        'if (track == null || selectedStream != null || _isLocalPlayback)',
       ),
     );
   });
@@ -668,7 +675,7 @@ void main() {
     expect(
       playerPage,
       matches(
-        RegExp(r'_startDeviceStatusUpdates\(\);\s*_restoreRemoteFocus\(\);'),
+        RegExp(r'_startDeviceStatusUpdates\(\);[^;]*_restoreControlsAfterPip = false;\s*_showControls = true;\s*_scheduleControlHide\(\);\s*\}\s*_restoreRemoteFocus\(\);'),
       ),
     );
     expect(lifecycle, contains('_stopDeviceStatusUpdates()'));
@@ -703,8 +710,8 @@ void main() {
       );
       expect(controls, contains('_editDanmakuBlockedWords'));
       expect(controls, contains('_showSubtitlePanel'));
-      expect(controls, contains('preferences.setSubtitleScale'));
-      expect(controls, contains('preferences.setSubtitleBottomPadding'));
+      expect(controls, contains('onChanged: onSetSubtitleScale'));
+      expect(controls, contains('onChanged: onSetSubtitleBottomPadding'));
     },
   );
 

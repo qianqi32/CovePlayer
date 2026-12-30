@@ -231,13 +231,14 @@ void main() {
 
   test('Media3 subtitle presentation is sent through the native boundary', () {
     final media3Video = File('lib/player/media3_video.dart').readAsStringSync();
-    final playerPage = File(
-      'lib/features/player/player_page.dart',
-    ).readAsStringSync();
+    final playerPage = readPlayerLibrary();
     final activity = File(
       'android/app/src/main/kotlin/com/coveplayer/app/MainActivity.kt',
     ).readAsStringSync();
 
+    final platformView = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/Media3PlatformView.kt',
+    ).readAsStringSync();
     for (final field in [
       'subtitleColor',
       'subtitleOpacity',
@@ -246,7 +247,7 @@ void main() {
     ]) {
       expect(media3Video, contains("'$field':"));
       expect(playerPage, contains('preferences.$field'));
-      expect(activity, contains('parameters["$field"]'));
+      expect(platformView, contains('parameters["$field"]'));
     }
     expect(activity, contains('CaptionStyleCompat.EDGE_TYPE_OUTLINE'));
     expect(activity, contains('CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW'));

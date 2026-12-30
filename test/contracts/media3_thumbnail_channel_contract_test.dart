@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:cove_player/player/platform_channel_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'player_library_source.dart';
+
 void main() {
   test('Media3 缩略图通道在 Flutter 与 Android 之间保持一致', () {
     final media3Video = _projectFile('lib/player/media3_video.dart');
-    final playerPage = _projectFile('lib/features/player/player_page.dart');
+    final playerPage = readPlayerLibrary();
     final mainActivity = _projectFile(
       'android/app/src/main/kotlin/com/coveplayer/app/MainActivity.kt',
     );

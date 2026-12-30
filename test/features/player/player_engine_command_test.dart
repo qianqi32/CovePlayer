@@ -6,6 +6,8 @@ import 'package:cove_player/player/placeholder_player_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contracts/player_library_source.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -140,10 +142,8 @@ void main() {
   );
 
   test('page routes precision controls through capability-aware commands', () {
-    final page = File(
-      'lib/features/player/player_page.dart',
-    ).readAsStringSync();
-    final mpv = File('lib/player/mpv_video.dart').readAsStringSync();
+    final page = readPlayerLibrary();
+    final mpv = readDartLibrary('lib/player/mpv_video.dart');
     final media3 = File('lib/player/media3_video.dart').readAsStringSync();
 
     expect(page, contains('_playerCapabilities.supportsFrameStep'));

@@ -201,11 +201,14 @@ void main() {
     expect(activity, contains('retryAttempts < MAX_NETWORK_RETRIES'));
     expect(
       RegExp(r'"category" to playbackError\.category').allMatches(activity),
-      hasLength(2),
+      hasLength(3),
     );
+    expect(activity, contains('"stage" to playbackError.stage'));
+    expect(activity, contains('"after-first-frame" else playbackError.stage'));
+    expect(activity, contains('renderedVideo && !runtimeRetryUsed'));
     expect(
-      RegExp(r'"stage" to playbackError\.stage').allMatches(activity),
-      hasLength(2),
+      activity,
+      contains('"stage" to if (earlyStreamFailure) "after-first-frame" else "decoder"'),
     );
     for (final category in [
       'authentication',
