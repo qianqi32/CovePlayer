@@ -464,7 +464,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
   }
 
   MediaServerException _responseException(http.Response response) {
-    final retryAfter = response.statusCode == 429
+    final retryAfter = response.statusCode == 429 || response.statusCode == 503
         ? _retryAfter(response.headers['retry-after'], _now())
         : null;
     return MediaServerException(

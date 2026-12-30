@@ -12,8 +12,10 @@ abstract final class PlaybackPreloadGate {
   }
 
   static void status(String server, int? code, [DateTime? time]) {
-    if (code != 403 && code != 429) return;
-    _until[server] = (time ?? DateTime.now()).add(const Duration(seconds: 60));
+    if (code != 403 && code != 429 && code != 503) return;
+    _until[server] = (time ?? DateTime.now()).add(
+      code == 503 ? const Duration(seconds: 15) : const Duration(seconds: 60),
+    );
     if (_server == server) _cancel?.call();
   }
 
