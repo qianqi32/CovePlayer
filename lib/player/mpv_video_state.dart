@@ -2,7 +2,9 @@ part of 'mpv_video.dart';
 
 class _MpvVideoState extends State<MpvVideo> {
   static const _maximumPendingOpenErrors = 6;
-  static const _firstFrameTimeout = Duration(seconds: 30);
+  Duration get _firstFrameTimeout => widget.remoteDirect
+      ? MpvNetworkPolicy.remoteFrameTimeout
+      : MpvNetworkPolicy.initialReadTimeout;
 
   bool get _useNativeLibass => !kIsWeb;
 

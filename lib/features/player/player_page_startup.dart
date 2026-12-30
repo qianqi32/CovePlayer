@@ -78,10 +78,10 @@ extension _PlayerPageStartup on _PlayerPageState {
     final requestedTimeout = baseTimeout + (retryDelay ?? Duration.zero);
     final elapsed = _media3StartupElapsed.elapsed;
     final requestedDeadline = elapsed + requestedTimeout;
-    final deadline =
-        !_usesNativeVideo && requestedDeadline > const Duration(seconds: 120)
-        ? const Duration(seconds: 120)
-        : requestedDeadline;
+    final maxWait = _usesMpv && _target.isRemoteDirectSource
+        ? MpvNetworkPolicy.remoteFrameTimeout
+        : const Duration(seconds: 120);
+    final deadline = requestedDeadline > maxWait ? maxWait : requestedDeadline;
     if (retryDelay != null &&
         _primaryMediaStartupTimer?.isActive == true &&
         deadline <= _media3StartupDeadline) {
@@ -98,8 +98,13 @@ extension _PlayerPageStartup on _PlayerPageState {
         return;
       }
       if (_primaryFirstFrameRendered) return;
-      if (_buffering &&
-          _media3StartupElapsed.elapsed < const Duration(seconds: 60)) {
+      final elapsed = _media3StartupElapsed.elapsed;
+      if ((_buffering && elapsed < const Duration(seconds: 60)) ||
+          MpvNetworkPolicy.waitForFirstFrame(
+            elapsed: elapsed,
+            opened: _nativePrimaryMediaOpened,
+            remote: _usesMpv && _target.isRemoteDirectSource,
+          )) {
         _armPrimaryMediaStartupTimeout(retryDelay: Duration.zero);
         return;
       }

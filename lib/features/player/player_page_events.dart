@@ -361,6 +361,9 @@ extension _PlayerPageEvents on _PlayerPageState {
               'failure_stage': event['stage'],
               'attempt': event['attempt'],
               'delay_ms': delayMs,
+              'error_code': event['errorCodeName'],
+              'causes': event['causes'],
+              'renderer': event['renderer'],
             },
           );
         }
@@ -503,10 +506,15 @@ extension _PlayerPageEvents on _PlayerPageState {
             'category': category,
             'failure_stage': event['stage'],
             'attempts': event['attempts'],
+            'error_code': event['errorCodeName'],
+            'causes': event['causes'],
+            'renderer': event['renderer'],
+            'after_first_frame': event['renderedVideo'],
           },
         );
         if (_fallbackRemoteDirectSource(failureCategory: category)) return;
-        if ((category == 'decoder' || !_primaryMediaOpened) &&
+        if ((category == 'decoder' || !_primaryMediaOpened ||
+                (category == 'unknown' && _target.isRemoteTransportStream)) &&
             _tryEngineFallback(category ?? 'startup')) {
           return;
         }

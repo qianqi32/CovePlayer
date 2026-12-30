@@ -27,13 +27,19 @@ class MpvNetworkPolicy {
 
   static String userAgentFor(Map<String, String> _) => defaultUserAgent;
 
-  static String? reconnectOptions(Uri source, String current, {required bool enabled}) {
-    if (!enabled || !const {'http', 'https'}.contains(source.scheme)) return null;
+  static String? reconnectOptions(Uri source, String current, {
+    required bool enabled,
+    bool skipDurationProbe = false,
+  }) {
+    if (!const {'http', 'https'}.contains(source.scheme)) return null;
     final keys = current.split(',').map((part) => part.split('=').first.trim()).toSet();
     final additions = [
-      if (!keys.contains('reconnect')) 'reconnect=1',
-      if (!keys.contains('reconnect_streamed')) 'reconnect_streamed=1',
-      if (!keys.contains('reconnect_delay_max')) 'reconnect_delay_max=5',
+      if (enabled && !keys.contains('reconnect')) 'reconnect=1',
+      if (enabled && !keys.contains('reconnect_streamed')) 'reconnect_streamed=1',
+      if (enabled && !keys.contains('reconnect_delay_max')) 'reconnect_delay_max=5',
+      // 服务端已给出 TS 时长时，避免 FFmpeg 为估算总时长到文件尾部另开请求。
+      if (skipDurationProbe && !keys.contains('skip_estimate_duration_from_pts'))
+        'skip_estimate_duration_from_pts=1',
     ];
     if (additions.isEmpty) return null;
     return [if (current.isNotEmpty) current, ...additions].join(',');
@@ -74,6 +80,13 @@ class MpvNetworkPolicy {
   /// too short for an Emby/Jellyfin server that has to open a remote file or
   /// begin a transcode, while still keeping a failed connection bounded.
   static const initialReadTimeout = Duration(seconds: 30);
+  static const remoteFrameTimeout = Duration(seconds: 60);
+
+  static bool waitForFirstFrame({
+    required Duration elapsed,
+    required bool opened,
+    required bool remote,
+  }) => remote && opened && elapsed < remoteFrameTimeout;
 
   static String get initialReadTimeoutSeconds =>
       initialReadTimeout.inSeconds.toString();

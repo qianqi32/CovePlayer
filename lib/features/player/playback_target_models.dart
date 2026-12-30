@@ -135,6 +135,17 @@ class PlaybackTarget {
   /// The value lets the player retry once through the server when a STRM
   /// provider cannot be opened directly.
   final bool isRemoteDirectSource;
+  PlaybackMediaSource? get _selectedSource =>
+      mediaSources.where((source) => source.id == mediaSourceId).firstOrNull;
+
+  bool get serverFallbackAvailable =>
+      _selectedSource?.serverFallbackAvailable ?? true;
+
+  bool get isRemoteTransportStream {
+    if (!isRemoteDirectSource || isLive || sourceMimeType != null) return false;
+    final container = _selectedSource?.container?.toLowerCase();
+    return const {'mpegts', 'ts', 'mp2t', 'm2ts'}.contains(container);
+  }
   final Duration resumePosition;
 
   // 直放内封轨交给容器解析，抽取地址仅供独立字幕处理使用。

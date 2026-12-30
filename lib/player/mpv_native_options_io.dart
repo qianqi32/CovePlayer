@@ -499,15 +499,19 @@ Future<void> applyMpvNetworkRequestOptions(
   required Map<String, String> headers,
   Uri? source,
   bool reconnect = true,
+  bool skipDurationProbe = false,
   bool hdr = false,
 }) async {
   final nativePlayer = player.platform;
   if (nativePlayer is! NativePlayer) return;
   if (hdr) await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
-  if (source != null && reconnect && const {'http', 'https'}.contains(source.scheme)) {
+  if (source != null && (reconnect || skipDurationProbe) &&
+      const {'http', 'https'}.contains(source.scheme)) {
     try {
       final current = await nativePlayer.getProperty('demuxer-lavf-o');
-      final options = MpvNetworkPolicy.reconnectOptions(source, current, enabled: reconnect);
+      final options = MpvNetworkPolicy.reconnectOptions(
+        source, current, enabled: reconnect, skipDurationProbe: skipDurationProbe,
+      );
       if (options != null) {
         await nativePlayer.command(['set', 'demuxer-lavf-o', options], throwOnError: true);
       }

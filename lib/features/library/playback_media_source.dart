@@ -68,6 +68,7 @@ class PlaybackMediaSource {
     this.supportsDirectPlay = false,
     this.supportsDirectStream = false,
     this.supportsTranscoding = false,
+    this.serverFallbackAvailable = true,
     this.audioTracks = const [],
     this.subtitleTracks = const [],
   });
@@ -176,6 +177,10 @@ class PlaybackMediaSource {
       supportsDirectPlay: json['SupportsDirectPlay'] as bool? ?? false,
       supportsDirectStream: json['SupportsDirectStream'] as bool? ?? false,
       supportsTranscoding: json['SupportsTranscoding'] as bool? ?? false,
+      // original.strm 即使声明支持 DirectPlay，也可能只有同一个重定向入口。
+      serverFallbackAvailable: json['SupportsTranscoding'] != false ||
+          (json['SupportsDirectPlay'] == true &&
+              _firstText([json['DirectStreamUrl']]) == null),
       audioTracks: streams
           .where((stream) => stream.type == PlaybackMediaStreamType.audio)
           .toList(growable: false),
@@ -283,6 +288,7 @@ class PlaybackMediaSource {
   final bool supportsDirectPlay;
   final bool supportsDirectStream;
   final bool supportsTranscoding;
+  final bool serverFallbackAvailable;
   final List<PlaybackMediaStream> audioTracks;
   final List<PlaybackMediaStream> subtitleTracks;
 

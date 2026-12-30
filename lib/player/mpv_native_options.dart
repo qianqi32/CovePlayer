@@ -164,8 +164,10 @@ Future<void> applyMpvNetworkRequestOptions(
   required Map<String, String> headers,
   Uri? source,
   bool reconnect = true,
+  bool skipDurationProbe = false,
   bool hdr = false,
 }) => implementation.applyMpvNetworkRequestOptions(
+  skipDurationProbe: skipDurationProbe,
   player, headers: headers, source: source, reconnect: reconnect, hdr: hdr,
 );
 

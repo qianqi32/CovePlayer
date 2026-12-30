@@ -5,13 +5,13 @@ extension _MpvDiagnostics on _MpvVideoState {
     try {
       final elapsed = Stopwatch()..start();
       await _videoController.waitUntilFirstFrameRendered.timeout(
-        _MpvVideoState._firstFrameTimeout,
+        _firstFrameTimeout,
       );
       // Android 的 MediaKit 在尺寸就绪时完成 Future，此时可能仍在使用空输出。
       if (defaultTargetPlatform == TargetPlatform.android && !widget.isMusic) {
         final native = _player.platform as NativePlayer;
         while (!_disposed && !_reportedOpenFailure) {
-          if (elapsed.elapsed >= _MpvVideoState._firstFrameTimeout) {
+          if (elapsed.elapsed >= _firstFrameTimeout) {
             throw TimeoutException('MPV video output');
           }
           final output = await native.getProperty('current-vo');
@@ -39,7 +39,7 @@ extension _MpvDiagnostics on _MpvVideoState {
         level: RuntimeDiagnosticLevel.info,
       );
     } on TimeoutException {
-      if (_disposed || _reportedOpenFailure) return;
+      if (_disposed || _reportedOpenFailure || _reportedFirstFrame) return;
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_timeout',
         level: RuntimeDiagnosticLevel.warning,

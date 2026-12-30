@@ -82,7 +82,6 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
     final previouslyRefreshedCurrentStream = _refreshedCurrentStream;
     final previouslyAttemptedRemoteFallback = _remoteDirectFallbackAttempted;
     _refreshedCurrentStream = !fromBeginning;
-    if (forceServerFallback) _remoteDirectFallbackAttempted = true;
     var resumePosition = fromBeginning
         ? Duration.zero
         : !_primaryFirstFrameRendered && _position == Duration.zero
@@ -136,7 +135,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
             maxStreamingBitrateMbps: maxBitrateMbps,
             subtitleMode: requestedSubtitleMode,
             enableDirectPlay:
-                !_remoteDirectFallbackAttempted && !forceTranscode,
+                !forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode,
             forceTranscode:
                 forceTranscode ||
                 requestedSubtitleMode == PlaybackSubtitleMode.burn,
@@ -241,6 +240,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
         }
         _clearNonMpvSecondarySubtitle();
         _target = refreshedTarget;
+        if (forceServerFallback) _remoteDirectFallbackAttempted = true;
         _source = PlayerSource(
           url: target.source,
           title: _source.title,

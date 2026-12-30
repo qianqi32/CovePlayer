@@ -696,6 +696,7 @@ const _fixedTechnicalValues = <String>{
   'queue',
   'engine-switch',
   'source-open',
+  'after-first-frame',
   'stream-read',
   'subtitle',
   'transcode',

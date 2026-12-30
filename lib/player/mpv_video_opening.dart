@@ -23,6 +23,7 @@ extension _MpvOpening on _MpvVideoState {
       headers: requestHeaders,
       source: widget.source.url,
       reconnect: widget.reconnect,
+      skipDurationProbe: widget.skipDurationProbe,
       hdr: widget.hdr || widget.dolbyVisionFixEnabled,
     );
     if (_disposed) return;

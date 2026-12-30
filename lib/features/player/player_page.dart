@@ -1306,6 +1306,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   bool get _canFallbackRemoteDirectSource =>
       _target.isRemoteDirectSource &&
+      _target.serverFallbackAvailable &&
       !_remoteDirectFallbackAttempted &&
       (!_primaryMediaOpened || _isEmyaRedirectSource(_target.source));
 
@@ -1322,7 +1323,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }.contains(failureCategory)) {
       return false;
     }
-    _remoteDirectFallbackAttempted = true;
     unawaited(
       _refreshPlaybackTarget(
         forceServerFallback: true,

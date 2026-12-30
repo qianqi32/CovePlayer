@@ -918,6 +918,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         player.addListener(object : Player.Listener {
             private var retryPreparedSource = preparedSource != null
             private var renderedVideo = false
+            private var firstFrameAtMs: Long? = null
             private var runtimeRetryUsed = false
             private var rejectedProfile5 = false
 
@@ -929,6 +930,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             override fun onRenderedFirstFrame() {
                 if (!isCurrentSession(player, session)) return
                 renderedVideo = true
+                if (firstFrameAtMs == null) firstFrameAtMs = SystemClock.elapsedRealtime()
                 Log.i(TAG, "first_frame session=${session.id} positionMs=${player.currentPosition}")
                 emit(
                     player,
@@ -1029,6 +1031,12 @@ internal class Media3Player : EventChannel.StreamHandler {
                     return
                 }
                 val playbackError = classifyError(error)
+                val diagnostics = mapOf(
+                    "errorCodeName" to error.errorCodeName,
+                    "causes" to causeTypes(error),
+                    "renderer" to (error as? ExoPlaybackException)?.rendererName,
+                    "renderedVideo" to renderedVideo,
+                )
                 Log.e(
                     TAG,
                     "player_error session=${session.id} errorCode=${error.errorCode} " +
@@ -1050,10 +1058,16 @@ internal class Media3Player : EventChannel.StreamHandler {
                     MimeTypes.isVideo(error.rendererFormat?.sampleMimeType) &&
                     (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                         error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
-                if (videoFailure && renderedVideo && !runtimeRetryUsed) {
+                // 首帧可能早于 STATE_READY。直连在此窗口中断时仅重试一次，保留原播放地址。
+                val earlyStreamFailure = playbackError.category == "unknown" &&
+                    reportContext?.playMethod == "DirectStream" &&
+                    firstFrameAtMs?.let { SystemClock.elapsedRealtime() - it < 5_000L } == true
+                if ((videoFailure || earlyStreamFailure) && renderedVideo && !runtimeRetryUsed) {
                     runtimeRetryUsed = true
-                    emit(player, session, mapOf("type" to "retrying", "attempt" to 1,
-                        "category" to "decoder", "stage" to "decoder", "delayMs" to RETRY_DELAY_MS))
+                    emit(player, session, diagnostics + mapOf("type" to "retrying", "attempt" to 1,
+                        "category" to playbackError.category,
+                        "stage" to if (earlyStreamFailure) "after-first-frame" else "decoder",
+                        "delayMs" to RETRY_DELAY_MS))
                     scheduleRetry(player, session)
                     return
                 }
@@ -1091,13 +1105,14 @@ internal class Media3Player : EventChannel.StreamHandler {
                     emit(
                         player,
                         session,
-                        mapOf(
+                        diagnostics + mapOf(
                             "type" to "error",
                             "category" to playbackError.category,
-                            "stage" to playbackError.stage,
+                            "stage" to if (renderedVideo && playbackError.category == "unknown")
+                                "after-first-frame" else playbackError.stage,
                             "message" to playbackError.message,
                             "retryable" to playbackError.retryable,
-                            "attempts" to retryAttempts,
+                            "attempts" to retryAttempts + (if (runtimeRetryUsed) 1 else 0),
                         ),
                     )
                 }

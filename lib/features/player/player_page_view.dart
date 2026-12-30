@@ -55,6 +55,9 @@ extension _PlayerPageView on _PlayerPageState {
                             child: MpvVideo(
                               key: ValueKey((playbackRun, useMpvTlsRelay)),
                               useTlsRelay: useMpvTlsRelay,
+                              remoteDirect: _target.isRemoteDirectSource,
+                              skipDurationProbe: _target.isRemoteTransportStream &&
+                                  _knownPlaybackDuration() > Duration.zero,
                               isBlurayIso: _isBlurayIso,
                               onDiscChapters: (positions) {
                                 if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
@@ -120,8 +123,11 @@ extension _PlayerPageView on _PlayerPageState {
                               stretchImageSubtitlesEnabled:
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
-                              decoderPreference:
-                                  _currentDecoder,
+                              decoderPreference: _isAndroid && _startupTimeoutRetryUsed &&
+                                      _target.isRemoteTransportStream &&
+                                      _currentDecoder == DecoderPreference.automatic
+                                  ? DecoderPreference.hardwareCopy
+                                  : _currentDecoder,
                               bufferTimeLimit: _cellular?BufferTimeLimit.seconds10:_preferences.mpvBufferTimeLimit,
                               bufferByteLimit: MpvBufferPolicy.networkLimit(_preferences.mpvBufferByteLimit,_mobileMb),
                               audioOutputMode: _preferences.audioOutputMode,
