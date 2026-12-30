@@ -85,7 +85,7 @@ extension _PlayerPageView on _PlayerPageState {
                                       const {'http', 'https'}.contains(_source.url.scheme) &&
                                       !_source.url.path.toLowerCase().endsWith('.m3u8') &&
                                       !_source.url.path.toLowerCase().endsWith('.mpd')
-                                  ? _media3CacheScope(_activeServer, _target.itemId, _target.mediaSourceId)
+                                  ? playbackCacheScope(_activeServer, _target.itemId, _target.mediaSourceId)
                                   : null,
                               streamingCacheLimit: _diskCacheBytes(_preferences.mpvStreamingCacheSize),
                               onPreloadReuse: () {
@@ -342,7 +342,7 @@ extension _PlayerPageView on _PlayerPageState {
                                   : _target.sourceMimeType,
                               streamingCacheScopeKey:
                                   _isServerPlayback
-                                  ? _media3CacheScope(
+                                  ? playbackCacheScope(
                                       _activeServer,
                                       _target.itemId,
                                       _target.mediaSourceId,

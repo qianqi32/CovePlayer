@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -38,6 +39,63 @@ class MpvTlsRelay {
   final http.Client _client;
   WebDavRangeProxy? _proxy;
   bool _disposed = false;
+
+  /// 首块兼作 Range 探测，不另发 HEAD，拒绝服务器忽略 Range 的整文件响应。
+  Future<void> preloadHead(
+    int budget, {
+    Future<void> Function(int, Uint8List)? write,
+  }) async {
+    const block = MpvOnlineCache.blockSize;
+    if (budget < block || _disposed) return;
+    final first = await _readRange(0, block);
+    final size = int.parse(first.headers['content-range']!.split('/').last);
+    var consumed = false;
+    Future<http.StreamedResponse> fetch(int start, int end, int total) async {
+      if (!consumed) {
+        consumed = true;
+        if (start == 0) return first;
+        await first.stream.listen(null).cancel();
+      }
+      if (_disposed) throw StateError('播放预读已取消');
+      return _readRange(start, end, total);
+    }
+
+    try {
+      if (write == null) {
+        if (await cache!.prepare(
+          _source,
+          _headers,
+          first.headers,
+          size,
+          fetch,
+        )) {
+          await cache!.preload(budget, Duration.zero, null);
+        }
+        return;
+      }
+      for (
+        var start = 0;
+        start < size && start < budget && !_disposed;
+        start += block
+      ) {
+        final end = (start + block).clamp(0, size < budget ? size : budget);
+        final response = await fetch(start, end, size);
+        final data = BytesBuilder(copy: false);
+        await for (final chunk in response.stream.timeout(
+          MpvNetworkPolicy.initialReadTimeout,
+        )) {
+          if (_disposed || data.length + chunk.length > end - start) {
+            throw StateError('预读超过分段上限');
+          }
+          data.add(chunk);
+        }
+        if (data.length != end - start) throw StateError('预读分段不完整');
+        await write(start, data.takeBytes());
+      }
+    } finally {
+      if (!consumed) await first.stream.listen(null).cancel();
+    }
+  }
 
   Future<int> preload(int budget, Duration position, Duration? duration) async {
     await _probe();

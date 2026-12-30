@@ -121,11 +121,52 @@ internal class Media3StreamingCache {
         return cache
     }
 
+    private var lastHead: Pair<String, Long>? = null
+
+    @Synchronized
+    fun takeHead(key: String): Long? {
+        val head = lastHead ?: return null
+        lastHead = null
+        return head.second.takeIf { key == head.first }
+    }
+
+    // 与播放器共用 SimpleCache。已有读写者占用分段时直接让行。
+    @Synchronized
+    fun detailHead(context: Context, limit: Long, key: String, offset: Long, bytes: ByteArray?): Boolean {
+        val shared = get(context, limit) ?: error("cache unavailable")
+        val block = 1024L * 1024
+        if (bytes == null) {
+            val cached = shared.getCachedLength(key, 0, 4 * block)
+            if (cached > 0) lastHead = key to cached
+            return cached > 0
+        }
+        require(offset in 0 until 4 * block && offset % block == 0L && bytes.size in 1..block.toInt())
+        val span = shared.startReadWriteNonBlocking(key, offset, bytes.size.toLong()) ?: error("cache busy")
+        if (!span.isCached) {
+            try {
+                check(span.isOpenEnded || span.length >= bytes.size)
+                val file = shared.startFile(key, offset, bytes.size.toLong())
+                try {
+                    file.writeBytes(bytes)
+                    shared.commitFile(file, bytes.size.toLong())
+                } catch (failure: Exception) {
+                    file.delete()
+                    throw failure
+                }
+            } finally {
+                shared.releaseHoleSpan(span)
+            }
+        }
+        lastHead = key to (offset + bytes.size)
+        return true
+    }
+
     @Synchronized
     fun current(): Cache? = cache
 
     @Synchronized
     fun clear(context: Context) {
+        lastHead = null
         awaitIdle()
         val directory = File(context.cacheDir, "media3-streaming")
         val existing = cache

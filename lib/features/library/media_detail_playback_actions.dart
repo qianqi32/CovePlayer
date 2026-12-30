@@ -4,6 +4,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   Future<void> _playInstantMix(MediaDetail album) async {
     if (_isResolvingPlayback || _isStartingPlayback) return;
     final generation = _detailGeneration;
+    final clicked = Stopwatch()..start();
+    _prewarm.stopReading();
     _updateState(() => _isResolvingPlayback = true);
     try {
       final tracks = await _repository.instantMix(_server, album);
@@ -15,6 +17,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
       await _startPlayback(
         album,
         tracks.first,
+        clicked: clicked,
         fromBeginning: true,
         subtitleSelectionDisabled: false,
         playbackQueue: tracks,
@@ -63,6 +66,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     required List<MediaItem> playbackQueue,
   }) {
     if (episode.id == _activeItem.id) return;
+    _inlinePlaybackDetail = null;
+    _prewarm.cancel();
     final generation = ++_detailGeneration;
     _similarItems?.dispose();
     _otherSourceSearchKey = null;
@@ -121,6 +126,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
 
   Future<void> _play(MediaDetail detail, {required bool fromBeginning}) async {
     if (_isStartingPlayback || _isResolvingPlayback) return;
+    final clicked = Stopwatch()..start();
+    _prewarm.stopReading();
     _updateState(() => _isResolvingPlayback = true);
     try {
       final item = await _resolvePlaybackItem(detail);
@@ -129,75 +136,18 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         _showError('此剧集没有可播放的单集');
         return;
       }
-      final savedSelection = widget.preferences.playbackSelection(
-        _server.id,
-        _server.userId,
-        item.id,
-        seriesId: item.seriesId ?? detail.seriesId,
-        seasonId: item.seasonId,
-      );
-      final savedSource = savedSelection.sourceDefault == true
-          ? null
-          : _sourceForFingerprint(detail.mediaVersions, savedSelection.source);
-      final selectedSource =
-          detail.mediaVersions
-              .where((source) => source.id == _selectedMediaSourceId)
-              .firstOrNull ??
-          savedSource ??
-          detail.mediaVersions.firstOrNull;
-      final savedAudio = _trackForFingerprint(
-        selectedSource?.audioTracks ?? const [],
-        savedSelection.audio,
-      );
-      final savedSubtitle = _trackForFingerprint(
-        selectedSource?.subtitleTracks ?? const [],
-        _subtitleSelectionOverridden ? null : savedSelection.primarySubtitle,
-      );
-      final savedSecondarySubtitle = _trackForFingerprint(
-        selectedSource?.subtitleTracks ?? const [],
-        _subtitleSelectionOverridden ? null : savedSelection.secondarySubtitle,
-      );
-      final subtitleDisabled =
-          _subtitleSelectionDisabled ||
-          (!_subtitleSelectionOverridden &&
-              savedSelection.subtitlesDisabled == true);
+      final selection = _selection(detail,item);
       await _startPlayback(
         detail,
         item,
         fromBeginning: fromBeginning,
-        mediaSourceId: _selectedMediaSourceId,
-        audioStreamIndex:
-            _audioSelectionOverridden && _selectedAudioStreamIndex == null
-            ? null
-            : _selectedAudioStreamIndex ??
-                  (savedSelection.audioDefault == true
-                      ? null
-                      : savedAudio?.index ??
-                            selectedSource?.audioTracks
-                                .where((track) => track.isDefault)
-                                .firstOrNull
-                                ?.index),
-        subtitleStreamIndex: subtitleDisabled
-            ? null
-            : (!_subtitleSelectionOverridden &&
-                  savedSelection.primarySubtitleDefault == true)
-            ? null
-            : _selectedSubtitleStreamIndex ??
-                  savedSubtitle?.index ??
-                  selectedSource?.subtitleTracks
-                      .where((track) => track.isDefault)
-                      .firstOrNull
-                      ?.index,
-        secondarySubtitleStreamIndex:
-            _secondarySubtitleSelectionOverridden &&
-                _selectedSecondarySubtitleStreamIndex == null
-            ? null
-            : _selectedSecondarySubtitleStreamIndex ??
-                  (savedSelection.secondarySubtitleDisabled == true
-                      ? null
-                      : savedSecondarySubtitle?.index),
-        subtitleSelectionDisabled: subtitleDisabled,
-        savedMaxBitrateMbps: savedSelection.maxStreamingBitrateMbps,
+        clicked: clicked,
+        mediaSourceId: selection.mediaSourceId,
+        audioStreamIndex: selection.audioStreamIndex,
+        subtitleStreamIndex: selection.subtitleStreamIndex,
+        secondarySubtitleStreamIndex: selection.secondarySubtitleStreamIndex,
+        subtitleSelectionDisabled: selection.subtitleSelectionDisabled,
+        savedMaxBitrateMbps: selection.savedMaxBitrateMbps,
       );
     } on MediaServerException catch (error) {
       if (mounted) _showError(error.message);
@@ -449,6 +399,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     MediaDetail detail,
     MediaItem item, {
     Server? playbackServer,
+    Stopwatch? clicked,
     required bool fromBeginning,
     String? mediaSourceId,
     int? audioStreamIndex,
@@ -460,6 +411,11 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   }) async {
     if (_isStartingPlayback) return;
     final targetServer = playbackServer ?? _server;
+    final warmed = _prewarm.take(targetServer.id,_warmKey(targetServer,item,(
+      mediaSourceId:mediaSourceId,audioStreamIndex:audioStreamIndex,subtitleStreamIndex:subtitleStreamIndex,
+      secondarySubtitleStreamIndex:secondarySubtitleStreamIndex,subtitleSelectionDisabled:subtitleSelectionDisabled,
+      savedMaxBitrateMbps:savedMaxBitrateMbps)));
+
     _updateState(() => _isStartingPlayback = true);
     try {
       final explicitQueue = playbackQueue
@@ -468,6 +424,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
       var opened = false;
       await startServerMediaPlayback(
         context,
+        clicked: clicked,
+        warmed: warmed,
         repository: _repository,
         preferences: widget.preferences,
         session: widget.sessionController,
@@ -867,6 +825,8 @@ String _reportLaunchFailure(Object error, StackTrace stack) {
 
 Future<void> startServerMediaPlayback(
   BuildContext context, {
+  Stopwatch? clicked,
+  PlaybackTarget? warmed,
   required MediaServerRepository repository,
   required AppPreferences preferences,
   required Server targetServer,
@@ -885,11 +845,15 @@ Future<void> startServerMediaPlayback(
   bool subtitleSelectionDisabled = false,
   int? savedMaxBitrateMbps,
 }) async {
-  final started = Stopwatch()..start();
+  PlaybackPrewarmController.stopBackground();
+  final started = clicked ?? (Stopwatch()..start());
   final abort = Completer<void>();
-  Future<PlayerRouteArguments?> prepare(BuildContext playerContext) =>
-      _prepareServerPlayback(
+  Future<PlayerRouteArguments?> prepare(BuildContext playerContext) {
+    final cached = warmed;
+    warmed = null;
+    return _prepareServerPlayback(
         playerContext,
+        warmed: cached,
         startup: PlaybackStartup(started),
         resumeFromList: resumeFromList,
         abort: abort,
@@ -907,6 +871,7 @@ Future<void> startServerMediaPlayback(
         subtitleSelectionDisabled: subtitleSelectionDisabled,
         savedMaxBitrateMbps: savedMaxBitrateMbps,
       );
+  }
   var online = false;
   try {
     final discLaunch = CoveMotion.spatial(context)

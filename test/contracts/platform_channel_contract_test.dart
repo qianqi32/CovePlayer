@@ -63,7 +63,7 @@ void main() {
       for (final method in CovePlatformChannels.media3ControlMethods) {
         expect(
           activity,
-          contains('"$method" ->'),
+          contains(RegExp('"$method"(?:, "[a-zA-Z]+")* ->')),
           reason: 'Android must handle the $method Media3 control command.',
         );
       }
@@ -168,7 +168,7 @@ void main() {
       for (final method in CovePlatformChannels.deviceOrientationMethods) {
         expect(
           activity,
-          contains('"$method" ->'),
+          contains(RegExp('"$method"(?:, "[a-zA-Z]+")* ->')),
           reason: 'Android must handle the $method orientation command.',
         );
       }

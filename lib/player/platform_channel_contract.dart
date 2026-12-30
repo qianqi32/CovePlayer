@@ -83,6 +83,8 @@ abstract final class CovePlatformChannels {
     'requestNotifications',
     'setKeepScreenOn',
     'clearStreamingCache',
+    'hasDetailHead',
+    'writeDetailHead',
     'preload',
     'cancelPreload',
     'stop',

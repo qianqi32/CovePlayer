@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/network/playback_preload_gate.dart';
 import 'dart:convert';
 import 'dart:math' show max;
 
@@ -69,6 +70,7 @@ class MediaServerRepository {
   // 缓存跟随本轮列表条目释放，轮播切回同一条目时复用请求。
   final _heroDetails = Expando<Future<MediaItem>>();
 
+  ({String scope, String item,DateTime expires,Map<String,dynamic> data})? _nextDanmaku;
   final _nextChapters = <(String, String, String), Future<({List<MediaChapter> chapters, Object? trickplayJson})>>{};
   final Map<String, _DownloadCapabilityCache> _downloadCapabilityRequests = {};
   final Map<String, DateTime> _routeCooldowns = {};

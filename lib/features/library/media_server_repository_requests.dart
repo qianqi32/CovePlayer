@@ -95,11 +95,35 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     _routeCooldowns.removeWhere((key, _) => key.startsWith(prefix));
   }
 
+  Future<void> prefetchDanmaku(Server server,String itemId) async {
+    final abort = Completer<void>();
+    if (!PlaybackPreloadGate.acquire(server.id,abort,(){if (!abort.isCompleted) abort.complete();})) return;
+    try {
+      final data = await embyDanmaku(server,itemId,abortTrigger:abort.future);
+      if (!abort.isCompleted && !_disposeAbort.isCompleted) {
+        _nextDanmaku = (scope:_sessionCache.serverKey(server),item:itemId,
+          expires:_now().add(const Duration(seconds:45)),data:data);
+      }
+    } on Object catch (error) {
+      if (!abort.isCompleted) {
+        RuntimeDiagnosticLog.instance.record(level:RuntimeDiagnosticLevel.warning,
+          category: RuntimeDiagnosticCategory.playback,event:'next_danmaku_failed',fields:{'error_type':error.runtimeType});
+      }
+    } finally {
+      PlaybackPreloadGate.release(abort);
+    }
+  }
+
   Future<Map<String, dynamic>> embyDanmaku(
     Server server,
     String itemId, {
     Future<void>? abortTrigger,
   }) async {
+    final cached = _nextDanmaku;
+    _nextDanmaku = null;
+    if (cached != null && cached.scope == _sessionCache.serverKey(server) && cached.item == itemId && _now().isBefore(cached.expires)) {
+      return cached.data;
+    }
     final response = await _getWithEmbyBase(
       server,
       '/api/danmu/${Uri.encodeComponent(itemId)}',
@@ -825,7 +849,9 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         body: body,
         abortTrigger: combinedAbort,
       );
-      return await (homeRequests?.send(server, combinedAbort, send, _now) ?? send());
+      final response = await (homeRequests?.send(server, combinedAbort, send, _now) ?? send());
+      PlaybackPreloadGate.status(server.id, response.statusCode);
+      return response;
     } on AbortableHttpTimeoutException {
       throw const MediaServerException(
         '服务器响应超时，请检查网络后重试。',

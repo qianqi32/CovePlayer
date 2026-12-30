@@ -9,7 +9,7 @@ extension _PlayerPageInspectorSession on _PlayerPageState {
     }
     _episodeSwitchTimer = _usesMdk ? null : switchTimer;
     final startup = _source.startup ?? PlaybackStartup(switchTimer);
-    _source = _source.copyWith(startup: startup);
+    if (_source.startup == null) _source = _source.copyWith(startup: startup);
     startup.beginEngine();
     _resetAutomaticSubtitleSession();
     final resolution = resolveCurrentPlaybackRuntime(widget.engine);

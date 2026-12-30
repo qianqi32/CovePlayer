@@ -418,6 +418,12 @@ internal class Media3Player : EventChannel.StreamHandler {
         emitCurrent(mapOf("type" to "preload", "status" to "cancel_requested", "attemptId" to canceledAttemptId))
     }
 
+    fun detailHead(context: Context, scope: String, url: String, limit: Long, offset: Long, bytes: ByteArray?): Boolean {
+        check(!streamingCacheClearPending.get())
+        require(scope.isNotBlank() && limit in 1..(2L shl 30))
+        return streamingCache.detailHead(context, limit, streamingCacheKey(scope, url), offset, bytes)
+    }
+
     private fun streamingCacheKey(scope: String, url: String): String {
         // 该缓存键不包含可能含凭据的原始 URL，且同一输入跨进程保持稳定。
         val source = "${scope.length}:$scope${stableStreamUrl(url)}"
@@ -813,6 +819,14 @@ internal class Media3Player : EventChannel.StreamHandler {
                 .apply {
                     if (preloadedRange != null) {
                         setCacheReadDataSourceFactory(observePreloadedRange(preloadedRange, session))
+                    } else if (!adaptiveSource && !streamingCacheScopeKey.isNullOrBlank()) {
+                        val key = streamingCacheKey(streamingCacheScopeKey, url)
+                        val head = streamingCache.takeHead(key)
+                        if (head != null) {
+                            val range = PreloadedRange(onlineCache, key, listOf(CachedPart(key, 0L, head)),
+                                session.id, null, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
+                            setCacheReadDataSourceFactory(observePreloadedRange(range, session))
+                        }
                     }
                     if (adaptiveSource && !streamingCacheScopeKey.isNullOrBlank()) {
                         val parent = streamingCacheKey(streamingCacheScopeKey, url)

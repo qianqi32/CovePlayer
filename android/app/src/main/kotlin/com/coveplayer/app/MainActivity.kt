@@ -1496,6 +1496,21 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(mediaVolume())
                     }
                     "requestNotifications" -> requestNotifications().also { result.success(null) }
+                    "hasDetailHead", "writeDetailHead" -> localThumbnailExecutor.execute {
+                        try {
+                            val cached = media3Player.detailHead(
+                                applicationContext,
+                                requireNotNull(call.argument<String>("cacheScopeKey")),
+                                requireNotNull(call.argument<String>("url")),
+                                requireNotNull(call.argument<Number>("limit")).toLong(),
+                                call.argument<Number>("offset")?.toLong() ?: 0,
+                                call.argument<ByteArray>("bytes"),
+                            )
+                            runOnUiThread { result.success(cached) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("detail_head_failed", "首段缓存不可用", null) }
+                        }
+                    }
                     "streamingCacheUsage" -> localThumbnailExecutor.execute {
                         try {
                             val directory = java.io.File(applicationContext.cacheDir, "media3-streaming")

@@ -136,6 +136,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     bool keepPreparedSource = false,
     String reason = 'target_changed',
   }) {
+    PlaybackPreloadGate.release(this);
+    _preparedEpisode = null;
     _nextPreloadGeneration += 1;
     unawaited(_mpvPreloadRelay?.dispose());
     _mpvPreloadRelay = null;
@@ -219,6 +221,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     final cacheClearGeneration = Media3Video.streamingCacheClearGeneration;
     if (next.type.toLowerCase() == 'audio') {
       _recordNextPreload('skipped', reason: 'audio');
+      return;
+    }
+    if (!PlaybackPreloadGate.acquire(_activeServer.id,this,_cancelNextPreload)) {
+      _recordNextPreload('skipped',reason:'busy_or_cooling');
       return;
     }
     _nextPreloadAttemptId = generation;
@@ -344,6 +350,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           'mediasourceid',
           'deviceid',
           'tag',
+          'token','playsessionid','x-emby-token','x-emby-device-id',
           'api_key',
           'apikey',
         }.contains(key),
@@ -354,6 +361,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _recordNextPreload('skipped', reason: reason);
         return;
       }
+      _preparedEpisode = (target: target,expires:DateTime.now().add(const Duration(seconds:45)),
+        runtime:_runtime,bitrate:_sessionMaxStreamingBitrateMbps,
+        version:savedSelection.sourceDefault == true ? null : savedSelection.source);
       final budget = _preloadBudget(target);
       if (_usesMpv) {
         final duration = target.mediaDuration;
@@ -367,8 +377,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           MpvNetworkPolicy.requestHeadersFor(
             target.mediaHeaders.isEmpty ? target.headers : target.mediaHeaders,
           ),
+          onStatus: (code) => PlaybackPreloadGate.status(_activeServer.id,code),
           cache: MpvOnlineCache(
-            _media3CacheScope(_activeServer, next.id, target.mediaSourceId),
+            playbackCacheScope(_activeServer, next.id, target.mediaSourceId),
             _diskCacheBytes(_preferences.mpvStreamingCacheSize),
           ),
         );
@@ -398,7 +409,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         headers: target.mediaHeaders.isEmpty
             ? target.headers
             : target.mediaHeaders,
-        cacheScopeKey: _media3CacheScope(
+        cacheScopeKey: playbackCacheScope(
           _activeServer,
           next.id,
           target.mediaSourceId,
@@ -439,7 +450,20 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     }
   }
 
+  void _prefetchEpisodeDanmaku() {
+    final target = _preparedEpisode?.target;
+    if (target == null || _privatePlayback || !_sessionDanmakuEnabled || !_canLoadEmbyDanmaku ||
+        !_canSpendPreloadBudget || PlaybackPreloadGate.cooling(_activeServer.id)) {
+      return;
+    }
+    if (widget.preferences.playerUiPreferences.danmakuSourcesFor(target.mediaDuration ?? Duration.zero).contains('server')) {
+      unawaited(_repository.prefetchDanmaku(_activeServer,target.itemId));
+    }
+  }
+
   void _recordNextPreload(String status, {String? reason, int? bytes}) {
+    if (!const {'resolving','started'}.contains(status)) PlaybackPreloadGate.release(this);
+    if (status == 'completed') _prefetchEpisodeDanmaku();
     if (status == 'skipped' || status == 'failed' || status == 'canceled') {
       _nextPreloadAttemptId = null;
     }
@@ -542,6 +566,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         mediaSourceId == null &&
         _nextPreloadSession == _media3SessionId &&
         _inspectorSnapshot.preloadStatus == 'completed';
+    if (_nextPreloadAttemptId == null) PlaybackPreloadGate.stopBackground();
+    final prepared = preferPreloadedFile ? _preparedEpisode : null;
     _cancelNextPreload(keepPreparedSource: switchingToNext);
     _dismissPlaybackErrorFeedback();
     _cancelNextEpisode();
@@ -721,7 +747,15 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           }));
       late PlaybackTarget target;
       try {
-        target = await resolveSwitchTarget(bitrateOverrideMbps);
+        if (prepared != null && prepared.target.itemId == item.id &&
+            prepared.runtime == _runtime && prepared.bitrate == bitrateOverrideMbps &&
+            prepared.version == (savedSelection.sourceDefault == true ? null : savedSelection.source) &&
+            DateTime.now().isBefore(prepared.expires)) {
+          startup.negotiationMs = 0;
+          target = prepared.target.copyWith(resumePosition: startPosition ?? simklPlayback?.position);
+        } else {
+          target = await resolveSwitchTarget(bitrateOverrideMbps);
+        }
       } on PlaybackBitrateLimitException catch (error) {
         if (!mounted || !_ownsPlaybackReplacement(replacement)) return;
         final ok = await _confirmOriginalBitrate(error);

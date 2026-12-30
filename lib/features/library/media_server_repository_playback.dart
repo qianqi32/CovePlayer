@@ -197,7 +197,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       rethrow;
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      if (routeUrl == null &&
+      if (!const {403,429}.contains(response.statusCode) && routeUrl == null &&
           server.kind == ServerKind.emby && !_usesEmbyBasePath(server)) {
         final embyBaseResponse = await _postWithEmbyBase(
           _withEmbyBasePath(server),

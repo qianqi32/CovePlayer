@@ -3,6 +3,7 @@ part of 'media_detail_page.dart';
 Future<PlayerRouteArguments?> _prepareServerPlayback(
   BuildContext context, {
   required PlaybackStartup startup,
+  PlaybackTarget? warmed,
   required MediaServerRepository repository,
   required AppPreferences preferences,
   required Server targetServer,
@@ -88,10 +89,16 @@ Future<PlayerRouteArguments?> _prepareServerPlayback(
     ),
   );
   // 先监听协商错误，避免等待进度选择时产生未处理的异步异常。
-  final pending = negotiate(
-    playbackEngine,
-    maxBitrateMbps: sessionMaxBitrateMbps,
-  );
+  final reuse =
+      warmed != null &&
+      !preferences.privatePlayback &&
+      preferences.detailPrewarmEnabled &&
+      warmed.itemId == item.id;
+  startup.detailPrewarm = reuse;
+  if (reuse) startup.negotiationMs = 0;
+  final pending = reuse
+      ? Future.value(warmed.copyWith(resumePosition: serverPosition))
+      : negotiate(playbackEngine, maxBitrateMbps: sessionMaxBitrateMbps);
   pending.ignore();
   final simklPlayback = preferences.privatePlayback
       ? SimklPlaybackSelection(position: serverPosition)

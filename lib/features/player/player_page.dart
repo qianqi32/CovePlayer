@@ -3,11 +3,13 @@ import '../../player/mpv_buffer_policy.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'crowd_segments.dart';
+import 'playback_prewarm_controller.dart';
 import 'watch_stats.dart';
 import 'video_quality_selector.dart';
 import '../../player/playback_channels.dart';
 
 import 'dart:async';
+import '../../core/network/playback_preload_gate.dart';
 
 import 'watch_room.dart';
 
@@ -803,6 +805,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   var _nativePrimaryMediaOpened = false;
   int? _mpvTlsRetryRun;
   var _media3PrimaryMediaOpened = false;
+  ({PlaybackTarget target,DateTime expires,PlaybackRuntime runtime,int? bitrate,PlaybackSourceFingerprint? version})? _preparedEpisode;
   String? _nextPreloadSession;
   int? _nextPreloadAttemptId;
   MpvTlsRelay? _mpvPreloadRelay;
@@ -1442,19 +1445,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   String get _media3SessionId =>
       '$_media3OwnerId:${_target.itemId}:${_target.playSessionId}:${_playbackRuns.run}';
 
-  String _media3CacheScope(
-    Server server,
-    String itemId,
-    String mediaSourceId,
-  ) => jsonEncode([
-    'cove',
-    server.id,
-    if (server.userId.trim().isEmpty) 'device' else 'user',
-    server.userId.trim().isEmpty ? server.deviceId : server.userId,
-    itemId,
-    mediaSourceId,
-  ]);
-
   bool _shouldIgnoreSeekEvent(int positionMs) {
     final target = _seekOverridePositionMs;
     final until = _seekOverrideUntil;
@@ -1602,7 +1592,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         : _DanmakuLoadState.loaded;
     _sessionDanmakuEnabled =
         widget.initialDanmakuEnabled ?? _preferences.danmakuEnabled;
-    unawaited(_loadDanmakuForCurrentItem());
     _runtime = resolveCurrentPlaybackRuntime(
       _isBlurayIso ? PlayerEnginePreference.mpv : widget.engine,
     ).runtime;
@@ -1618,6 +1607,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       playMethod: _target.playMethod,
     );
     _beginInspectorSession();
+    unawaited(_loadDanmakuForCurrentItem());
     PlaybackSupportBundle.attach(
       this,
       () => _sessionDiagnostics.buildBundle(

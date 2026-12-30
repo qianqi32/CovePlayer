@@ -288,6 +288,7 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
       case 'loadError':
+        if (_isServerPlayback) PlaybackPreloadGate.status(_activeServer.id,_eventInt(event['responseCode']));
         _sessionDiagnostics.recordSourceLoadError(
           category: event['category'] as String?,
           failureStage: event['stage'] as String?,
@@ -413,6 +414,9 @@ extension _PlayerPageEvents on _PlayerPageState {
           'canceled',
           'cancel_requested',
         }.contains(event['status'])) {
+          PlaybackPreloadGate.release(this);
+          PlaybackPreloadGate.status(_activeServer.id,_eventInt(event['responseCode']));
+          if (event['status'] == 'completed') _prefetchEpisodeDanmaku();
           _nextPreloadAttemptId = null;
         }
         _sessionDiagnostics.recordPreload(

@@ -57,6 +57,7 @@ import '../player/playback_runtime_selection.dart';
 import '../player/server_playback_history_resume.dart';
 import '../player/simkl_playback_resume.dart';
 import '../player/playback_target.dart';
+import '../player/playback_prewarm_controller.dart';
 import '../player/windows_external_mpv_session.dart';
 import '../../player/player_engine.dart';
 import '../../player/platform_channel_contract.dart';
@@ -109,6 +110,7 @@ part 'media_detail_other_sources.dart';
 part 'media_detail_data_actions.dart';
 part 'media_detail_playback_actions.dart';
 part 'media_detail_negotiation.dart';
+part 'media_detail_prewarm.dart';
 part 'media_detail_cast_actions.dart';
 part 'media_detail_media_actions.dart';
 
@@ -199,6 +201,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
   Future<List<MediaItem>>? _ancestors;
   Future<List<MediaItem>>? _localExtras;
   late final TmdbClient _tmdbClient;
+  final _prewarm = PlaybackPrewarmController();
+  MediaDetail? _inlinePlaybackDetail;
   var _isStartingPlayback = false;
   var _isResolvingPlayback = false;
   late bool _isFavorite;
@@ -246,6 +250,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     _snapshotStore = MediaSnapshotStore();
     _server = widget.server;
     _activeItem = widget.item;
+    widget.preferences.addListener(_invalidateWarmSettings);
     _selectedMediaSourceId = widget.initialMediaSourceId;
     _tmdbClient = TmdbClient(
       token: widget.preferences.tmdbReadAccessToken,
@@ -282,6 +287,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
 
   @override
   void dispose() {
+    _prewarm.cancel();
+    widget.preferences.removeListener(_invalidateWarmSettings);
     unawaited(cancelPlatformStream(_offlineDownloadChanges));
     unawaited(cancelPlatformStream(_castEventChanges));
     unawaited(_otherSourceSearchSubscription?.cancel());
@@ -328,6 +335,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               unawaited(_play(detail, fromBeginning: false));
             }
           });
+        }
+        if (!_isStartingPlayback && !_isResolvingPlayback) {
+          _schedulePrewarm(ModalRoute.isCurrentOf(context) == false || snapshot.hasError
+              ? null : _inlinePlaybackDetail ?? detail);
         }
         return _DetailContent(
           preferences: widget.preferences,
@@ -418,6 +429,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               ? null
               : _switchServerRoute,
           onCupertinoPlaybackDetailChanged: (playbackDetail) {
+            _prewarm.cancel();
+            _inlinePlaybackDetail = playbackDetail;
             _updateState(() {
               _selectedMediaSourceId = null;
               _selectedAudioStreamIndex = null;

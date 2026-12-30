@@ -319,6 +319,8 @@ _ancestors ??= _repository
   }
 
   void _reload() {
+    _inlinePlaybackDetail = null;
+    _prewarm.cancel();
     final generation = ++_detailGeneration;
     final currentQueue = _episodeQueue;
     _similarItems?.dispose();
