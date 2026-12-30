@@ -43,6 +43,10 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._backgroundPlaybackBehaviorKey,
       AppPreferences._autoPictureInPictureKey,
       AppPreferences._mediaSessionEnabledKey,
+      AppPreferences._startupSpeedProfileKey,
+      AppPreferences._detailPrewarmEnabledKey,
+      AppPreferences._detailHeadPrefetchEnabledKey,
+      AppPreferences._nextPreloadWifiOnlyKey,
       AppPreferences._mpvPreloadNextEpisodeKey,
       AppPreferences._mpvStreamingCacheSizeKey,
       AppPreferences._exoPreloadNextEpisodeKey,
@@ -383,6 +387,10 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._autoPictureInPictureKey] == 'true';
     _mediaSessionEnabled =
         values[AppPreferences._mediaSessionEnabledKey] != 'false';
+    _startupSpeedProfile = StartupSpeedProfile.values.where((v) => v.name == values[AppPreferences._startupSpeedProfileKey]).firstOrNull ?? StartupSpeedProfile.smart;
+    _detailPrewarmEnabled = values[AppPreferences._detailPrewarmEnabledKey] != 'false';
+    _detailHeadPrefetchEnabled = values[AppPreferences._detailHeadPrefetchEnabledKey] == 'true';
+    _nextPreloadWifiOnly = values[AppPreferences._nextPreloadWifiOnlyKey] != 'false';
     _mpvPreloadNextEpisode =
         values[AppPreferences._mpvPreloadNextEpisodeKey] != 'false';
     _mpvStreamingCacheSize =

@@ -58,6 +58,8 @@ extension _PlayerPageView on _PlayerPageState {
                             child: MpvVideo(
                               key: ValueKey((playbackRun, useMpvTlsRelay)),
                               useTlsRelay: useMpvTlsRelay,
+                              startupSpeedProfile: widget.preferences.startupSpeedProfile,
+                              simpleStream: !_isBlurayIso && _target.simpleStartupStream,
                               remoteDirect: _target.isRemoteDirectSource,
                               skipDurationProbe: _target.isRemoteTransportStream &&
                                   _knownPlaybackDuration() > Duration.zero,
@@ -349,6 +351,7 @@ extension _PlayerPageView on _PlayerPageState {
                               sessionId: _media3SessionId,
                               engine: _engine,
                               bufferPreset: _preferences.exoBufferPreset,
+                              startupSpeedProfile: widget.preferences.startupSpeedProfile,
                               startupBufferSeconds:
                                   _preferences.exoStartupBufferSeconds,
                               hlsPrefetchEnabled:

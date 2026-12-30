@@ -107,6 +107,7 @@ abstract final class CovePlatformChannels {
     'startPositionMs',
     'engine',
     'bufferPreset',
+    'startupSpeedProfile',
     'startupBufferSeconds',
     'hlsPrefetchEnabled',
     'videoDecoderPreference',

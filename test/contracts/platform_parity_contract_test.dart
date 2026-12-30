@@ -19,6 +19,15 @@ void main() {
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
+  test('双端共享起播与预加载分组，内核接收策略', () {
+    requires('$home/home_settings_cupertino_player.dart', ['_startupSection()']);
+    requires('$home/home_settings_player_directory.dart', ['_startupSection()', '起播与预加载',
+      'setStartupSpeedProfile', 'setDetailPrewarmEnabled', 'setDetailHeadPrefetchEnabled',
+      'setNextPreloadWifiOnly', 'setMpvPreloadNextEpisode', 'setExoPreloadNextEpisode']);
+    requires('$player/player_page_view.dart',['startupSpeedProfile:', 'simpleStartupStream']);
+    requires('$android/Media3Playback.kt',['startupBuffers(', 'memoryBoundBytes(']);
+  });
+
   test('双端网络恢复后重试媒体快照', () {
     requires('lib/app/app.dart', [
       'onConnectivityChanged', 'MediaSwrController.retryFailedRefreshes()',

@@ -205,6 +205,10 @@ class AppPreferences extends ChangeNotifier {
   static const _backgroundPlaybackBehaviorKey = 'background_playback_behavior';
   static const _autoPictureInPictureKey = 'auto_picture_in_picture';
   static const _mediaSessionEnabledKey = 'media_session_enabled';
+  static const _startupSpeedProfileKey = 'startup_speed_profile';
+  static const _detailPrewarmEnabledKey = 'detail_prewarm_enabled';
+  static const _detailHeadPrefetchEnabledKey = 'detail_head_prefetch_enabled';
+  static const _nextPreloadWifiOnlyKey = 'next_preload_wifi_only';
   static const _mpvPreloadNextEpisodeKey = 'mpv_preload_next_episode';
   static const _mpvStreamingCacheSizeKey = 'mpv_streaming_cache_size';
   static const _exoPreloadNextEpisodeKey = 'exo_preload_next_episode';
@@ -679,6 +683,10 @@ class AppPreferences extends ChangeNotifier {
       ? BufferByteLimit.mib256
       : BufferByteLimit.mib128;
 
+  StartupSpeedProfile _startupSpeedProfile = StartupSpeedProfile.smart;
+  bool _detailPrewarmEnabled = true;
+  bool _detailHeadPrefetchEnabled = false;
+  bool _nextPreloadWifiOnly = true;
   bool _mpvPreloadNextEpisode = true;
   StreamingCacheSize _mpvStreamingCacheSize = StreamingCacheSize.wifi;
   bool _exoPreloadNextEpisode = true;
@@ -956,6 +964,10 @@ class AppPreferences extends ChangeNotifier {
       _backgroundPlaybackBehavior;
   bool get autoPictureInPicture => _autoPictureInPicture;
   bool get mediaSessionEnabled => _mediaSessionEnabled;
+  StartupSpeedProfile get startupSpeedProfile => _startupSpeedProfile;
+  bool get detailPrewarmEnabled => _detailPrewarmEnabled;
+  bool get detailHeadPrefetchEnabled => _detailHeadPrefetchEnabled;
+  bool get nextPreloadWifiOnly => _nextPreloadWifiOnly;
   bool get mpvPreloadNextEpisode => _mpvPreloadNextEpisode;
   StreamingCacheSize get mpvStreamingCacheSize => _mpvStreamingCacheSize;
   bool get exoPreloadNextEpisode => _exoPreloadNextEpisode;

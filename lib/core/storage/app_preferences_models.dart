@@ -145,6 +145,8 @@ enum ImageCacheLimit {
   final int maximumBytes;
 }
 
+enum StartupSpeedProfile { fast, smart, stable }
+
 enum BufferPreset { dataSaver, balanced, lessStalls }
 
 enum BackgroundPlaybackBehavior { pause, continuePlayback }

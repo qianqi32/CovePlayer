@@ -126,6 +126,8 @@ extension _MpvOptions on _MpvVideoState {
       final anime4kPlan = await _queueNativeOptions(
         () => applyMpvNativeOptions(
           _player,
+          startupSpeedProfile: widget.startupSpeedProfile,
+          simpleStream: widget.simpleStream && !widget.hdr,
           deferPresentation: (apply) => _presentation = apply,
           anime4kMode: widget.anime4kMode,
           customConfiguration: widget.customConfiguration,

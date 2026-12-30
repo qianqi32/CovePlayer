@@ -6,9 +6,14 @@ extension _PlayerPageNetworkMetadata on _PlayerPageState {
   int _diskCacheBytes(StreamingCacheSize size) =>
       size.limitBytes(onWifi: _wifi, windows: _isWindows);
 
+  bool get _preloadNetworkAllowed {
+    if (_wifi && _deviceStatus.networkType != PlayerNetworkType.cellular) return true;
+    if (!_networkReady || widget.preferences.nextPreloadWifiOnly) return false;
+    return _diskCacheBytes(_usesMpv ? _preferences.mpvStreamingCacheSize : _preferences.exoStreamingCacheSize) > 0;
+  }
+
   bool get _canSpendPreloadBudget =>
-      _wifi &&
-      _deviceStatus.networkType != PlayerNetworkType.cellular &&
+      _preloadNetworkAllowed &&
       (_deviceStatus.availableMemoryBytes ?? _minimumFreeBytes) >=
           _minimumFreeBytes;
 

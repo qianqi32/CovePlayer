@@ -38,6 +38,7 @@ internal class Media3ViewFactory(
         }
         val startPositionMs = (parameters["startPositionMs"] as? Number)?.toLong() ?: 0L
         val bufferPreset = parameters["bufferPreset"] as? String ?: "balanced"
+        val startupSpeedProfile = parameters["startupSpeedProfile"] as? String ?: "smart"
         val startupBufferSeconds = (parameters["startupBufferSeconds"] as? Number)?.toInt() ?: 0
         val hlsPrefetchEnabled = parameters["hlsPrefetchEnabled"] as? Boolean ?: false
         val videoDecoderPreference =
@@ -140,6 +141,7 @@ internal class Media3ViewFactory(
             subtitlePolicy,
             startPositionMs,
             bufferPreset,
+            startupSpeedProfile,
             startupBufferSeconds,
             hlsPrefetchEnabled,
             videoDecoderPreference,
@@ -219,6 +221,7 @@ internal class Media3PlatformView(
     subtitlePolicy: NativeSubtitlePlaybackPolicy,
     startPositionMs: Long,
     bufferPreset: String,
+    startupSpeedProfile: String,
     startupBufferSeconds: Int,
     hlsPrefetchEnabled: Boolean,
     videoDecoderPreference: String,
@@ -307,6 +310,7 @@ internal class Media3PlatformView(
                 subtitlePolicy,
                 positionMs,
                 bufferPreset,
+                startupSpeedProfile,
                 startupBufferSeconds,
                 hlsPrefetchEnabled,
                 videoDecoderPreference,

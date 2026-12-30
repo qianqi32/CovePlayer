@@ -229,6 +229,7 @@ extension _HomeSettingsCupertinoPlayer on _SettingsTabState {
             : engine;
         return [
           _EngineSection(engine, android, preferences.setPlayerEngine),
+          _startupSection(),
           CoveSettingsSection(
             title: '内核参数',
             children: [

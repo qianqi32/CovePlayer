@@ -141,6 +141,20 @@ class PlaybackTarget {
   bool get serverFallbackAvailable =>
       _selectedSource?.serverFallbackAvailable ?? true;
 
+  bool get simpleStartupStream {
+    final selected = _selectedSource;
+    if (selected == null || isLive || playMethod != 'DirectPlay' ||
+        !const {'http', 'https'}.contains(source.scheme) ||
+        !const {'mp4', 'mpegts', 'ts'}.contains(selected.container?.toLowerCase())) {
+      return false;
+    }
+    final videoRange = (selected.videoRangeType ?? selected.videoRange)?.toLowerCase();
+    return videoRange == 'sdr' && selected.dolbyVisionDetails == null &&
+        (videoHdrFormat == null || videoHdrFormat!.toLowerCase() == 'sdr') &&
+        selected.audioTracks.length == 1 && selected.subtitleTracks.isEmpty &&
+        audioStreams.length <= 1 && subtitleStreams.isEmpty;
+  }
+
   bool get isRemoteTransportStream {
     if (!isRemoteDirectSource || isLive || sourceMimeType != null) return false;
     final container = _selectedSource?.container?.toLowerCase();

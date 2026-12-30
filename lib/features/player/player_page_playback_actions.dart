@@ -121,7 +121,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playNext() => _switchTo(_nextQueueIndex);
 
   bool get _nextPreloadAvailable {
-    if (!_wifi || kIsWeb || _usesMdk) return false;
+    if (kIsWeb || _usesMdk || _privatePlayback || !_preloadNetworkAllowed) return false;
     final settings = widget.preferences;
     if (_usesMpv) {
       return settings.mpvPreloadNextEpisode &&
@@ -168,7 +168,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       return;
     }
     final sessionId = _media3SessionId;
-    if (_nextPreloadSession == sessionId || !_canSpendPreloadBudget) return;
+    if (_privatePlayback || _nextPreloadSession == sessionId || !_canSpendPreloadBudget) return;
     if (!_usesMdk &&
         _nextPreloadAvailable &&
         _isServerPlayback &&

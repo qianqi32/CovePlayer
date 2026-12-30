@@ -655,6 +655,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         subtitlePolicy: NativeSubtitlePlaybackPolicy,
         startPositionMs: Long,
         bufferPreset: String,
+        startupSpeedProfile: String,
         startupBufferSeconds: Int,
         hlsPrefetchEnabled: Boolean,
         videoDecoderPreference: String,
@@ -885,6 +886,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             .setRenderersFactory(ass?.renderersFactory(defaultRenderers) ?: defaultRenderers)
             .setLoadControl(
                 loadControlFor(
+                    context, url, offlineOnly, startupSpeedProfile,
                     bufferPreset,
                     startupBufferSeconds,
                     hlsPrefetchEnabled && !offlineOnly && hlsSource,
@@ -1535,17 +1537,20 @@ internal class Media3Player : EventChannel.StreamHandler {
     @Volatile var mobileLimitBytes = 0
 
     private fun loadControlFor(
+        context: Context, url: String, offlineOnly: Boolean, profile: String,
         preset: String,
         startupBufferSeconds: Int,
         hlsPrefetch: Boolean,
         bufferTimeLimitSeconds: Int,
         bufferByteLimit: Int,
     ): LoadControl {
-        val (minBufferMs, maxBufferMs, bufferForPlaybackMs, bufferForPlaybackAfterRebufferMs) = when (preset) {
-            "dataSaver" -> intArrayOf(5_000, 15_000, 750, 1_500)
-            "lessStalls" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 60_000, 1_500, 3_000)
+        val (minBufferMs, maxBufferMs) = when (preset) {
+            "dataSaver" -> 5_000 to 15_000
+            "lessStalls" -> 30_000 to 90_000
+            else -> 15_000 to 60_000
         }
+        val (bufferForPlaybackMs, bufferForPlaybackAfterRebufferMs) =
+            startupBuffers(context, Uri.parse(url), offlineOnly, profile)
         val presetMaximumMs = if (hlsPrefetch) maxOf(maxBufferMs, 30_000) else maxBufferMs
         val explicitMaximumMs = minOf(presetMaximumMs, bufferTimeLimitSeconds.coerceIn(15, 90) * 1_000)
         val requestedStartupMs = startupBufferSeconds.coerceIn(0, 15) * 1_000
@@ -1560,8 +1565,8 @@ internal class Media3Player : EventChannel.StreamHandler {
                 if (requestedStartupMs == 0) bufferForPlaybackMs else requestedStartupMs,
                 bufferForPlaybackAfterRebufferMs,
             )
-            .setTargetBufferBytes(bufferByteLimit.coerceIn(16 * 1024 * 1024, 128 * 1024 * 1024))
-            .setPrioritizeTimeOverSizeThresholdsForStreaming(hlsPrefetch)
+            .setTargetBufferBytes(memoryBoundBytes(context, bufferByteLimit))
+            .setPrioritizeTimeOverSizeThresholdsForStreaming(false)
             .setBackBuffer(minOf(explicitMaximumMs, MAX_BACK_BUFFER_MS), true)
             .build()
         // Kotlin 的 by 不转发 Java 默认方法。Media3 默认实现会调用已废弃的无参方法并抛异常。

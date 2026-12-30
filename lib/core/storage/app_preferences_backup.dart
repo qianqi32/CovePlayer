@@ -86,6 +86,10 @@ extension AppPreferencesBackup on AppPreferences {
     'backgroundPlaybackBehavior': _backgroundPlaybackBehavior.name,
     'autoPictureInPicture': _autoPictureInPicture,
     'mediaSessionEnabled': _mediaSessionEnabled,
+    'startupSpeedProfile': _startupSpeedProfile.name,
+    'detailPrewarmEnabled': _detailPrewarmEnabled,
+    'detailHeadPrefetchEnabled': _detailHeadPrefetchEnabled,
+    'nextPreloadWifiOnly': _nextPreloadWifiOnly,
     'mpvPreloadNextEpisode': _mpvPreloadNextEpisode,
     'mpvStreamingCacheSize': _mpvStreamingCacheSize.name,
     'exoPreloadNextEpisode': _exoPreloadNextEpisode,
@@ -569,6 +573,10 @@ extension AppPreferencesBackup on AppPreferences {
         value['autoPictureInPicture'] as bool? ?? _autoPictureInPicture;
     _mediaSessionEnabled =
         value['mediaSessionEnabled'] as bool? ?? _mediaSessionEnabled;
+    _startupSpeedProfile = StartupSpeedProfile.values.where((v) => v.name == value['startupSpeedProfile']).firstOrNull ?? _startupSpeedProfile;
+    _detailPrewarmEnabled = value['detailPrewarmEnabled'] as bool? ?? _detailPrewarmEnabled;
+    _detailHeadPrefetchEnabled = value['detailHeadPrefetchEnabled'] as bool? ?? _detailHeadPrefetchEnabled;
+    _nextPreloadWifiOnly = value['nextPreloadWifiOnly'] as bool? ?? _nextPreloadWifiOnly;
     _mpvPreloadNextEpisode =
         value['mpvPreloadNextEpisode'] as bool? ?? _mpvPreloadNextEpisode;
     _mpvStreamingCacheSize =

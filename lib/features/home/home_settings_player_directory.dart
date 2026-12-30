@@ -2,6 +2,7 @@ part of 'home_page.dart';
 
 extension _SettingsTabPlayerDirectory on _SettingsTabState {
   List<Widget> _playerDirectorySections(BuildContext context) => [
+    _startupSection(),
     if (isWindowsDesktop) ..._windowsEngineSections(context),
     CoveSettingsSection(
       children: [
@@ -43,6 +44,71 @@ extension _SettingsTabPlayerDirectory on _SettingsTabState {
       ],
     ),
   ];
+
+  Widget _startupSection() {
+    final mpv =
+        isWindowsDesktop ||
+        preferences.playerEngine == PlayerEnginePreference.mpv;
+    final enabled =
+        preferences.playerEngine != PlayerEnginePreference.mdk &&
+        (mpv
+            ? preferences.mpvStreamingCacheSize != StreamingCacheSize.off
+            : preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
+                  !preferences.exoClearCacheAfterPlayback);
+    return CoveSettingsSection(
+      title: '起播与预加载',
+      children: [
+        CoveSettingsChoiceTile<StartupSpeedProfile>(
+          icon: Icons.speed,
+          title: '起播策略',
+          value: preferences.startupSpeedProfile,
+          choices: const [
+            CoveSettingsChoice(value: StartupSpeedProfile.fast, label: '极速'),
+            CoveSettingsChoice(value: StartupSpeedProfile.smart, label: '智能'),
+            CoveSettingsChoice(value: StartupSpeedProfile.stable, label: '稳定'),
+          ],
+          onSelected: preferences.setStartupSpeedProfile,
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.bolt,
+          title: '详情页播放预热',
+          subtitle: '提前协商播放信息，减少点击后的等待时间',
+          value: preferences.detailPrewarmEnabled,
+          onChanged: preferences.setDetailPrewarmEnabled,
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.wifi,
+          title: '详情页首段预读（仅 Wi-Fi）',
+          subtitle: '仅 Wi-Fi 生效，部分严格 302/网盘服可能计入播放请求，按需开启',
+          enabled: enabled,
+          value: enabled && preferences.detailHeadPrefetchEnabled,
+          onChanged: preferences.setDetailHeadPrefetchEnabled,
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.skip_next_outlined,
+          title: '下一集智能预读',
+          subtitle: enabled ? '按网速和内存分配预算，当前播放优先' : '需要 MPV 或 Media3 并保留在线磁盘缓存',
+          enabled: enabled,
+          value:
+              enabled &&
+              (mpv
+                  ? preferences.mpvPreloadNextEpisode
+                  : preferences.exoPreloadNextEpisode),
+          onChanged: mpv
+              ? preferences.setMpvPreloadNextEpisode
+              : preferences.setExoPreloadNextEpisode,
+        ),
+        CoveSettingsSwitchTile(
+          icon: Icons.network_check,
+          title: '仅在 Wi-Fi 下预读',
+          subtitle: '仅控制下一集。关闭后可能消耗移动流量，仍遵守磁盘缓存网络限制',
+          enabled: enabled,
+          value: preferences.nextPreloadWifiOnly,
+          onChanged: preferences.setNextPreloadWifiOnly,
+        ),
+      ],
+    );
+  }
 
   Widget _playerEngineTile(BuildContext context) {
     return CoveSettingsChoiceTile<PlayerEnginePreference>(

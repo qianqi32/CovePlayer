@@ -19,6 +19,8 @@ import 'subtitle_playback_policy.dart';
 Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   Player player, {
   void Function(Future<MpvNativeOptionsResult> Function())? deferPresentation,
+  StartupSpeedProfile startupSpeedProfile = StartupSpeedProfile.smart,
+  bool simpleStream = false,
   required Anime4kMode anime4kMode,
   required String customConfiguration,
   required bool gpuNextEnabled,
@@ -238,12 +240,24 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   ).commands) {
     await _applyOptionalCommand(nativePlayer, command);
   }
+  if (applyCustomConfiguration) {
+    final options = MpvBufferPolicy.startupOptions(startupSpeedProfile, simpleStream: simpleStream);
+    for (final entry in options.entries) {
+      if (!customConfig.options.any((option) => option.name == entry.key)) {
+        await _applyOptionalCommand(nativePlayer, ['set', entry.key, entry.value]);
+      }
+    }
+    if (Platform.isAndroid && decoderPreference != DecoderPreference.preferSoftware &&
+        !customConfig.options.any((option) => option.name == 'vd-lavc-o')) {
+      await _applyOptionalCommand(nativePlayer, const ['set', 'vd-lavc-o', 'ndk_codec=0,async=1']);
+    }
+  }
   final requestedHwdec = !Platform.isAndroid && dolbyVisionFixEnabled &&
           decoderPreference != DecoderPreference.hardwareCopy
       ? 'no'
       : switch (decoderPreference) {
-          DecoderPreference.automatic => 'auto-safe',
-          DecoderPreference.preferHardware => 'auto',
+          DecoderPreference.automatic => Platform.isAndroid ? 'mediacodec-copy' : 'auto-safe',
+          DecoderPreference.preferHardware => Platform.isAndroid ? 'mediacodec-copy' : 'auto',
           DecoderPreference.hardwareCopy =>
             Platform.isAndroid ? 'mediacodec-copy' : 'auto-copy',
           DecoderPreference.preferSoftware => 'no',

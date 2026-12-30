@@ -188,6 +188,10 @@ extension AppPreferencesBackupValidation on AppPreferences {
     );
     _validateBool(value, 'mediaSessionEnabled');
     _validateBool(value, 'autoPictureInPicture');
+    _validateEnum(value, 'startupSpeedProfile', StartupSpeedProfile.values);
+    _validateBool(value, 'detailPrewarmEnabled');
+    _validateBool(value, 'detailHeadPrefetchEnabled');
+    _validateBool(value, 'nextPreloadWifiOnly');
     _validateBool(value, 'mpvPreloadNextEpisode');
     _validateEnum(value, 'mpvStreamingCacheSize', StreamingCacheSize.values);
     _validateBool(value, 'exoPreloadNextEpisode');

@@ -290,6 +290,10 @@ extension _BackupWrite on AppPreferences {
         key: AppPreferences._mediaSessionEnabledKey,
         value: '$_mediaSessionEnabled',
       ),
+      _storage.write(key: AppPreferences._startupSpeedProfileKey, value: _startupSpeedProfile.name),
+      _storage.write(key: AppPreferences._detailPrewarmEnabledKey, value: '$_detailPrewarmEnabled'),
+      _storage.write(key: AppPreferences._detailHeadPrefetchEnabledKey, value: '$_detailHeadPrefetchEnabled'),
+      _storage.write(key: AppPreferences._nextPreloadWifiOnlyKey, value: '$_nextPreloadWifiOnly'),
       _storage.write(
         key: AppPreferences._mpvPreloadNextEpisodeKey,
         value: '$_mpvPreloadNextEpisode',

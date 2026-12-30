@@ -347,6 +347,34 @@ extension AppPreferencesPlayback on AppPreferences {
     );
   }
 
+  Future<void> setStartupSpeedProfile(StartupSpeedProfile value) async {
+    if (_startupSpeedProfile == value) return;
+    _startupSpeedProfile = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._startupSpeedProfileKey, value: _startupSpeedProfile.name);
+  }
+
+  Future<void> setDetailPrewarmEnabled(bool value) async {
+    if (_detailPrewarmEnabled == value) return;
+    _detailPrewarmEnabled = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._detailPrewarmEnabledKey, value: '$_detailPrewarmEnabled');
+  }
+
+  Future<void> setDetailHeadPrefetchEnabled(bool value) async {
+    if (_detailHeadPrefetchEnabled == value) return;
+    _detailHeadPrefetchEnabled = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._detailHeadPrefetchEnabledKey, value: '$_detailHeadPrefetchEnabled');
+  }
+
+  Future<void> setNextPreloadWifiOnly(bool value) async {
+    if (_nextPreloadWifiOnly == value) return;
+    _nextPreloadWifiOnly = value;
+    notifyListeners();
+    await _storage.write(key: AppPreferences._nextPreloadWifiOnlyKey, value: '$_nextPreloadWifiOnly');
+  }
+
   Future<void> setMpvPreloadNextEpisode(bool value) async {
     if (_mpvPreloadNextEpisode == value) return;
     _mpvPreloadNextEpisode = value;

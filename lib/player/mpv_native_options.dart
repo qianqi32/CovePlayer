@@ -14,6 +14,8 @@ export 'mpv_native_options_result.dart';
 Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   Player player, {
   void Function(Future<MpvNativeOptionsResult> Function())? deferPresentation,
+  StartupSpeedProfile startupSpeedProfile = StartupSpeedProfile.smart,
+  bool simpleStream = false,
   required Anime4kMode anime4kMode,
   required String customConfiguration,
   required bool gpuNextEnabled,
@@ -55,6 +57,8 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
 }) {
   return implementation.applyMpvNativeOptions(
     player,
+    startupSpeedProfile: startupSpeedProfile,
+    simpleStream: simpleStream,
     deferPresentation: deferPresentation,
     anime4kMode: anime4kMode,
     customConfiguration: customConfiguration,

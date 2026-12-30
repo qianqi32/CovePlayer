@@ -68,16 +68,6 @@ extension _HomeSettingsEngines on _SettingsTabState {
         ],
         onSelected: preferences.setMpvStreamingCacheSize,
       ),
-      CoveSettingsSwitchTile(
-        icon: Icons.skip_next_outlined,
-        title: '下一集预加载',
-        subtitle: '仅在 Wi-Fi 下预读下一集，按码率、网速与可用内存分配 32～128 MiB；当前播放优先',
-        enabled: preferences.mpvStreamingCacheSize != StreamingCacheSize.off,
-        value:
-            preferences.mpvPreloadNextEpisode &&
-            preferences.mpvStreamingCacheSize != StreamingCacheSize.off,
-        onChanged: preferences.setMpvPreloadNextEpisode,
-      ),
       _cacheUsageTile(context, mpv: true),
       CoveSettingsTile(
         icon: Icons.delete_outline,
@@ -680,25 +670,6 @@ extension _HomeSettingsEngines on _SettingsTabState {
         choices: _SettingsTabState._bufferByteLimitChoices,
         onSelected: preferences.setExoBufferByteLimit,
       ),
-    CoveSettingsSwitchTile(
-      icon: Icons.skip_next_outlined,
-      title: context.l10n.text('下一集预加载'),
-      subtitle: context.l10n.text(
-        preferences.exoStreamingCacheSize == StreamingCacheSize.off
-            ? '需先开启磁盘缓存；已保存的预加载偏好会在下次播放时恢复'
-            : preferences.exoClearCacheAfterPlayback
-            ? '需关闭播放结束后清空磁盘缓存；已保存的预加载偏好会在下次播放时恢复'
-            : '仅在 Wi-Fi 下按码率、网速与可用内存预读 32～128 MiB，缓存设置下次播放生效',
-      ),
-      enabled:
-          preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
-          !preferences.exoClearCacheAfterPlayback,
-      value:
-          preferences.exoPreloadNextEpisode &&
-          preferences.exoStreamingCacheSize != StreamingCacheSize.off &&
-          !preferences.exoClearCacheAfterPlayback,
-      onChanged: preferences.setExoPreloadNextEpisode,
-    ),
     CoveSettingsChoiceTile<StreamingCacheSize>(
       icon: Icons.sd_storage_outlined,
       title: context.l10n.text('磁盘缓存大小'),

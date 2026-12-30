@@ -55,6 +55,7 @@ class Media3Video extends StatefulWidget {
     required this.engine,
     required this.reportContext,
     required this.bufferPreset,
+    this.startupSpeedProfile = StartupSpeedProfile.smart,
     required this.startupBufferSeconds,
     required this.hlsPrefetchEnabled,
     required this.videoDecoderPreference,
@@ -148,6 +149,7 @@ class Media3Video extends StatefulWidget {
   final PlayerEnginePreference engine;
   final Map<String, dynamic>? reportContext;
   final BufferPreset bufferPreset;
+  final StartupSpeedProfile startupSpeedProfile;
   final int startupBufferSeconds;
   final bool hlsPrefetchEnabled;
   final DecoderPreference videoDecoderPreference;
@@ -224,6 +226,7 @@ class _Media3VideoState extends State<Media3Video> {
         'startPositionMs': widget.startPosition.inMilliseconds,
         'engine': widget.engine.name,
         'bufferPreset': widget.bufferPreset.name,
+        'startupSpeedProfile': widget.startupSpeedProfile.name,
         'startupBufferSeconds': widget.startupBufferSeconds,
         'hlsPrefetchEnabled': widget.hlsPrefetchEnabled,
         'videoDecoderPreference': ExoVideoDecodeMode.from(widget.videoDecoderPreference).name,

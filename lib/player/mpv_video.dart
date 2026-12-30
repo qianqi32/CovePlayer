@@ -778,6 +778,8 @@ class MpvVideo extends StatefulWidget {
     this.useTlsRelay = false,
     this.isBlurayIso = false,
     this.remoteDirect = false,
+    this.startupSpeedProfile = StartupSpeedProfile.smart,
+    this.simpleStream = false,
     this.skipDurationProbe = false,
     this.onDiscChapters,
     this.streamingCacheScope,
@@ -848,6 +850,8 @@ class MpvVideo extends StatefulWidget {
   final bool useTlsRelay;
   final bool isBlurayIso;
   final bool remoteDirect;
+  final StartupSpeedProfile startupSpeedProfile;
+  final bool simpleStream;
   final bool skipDurationProbe;
   final ValueChanged<List<Duration>>? onDiscChapters;
   final String? streamingCacheScope;
