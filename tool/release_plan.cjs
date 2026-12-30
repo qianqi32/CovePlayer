@@ -41,21 +41,10 @@ async function updateChannels({github, context, core}) {
     if (error.status !== 404) throw error;
   }
   const previous = prior ? JSON.parse(Buffer.from(prior.content, 'base64').toString()) : {};
-  let daily = builds.some(item => item.tag_name === 'v' + previous.daily) ? previous.daily : base;
-  const cut = new Date();
-  cut.setUTCHours(20, 0, 0, 0);
-  if (cut.getTime() > Date.now()) cut.setUTCDate(cut.getUTCDate() - 1);
-  for (const release of builds) {
-    if (release.tag_name === 'v' + daily) break;
-    if (Date.parse(release.published_at) > cut.getTime()) continue;
-    if (await verifiedSource(github, repo, release)) {
-      daily = release.tag_name.slice(1);
-      break;
-    }
-  }
-  if (previous.daily === daily && previous.preview === preview) return;
-  const message = '每日版 ' + daily + '，尝鲜版 ' + preview;
-  const content = JSON.stringify({daily, preview});
+  if (previous.stable === base && previous.preview === preview &&
+      Object.keys(previous).length === 2) return;
+  const message = '正式版 ' + base + '，尝鲜版 ' + preview;
+  const content = JSON.stringify({stable: base, preview});
   if (prior) {
     await github.rest.repos.createOrUpdateFileContents({
       ...repo, path, message, branch: 'channels', sha: prior.sha,
@@ -87,7 +76,9 @@ async function plan({github, context, core}) {
     throw new Error('手动签名和发布仅允许 main');
   }
   const {stable, next} = await versions(github, repo);
-  let build = 6 + Number(process.env.GITHUB_RUN_NUMBER);
+  // 第 67 次运行已生成签名验收包 4040，后续自动构建须保持递增。
+  const runsSinceDev78 = Number(process.env.GITHUB_RUN_NUMBER) - 67;
+  let build = 4040 + runsSinceDev78;
   let version = next;
   let source = context.sha;
   let stage = operation;
@@ -100,7 +91,8 @@ async function plan({github, context, core}) {
     if (!latest || Date.now() - Date.parse(latest.published_at) < 3 * 86400000) return;
     source = await verifiedSource(github, repo, latest);
     if (!source) return;
-  } else if (operation === 'preview_build') {
+  } else if (operation === 'preview_build' ||
+      (operation === 'preview' && context.eventName === 'workflow_dispatch')) {
     const pubspec = require('node:fs').readFileSync('pubspec.yaml', 'utf8');
     const declared = /^version: (\d+\.\d+\.\d+-dev\.\d+)\+(\d+)\s*$/m.exec(pubspec);
     if (!declared || !declared[1].startsWith(next + '-dev.')) {
@@ -108,9 +100,15 @@ async function plan({github, context, core}) {
     }
     version = declared[1];
     build = Number(declared[2]);
+    if (operation === 'preview') {
+      const [latest] = await candidates(github, repo, next);
+      if (latest && latest.tag_name.localeCompare('v' + version, 'en', {numeric: true}) >= 0) {
+        throw new Error('尝鲜版本号必须高于已发布版本');
+      }
+    }
     stage = 'preview';
   } else if (operation === 'preview') {
-    version += '-dev.' + build;
+    version += '-dev.' + (78 + runsSinceDev78);
   } else if (operation === 'none') {
     stage = 'internal';
     version = stable.tag_name.slice(1) + '-' + context.sha.slice(0, 9);

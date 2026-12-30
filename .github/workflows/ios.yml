@@ -79,6 +79,7 @@ jobs:
       - name: Prepare service configuration
         if: inputs.simulator == false
         env:
+          COVE_REQUIRE_SERVICES: ${{ contains(inputs.release_version, '-dev.') }}
           COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
           COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
           COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}

@@ -143,7 +143,7 @@ Release 工作流从 Actions Secrets 读取 `COVE_TMDB_READ_ACCESS_TOKEN`、`COV
 
 在 main 手动选择 publish=preview 会发布 GitHub 预发布版，如 0.1.1-dev.9；publish=stable 会立即发布正式版（也用于紧急修复）。目标版本取 GitHub 最新正式版的补丁号加一。也可推送更高的 vX.Y.Z 正式标签指定版本。公开发布自动生成 GitHub 更新说明，只有正式版标记 Latest。
 
-Android versionCode 和尝鲜序号使用 Release 工作流运行编号加 6（切换前最后一个构建号）。编号可跳号，不依赖提交数；同一提交转正式版也有新构建号。请勿重置工作流编号或用旧运行重新发布，失败后应发起新运行。
+手动发布尝鲜版与仅构建尝鲜包共用 pubspec.yaml 声明的版本号与 Android versionCode，要求五项服务配置齐全。自动构建从 Release 第 67 次运行的构建号 4040 起按运行编号递增。编号可跳号，不依赖提交数；同一提交转正式版也有新构建号。请勿重置工作流编号或用旧运行重新发布，失败后应发起新运行。
 
 可选仓库变量（Settings → Secrets and variables → Actions → Variables），默认关闭：
 

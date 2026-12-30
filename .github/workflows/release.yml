@@ -136,7 +136,7 @@ jobs:
       - name: Prepare service configuration
         shell: bash
         env: &service-config
-          COVE_REQUIRE_SERVICES: ${{ inputs.publish == 'preview_build' }}
+          COVE_REQUIRE_SERVICES: ${{ needs.plan.outputs.stage == 'preview' }}
           COVE_TMDB_READ_ACCESS_TOKEN: ${{ secrets.COVE_TMDB_READ_ACCESS_TOKEN }}
           COVE_TRAKT_CLIENT_ID: ${{ secrets.COVE_TRAKT_CLIENT_ID }}
           COVE_TRAKT_CLIENT_SECRET: ${{ secrets.COVE_TRAKT_CLIENT_SECRET }}
