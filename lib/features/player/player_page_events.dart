@@ -237,6 +237,9 @@ extension _PlayerPageEvents on _PlayerPageState {
             _cancelNextPreload(reason: 'current_buffer_low');
           }
           if (state == 'ready') {
+            if (!_media3PrimaryMediaOpened && _audioDelayMilliseconds != 0) {
+              _setAudioDelay(_audioDelayMilliseconds, remember: false);
+            }
             _networkFailurePlaybackRun = null;
             _media3PrimaryMediaOpened = true;
             if (_playing && _isCurrentQueueItemAudio) {

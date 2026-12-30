@@ -148,7 +148,7 @@ extension _PlayerPageOverlays on _PlayerPageState {
         onSetGain: _usesMpv || _runtime == PlaybackRuntime.androidMedia3
             ? _applyGain
             : null,
-        supportsAudioDelay: _usesMpv,
+        supportsAudioDelay: _usesMpv || (_isAndroid && !_usesNativeVideo),
         audioDelayMilliseconds: () => _audioDelayMilliseconds,
         subtitleDelayMilliseconds: () => _subtitleDelayMilliseconds,
         secondarySubtitleDelayMilliseconds: () =>
@@ -325,6 +325,8 @@ extension _PlayerPageOverlays on _PlayerPageState {
         subtitleScale: _subtitleScale,
         onSetSubtitleScale: _setMediaSubtitleScale,
         supportsSubtitleDelay: !_usesMdk && (_usesMpv || _isAndroid),
+        audioDelayMs: _usesMpv ? _audioDelayMilliseconds : null,
+        onSetAudioDelay: _setAudioDelay,
         subtitleDelayMs: _subtitleDelayMilliseconds,
         onSetSubtitleDelay: _setSubtitleDelay,
         hasDanmakuControls:

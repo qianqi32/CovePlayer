@@ -167,6 +167,8 @@ class _SubtitleDrawerTab extends StatelessWidget {
     required this.subtitleScale,
     required this.onSetSubtitleScale,
     required this.supportsSubtitleDelay,
+    required this.audioDelayMs,
+    required this.onSetAudioDelay,
     required this.subtitleDelayMs,
     required this.onSetSubtitleDelay,
     required this.hasDanmakuControls,
@@ -181,6 +183,8 @@ class _SubtitleDrawerTab extends StatelessWidget {
   final double subtitleScale;
   final ValueChanged<double> onSetSubtitleScale;
   final bool supportsSubtitleDelay;
+  final int? audioDelayMs;
+  final ValueChanged<int> onSetAudioDelay;
   final int subtitleDelayMs;
   final ValueChanged<int> onSetSubtitleDelay;
   final bool hasDanmakuControls;
@@ -212,6 +216,16 @@ class _SubtitleDrawerTab extends StatelessWidget {
               onSetSubtitleScale((subtitleScale + 0.1).clamp(0.5, 2.5)),
           onReset: () => onSetSubtitleScale(1.0),
         ),
+        if (audioDelayMs case final delay?) ...[
+          _DrawerSectionHeader(l10n.text('音频延迟')),
+          _DrawerStepperRow(
+            valueLabel: '${delay}ms',
+            onDecrease: () => onSetAudioDelay(delay - 50),
+            onIncrease: () => onSetAudioDelay(delay + 50),
+            onReset: () => onSetAudioDelay(0),
+          ),
+          BeatCalibration(delay, onSetAudioDelay),
+        ],
         if (supportsSubtitleDelay) ...[
           const SizedBox(height: 14),
           _DrawerSectionHeader(l10n.text('字幕延迟')),
@@ -221,6 +235,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
             onIncrease: () => onSetSubtitleDelay(subtitleDelayMs + 500),
             onReset: () => onSetSubtitleDelay(0),
           ),
+          BeatCalibration(subtitleDelayMs, onSetSubtitleDelay, subtitle: true),
         ],
         if (hasDanmakuControls) ...[
           const SizedBox(height: 14),

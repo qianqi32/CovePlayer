@@ -31,6 +31,7 @@ internal class Media3FfmpegRenderersFactory(
     private val boostDialogue: Boolean,
     private val normalizeMovies: Boolean,
     private val gain: VolumeGainProcessor,
+    private val needsPcm: () -> Boolean,
 ) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
@@ -40,13 +41,21 @@ internal class Media3FfmpegRenderersFactory(
         val builder = DefaultAudioSink.Builder(context)
         if (boostDialogue) builder.setAudioProcessors(arrayOf(dialogueMixer(), gain))
         else builder.setAudioProcessors(arrayOf(gain))
-        if (!boostDialogue && !normalizeMovies) return builder.build()
+        fun reject(format: Format): Boolean {
+            val mime = format.sampleMimeType
+            if (boostDialogue || normalizeMovies) return mime != MimeTypes.AUDIO_RAW
+            return needsPcm() && mime in setOf("audio/ac3", "audio/eac3", "audio/eac3-joc", "audio/true-hd", "audio/vnd.dts", "audio/vnd.dts.hd", "audio/vnd.dts.uhd")
+        }
         return object : ForwardingAudioSink(builder.build()) {
             override fun supportsFormat(format: Format): Boolean =
-                format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+                !reject(format) && super.supportsFormat(format)
+
+            override fun getFormatOffloadSupport(format: Format) =
+                if (reject(format)) androidx.media3.exoplayer.audio.AudioOffloadSupport.DEFAULT_UNSUPPORTED
+                else super.getFormatOffloadSupport(format)
 
             override fun getFormatSupport(format: Format): Int =
-                if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(format)
+                if (!reject(format)) super.getFormatSupport(format)
                 else AudioSink.SINK_FORMAT_UNSUPPORTED
         }
     }

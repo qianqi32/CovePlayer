@@ -35,6 +35,7 @@ internal class SubtitleOffsetMediaSource(
     initialOffsetUs: Long,
     private val textTracksOnly: Boolean,
     private val subtitleUri: Uri? = null,
+    private val videoOffset: (() -> Long)? = null,
 ) : WrappingMediaSource(child) {
     private val periods = mutableListOf<SubtitleOffsetMediaPeriod>()
 
@@ -67,6 +68,7 @@ internal class SubtitleOffsetMediaSource(
             value,
             textTracksOnly,
             subtitleUri,
+            videoOffset,
         ).also(periods::add)
     }
 
@@ -83,6 +85,7 @@ private class SubtitleOffsetMediaPeriod(
     initialOffsetUs: Long,
     private val textTracksOnly: Boolean,
     private val subtitleUri: Uri?,
+    private val videoOffset: (() -> Long)?,
 ) : MediaPeriod, MediaPeriod.Callback {
     @Volatile
     private var offsetUs = initialOffsetUs
@@ -144,6 +147,8 @@ private class SubtitleOffsetMediaPeriod(
             } == true
             streams[index] = when {
                 childStream == null -> null
+                videoOffset != null && androidx.media3.common.MimeTypes.isVideo(selections[index]?.selectedFormat?.sampleMimeType) ->
+                    current?.takeIf { it.child === childStream } ?: OffsetSampleStream(childStream, null, videoOffset)
                 textTracksOnly && !isText -> childStream
                 current?.child === childStream -> current
                 else -> OffsetSampleStream(childStream, subtitleUri) { offsetUs }

@@ -177,7 +177,9 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var manualSubtitleOffsetUs = 0L
     private var hlsSubtitleOffsetUs = 0L
     private var frameExportCancellationListener: (() -> Unit)? = null
-    private var desiredSpeed = 1f
+    @Volatile private var audioDelayUs = 0L
+    @Volatile private var bluetooth = false
+    @Volatile private var desiredSpeed = 1f
     private var desiredResizeMode = "fit"
     private var desiredSeekMode = "precise"
     private val retryHandler = Handler(Looper.getMainLooper())
@@ -1426,6 +1428,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             contentSource,
             manualSubtitleOffsetUs,
             textTracksOnly = true,
+            videoOffset = { -audioDelayUs },
         )
         val sidecars = mediaItem.localConfiguration.orEmptySubtitleConfigurations()
             .filterNot { it.uri in failedSubtitleUris }
@@ -1558,7 +1561,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         )
         val gain = VolumeGainProcessor()
         volumeGain = gain
-        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain)
+        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain, ::needsPcm)
             .setMediaCodecSelector(selector)
             .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
             .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
@@ -1848,8 +1851,32 @@ internal class Media3Player : EventChannel.StreamHandler {
         retryHandler.postDelayed(task, RESUME_RECOVERY_DELAY_MS)
     }
 
+    fun setAudioDelay(session: String?, milliseconds: Int): Boolean {
+        if (session == null || activeSession?.id != session) return false
+        audioDelayUs = milliseconds.coerceIn(-2000, 2000) * 1000L
+        return true
+    }
+
+    private fun needsPcm() = bluetooth || desiredSpeed != 1f
+
+    fun setBluetooth(value: Boolean) {
+        val before = needsPcm()
+        bluetooth = value
+        if (before != needsPcm()) reselectAudio()
+    }
+
+    private fun reselectAudio() {
+        val player = exoPlayer ?: return
+        val parameters = player.trackSelectionParameters
+        if (C.TRACK_TYPE_AUDIO in parameters.disabledTrackTypes) return
+        player.trackSelectionParameters = parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+        player.trackSelectionParameters = parameters
+    }
+
     fun setSpeed(speed: Double) {
+        val before = needsPcm()
         desiredSpeed = speed.toFloat().coerceIn(0.25f, 8.0f)
+        if (before != needsPcm()) reselectAudio()
         exoPlayer?.playbackParameters = PlaybackParameters(desiredSpeed)
     }
 
@@ -2244,6 +2271,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         playbackSourceBuilder = null
         embeddedSubtitleOffsetSource = null
         sidecarSubtitleOffsetSources = emptyList()
+        audioDelayUs = 0L
         manualSubtitleOffsetUs = 0L
         hlsSubtitleOffsetUs = 0L
         offlineOnly = false

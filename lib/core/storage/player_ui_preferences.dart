@@ -71,6 +71,7 @@ class PlayerUiPreferences {
     this.chapterDisplayMode = PlayerChapterDisplayMode.full,
     this.matchFrameRate = false,
     this.foreignSubtitlesOnly = false,
+    this.audioRouteDelays = const {},
     this.normalizeMovies = false,
     this.boostDialogue = false,
     this.offlineLimitGb = 0,
@@ -169,6 +170,7 @@ class PlayerUiPreferences {
   final PlayerChapterDisplayMode chapterDisplayMode;
   final bool matchFrameRate;
   final bool foreignSubtitlesOnly;
+  final Map<String, int> audioRouteDelays;
   final bool normalizeMovies;
   final bool boostDialogue;
   final int offlineLimitGb;
@@ -240,6 +242,7 @@ class PlayerUiPreferences {
     PlayerChapterDisplayMode? chapterDisplayMode,
     bool? matchFrameRate,
     bool? foreignSubtitlesOnly,
+    Map<String, int>? audioRouteDelays,
     bool? normalizeMovies,
     bool? boostDialogue,
     int? offlineLimitGb,
@@ -330,6 +333,7 @@ class PlayerUiPreferences {
     chapterDisplayMode: chapterDisplayMode ?? this.chapterDisplayMode,
     matchFrameRate: matchFrameRate ?? this.matchFrameRate,
     foreignSubtitlesOnly: foreignSubtitlesOnly ?? this.foreignSubtitlesOnly,
+    audioRouteDelays: audioRouteDelays ?? this.audioRouteDelays,
     normalizeMovies: normalizeMovies ?? this.normalizeMovies,
     boostDialogue: boostDialogue ?? this.boostDialogue,
     offlineLimitGb: offlineLimitGb ?? this.offlineLimitGb,
@@ -404,6 +408,7 @@ class PlayerUiPreferences {
     'chapterDisplayMode': chapterDisplayMode.name,
     'matchFrameRate': matchFrameRate,
     'foreignSubtitlesOnly': foreignSubtitlesOnly,
+    if (audioRouteDelays.isNotEmpty) 'audioRouteDelays': audioRouteDelays,
     'normalizeMovies': normalizeMovies,
     'boostDialogue': boostDialogue,
     'offlineLimitGb': offlineLimitGb,
@@ -455,6 +460,12 @@ class PlayerUiPreferences {
 
   static PlayerUiPreferences? fromJson(Object? value) {
     if (value is! Map) return null;
+    final routes = value['audioRouteDelays'];
+    if (routes != null && (routes is! Map || routes.entries.any((entry) =>
+        entry.key is! String || (entry.key as String).isEmpty || entry.value is! int ||
+        (entry.value as int).abs() > 2000))) {
+      return null;
+    }
     if (value.containsKey('foreignSubtitlesOnly') && value['foreignSubtitlesOnly'] is! bool) return null;
     if (value case {'rewindSeconds': int rewind, 'forwardSeconds': int forward}
         when rewind >= 1 && rewind <= 60 && forward >= 1 && forward <= 60) {
@@ -475,7 +486,7 @@ class PlayerUiPreferences {
         options.where((v) => v.name == value[key]).firstOrNull ?? fallback;
     bool readBool(String key, bool fallback) =>
         value[key] is bool ? value[key] as bool : fallback;
-    final base = _decodeBase(value, rewind, forward);
+    final base = _decodePlayerUi(value, rewind, forward);
     return base.copyWith(
       playbackFallbackEngine: _fallback(value),
       episodePanelStyle: EpisodePanelStyle.values
@@ -539,121 +550,7 @@ class PlayerUiPreferences {
     );
   }
 
-  static PlayerUiPreferences _decodeBase(Map value, int rewind, int forward) {
-    T choice<T extends Enum>(List<T> options, String key, T fallback) =>
-        options.where((v) => v.name == value[key]).firstOrNull ?? fallback;
-    bool readBool(String key, bool fallback) =>
-        value[key] is bool ? value[key] as bool : fallback;
-    final (top, bottom) = _toolbar(value);
-    return PlayerUiPreferences(
-      topTools: top,
-      bottomTools: bottom,
-      toolLabels: readBool('toolLabels', false),
-      autoVersion: readBool('autoVersion', true),
-      autoRoute: readBool('autoRoute', false),
-      playerBadges: readBool('playerBadges', true),
-      badgesFollowControls: readBool('badgesFollowControls', false),
-      rollingDurationDigits: readBool('rollingDurationDigits', true),
-      interfaceScale:
-          value['interfaceScale'] is int &&
-              interfaceScaleOptions.contains(value['interfaceScale'])
-          ? value['interfaceScale'] as int
-          : 100,
-      danmakuSkipMinutes:
-          value['danmakuSkipMinutes'] is int &&
-              danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
-          ? value['danmakuSkipMinutes'] as int
-          : 0,
-      volumeGainDb: value['volumeGainDb'] is int
-          ? (value['volumeGainDb'] as int).clamp(0, 12)
-          : 0,
-      danmakuOrder: danmakuOrderOptions.contains(value['danmakuOrder'])
-          ? value['danmakuOrder'] as String
-          : 'local,server,api',
-      discLaunchTransition: readBool('discLaunchTransition', true),
-      resourceBadges: readBool('resourceBadges', true),
-      swipeEpisodes: readBool('swipeEpisodes', false),
-      prefetchEpisode: readBool('prefetchEpisode', false),
-      showCenterPlayButton: readBool('showCenterPlayButton', true),
-      rewindSeconds: rewind,
-      forwardSeconds: forward,
-      longPressSwipeSpeedEnabled: readBool('longPressSwipeSpeedEnabled', true),
-      leftLongPressSlowSpeed: switch (value['leftLongPressSlowSpeed']) {
-        final num speed when speed == .25 || speed == .5 || speed == .75 =>
-          speed.toDouble(),
-        _ => .5,
-      },
-      showClock: readBool('showClock', true),
-      showNetworkSpeed: readBool('showNetworkSpeed', true),
-      showBattery: readBool('showBattery', true),
-      ignoreSafeArea: readBool('ignoreSafeArea', false),
-      showSeekThumbnail: readBool('showSeekThumbnail', true),
-      chapterDisplayMode: choice(
-        PlayerChapterDisplayMode.values,
-        'chapterDisplayMode',
-        PlayerChapterDisplayMode.full,
-      ),
-      matchFrameRate: readBool('matchFrameRate', false),
-      foreignSubtitlesOnly: readBool('foreignSubtitlesOnly', false),
-      normalizeMovies: readBool('normalizeMovies', false),
-      boostDialogue: readBool('boostDialogue', false),
-      offlineLimitGb:
-          const [
-            5,
-            10,
-            20,
-            50,
-            100,
-          ].where((n) => n == value['offlineLimitGb']).firstOrNull ??
-          0,
-      forceHighestRefreshRate: readBool('forceHighestRefreshRate', false),
-      hdrSubtitleBrightnessEnabled: readBool(
-        'hdrSubtitleBrightnessEnabled',
-        false,
-      ),
-      hdrSubtitlePeakNits: switch (value['hdrSubtitlePeakNits']) {
-        final int nits when const {203, 300, 400, 600, 1000}.contains(nits) =>
-          nits,
-        _ => 400,
-      },
-      mpvHdrToneMapping: choice(
-        MpvHdrToneMapping.values,
-        'mpvHdrToneMapping',
-        MpvHdrToneMapping.automatic,
-      ),
-      mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {
-        final int nits
-            when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>
-          nits,
-        _ => 0,
-      },
-      videoAudioMode: choice(
-        VideoAudioMode.values,
-        'videoAudioMode',
-        VideoAudioMode.original,
-      ),
-      danmakuHeatmapStyle: choice(
-        DanmakuHeatmapStyle.values,
-        'danmakuHeatmapStyle',
-        DanmakuHeatmapStyle.area,
-      ),
-      danmakuRenderer: choice(
-        DanmakuRenderer.values,
-        'danmakuRenderer',
-        DanmakuRenderer.canvas,
-      ),
-      rememberDanmakuSources: readBool('rememberDanmakuSources', true),
-      speedCarryMode: choice(
-        SpeedCarryMode.values,
-        'speedCarryMode',
-        SpeedCarryMode.queue,
-      ),
-      lastManualSpeed: switch (value['lastManualSpeed']) {
-        final num speed when speed >= .25 && speed <= 8 => speed.toDouble(),
-        _ => null,
-      },
-    );
-  }
+
 
   @override
   bool operator ==(Object other) =>
@@ -709,6 +606,8 @@ class PlayerUiPreferences {
           chapterDisplayMode == other.chapterDisplayMode &&
           matchFrameRate == other.matchFrameRate &&
           foreignSubtitlesOnly == other.foreignSubtitlesOnly &&
+          audioRouteDelays.length == other.audioRouteDelays.length &&
+          audioRouteDelays.entries.every((entry) => other.audioRouteDelays[entry.key] == entry.value) &&
           normalizeMovies == other.normalizeMovies &&
           boostDialogue == other.boostDialogue &&
           offlineLimitGb == other.offlineLimitGb &&
@@ -775,6 +674,7 @@ class PlayerUiPreferences {
     chapterDisplayMode,
     matchFrameRate,
     foreignSubtitlesOnly,
+    Object.hashAllUnordered(audioRouteDelays.entries.map((e) => Object.hash(e.key, e.value))),
     normalizeMovies,
     boostDialogue,
     offlineLimitGb,

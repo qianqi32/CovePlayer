@@ -5,6 +5,7 @@ import '../domain/player_setting_models.dart';
 import '../domain/anime4k_policy.dart';
 import '../domain/video_audio_processing.dart';
 part 'player_ui_preferences.dart';
+part 'player_ui_decode.dart';
 
 enum EpisodePanelStyle { bottom, side }
 

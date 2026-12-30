@@ -528,8 +528,13 @@ class MainActivity : FlutterFragmentActivity() {
             if (call.method == "authenticate") authenticateSpace(result) else result.notImplemented()
         }
         playbackActions = MethodChannel(messenger, "cove/playback_actions")
+        audioRoutes = Media3AudioSync(this) { route ->
+            media3Player.setBluetooth(route.startsWith("bluetooth:"))
+            playbackActions.invokeMethod("audioRoute", route)
+        }.also { it.start() }
         playbackActions.setMethodCallHandler { call, result ->
             when (call.method) {
+                "audioRoute" -> return@setMethodCallHandler result.success(audioRoutes?.update())
                 "mobileLimit" -> media3Player.mobileLimitBytes = (call.arguments as Number).toInt()
                 "pip" -> {
                     pipPlaying = call.argument<Boolean>("playing") == true
@@ -809,6 +814,7 @@ class MainActivity : FlutterFragmentActivity() {
             }
     }
 
+    private var audioRoutes: Media3AudioSync? = null
     private var displayOwner: String? = null
     private var playbackFps: Double? = null
     private var preferHighest = false
@@ -1431,6 +1437,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "setSeekMode" -> media3Player.setSeekMode(
                         call.argument<String>("mode") ?: "precise",
                     ).also { result.success(null) }
+                    "setAudioDelay" -> result.success(media3Player.setAudioDelay(
+                        call.argument<String>("sessionId"), call.argument<Int>("milliseconds") ?: 0,
+                    ))
                     "setScrubbingMode" -> media3Player.setScrubbingMode(
                         call.argument<Boolean>("enabled") ?: false,
                     ).also { result.success(null) }
@@ -2028,6 +2037,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        audioRoutes?.close()
         displayModeHandler.removeCallbacks(delayedDisplayReset)
         authSignal?.cancel()
         finishSpaceAuth(false)

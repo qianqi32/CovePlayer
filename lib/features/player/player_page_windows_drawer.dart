@@ -38,6 +38,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
     required this.subtitleScale,
     required this.onSetSubtitleScale,
     required this.supportsSubtitleDelay,
+    required this.audioDelayMs,
+    required this.onSetAudioDelay,
     required this.subtitleDelayMs,
     required this.onSetSubtitleDelay,
     required this.hasDanmakuControls,
@@ -90,6 +92,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   final double subtitleScale;
   final ValueChanged<double> onSetSubtitleScale;
   final bool supportsSubtitleDelay;
+  final int? audioDelayMs;
+  final ValueChanged<int> onSetAudioDelay;
   final int subtitleDelayMs;
   final ValueChanged<int> onSetSubtitleDelay;
   final bool hasDanmakuControls;
@@ -204,6 +208,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                   subtitleScale: subtitleScale,
                   onSetSubtitleScale: onSetSubtitleScale,
                   supportsSubtitleDelay: supportsSubtitleDelay,
+                  audioDelayMs: audioDelayMs,
+                  onSetAudioDelay: onSetAudioDelay,
                   subtitleDelayMs: subtitleDelayMs,
                   onSetSubtitleDelay: onSetSubtitleDelay,
                   hasDanmakuControls: hasDanmakuControls,

@@ -1,0 +1,118 @@
+part of 'app_preferences_models.dart';
+
+PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
+  T choice<T extends Enum>(List<T> options, String key, T fallback) =>
+      options.where((v) => v.name == value[key]).firstOrNull ?? fallback;
+  bool readBool(String key, bool fallback) =>
+      value[key] is bool ? value[key] as bool : fallback;
+  final (top, bottom) = PlayerUiPreferences._toolbar(value);
+  return PlayerUiPreferences(
+    topTools: top,
+    bottomTools: bottom,
+    toolLabels: readBool('toolLabels', false),
+    autoVersion: readBool('autoVersion', true),
+    autoRoute: readBool('autoRoute', false),
+    playerBadges: readBool('playerBadges', true),
+    badgesFollowControls: readBool('badgesFollowControls', false),
+    rollingDurationDigits: readBool('rollingDurationDigits', true),
+    interfaceScale:
+        value['interfaceScale'] is int &&
+            PlayerUiPreferences.interfaceScaleOptions.contains(value['interfaceScale'])
+        ? value['interfaceScale'] as int
+        : 100,
+    danmakuSkipMinutes:
+        value['danmakuSkipMinutes'] is int &&
+            PlayerUiPreferences.danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
+        ? value['danmakuSkipMinutes'] as int
+        : 0,
+    volumeGainDb: value['volumeGainDb'] is int
+        ? (value['volumeGainDb'] as int).clamp(0, 12)
+        : 0,
+    danmakuOrder: PlayerUiPreferences.danmakuOrderOptions.contains(value['danmakuOrder'])
+        ? value['danmakuOrder'] as String
+        : 'local,server,api',
+    discLaunchTransition: readBool('discLaunchTransition', true),
+    resourceBadges: readBool('resourceBadges', true),
+    swipeEpisodes: readBool('swipeEpisodes', false),
+    prefetchEpisode: readBool('prefetchEpisode', false),
+    showCenterPlayButton: readBool('showCenterPlayButton', true),
+    rewindSeconds: rewind,
+    forwardSeconds: forward,
+    longPressSwipeSpeedEnabled: readBool('longPressSwipeSpeedEnabled', true),
+    leftLongPressSlowSpeed: switch (value['leftLongPressSlowSpeed']) {
+      final num speed when speed == .25 || speed == .5 || speed == .75 =>
+        speed.toDouble(),
+      _ => .5,
+    },
+    showClock: readBool('showClock', true),
+    showNetworkSpeed: readBool('showNetworkSpeed', true),
+    showBattery: readBool('showBattery', true),
+    ignoreSafeArea: readBool('ignoreSafeArea', false),
+    showSeekThumbnail: readBool('showSeekThumbnail', true),
+    chapterDisplayMode: choice(
+      PlayerChapterDisplayMode.values,
+      'chapterDisplayMode',
+      PlayerChapterDisplayMode.full,
+    ),
+    matchFrameRate: readBool('matchFrameRate', false),
+    foreignSubtitlesOnly: readBool('foreignSubtitlesOnly', false),
+    audioRouteDelays: Map<String, int>.unmodifiable(value['audioRouteDelays'] as Map? ?? const {}),
+    normalizeMovies: readBool('normalizeMovies', false),
+    boostDialogue: readBool('boostDialogue', false),
+    offlineLimitGb:
+        const [
+          5,
+          10,
+          20,
+          50,
+          100,
+        ].where((n) => n == value['offlineLimitGb']).firstOrNull ??
+        0,
+    forceHighestRefreshRate: readBool('forceHighestRefreshRate', false),
+    hdrSubtitleBrightnessEnabled: readBool(
+      'hdrSubtitleBrightnessEnabled',
+      false,
+    ),
+    hdrSubtitlePeakNits: switch (value['hdrSubtitlePeakNits']) {
+      final int nits when const {203, 300, 400, 600, 1000}.contains(nits) =>
+        nits,
+      _ => 400,
+    },
+    mpvHdrToneMapping: choice(
+      MpvHdrToneMapping.values,
+      'mpvHdrToneMapping',
+      MpvHdrToneMapping.automatic,
+    ),
+    mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {
+      final int nits
+          when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>
+        nits,
+      _ => 0,
+    },
+    videoAudioMode: choice(
+      VideoAudioMode.values,
+      'videoAudioMode',
+      VideoAudioMode.original,
+    ),
+    danmakuHeatmapStyle: choice(
+      DanmakuHeatmapStyle.values,
+      'danmakuHeatmapStyle',
+      DanmakuHeatmapStyle.area,
+    ),
+    danmakuRenderer: choice(
+      DanmakuRenderer.values,
+      'danmakuRenderer',
+      DanmakuRenderer.canvas,
+    ),
+    rememberDanmakuSources: readBool('rememberDanmakuSources', true),
+    speedCarryMode: choice(
+      SpeedCarryMode.values,
+      'speedCarryMode',
+      SpeedCarryMode.queue,
+    ),
+    lastManualSpeed: switch (value['lastManualSpeed']) {
+      final num speed when speed >= .25 && speed <= 8 => speed.toDouble(),
+      _ => null,
+    },
+  );
+}

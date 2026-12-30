@@ -67,6 +67,7 @@ abstract final class CovePlatformChannels {
     'frameAction',
     'setSeekMode',
     'setScrubbingMode',
+    'setAudioDelay',
     'position',
     'duration',
     'retry',

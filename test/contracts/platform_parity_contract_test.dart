@@ -22,6 +22,11 @@ void main() {
     requires('lib/core/cache/cove_image_cache_config_io.dart', ['OriginImageClient()']);
   });
   const player = 'lib/features/player';
+  test('拍子校准与路由记忆', () {
+    requires('$player/player_page_control_subtitles.dart', ['BeatCalibration(']);
+    requires('$player/player_page_windows_tabs.dart', ['BeatCalibration(']);
+    requires('lib/core/storage/player_ui_preferences.dart', ['audioRouteDelays']);
+  });
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 

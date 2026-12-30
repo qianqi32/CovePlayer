@@ -4,6 +4,7 @@
 
 | 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
+| 拍子校准 | 音频与字幕延迟面板，MPV / Media3 按音频设备记忆。Media3 蓝牙和倍速切 PCM | 播放器字幕抽屉，MPV 音频与字幕拍子校准。Android 音频路由及 Media3 专属处理豁免 |
 | 源站流量与播放辅助 | API 和海报独立排队、字幕设置 → 仅外语自动开启字幕，触控上角取消进退。Android 10 起截图保存到相册并可打开、分享 | 相同请求队列及字幕策略，截图保存至下载目录并可打开、定位。触控取消仅适用于移动手势 |
 | MPV 网络恢复 | 断流重连、首帧前 503 超时、解码队列，Android 低内存通知分级收缩缓存 | 共用 MPV 网络恢复和解码策略，系统内存回调仅 Android 提供 |
 | Android 原生视频输出 | Media3 拖动时启用 scrubbing，首帧后按 Range 读取远程 MKV 字体，退出播放延迟 400ms 恢复刷新率 | Media3 和 Android 窗口显示模式为平台专属，桌面使用 MPV / MDK |

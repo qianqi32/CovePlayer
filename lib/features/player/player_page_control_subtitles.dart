@@ -439,11 +439,13 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                     label: text.text('音频延迟'),
                     detail: _subtitleDelayLabel(text, audioDelayMilliseconds()),
                     value: audioDelayMilliseconds().toDouble(),
-                    min: -10000,
-                    max: 10000,
+                    min: -2000,
+                    max: 2000,
                     divisions: 400,
                     onChanged: (value) => onSetAudioDelay(value.round()),
                   ),
+                if (supportsAudioDelay)
+                  BeatCalibration(audioDelayMilliseconds(), onSetAudioDelay),
                 if (supportsSubtitleDelay)
                   _PlayerOverlaySlider(
                     icon: Icons.sync_alt_outlined,
@@ -458,6 +460,8 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                     divisions: 400,
                     onChanged: (value) => onSetSubtitleDelay(value.round()),
                   ),
+                if (supportsSubtitleDelay)
+                  BeatCalibration(subtitleDelayMilliseconds(), onSetSubtitleDelay, subtitle: true),
               ],
             );
           },
@@ -512,6 +516,8 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                   divisions: 400,
                   onChanged: (value) => onSetSubtitleDelay(value.round()),
                 ),
+              if (supportsSubtitleDelay)
+                BeatCalibration(subtitleDelayMilliseconds(), onSetSubtitleDelay, subtitle: true),
               _PlayerOverlaySlider(
                 icon: Icons.format_size_outlined,
                 referenceStyle: true,
@@ -787,11 +793,13 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                     audioDelayMilliseconds(),
                   ),
                   value: audioDelayMilliseconds().toDouble(),
-                  min: -10000,
-                  max: 10000,
+                  min: -2000,
+                  max: 2000,
                   divisions: 400,
                   onChanged: (value) => onSetAudioDelay(value.round()),
                 ),
+              if (supportsAudioDelay)
+                BeatCalibration(audioDelayMilliseconds(), onSetAudioDelay),
               _PlayerOverlayPanelAction(
                 icon: Icons.color_lens_outlined,
                 label: sheetContext.l10n.text('全局字幕颜色'),

@@ -5,6 +5,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'crowd_segments.dart';
 import 'playback_prewarm_controller.dart';
 import 'viewing_policy.dart';
+import 'audio_route_delay_store.dart';
+import 'beat_calibration.dart';
 import 'frame_preview.dart';
 import 'watch_stats.dart';
 import 'video_quality_selector.dart';
@@ -651,6 +653,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   int _speedChangeGeneration = 0;
   int _speedRequestGeneration = 0;
   Future<void> _speedDispatchTail = Future<void>.value();
+  final _routeDelay = AudioRouteDelayStore();
   int _audioDelayChangeGeneration = 0;
   Future<void> _audioDelayChange = Future<void>.value();
   double _volume = 100;
@@ -1126,7 +1129,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       : const {};
 
   int get _audioDelayMilliseconds =>
-      _mediaDisplayPreference.audioDelayMilliseconds ?? 0;
+      _routeDelay.read(widget.preferences.playerUiPreferences, _mediaDisplayPreference.audioDelayMilliseconds ?? 0);
 
   int get _subtitleDelayMilliseconds =>
       _mediaDisplayPreference.subtitleDelayMilliseconds ??
@@ -1505,6 +1508,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _actions.setMethodCallHandler((call) async {
         if (!mounted || _isLeaving) return;
         switch (call.method) {
+          case 'audioRoute':
+            _activateAudioRoute(call.arguments as String);
           case 'framePreview':
             final data = call.arguments as Map;
             showFramePreview(context, data['preview'] as Uint8List, Uri.parse(data['uri'] as String));
@@ -1518,6 +1523,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             await _seekBy(-10000);
         }
       });
+      unawaited(_loadAudioRoute());
       _syncPipActions(force: true);
     }
     unawaited(_startNetworkMonitor());
