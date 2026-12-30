@@ -872,11 +872,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val remote = !offlineOnly && Uri.parse(url).scheme in setOf("http", "https")
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
-            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass, remote)
-            else -> streamingExtractors(false)
+            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass)
+            else -> streamingExtractors()
         }
         val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
             .setSubtitleParserFactory(subtitleParserFactory)

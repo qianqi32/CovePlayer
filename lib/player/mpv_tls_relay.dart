@@ -244,7 +244,6 @@ class MpvTlsRelay {
     int? expectedSize,
   ) async {
     DateTime? deadline;
-    var allowed = true;
     final range = '$start-${endExclusive - 1}';
     for (var redirects = 0; redirects <= 5; redirects++) {
       if (_disposed) throw StateError('MPV 播放已结束');
@@ -262,10 +261,13 @@ class MpvTlsRelay {
       startup?.response();
       onStatus?.call(response.statusCode);
       final policy = (response.headers['cache-control'] ?? '').toLowerCase();
-      if (RegExp(r'\bno-(store|cache)\b').hasMatch(policy)) allowed = false;
+      final shortSession = RegExp(r'\bno-(store|cache)\b').hasMatch(policy);
       final match = RegExp(r'(?:^|,)\s*max-age\s*=\s*"?(\d+)')
           .firstMatch(policy);
-      final seconds = match == null ? 120 : int.tryParse(match[1]!) ?? 0;
+      // 只在当前中继内短时复用跳转地址，忽略该跳的 max-age。
+      final seconds = shortSession
+          ? 90
+          : (match == null ? 120 : int.tryParse(match[1]!) ?? 0);
       final ttl =
           seconds.clamp(0, 3600) -
           30 -
@@ -285,11 +287,7 @@ class MpvTlsRelay {
               size >= endExclusive &&
               (expectedSize == null || size == expectedSize) &&
               contentRange.toLowerCase() == 'bytes $range/$size') {
-        if (!allowed) {
-          _resolvedUrl = null;
-        } else if (redirects > 0 &&
-            url != _source &&
-            deadline.isAfter(_now())) {
+        if (redirects > 0 && url != _source && deadline.isAfter(_now())) {
           _resolvedUrl = url;
           _expires = deadline;
         }

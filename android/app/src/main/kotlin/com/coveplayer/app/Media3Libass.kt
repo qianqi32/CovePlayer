@@ -74,10 +74,7 @@ internal class Media3Libass(
         }
     }
 
-    fun mkvExtractor(remote: Boolean) = ZlibMatroskaExtractor(
-        subtitleParserFactory, handler,
-        if (remote) MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES else 0,
-    )
+    fun mkvExtractor() = ZlibMatroskaExtractor(subtitleParserFactory, handler, flags = 0)
 
     fun renderersFactory(delegate: RenderersFactory): RenderersFactory =
         AssRenderersFactory(handler, delegate)
@@ -208,12 +205,12 @@ internal class Media3Libass(
 }
 
 @UnstableApi
-internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?, remote: Boolean = true): ExtractorsFactory {
-    val defaults = streamingExtractors(remote).setSubtitleParserFactory(parser)
+internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
+    val defaults = streamingExtractors().setSubtitleParserFactory(parser)
     val mode = DoviBridge.getConversionMode(context)
     return ExtractorsFactory {
         defaults.createExtractors().map { extractor ->
-            val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor(remote) ?: extractor else extractor
+            val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor() ?: extractor else extractor
             val video = if (mode != DvConversionMode.DISABLED &&
                 (inner is MatroskaExtractor || inner is Mp4Extractor || inner is FragmentedMp4Extractor)
             ) DoviExtractorWrapper(inner, mode) else inner

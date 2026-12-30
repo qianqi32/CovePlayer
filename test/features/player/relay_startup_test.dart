@@ -47,25 +47,39 @@ void main() {
       expect(ranges, ['1-1', '1-3']);
     });
   }
-  test('远程 MKV 使用 ASS 时也跳过起播尾部定位', () {
+  test('普通和 ASS 提取器均保留远程 MKV 尾部 Cues 定位', () {
     const root = 'android/app/src/main/kotlin/com/coveplayer/app';
-    final source = File('$root/Media3Libass.kt').readAsStringSync();
-    expect(source, contains('ass?.mkvExtractor(remote)'));
+    final policy = File('$root/StreamingPolicy.kt').readAsStringSync();
+    final ass = File('$root/Media3Libass.kt').readAsStringSync();
+    final zlib = File('$root/compat/ZlibMatroskaExtractor.kt')
+        .readAsStringSync();
+    for (final source in [policy, ass, zlib]) {
+      expect(source, isNot(contains('FLAG_DISABLE_SEEK_FOR_CUES')));
+    }
+    expect(policy, contains('setMatroskaExtractorFlags(0)'));
+    expect(ass, contains('ass?.mkvExtractor()'));
     expect(
-      source,
+      ass,
       contains(
-        'if (remote) MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES else 0',
+        'ZlibMatroskaExtractor(subtitleParserFactory, handler, flags = 0)',
       ),
     );
     expect(
-      File('$root/compat/ZlibMatroskaExtractor.kt').readAsStringSync(),
+      zlib,
       contains(
         'AssMatroskaExtractor(subtitleParserFactory, assHandler, flags)',
       ),
     );
   });
-  for (final policy in ['max-age=90', 'no-store', 'no-cache']) {
-    test('重定向 $policy 跨域隔离、提前过期与拒绝回源', () async {
+  for (final (gateway, cdn, lifetime, status) in [
+    ('max-age=90', 'max-age=600', 60, 403),
+    ('no-store, max-age=0', 'max-age=600', 60, 401),
+    ('no-cache, max-age=600', 'max-age=600', 60, 403),
+    ('max-age=600', 'no-cache, max-age=0', 60, 404),
+    ('max-age=600', 'no-store, max-age=600', 60, 410),
+    ('max-age=50', 'no-store', 20, 403),
+  ]) {
+    test('网关 $gateway，CDN $cdn 短时复用、提前刷新与 $status 回源', () async {
       var now = DateTime.utc(2026);
       var origin = 0;
       var reject = false;
@@ -83,22 +97,19 @@ void main() {
               302,
               headers: {
                 'location': 'https://edge.invalid/file',
-                'cache-control': policy,
+                'cache-control': gateway,
               },
             );
           }
           expect(request.headers.containsKey('Authorization'), isFalse);
           if (reject) {
             reject = false;
-            return http.Response('', 403);
+            return http.Response('', status);
           }
           return http.Response(
             'a',
             206,
-            headers: {
-              'content-range': 'bytes 1-1/10',
-              'cache-control': 'max-age=600',
-            },
+            headers: {'content-range': 'bytes 1-1/10', 'cache-control': cdn},
           );
         }),
       );
@@ -107,10 +118,12 @@ void main() {
       await relay.probeSize();
       expect(origin, 1);
       await (await relay.readBytes(1, 2)).drain<void>();
-      expect(origin, policy.startsWith('max') ? 1 : 2);
-      if (!policy.startsWith('max')) return;
+      expect(origin, 1);
       expect(trace.redirectCache, isTrue);
-      now = now.add(const Duration(seconds: 60));
+      now = now.add(Duration(seconds: lifetime - 1));
+      await (await relay.readBytes(1, 2)).drain<void>();
+      expect(origin, 1);
+      now = now.add(const Duration(seconds: 1));
       await (await relay.readBytes(1, 2)).drain<void>();
       expect(origin, 2);
       reject = true;

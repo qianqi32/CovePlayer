@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.mkv.MatroskaExtractor
 
 private val volatileParameters = setOf("api_key", "token", "playsessionid", "x-emby-token", "x-emby-device-id")
 
@@ -21,10 +20,8 @@ internal fun stableStreamUrl(url: String): String {
 }
 
 @UnstableApi
-// Media3 1.11.1 尚无延迟 Cues 标志。仅网络流跳过起播尾探测，保留本地索引。
-internal fun streamingExtractors(remote: Boolean) = DefaultExtractorsFactory().apply {
-    if (remote) setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
-}
+// 远程 MKV 也需要读取尾部 Cues，才能定位和续播。
+internal fun streamingExtractors() = DefaultExtractorsFactory().setMatroskaExtractorFlags(0)
 
 internal fun startupBuffers(context: Context, uri: Uri, offline: Boolean, profile: String): Pair<Int, Int> {
     if (profile == "stable") return 2500 to 5000
