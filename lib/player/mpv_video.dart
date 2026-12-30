@@ -30,6 +30,7 @@ import 'native_video_controller.dart';
 import 'subtitle_layout_policy.dart';
 import 'subtitle_playback_policy.dart';
 import 'subtitle_font_store.dart';
+import 'mpv_stream_recovery.dart';
 
 part 'mpv_video_state.dart';
 part 'mpv_video_options.dart';

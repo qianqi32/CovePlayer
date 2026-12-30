@@ -32,6 +32,8 @@ extension _MpvDiagnostics on _MpvVideoState {
       if (_disposed || _reportedOpenFailure) return;
       if (!_reportedFirstFrame) {
         _reportedFirstFrame = true;
+        _streamRecovery.cancelWatchdog();
+        _streamRecovery.markStablePlayback();
         widget.onFirstFrame();
       }
       await _recordWindowsRenderState(
@@ -103,6 +105,8 @@ extension _MpvDiagnostics on _MpvVideoState {
           values[5] != null &&
           (values[6] == 'yes' || values[6] == 'no')) {
         _reportedFirstFrame = true;
+        _streamRecovery.cancelWatchdog();
+        _streamRecovery.markStablePlayback();
         widget.onFirstFrame();
       }
       _emitSnapshot();

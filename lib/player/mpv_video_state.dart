@@ -39,6 +39,7 @@ class _MpvVideoState extends State<MpvVideo> {
   var _tlsVerificationApplied = false;
   MpvCoreCapabilities _coreCapabilities = const MpvCoreCapabilities.unknown();
   bool? _lastNativeSecondaryVisible;
+  late final MpvStreamRecovery _streamRecovery = MpvStreamRecovery();
 
   String? _renderPath;
   final _sampleClock = Stopwatch()..start();
@@ -157,6 +158,15 @@ class _MpvVideoState extends State<MpvVideo> {
           }
           return;
         }
+        if (_streamRecovery.shouldRecover(
+          position: state.position,
+          duration: duration,
+          remoteStream: widget.remoteDirect,
+        )) {
+          _streamRecovery.markRecoveryAttempt();
+          unawaited(_recoverFromUnexpectedEnd(state.position));
+          return;
+        }
         _reportedEnd = true;
         if (remaining <= const Duration(seconds: 5)) {
           widget.onCompleted();
@@ -169,6 +179,16 @@ class _MpvVideoState extends State<MpvVideo> {
     );
     _subscriptions.add(_player.stream.error.listen(_handlePlayerError));
     _open();
+  }
+
+  Future<void> _recoverFromUnexpectedEnd(Duration position) async {
+    if (_disposed) return;
+    try {
+      await _player.seek(position);
+      await _player.play();
+    } on Object catch (error) {
+      if (!_disposed) widget.onError('网络流中断，重连失败：$error');
+    }
   }
 
   Future<void> _open() async {
@@ -398,6 +418,7 @@ class _MpvVideoState extends State<MpvVideo> {
   @override
   void dispose() {
     _disposed = true;
+    _streamRecovery.dispose();
     unawaited(_tlsRelay?.dispose());
     unawaited(_disc?.dispose());
     if (!_primaryMediaReady.isCompleted) _primaryMediaReady.complete();

@@ -16,6 +16,11 @@ class MpvBufferPlan {
     ['set', 'demuxer-max-back-bytes', maxBackBytes.toString()],
     ['set', 'cache-secs', readAheadSeconds.toString()],
     ['set', 'demuxer-readahead-secs', readAheadSeconds.toString()],
+    ['set', 'vd-queue-enable', 'yes'],
+    ['set', 'vd-queue-max-samples', '12'],
+    ['set', 'vd-queue-max-secs', '0.5'],
+    ['set', 'vd-queue-max-bytes', '50331648'],
+    ['set', 'demuxer-hysteresis-secs', '1'],
   ];
 }
 
