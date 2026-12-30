@@ -134,6 +134,7 @@ bool isLanProxyDestination(String host) {
         first == 169 && second == 254;
   }
   final ipv6 = host.replaceAll('[', '').replaceAll(']', '').toLowerCase();
+  if (!ipv6.contains(':')) return false;
   return ipv6 == '::1' ||
       ipv6.startsWith('fc') ||
       ipv6.startsWith('fd') ||

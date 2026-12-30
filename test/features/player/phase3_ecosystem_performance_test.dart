@@ -613,6 +613,49 @@ void main() {
       expect(queriedHosts, containsAll(['a.example.com', 'b.example.com']));
     });
 
+    test('DuckLog 日历复用分集状态，单剧 404 保留其他播出条目', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'ducklog_account': jsonEncode({
+          'access_token': 'example',
+          'refresh_token': 'example',
+          'expires_at': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+        }),
+      });
+      const config = CoveAppConfig(ducklogClientId: 'example');
+      final day = DateTime(2026, 1, 1, 12);
+      final details = <String>[];
+      final service = TraktService(
+        config,
+        serviceOptions: TraktServiceOptions.ducklog(config),
+        client: MockClient((request) async {
+          final path = request.url.path;
+          if (path.startsWith('/calendars/')) {
+            return http.Response(jsonEncode([
+              for (final id in [1, 2]) {
+                'first_aired': day.toIso8601String(),
+                'show': {'ids': {'trakt': id}, 'title': 'Show $id'},
+                'episode': {'season': 1, 'number': 1},
+              },
+            ]), 200);
+          }
+          if (path == '/sync/watched/shows') {
+            return http.Response(jsonEncode([{
+              'show': {'ids': {'trakt': 1}},
+              'seasons': [{'number': 1, 'episodes': [{'number': 1, 'plays': 1}]}],
+            }]), 200);
+          }
+          details.add(path);
+          return http.Response('', 404);
+        }),
+      );
+      addTearDown(service.dispose);
+      await service.load();
+      final entries = await service.calendarEntries(day, mine: true, watchedDate: day);
+      expect(entries, hasLength(2));
+      expect(details, ['/shows/2/progress/watched']);
+      expect(entries.first.progress?.watchedEpisodes, contains('1:1'));
+    });
+
     test('TraktPlaybackReporter supports imdbId/tvdbId fallback and awaits /scrobble/stop on exit', () async {
       FlutterSecureStorage.setMockInitialValues({
         'trakt_account': jsonEncode({

@@ -22,6 +22,7 @@ class _WebDavProxyResponse {
 
   final HttpResponse response;
   StreamIterator<List<int>>? _chunks;
+  Future<void>? _sendFuture;
   Future<void>? _closeFuture;
 
   // HttpResponse.flush 在对端断开后仍可能成功。让套接字通过 addStream
@@ -29,7 +30,7 @@ class _WebDavProxyResponse {
   Future<void> send(Stream<List<int>> stream) {
     final chunks = StreamIterator(stream);
     _chunks = chunks;
-    return response.addStream(_body(chunks));
+    return _sendFuture = response.addStream(_body(chunks));
   }
 
   Stream<List<int>> _body(StreamIterator<List<int>> chunks) async* {
@@ -45,7 +46,12 @@ class _WebDavProxyResponse {
   Future<void> close() => _closeFuture ??= _close();
 
   Future<void> _close() async {
-    await _chunks?.cancel();
+    try {
+      await _chunks?.cancel();
+      await _sendFuture;
+    } on Object {
+      // send 的调用方负责处理传输错误，解绑后仍须关闭响应。
+    }
     try {
       await response.close();
     } on StateError {

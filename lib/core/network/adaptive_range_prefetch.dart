@@ -33,14 +33,28 @@ class AdaptiveRangePrefetch {
     }
     final state = _states.putIfAbsent(resourceToken, _RangePrefetchState.new);
     final session = state.begin(start, endExclusive, resourceLength);
-    return _read(
-      state: state,
-      session: session,
-      start: start,
-      endExclusive: endExclusive,
-      resourceLength: resourceLength,
-      openRead: openRead,
+    late final StreamController<List<int>> output;
+    late final StreamSubscription<List<int>> reader;
+    output = StreamController<List<int>>(
+      onListen: () {
+        reader = _read(
+          state: state,
+          session: session,
+          start: start,
+          endExclusive: endExclusive,
+          resourceLength: resourceLength,
+          openRead: openRead,
+        ).listen(output.add, onError: output.addError, onDone: output.close);
+      },
+      onPause: () => reader.pause(),
+      onResume: () => reader.resume(),
+      onCancel: () async {
+        // async* 等待 moveNext 或只读预取尾段时，直接中断上游。
+        session.cancelled = true;
+        await Future.wait([reader.cancel(), if (session.remote != null) session.remote!.cancel()]);
+      },
     );
+    return output.stream;
   }
 
   Stream<List<int>> _read({
@@ -87,6 +101,8 @@ class AdaptiveRangePrefetch {
         }
         final remote = StreamIterator<List<int>>(stream);
         iterator = remote;
+        session.remote = remote;
+        if (session.cancelled) return;
         var hasChunk = false;
         while (await remote.moveNext()) {
           if (remote.current.isNotEmpty) {
@@ -144,6 +160,7 @@ class AdaptiveRangePrefetch {
       }
       completedRequest = true;
     } on Object {
+      if (session.cancelled) return;
       if (session.isCurrent) state.invalidate();
       completedRequest = delivered == requestedLength;
       if (!completedRequest) rethrow;
@@ -261,7 +278,7 @@ class _RangePrefetchState {
 }
 
 class _RangePrefetchSession {
-  const _RangePrefetchSession({
+  _RangePrefetchSession({
     required this.state,
     required this.generation,
     required this.canLearn,
@@ -277,5 +294,7 @@ class _RangePrefetchSession {
   final Uint8List cachedRequest;
   final Uint8List cachedTail;
 
-  bool get isCurrent => state._generation == generation;
+  StreamIterator<List<int>>? remote;
+  bool cancelled = false;
+  bool get isCurrent => !cancelled && state._generation == generation;
 }

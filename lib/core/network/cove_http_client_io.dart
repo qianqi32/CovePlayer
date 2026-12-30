@@ -80,7 +80,55 @@ class _CoveProxyClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final route = _route();
-    if (route.mode != CoveProxyMode.socks5 || route.shouldBypass(request.url)) {
+    if (route.mode != CoveProxyMode.socks5) return _direct.send(request);
+    if (!request.followRedirects) return _sendHop(request, route);
+
+    var current = request;
+    final seen = {request.url};
+    for (var hop = 0; ; hop++) {
+      current.followRedirects = false;
+      final response = await _sendHop(current, route);
+      final location = response.headers['location'];
+      final toGet = current.method == 'POST' && response.statusCode == 303;
+      if (location == null ||
+          !const {301, 302, 303, 307, 308}.contains(response.statusCode) ||
+          (!toGet && current.method != 'HEAD' && current.method != 'GET')) {
+        return response;
+      }
+      await response.stream.listen((_) {}).cancel();
+      final next = current.url.resolve(location);
+      if (hop >= request.maxRedirects || !seen.add(next)) {
+        throw http.ClientException('重定向次数超限或存在循环', next);
+      }
+      if (!const {'http', 'https'}.contains(next.scheme) || next.userInfo.isNotEmpty) {
+        throw http.ClientException('无效重定向地址', next);
+      }
+      final redirected = http.AbortableRequest(
+        toGet ? 'GET' : current.method,
+        next,
+        abortTrigger: request is http.Abortable ? request.abortTrigger : null,
+      )..persistentConnection = request.persistentConnection;
+      final sameOrigin = current.url.origin == next.origin;
+      for (final header in current.headers.entries) {
+        final name = header.key.toLowerCase();
+        if (const {'host', 'content-length', 'transfer-encoding'}.contains(name)) continue;
+        if (toGet && name.startsWith('content-')) continue;
+        if (!sameOrigin && !const {
+          'accept', 'accept-encoding', 'accept-language', 'user-agent', 'range', 'if-range',
+        }.contains(name)) {
+          continue;
+        }
+        redirected.headers[header.key] = header.value;
+      }
+      current = redirected;
+    }
+  }
+
+  Future<http.StreamedResponse> _sendHop(
+    http.BaseRequest request,
+    CoveProxyRoute route,
+  ) async {
+    if (route.shouldBypass(request.url)) {
       return _direct.send(request);
     }
     if (!route.isConfigured) throw StateError('SOCKS5 代理配置无效');
