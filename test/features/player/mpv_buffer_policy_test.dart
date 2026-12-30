@@ -19,6 +19,7 @@ void main() {
       expect(plan.commands.map((command) => command[1]), [
         'demuxer-max-bytes',
         'demuxer-max-back-bytes',
+        'cache-secs',
         'demuxer-readahead-secs',
       ]);
     }
@@ -26,7 +27,15 @@ void main() {
 
   test('explicit byte limit remains the cap across coarse presets', () {
     final balanced = MpvBufferPolicy.resolve(BufferPreset.balanced);
-    final lessStalls = MpvBufferPolicy.resolve(BufferPreset.lessStalls);
+    expect(balanced.readAheadSeconds, 60);
+    expect(
+      MpvBufferPolicy.resolve(BufferPreset.lessStalls).readAheadSeconds,
+      60,
+    );
+    final lessStalls = MpvBufferPolicy.resolve(
+      BufferPreset.lessStalls,
+      timeLimit: BufferTimeLimit.seconds90,
+    );
 
     expect(lessStalls.maxBytes, balanced.maxBytes);
     expect(lessStalls.maxBackBytes, balanced.maxBackBytes);

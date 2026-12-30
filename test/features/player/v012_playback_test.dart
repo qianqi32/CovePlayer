@@ -414,6 +414,7 @@ void main() {
         ),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 501));
     await tester.pump();
     await event(tester, 'firstFrame');
     await event(tester, 'state', 'ready');
