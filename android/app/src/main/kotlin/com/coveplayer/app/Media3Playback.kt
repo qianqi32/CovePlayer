@@ -47,6 +47,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -1846,6 +1847,21 @@ internal class Media3Player : EventChannel.StreamHandler {
                 SeekParameters.EXACT
             },
         )
+    }
+
+    fun setScrubbingMode(enabled: Boolean) {
+        val player = exoPlayer ?: return
+        if (enabled) {
+            player.setScrubbingModeParameters(
+                ScrubbingModeParameters.Builder()
+                    .setDisabledTrackTypes(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_METADATA))
+                    .setShouldIncreaseCodecOperatingRate(true)
+                    .setAllowSkippingMediaCodecFlush(true)
+                    .setShouldEnableDynamicScheduling(true)
+                    .build(),
+            )
+        }
+        player.setScrubbingModeEnabled(enabled)
     }
 
     fun setResizeMode(mode: String) {

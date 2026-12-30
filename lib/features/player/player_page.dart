@@ -1767,6 +1767,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
     unawaited(_connections?.cancel());
     if (_actionOwner == _media3OwnerId) {
       _actions.setMethodCallHandler(null);

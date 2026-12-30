@@ -45,7 +45,11 @@ extension _PlayerPageEvents on _PlayerPageState {
           final canSeek =
               !_target.isLive && (event['canSeek'] as bool? ?? false);
           final isPlaying = event['isPlaying'] as bool? ?? false;
-          final isBuffering = event['isBuffering'] as bool? ?? false;
+          final requestedBuffering = event['isBuffering'] as bool? ?? false;
+          final seekInBuffer = _seekPreview != null &&
+              _seekPreview! >= _position.inMilliseconds - 12000 &&
+              _seekPreview! <= ((event['bufferedPositionMs'] as num?)?.toDouble() ?? 0);
+          final isBuffering = seekInBuffer ? false : requestedBuffering;
           if (isPlaying && event['videoFrameRate'] != null) {
             _matchRefreshRate(_eventDouble(event['videoFrameRate']));
           }

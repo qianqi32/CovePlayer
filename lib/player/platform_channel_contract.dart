@@ -65,6 +65,7 @@ abstract final class CovePlatformChannels {
     'thumbnail',
     'exportFrame',
     'setSeekMode',
+    'setScrubbingMode',
     'position',
     'duration',
     'retry',

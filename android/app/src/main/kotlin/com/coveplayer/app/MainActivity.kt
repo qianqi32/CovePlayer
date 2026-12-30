@@ -1415,6 +1415,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "setSeekMode" -> media3Player.setSeekMode(
                         call.argument<String>("mode") ?: "precise",
                     ).also { result.success(null) }
+                    "setScrubbingMode" -> media3Player.setScrubbingMode(
+                        call.argument<Boolean>("enabled") ?: false,
+                    ).also { result.success(null) }
                     "position" -> result.success(media3Player.position())
                     "duration" -> result.success(media3Player.duration())
                     "retry" -> media3Player.retry().also { result.success(null) }
