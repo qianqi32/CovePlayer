@@ -148,6 +148,9 @@ public static class CovePlayerFixtureWindow {
   }
 
   public static uint WindowDpi(IntPtr hWnd) => GetDpiForWindow(hWnd);
+  [DllImport("user32.dll", EntryPoint="GetWindowLongW")]
+  private static extern int GetWindowLong(IntPtr hWnd, int index);
+  public static bool IsTopmost(IntPtr hWnd) => (GetWindowLong(hWnd, -20) & 8) != 0;
 
   public static bool IsFullscreen(IntPtr hWnd) {
     if (IsZoomed(hWnd)) return false;
@@ -395,10 +398,50 @@ try {
     [CovePlayerFixtureWindow]::Pointer($handle, 388, 290, $false)
     Start-Sleep -Milliseconds 800
     Save-Hud 'controls'
-    Open-HudPanel 'information' ($Width - [int](140*$scale)) ($Height - [int](48*$scale))
+    $rowY = $Height - [int](48*$scale)
+    Open-HudPanel 'information' ($Width - [int](258*$scale)) $rowY
     [CovePlayerFixtureWindow]::Pointer($handle, $Width - 182, [int]($Height/2), $true)
     Start-Sleep -Milliseconds 400
-    Open-HudPanel 'drawer' ($Width - [int](70*$scale)) ($Height - [int](48*$scale))
+    Open-HudPanel 'speed' ($Width - [int](293*$scale)) $rowY
+    [CovePlayerFixtureWindow]::Pointer($handle, 200, [int]($Height/2), $true)
+    Start-Sleep -Milliseconds 400
+    $drawerX = $Width - [int](139*$scale)
+    Open-HudPanel 'drawer' $drawerX $rowY
+    [CovePlayerFixtureWindow]::Pointer($handle, $drawerX, $rowY, $true)
+    Start-Sleep -Milliseconds 400
+    $topY = [int](32*$scale)
+    [CovePlayerFixtureWindow]::Pointer($handle, $Width - [int](246*$scale), $topY, $true)
+    Start-Sleep -Milliseconds 450
+    if (-not [CovePlayerFixtureWindow]::IsTopmost($handle)) { throw 'Main window pin failed' }
+    [CovePlayerFixtureWindow]::Pointer($handle, $Width - [int](204*$scale), $topY, $true)
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+      Start-Sleep -Milliseconds 125
+      $process.Refresh()
+      $pip = $process.MainWindowHandle
+      if ($pip -ne [IntPtr]::Zero -and $pip -ne $handle) { break }
+    }
+    if ($pip -eq [IntPtr]::Zero -or $pip -eq $handle) { throw 'PiP window did not appear' }
+    if ([CovePlayerFixtureWindow]::IsTopmost($handle) -or -not [CovePlayerFixtureWindow]::IsTopmost($pip)) {
+      throw 'PiP topmost transfer failed'
+    }
+    $pipScale = [CovePlayerFixtureWindow]::WindowDpi($pip) / 96.0
+    $pipWidth = [int](320*$pipScale)
+    $pipHeight = [int](220*$pipScale)
+    [CovePlayerFixtureWindow]::MoveWindow($pip, $OriginX, $OriginY, $pipWidth, $pipHeight, $true) | Out-Null
+    Start-Sleep -Milliseconds 500
+    [CovePlayerFixtureWindow]::Pointer($pip, 100, 100, $false)
+    Start-Sleep -Milliseconds 400
+    $rect = New-Object CovePlayerFixtureWindow+RECT
+    if (-not [CovePlayerFixtureWindow]::GetClientRect($pip, [ref]$rect) -or
+        $rect.Right -ne $pipWidth -or $rect.Bottom -ne $pipHeight) { throw 'PiP viewport mismatch' }
+    $pipPath = Join-Path $OutputDirectory 'hud_pip_320x220.png'
+    [CovePlayerFixtureWindow]::Capture($pip, $pipPath)
+    Write-Output $pipPath
+    [CovePlayerFixtureWindow]::Pointer($pip, $pipWidth - [int](58*$pipScale), [int](22*$pipScale), $true)
+    Start-Sleep -Milliseconds 600
+    $process.Refresh()
+    if ($process.MainWindowHandle -ne $handle -or [CovePlayerFixtureWindow]::IsTopmost($handle) -or
+        [CovePlayerFixtureWindow]::IsTopmost($pip)) { throw 'Window pin reset failed' }
     return
   }
   $renderProbePath = Join-Path $OutputDirectory "player_render_probe.png"
