@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/cove_localizations.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../app/cove_design_system.dart';
+import '../../app/cove_fluent.dart';
+import '../../ui/color.dart';
+import '../../ui/cove_cupertino_switch.dart';
+import '../../ui/surface.dart';
 import 'theme_palette.dart';
 import 'theme_preview.dart';
 
@@ -39,242 +44,222 @@ class _ThemeCustomizationState extends State<ThemeCustomization> {
     listenable: prefs,
     builder: (context, _) => LayoutBuilder(
       builder: (context, box) {
+        final wide = widget.desktop && box.maxWidth >= 630;
         final preview = group([
-          if (widget.desktop) ...[
-            choices(
+          if (widget.desktop)
+            segments(
               {0: '首页', 1: '详情', 2: '播放器'},
               scene,
-              (index) => setState(() => scene = index),
+              (v) => setState(() => scene = v),
             ),
-            ThemePreview(prefs, scene: scene, desktop: true),
-          ] else
-            Row(
-              children: [
-                Expanded(child: ThemePreview(prefs)),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        'Aa',
-                        style: Theme.of(context).textTheme.displaySmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        prefs.cupertinoFontName.isEmpty
-                            ? '系统字体'
-                            : prefs.cupertinoFontName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final label in [
-                            styles[prefs.themeColorStyle]!,
-                            '字号 · ${sizes[prefs.fontScale]}',
-                            prefs.bottomNavigationStyle ==
-                                    AppBottomNavigationStyle.floating
-                                ? '悬浮'
-                                : '固定',
-                          ])
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: ShapeDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                label,
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          ThemePreview(prefs, desktop: widget.desktop, scene: scene),
         ]);
-        final controls = Column(
-          spacing: 12,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            group([
-              title('主题模式'),
-              choices(
-                {
-                  ThemeMode.system: '跟随系统',
-                  ThemeMode.light: '浅色',
-                  ThemeMode.dark: '深色',
-                },
-                prefs.themeMode,
-                prefs.setThemeMode,
-                icons: [
-                  Icons.brightness_auto_outlined,
-                  Icons.light_mode_outlined,
-                  Icons.dark_mode_outlined,
-                ],
-              ),
-              choices(
-                {false: '标准深色', true: 'OLED 纯黑'},
-                prefs.amoledDarkMode,
-                prefs.setAmoledDarkMode,
-                icons: [Icons.nightlight_outlined, Icons.nightlight_round],
-              ),
-            ]),
-            group([
-              ThemePalette(prefs, systemColor: widget.material),
-              title('配色风格'),
-              choices(styles, prefs.themeColorStyle, prefs.setThemeColorStyle),
-              title('播放器'),
-              choices(
-                {true: '跟随主题色', false: '经典白色'},
-                prefs.playerFollowAccent,
-                prefs.setPlayerFollowAccent,
-              ),
-            ]),
-            group([
-              if (widget.desktop) ...[
-                title('三态导航'),
-                choices(
-                  {
-                    DesktopNavigation.islands: '浮岛',
-                    DesktopNavigation.frameless: '无框',
-                    DesktopNavigation.sidebar: '侧栏',
-                  },
-                  prefs.desktopNavigation,
-                  prefs.setDesktopNavigation,
-                  icons: [
-                    Icons.view_carousel_outlined,
-                    Icons.crop_free,
-                    Icons.view_sidebar_outlined,
-                  ],
-                ),
-              ] else ...[
-                title('底栏样式'),
-                choices(
-                  {
-                    AppBottomNavigationStyle.floating: '悬浮',
-                    AppBottomNavigationStyle.standard: '固定',
-                  },
-                  prefs.bottomNavigationStyle,
-                  prefs.setBottomNavigationStyle,
-                  icons: [
-                    Icons.horizontal_rule_rounded,
-                    Icons.vertical_align_bottom_rounded,
-                  ],
-                ),
-              ],
-              title('界面字号'),
-              choices(sizes, prefs.fontScale, prefs.setFontScale),
-            ]),
+        final appearance = group([
+          title('主题模式'),
+          segments(
+            {
+              ThemeMode.system: '跟随系统',
+              ThemeMode.light: '浅色',
+              ThemeMode.dark: '深色',
+            },
+            prefs.themeMode,
+            prefs.setThemeMode,
+            icons: const [
+              Icons.brightness_auto_outlined,
+              Icons.light_mode_outlined,
+              Icons.dark_mode_outlined,
+            ],
+          ),
+          toggle(
+            '深色模式使用 OLED 纯黑',
+            '纯黑背景，提升 OLED 屏幕对比度并省电',
+            prefs.amoledDarkMode,
+            prefs.setAmoledDarkMode,
+          ),
+        ]);
+        final navigation = group([
+          if (widget.desktop) ...[
+            title('三态导航'),
+            segments(
+              {
+                DesktopNavigation.islands: '浮岛',
+                DesktopNavigation.frameless: '无框',
+                DesktopNavigation.sidebar: '侧栏',
+              },
+              prefs.desktopNavigation,
+              prefs.setDesktopNavigation,
+            ),
+          ] else ...[
+            title('底栏样式'),
+            segments(
+              {
+                AppBottomNavigationStyle.floating: '悬浮玻璃',
+                AppBottomNavigationStyle.standard: '固定底栏',
+              },
+              prefs.bottomNavigationStyle,
+              prefs.setBottomNavigationStyle,
+            ),
           ],
-        );
-        if (widget.desktop && box.maxWidth >= 660) {
+          title('界面字号'),
+          segments(sizes, prefs.fontScale, prefs.setFontScale),
+        ]);
+        final colors = group([
+          Opacity(
+            opacity: prefs.themeColorStyle == CoveColorStyle.monochrome
+                ? 0.62
+                : 1,
+            child: ThemePalette(prefs, systemColor: widget.material),
+          ),
+          title('配色风格'),
+          segments(styles, prefs.themeColorStyle, prefs.setThemeColorStyle),
+          description(switch (prefs.themeColorStyle) {
+            CoveColorStyle.vivid => '中性背景，突出主题色与主要操作',
+            CoveColorStyle.soft => '降低主题色饱和度，色彩更加柔和',
+            CoveColorStyle.tinted => '背景和卡片轻染主题色',
+            CoveColorStyle.monochrome => '单色模式将忽略彩色强调色',
+          }),
+          toggle(
+            '播放器控件跟随主题色',
+            '开启后播放器进度条与焦点控件跟随主题色，关闭保持经典白色',
+            prefs.playerFollowAccent,
+            prefs.setPlayerFollowAccent,
+          ),
+        ]);
+        if (wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 16,
+            spacing: 14,
             children: [
-              Expanded(flex: 5, child: preview),
-              Expanded(flex: 6, child: controls),
+              Expanded(child: stack([preview, navigation])),
+              Expanded(flex: 1, child: stack([appearance, colors])),
             ],
           );
         }
-        return Column(spacing: 12, children: [preview, controls]);
+        return stack([preview, appearance, colors, navigation]);
       },
     ),
   );
 
+  Widget stack(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: children,
+  );
   Widget group(List<Widget> children) {
-    final scheme = Theme.of(context).colorScheme;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: children,
+    );
+    if (widget.desktop) return CoveDesktopSurface(child: content);
     return Material(
-      color: widget.desktop || scheme.brightness == Brightness.dark
-          ? scheme.surfaceContainer
-          : scheme.surface,
-      borderRadius: BorderRadius.circular(23),
+      color: CoveSurfaceLevel.card.colorOf(Theme.of(context).colorScheme),
+      borderRadius: BorderRadius.circular(18),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: children,
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: content,
       ),
     );
   }
 
-  Widget title(String text) => Text(
-    context.l10n.text(text),
+  Widget title(String label) => Text(
+    context.l10n.text(label),
     style: Theme.of(context).textTheme.titleSmall,
   );
-  Widget choices<T>(
-    Map<T, String> values,
-    T current,
+  Widget description(String label) => Text(
+    context.l10n.text(label),
+    style: Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+  Widget toggle(
+    String label,
+    String hint,
+    bool value,
+    ValueChanged<bool> change,
+  ) => Column(
+    spacing: 10,
+    children: [
+      Divider(
+        height: .5,
+        thickness: .5,
+        color: Theme.of(context).colorScheme.coveHairline,
+      ),
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [title(label), description(hint)],
+            ),
+          ),
+          if (widget.desktop)
+            CoveDesktopSwitch(
+              checked: value,
+              onChanged: change,
+              semanticLabel: label,
+            )
+          else
+            CoveCupertinoSwitch(value: value, onChanged: change, label: label),
+        ],
+      ),
+    ],
+  );
+  Widget segments<T extends Object>(
+    Map<T, String> labels,
+    T value,
     ValueChanged<T> change, {
     List<IconData>? icons,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      spacing: 6,
-      children: [
-        for (final (i, entry) in values.entries.indexed)
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final selected = entry.key == current;
-                final ink = selected ? scheme.onPrimary : scheme.onSurface;
-                return Semantics(
-                  selected: selected,
-                  button: true,
-                  child: Material(
-                    color: selected
-                        ? scheme.primary
-                        : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => change(entry.key),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 10,
-                        ),
-                        child: Column(
-                          spacing: 6,
-                          children: [
-                            if (icons != null)
-                              Icon(icons[i], size: 20, color: ink),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                context.l10n.text(entry.value),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: ink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+    if (!widget.desktop) {
+      return CoveSegmentedControl<T>(
+        expanded: true,
+        value: value,
+        onChanged: change,
+        items: [
+          for (final (i, entry) in labels.entries.indexed)
+            CoveSegmentedItem(
+              value: entry.key,
+              label: context.l10n.text(entry.value),
+              icon: icons == null ? null : Icon(icons[i], size: 16),
+            ),
+        ],
+      );
+    }
+    return Material(
+      color: desktopSoftFill(context),
+      shape: const StadiumBorder(),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          children: [
+            for (final (i, entry) in labels.entries.indexed)
+              Expanded(
+                child: CoveDesktopPill(
+                  grouped: true,
+                  selected: entry.key == value,
+                  onPressed: () => change(entry.key),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        if (icons != null) Icon(icons[i], size: 16),
+                        Text(context.l10n.text(entry.value)),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-      ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

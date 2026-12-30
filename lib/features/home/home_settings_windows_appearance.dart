@@ -8,7 +8,6 @@ extension _DesktopAppearance on _SettingsTabState {
         children: [
           if (!compact) ThemeCustomization(preferences, desktop: true),
           CoveDesktopSurface(
-            radius: 20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,

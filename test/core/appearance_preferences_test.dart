@@ -6,6 +6,7 @@ import 'package:cove_player/app/cove_modal.dart';
 import 'package:cove_player/app/cove_settings.dart';
 import 'package:cove_player/app/device_layout.dart';
 import 'package:cove_player/app/theme.dart';
+import 'package:cove_player/ui/color.dart';
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/core/storage/session_store.dart';
@@ -507,7 +508,10 @@ void main() {
         accent,
       );
       expect(dynamicTheme.colorScheme.primary, dynamicScheme.primary);
-      expect(customTheme.colorScheme.primary, accent);
+      expect(
+        customTheme.colorScheme.primary,
+        resolveCoveAccent(accent, Brightness.light).primary,
+      );
       expect(customTheme.colorScheme.primary, isNot(dynamicScheme.primary));
     },
   );
@@ -652,7 +656,9 @@ void main() {
       ),
     );
 
-    final redSwatch = find.byTooltip('使用 #F44336，长按可移除');
+    final redSwatch = find.byWidgetPredicate(
+      (w) => w is Semantics && (w.properties.label ?? '').contains('#E11D48'),
+    );
     await tester.scrollUntilVisible(
       redSwatch,
       240,
@@ -661,7 +667,7 @@ void main() {
     await tester.tap(redSwatch);
     await tester.pumpAndSettle();
 
-    expect(preferences.accentColor, const Color(0xFFF44336));
+    expect(preferences.accentColor, const Color(0xFFE11D48));
     expect(find.text('Cove 蓝'), findsNothing);
     expect(find.text('湖蓝绿'), findsNothing);
   });
@@ -847,6 +853,8 @@ void main() {
     expect(find.text('Interface language'), findsOneWidget);
     expect(find.text('Theme mode'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Interface language'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Interface language'));
     await tester.pumpAndSettle();
     await tester.tap(

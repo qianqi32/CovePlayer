@@ -578,7 +578,9 @@ extension AppPreferencesRestore on AppPreferences {
       restoredAccentColors.add(restoredAccentColor);
     }
     _accentColor = restoredAccentColor;
-    _accentColors = restoredAccentColors;
+    _accentColors = AppPreferences._upgradePalette(
+      restoredAccentColors, restoredAccentColor,
+    );
     _navigationMode =
         _navigationModeFor(values[AppPreferences._navigationModeKey]) ??
         AppNavigationMode.automatic;

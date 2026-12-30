@@ -578,7 +578,7 @@ class AppPreferences extends ChangeNotifier {
   AppPaletteStyle _paletteStyle = AppPaletteStyle.tonalSpot;
   AppColorSpec _colorSpec = AppColorSpec.spec2021;
   AppLocalePreference _appLocalePreference = AppLocalePreference.system;
-  static const defaultAccentColors = <int>[
+  static const _legacyAccentColors = <int>[
     0xFF000000,
     0xFFF44336,
     0xFFE91E63,
@@ -596,6 +596,21 @@ class AppPreferences extends ChangeNotifier {
     0xFF607D8F,
     0xFFFF9CA8,
   ];
+
+  static const defaultAccentColors = <int>[
+    0xFF000000, 0xFF2563EB, 0xFF0891B2, 0xFF0D9488, 0xFF4D7C0F,
+    0xFFD97706, 0xFFE11D48, 0xFF7C3AED, 0xFF4F46E5, 0xFF475569,
+  ];
+
+  // 仅替换完整旧版预设前缀，保留追加的自选色与原选中项。
+  static List<int> _upgradePalette(List<int> colors, int? selected) {
+    final count = _legacyAccentColors.length;
+    if (colors.length < count ||
+        !listEquals(colors.sublist(0, count), _legacyAccentColors)) {
+      return colors;
+    }
+    return {...defaultAccentColors, ...colors.skip(count), ?selected}.toList();
+  }
 
   int? _accentColor = defaultAccentColors.first;
   List<int> _accentColors = List<int>.of(defaultAccentColors);

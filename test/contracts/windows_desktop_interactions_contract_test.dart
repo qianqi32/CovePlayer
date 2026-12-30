@@ -69,7 +69,7 @@ void main() {
     () {
       final mediaRail = source('lib/features/home/media_rail.dart');
       final appearance = source(
-        'lib/features/home/appearance_settings_page.dart',
+        'lib/features/home/theme_palette.dart',
       );
       final servers = source('lib/features/servers/servers_page.dart');
       final fluent = source('lib/app/cove_fluent.dart');
@@ -83,7 +83,7 @@ void main() {
           'widget.onLongPress == null || supportsDesktopPointerInteractions',
         ),
       );
-      expect(appearance, contains('onSecondaryTap:'));
+      expect(appearance, contains('onSecondaryTapUp:'));
       expect(appearance, contains('supportsDesktopPointerInteractions'));
       expect(servers, contains('CoveWindowsContextFlyout'));
       expect(servers, contains('supportsDesktopPointerInteractions'));

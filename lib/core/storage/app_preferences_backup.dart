@@ -364,7 +364,9 @@ extension AppPreferencesBackup on AppPreferences {
         ? value['accentColor'] as int?
         : null;
     if (backupAccentColors != null) {
-      _accentColors = backupAccentColors;
+      _accentColors = AppPreferences._upgradePalette(
+        backupAccentColors, hasAccentColor ? backupAccentColor : _accentColor,
+      );
     }
     if (hasAccentColor) {
       _accentColor = backupAccentColor;

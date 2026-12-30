@@ -144,7 +144,10 @@ class CupertinoAppearanceSheet extends StatelessWidget {
   final AppPreferences preferences;
 
   @override
-  Widget build(BuildContext context) => ThemeCustomization(preferences);
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: ThemeCustomization(preferences),
+  );
 }
 
 String _paletteStyleLabel(AppPaletteStyle value) => switch (value) {
