@@ -15,7 +15,7 @@ class CoveAppConfig {
     this.dandanPlayAppSecret = '',
     this.traktClientId = '',
     this.traktClientSecret = '',
-    this.ducklogClientId = '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
+    this.ducklogClientId = '',
     this.simklClientId = '',
     this.wetrakrClientId = '',
     this.sentryDsn = '',
@@ -49,10 +49,7 @@ class CoveAppConfig {
     dandanPlayAppSecret: String.fromEnvironment('COVE_DANDAN_PLAY_APP_SECRET'),
     traktClientId: String.fromEnvironment('COVE_TRAKT_CLIENT_ID'),
     traktClientSecret: String.fromEnvironment('COVE_TRAKT_CLIENT_SECRET'),
-    ducklogClientId: String.fromEnvironment(
-      'COVE_DUCKLOG_CLIENT_ID',
-      defaultValue: '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be',
-    ),
+    ducklogClientId: String.fromEnvironment('COVE_DUCKLOG_CLIENT_ID'),
     simklClientId: String.fromEnvironment('COVE_SIMKL_CLIENT_ID'),
     wetrakrClientId: String.fromEnvironment('COVE_WETRAKR_CLIENT_ID'),
     sentryDsn: String.fromEnvironment('COVE_SENTRY_DSN'),
@@ -104,9 +101,7 @@ class CoveAppConfig {
       dandanPlayAppSecret: read(dandan, 'appSecret'),
       traktClientId: read(trakt, 'clientId'),
       traktClientSecret: read(trakt, 'clientSecret'),
-      ducklogClientId: read(ducklog, 'clientId').isEmpty
-          ? '32827a3b87094426e4420f57498d2feb6ee5d9b948cad8be'
-          : read(ducklog, 'clientId'),
+      ducklogClientId: read(ducklog, 'clientId'),
       simklClientId: read(simkl, 'clientId'),
       wetrakrClientId: read(wetrakr, 'clientId'),
       sentryDsn: read(sentry, 'dsn'),

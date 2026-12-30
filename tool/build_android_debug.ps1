@@ -61,6 +61,12 @@ $tmdbConfig = Get-ConfigSection -Root $configRoot -Name 'tmdb'
 $dandanConfig = Get-ConfigSection -Root $configRoot -Name 'dandanPlay'
 $sentryConfig = Get-ConfigSection -Root $configRoot -Name 'sentry'
 $traktConfig = Get-ConfigSection -Root $configRoot -Name 'trakt'
+$ducklogConfig = Get-ConfigSection -Root $configRoot -Name 'ducklog'
+$wetrakrConfig = Get-ConfigSection -Root $configRoot -Name 'wetrakr'
+$ducklogClientId = Get-ConfigString -Section $ducklogConfig -Name 'clientId' -Path 'ducklog.clientId'
+$wetrakrClientId = Get-ConfigString -Section $wetrakrConfig -Name 'clientId' -Path 'wetrakr.clientId'
+if (!$ducklogClientId) { $ducklogClientId = [string]$env:COVE_DUCKLOG_CLIENT_ID }
+if (!$wetrakrClientId) { $wetrakrClientId = [string]$env:COVE_WETRAKR_CLIENT_ID }
 $simklConfig = Get-ConfigSection -Root $configRoot -Name 'simkl'
 $tmdbToken = Get-ConfigString -Section $tmdbConfig -Name 'readAccessToken' -Path 'tmdb.readAccessToken'
 $dandanBaseUrl = Get-ConfigString -Section $dandanConfig -Name 'baseUrl' -Path 'dandanPlay.baseUrl'
@@ -86,6 +92,8 @@ $services = @{
     tmdb = @{ readAccessToken = $tmdbToken }
     dandanPlay = @{ baseUrl = $dandanBaseUrl; appId = $dandanAppId; appSecret = $dandanAppSecret }
     trakt = @{ clientId = $traktClientId; clientSecret = $traktClientSecret }
+    ducklog = @{ clientId = $ducklogClientId }
+    wetrakr = @{ clientId = $wetrakrClientId }
     simkl = @{ clientId = $simklClientId }
     sentry = @{ dsn = $sentryDsn }
 }

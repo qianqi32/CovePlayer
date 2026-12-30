@@ -26,6 +26,8 @@ Future<void> main(List<String> args) async {
         'clientId': read('COVE_TRAKT_CLIENT_ID'),
         'clientSecret': read('COVE_TRAKT_CLIENT_SECRET'),
       },
+      'ducklog': {'clientId': env['COVE_DUCKLOG_CLIENT_ID']?.trim() ?? ''},
+      'wetrakr': {'clientId': env['COVE_WETRAKR_CLIENT_ID']?.trim() ?? ''},
       'simkl': {'clientId': read('COVE_SIMKL_CLIENT_ID')},
       'dandanPlay': {
         'appId': read('COVE_DANDAN_PLAY_APP_ID'),
