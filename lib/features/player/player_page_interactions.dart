@@ -24,6 +24,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
       if (propagateFailure) throw StateError('当前媒体不支持定位');
       return;
     }
+    _cancelNextEpisode();
     final position = (_position.inMilliseconds + milliseconds).clamp(
       0,
       maximum,
@@ -307,6 +308,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     if (!_canUseTouchGestures) return;
     _endLongPressSpeed();
     if (!_canSeek || _duration <= Duration.zero) return;
+    _cancelNextEpisode();
     _gestureSeekStart = _position.inMilliseconds.toDouble();
     _gestureSeekDelta = 0;
     _seekPreview = _gestureSeekStart;
@@ -545,6 +547,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
   void _onSliderSeekStart() {
     _clearVideoTaps();
     _hideControlsTimer?.cancel();
+    _cancelNextEpisode();
     _seekSliderStart = _position.inMilliseconds.toDouble();
     _updatePlayerState(() {
       _seekPreview = _seekSliderStart;
@@ -589,6 +592,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final seekGeneration = ++_seekGeneration;
     final positionMs = value.round();
     final targetPosition = Duration(milliseconds: positionMs);
+    if (skipped == null && targetPosition < _position) _cancelNextEpisode();
     final resumeAfterSeek = undoSkip && _completionDuringSkip;
     _clearSkipUndo();
     if (skipped != null) _startSkipUndo(skipped, previousPosition);

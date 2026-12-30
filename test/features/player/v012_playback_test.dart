@@ -287,6 +287,35 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
+  for (final keyboard in [false, true]) {
+    testWidgets('完播倒计时期间${keyboard ? "键盘回退" : "拖动进度条"}取消自动切集', (tester) async {
+      final source = await startQueue(tester);
+      await event(tester, 'playbackInfo', 3600000);
+      await event(tester, 'state', 'completed');
+      final countdown = find.textContaining('即将播放下一集');
+      expect(countdown, findsOneWidget);
+      if (keyboard) {
+        tester
+            .widgetList<Focus>(find.byType(Focus))
+            .firstWhere(
+              (focus) => focus.focusNode != null && focus.onKeyEvent != null,
+            )
+            .focusNode!
+            .requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      } else {
+        timeline(tester).onChangeStart!(3600000);
+      }
+      await tester.pump();
+      expect(countdown, findsNothing);
+      await tester.pump(const Duration(seconds: 9));
+      expect(source.resolved, ['one']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
+
   Future<void> start(
     WidgetTester tester, {
     bool offline = false,

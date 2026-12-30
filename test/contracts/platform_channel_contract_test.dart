@@ -121,29 +121,29 @@ void main() {
     expect(activity, contains('setSubtitleConfigurations('));
     expect(activity, isNot(contains('ExternalSubtitle.headers')));
     expect(
-      _projectFile('lib/player/mpv_video.dart').replaceAll('\r\n', '\n'),
+      readDartLibrary('lib/player/mpv_video.dart').replaceAll('\r\n', '\n'),
       contains(
         'WebPlaybackPolicy.decide(\n        source: widget.source.url,\n        headers: widget.source.requestHeaders',
       ),
     );
     expect(
-      _projectFile('lib/player/mpv_video.dart'),
+      readDartLibrary('lib/player/mpv_video.dart'),
       contains('requestHeaders = kIsWeb'),
     );
     expect(
-      _projectFile('lib/player/mpv_video.dart'),
+      readDartLibrary('lib/player/mpv_video.dart'),
       contains('httpHeaders: requestHeaders'),
     );
     expect(
-      _projectFile('lib/player/mpv_video.dart'),
+      readDartLibrary('lib/player/mpv_video.dart'),
       contains('webDecision.headers'),
     );
     expect(
-      _projectFile('lib/player/mpv_video.dart'),
+      readDartLibrary('lib/player/mpv_video.dart'),
       contains('final sourceKey = subtitle.url.toString()'),
     );
     expect(
-      _projectFile('lib/player/mpv_video.dart'),
+      readDartLibrary('lib/player/mpv_video.dart'),
       contains("['sub-add', sourceKey, 'select', subtitle.label, 'auto']"),
     );
     expect(

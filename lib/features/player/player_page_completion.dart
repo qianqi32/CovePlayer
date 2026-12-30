@@ -113,6 +113,7 @@ extension _PlayerPageCompletion on _PlayerPageState {
           }
           if (seconds <= 1) {
             timer.cancel();
+            _nextEpisodeTimer = null;
             _nextEpisodeSeconds = null;
             unawaited(_playCompletionTarget());
             return;
@@ -207,7 +208,9 @@ extension _PlayerPageCompletion on _PlayerPageState {
   }
 
   void _cancelNextEpisode() {
+    if (_nextEpisodeTimer == null && _nextEpisodeSeconds == null) return;
     _nextEpisodeTimer?.cancel();
+    _nextEpisodeTimer = null;
     _refreshView(() => _nextEpisodeSeconds = null);
   }
 }

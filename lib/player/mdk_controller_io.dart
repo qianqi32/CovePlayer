@@ -5,9 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:fvp/mdk.dart' as mdk;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/domain/media_source.dart';
+import 'mdk_subtitle_cache.dart';
 import 'mdk_video.dart';
 import 'mpv_network_policy.dart';
 import 'mpv_tls_relay.dart';
@@ -34,8 +34,7 @@ class _MdkController extends MdkVideoController {
   bool _disposed = false;
   final Map<String, PlayerSubtitle> _subtitles = {};
   final Map<String, PlayerAudioTrack> _externalAudio = {};
-  final Map<String, String> _subtitleFiles = {};
-  Directory? _subtitleDirectory;
+  MdkSubtitleCache? _subtitleCache;
   int _internalSubtitleCount = 0;
   int _internalAudioCount = 0;
   String? _selectedExternalAudio;
@@ -113,7 +112,6 @@ class _MdkController extends MdkVideoController {
       _pendingDefaultSubtitleId = null;
       _subtitles.clear();
       _externalAudio.clear();
-      _subtitleFiles.clear();
       _selectedExternalAudio = null;
       for (var index = 0; index < source.externalSubtitles.length; index++) {
         if (defaultTargetPlatform == TargetPlatform.android &&
@@ -754,15 +752,11 @@ class _MdkController extends MdkVideoController {
     final player = _player;
     _player = null;
     _pendingDefaultSubtitleId = null;
-    final subtitleDirectory = _subtitleDirectory;
-    _subtitleDirectory = null;
-    _subtitleFiles.clear();
+    final subtitles = _subtitleCache;
+    _subtitleCache = null;
     textureId.value = null;
     if (player == null) {
       await _releaseFuture;
-      if (subtitleDirectory != null) {
-        await subtitleDirectory.delete(recursive: true);
-      }
       return;
     }
     player.onEvent(null);
@@ -771,11 +765,9 @@ class _MdkController extends MdkVideoController {
     _ready = false;
     player.state = mdk.PlaybackState.stopped;
     _releaseFuture = Future.wait<void>([_releaseFuture, player.disposeAsync()])
-        .then((_) {});
+        .then((_) {})
+        .whenComplete(() async => subtitles?.dispose());
     await _releaseFuture;
-    if (subtitleDirectory != null) {
-      await subtitleDirectory.delete(recursive: true);
-    }
   }
 
   @override
@@ -810,7 +802,8 @@ extension _MdkExternalTracks on _MdkController {
       );
       return true;
     }());
-    final path = await _subtitlePath(subtitle);
+    final cache = _subtitleCache ??= MdkSubtitleCache();
+    final path = await cache.pathFor(subtitle);
     if (!_owns(player, generation) || selection != _subtitleSelectionRun) {
       return;
     }
@@ -926,62 +919,6 @@ extension _MdkExternalTracks on _MdkController {
     if (!_owns(player, generation) || selection != _audioSelectionRun) return;
     player.activeAudioTracks = [index];
     _selectedExternalAudio = id;
-  }
-
-  Future<String> _subtitlePath(PlayerSubtitle subtitle) async {
-    final generation = _generation;
-    final uri = subtitle.url;
-    if (uri.scheme == 'file') return File.fromUri(uri).path;
-    if (uri.scheme != 'http' && uri.scheme != 'https') return uri.toString();
-    final cached = _subtitleFiles[uri.toString()];
-    if (cached != null) return cached;
-
-    final client = CoveNetworkSecurity.createClient();
-    try {
-      final response = await client
-          .get(uri)
-          .timeout(const Duration(seconds: 30));
-      if (response.statusCode != 200) {
-        throw StateError(
-          'MDK subtitle download failed (HTTP ${response.statusCode})',
-        );
-      }
-      if (generation != _generation) throw StateError('Playback was replaced');
-      final bytes = response.bodyBytes;
-      if (bytes.isEmpty ||
-          bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
-        throw const FormatException('MDK subtitle size is invalid');
-      }
-      var directory = _subtitleDirectory;
-      if (directory == null) {
-        directory = await (await getTemporaryDirectory()).createTemp(
-          'cove_mdk_subtitles_',
-        );
-        if (generation != _generation) {
-          await directory.delete(recursive: true);
-          throw StateError('Playback was replaced');
-        }
-        _subtitleDirectory = directory;
-      }
-      final codec = subtitle.codec?.toLowerCase();
-      final extension = switch (codec) {
-        'subrip' => 'srt',
-        'webvtt' => 'vtt',
-        'ssa' => 'ass',
-        'srt' || 'vtt' || 'ass' || 'sup' => codec!,
-        _ => 'subtitle',
-      };
-      final file = File(
-        '${directory.path}${Platform.pathSeparator}'
-        'external-${_subtitleFiles.length}.$extension',
-      );
-      await file.writeAsBytes(bytes, flush: true);
-      if (generation != _generation) throw StateError('Playback was replaced');
-      _subtitleFiles[uri.toString()] = file.path;
-      return file.path;
-    } finally {
-      client.close();
-    }
   }
 
   Future<void> _clearExternalMedia(

@@ -4,6 +4,8 @@ import 'package:cove_player/features/player/playback_diagnostic.dart';
 import 'package:cove_player/features/player/playback_inspector.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contracts/player_library_source.dart';
+
 void main() {
   test('support bundle has a fixed non-sensitive runtime shape', () {
     final diagnostics = PlaybackSessionDiagnostics(
@@ -196,7 +198,7 @@ void main() {
   });
 
   test('MPV inspector values come from runtime tracks and parameters', () {
-    final mpvVideo = File('lib/player/mpv_video.dart').readAsStringSync();
+    final mpvVideo = readDartLibrary('lib/player/mpv_video.dart');
 
     expect(mpvVideo, contains('_player.stream.buffer.listen'));
     expect(mpvVideo, contains('_player.stream.audioParams.listen'));
@@ -205,11 +207,12 @@ void main() {
     expect(mpvVideo, contains('audioCodec: audio.codec'));
     expect(mpvVideo, contains('videoWidth: videoParams.w ?? video.w'));
     expect(mpvVideo, contains('audioSampleRate: audioParams.sampleRate'));
-    expect(mpvVideo, isNot(contains('droppedFrames:')));
+    expect(mpvVideo, contains('droppedFrames: _outputDrops'));
+    expect(mpvVideo, contains('_outputDrops = int.tryParse('));
   });
 
   test('MPV subtitle delay applies on startup and preference changes', () {
-    final mpvVideo = File('lib/player/mpv_video.dart').readAsStringSync();
+    final mpvVideo = readDartLibrary('lib/player/mpv_video.dart');
     final mpvOptions = File(
       'lib/player/mpv_native_options_io.dart',
     ).readAsStringSync();
