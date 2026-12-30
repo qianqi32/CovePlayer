@@ -3,7 +3,6 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:cove_player/app/cove_cupertino_design.dart';
 import 'package:cove_player/app/cove_feedback.dart';
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/app/cove_design_system.dart';
@@ -172,6 +171,11 @@ for(int index=0;index<4;index++){
   testWidgets('modal messages use the modal route scaffold', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => CoveDesignSystemScope(
+          style: CoveInterfaceStyle.material3,
+          child: child!,
+        ),
+        localizationsDelegates: const [PrismLocalizationsDelegate()],
         home: Scaffold(
           body: Builder(
             builder: (context) => FilledButton(
@@ -721,6 +725,7 @@ for(int index=0;index<4;index++){
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: const [PrismLocalizationsDelegate()],
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(
@@ -1257,14 +1262,15 @@ for(int index=0;index<4;index++){
     expect(find.text('当前页面'), findsOneWidget);
   });
 
-  testWidgets('嵌入搜索页不会主动请求输入焦点', (tester) async {
+  testWidgets('未激活的嵌入搜索页不会主动请求输入焦点', (tester) async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [PrismLocalizationsDelegate()],
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
-          child: const Scaffold(body: SearchPage(server: _searchServer, embedded: true)),
+          child: const Scaffold(body: SearchPage(server: _searchServer, embedded: true, active: false)),
         ),
       ),
     );
@@ -1284,6 +1290,11 @@ for(int index=0;index<4;index++){
     });
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => CoveDesignSystemScope(
+          style: CoveInterfaceStyle.material3,
+          child: child!,
+        ),
+        localizationsDelegates: const [PrismLocalizationsDelegate()],
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
@@ -1477,6 +1488,7 @@ for(int index=0;index<4;index++){
     int? selected;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [PrismLocalizationsDelegate()],
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -1508,9 +1520,11 @@ for(int index=0;index<4;index++){
     await tester.tap(find.text('打开语言'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CoveCupertinoModalSurface), findsOneWidget);
+    expect(ModalRoute.of(tester.element(find.text('五'))), isA<prism.SnapSheetRoute>());
     expect(find.byType(Dialog), findsNothing);
 
+    await tester.ensureVisible(find.text('五'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('五'));
     await tester.pumpAndSettle();
 
@@ -1521,6 +1535,7 @@ for(int index=0;index<4;index++){
     String? result = 'unresolved';
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [PrismLocalizationsDelegate()],
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -1529,7 +1544,7 @@ for(int index=0;index<4;index++){
                   result = await showCoveDialog<String>(
                     context,
                     builder: (_) =>
-                        const Dialog(child: SizedBox(width: 240, height: 160)),
+                        const Dialog(child: SizedBox(width: 240, height: 160, child: Text('模态内容'))),
                   );
                 },
                 child: const Text('打开模态'),
@@ -1542,12 +1557,12 @@ for(int index=0;index<4;index++){
 
     await tester.tap(find.text('打开模态'));
     await tester.pumpAndSettle();
-    expect(find.byType(CoveCupertinoModalSurface), findsOneWidget);
+    expect(find.text('模态内容'), findsOneWidget);
 
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CoveCupertinoModalSurface), findsNothing);
+    expect(find.text('模态内容'), findsNothing);
     expect(result, isNull);
   });
 

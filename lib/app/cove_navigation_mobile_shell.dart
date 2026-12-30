@@ -396,6 +396,15 @@ class _CoveFloatingNavigationItem extends StatelessWidget {
         onTap: onTap,
         containedInkWell: true,
         customBorder: shape,
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return foreground.withValues(alpha: .10);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return foreground.withValues(alpha: .08);
+          }
+          return Colors.transparent;
+        }),
         splashFactory: NoSplash.splashFactory,
         child: SizedBox.expand(
           child: Stack(

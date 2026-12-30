@@ -101,25 +101,14 @@ class _AccountState extends State<WeTrakrAccountPage> {
   }
 
   Future<void> _logout() async {
-    final yes = await showCoveDialog<bool>(
+    final yes = await showCoveConfirmationDialog(
       context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('退出 WeTrakr？'),
-        content: const Text('将清除本机授权和待同步记录。'),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('退出登录'),
-          ),
-        ],
-      ),
+      title: '退出 WeTrakr？',
+      message: '将清除本机授权和待同步记录。',
+      confirmLabel: '退出登录',
+      destructive: true,
     );
-    if (yes == true) {
+    if (yes) {
       await service.disconnect();
       name = null;
     }

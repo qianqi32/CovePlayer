@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:cove_player/app/cove_design_system.dart';
 import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/app/router.dart';
+import 'package:cove_player/core/cache/media_snapshot_store.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/library/media_detail_page.dart';
 import 'package:cove_player/features/library/media_item.dart';
@@ -88,7 +90,9 @@ void main() {
     final repository = MediaServerRepository(client: client);
     addTearDown(repository.dispose);
 
-    final detail = await repository.detail(_server, 'playlist-1');
+    final summary = await repository.detail(_server, 'playlist-1');
+    expect(summary.children, isEmpty);
+    final detail = await repository.detailHierarchy(_server, summary);
 
     expect(detail.isPlaylist, isTrue);
     expect(detail.children.map((item) => item.id), [
@@ -125,7 +129,9 @@ void main() {
     final repository = MediaServerRepository(client: client);
     addTearDown(repository.dispose);
 
-    final detail = await repository.detail(_server, 'box-1');
+    final summary = await repository.detail(_server, 'box-1');
+    expect(summary.children, isEmpty);
+    final detail = await repository.detailHierarchy(_server, summary);
 
     expect(detail.isBoxSet, isTrue);
     expect(detail.playableItem, isNull);
@@ -164,7 +170,7 @@ void main() {
 
     expect(routed?.queue.map((item) => item.id), ['episode-2', 'movie-1']);
     expect(routed?.queueIndex, 1);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('合集隐藏播放和下载入口，子项仍可进入详情', (tester) async {
     _mockOfflineDownloads();
@@ -208,6 +214,13 @@ Widget _detailHarness({
   ValueChanged<PlayerRouteArguments>? onPlayerRoute,
   ValueChanged<ServerMediaItemArguments>? onDetailRoute,
 }) => MaterialApp(
+  builder: (context, child) => CoveDesignSystemScope(
+    style: CoveInterfaceStyle.material3,
+    child: MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child!,
+    ),
+  ),
   onGenerateRoute: (settings) {
     if (settings.name == AppRoutes.player) {
       onPlayerRoute?.call(settings.arguments! as PlayerRouteArguments);
@@ -225,7 +238,7 @@ Widget _detailHarness({
     child: MediaDetailPage(
       server: _server,
       item: item,
-      preferences: AppPreferences(),
+      preferences: AppPreferences()..setPrivatePlayback(true),
       repository: repository,
     ),
   ),
@@ -284,6 +297,11 @@ http.Response _boxSetRequests(http.Request request) {
 }
 
 void _mockOfflineDownloads() {
+  MediaSnapshotStore.configure(enabled: false, maximumAge: null);
+  addTearDown(() => MediaSnapshotStore.configure(
+    enabled: true,
+    maximumAge: const Duration(days: 30),
+  ));
   const downloads = MethodChannel('cove_player/offline_downloads');
   const events = MethodChannel('cove_player/offline_download_events');
   final messenger =

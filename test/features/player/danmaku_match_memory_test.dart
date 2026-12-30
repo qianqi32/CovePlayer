@@ -36,6 +36,11 @@ void main() {
       const memory = DanmakuMatchMemory(
         endpointUrl: 'https://danmu.example',
         episodeId: 1002,
+        userId: 'user-a',
+        seasonId: 'season-1',
+        seasonVersionTag: 'web',
+        mediaSourceId: 'source-2',
+        candidateEpisodeUrl: 'https://v.qq.com/x/cover/demo/ep2.html',
         seriesId: 'series-a',
         seasonNumber: 1,
         episodeNumber: 2,

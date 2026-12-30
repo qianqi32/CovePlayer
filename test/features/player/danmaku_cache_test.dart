@@ -27,19 +27,19 @@ void main() {
       await cache.write(
         serverId: 'server-a',
         mediaId: 'media-a',
-        endpointUrl: 'https://danmu.example/api',
+        endpointUrl: 'https://danmu.example/danmaku',
         comments: comments,
       );
 
       final restored = await cache.read(
         serverId: 'server-a',
         mediaId: 'media-a',
-        endpointUrl: 'https://danmu.example/api',
+        endpointUrl: 'https://danmu.example/danmaku',
       );
       final isolated = await cache.read(
         serverId: 'server-a',
         mediaId: 'media-a',
-        endpointUrl: 'https://other.example/api',
+        endpointUrl: 'https://other.example/danmaku',
       );
 
       expect(restored?.comments, hasLength(1));

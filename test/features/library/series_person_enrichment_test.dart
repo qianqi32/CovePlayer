@@ -97,15 +97,19 @@ void main() {
       final repository = MediaServerRepository(client: client);
       addTearDown(repository.dispose);
 
-      final detail = await repository.detail(_emby, 'series-1');
+      final summary = await repository.detail(_emby, 'series-1');
+      expect(summary.children, isEmpty);
+      final detail = await repository.detailHierarchy(_emby, summary);
 
+      expect(detail.children, isEmpty);
+      final queue = await repository.playableEpisodesFor(_emby, detail);
       expect(detail.seasons.map((item) => item.id), ['season-0', 'season-1']);
-      expect(detail.children.map((item) => item.id), [
+      expect(queue.map((item) => item.id), [
         'special-1',
         'episode-1',
         'episode-2',
       ]);
-      expect(detail.children.every((item) => item.isPlayable), isTrue);
+      expect(queue.every((item) => item.isPlayable), isTrue);
 
       final episodes = client.requests.singleWhere(
         (request) => request.url.path == '/Shows/series-1/Episodes',
@@ -157,7 +161,9 @@ void main() {
     final repository = MediaServerRepository(client: client);
     addTearDown(repository.dispose);
 
-    final detail = await repository.detail(_emby, 'season-2');
+    final summary = await repository.detail(_emby, 'season-2');
+    expect(summary.children, isEmpty);
+    final detail = await repository.detailHierarchy(_emby, summary);
 
     expect(detail.children.single.id, 'episode-1');
     final episodes = client.requests.singleWhere(
@@ -257,10 +263,14 @@ void main() {
       final repository = MediaServerRepository(client: client);
       addTearDown(repository.dispose);
 
-      final detail = await repository.detail(_emby, 'series-1');
+      final summary = await repository.detail(_emby, 'series-1');
+      expect(summary.children, isEmpty);
+      final detail = await repository.detailHierarchy(_emby, summary);
 
+      expect(detail.children, isEmpty);
+      final queue = await repository.playableEpisodesFor(_emby, detail);
       expect(detail.seasons.single.id, 'season-1');
-      expect(detail.children.single.id, 'episode-1');
+      expect(queue.single.id, 'episode-1');
       final fallback = client.requests.singleWhere(
         (request) => request.url.path == '/Users/user-1/Items',
       );
@@ -312,10 +322,14 @@ void main() {
       final repository = MediaServerRepository(client: client);
       addTearDown(repository.dispose);
 
-      final detail = await repository.detail(_emby, 'series-1');
+      final summary = await repository.detail(_emby, 'series-1');
+      expect(summary.children, isEmpty);
+      final detail = await repository.detailHierarchy(_emby, summary);
 
+      expect(detail.children, isEmpty);
+      final queue = await repository.playableEpisodesFor(_emby, detail);
       expect(detail.seasons.single.id, 'season-1');
-      expect(detail.children.single.id, 'episode-1');
+      expect(queue.single.id, 'episode-1');
       final fallback = client.requests.singleWhere(
         (request) => request.url.path == '/Users/user-1/Items',
       );

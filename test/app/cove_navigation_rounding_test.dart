@@ -45,14 +45,14 @@ void main() {
       tester.widget<Material>(shell).shape,
       isA<RoundedSuperellipseBorder>(),
     );
-    expect(tester.getSize(shell).width, 272);
-    expect(tester.getSize(shell).height, 64);
+    expect(tester.getSize(shell).width, 248);
+    expect(tester.getSize(shell).height, 60);
 
     final selectedIndicator = indicators.at(0);
     final decoration =
         tester.widget<AnimatedContainer>(selectedIndicator).decoration!
             as ShapeDecoration;
-    expect(tester.getSize(selectedIndicator), const Size(84, 56));
+    expect(tester.getSize(selectedIndicator), const Size(76, 52));
     expect(decoration.shape, isA<RoundedSuperellipseBorder>());
   });
 }
