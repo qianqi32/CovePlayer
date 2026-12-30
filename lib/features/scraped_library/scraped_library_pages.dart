@@ -5,6 +5,8 @@ import '../../app/cove_design_system.dart' show CoveMenuAction, CoveMenuButton;
 import 'scraped_add_library_sheet.dart';
 import 'scraped_match_manager_page.dart';
 import 'scraped_ui.dart';
+import 'scraped_wall_controller.dart';
+import 'scraped_wall_query.dart';
 import 'scraped_work_detail_page.dart';
 
 class ScrapedLibrariesSection extends StatefulWidget {
@@ -201,74 +203,70 @@ class ScrapedLibraryPage extends StatefulWidget {
 class _WallState extends State<ScrapedLibraryPage> {
   late final config = widget.config;
   late final query = TextEditingController(text: widget.term);
-  List<ScrapedWork> works = [];
-  String? error;
-  bool loading = true;
-  String sort = '添加时间';
-  int kind = 0;
-  int generation = 0;
+  late final wall = ScrapedWallController(
+    ScrapedWallQuery(libraryId: config?.id, term: widget.term),
+  );
+  final scroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
-    ScrapedLibraryStore.revision.addListener(load);
-    load();
+    scroll.addListener(_loadNearEnd);
+    unawaited(wall.refresh());
+    wall.addListener(_wallChanged);
     if (widget.scanOnOpen && config?.autoUpdateOnOpen == true) {
       unawaited(scan());
     }
   }
 
+  void _wallChanged() {
+    setState(() {});
+    if (wall.hasMore && !wall.loading && wall.error == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadNearEnd();
+      });
+    }
+  }
+
+  void _loadNearEnd() {
+    if (scroll.hasClients &&
+        scroll.position.hasContentDimensions &&
+        scroll.position.extentAfter < 480) {
+      unawaited(wall.loadMore());
+    }
+  }
+
+  void _change({int? kind, ScrapedWallSort? sort, bool search = false}) {
+    if (scroll.hasClients) scroll.jumpTo(0);
+    wall.changeQuery(
+      ScrapedWallQuery(
+        libraryId: config?.id,
+        term: query.text,
+        kind: kind == null
+            ? wall.query.kind
+            : kind == 0
+            ? null
+            : ScrapedKind.values[kind - 1],
+        sort: sort ?? wall.query.sort,
+      ),
+      debounce: search,
+    );
+  }
+
   @override
   void dispose() {
-    ScrapedLibraryStore.revision.removeListener(load);
+    wall.dispose();
+    scroll.dispose();
     query.dispose();
     super.dispose();
   }
 
   Future<void> scan() =>
       ScrapedLibraryScanner.of(config!.id).start(config!, widget.prefs);
-  Future<void> load() async {
-    final request = ++generation;
-    final term = query.text.trim();
-    try {
-      final store = await ScrapedLibraryStore.open();
-      final result = config == null
-          ? await store.search(term)
-          : await store.works(config!.id);
-      if (mounted && request == generation) {
-        setState(() {
-          works = result;
-          loading = false;
-          error = null;
-        });
-      }
-    } catch (e) {
-      if (mounted && request == generation) {
-        setState(() => error = e.toString());
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final term = query.text.trim().toLowerCase();
-    final results =
-        works
-            .where(
-              (w) =>
-                  (kind == 0 || w.kind.index == kind - 1) &&
-                  '${w.title} ${w.originalTitle ?? ''}'.toLowerCase().contains(
-                    term,
-                  ),
-            )
-            .toList()
-          ..sort(
-            (a, b) => switch (sort) {
-              '年份' => (b.year ?? 0).compareTo(a.year ?? 0),
-              '评分' => (b.rating ?? 0).compareTo(a.rating ?? 0),
-              '标题' => a.title.compareTo(b.title),
-              _ => b.addedAt.compareTo(a.addedAt),
-            },
-          );
+    final results = wall.works;
     final columns = (MediaQuery.sizeOf(context).width / 116).floor().clamp(
       2,
       9,
@@ -276,7 +274,8 @@ class _WallState extends State<ScrapedLibraryPage> {
     return CoveCupertinoPage(
       title: config?.name ?? '本地与 NAS 媒体库',
       role: CoveCupertinoPageRole.standard,
-      onRefresh: config == null ? load : scan,
+      scrollController: scroll,
+      onRefresh: config == null ? wall.refresh : scan,
       trailing: config == null
           ? null
           : CoveCupertinoGlassIconButton(
@@ -297,61 +296,68 @@ class _WallState extends State<ScrapedLibraryPage> {
         CupertinoSearchTextField(
           controller: query,
           placeholder: '搜索影片',
-          onChanged: (_) {
-            if (config == null) {
-              load();
-            } else {
-              setState(() {});
-            }
-          },
+          onChanged: (_) => _change(search: true),
         ),
-        Row(
-          children: [
-            Expanded(
-              child: CupertinoSlidingSegmentedControl<int>(
-                groupValue: kind,
-                children: const {0: Text('全部'), 1: Text('电影'), 2: Text('剧集')},
-                onValueChanged: (v) => setState(() => kind = v ?? 0),
-              ),
-            ),
-            CoveMenuButton(
-              builder: (context, open, _) =>
-                  CupertinoButton(onPressed: open, child: Text(sort)),
-              actions: [
-                for (final label in ['添加时间', '年份', '评分', '标题'])
-                  CoveMenuAction(
-                    label: label,
-                    selected: sort == label,
-                    onPressed: () => setState(() => sort = label),
+        _filters(),
+        if (config != null) ScanProgress(config!.id),
+        for (var i = 0; i < results.length; i += columns)
+          Builder(
+            builder: (_) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var j = i; j < i + columns; j++)
+                  Expanded(
+                    child: j >= results.length
+                        ? const SizedBox.shrink()
+                        : poster(results[j]),
                   ),
               ],
             ),
-          ],
-        ),
-        if (config != null) ScanProgress(config!.id),
-        if (error != null)
-          LibraryNotice(error!)
-        else if (loading)
-          const CupertinoActivityIndicator()
+          ),
+        if (wall.error != null) ...[
+          const LibraryNotice('读取媒体库失败'),
+          CupertinoButton(onPressed: wall.retry, child: const Text('重试')),
+        ] else if (wall.loading)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: CupertinoActivityIndicator(),
+          )
         else if (results.isEmpty)
           const LibraryNotice('暂无影片'),
-        for (var i = 0; i < results.length; i += columns)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var j = i; j < i + columns; j++)
-                Expanded(
-                  child: j >= results.length
-                      ? const SizedBox.shrink()
-                      : poster(results[j]),
-                ),
-            ],
+      ],
+    );
+  }
+
+  Widget _filters() {
+    final kind = (wall.query.kind?.index ?? -1) + 1;
+    final sort = wall.query.sort;
+    return Row(
+      children: [
+        Expanded(
+          child: CupertinoSlidingSegmentedControl<int>(
+            groupValue: kind,
+            children: const {0: Text('全部'), 1: Text('电影'), 2: Text('剧集')},
+            onValueChanged: (v) => _change(kind: v ?? 0),
           ),
+        ),
+        CoveMenuButton(
+          builder: (context, open, _) =>
+              CupertinoButton(onPressed: open, child: Text(sort.label)),
+          actions: [
+            for (final option in ScrapedWallSort.values)
+              CoveMenuAction(
+                label: option.label,
+                selected: sort == option,
+                onPressed: () => _change(sort: option),
+              ),
+          ],
+        ),
       ],
     );
   }
 
   Widget poster(ScrapedWork work) => CupertinoButton(
+    key: ValueKey('poster-${work.id}'),
     padding: const EdgeInsets.fromLTRB(5, 6, 5, 14),
     onPressed: () => openScrapedPage<void>(
       context,
