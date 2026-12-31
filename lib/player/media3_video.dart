@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/storage/app_preferences.dart';
 import '../core/network/cove_http_client.dart';
+import 'android_player_surface.dart';
 import 'platform_channel_contract.dart';
 import 'player_engine.dart';
 import 'subtitle_playback_policy.dart';
@@ -193,7 +194,7 @@ class Media3Video extends StatefulWidget {
 class _Media3VideoState extends State<Media3Video> {
   @override
   Widget build(BuildContext context) {
-    return AndroidView(
+    return AndroidPlayerSurface(
       viewType: CovePlatformChannels.media3ViewType,
       creationParams: {
         'url': widget.source.url.toString(),
@@ -272,7 +273,6 @@ class _Media3VideoState extends State<Media3Video> {
         'initialSubtitleDisabled': widget.initialSubtitleDisabled,
         'ignoreInvalidCertificates': widget.ignoreInvalidCertificates,
       },
-      creationParamsCodec: const StandardMessageCodec(),
     );
   }
 }

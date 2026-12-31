@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/cove_feedback.dart';
 import '../../../app/cove_localizations.dart';
+import '../../../player/android_player_surface.dart';
 import '../../../player/platform_channel_contract.dart';
 import 'cove_danmaku_overlay.dart';
 import 'danmaku_models.dart';
@@ -234,9 +235,10 @@ class _SurfaceDanmakuOverlayState extends State<SurfaceDanmakuOverlay> {
                 top: region.top + verticalOffset,
                 width: region.width,
                 height: renderHeight,
-                child: AndroidView(
+                child: AndroidPlayerSurface(
                   viewType: CovePlatformChannels.danmakuSurfaceViewType,
                   onPlatformViewCreated: (id) {
+                    if (!mounted) return;
                     _channel = MethodChannel(
                       '${CovePlatformChannels.danmakuSurfaceViewType}/$id',
                     );

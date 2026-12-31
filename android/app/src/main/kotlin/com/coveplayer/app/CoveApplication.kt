@@ -91,7 +91,8 @@ class CoveApplication : Application() {
                     ?: "Unknown"
                 val className = safeTechnicalValue(frame.className, "UnknownClass")
                 val methodName = safeTechnicalValue(frame.methodName, "unknownMethod")
-                lines += "$className.$methodName($fileName:${frame.lineNumber})"
+                // 使用 JVM 内部类名格式，避免域名脱敏规则吞掉崩溃位置。
+                lines += "${className.replace('.', '/')}#$methodName($fileName:${frame.lineNumber})"
             }
             current = current.cause
             causes += 1
