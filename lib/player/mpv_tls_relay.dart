@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/network/cove_http_client.dart';
 import '../core/network/webdav_range_proxy.dart';
+import '../core/network/parallel_range_proxy.dart';
 import 'mpv_network_policy.dart';
 import 'relay_socket_stub.dart' if (dart.library.io) 'relay_socket_io.dart';
 import 'mpv_online_cache.dart';
@@ -18,13 +19,16 @@ class MpvTlsRelay {
     this.cache,
     this.startup,
     this.onStatus,
+    ParallelRangeProxy? parallelProxy,
     http.Client? client,
     DateTime Function()? now,
   }) : _client = client ?? CoveNetworkSecurity.createClient(),
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _parallelProxy = parallelProxy ?? ParallelRangeProxy();
 
   final void Function(int)? onStatus;
   final DateTime Function() _now;
+  final ParallelRangeProxy _parallelProxy;
   Uri? _resolvedUrl;
   DateTime? _expires;
   Future<void>? _probing;
@@ -136,8 +140,16 @@ class MpvTlsRelay {
   Future<Stream<List<int>>> readBytes(int start, int endExclusive) async {
     if (_disposed) return const Stream.empty();
     try {
-      final stream = _caching ? cache!.read(start, endExclusive)
-          : (await _readRange(start, endExclusive, _size)).stream.timeout(MpvNetworkPolicy.initialReadTimeout);
+      final stream = _caching
+          ? cache!.read(start, endExclusive)
+          : await _parallelProxy.open(
+              start: start,
+              length: endExclusive - start,
+              fetch: (from, to) async => (await _readRange(from, to, _size)).stream,
+              onCancel: () async {
+                if (!_disposed) return;
+              },
+            );
       return stream.handleError((Object error) {}, test: _isShutdownError);
     } on Object catch (error) {
       if (_isShutdownError(error)) return const Stream.empty();

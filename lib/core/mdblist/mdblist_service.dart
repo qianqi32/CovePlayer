@@ -2,8 +2,18 @@ import 'mdblist_batch_queue.dart';
 import 'mdblist_cache.dart';
 import 'mdblist_client.dart';
 import 'mdblist_models.dart';
+import 'mdblist_credentials.dart';
 
 class MdblistService {
+  static Future<MdblistService> fromSecureStorage({MdblistCache? cache}) async {
+    final credentials = await MdblistCredentials().read();
+    return MdblistService(
+      accessToken: credentials.accessToken,
+      apiKey: credentials.apiKey,
+      cache: cache,
+    );
+  }
+
   MdblistService({String? apiKey, String? accessToken, MdblistCache? cache})
       : _cache = cache ?? MdblistCache(),
         _client = (apiKey?.trim().isNotEmpty ?? false) || (accessToken?.trim().isNotEmpty ?? false)

@@ -233,6 +233,10 @@ class SeriesDownloads extends ChangeNotifier {
           );
           for (final item in candidates.take(rule.count)) {
             if (!current()) break;
+            // 自动缓存不得触碰当前正在播放的分集。
+            if (OfflinePlaybackProgress.shared.isActive(source, item.id)) {
+              continue;
+            }
             final downloadId = OfflineDownloads.idFor(source.id, item.id);
             final task = await OfflineDownloads.status(downloadId);
             if (task.state != OfflineDownloadState.none) {
