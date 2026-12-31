@@ -709,6 +709,9 @@ class TmdbMediaDetail {
     required this.imdbId,
     required this.isMovie,
     this.logoPath,
+    this.tvdbId,
+    this.backdropPath,
+    this.posterPath,
     this.cast = const [],
     this.artwork = const [],
     this.recommendations = const [],
@@ -719,6 +722,9 @@ class TmdbMediaDetail {
   });
 
   final String? logoPath;
+  final int? tvdbId;
+  final String? backdropPath;
+  final String? posterPath;
   final int id;
   final String title;
   final String? originalTitle;
@@ -771,6 +777,8 @@ class TmdbMediaDetail {
       title: (isMovie ? json['title'] : json['name']) as String? ?? '',
       originalTitle:
           (isMovie ? json['original_title'] : json['original_name']) as String?,
+      posterPath: json['poster_path'] as String?,
+      backdropPath: json['backdrop_path'] as String?,
       seasons: seasons is List
           ? seasons
                 .whereType<Map>()
@@ -793,6 +801,7 @@ class TmdbMediaDetail {
       runtimeMinutes: (runtime as num?)?.toInt(),
       homepage: json['homepage'] as String?,
       imdbId: ids['imdb_id'] as String?,
+      tvdbId: int.tryParse(ids['tvdb_id'].toString()),
       isMovie: isMovie,
       cast: (credits?['cast'] as List? ?? const [])
           .whereType<Map>()
