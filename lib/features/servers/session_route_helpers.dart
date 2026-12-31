@@ -1,6 +1,40 @@
 part of 'session_controller.dart';
 
 extension _SessionRouteHelpers on SessionController {
+  Future<Server> _importRoutes(Server login, List<String> routes) async {
+    final old = _servers.where((s) => s.id == login.id).firstOrNull;
+    if (routes.isEmpty && old == null) return login;
+    final manual = {
+      for (final route in old?.manualRoutes ?? const <ServerRoutePreference>[])
+        route.url: route,
+    };
+    final verified = <String>{
+      if (old?.instanceId == login.instanceId) ...?old?.verifiedRouteUrls,
+    };
+    final repository = EmbyDomainRoutesRepository(
+      requestTimeout: const Duration(seconds: 3),
+    );
+    try {
+      for (final url in routes.toSet()) {
+        if (url == login.url) continue;
+        final route = EmbyDomainRoute(name: Uri.parse(url).host, url: url);
+        manual[url] = ServerRoutePreference(name: route.name, url: url);
+        if (await repository.canActivate(login, route)) {
+          verified.add(url);
+        } else {
+          verified.remove(url);
+        }
+      }
+    } finally {
+      repository.dispose();
+    }
+    return login.copyWith(
+      manualRoutes: manual.values.toList(),
+      verifiedRouteUrls: verified.toList(),
+      routeOrder: [login.url, ...manual.keys],
+    );
+  }
+
   Future<void> _persistRecoveredRoute(Server before, String route) async {
     if (_isDisposed) return;
     final current = _servers.where((s) => s.id == before.id).firstOrNull;

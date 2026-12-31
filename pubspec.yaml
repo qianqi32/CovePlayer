@@ -1,7 +1,7 @@
 name: cove_player
 description: "CovePlayer for Emby and Jellyfin."
 publish_to: "none"
-version: 0.1.2-dev.90+4052
+version: 0.1.2-dev.91+4053
 
 environment:
   sdk: ^3.13.0
@@ -31,6 +31,7 @@ dependencies:
   url_launcher: ^6.3.2
   flutter_web_auth_2: ^6.0.0-alpha.8
   file_selector: ^1.0.3
+  archive: ^4.0.9
   pinyin: ^3.3.0
   package_info_plus: ^10.2.1
   device_info_plus: ^13.2.0

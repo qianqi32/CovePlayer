@@ -7,6 +7,8 @@ class BatchServerDraft {
     required this.username,
     required this.password,
     required this.kind,
+    this.routes = const [],
+    this.danmuUrl = '',
   });
 
   final int line;
@@ -14,6 +16,8 @@ class BatchServerDraft {
   final String username;
   final String password;
   final ServerKind kind;
+  final List<String> routes;
+  final String danmuUrl;
 }
 
 class BatchServerParseResult {
@@ -25,7 +29,10 @@ class BatchServerParseResult {
 }
 
 List<BatchServerParseResult> parseBatchServers(String value) {
-  if (value.contains('服务器地址') || value.contains('服务器URL')) {
+  if (RegExp(
+    r'(?:地址|线路|服务器URL|账号|用户密码|用户名|密码)\s*[:：]',
+    caseSensitive: false,
+  ).hasMatch(value)) {
     return _parseSharedText(value);
   }
   final results = <BatchServerParseResult>[];
@@ -70,28 +77,85 @@ List<BatchServerParseResult> parseBatchServers(String value) {
 }
 
 List<BatchServerParseResult> _parseSharedText(String value) {
-  final lines = value.split(RegExp(r'\r?\n'));
-  String find(List<String> labels) {
-    for (final line in lines) {
-      for (final label in labels) {
-        final index = line.indexOf(label);
-        if (index >= 0) {
-          final separator = line.indexOf(':', index) >= 0 ? ':' : '：';
-          return line.substring(line.indexOf(separator, index) + 1).trim();
-        }
+  final fields = <String, String>{};
+  final links = <String>{};
+  final address = RegExp(
+    r'^(?:服务器(?:地址|url)?|地址|(?:备用|主|直连|国内|海外)?线路[一二三四五六七八九\d]*)(?:地址)?$',
+    caseSensitive: false,
+  );
+  for (final raw in value.split(RegExp(r'\r?\n'))) {
+    final line = raw.trim().replaceFirst(
+      RegExp(r'^[^a-zA-Z0-9\u4e00-\u9fff]+'),
+      '',
+    );
+    final field = RegExp(r'^([^：:]+)[:：]\s*(.*)$').firstMatch(line);
+    if (field == null) continue;
+    final key = field[1]!.trim().replaceAll(' ', '');
+    final content = field[2]!.trim();
+    if (address.hasMatch(key) || line.startsWith(RegExp(r'https?://'))) {
+      for (final match in RegExp(
+        r'https?://[^\s,，;；]+',
+        caseSensitive: false,
+      ).allMatches(line)) {
+        links.add(match[0]!);
       }
+      if (address.hasMatch(key) &&
+          !content.contains('://') &&
+          content.isNotEmpty &&
+          content.contains('.')) {
+        links.add('https://$content');
+      }
+    } else {
+      fields[key] = content;
     }
-    return '';
   }
-  final url = find(['服务器地址', '服务器URL', '地址']);
-  final username = find(['用户名', '账号', '用户']);
-  final password = find(['用户密码', '密码']);
-  final kindValue = find(['类型', '服务器类型']).toLowerCase();
-  final kind = kindValue.contains('jelly') ? ServerKind.jellyfin : ServerKind.emby;
-  if (url.isEmpty || username.isEmpty || password.isEmpty) {
-    return [const BatchServerParseResult(error: '未找到完整的服务器地址、用户名和密码')];
+  final password = fields['用户密码'] ?? fields['密码'] ?? '';
+  final user = fields['用户名'] ?? fields['账号'] ?? fields['用户'] ?? '';
+  final type = fields['服务器类型'] ?? fields['类型'] ?? '';
+  final urls = links
+      .map(
+        (url) => serverImportUrl(url, port: fields['端口'], path: fields['路径']),
+      )
+      .nonNulls
+      .toList();
+  if (urls.isEmpty || user.isEmpty) {
+    return [const BatchServerParseResult(error: '未找到服务器地址或用户名')];
   }
-  return [BatchServerParseResult(draft: BatchServerDraft(line: 1, url: url, username: username, password: password, kind: kind))];
+  return [
+    BatchServerParseResult(
+      draft: BatchServerDraft(
+        line: 1,
+        url: urls.first,
+        routes: urls.skip(1).toList(),
+        username: user,
+        password: password,
+        kind: type.toLowerCase().contains('jelly')
+            ? ServerKind.jellyfin
+            : ServerKind.emby,
+        danmuUrl: fields['弹幕接口'] ?? fields['弹幕API'] ?? '',
+      ),
+    ),
+  ];
+}
+
+String? serverImportUrl(String value, {String? port, String? path}) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      !const {'http', 'https'}.contains(uri.scheme) ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return null;
+  }
+  final number = uri.hasPort ? uri.port : int.tryParse(port ?? '');
+  if (number != null && (number <= 0 || number > 65535)) return null;
+  return uri
+      .replace(
+        port: number,
+        path: uri.path.isEmpty || uri.path == '/' ? path : null,
+      )
+      .toString();
 }
 
 class BatchServerImportResult {

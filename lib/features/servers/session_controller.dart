@@ -8,6 +8,7 @@ import '../../core/storage/session_store.dart';
 import 'server.dart';
 import 'server_session_cache.dart';
 import 'batch_server_import.dart';
+import 'emby_domain_routes_repository.dart';
 import 'server_authenticator.dart';
 
 part 'session_route_helpers.dart';
@@ -296,17 +297,18 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
     for (final draft in drafts) {
       try {
-        final server = await _authenticator.login(
+        final login = await _authenticator.login(
           kind: draft.kind,
           serverUrl: draft.url,
           username: draft.username,
           password: draft.password,
         );
+        final server = await _importRoutes(login, draft.routes);
         ServerSessionCache.shared.invalidateSession(server);
         _servers = [..._servers.where((item) => item.id != server.id), server];
         _expiredSessions.remove(server.id);
         _serverReachability[server.id] = true;
-        _activeServer ??= server;
+        if (_activeServer == null || _activeServer!.id == server.id) _activeServer = server;
         await _rememberPassword(server, draft.password);
         results.add(BatchServerImportResult(draft: draft));
       } on ServerAuthenticationException catch (error) {

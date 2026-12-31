@@ -38,6 +38,9 @@ void main() {
     requires('lib/features/library/media_server_repository_requests.dart', ['failover.read(', 'publicServerId(url)']);
     requires('lib/features/servers/server_authenticator.dart', ['instanceId:']);
   });
+  test('批量迁移须先预览再登录', () {
+    requires('lib/features/home/home_server_actions.dart', ['ServerBatchImporter.decode', 'ServerImportPreview(', 'importBatch(drafts)']);
+  });
   test('追剧订阅使用原生空间预算并保护播放项', () {
     requires('$player/series_downloads.dart',['AutoDownloadPlanner.checkSpace','OfflineDownloads.storageStatus()', 'removeSubscription(', '_playing(source']);
     requires('$player/offline_downloads_content.dart',['showSeriesSubscriptions']);

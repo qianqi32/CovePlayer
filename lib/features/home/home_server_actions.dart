@@ -213,76 +213,65 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
             onPressed: () => Navigator.pop(context),
           ),
           CoveDialogAction(
+            label: '选择备份文件',
+            onPressed: () => Navigator.pop(context, ''),
+          ),
+          CoveDialogAction(
             label: context.l10n.text('预览导入'),
             tone: CoveButtonTone.filled,
-            onPressed: () => Navigator.pop(context, input.text),
+            onPressed: () => Navigator.pop(context, input.text.isEmpty ? null : input.text),
           ),
         ],
       ),
     );
     input.dispose();
     if (raw == null) return;
-    final parsed = parseBatchServers(raw);
-    final drafts = parsed
-        .where((entry) => entry.isValid)
-        .map((entry) => entry.draft!)
-        .toList();
-    if (drafts.isEmpty) {
-      if (mounted) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('没有可导入的服务器，请检查文本格式'),
-          severity: CoveFeedbackSeverity.warning,
-        );
+    final List<BatchServerParseResult> parsed;
+    if (raw.isEmpty) {
+      try {
+        final file = await openFile(acceptedTypeGroups: const [
+          XTypeGroup(label: '播放器备份', extensions: ['json', 'gz', 'zip']),
+        ]);
+        if (file == null) return;
+        if (await file.length() > ServerBatchImporter.limit) {
+          throw const FormatException('备份过大');
+        }
+        parsed = await ServerBatchImporter.decode(await file.readAsBytes());
+      } catch (_) {
+        if (mounted) showCoveFeedback(context, '无法读取备份，请检查文件格式与大小（上限 4 MiB）');
+        return;
       }
-      return;
+    } else {
+      parsed = parseBatchServers(raw);
     }
     if (!mounted) return;
-    final confirmed = await showCoveDialog<bool>(
-      context,
-      builder: (context) => CoveDialog(
-        title: Text(
-          context.l10n.format('确认导入 {count} 个服务器', {'count': drafts.length}),
-        ),
-        content: SizedBox(
-          width: 480,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final draft in drafts)
-                ListTile(
-                  leading: Icon(
-                    draft.kind == ServerKind.emby
-                        ? Icons.video_library_outlined
-                        : Icons.cloud_outlined,
-                  ),
-                  title: Text(draft.url),
-                  subtitle: Text('${draft.username} · ${draft.kind.name}'),
-                ),
-              for (final invalid in parsed.where((entry) => !entry.isValid))
-                ListTile(
-                  leading: const Icon(Icons.error_outline),
-                  title: Text(context.l10n.text('已跳过无效条目')),
-                  subtitle: Text(invalid.error!),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          CoveDialogAction(
-            label: context.l10n.text('取消'),
-            onPressed: () => Navigator.pop(context, false),
-          ),
-          CoveDialogAction(
-            label: context.l10n.text('开始验证并导入'),
-            tone: CoveButtonTone.filled,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
+    if (!parsed.any((e) => e.isValid)) {
+      showCoveFeedback(context, '未找到服务器，请检查导入格式');
+      return;
+    }
+    final drafts = await showCoveDialog<List<BatchServerDraft>>(
+      context, builder: (_) => ServerImportPreview(entries: parsed),
     );
-    if (confirmed != true) return;
+    if (drafts == null || !mounted) return;
     final results = await widget.sessionController.importBatch(drafts);
+    if (!mounted) return;
+    final endpoints = [...widget.preferences.danmuApiEndpoints];
+    for (final result in results.where((r) => r.isSuccess)) {
+      final url = result.draft.danmuUrl;
+      if (url.isEmpty) continue;
+      final endpoint = DanmuApiEndpoint.tryParse(name: '', baseUrl: url);
+      if (endpoint != null && !endpoints.any((e) => e.baseUrl == endpoint.baseUrl)) {
+        endpoints.add(endpoint);
+      }
+    }
+    if (endpoints.length > widget.preferences.danmuApiEndpoints.length) {
+      try {
+        await widget.preferences.setDanmuApiEndpoints(endpoints);
+      } catch (_) {
+        if (mounted) showCoveFeedback(context, '服务器已导入，弹幕接口保存失败');
+        return;
+      }
+    }
     if (!mounted) return;
     final failures = results.where((result) => !result.isSuccess).length;
     showCoveFeedback(
