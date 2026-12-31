@@ -98,16 +98,16 @@ class EmbyDomainRoutesRepository {
     }
     if (server.kind != ServerKind.emby) return false;
     if (_sameUrl(route.url, server.originUrl)) return true;
-    final expected = await _serverId(server.originUrl, server.token);
+    final expected = server.instanceId ?? await publicServerId(server.originUrl);
     if (expected == null) return false;
-    final candidate = await _serverId(route.url, server.token);
+    final candidate = await publicServerId(route.url);
     return candidate != null && candidate == expected;
   }
 
-  /// Measures an authenticated request and accepts a route only when it
+  /// Measures a public identity request and accepts a route only when it
   /// identifies as the same Emby instance. This is intentionally HTTP based:
   /// ICMP is unavailable on several supported platforms and cannot validate
-  /// the authenticated server identity.
+  /// the server identity.
   Future<EmbyRouteProbe> probe(Server server, EmbyDomainRoute route) async {
     final stopwatch = Stopwatch()..start();
     final verified = normalizeRouteUrl(route.url) != null &&
@@ -195,11 +195,12 @@ class EmbyDomainRoutesRepository {
   String _cacheKey(Server server) =>
       normalizeRouteUrl(server.originUrl) ?? server.originUrl.trim();
 
-  Future<String?> _serverId(String baseUrl, String token) async {
+  Future<String?> publicServerId(String baseUrl) async {
     for (final uri in _systemInfoUris(baseUrl)) {
       try {
         final response = await _client
-            .get(uri, headers: withCovePlayerUserAgent({'X-Emby-Token': token}))
+            .send(http.Request('GET', uri)..followRedirects = false)
+            .then(http.Response.fromStream)
             .timeout(requestTimeout);
         if (response.statusCode < 200 || response.statusCode >= 300) {
           continue;

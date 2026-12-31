@@ -34,6 +34,10 @@ void main() {
     }
     requires('lib/features/home/media_rail_cards.dart', ['MediaExternalRatings(']);
   });
+  test('只读请求先验证线路身份', () {
+    requires('lib/features/library/media_server_repository_requests.dart', ['failover.read(', 'publicServerId(url)']);
+    requires('lib/features/servers/server_authenticator.dart', ['instanceId:']);
+  });
   test('追剧订阅使用原生空间预算并保护播放项', () {
     requires('$player/series_downloads.dart',['AutoDownloadPlanner.checkSpace','OfflineDownloads.storageStatus()', 'removeSubscription(', '_playing(source']);
     requires('$player/offline_downloads_content.dart',['showSeriesSubscriptions']);

@@ -30,6 +30,7 @@ class Server {
     required this.userName,
     required this.deviceId,
     this._originUrl = '',
+    this.instanceId,
     this.serverName,
     this.allowDownloads,
     this.icon,
@@ -57,6 +58,7 @@ class Server {
   final String userName;
   final String deviceId;
   final String _originUrl;
+  final String? instanceId;
   final String? serverName;
   final bool? allowDownloads;
   final String? icon;
@@ -113,6 +115,7 @@ class Server {
     String? url,
     String? originUrl,
     String? userName,
+    String? instanceId,
     String? serverName,
     String? icon,
     String? streamUrlPrefix,
@@ -139,6 +142,7 @@ class Server {
     userName: userName ?? this.userName,
     deviceId: deviceId,
     originUrl: originUrl ?? this.originUrl,
+    instanceId: instanceId ?? this.instanceId,
     serverName: serverName ?? this.serverName,
     icon: icon ?? this.icon,
     streamUrlPrefix: streamUrlPrefix ?? this.streamUrlPrefix,
@@ -175,6 +179,7 @@ class Server {
     'userId': userId,
     'userName': userName,
     'deviceId': deviceId,
+    'instanceId': ?instanceId,
     'serverName': ?serverName,
     'icon': ?icon,
     'streamUrlPrefix': streamUrlPrefix,
@@ -222,6 +227,7 @@ class Server {
         userName: _requiredBackupString(fields, 'userName'),
         deviceId: _requiredBackupString(fields, 'deviceId'),
         originUrl: _optionalBackupUrl(fields, 'originUrl') ?? url,
+        instanceId: _optionalBackupString(fields, 'instanceId'),
         serverName: _optionalBackupString(fields, 'serverName'),
         icon: _optionalBackupString(fields, 'icon'),
         streamUrlPrefix: _optionalBackupString(fields, 'streamUrlPrefix') ?? '',

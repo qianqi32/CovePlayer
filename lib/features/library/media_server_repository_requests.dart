@@ -9,8 +9,12 @@ class HomeRequestQueue {
   final _slots = <String, List<Completer<void>>>{};
   final _limits = <Object, DateTime>{};
 
-  Future<http.Response> send(Server server, Future<void> abort,
-      Future<http.Response> Function() request, DateTime Function() now) async {
+  Future<http.Response> send(
+    Server server,
+    Future<void> abort,
+    Future<http.Response> Function() request,
+    DateTime Function() now,
+  ) async {
     final slots = _slots.putIfAbsent(server.id, () => []);
     final slot = Completer<void>();
     slots.add(slot);
@@ -23,12 +27,22 @@ class HomeRequestQueue {
     try {
       await slot.future;
       if (cancelled) throw http.RequestAbortedException();
-      final key = (server.id, server.originUrl, server.userId, server.token, server.deviceId);
+      final key = (
+        server.id,
+        server.originUrl,
+        server.userId,
+        server.token,
+        server.deviceId,
+      );
       final time = now();
       _limits.removeWhere((_, until) => !until.isAfter(time));
       final until = _limits[key];
       if (until != null) {
-        throw MediaServerException('请求过于频繁', statusCode: 429, retryAfter: until.difference(time));
+        throw MediaServerException(
+          '请求过于频繁',
+          statusCode: 429,
+          retryAfter: until.difference(time),
+        );
       }
       final response = await request();
       if (response.statusCode == 429) {
@@ -55,19 +69,35 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     _routeCooldowns.removeWhere((key, _) => key.startsWith(prefix));
   }
 
-  Future<void> prefetchDanmaku(Server server,String itemId) async {
+  Future<void> prefetchDanmaku(Server server, String itemId) async {
     final abort = Completer<void>();
-    if (!PlaybackPreloadGate.acquire(server.id,abort,(){if (!abort.isCompleted) abort.complete();})) return;
+    if (!PlaybackPreloadGate.acquire(server.id, abort, () {
+      if (!abort.isCompleted) abort.complete();
+    })) {
+      return;
+    }
     try {
-      final data = await embyDanmaku(server,itemId,abortTrigger:abort.future);
+      final data = await embyDanmaku(
+        server,
+        itemId,
+        abortTrigger: abort.future,
+      );
       if (!abort.isCompleted && !_disposeAbort.isCompleted) {
-        _nextDanmaku = (scope:_sessionCache.serverKey(server),item:itemId,
-          expires:_now().add(const Duration(seconds:45)),data:data);
+        _nextDanmaku = (
+          scope: _sessionCache.serverKey(server),
+          item: itemId,
+          expires: _now().add(const Duration(seconds: 45)),
+          data: data,
+        );
       }
     } on Object catch (error) {
       if (!abort.isCompleted) {
-        RuntimeDiagnosticLog.instance.record(level:RuntimeDiagnosticLevel.warning,
-          category: RuntimeDiagnosticCategory.playback,event:'next_danmaku_failed',fields:{'error_type':error.runtimeType});
+        RuntimeDiagnosticLog.instance.record(
+          level: RuntimeDiagnosticLevel.warning,
+          category: RuntimeDiagnosticCategory.playback,
+          event: 'next_danmaku_failed',
+          fields: {'error_type': error.runtimeType},
+        );
       }
     } finally {
       PlaybackPreloadGate.release(abort);
@@ -81,7 +111,10 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
   }) async {
     final cached = _nextDanmaku;
     _nextDanmaku = null;
-    if (cached != null && cached.scope == _sessionCache.serverKey(server) && cached.item == itemId && _now().isBefore(cached.expires)) {
+    if (cached != null &&
+        cached.scope == _sessionCache.serverKey(server) &&
+        cached.item == itemId &&
+        _now().isBefore(cached.expires)) {
       return cached.data;
     }
     final response = await _getWithEmbyBase(
@@ -162,67 +195,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     String path, [
     Map<String, String>? query,
   ]) async {
-    final effectiveAbort = _sessionAbortFor(server);
-    final sessionKey = _sessionCache.serverKey(server);
-    final now = _now();
-    final limitedUntil = _serverRateLimits[sessionKey];
-    if (limitedUntil != null && limitedUntil.isAfter(now)) {
-      throw MediaServerException(
-        '请求过于频繁，请稍后重试。',
-        statusCode: 429,
-        retryAfter: limitedUntil.difference(now),
-      );
-    }
-
-    Object? firstError;
-    StackTrace? firstStackTrace;
-    final routes = _candidateRoutesForSession(server, sessionKey, now);
-    for (final route in routes) {
-      final cooldownKey = '$sessionKey\u0000$route';
-      final routedServer = route == server.url
-          ? server
-          : server.copyWith(url: route);
-      try {
-        final response = await _getAtBase(
-          routedServer,
-          route,
-          path,
-          query,
-          abortTrigger: effectiveAbort,
-        );
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw _responseException(response);
-        }
-        _routeCooldowns.remove(cooldownKey);
-        if (route != server.url) {
-          _preferredRequestRoutes[sessionKey] = route;
-          _resolvedImageBases[server.id] = route;
-          _sessionCache.rememberApiBase(server, route);
-        }
-        return response;
-      } on http.RequestAbortedException {
-        rethrow;
-      } on MediaServerException catch (error, stackTrace) {
-        if (error.statusCode == 429) {
-          final retryAfter = error.retryAfter;
-          if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = _now().add(retryAfter);
-          }
-          rethrow;
-        }
-        if (!_isRetryableRouteFailure(error)) rethrow;
-        firstError ??= error;
-        firstStackTrace ??= stackTrace;
-        _routeCooldowns[cooldownKey] = now.add(routeFailureCooldown);
-      }
-    }
-    if (firstError != null) {
-      Error.throwWithStackTrace(firstError, firstStackTrace!);
-    }
-    throw const MediaServerException(
-      '无法连接服务器，请检查网络后重试。',
-      isTransportFailure: true,
-    );
+    return _readWithRecovery(server, path, query, compatible: false);
   }
 
   Future<http.Response> _getWithEmbyBase(
@@ -231,67 +204,102 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     Map<String, String>? query, {
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex) throw const MediaServerException('Plex 不支持此操作',statusCode:501);
-    final effectiveAbort = _combinedAbort(
-      abortTrigger,
-      _sessionAbortFor(server),
+    if (server.kind == ServerKind.plex) {
+      throw const MediaServerException('Plex 不支持此操作', statusCode: 501);
+    }
+    return _readWithRecovery(
+      server,
+      path,
+      query,
+      compatible: true,
+      abortTrigger: abortTrigger,
     );
-    final sessionKey = _sessionCache.serverKey(server);
+  }
+
+  Future<http.Response> _readWithRecovery(
+    Server server,
+    String path,
+    Map<String, String>? query, {
+    required bool compatible,
+    Future<void>? abortTrigger,
+  }) async {
+    final abort = _combinedAbort(abortTrigger, _sessionAbortFor(server));
+    final key = _sessionCache.serverKey(server);
     final now = _now();
-    final limitedUntil = _serverRateLimits[sessionKey];
-    if (limitedUntil != null && limitedUntil.isAfter(now)) {
+    final until = _serverRateLimits[key];
+    if (until != null && until.isAfter(now)) {
       throw MediaServerException(
         '请求过于频繁，请稍后重试。',
         statusCode: 429,
-        retryAfter: limitedUntil.difference(now),
+        retryAfter: until.difference(now),
       );
     }
-
-    Object? firstError;
-    StackTrace? firstStackTrace;
-    final routes = _candidateRoutesForSession(server, sessionKey, now);
-    for (final route in routes) {
-      final cooldownKey = '$sessionKey\u0000$route';
-      final routedServer = route == server.url
-          ? server
-          : server.copyWith(url: route);
-      try {
-        final response = await _getWithEmbyBaseOnRoute(
-          routedServer,
+    final routes = _candidateRoutesForSession(server, key, now);
+    Future<http.Response> request(String url) async {
+      final source = url == server.url ? server : server.copyWith(url: url);
+      if (compatible) {
+        return _getWithEmbyBaseOnRoute(
+          source,
           path,
           query,
-          abortTrigger: effectiveAbort,
-          useSessionCache: route == server.url,
+          abortTrigger: abort,
+          useSessionCache: url == server.url,
         );
-        _routeCooldowns.remove(cooldownKey);
-        if (route != server.url) {
-          _preferredRequestRoutes[sessionKey] = route;
-          _sessionCache.rememberApiBase(server, route);
-        }
-        return response;
-      } on http.RequestAbortedException {
-        rethrow;
-      } on MediaServerException catch (error, stackTrace) {
-        if (error.statusCode == 429) {
-          final retryAfter = error.retryAfter;
-          if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = _now().add(retryAfter);
-          }
-          rethrow;
-        }
-        if (!_isRetryableRouteFailure(error)) rethrow;
-        firstError ??= error;
-        firstStackTrace ??= stackTrace;
-        _routeCooldowns[cooldownKey] = now.add(routeFailureCooldown);
       }
+      final response = await _getAtBase(
+        source,
+        url,
+        path,
+        query,
+        abortTrigger: abort,
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _responseException(response);
+      }
+      return response;
     }
-    if (firstError != null) {
-      Error.throwWithStackTrace(firstError, firstStackTrace!);
+
+    try {
+      if (routes.length == 1 || server.kind != ServerKind.emby) {
+        return await request(routes.first);
+      }
+      return await _sessionCache.failover.read(
+        session: key,
+        instanceId: server.instanceId,
+        routes: routes,
+        request: request,
+        transportFailure: (e) =>
+            e is MediaServerException &&
+            e.isTransportFailure &&
+            e.statusCode == null,
+        probe: (url) async {
+          final fresh = EmbyDomainRoutesRepository(
+            client: _ownsClient ? null : _client,
+            requestTimeout: const Duration(seconds: 2),
+          );
+          try {
+            return await fresh.publicServerId(url);
+          } finally {
+            fresh.dispose();
+          }
+        },
+        commit: (url) async {
+          await _sessionCache.persistRoute?.call(server, url);
+          _routeCooldowns['$key\u0000${routes.first}'] = _now().add(
+            routeFailureCooldown,
+          );
+          _preferredRequestRoutes[key] = url;
+          _resolvedImageBases[server.id] = url;
+          _sessionCache.rememberApiBase(server, url);
+        },
+      );
+    } on MediaServerException catch (error) {
+      final delay = error.retryAfter;
+      if (error.statusCode == 429 && delay != null && delay > Duration.zero) {
+        _serverRateLimits[key] = _now().add(delay);
+      }
+      rethrow;
     }
-    throw const MediaServerException(
-      '无法连接服务器，请检查网络后重试。',
-      isTransportFailure: true,
-    );
   }
 
   Future<http.Response> _getWithEmbyBaseOnRoute(
@@ -401,10 +409,6 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     return values.isEmpty ? [server.url] : values;
   }
 
-  bool _isRetryableRouteFailure(MediaServerException error) =>
-      error.isTransportFailure ||
-      const {500, 502, 503, 504}.contains(error.statusCode);
-
   String? _normalizedRouteUrl(String value) {
     final uri = Uri.tryParse(value.trim());
     if (uri == null ||
@@ -446,7 +450,9 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     Future<void>? abortTrigger,
     bool pinToServerUrl = false,
   }) async {
-    if (server.kind == ServerKind.plex) throw const MediaServerException('Plex 不支持此操作',statusCode:501);
+    if (server.kind == ServerKind.plex) {
+      throw const MediaServerException('Plex 不支持此操作', statusCode: 501);
+    }
     final requestAbort = abortTrigger == null
         ? _sessionAbortFor(server)
         : Future.any<void>([_sessionAbortFor(server), abortTrigger]);
@@ -477,73 +483,27 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
       );
     }
 
-    Object? firstError;
-    StackTrace? firstStackTrace;
-    http.Response? firstGatewayResponse;
-    final routes = _candidateRoutesForSession(server, sessionKey, now);
-    for (final route in routes) {
-      final cooldownKey = '$sessionKey\u0000$route';
-      final routedServer = route == server.url
-          ? server
-          : server.copyWith(url: route);
-      try {
-        final response = await _postWithEmbyBaseOnRoute(
-          routedServer,
-          path,
-          remove: remove,
-          query: query,
-          contentType: contentType,
-          body: body,
-          requestHeaders: requestHeaders,
-          timeout: timeout,
-          abortTrigger: requestAbort,
-          useSessionCache: route == server.url,
-          cacheServer: server,
-        );
-        if (response.statusCode == 429) {
-          final retryAfter = parseRetryAfter(response.headers['retry-after'], _now());
-          if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = _now().add(retryAfter);
-          }
-          return response;
-        }
-        if (const {502, 503, 504}.contains(response.statusCode)) {
-          firstGatewayResponse ??= response;
-          _routeCooldowns[cooldownKey] = now.add(routeFailureCooldown);
-          continue;
-        }
-        _routeCooldowns.remove(cooldownKey);
-        if (route != server.url &&
-            response.statusCode >= 200 &&
-            response.statusCode < 300) {
-          _preferredRequestRoutes[sessionKey] = route;
-          _sessionCache.rememberApiBase(server, route);
-        }
-        return response;
-      } on http.RequestAbortedException {
-        rethrow;
-      } on MediaServerException catch (error, stackTrace) {
-        if (error.statusCode == 429) {
-          final retryAfter = error.retryAfter;
-          if (retryAfter != null && retryAfter > Duration.zero) {
-            _serverRateLimits[sessionKey] = _now().add(retryAfter);
-          }
-          rethrow;
-        }
-        if (!_isRetryableRouteFailure(error)) rethrow;
-        firstError ??= error;
-        firstStackTrace ??= stackTrace;
-        _routeCooldowns[cooldownKey] = now.add(routeFailureCooldown);
+    // 写入只发往当前会话，不因连接异常或网关响应重放。
+    final response = await _postWithEmbyBaseOnRoute(
+      server,
+      path,
+      remove: remove,
+      query: query,
+      contentType: contentType,
+      body: body,
+      requestHeaders: requestHeaders,
+      timeout: timeout,
+      abortTrigger: requestAbort,
+      useSessionCache: true,
+      cacheServer: server,
+    );
+    if (response.statusCode == 429) {
+      final delay = parseRetryAfter(response.headers['retry-after'], _now());
+      if (delay != null && delay > Duration.zero) {
+        _serverRateLimits[sessionKey] = _now().add(delay);
       }
     }
-    if (firstGatewayResponse != null) return firstGatewayResponse;
-    if (firstError != null) {
-      Error.throwWithStackTrace(firstError, firstStackTrace!);
-    }
-    throw const MediaServerException(
-      '无法连接服务器，请检查网络后重试。',
-      isTransportFailure: true,
-    );
+    return response;
   }
 
   Future<http.Response> _postWithEmbyBaseOnRoute(
@@ -713,14 +673,14 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
           onResolvedBase: onResolvedBase,
         )
       : _postWithEmbyBase(
-    server,
-    '/Items/$itemId/PlaybackInfo',
-    query: {'UserId': server.userId, ...?query},
-    body: body,
-    requestHeaders: {...headers, 'Content-Type': 'application/json'},
-    timeout: timeout,
-    abortTrigger: abortTrigger,
-  );
+          server,
+          '/Items/$itemId/PlaybackInfo',
+          query: {'UserId': server.userId, ...?query},
+          body: body,
+          requestHeaders: {...headers, 'Content-Type': 'application/json'},
+          timeout: timeout,
+          abortTrigger: abortTrigger,
+        );
 
   Future<http.Response> _diagnosticRequest({
     required String method,
@@ -801,23 +761,36 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
     try {
       final gate = OriginTrafficGate.instance;
       gate.bind(server.id, uri);
-      Future<http.Response> send() => gate.run(uri, () async {
-        final response = await sendAbortableHttpRequest(
-        client: _client,
-        method: method,
-        uri: uri,
-        timeout: timeout ?? requestTimeout,
-        followRedirects: !headers.containsKey('X-Plex-Token'),
-        headers: headers,
-        body: body,
-        abortTrigger: combinedAbort,
-        );
-        gate.response(uri, response.statusCode, response.headers['retry-after']);
-        return response;
-      }, playback: uri.path.toLowerCase().endsWith('/playbackinfo'),
-          background: homeRequests != null, abort: combinedAbort);
-      final response = await (homeRequests?.send(server, combinedAbort, send, _now) ?? send());
-      if (response.statusCode == 403) PlaybackPreloadGate.status(server.id, 403);
+      Future<http.Response> send() => gate.run(
+        uri,
+        () async {
+          final response = await sendAbortableHttpRequest(
+            client: _client,
+            method: method,
+            uri: uri,
+            timeout: timeout ?? requestTimeout,
+            followRedirects: !headers.containsKey('X-Plex-Token'),
+            headers: headers,
+            body: body,
+            abortTrigger: combinedAbort,
+          );
+          gate.response(
+            uri,
+            response.statusCode,
+            response.headers['retry-after'],
+          );
+          return response;
+        },
+        playback: uri.path.toLowerCase().endsWith('/playbackinfo'),
+        background: homeRequests != null,
+        abort: combinedAbort,
+      );
+      final response =
+          await (homeRequests?.send(server, combinedAbort, send, _now) ??
+              send());
+      if (response.statusCode == 403) {
+        PlaybackPreloadGate.status(server.id, 403);
+      }
       return response;
     } on AbortableHttpTimeoutException {
       throw const MediaServerException(

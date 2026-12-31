@@ -213,6 +213,7 @@ class ServerAuthenticator {
       userId: userId,
       userName: userName,
       deviceId: deviceId,
+      instanceId: (body['ServerId'] ?? serverInfo?['Id'])?.toString(),
       serverName: serverName,
       icon: _defaultIcon(detectedKind, url, userId, primaryImageTag),
     );

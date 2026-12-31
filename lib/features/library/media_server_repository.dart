@@ -17,6 +17,7 @@ import '../../core/trakt/trakt_service.dart';
 import '../player/device_profile.dart';
 import '../player/offline_playback_progress.dart';
 import '../player/offline_download.dart';
+import '../servers/emby_domain_routes_repository.dart';
 import '../servers/server.dart';
 import '../servers/server_session_cache.dart';
 import '../player/playback_target.dart';

@@ -11,6 +11,7 @@ const _backup = 'https://backup.example.com';
 
 Server _server({bool verified = true}) => Server(
   id: 'server-1',
+  instanceId: 'instance',
   kind: ServerKind.emby,
   url: _primary,
   token: 'token',
@@ -23,12 +24,46 @@ Server _server({bool verified = true}) => Server(
 );
 
 void main() {
+  for (final recovered in [true, false]) {
+    test('原位探测恢复或拒绝异服身份 $recovered', () async {
+      var reads = 0;
+      final client = _RouteClient((request) {
+        if (request.url.path.endsWith('/System/Info/Public')) {
+          expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+          if (request.url.host == 'primary.example.com') {
+            return recovered
+                ? http.Response('{"Id":"instance"}', 200)
+                : http.Response('', 503);
+          }
+          return http.Response('{"Id":"different"}', 200);
+        }
+        expect(request.url.host, 'primary.example.com');
+        if (reads++ == 0) throw http.ClientException('stale');
+        return _itemsResponse();
+      });
+      final repo = MediaServerRepository(client: client);
+      addTearDown(repo.dispose);
+      if (recovered) {
+        expect(await repo.libraries(_server()), isEmpty);
+      } else {
+        await expectLater(
+          repo.libraries(_server()),
+          throwsA(isA<MediaServerException>()),
+        );
+      }
+      expect(reads, recovered ? 2 : 1);
+    });
+  }
   test(
     'GET transport failures fail over to a verified same-server route',
     () async {
       final client = _RouteClient((request) {
         if (request.url.host == 'primary.example.com') {
           throw http.ClientException('offline', request.url);
+        }
+        if (request.url.path.endsWith('/System/Info/Public')) {
+          expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+          return http.Response('{"Id":"instance"}', 200);
         }
         return _itemsResponse();
       });
@@ -38,11 +73,14 @@ void main() {
       final libraries = await repository.libraries(_server());
 
       expect(libraries, isEmpty);
-      expect(client.hosts, ['primary.example.com', 'backup.example.com']);
+      expect(client.hosts, [
+        ...List.filled(3, 'primary.example.com'),
+        ...List.filled(2, 'backup.example.com'),
+      ]);
     },
   );
 
-  test('only explicitly retryable 5xx responses switch routes', () async {
+  test('503 保留当前线路', () async {
     final client = _RouteClient(
       (request) => request.url.host == 'primary.example.com'
           ? http.Response('', 503)
@@ -51,9 +89,11 @@ void main() {
     final repository = MediaServerRepository(client: client);
     addTearDown(repository.dispose);
 
-    await repository.libraries(_server());
-
-    expect(client.hosts, ['primary.example.com', 'backup.example.com']);
+    await expectLater(
+      repository.libraries(_server()),
+      throwsA(isA<MediaServerException>()),
+    );
+    expect(client.hosts, ['primary.example.com']);
   });
 
   for (final status in [401, 403, 404]) {
@@ -127,9 +167,8 @@ void main() {
       });
       final repository = MediaServerRepository(client: client);
       addTearDown(repository.dispose);
-      final restored = _server(
-        verified: false,
-      ).copyWith(originUrl: 'https://unverified-origin.example.com');
+      final restored = _server(verified: false)
+          .copyWith(originUrl: 'https://unverified-origin.example.com');
 
       await expectLater(
         repository.libraries(restored),
@@ -147,6 +186,10 @@ void main() {
         if (request.url.host == 'primary.example.com') {
           throw http.ClientException('offline', request.url);
         }
+        if (request.url.path.endsWith('/System/Info/Public')) {
+          expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+          return http.Response('{"Id":"instance"}', 200);
+        }
         return _itemsResponse();
       });
       final repository = MediaServerRepository(client: client);
@@ -156,9 +199,8 @@ void main() {
       await repository.libraries(_server());
 
       expect(client.hosts, [
-        'primary.example.com',
-        'backup.example.com',
-        'backup.example.com',
+        ...List.filled(3, 'primary.example.com'),
+        ...List.filled(3, 'backup.example.com'),
       ]);
     },
   );

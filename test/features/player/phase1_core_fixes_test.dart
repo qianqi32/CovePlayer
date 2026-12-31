@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 
 const _embyServer = Server(
   id: 'server-emby-1',
+  instanceId: 'instance',
   kind: ServerKind.emby,
   url: 'https://primary.example.com',
   token: 'token-1',
@@ -66,7 +67,7 @@ void main() {
     );
 
     test(
-      '_postWithEmbyBase fails over to verified backup route on transport failure and 503',
+      '写入失败或 503 不重放播放上报',
       () async {
         for (final primaryFailure in ['client_exception', '503']) {
           final client = _PostFailoverClient(primaryFailure: primaryFailure);
@@ -87,11 +88,12 @@ void main() {
             resumePosition: Duration.zero,
           );
 
-          await repository.reportStart(_embyServer, target, Duration.zero);
+          await expectLater(repository.reportStart(_embyServer, target, Duration.zero),
+              throwsA(isA<MediaServerException>()));
 
           expect(
             client.hosts,
-            equals(['primary.example.com', 'backup.example.com']),
+            equals(['primary.example.com']),
           );
         }
       },
@@ -115,7 +117,7 @@ void main() {
     );
 
     test(
-      'when all routes enter cooldown, _getWithEmbyBase still probes the primary route',
+      '探针全失败后下一次读取仍可连接原线路',
       () async {
         final fixedNow = DateTime(2026, 12, 8, 12);
         final client = _AllCooledDownRecoveryClient();
@@ -126,18 +128,17 @@ void main() {
         );
         addTearDown(repository.dispose);
 
-        // First call fails on both routes, putting both on cooldown.
+        // 主请求失败，两个地址各探测根路径与 /emby。
         await expectLater(
           repository.search(_embyServer, 'frieren'),
           throwsA(isA<MediaServerException>()),
         );
-        expect(client.attempts, equals(2));
+        expect(client.attempts, equals(5));
 
-        // Server recovers immediately even though both routes are still inside cooldown.
         client.recovered = true;
         final items = await repository.search(_embyServer, 'frieren');
         expect(items.single.id, 'movie-1');
-        expect(client.attempts, equals(3));
+        expect(client.attempts, equals(6));
       },
     );
 
@@ -517,6 +518,10 @@ class _GetDetailFailoverClient extends http.BaseClient {
     hosts.add(request.url.host);
     if (request.url.host == 'primary.example.com') {
       throw http.ClientException('primary unreachable', request.url);
+    }
+    if (request.url.path.endsWith('/System/Info/Public')) {
+      expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+      return http.StreamedResponse(Stream.value(utf8.encode('{"Id":"instance"}')), 200);
     }
     if (request.url.path == '/Items') {
       return http.StreamedResponse(

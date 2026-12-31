@@ -761,31 +761,16 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     final reportServer = target.reportServerUrl.trim().isEmpty
         ? server
         : server.copyWith(url: target.reportServerUrl);
-    http.Response? response;
-    Object? lastError;
-    for (var attempt = 0; attempt < 3; attempt++) {
-      try {
-        response = await _postWithEmbyBase(
-          reportServer,
-          '/Sessions/Playing$endpoint',
-          contentType: true,
-          pinToServerUrl: pinToServerUrl,
-          body: jsonEncode(body),
-        );
-        if (response.statusCode >= 200 && response.statusCode < 300) return;
-        lastError = null;
-      } on Object catch (error) {
-        lastError = error;
-      }
-      final statusCode = response?.statusCode;
-      final retryable =
-          lastError != null || statusCode == 429 || (statusCode ?? 0) >= 500;
-      if (!retryable || attempt == 2) break;
-      await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
-    }
-    if (lastError case final error?) throw error;
+    final response = await _postWithEmbyBase(
+      reportServer,
+      '/Sessions/Playing$endpoint',
+      contentType: true,
+      pinToServerUrl: pinToServerUrl,
+      body: jsonEncode(body),
+    );
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
     throw MediaServerException(
-      '播放进度上报失败：${serverHttpErrorMessage(response!.statusCode)}',
+      '播放进度上报失败：${serverHttpErrorMessage(response.statusCode)}',
       statusCode: response.statusCode,
     );
   }

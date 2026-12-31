@@ -10,12 +10,17 @@ import 'server_session_cache.dart';
 import 'batch_server_import.dart';
 import 'server_authenticator.dart';
 
+part 'session_route_helpers.dart';
+
 class SessionController extends ChangeNotifier {
   SessionController(
     this._store,
     this._authenticator, {
     this.deviceLockSupported = false,
-  });
+  }) {
+    ServerSessionCache.shared.persistRoute = _persistRecoveredRoute;
+  }
+
   final bool deviceLockSupported;
 
   final SessionStore _store;
@@ -748,54 +753,6 @@ class SessionController extends ChangeNotifier {
       _servers.where((server) => server.id == fallback.id).firstOrNull ??
       fallback;
 
-  String _normalizeRouteUrl(String value) {
-    final uri = Uri.tryParse(value.trim());
-    if (uri == null ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.query.isNotEmpty ||
-        uri.fragment.isNotEmpty ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      throw ArgumentError.value(value, 'url', 'Invalid server route URL.');
-    }
-    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
-    return Uri(
-      scheme: uri.scheme.toLowerCase(),
-      host: uri.host,
-      port: uri.hasPort ? uri.port : null,
-      path: path,
-    ).toString();
-  }
-
-  bool _isRootRoute(String value) {
-    final uri = Uri.tryParse(value);
-    return uri != null && (uri.path.isEmpty || uri.path == '/');
-  }
-
-  bool _isEmbyRoute(String value) {
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        uri.pathSegments.length == 1 &&
-        uri.pathSegments.single.toLowerCase() == 'emby';
-  }
-
-  List<String> _normalizedLibraryIds(Iterable<String> ids) {
-    final seen = <String>{};
-    return List<String>.unmodifiable([
-      for (final id in ids)
-        if (id.trim().isNotEmpty && seen.add(id)) id,
-    ]);
-  }
-
-  List<String> _normalizedRouteUrls(Iterable<String> urls) {
-    final seen = <String>{};
-    return List<String>.unmodifiable([
-      for (final url in urls)
-        if (url.trim().isNotEmpty && seen.add(_normalizeRouteUrl(url)))
-          _normalizeRouteUrl(url),
-    ]);
-  }
-
   Future<void> _replaceServer(Server updated) async {
     final previous = _servers
         .where((server) => server.id == updated.id)
@@ -812,41 +769,6 @@ class SessionController extends ChangeNotifier {
     await _store.writeServers(_servers);
     notifyListeners();
   }
-
-  Future<void> _backgroundAbortFor(Server server) {
-    final fingerprint = _serverSessionFingerprint(server);
-    final current = _backgroundAborts[server.id];
-    if (current?.fingerprint == fingerprint) return current!.trigger.future;
-    if (current != null && !current.trigger.isCompleted) {
-      current.trigger.complete();
-    }
-    final next = _SessionBackgroundAbort(fingerprint);
-    _backgroundAborts[server.id] = next;
-    return next.trigger.future;
-  }
-
-  void _abortBackgroundRequestsFor(String serverId) {
-    final current = _backgroundAborts.remove(serverId);
-    if (current != null && !current.trigger.isCompleted) {
-      current.trigger.complete();
-    }
-  }
-
-  void _abortAllBackgroundRequests() {
-    for (final current in _backgroundAborts.values) {
-      if (!current.trigger.isCompleted) current.trigger.complete();
-    }
-    _backgroundAborts.clear();
-  }
-
-  String _serverSessionFingerprint(Server server) => [
-    server.id,
-    server.url,
-    server.originUrl,
-    server.userId,
-    server.token,
-    server.deviceId,
-  ].join('\u0000');
 
   Future<void> _rememberPassword(Server server, String password) async {
     try {
@@ -867,6 +789,9 @@ class SessionController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    if (ServerSessionCache.shared.persistRoute == _persistRecoveredRoute) {
+      ServerSessionCache.shared.persistRoute = null;
+    }
     _abortAllBackgroundRequests();
     _authenticator.dispose();
     super.dispose();

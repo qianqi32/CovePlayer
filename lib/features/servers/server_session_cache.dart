@@ -1,3 +1,4 @@
+import '../../core/network/server_route_failover.dart';
 import 'server.dart';
 
 /// Process-local state shared by repositories that belong to the same app
@@ -8,6 +9,8 @@ class ServerSessionCache {
   ServerSessionCache();
 
   static final shared = ServerSessionCache();
+  final failover = ServerRouteFailover();
+  Future<void> Function(Server, String)? persistRoute;
 
   final Map<String, _ServerSessionState> _states = {};
 
@@ -49,6 +52,7 @@ class ServerSessionCache {
   /// Invalidates all cached capabilities when credentials or a selected route
   /// changes. The revision is included in repository cache keys.
   void invalidateSession(Server server) {
+    failover.invalidate(serverKey(server));
     final state = _states.putIfAbsent(
       serverKey(server),
       _ServerSessionState.new,

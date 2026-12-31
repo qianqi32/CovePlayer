@@ -35,7 +35,11 @@ void main() {
           'https://emby.example.com/emby/System/Ext/ServerDomains',
         );
         expect(request.url.queryParameters, isEmpty);
-        expect(request.headers['X-Emby-Token'], 'token');
+        if (request.url.path.endsWith('/System/Info/Public')) {
+          expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+        } else {
+          expect(request.headers['X-Emby-Token'], 'token');
+        }
         expect(request.headers.containsKey('api_key'), isFalse);
         return _jsonResponse({
           'ok': true,
@@ -114,7 +118,11 @@ void main() {
       );
       final client = _RouteClient((request) {
         expect(request.url.queryParameters, isEmpty);
-        expect(request.headers['X-Emby-Token'], 'token');
+        if (request.url.path.endsWith('/System/Info/Public')) {
+          expect(request.headers.containsKey('X-Emby-Token'), isFalse);
+        } else {
+          expect(request.headers['X-Emby-Token'], 'token');
+        }
         return _jsonResponse({
           'Id': request.url.host == 'emby.example.com'
               ? 'server-a'
