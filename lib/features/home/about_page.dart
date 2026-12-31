@@ -294,7 +294,7 @@ class _AboutBrandHeader extends StatelessWidget {
           image: true,
           label: context.l10n.text('CovePlayer 标志'),
           child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(CoveDesign.posterRadius),
+            borderRadius: BorderRadius.circular(26),
             child: Image.asset(
               'assets/images/cove_logo.jpg',
               key: const ValueKey('about-brand-logo'),
