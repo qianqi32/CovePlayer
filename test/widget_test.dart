@@ -1713,6 +1713,8 @@ not enough fields
     await tester.pump();
     await tester.pump();
     expect(find.text('当前渠道暂无新版本'), findsWidgets);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('about-tmdb-logo')), 160);
+    expect(find.textContaining('not endorsed or certified by TMDB'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('开源致谢页列出可跳转的项目仓库', (tester) async {

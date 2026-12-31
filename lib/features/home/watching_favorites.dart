@@ -143,8 +143,8 @@ extension _WatchingFavorites on _CupertinoWatchingPageState {
                     child: LinearProgressIndicator(
                       minHeight: 3,
                       value: _watchingProgress(item),
-                      color: Theme.of(context).colorScheme.primary,
-                      backgroundColor: const Color(0x55000000),
+                      color: Colors.white,
+                      backgroundColor: const Color(0x66000000),
                     ),
                   ),
               ],

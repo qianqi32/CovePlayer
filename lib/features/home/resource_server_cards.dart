@@ -471,7 +471,9 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         height: size,
         clipBehavior: Clip.antiAlias,
         decoration: ShapeDecoration(
-          color: serverIconBackground.resolveFrom(context),
+          color: widget.server.icon?.trim().isNotEmpty == true
+              ? const Color(0x00000000)
+              : serverIconBackground.resolveFrom(context),
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(size * .24),
           ),

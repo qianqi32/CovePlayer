@@ -1,5 +1,27 @@
 import '../player/player_setting_models.dart';
 
+String? mediaFileName(Object? value) {
+  if (value is! String) return null;
+  var path = value.trim();
+  if (RegExp(r'^https?://', caseSensitive: false).hasMatch(path)) {
+    path = path.split(RegExp(r'[?#]')).first;
+  }
+  var name = path.split(RegExp(r'[/\\]')).last.trim();
+  if (name.isEmpty) return null;
+  for (var i = 0; i < 2 && RegExp(r'%[0-9a-fA-F]{2}').hasMatch(name); i++) {
+    try {
+      final decoded = Uri.decodeComponent(name);
+      if (decoded == name) break;
+      name = decoded;
+    } on FormatException {
+      break;
+    } on ArgumentError {
+      break;
+    }
+  }
+  return name;
+}
+
 String? playbackResolution(int width, int height) {
   if (width >= 7600 || height >= 4200) return '8K';
   if (width >= 3800 || height >= 2100) return '4K';
@@ -123,7 +145,7 @@ class PlaybackMediaSource {
       label: title ?? '版本 ${index + 1}',
       description: details.isEmpty ? null : details.join(' / '),
       container: container,
-      fileName: _basename(json['Path']),
+      fileName: mediaFileName(json['Path']),
       sizeBytes: _integer(json['Size']),
       runtimeTicks: _integer(json['RunTimeTicks']),
       bitrate: _integer(json['Bitrate']),
@@ -357,16 +379,6 @@ class PlaybackMediaSource {
     String value => double.tryParse(value),
     _ => null,
   };
-
-  static String? _basename(Object? value) {
-    final path = value is String ? value.trim() : null;
-    if (path == null || path.isEmpty) return null;
-    final slash = path.lastIndexOf('/');
-    final backslash = path.lastIndexOf('\\');
-    final splitIndex = slash > backslash ? slash : backslash;
-    final name = splitIndex >= 0 ? path.substring(splitIndex + 1).trim() : path;
-    return name.isEmpty ? null : name;
-  }
 
   static String? _bitrateLabel(Object? value) {
     final bitrate = _integer(value);

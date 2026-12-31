@@ -22,8 +22,6 @@ Iterable<CupertinoHomeDataProvider> _providers(
 bool usesOnlyTmdb(CupertinoHomePageConfiguration page) =>
     _providers(page)
         .every((provider) => provider == CupertinoHomeDataProvider.tmdb);
-bool hasTmdbContent(CupertinoHomePageConfiguration page) =>
-    _providers(page).contains(CupertinoHomeDataProvider.tmdb);
 
 class CupertinoPublicHome extends StatefulWidget {
   const CupertinoPublicHome({
@@ -103,19 +101,6 @@ class _CupertinoPublicHomeState extends State<CupertinoPublicHome> {
         ),
       ),
     ],
-  );
-}
-
-class TmdbAttribution extends StatelessWidget {
-  const TmdbAttribution({super.key});
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
-    child: Text(
-      '公开资料来自 TMDB。\nThis product uses the TMDB API but is not endorsed or certified by TMDB.',
-      textAlign: TextAlign.center,
-      style: CoveCupertinoTypography.metadata(context).copyWith(fontSize: 11),
-    ),
   );
 }
 

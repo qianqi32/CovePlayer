@@ -826,7 +826,6 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     sourceFooter: Column(children: [
       if (sourcePage) _homeFooter(context),
       _editPageButton(),
-      if (hasTmdbContent(page)) const TmdbAttribution(),
     ]),
     sourceControl: _sourcePill(context),
     onOpen: _openFor,

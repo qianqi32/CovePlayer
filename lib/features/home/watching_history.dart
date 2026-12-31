@@ -269,9 +269,8 @@ class _WatchingLandscapeRow extends StatelessWidget {
                 child: LinearProgressIndicator(
                   minHeight: 3,
                   value: _watchingProgress(item),
-                  color: Theme.of(context).colorScheme.primary,
-                  backgroundColor: Theme.of(context).colorScheme.onPrimary
-                      .withValues(alpha: .45),
+                  color: Colors.white,
+                  backgroundColor: const Color(0x66000000),
                 ),
               ),
             ),

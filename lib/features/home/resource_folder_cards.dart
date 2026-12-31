@@ -253,7 +253,9 @@ class _FolderGroupCard extends StatelessWidget {
       height: 28,
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
-        color: serverIconBackground.resolveFrom(context),
+        color: icon?.trim().isNotEmpty == true
+              ? const Color(0x00000000)
+              : serverIconBackground.resolveFrom(context),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(8),
         ),

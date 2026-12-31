@@ -417,9 +417,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                   child: LinearProgressIndicator(
                                     value: progress.clamp(0, 1).toDouble(),
                                     minHeight: 3,
-                                    backgroundColor: hasDesktopActionCard
-                                        ? Colors.white24
-                                        : null,
+                                    color: Colors.white,
+                                    backgroundColor: const Color(0x66000000),
                                   ),
                                 ),
                               if (hasDesktopActionCard)

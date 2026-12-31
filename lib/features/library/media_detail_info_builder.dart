@@ -335,7 +335,7 @@ MediaDetailInfoModel buildMediaDetailInfo(
 
   final fileName =
       source?.fileName ??
-      _basename(playbackDetail.path) ??
+      mediaFileName(playbackDetail.path) ??
       source?.label;
   if (fileName != null && fileName.trim().isNotEmpty) {
     footerLines.add(fileName.trim());
@@ -430,17 +430,6 @@ String? _formatDynamicRange(PlaybackMediaSource source) {
   return raw;
 }
 
-String? _basename(String? path) {
-  final trimmed = path?.trim();
-  if (trimmed == null || trimmed.isEmpty) return null;
-  final slash = trimmed.lastIndexOf('/');
-  final backslash = trimmed.lastIndexOf('\\');
-  final splitIndex = slash > backslash ? slash : backslash;
-  final name = splitIndex >= 0
-      ? trimmed.substring(splitIndex + 1).trim()
-      : trimmed;
-  return name.isEmpty ? null : name;
-}
 
 String _formatFileSize(int bytes) {
   const gb = 1024 * 1024 * 1024;

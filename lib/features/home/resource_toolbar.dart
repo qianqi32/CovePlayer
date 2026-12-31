@@ -230,7 +230,9 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
         child: SizedBox.square(
           dimension: 46,
           child: ColoredBox(
-            color: serverIconBackground.resolveFrom(context),
+            color: server.icon?.trim().isNotEmpty == true
+              ? const Color(0x00000000)
+              : serverIconBackground.resolveFrom(context),
             child: _resourceIcon(context, server),
           ),
         ),

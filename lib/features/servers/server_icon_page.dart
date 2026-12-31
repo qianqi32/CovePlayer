@@ -728,7 +728,9 @@ class _CupertinoIconSheetHeader extends StatelessWidget {
             child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(8),
               child: ColoredBox(
-                color: serverIconBackground.resolveFrom(context),
+                color: icon == null || icon.isEmpty
+                    ? serverIconBackground.resolveFrom(context)
+                    : const Color(0x00000000),
                 child: icon == null || icon.isEmpty
                     ? ServerKindIcon(server.kind)
                     : _IconImage(url: icon, fit: BoxFit.cover),
@@ -973,15 +975,7 @@ class _CupertinoIconGrid extends StatelessWidget {
                           Positioned.fill(
                             child: ClipRSuperellipse(
                               borderRadius: BorderRadius.circular(16),
-                              child: ColoredBox(
-                                color: serverIconBackground.resolveFrom(
-                                  context,
-                                ),
-                                child: _IconImage(
-                                  url: icon.url,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
+                              child: _IconImage(url: icon.url, fit: BoxFit.cover),
                             ),
                           ),
                           if (selected)

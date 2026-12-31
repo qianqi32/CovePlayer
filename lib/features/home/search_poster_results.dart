@@ -414,12 +414,11 @@ class _SearchPosterCard extends StatelessWidget {
                   if (progress != null && progress! > 0)
                     Align(
                       alignment: Alignment.bottomLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: progress!.clamp(0.0, 1.0),
-                        child: ColoredBox(
-                          color: CoveCupertinoColors.selectionAccent(context),
-                          child: const SizedBox(height: 3),
-                        ),
+                      child: material.LinearProgressIndicator(
+                        value: progress!.clamp(0.0, 1.0),
+                        minHeight: 3,
+                        color: CupertinoColors.white,
+                        backgroundColor: const Color(0x66000000),
                       ),
                     ),
                 ],

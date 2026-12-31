@@ -3,6 +3,7 @@ import '../../core/update/update_sheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -150,6 +151,20 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               ],
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            child: Row(children: [
+              SvgPicture.asset('assets/images/ratings/tmdb.svg',
+                key: const ValueKey('about-tmdb-logo'),
+                height: 29, width: 29 * 512 / 372, fit: BoxFit.contain),
+              const SizedBox(width: 12),
+              Expanded(child: Text(
+                'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+                textAlign: TextAlign.left,
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              )),
+            ]),
+          ),
         ],
       ),
     );

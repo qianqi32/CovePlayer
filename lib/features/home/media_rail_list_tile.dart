@@ -157,6 +157,8 @@ class _MediaListTileState extends State<MediaListTile> {
                               child: LinearProgressIndicator(
                                 value: progress,
                                 minHeight: 3,
+                                color: Colors.white,
+                                backgroundColor: const Color(0x66000000),
                               ),
                             ),
                         ],

@@ -70,16 +70,13 @@ class _TimelineChapterMarkers extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => onSelect(chapter.start),
                         child: Center(
-                          child: SizedBox(
-                            width: 3,
-                            height: 16,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: current == chapter
-                                    ? Colors.white
-                                    : Colors.white70,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
+                          child: Container(
+                            width: current == chapter ? 8 : 6,
+                            height: current == chapter ? 8 : 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: current == chapter ? Colors.white : const Color(0x99000000),
+                              border: Border.all(color: Colors.white70, width: 1.5),
                             ),
                           ),
                         ),
