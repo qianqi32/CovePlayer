@@ -449,8 +449,8 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
             grid: !listMode,
             icon: _protocolIcon(connection.protocol),
             tint: _protocolTint(connection.protocol),
-            title: connection.name,
-            detail:
+            title: widget.preferences.playerUiPreferences.serverPrivacyMode ? '远程文件' : connection.name,
+            detail: widget.preferences.playerUiPreferences.serverPrivacyMode ? _protocolName(connection.protocol) :
                 '${_protocolName(connection.protocol)} · ${_remoteSubtitle(connection)}',
             onOpen: () => _openRemoteConnection(connection),
             onMore: (anchor) => _showRemoteConnectionMenu(connection, anchor),
@@ -551,6 +551,8 @@ extension _ResourceFilters on _CupertinoResourcesPageState {
       };
 
   Widget _serverCard(Server server, bool grid) => _CupertinoResourceCard(
+    maskedLabel: widget.preferences.playerUiPreferences.serverPrivacyMode
+        ? '服务器 ${widget.session.servers.indexWhere((s) => s.id == server.id) + 1}' : null,
     server: server,
     selected: widget.session.activeServer?.id == server.id,
     grid: grid,

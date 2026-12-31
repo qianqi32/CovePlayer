@@ -7,12 +7,14 @@ import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
 import '../../app/platform_interactions.dart';
 import '../../app/router.dart';
+import '../../core/storage/app_preferences.dart';
 import 'session_controller.dart';
 import 'session_restore_failure.dart';
 import 'server.dart';
 
 class ServersPage extends StatelessWidget {
-  const ServersPage({super.key, required this.sessionController});
+  const ServersPage({super.key, required this.sessionController, this.preferences});
+  final AppPreferences? preferences;
 
   final SessionController sessionController;
 
@@ -20,13 +22,21 @@ class ServersPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = context.l10n;
     return AnimatedBuilder(
-      animation: sessionController,
+      animation: Listenable.merge([sessionController, preferences]),
       builder: (context, _) {
+        final prefs = preferences;
+        final masked = prefs?.playerUiPreferences.serverPrivacyMode ?? false;
         final restoreUnavailable =
             sessionController.hasRestoreFailure &&
             sessionController.servers.isEmpty;
         return CovePageScaffold(
           title: text.text('服务器'),
+          actions: [if (prefs != null) IconButton(
+            tooltip: '服务器隐私展示模式',
+            icon: Icon(masked ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => prefs.setPlayerUiPreferences(
+              prefs.playerUiPreferences.copyWith(serverPrivacyMode: !masked)),
+          )],
           onPrimaryAction: restoreUnavailable
               ? null
               : () => Navigator.of(context).pushNamed(AppRoutes.login),
@@ -50,7 +60,7 @@ class ServersPage extends StatelessWidget {
                         ),
                       ],
                       child: CoveInteractiveSurface(
-                        semanticLabel: '${server.label}, ${server.url}',
+                        semanticLabel: masked ? '服务器 ${index + 1}' : '${server.label}, ${server.url}',
                         onTap: () async {
                           await sessionController.select(server);
                           if (context.mounted) Navigator.of(context).pop();
@@ -63,16 +73,16 @@ class ServersPage extends StatelessWidget {
                             child: Text(server.kind.name[0].toUpperCase()),
                           ),
                           title: Text(
-                            server.url,
+                            masked ? '服务器 ${index + 1}' : server.url,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
+                          subtitle: masked ? null : Text(
                             server.label,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: isActive ? const Icon(Icons.check) : null,
+                          trailing: !masked && isActive ? const Icon(Icons.check) : null,
                         ),
                       ),
                     );

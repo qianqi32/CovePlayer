@@ -61,6 +61,7 @@ class _ResourceServerSummary extends ChangeNotifier {
 
 class _CupertinoResourceCard extends StatefulWidget {
   const _CupertinoResourceCard({
+    required this.maskedLabel,
     required this.server,
     required this.selected,
     required this.grid,
@@ -75,6 +76,7 @@ class _CupertinoResourceCard extends StatefulWidget {
     required this.onMore,
   });
 
+  final String? maskedLabel;
   final Server server;
   final bool selected;
   final bool grid;
@@ -142,7 +144,7 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
         child: Semantics(
           button: true,
           selected: widget.selected,
-          label: _cardSemanticLabel(context),
+          label: widget.maskedLabel ?? _cardSemanticLabel(context),
           hint: '打开媒体库',
           onTap: widget.onOpen,
           child: ClipRSuperellipse(
@@ -151,7 +153,15 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
               color: const Color(0x00000000),
               child: material.InkWell(
                 onTap: widget.onOpen,
-                child: widget.grid
+                child: widget.maskedLabel != null
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(children: [
+                          Expanded(child: Text(widget.maskedLabel!)),
+                          _moreButton(context),
+                        ]),
+                      )
+                    : widget.grid
                     ? _gridContent(context)
                     : _listContent(context),
               ),

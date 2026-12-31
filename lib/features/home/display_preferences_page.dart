@@ -23,6 +23,29 @@ List<Widget> libraryPreferenceTiles(AppPreferences preferences) => [
     value: preferences.rememberLibraryPosition,
     onChanged: preferences.setRememberLibraryPosition,
   ),
+  CoveSettingsChoiceTile<DetailHeroImageStyle>(
+    icon: Icons.wallpaper, title: '详情页背景图源',
+    value: preferences.playerUiPreferences.detailHeroImageStyle,
+    choices: const [
+      CoveSettingsChoice(value: DetailHeroImageStyle.backdrop, label: '横版背景图'),
+      CoveSettingsChoice(value: DetailHeroImageStyle.poster, label: '竖版海报模糊背景'),
+    ],
+    onSelected: (style) => preferences.setPlayerUiPreferences(
+      preferences.playerUiPreferences.copyWith(detailHeroImageStyle: style)),
+  ),
+  CoveSettingsSwitchTile(
+    icon: Icons.photo_library_outlined, title: '详情页优先 TMDB 图片',
+    value: preferences.playerUiPreferences.detailHeroPreferTmdb,
+    onChanged: (value) => preferences.setPlayerUiPreferences(
+      preferences.playerUiPreferences.copyWith(detailHeroPreferTmdb: value)),
+  ),
+  CoveSettingsSwitchTile(
+    icon: Icons.visibility_off_outlined, title: '服务器隐私展示模式',
+    subtitle: '在资源列表隐藏服务器名称、账号、备注、线路、状态和统计',
+    value: preferences.playerUiPreferences.serverPrivacyMode,
+    onChanged: (value) => preferences.setPlayerUiPreferences(
+      preferences.playerUiPreferences.copyWith(serverPrivacyMode: value)),
+  ),
   CoveSettingsChoiceTile<DetailTitleStyle>(
     icon: Icons.title,
     title: '详情页标题',

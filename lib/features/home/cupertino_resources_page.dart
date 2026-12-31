@@ -62,6 +62,7 @@ const _resourceServerGridMainSpacing = 12.0;
 const _resourceServerGridCrossSpacing = 12.0;
 
 enum _ResourceMenuAction {
+  privacy,
   grid,
   list,
   folder,

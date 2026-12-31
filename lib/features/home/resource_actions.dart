@@ -39,6 +39,12 @@ extension _ResourceActions on _CupertinoResourcesPageState {
           selected: widget.preferences.hideResourceFolderFilter,
         ),
         CoveCupertinoAnchoredMenuItem(
+          value: _ResourceMenuAction.privacy,
+          icon: CupertinoIcons.eye_slash_fill,
+          label: '隐私展示模式',
+          selected: widget.preferences.playerUiPreferences.serverPrivacyMode,
+        ),
+        CoveCupertinoAnchoredMenuItem(
           value: _ResourceMenuAction.statistics,
           icon: CupertinoIcons.chart_bar,
           label: context.l10n.text('显示媒体统计'),
@@ -98,6 +104,11 @@ extension _ResourceActions on _CupertinoResourcesPageState {
         final hidden = !widget.preferences.hideResourceFolderFilter;
         if (hidden) _refreshView(() => _quickFolderKey = null);
         await widget.preferences.setHideResourceFolderFilter(hidden);
+      case _ResourceMenuAction.privacy:
+        final ui = widget.preferences.playerUiPreferences;
+        await widget.preferences.setPlayerUiPreferences(
+          ui.copyWith(serverPrivacyMode: !ui.serverPrivacyMode),
+        );
       case _ResourceMenuAction.statistics:
         await widget.preferences.setShowServerStatistics(
           !widget.preferences.showServerStatistics,

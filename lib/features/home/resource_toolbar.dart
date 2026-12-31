@@ -23,7 +23,7 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      server.displayName,
+                      widget.preferences.playerUiPreferences.serverPrivacyMode ? '服务器' : server.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -34,6 +34,7 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
                     ),
                     const SizedBox(height: 2),
                     Text(
+                      widget.preferences.playerUiPreferences.serverPrivacyMode ? server.kind.label :
                       '${server.routeName} · ${server.kind.label}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

@@ -253,7 +253,7 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
           ],
         ),
         const SizedBox(height: 14),
-        _summary(),
+        if (!widget.preferences.playerUiPreferences.serverPrivacyMode) _summary(),
         const SizedBox(height: 20),
         Row(
           children: [
@@ -296,6 +296,16 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
             }),
             CoveMenuButton(
               actions: [
+                CoveMenuAction(
+                  label: widget.preferences.playerUiPreferences.serverPrivacyMode
+                      ? '关闭隐私展示模式' : '开启隐私展示模式',
+                  onPressed: () async {
+                    final ui = widget.preferences.playerUiPreferences;
+                    await widget.preferences.setPlayerUiPreferences(
+                      ui.copyWith(serverPrivacyMode: !ui.serverPrivacyMode),
+                    );
+                  },
+                ),
                 CoveMenuAction(label: '批量导入', onPressed: widget.onBatch),
                 CoveMenuAction(
                   label: 'WebDAV 同步',

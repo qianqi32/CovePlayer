@@ -123,6 +123,7 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
   }
 
   Iterable<Widget> _cards() sync* {
+    final masked = widget.preferences.playerUiPreferences.serverPrivacyMode;
     if (_filter == 0 || _filter == 1) {
       for (final (i, s) in _servers.indexed) {
         final data = _summaries[s.id]?.data;
@@ -156,10 +157,10 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
           items: actions,
           child: _card(
             icon: ServerKindIcon(s.kind, size: 36),
-            title: s.displayName,
-            detail:
+            title: masked ? '服务器 ${i + 1}' : s.displayName,
+            detail: masked ? s.kind.label :
                 '${s.kind.label} · ${Uri.tryParse(s.url)?.scheme.toUpperCase()} · ${s.includeInAggregation ? "参与聚合" : "独立"}',
-            status: Row(
+            status: masked ? null : Row(
               children: [
                 Icon(
                   Icons.circle,
@@ -175,12 +176,12 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
                   const Text(' 当前', style: TextStyle(fontSize: 11)),
               ],
             ),
-            stats: [
+            stats: masked ? ['隐私展示模式'] : [
               '电影  ${data?.movies ?? "—"}',
               '剧集  ${data?.series ?? "—"}',
               '合集  ${_collections[s.id] ?? "—"}',
             ],
-            route:
+            route: masked ? '线路管理' :
                 '${s.routeName}   ${_testing.contains(s.id)
                     ? "测速中"
                     : _failed.contains(s.id)
@@ -201,7 +202,7 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
       yield _card(
         icon: const Icon(Icons.folder_outlined, size: 32),
         title: '本地文件夹',
-        detail: _root ?? '浏览本机文件',
+        detail: masked ? '浏览本机文件' : _root ?? '浏览本机文件',
         stats: ['本地媒体', '文件夹'],
         route: '打开本地媒体',
         open: widget.onLocal,
@@ -210,9 +211,9 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
       for (final c in _connections) {
         yield _card(
           icon: const Icon(Icons.cloud_outlined, size: 32),
-          title: c.name,
+          title: masked ? '远程文件' : c.name,
           detail: c.protocol.name,
-          stats: [c.reauthorizationRequired ? '需重新授权' : '已配置', '远程媒体'],
+          stats: masked ? ['远程媒体'] : [c.reauthorizationRequired ? '需重新授权' : '已配置', '远程媒体'],
           route: '浏览文件',
           open: () => openRemoteMediaConnection(
             context,
