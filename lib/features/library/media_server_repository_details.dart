@@ -70,8 +70,17 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     // endpoint cannot create a serial request waterfall.
     final capabilityFuture = downloadCapability(detailServer);
     final type = json['Type'] as String?;
+    final staticSources = json['MediaSources'];
+    final hasVersions = _isPlayableType(type) && detailServer.kind == ServerKind.emby &&
+        staticSources is List && staticSources.isNotEmpty &&
+        staticSources.every((entry) => entry is Map &&
+            entry['Id'] is String && (entry['Id'] as String).isNotEmpty);
     final playbackInfoFuture = detailServer.kind != ServerKind.plex && _isPlayableType(type)
-        ? _optionalPlaybackInfoJson(detailServer, itemId)
+        ? _optionalPlaybackInfoJson(
+            detailServer,
+            itemId,
+            fallbackSources: hasVersions ? staticSources : null,
+          )
         : Future<Map<String, dynamic>?>.value();
     final canDownload = await capabilityFuture;
     if (canDownload != null) {
@@ -118,15 +127,32 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
 
   Future<Map<String, dynamic>?> _optionalPlaybackInfoJson(
     Server server,
-    String itemId,
-  ) async {
+    String itemId, {
+    List<dynamic>? fallbackSources,
+  }) async {
+    final abort = Completer<void>();
+    // 详情已带版本时，补充动态轨道不能连续阻塞详情页和正式协商。
+    final timer = fallbackSources != null
+        ? Timer(const Duration(seconds: 3), () => abort.complete())
+        : null;
     try {
-      return await _playbackInfoJson(server, itemId);
-    } on MediaServerException {
+      final response = await _getWithEmbyBase(
+        server,
+        '/Items/$itemId/PlaybackInfo',
+        {'UserId': server.userId},
+        abortTrigger: timer == null ? null : abort.future,
+      );
+      return _decode(response);
+    } on http.RequestAbortedException {
+      if (!abort.isCompleted) rethrow;
+    } on MediaServerException catch (error) {
       // Static media sources remain usable when a compatible server only
       // accepts the POST negotiation used at play time.
-      return null;
+      if (!error.isTransportFailure) return null;
+    } finally {
+      timer?.cancel();
     }
+    return fallbackSources == null ? null : {'MediaSources': fallbackSources};
   }
 
   Future<_DetailChildren> _detailChildren(
@@ -161,18 +187,6 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
       default:
         return const _DetailChildren();
     }
-  }
-
-  Future<Map<String, dynamic>> _playbackInfoJson(
-    Server server,
-    String itemId,
-  ) async {
-    final response = await _getWithEmbyBase(
-      server,
-      '/Items/$itemId/PlaybackInfo',
-      {'UserId': server.userId},
-    );
-    return _decode(response);
   }
 
   bool _isPlayableType(String? type) => switch (type) {

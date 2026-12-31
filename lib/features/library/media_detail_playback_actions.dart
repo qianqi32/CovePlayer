@@ -127,7 +127,6 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   Future<void> _play(MediaDetail detail, {required bool fromBeginning}) async {
     if (_isStartingPlayback || _isResolvingPlayback) return;
     final clicked = Stopwatch()..start();
-    _prewarm.stopReading();
     _updateState(() => _isResolvingPlayback = true);
     try {
       final item = await _resolvePlaybackItem(detail);
@@ -411,20 +410,32 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
   }) async {
     if (_isStartingPlayback) return;
     final targetServer = playbackServer ?? _server;
-    final warmed = _prewarm.take(targetServer.id,_warmKey(targetServer,item,(
-      mediaSourceId:mediaSourceId,audioStreamIndex:audioStreamIndex,subtitleStreamIndex:subtitleStreamIndex,
-      secondarySubtitleStreamIndex:secondarySubtitleStreamIndex,subtitleSelectionDisabled:subtitleSelectionDisabled,
-      savedMaxBitrateMbps:savedMaxBitrateMbps)));
-
+    final generation = _detailGeneration;
+    final started = clicked ?? (Stopwatch()..start());
     _updateState(() => _isStartingPlayback = true);
     try {
+      final warmed = await _prewarm.takeForPlayback(
+        targetServer.id,
+        _warmKey(targetServer, item, (
+          mediaSourceId: mediaSourceId,
+          audioStreamIndex: audioStreamIndex,
+          subtitleStreamIndex: subtitleStreamIndex,
+          secondarySubtitleStreamIndex: secondarySubtitleStreamIndex,
+          subtitleSelectionDisabled: subtitleSelectionDisabled,
+          savedMaxBitrateMbps: savedMaxBitrateMbps,
+        )),
+      );
+      if (!mounted || generation != _detailGeneration ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
       final explicitQueue = playbackQueue
           ?.where((entry) => entry.isPlayable)
           .toList(growable: false);
       var opened = false;
       await startServerMediaPlayback(
         context,
-        clicked: clicked,
+        clicked: started,
         warmed: warmed,
         repository: _repository,
         preferences: widget.preferences,

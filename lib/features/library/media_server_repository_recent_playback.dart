@@ -48,6 +48,23 @@ extension _RecentPlayback on MediaServerRepository {
     return recent.sources;
   }
 
+  bool _hasDirectVersion(List<dynamic> sources, String? lockedId, int limit) {
+    final matching = sources.whereType<Map<String, dynamic>>().where(
+      (source) => lockedId == null || source['Id'] == lockedId,
+    );
+    if (matching.length != 1) return false;
+    final source = matching.single;
+    final bitrate = source['Bitrate'];
+    final direct = source['DirectStreamUrl'];
+    return source['IsInfiniteStream'] != true &&
+        source['RequiresOpening'] != true &&
+        source['LiveStreamId'] == null &&
+        (bitrate == null || bitrate is num && bitrate <= limit) &&
+        (source['SupportsDirectPlay'] == true || source['SupportsDirectStream'] == true) &&
+        direct is String && direct.isNotEmpty &&
+        !direct.toLowerCase().contains('playsessionid=');
+  }
+
   void _checkRecentTarget(
     Server server,
     PlaybackTarget target,

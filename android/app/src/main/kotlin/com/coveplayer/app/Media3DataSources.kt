@@ -183,6 +183,7 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     ignoreInvalidCertificates: Boolean,
     mediaProxyRoute: CoveMediaProxyRoute,
     http2Enabled: Boolean,
+    private val requestInitialRange: Boolean = false,
     private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)? = null,
 ) : DataSource.Factory {
     private val httpFactory: HttpDataSource.Factory = if (
@@ -211,6 +212,7 @@ internal class PrimaryMediaHeadersDataSourceFactory(
             primaryUrl = primaryUrl,
             headers = headers,
             redirectCache = redirectCache,
+            requestInitialRange = requestInitialRange,
             onPrimaryResponse = onPrimaryResponse,
         )
 }
@@ -378,8 +380,12 @@ private class PrimaryMediaHeadersDataSource(
     private val primaryUrl: String,
     private val headers: Map<String, String>,
     private val redirectCache: SessionRedirectCache,
+    private val requestInitialRange: Boolean,
     private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)?,
 ) : DataSource {
+    private var openStartedMs = 0L
+    private var initialRange = false
+
     override fun addTransferListener(transferListener: TransferListener) {
         delegate.addTransferListener(transferListener)
     }
@@ -400,6 +406,8 @@ private class PrimaryMediaHeadersDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val http = delegate as? HttpDataSource
         val isPrimary = dataSpec.uri.toString() == primaryUrl
+        openStartedMs = SystemClock.elapsedRealtime()
+        initialRange = false
         val cachedRedirect = if (isPrimary && http != null) redirectCache.get() else null
         Log.i(
             TAG,
@@ -430,8 +438,23 @@ private class PrimaryMediaHeadersDataSource(
         } else {
             http?.clearAllRequestProperties()
         }
+        // 远程直流从第一个字节即声明 Range，避免网关走整文件下载路径。
+        initialRange = isPrimary && requestInitialRange && http != null &&
+            dataSpec.position == 0L && dataSpec.length < 0 &&
+            dataSpec.httpMethod == DataSpec.HTTP_METHOD_GET &&
+            (headers.keys + dataSpec.httpRequestHeaders.keys).none { it.equals("Range", true) }
+        if (initialRange) http?.setRequestProperty("Range", "bytes=0-")
         return try {
-            val length = delegate.open(dataSpec)
+            val length = try {
+                delegate.open(dataSpec)
+            } catch (error: HttpDataSource.InvalidResponseCodeException) {
+                if (!initialRange || error.responseCode !in listOf(400, 416) ||
+                    Thread.currentThread().isInterrupted) throw error
+                delegate.close()
+                http?.clearRequestProperty("Range")
+                initialRange = false
+                delegate.open(dataSpec)
+            }
             if (isPrimary && http != null) {
                 val finalUri = http.uri
                 if (finalUri != null && finalUri != dataSpec.uri) {
@@ -477,7 +500,10 @@ private class PrimaryMediaHeadersDataSource(
                     "initialScheme" to initialUri.scheme,
                     "finalScheme" to finalUri?.scheme,
                     "urlChanged" to (usedCachedRedirect || finalUri?.let { it != initialUri } == true),
-                    "rangeRequested" to (dataSpec.position > 0 || dataSpec.length >= 0),
+                    "rangeRequested" to (initialRange || dataSpec.position > 0 || dataSpec.length >= 0),
+                    "elapsedMs" to (SystemClock.elapsedRealtime() - openStartedMs),
+                    "repositioned" to (dataSpec.position > 0),
+                    "cachedRedirect" to usedCachedRedirect,
                 ),
             )
         }

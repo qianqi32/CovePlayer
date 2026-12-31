@@ -134,8 +134,16 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       if (startPosition != null)
         'StartTimeTicks': '${startPosition.inMicroseconds * 10}',
     };
+    final allowRecent = routeUrl == null && failedRedirect == null &&
+        !transcodeRequested && enableDirectPlay && !preloadOnly &&
+        !probeStreamPrefix && runtime != PlaybackRuntime.androidCast;
+    final recent = allowRecent ? _recentSources(server, itemId) : null;
+    const quickTimeout = Duration(seconds: 5);
     final playbackTimeout = server.kind == ServerKind.jellyfin
         ? _jellyfinPlaybackProbeTimeout
+        : recent != null && requestTimeout > quickTimeout &&
+              _hasDirectVersion(recent, requestedMediaSourceId, maxBitrate)
+        ? quickTimeout
         : null;
     Future<http.Response> requestPlaybackInfo(Map<String, dynamic> payload) =>
         _playbackInfoRequest(
@@ -193,10 +201,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         event: 'playback_info_failed',
         fields: {'error_type': error.runtimeType},
       );
-      if (error is! MediaServerException || !error.isTransportFailure ||
-          routeUrl != null || failedRedirect != null || transcodeRequested ||
-          !enableDirectPlay || preloadOnly || probeStreamPrefix ||
-          runtime == PlaybackRuntime.androidCast) {
+      if (!allowRecent || error is! MediaServerException || !error.isTransportFailure) {
         rethrow;
       }
       fallbackSources = _recentSources(server, itemId);

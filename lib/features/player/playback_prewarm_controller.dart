@@ -33,6 +33,7 @@ class PlaybackPrewarmController {
   static void stopBackground() => PlaybackPreloadGate.stopBackground();
   Timer? _timer;
   Completer<void>? _abort;
+  Completer<void>? _negotiating;
   String? _server;
   Record? _key;
   DateTime? _expires;
@@ -54,6 +55,7 @@ class PlaybackPrewarmController {
     _timer = Timer(const Duration(milliseconds: 600), () async {
       if (!PlaybackPreloadGate.acquire(server, this, cancel, _now())) return;
       final abort = _abort = Completer<void>();
+      final pending = _negotiating = cacheTarget ? Completer<void>() : null;
       try {
         final target = await negotiate(abort.future);
         if (abort.isCompleted ||
@@ -65,6 +67,8 @@ class PlaybackPrewarmController {
         if (cacheTarget) {
           _target = target;
           _expires = _now().add(const Duration(seconds: 45));
+          pending!.complete();
+          _negotiating = null;
         }
         if (readHead != null) await readHead(target, abort.future);
       } on Object catch (error) {
@@ -83,6 +87,23 @@ class PlaybackPrewarmController {
         if (identical(abort, _abort)) _stop();
       }
     });
+  }
+
+  Future<PlaybackTarget?> takeForPlayback(String server, Record key) async {
+    final pending = _negotiating;
+    final owner = _abort;
+    if (pending != null && server == _server && key == _key) {
+      // 给同一版本已经发出的请求一次完成机会，避免点击播放时取消后重发。
+      await pending.future.timeout(
+        const Duration(milliseconds: 1200),
+        onTimeout: () {},
+      );
+      if ((_abort != null && !identical(owner, _abort)) ||
+          server != _server || key != _key) {
+        return null;
+      }
+    }
+    return take(server, key);
   }
 
   PlaybackTarget? take(String server, Record key) {
@@ -109,6 +130,8 @@ class PlaybackPrewarmController {
   }
 
   void _stop() {
+    _negotiating?.complete();
+    _negotiating = null;
     _timer?.cancel();
     _timer = null;
     _abort?.complete();

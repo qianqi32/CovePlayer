@@ -771,7 +771,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         audioDecoderName = null
         droppedVideoFrames = 0L
         appContext = context.applicationContext
-        val firstResponse = AtomicBoolean(true)
+        val startupResponses = AtomicInteger(0)
         val upstreamFactory = DefaultDataSource.Factory(
             context,
             PrimaryMediaHeadersDataSourceFactory(
@@ -780,8 +780,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                 ignoreInvalidCertificates = ignoreInvalidCertificates,
                 mediaProxyRoute = mediaProxyRoute,
                 http2Enabled = CoveMediaHttp2.enabled(context),
+                requestInitialRange = !isLive && !offlineOnly && !adaptiveSource && !remoteTs &&
+                    reportContext?.playMethod == "DirectStream",
                 onPrimaryResponse = { response ->
-                    if (firstResponse.compareAndSet(true, false)) {
+                    if (startupResponses.getAndIncrement() < 4) {
                         retryHandler.post {
                             if (activeSession == session) emitCurrent(response)
                         }
@@ -956,6 +958,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 if (normalize) normalization.attach(audioSessionId, if (boostDialogue) 2 else player.audioFormat?.channelCount)
             }
             override fun onRenderedFirstFrame() {
+                startupResponses.set(4)
                 if (!isCurrentSession(player, session)) return
                 if (!renderedVideo && ass != null && isRemoteMkv(url, sourceMimeType) && !offlineOnly) {
                     val cancellation = AtomicBoolean(false)

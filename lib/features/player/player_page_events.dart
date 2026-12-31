@@ -294,6 +294,9 @@ extension _PlayerPageEvents on _PlayerPageState {
             'final_scheme': event['finalScheme'],
             'url_changed': event['urlChanged'],
             'range_requested': event['rangeRequested'],
+            'elapsed_ms': event['elapsedMs'],
+            'repositioned': event['repositioned'],
+            'cached_redirect': event['cachedRedirect'],
           },
         );
       case 'loadError':
