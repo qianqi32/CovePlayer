@@ -258,7 +258,7 @@ onTap: () =>
       _detectedP5Run = reason == 'dv_p5' ? _playbackRuns.run : null;
       _pendingDecoder = decoder;
       if (reason == 'decoder' && targetEngine == PlayerEnginePreference.mpv &&
-          _engine != PlayerEnginePreference.mpv) {
+          _runtime == PlaybackRuntime.androidMedia3) {
         _mpvSoftwareRetryRun = _playbackRuns.run;
       }
       _pauseOnFrameRun = keepPaused ? _playbackRuns.run : null;

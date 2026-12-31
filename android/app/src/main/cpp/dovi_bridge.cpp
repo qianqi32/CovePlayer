@@ -22,6 +22,34 @@ static constexpr jint MAX_RPU_INPUT_SIZE = 8192;
 static constexpr size_t MAX_RPU_OUTPUT_SIZE = 16384;
 static constexpr int MAX_ERROR_LOG_LENGTH = 256;
 
+// MediaCodec 输入是 Annex B。只在看见图像 NAL 时判定缺失，避免把配置数据当关键帧。
+extern "C" JNIEXPORT jint JNICALL Java_com_coveplayer_app_DoviBridge_checkKeyframeRpu(
+    JNIEnv* env, jclass, jobject buffer, jint start, jint end) {
+    const auto* bytes = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer));
+    if (!bytes || start < 0 || end <= start || end > env->GetDirectBufferCapacity(buffer)) return 0;
+    const auto* limit = bytes + end;
+    const auto* nal = bytes + start;
+    bool picture = false;
+    bool rpu = false;
+    for (const auto* p = nal; p < limit; ++p) {
+        if (limit - p < 4 || p[0] || p[1] || p[2] != 1) continue;
+        nal = p + 3;
+        const auto type = (nal[0] >> 1) & 63;
+        if (type <= 31) picture = true;
+        if (type != 62) continue;
+        const auto* next = nal;
+        while (limit - next >= 3 && (next[0] || next[1] || next[2] != 1)) ++next;
+        if (limit - next < 3) next = limit;
+        while (next > nal && next[-1] == 0) --next;
+        if (next - nal > MAX_RPU_INPUT_SIZE || next - nal < 3) return -2;
+        std::unique_ptr<DoviRpuOpaque, decltype(&dovi_rpu_free)> parsed(
+            dovi_parse_unspec62_nalu(nal, next - nal), dovi_rpu_free);
+        if (!parsed || dovi_rpu_get_error(parsed.get())) return -2;
+        rpu = true;
+    }
+    return !picture ? 0 : rpu ? 1 : -1;
+}
+
 extern "C" JNIEXPORT jint JNICALL Java_com_coveplayer_app_DoviBridge_nativeConvertDv7RpuToDv81(
     JNIEnv* env, jclass, jbyteArray payload, jint payload_offset, jint payload_length, jbyteArray output,
     jint output_offset, jint output_capacity, jint mode) {

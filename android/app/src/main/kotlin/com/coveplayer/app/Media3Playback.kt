@@ -1129,6 +1129,8 @@ internal class Media3Player : EventChannel.StreamHandler {
                     failed?.codecs == converted.codecs && failed?.id == converted.id)
                 val next = when {
                     dvPath !== path || adaptiveSource || remoteTs -> null
+                    path.mode == DvConversionMode.DISABLED && nativeP7 && invalidRpu != null ->
+                        DvConversionMode.HEVC_STRIP
                     path.mode == DvConversionMode.DISABLED && nativeP7 -> DoviBridge.getDv7FallbackMode(context)
                     path.mode == DvConversionMode.DV81 && convertedFailure -> DvConversionMode.HEVC_STRIP
                     else -> null

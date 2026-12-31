@@ -412,6 +412,8 @@ object DoviBridge {
       .getOrDefault(CONVERT_FAILED)
   }
 
+  @JvmStatic external fun checkKeyframeRpu(buffer: java.nio.ByteBuffer, start: Int, end: Int): Int
+
   fun getVersion(): String? {
     if (!nativeLoaded) return null
     return runCatching { nativeGetBridgeVersion() }.getOrNull()

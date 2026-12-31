@@ -28,6 +28,7 @@ internal class CoveHdrVideoRenderer(
 ) : MediaCodecVideoRenderer(context, factory, selector, joiningMs, fallback, handler, listener, 50) {
     private var hevc = false
     private var requireDv: Format? = null
+    private var inspectNativeP7 = false
 
     override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
         val format = checkNotNull(formatHolder.format)
@@ -36,6 +37,7 @@ internal class CoveHdrVideoRenderer(
         val parts = format.codecs?.lowercase()?.split('.')
         val dv = if (format.drmInitData == null && parts?.firstOrNull() in listOf("dvhe", "dvh1"))
             parts?.getOrNull(1)?.toIntOrNull() else null
+        inspectNativeP7 = dv == 7 && path.mode == DvConversionMode.DISABLED && DoviBridge.isAvailable()
         val converted = path.convertedTrack?.convertedFormat
         val convertedP8 = dv == 8 && converted != null && converted.id == format.id
         requireDv = format.takeIf { dv == 5 || dv == 7 || convertedP8 }
@@ -54,6 +56,16 @@ internal class CoveHdrVideoRenderer(
         if (dv != null && codecInfo?.mimeType == MimeTypes.VIDEO_H265) {
             throw createRendererException(IllegalStateException("DV decoder unavailable"), dv,
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+        }
+        if (inspectNativeP7 && dv != null && !buffer.isEncrypted && buffer.isKeyFrame) {
+            buffer.data?.let { bytes ->
+                val status = DoviBridge.checkKeyframeRpu(bytes, bytes.position(), bytes.limit())
+                if (status < 0) {
+                    val reason = if (status == -1) "Missing P7 keyframe RPU" else "Invalid P7 RPU"
+                    throw createRendererException(DoviConvertingTrackOutput.InvalidDvRpu(reason),
+                        dv, PlaybackException.ERROR_CODE_DECODING_FAILED)
+                }
+            }
         }
         if (hevc && !buffer.isEncrypted && buffer.isKeyFrame && path.dynamicHdr == null) {
             buffer.data?.let { path.dynamicHdr = dynamicMetadata(it) }
