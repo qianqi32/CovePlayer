@@ -32,7 +32,22 @@ internal class Media3FfmpegRenderersFactory(
     private val normalizeMovies: Boolean,
     private val gain: VolumeGainProcessor,
     private val needsPcm: () -> Boolean,
+    private val path: DvPlaybackPath,
 ) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        out.add(CoveHdrVideoRenderer(context, codecAdapterFactory, mediaCodecSelector,
+            allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener, path))
+    }
+
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,

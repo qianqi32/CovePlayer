@@ -165,10 +165,17 @@ extension _MpvDiagnostics on _MpvVideoState {
     if (_disposed) return;
     if (profile != null && profile > 0 && profile <= 15) _dvProfile = profile;
     if (defaultTargetPlatform == TargetPlatform.android &&
-        _dvProfile == 5 &&
-        values[1] == 'no' &&
-        values[0] != 'gpu-next') {
-      _enhancementStatus = 'P5 重映射未生效';
+        _dvProfile != null && _enhancementStatus != null &&
+        event == 'mpv_first_frame_rendered') {
+      final passes = await property('vo-passes', osd: true);
+      if (_disposed) return;
+      final reshape = passes?.toLowerCase().contains('reshaping') == true;
+      final pathStatus = switch ((values[0], values[1])) {
+        ('gpu-next', 'no') => 'gpu-next 软件解码',
+        ('gpu-next', 'mediacodec-copy') => 'gpu-next 硬件拷贝解码',
+        _ => '未确认预期渲染路径',
+      };
+      _enhancementStatus = '$pathStatus · ${reshape ? '观察到重映射阶段' : 'RPU 生效未确认'}';
     }
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // P7 也可能是 MEL。只报告实际渲染阶段或内核明确返回的失败。

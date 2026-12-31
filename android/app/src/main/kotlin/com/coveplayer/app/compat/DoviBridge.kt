@@ -55,6 +55,7 @@ object DoviBridge {
   private data class DvDecoderCapability(
     val name: String,
     val mimeType: String,
+    val video: MediaCodecInfo.VideoCapabilities?,
     val profileLevels: List<DvProfileLevel>
   )
 
@@ -104,6 +105,7 @@ object DoviBridge {
             DvDecoderCapability(
               name = info.name,
               mimeType = type,
+              video = capabilities.videoCapabilities,
               profileLevels = capabilities.profileLevels.map { DvProfileLevel(it.profile, it.level) }
             )
           }
@@ -154,6 +156,23 @@ object DoviBridge {
    * their CPUs cannot walk.
    */
   fun canPlayDolbyVisionP5(): Boolean = deviceAdvertisesDvProfile(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheStn)
+
+  fun supportsStream(profile: Int, level: Int?, width: Int, height: Int, fps: Float): Boolean {
+    val flag = when (profile) {
+      5 -> MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheStn
+      7 -> MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheDtb
+      8 -> MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheSt
+      else -> return false
+    }
+    return dolbyVisionDecoders.any { decoder ->
+      decoder.profileLevels.any { it.profile == flag &&
+        (level == null || level !in 1..12 || it.level == 0 || it.level >= (1 shl (level - 1))) } &&
+        (width <= 0 || height <= 0 || decoder.video?.let {
+          if (fps > 0) it.areSizeAndRateSupported(width, height, fps.toDouble())
+          else it.isSizeSupported(width, height)
+        } != false)
+    }
+  }
 
   fun displaySupportsDolbyVision(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {

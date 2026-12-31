@@ -209,15 +209,24 @@ internal class Media3Libass(
 }
 
 @UnstableApi
-internal fun playbackExtractors(context: Context, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
+internal class DvPlaybackPath(context: Context) {
+    @Volatile var mode = DoviBridge.getConversionMode(context)
+    @Volatile var convertedTrack: DoviConvertingTrackOutput? = null
+    @Volatile var dynamicHdr: String? = null
+    var fallbackReason: String? = null
+}
+
+internal fun playbackExtractors(path: DvPlaybackPath, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
     val defaults = streamingExtractors().setSubtitleParserFactory(parser)
-    val mode = DoviBridge.getConversionMode(context)
     return ExtractorsFactory {
+        val mode = path.mode
         defaults.createExtractors().map { extractor ->
             val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor() ?: extractor else extractor
             val video = if (mode != DvConversionMode.DISABLED &&
                 (inner is MatroskaExtractor || inner is Mp4Extractor || inner is FragmentedMp4Extractor)
-            ) DoviExtractorWrapper(inner, mode) else inner
+            ) DoviExtractorWrapper(inner, mode, onTrack = { track ->
+                if (path.mode == mode) path.convertedTrack = track
+            }) else inner
             if (inner is MatroskaExtractor) CuelessSeekExtractorWrapper(video) else video
         }.toTypedArray()
     }

@@ -191,8 +191,9 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
           MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
         if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
             snapshot.dvDetails?.startsWith('P7') == true)
-          MapEntry('Dolby Vision 增强层', snapshot.enhancementStatus ?? '增强层合成未验证'),
-        MapEntry('MPV 渲染路径', snapshot.renderPath ?? ''),
+          MapEntry('Dolby Vision 处理', snapshot.enhancementStatus ??
+              (snapshot.dvDetails?.startsWith('P7 ->') == true ? '已丢弃增强层' : '增强层合成未验证')),
+        MapEntry(snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径', snapshot.renderPath ?? ''),
         MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
         MapEntry(text.text('显示端 HDR 输出'), text.text('未知')),
         MapEntry(text.text('色彩空间'), _colorInfo),
@@ -289,6 +290,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
   };
 
   String _engineReason(CoveLocalizations text, String? value) => switch (value) {
+    'dv_p5' => text.text('杜比视界 P5 软件纠色'),
     'offline_playback' => text.text('离线播放'),
     'negotiation_fallback' => text.text('播放协商回退'),
     'platform_fallback' => text.text('平台不支持所选内核'),

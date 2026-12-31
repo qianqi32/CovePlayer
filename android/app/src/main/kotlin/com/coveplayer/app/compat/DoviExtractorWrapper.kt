@@ -49,7 +49,8 @@ class DoviExtractorOutputWrapper(
 class DoviExtractorWrapper(
   private val delegate: Extractor,
   private val dvMode: DvConversionMode = DvConversionMode.HEVC_STRIP,
-  private val emitLog: ((String, String, String) -> Unit)? = null
+  private val emitLog: ((String, String, String) -> Unit)? = null,
+  private val onTrack: ((DoviConvertingTrackOutput) -> Unit)? = null
 ) : Extractor {
 
   @Volatile var doviTrackOutput: DoviConvertingTrackOutput? = null
@@ -59,7 +60,7 @@ class DoviExtractorWrapper(
   override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
 
   override fun init(output: ExtractorOutput) {
-    val wrapper = DoviExtractorOutputWrapper(output, dvMode, emitLog) { doviTrackOutput = it }
+    val wrapper = DoviExtractorOutputWrapper(output, dvMode, emitLog) { doviTrackOutput = it; onTrack?.invoke(it) }
     outputWrapper = wrapper
     delegate.init(wrapper)
   }

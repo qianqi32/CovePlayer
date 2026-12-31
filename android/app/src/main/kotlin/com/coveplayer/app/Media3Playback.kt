@@ -203,6 +203,9 @@ internal class Media3Player : EventChannel.StreamHandler {
 
     private var activeSession: PlayerSession? = null
     private var sessionGeneration = 0L
+    private var dvPath: DvPlaybackPath? = null
+    private var outputAudio: String? = null
+    private var forcePcm = false
     private var videoDecoderName: String? = null
     private var inputBitrate: Long? = null
     private var videoHardware: Boolean? = null
@@ -764,6 +767,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         decoderRetryAttempts = 0
         retriedReclaimedDecoder = false
         initialTrackSelections.clear()
+        dvPath = null
+        outputAudio = null
+        forcePcm = false
         videoDecoderName = null
         inputBitrate = null
         videoHardware = null
@@ -879,9 +885,11 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
+        val path = playingSource?.dvPath ?: DvPlaybackPath(context)
+        if (onExtensionFailure != null) dvPath = path
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
-            onExtensionFailure != null -> playbackExtractors(context, subtitleParserFactory, ass)
+            onExtensionFailure != null -> playbackExtractors(path, subtitleParserFactory, ass)
             else -> streamingExtractors()
         }
         val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
@@ -895,14 +903,24 @@ internal class Media3Player : EventChannel.StreamHandler {
                     videoDecoderPreference, audioDecoderPreference, excludedDecoders, extensions = false,
                 ))
         else renderersFactory(
-            context,
+            context, path,
             videoDecoderPreference,
             audioDecoderPreference,
             excludedDecoders,
             boostDialogue && !isMusic,
             normalizeMovies && !isMusic,
         )
+        val tv = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK ==
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
         val player = ExoPlayer.Builder(context)
+            .apply {
+                if (tv && !isMusic && !boostDialogue && !normalizeMovies && !needsPcm() &&
+                    videoDecoderPreference != "preferSoftware" && audioDecoderPreference != "preferSoftware") {
+                    val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context)
+                    selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(true))
+                    setTrackSelector(selector)
+                }
+            }
             .apply { playingSource?.let { setPlaybackLooperProvider(it.loopers) } }
             .setRenderersFactory(ass?.renderersFactory(defaultRenderers) ?: defaultRenderers)
             .setLoadControl(
@@ -1016,14 +1034,19 @@ internal class Media3Player : EventChannel.StreamHandler {
                 val profile5 = tracks.groups.any { group ->
                     group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { index ->
                         group.isTrackSelected(index) && group.getTrackFormat(index).codecs
-                            ?.lowercase(Locale.ROOT)?.let { it.startsWith("dvhe.05") || it.startsWith("dvh1.05") } == true
+                            ?.lowercase(Locale.ROOT)?.let { it.startsWith("dvhe.05") || it.startsWith("dvh1.05") } == true &&
+                            group.getTrackFormat(index).let { format ->
+                                format.drmInitData == null && !DoviBridge.supportsStream(5,
+                                    format.codecs?.split('.')?.getOrNull(2)?.toIntOrNull(),
+                                    format.width, format.height, format.frameRate)
+                            }
                     }
                 }
-                if (profile5 && !rejectedProfile5 && !DoviBridge.canPlayDolbyVisionP5() && !offlineOnly) {
+                if (profile5 && !rejectedProfile5 && !offlineOnly) {
                     rejectedProfile5 = true
                     player.pause()
                     emit(player, session, mapOf("type" to "error", "category" to "decoder", "stage" to "decoder",
-                        "message" to "当前设备无法原生解码 Dolby Vision P5，请使用 MPV 软件重映射"))
+                        "dvProfile" to 5, "message" to "当前设备无法原生解码 Dolby Vision P5，请使用 MPV 软件重映射"))
                     return
                 }
                 ass?.updateTracks(tracks)
@@ -1068,6 +1091,65 @@ internal class Media3Player : EventChannel.StreamHandler {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (!isCurrentSession(player, session)) return
+                if (!needsPcm() && onExtensionFailure != null &&
+                    (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) &&
+                    player.audioFormat?.sampleMimeType in setOf("audio/ac3", "audio/eac3", "audio/eac3-joc",
+                        "audio/true-hd", "audio/vnd.dts", "audio/vnd.dts.hd")) {
+                    forcePcm = true
+                    outputAudio = null
+                    reselectAudio()
+                    scheduleRetry(player, session)
+                    return
+                }
+                val failed = (error as? ExoPlaybackException)?.rendererFormat
+                val invalidRpu = generateSequence<Throwable>(error) { it.cause }
+                    .filterIsInstance<DoviConvertingTrackOutput.InvalidDvRpu>().firstOrNull()
+                val videoError = failed != null && failed.drmInitData == null &&
+                    error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                        PlaybackException.ERROR_CODE_DECODING_FAILED,
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES)
+                if (videoError && failed?.codecs?.let {
+                        it.startsWith("dvhe.05", true) || it.startsWith("dvh1.05", true)
+                    } == true && !offlineOnly) {
+                    if (!rejectedProfile5) {
+                        rejectedProfile5 = true
+                        emit(player, session, mapOf("type" to "error", "category" to "decoder",
+                            "stage" to "decoder", "dvProfile" to 5,
+                            "message" to "Dolby Vision P5 解码失败，请使用 MPV 软件重映射"))
+                    }
+                    return
+                }
+                val nativeP7 = videoError && failed?.codecs?.let {
+                    it.startsWith("dvhe.07", true) || it.startsWith("dvh1.07", true)
+                } == true
+                val converted = path.convertedTrack?.convertedFormat
+                val convertedFailure = invalidRpu != null || (videoError && converted != null &&
+                    failed?.codecs == converted.codecs && failed?.id == converted.id)
+                val next = when {
+                    dvPath !== path || adaptiveSource || remoteTs -> null
+                    path.mode == DvConversionMode.DISABLED && nativeP7 -> DoviBridge.getDv7FallbackMode(context)
+                    path.mode == DvConversionMode.DV81 && convertedFailure -> DvConversionMode.HEVC_STRIP
+                    else -> null
+                }
+                if (next != null) {
+                    // 同一播放器重建解封装器，保留音轨、字幕覆盖、暂停状态和播放位置。
+                    val position = player.currentPosition.coerceAtLeast(0)
+                    path.mode = next
+                    path.convertedTrack = null
+                    path.fallbackReason = invalidRpu?.message ?: error.errorCodeName
+                    retryPreparedSource = false
+                    renderedVideo = false
+                    firstFrameAtMs = null
+                    videoDecoderName = null
+                    videoHardware = null
+                    emit(player, session, mapOf("type" to "retrying", "category" to "decoder",
+                        "stage" to "dv-${next.name}", "attempt" to 1, "delayMs" to 0))
+                    player.setMediaSource(playbackSourceBuilder!!.invoke(playbackMediaItem!!), position)
+                    player.prepare()
+                    return
+                }
                 if (retryPreparedSource && !renderedVideo && error is ExoPlaybackException &&
                     error.type == ExoPlaybackException.TYPE_SOURCE) {
                     retryPreparedSource = false
@@ -1305,6 +1387,26 @@ internal class Media3Player : EventChannel.StreamHandler {
                     else -> null
                 }
                 videoHardwareAvailable = codecs?.takeIf { it.isNotEmpty() }?.any { it.hardwareAccelerated }
+                emitPlaybackSnapshot(player, session)
+            }
+
+            override fun onAudioTrackInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig,
+            ) {
+                if (!isCurrentSession(player, session)) return
+                val encoding = when (audioTrackConfig.encoding) {
+                    2, 3, 4, 21, 22 -> "PCM"
+                    5 -> "AC3 passthrough"
+                    6 -> "E-AC3 passthrough"
+                    7 -> "DTS passthrough"
+                    8 -> "DTS-HD passthrough"
+                    13 -> "IEC61937"
+                    14 -> "TrueHD passthrough"
+                    18 -> "E-AC3 JOC passthrough"
+                    else -> "encoding ${audioTrackConfig.encoding}"
+                }
+                outputAudio = "$encoding / ${audioTrackConfig.sampleRate} Hz / ${Integer.bitCount(audioTrackConfig.channelConfig)} ch"
                 emitPlaybackSnapshot(player, session)
             }
 
@@ -1558,7 +1660,7 @@ internal class Media3Player : EventChannel.StreamHandler {
     }
 
     private fun renderersFactory(
-        context: Context,
+        context: Context, path: DvPlaybackPath,
         videoDecoderPreference: String,
         audioDecoderPreference: String,
         excludedDecoders: Set<String>,
@@ -1570,7 +1672,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         )
         val gain = VolumeGainProcessor()
         volumeGain = gain
-        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain, ::needsPcm)
+        return Media3FfmpegRenderersFactory(context, audioDecoderPreference, boostDialogue, normalizeMovies, gain, ::needsPcm, path)
             .setMediaCodecSelector(selector)
             .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
             .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
@@ -1866,7 +1968,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         return true
     }
 
-    private fun needsPcm() = bluetooth || desiredSpeed != 1f
+    private fun needsPcm() = forcePcm || bluetooth || desiredSpeed != 1f
 
     fun setBluetooth(value: Boolean) {
         val before = needsPcm()
@@ -1876,6 +1978,10 @@ internal class Media3Player : EventChannel.StreamHandler {
 
     private fun reselectAudio() {
         val player = exoPlayer ?: return
+        val selector = player.trackSelector as? androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+        if (needsPcm() && selector?.parameters?.tunnelingEnabled == true) {
+            selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(false))
+        }
         val parameters = player.trackSelectionParameters
         if (C.TRACK_TYPE_AUDIO in parameters.disabledTrackTypes) return
         player.trackSelectionParameters = parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
@@ -2239,6 +2345,9 @@ internal class Media3Player : EventChannel.StreamHandler {
         snapshotTask?.let(snapshotHandler::removeCallbacks)
         snapshotTask = null
         retryAttempts = 0
+        dvPath = null
+        outputAudio = null
+        forcePcm = false
         videoDecoderName = null
         inputBitrate = null
         videoHardware = null
@@ -2422,7 +2531,12 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoWidth" to videoFormat?.width?.takeIf { it > 0 },
                 "videoHeight" to videoFormat?.height?.takeIf { it > 0 },
                 "videoBitrate" to videoFormat?.bitrate?.takeIf { it > 0 },
-                "videoHdrFormat" to hdrFormatLabel(videoFormat),
+                "videoHdrFormat" to (dvPath?.dynamicHdr ?: hdrFormatLabel(videoFormat)),
+                "renderPath" to listOfNotNull(
+                    if (player.isTunnelingEnabled) "Tunneling" else null,
+                    if (videoFormat?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION)
+                        "DV / frames=${counters?.renderedOutputBufferCount ?: 0}" else null,
+                ).joinToString(" / ").ifBlank { null },
                 "dvProfile" to videoFormat?.codecs?.split(',')?.firstNotNullOfOrNull { codec ->
                     Regex("""(?:dvhe|dvh1|dva1|dvav|dav1)\.(\d{2})\.\d{2}""")
                         .matchEntire(codec.trim().lowercase(Locale.ROOT))?.groupValues?.get(1)?.toIntOrNull()
@@ -2434,6 +2548,16 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "normalization" to normalization.describe,
                 "videoFrameRate" to videoFormat?.frameRate?.takeIf { it > 0f }?.toDouble(),
                 "videoDecoder" to videoDecoderName,
+                "audioOutput" to outputAudio,
+                "dvPath" to dvPath?.let { path ->
+                    val track = path.convertedTrack
+                    val converted = track?.convertedFormat
+                    if (converted != null && videoFormat != null && converted.codecs == videoFormat.codecs &&
+                        converted.id == videoFormat.id) {
+                        val output = if (path.mode == DvConversionMode.DV81) "P8.1 RPU=${track.convertedRpuCount}" else "HEVC BL"
+                        listOfNotNull("P7 -> $output", path.fallbackReason).joinToString(" / ")
+                    } else null
+                },
                 "audioDecoder" to audioDecoderName,
                 "inputBitrate" to inputBitrate,
                 "videoHardware" to videoHardware,
@@ -2449,6 +2573,8 @@ internal class Media3Player : EventChannel.StreamHandler {
     }
 
     private fun codecLabel(format: Format?): String? {
+        if (format?.sampleMimeType == MimeTypes.AUDIO_E_AC3_JOC) return "E-AC-3 JOC / Atmos"
+        if (format?.sampleMimeType == MimeTypes.AUDIO_TRUEHD) return "Dolby TrueHD"
         val values = listOfNotNull(
             format?.codecs?.takeIf { it.isNotBlank() },
             format?.sampleMimeType?.takeIf { it.isNotBlank() },

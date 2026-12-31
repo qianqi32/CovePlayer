@@ -310,7 +310,9 @@ extension _MpvOpening on _MpvVideoState {
         final codecs = DeviceCapabilities.dvProfiles;
         final supported = codecs.contains('dv$profile');
         final convert = profile == 7 && !supported && codecs.contains('dv8');
-        final reshape = widget.dolbyVisionMode == MpvDolbyVisionMode.software;
+        // P5 没有可直接显示的兼容基础层，不能剥离元数据后按普通 HEVC 播放。
+        final reshape = widget.dolbyVisionMode == MpvDolbyVisionMode.software ||
+            (profile == 5 && !supported);
         final mode = convert
             ? 'convert'
             : supported

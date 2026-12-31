@@ -43,6 +43,7 @@ class PlaybackInspectorSnapshot {
     this.assCorrectionUs,
     this.normalization,
     this.audioDecoder,
+    this.audioTrackOutput,
     this.droppedFrames,
     this.audioSampleRate,
     this.audioChannels,
@@ -112,6 +113,7 @@ class PlaybackInspectorSnapshot {
   final int? assCorrectionUs;
   final String? normalization;
   final String? audioDecoder;
+  final String? audioTrackOutput;
   final int? droppedFrames;
   final int? audioSampleRate;
   final int? audioChannels;
@@ -145,6 +147,7 @@ class PlaybackInspectorSnapshot {
   }
 
   String? get audioOutput {
+    if (audioTrackOutput != null) return audioTrackOutput;
     final parts = <String>[];
     if (audioSampleRate != null && audioSampleRate! > 0) {
       parts.add('$audioSampleRate Hz');
@@ -245,6 +248,7 @@ class PlaybackInspectorSnapshot {
     assCorrectionUs: assCorrectionUs ?? this.assCorrectionUs,
     normalization: normalization ?? this.normalization,
     audioDecoder: audioDecoder ?? this.audioDecoder,
+    audioTrackOutput: audioTrackOutput,
     droppedFrames: droppedFrames ?? this.droppedFrames,
     audioSampleRate: audioSampleRate ?? this.audioSampleRate,
     audioChannels: audioChannels ?? this.audioChannels,
@@ -655,7 +659,10 @@ String? sanitizePlaybackTechnicalValue(String? value) {
       redacted.contains('<redacted>')) {
     return null;
   }
-  if (_fixedTechnicalValues.contains(redacted) ||
+  if (_exoOutputPattern.hasMatch(redacted) ||
+      _exoDvPattern.hasMatch(redacted) ||
+      _exoPathPattern.hasMatch(redacted) ||
+      _fixedTechnicalValues.contains(redacted) ||
       _isResolution(redacted) ||
       _isAudioOutput(redacted)) {
     return redacted;
@@ -669,10 +676,23 @@ String? sanitizePlaybackTechnicalValue(String? value) {
       : null;
 }
 
+final _exoOutputPattern = RegExp(
+  r'^(?:PCM|IEC61937|encoding \d{1,3}|(?:AC3|E-AC3(?: JOC)?|DTS(?:-HD)?|TrueHD) passthrough) / \d{4,6} Hz / \d{1,2} ch$',
+);
+final _exoDvPattern = RegExp(
+  r'^P7 -> (?:P8\.1 RPU=\d+|HEVC BL)(?: / (?:ERROR_CODE_[A-Z_]+|Invalid P7 RPU|Missing P7 keyframe RPU|NAL conversion failed))?$',
+);
+final _exoPathPattern = RegExp(r'^(?:Tunneling / )?DV / frames=\d+$');
+
 const _maximumTechnicalValueLength = 96;
 
 const _fixedTechnicalValues = <String>{
   'software (DV)',
+  'Tunneling',
+  'HDR Vivid',
+  'Dolby TrueHD',
+  'E-AC-3 JOC / Atmos',
+  'dv_p5',
   'hardwareCopy (DV)',
   'Media3',
   'MPV',

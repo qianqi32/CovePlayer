@@ -30,6 +30,7 @@ internal class NextMediaSource(
     private val ignoreInvalidCertificates: Boolean,
     private val route: CoveMediaProxyRoute,
 ) {
+    val dvPath = DvPlaybackPath(context)
     val loopers = PlaybackLooperProvider()
     private val playbackHandler = Handler(loopers.obtainLooper())
     private val item = MediaItem.Builder().setUri(url).setMimeType(mime).build()
@@ -60,7 +61,7 @@ internal class NextMediaSource(
                     onOffset?.invoke(offset)
                 }).createMediaSource(item)
         } else {
-            DefaultMediaSourceFactory(data, playbackExtractors(context, parser, ass))
+            DefaultMediaSourceFactory(data, playbackExtractors(dvPath, parser, ass))
                 .setSubtitleParserFactory(parser).createMediaSource(item)
         }
         manager.addListener(object : PreloadManagerListener {

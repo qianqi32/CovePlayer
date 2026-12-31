@@ -1018,9 +1018,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   bool get _requestDvCorrection =>
       _usesMpv &&
-      _preferences.mpvDolbyVisionFixEnabled &&
-      _inspectorUsesSourceVideoMetadata &&
-      _target.videoHdrFormat == 'Dolby Vision';
+      (_detectedP5Run == _playbackRuns.run ||
+          (_preferences.mpvDolbyVisionFixEnabled &&
+              _inspectorUsesSourceVideoMetadata &&
+              _target.videoHdrFormat == 'Dolby Vision'));
+
+  int? _detectedP5Run;
 
   String? get _decoderRequest =>
       _usesMdk || _runtime == PlaybackRuntime.webBrowser

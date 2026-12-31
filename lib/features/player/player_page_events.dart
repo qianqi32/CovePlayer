@@ -83,7 +83,8 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoBitrate: _eventInt(event['videoBitrate']),
               videoHdrFormat: _technicalEventValue(event['videoHdrFormat']),
               displayHdr: _inspectorSnapshot.displayHdr,
-              dvDetails: switch (_eventInt(event['dvProfile'])) {
+              renderPath: _technicalEventValue(event['renderPath']),
+              dvDetails: _technicalEventValue(event['dvPath']) ?? switch (_eventInt(event['dvProfile'])) {
                 final int profile when profile > 0 && profile <= 15 =>
                   'P$profile (codec)',
                 _ => _sourceDvDetails,
@@ -116,6 +117,7 @@ extension _PlayerPageEvents on _PlayerPageState {
                 _eventInt(event['videoBitrate']) ?? _target.videoBitrate,
               ),
               droppedFrames: _eventInt(event['droppedFrames']),
+              audioTrackOutput: _technicalEventValue(event['audioOutput']),
               audioSampleRate: _eventInt(event['audioSampleRate']),
               audioChannels: _eventInt(event['audioChannels']),
               audioBitrate: _eventInt(event['audioBitrate']),
@@ -549,6 +551,11 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
         final blocked = _requiresUserAction(category);
+        if (!blocked && event['dvProfile'] == 5 &&
+            widget.preferences.playbackFallbackEngine == PlaybackFallbackEngine.mpv &&
+            _tryEngineFallback('dv_p5')) {
+          return;
+        }
         if (_tryRebuildCurrentEngine(category)) return;
         if (!blocked && _sameEngineRetryRun != null &&
             _tryEngineFallback(category ?? 'startup')) {

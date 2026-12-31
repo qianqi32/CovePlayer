@@ -42,6 +42,8 @@ class DoviConvertingTrackOutput(
     private val ANNEX_B_START_CODE = byteArrayOf(0, 0, 0, 1)
   }
 
+  @Volatile var convertedFormat: Format? = null
+    private set
   var conversionActive = false
     private set
   var strippedNalCount = 0L
@@ -52,7 +54,7 @@ class DoviConvertingTrackOutput(
     private set
   var strippedInitNalCount = 0L
     private set
-  var convertedRpuCount = 0L
+  @Volatile var convertedRpuCount = 0L
     private set
   var rpuConversionFailureCount = 0L
     private set
@@ -77,6 +79,7 @@ class DoviConvertingTrackOutput(
   private var outputIsProcessed = false
 
   override fun format(format: Format) {
+    convertedFormat = null
     conversionActive = false
     if (format.drmInitData == null) {
       val codecs = format.codecs
@@ -125,6 +128,7 @@ class DoviConvertingTrackOutput(
           "Rewritten format: mime=${newFormat.sampleMimeType}, " +
             "codecs=${newFormat.codecs}, initData=${newFormat.initializationData.size} entries"
         )
+        convertedFormat = newFormat
         delegate.format(newFormat)
         return
       }
@@ -149,7 +153,9 @@ class DoviConvertingTrackOutput(
       return if (inputLength == 0) -1 else inputLength
     }
 
-    return try {
+    val before = convertedRpuCount
+    val failures = rpuConversionFailureCount
+    val result = try {
       if (!processSampleData(flags, inputLength)) {
         outputIsProcessed = true
         -1
@@ -159,11 +165,20 @@ class DoviConvertingTrackOutput(
         if (outputLen == 0) -1 else outputLen
       }
     } catch (e: Exception) {
+      if (dvMode == DvConversionMode.DV81) throw InvalidDvRpu("NAL conversion failed", e)
       outputIsProcessed = false
       logError("NAL processing failed, passing raw sample", e)
       if (inputLength == 0) -1 else inputLength
     }
+    if (dvMode == DvConversionMode.DV81) {
+      if (rpuConversionFailureCount > failures) throw InvalidDvRpu("Invalid P7 RPU")
+      if (result > 0 && flags and C.BUFFER_FLAG_KEY_FRAME != 0 && convertedRpuCount == before)
+        throw InvalidDvRpu("Missing P7 keyframe RPU")
+    }
+    return result
   }
+
+  internal class InvalidDvRpu(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
 
   /**
    * Process a sample, unwrapping Media3 supplemental-data framing when present.
