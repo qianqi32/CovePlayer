@@ -48,6 +48,22 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     return true;
   }
 
+  bool _retryMpvDirect(int run) {
+    if (!mounted || _isLeaving || !_usesMpv || !_acceptsPlaybackEvents ||
+        run != _playbackRuns.run || _primaryFirstFrameRendered ||
+        _mpvDirectRetryRun == run || _mpvTlsRetryRun == run ||
+        _refreshingStream || _switchingItem || _switchingEngine) {
+      return false;
+    }
+    // 只替换当前 MPV 实例，沿用协商好的地址、选轨和续播位置。
+    _updatePlayerState(() {
+      _mpvDirectRetryRun = run;
+      _nativePrimaryMediaOpened = false;
+    });
+    _armPrimaryMediaStartupTimeout();
+    return true;
+  }
+
   void _onNativeError(int playbackRun, String error) {
     if (playbackRun != _playbackRuns.run ||
         !_acceptsPlaybackEvents ||

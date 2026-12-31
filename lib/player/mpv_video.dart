@@ -780,6 +780,7 @@ class MpvVideo extends StatefulWidget {
   const MpvVideo({
     super.key,
     this.rangeWorkers = 0,
+    this.onRangeStartupFailure,
     this.useTlsRelay = false,
     this.initialVideoWidth,
     this.initialVideoHeight,
@@ -855,6 +856,7 @@ class MpvVideo extends StatefulWidget {
 
   final PlayerSource source;
   final int rangeWorkers;
+  final bool Function()? onRangeStartupFailure;
   final int? initialVideoWidth;
   final int? initialVideoHeight;
   final bool useTlsRelay;

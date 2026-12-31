@@ -267,13 +267,25 @@ class _MpvVideoState extends State<MpvVideo> {
         }
       } else if (widget.useTlsRelay || cache != null || parallel) {
         final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache, startup: widget.source.startup,
+          onRangeStartupFailure: () {
+            if (_disposed || _reportedFirstFrame || _reportedOpenFailure ||
+                widget.useTlsRelay || widget.onRangeStartupFailure?.call() != true) {
+              return false;
+            }
+            _reportedOpenFailure = true;
+            return true;
+          },
           parallelProxy: parallel ? ParallelRangeProxy(
+            firstFrameReady: () => _reportedFirstFrame,
             concurrency: widget.rangeWorkers, capacity: widget.streamingCacheLimit,
           ) : null,
         );
         _tlsRelay = relay;
         try {
-          mediaUrl = await relay.open();
+          final opening = relay.open();
+          mediaUrl = parallel && !widget.useTlsRelay
+              ? await opening.timeout(ParallelRangeProxy.startupIdle)
+              : await opening;
           requestHeaders = MpvNetworkPolicy.requestHeadersFor(const {});
         } on Object catch (error) {
           await relay.dispose();

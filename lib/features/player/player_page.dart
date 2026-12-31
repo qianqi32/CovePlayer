@@ -811,6 +811,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   int? _networkFailurePlaybackRun;
   var _nativePrimaryMediaOpened = false;
   int? _mpvTlsRetryRun;
+  int? _mpvDirectRetryRun;
   int? _mpvSoftwareRetryRun;
   var _media3PrimaryMediaOpened = false;
   ({

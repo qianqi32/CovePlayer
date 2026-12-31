@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../core/diagnostics/runtime_diagnostic_log.dart';
 import '../core/network/cove_http_client.dart';
 import '../core/network/webdav_range_proxy.dart';
 import '../core/network/parallel_range_proxy.dart';
@@ -20,6 +21,7 @@ class MpvTlsRelay {
     this.startup,
     this.onStatus,
     this.parallelProxy,
+    this.onRangeStartupFailure,
     http.Client? client,
     DateTime Function()? now,
   }) : _client = client ?? CoveNetworkSecurity.createClient(),
@@ -28,6 +30,7 @@ class MpvTlsRelay {
   final void Function(int)? onStatus;
   final DateTime Function() _now;
   final ParallelRangeProxy? parallelProxy;
+  final bool Function()? onRangeStartupFailure;
   Future<void>? _refreshing;
   String? _etag;
   Uri? _resolvedUrl;
@@ -144,14 +147,13 @@ class MpvTlsRelay {
     try {
       final stream = _caching
           ? cache!.read(start, endExclusive)
-          : parallelProxy?.open(start, endExclusive, (from, to, abort) async {
-                  final response = await _readRange(from, to, _size, abort);
-                  if (_etag != null && response.headers['etag'] != _etag) {
-                    await response.stream.listen(null).cancel();
-                    throw StateError('分段文件版本已变更');
-                  }
-                  return response.stream;
-                }) ??
+          : parallelProxy?.open(
+                  start,
+                  endExclusive,
+                  _fetchSegment,
+                  retrySingle: (error, offset) =>
+                      _retrySingle(error, offset > start),
+                ) ??
                 (await _readRange(
                   start,
                   endExclusive,
@@ -161,6 +163,81 @@ class MpvTlsRelay {
     } on Object catch (error) {
       if (_isShutdownError(error)) return const Stream.empty();
       rethrow;
+    }
+  }
+
+  bool _retrySingle(Object error, bool partial) {
+    if (_disposed || error is http.RequestAbortedException) return false;
+    final tag = _etag;
+    final verified = tag != null && tag.startsWith('"') && tag.endsWith('"');
+    final recoverable =
+        error is TimeoutException ||
+        error is http.ClientException ||
+        error is RangeTruncated ||
+        isRelaySocketError(error) ||
+        error is _RangeFailure &&
+            const {200, 416, 502, 504}.contains(error.status);
+    final direct =
+        recoverable &&
+        parallelProxy!.starting &&
+        onRangeStartupFailure?.call() == true;
+    final retry = recoverable && !direct && (!partial || verified);
+    if (retry) _resolvedUrl = null;
+    RuntimeDiagnosticLog.instance.record(
+      category: RuntimeDiagnosticCategory.playback,
+      level: RuntimeDiagnosticLevel.warning,
+      event: 'mpv_range_single_fallback',
+      fields: {
+        'reason': error.runtimeType,
+        'retry': retry,
+        'direct': direct,
+        'partial': partial,
+        if (error is _RangeFailure) 'status': error.status,
+      },
+    );
+    return retry;
+  }
+
+  Future<Stream<List<int>>> _fetchSegment(
+    int from,
+    int to,
+    Future<void> abort,
+  ) async {
+    final watch = Stopwatch()..start();
+    final proxy = parallelProxy!;
+    final startupRead = proxy.starting;
+    int? status;
+    String? failure;
+    try {
+      final response = await _readRange(from, to, _size, abort);
+      status = response.statusCode;
+      if (_etag != null && response.headers['etag'] != _etag) {
+        await response.stream.listen(null).cancel();
+        throw StateError('分段文件版本已变更');
+      }
+      return response.stream;
+    } catch (error) {
+      if (error is _RangeFailure) status = error.status;
+      failure = error.runtimeType.toString();
+      rethrow;
+    } finally {
+      RuntimeDiagnosticLog.instance.record(
+        category: RuntimeDiagnosticCategory.playback,
+        level: RuntimeDiagnosticLevel.info,
+        event: 'mpv_range_response',
+        verbose: !startupRead && failure == null,
+        fields: {
+          'elapsed_ms': watch.elapsedMilliseconds,
+          'workers': startupRead || proxy.singleOnly ? 1 : proxy.concurrency,
+          'region': from == 0
+              ? 'head'
+              : _size - from <= ParallelRangeProxy.chunkSize
+              ? 'tail'
+              : 'body',
+          'status': ?status,
+          'error_type': ?failure,
+        },
+      );
     }
   }
 

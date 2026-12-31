@@ -18,6 +18,7 @@ extension _PlayerPageView on _PlayerPageState {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final playbackRun = _playbackRuns.run;
     final useMpvTlsRelay = _mpvTlsRetryRun == playbackRun;
+    final directRetry = _mpvDirectRetryRun == playbackRun;
     final playerBody = PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -56,9 +57,10 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Transform.scale(
                             scale: _videoZoom,
                             child: MpvVideo(
-                              key: ValueKey((playbackRun, useMpvTlsRelay)),
+                              key: ValueKey((playbackRun, useMpvTlsRelay, directRetry)),
                               useTlsRelay: useMpvTlsRelay,
-                              rangeWorkers: kIsWeb || _target.isLive || _target.sourceMimeType != null ||
+                              onRangeStartupFailure: () => _retryMpvDirect(playbackRun),
+                              rangeWorkers: directRetry || kIsWeb || _target.isLive || _target.sourceMimeType != null ||
                                       _target.playMethod == 'Transcode' ||
                                       (_isServerPlayback && !_target.supportsParallelRead)
                                   ? 0 : widget.preferences.playerUiPreferences.rangeWorkers,
@@ -79,7 +81,7 @@ extension _PlayerPageView on _PlayerPageState {
                                   ]);
                                 });
                               },
-                              streamingCacheScope: !kIsWeb && _isServerPlayback &&
+                              streamingCacheScope: !directRetry && !kIsWeb && _isServerPlayback &&
                                       !_target.isLive && _target.sourceMimeType == null &&
                                       (_target.playMethod == 'DirectPlay' ||
                                           (_target.playMethod == 'DirectStream' &&
