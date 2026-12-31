@@ -4,6 +4,7 @@ const _playbackRangeProbeTimeout = Duration(seconds: 2);
 const _jellyfinPlaybackProbeTimeout = Duration(seconds: 90);
 
 extension MediaServerRepositoryPlayback on MediaServerRepository {
+
   List<String> playbackRouteUrls(Server server) => _requestRouteUrls(server);
 
   Future<PlaybackTarget> playbackTarget(
@@ -181,7 +182,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       return candidate;
     }
 
-    late http.Response response;
+    List<dynamic>? fallbackSources;
+    http.Response? response;
     try {
       response = await requestWithCompatibilityFallback();
     } on Object catch (error) {
@@ -191,9 +193,16 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         event: 'playback_info_failed',
         fields: {'error_type': error.runtimeType},
       );
-      rethrow;
+      if (error is! MediaServerException || !error.isTransportFailure ||
+          routeUrl != null || failedRedirect != null || transcodeRequested ||
+          !enableDirectPlay || preloadOnly || probeStreamPrefix ||
+          runtime == PlaybackRuntime.androidCast) {
+        rethrow;
+      }
+      fallbackSources = _recentSources(server, itemId);
+      if (fallbackSources == null) rethrow;
     }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+    if (response != null && (response.statusCode < 200 || response.statusCode >= 300)) {
       if (!const {403,429}.contains(response.statusCode) && routeUrl == null &&
           server.kind == ServerKind.emby && !_usesEmbyBasePath(server)) {
         final embyBaseResponse = await _postWithEmbyBase(
@@ -218,7 +227,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         }
       }
     }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+    if (response != null && (response.statusCode < 200 || response.statusCode >= 300)) {
       RuntimeDiagnosticLog.instance.record(
         level: RuntimeDiagnosticLevel.error,
         category: RuntimeDiagnosticCategory.playback,
@@ -237,7 +246,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         ? server
         : server.copyWith(url: resolvedBase);
     late PlaybackTarget target;
-    var playbackJson = _decode(response);
+    final playbackJson = response == null
+        ? <String, dynamic>{'MediaSources': fallbackSources}
+        : _decode(response);
     PlaybackTarget resolveTarget(
       Server serverForResolution,
       Map<String, dynamic> json,
@@ -294,6 +305,12 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     if (rangePrefix != null && rangePrefix.isNotEmpty) {
       playbackServer = playbackServer.copyWith(streamUrlPrefix: rangePrefix);
       target = resolveTarget(playbackServer, playbackJson, capabilities);
+    }
+    if (fallbackSources != null) {
+      _checkRecentTarget(playbackServer, target, requestedMediaSourceId);
+    } else if (routeUrl == null && !target.isLive && !transcodeRequested &&
+        target.playMethod != 'Transcode' && playbackJson['MediaSources'] is List) {
+      _rememberPlaybackInfo(server, itemId, playbackJson['MediaSources'] as List);
     }
     // Chapters and media segments are optional UI enhancements. They load
     // after the player starts so an unavailable optional endpoint cannot delay

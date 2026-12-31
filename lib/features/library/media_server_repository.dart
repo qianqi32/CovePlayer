@@ -38,6 +38,7 @@ part 'media_server_repository_activity.dart';
 part 'media_server_repository_details.dart';
 part 'media_server_repository_metadata.dart';
 part 'media_server_repository_playback.dart';
+part 'media_server_repository_recent_playback.dart';
 part 'media_server_repository_hierarchy.dart';
 part 'media_server_repository_subtitles.dart';
 
@@ -81,6 +82,7 @@ class MediaServerRepository {
   final Map<String, DateTime> _serverRateLimits = {};
   final Map<String, String> _preferredRequestRoutes = {};
   final Map<String, _RepositorySessionAbort> _sessionAborts = {};
+  _RecentPlaybackInfo? _recentPlayback;
 
   static const _detailFields =
       'Overview,OriginalTitle,Genres,Taglines,People,Studios,ProductionLocations,'
@@ -822,6 +824,7 @@ class MediaServerRepository {
   }
 
   void dispose() {
+    _recentPlayback = null;
     if (!_disposeAbort.isCompleted) _disposeAbort.complete();
     if (_ownsClient) _client.close();
   }

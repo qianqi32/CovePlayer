@@ -88,6 +88,7 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     final playbackInfo = await playbackInfoFuture;
     final sources = playbackInfo?['MediaSources'];
     if (sources is List && sources.isNotEmpty) {
+      _rememberPlaybackInfo(server, itemId, sources);
       json = {...json, 'MediaSources': sources};
     }
     return MediaDetail.fromJson(
