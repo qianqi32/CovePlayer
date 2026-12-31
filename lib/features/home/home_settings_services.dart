@@ -1,7 +1,12 @@
 part of 'home_page.dart';
 
 extension _HomeSettingsServices on _SettingsTabState {
+  void _openWebhooks(BuildContext context) => Navigator.of(context).push(
+    covePageRoute<void>(preferences: preferences, builder: (_) => const SubscriptionWebhookSettingsPage()),
+  );
   List<Widget> _syncTiles(BuildContext context) => [
+    CoveSettingsTile(title: '订阅 Webhook', icon: Icons.webhook,
+      onTap: () => _openWebhooks(context)),
     CoveSettingsTile(
       title: 'MoviePilot',
       icon: CupertinoIcons.bookmark_fill,

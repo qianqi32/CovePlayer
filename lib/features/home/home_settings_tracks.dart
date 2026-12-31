@@ -193,6 +193,7 @@ extension _HomeSettingsTracks on _SettingsTabState {
   }
 
   List<Widget> _subtitleTiles(BuildContext context) => [
+    SubtitleStylePreviewCard(preferences: preferences),
     if (!kIsWeb)
       CoveSettingsTile(
         icon: Icons.subtitles_outlined,

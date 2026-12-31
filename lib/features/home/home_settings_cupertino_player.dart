@@ -374,6 +374,7 @@ extension _HomeSettingsCupertinoPlayer on _SettingsTabState {
         );
         const backgroundTitles = {'离开应用时自动进入画中画', '返回桌面时', '画中画显示快进/快退按钮'};
         const gestureTitles = {
+          '快进灵敏度', '亮度/音量灵敏度',
           '显示快退和快进按钮',
           '快进秒数',
           '快退秒数',
@@ -406,6 +407,7 @@ extension _HomeSettingsCupertinoPlayer on _SettingsTabState {
                 if (_cupertinoSettingIs(pageContext, row, {
                   '中心双击播放/暂停',
                   '拖动定位',
+                  '快进灵敏度', '亮度/音量灵敏度',
                 }))
                   row,
             ],

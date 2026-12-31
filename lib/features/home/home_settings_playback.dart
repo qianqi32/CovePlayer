@@ -2,6 +2,7 @@ part of 'home_page.dart';
 
 extension _HomeSettingsPlayback on _SettingsTabState {
   List<Widget> _playbackBehaviorTiles(BuildContext context) => [
+    ...externalSearchTiles(context, preferences, sessionController),
     CoveSettingsSwitchTile(
       icon: Icons.album_outlined,
       title: context.l10n.text('光盘进出仓动效'),
@@ -275,6 +276,23 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         value: preferences.horizontalSeekGestureEnabled,
         onChanged: preferences.setHorizontalSeekGestureEnabled,
       ),
+      for (final seek in [true, if (!isWindowsDesktop) false])
+        CoveSettingsChoiceTile<PlayerGestureSensitivity>(
+          icon: seek ? Icons.swipe : Icons.swipe_vertical,
+          title: seek ? '快进灵敏度' : '亮度/音量灵敏度',
+          value: seek ? ui.seekGestureSensitivity : ui.brightnessVolumeSensitivity,
+          choices: const [
+            CoveSettingsChoice(value: PlayerGestureSensitivity.low, label: '低'),
+            CoveSettingsChoice(value: PlayerGestureSensitivity.medium, label: '中'),
+            CoveSettingsChoice(value: PlayerGestureSensitivity.high, label: '高'),
+          ],
+          onSelected: (value) => preferences.setPlayerUiPreferences(
+            preferences.playerUiPreferences.copyWith(
+              seekGestureSensitivity: seek ? value : null,
+              brightnessVolumeSensitivity: seek ? null : value,
+            ),
+          ),
+        ),
       if (!isWindowsDesktop) ...[
         CoveSettingsSwitchTile(
           icon: Icons.brightness_6_outlined,

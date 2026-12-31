@@ -574,6 +574,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   }
 
   void _openSearchResult(BuildContext context, _SettingsSearchEntry setting) {
+    if (setting.id == 'webhook') return _openWebhooks(context);
     if (isWindowsDesktop) {
       switch (setting.id) {
         case 'ai-subtitle':

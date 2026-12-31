@@ -15,6 +15,17 @@ void requires(String path, List<String> references) {
 
 void main() {
   const home = 'lib/features/home';
+  test('双端订阅、分项偏好与 Android 专属入口', () {
+    for (final page in ['cupertino_body', 'fluent']) {
+      requires('lib/features/library/media_detail_$page.dart', ['SubscriptionButton.forDetail']);
+    }
+    requires('$home/home_settings_search.dart', ['订阅 Webhook', '字幕场景预设', '跨服找源范围', '详情页背景图源', '快进灵敏度']);
+    requires('lib/features/player/player_page_windows_tabs.dart', ['SubtitleStylePreviewCard']);
+    requires('lib/features/player/player_page_control_subtitles.dart', ['SubtitleStylePreviewCard']);
+    requires('lib/features/player/player_page_commands.dart', ['effectivePolicy']);
+    requires('lib/app/app.dart', ['maxParallelDownloads']);
+    requires('android/app/src/main/AndroidManifest.xml', ['android:host="play"', 'android:host="oauth"', 'android:host="x-callback-url"']);
+  });
   test('两端共享字幕策略与截图预览', () {
     requires('$home/home_settings_tracks.dart', ['foreignSubtitlesOnly']);
     requires('lib/features/player/player_page_track_defaults.dart', ['foreignSubtitleLanguage(']);

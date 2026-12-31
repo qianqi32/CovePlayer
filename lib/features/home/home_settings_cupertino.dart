@@ -299,6 +299,10 @@ extension _CupertinoSettings on _SettingsTabState {
             subtitle: _moviePilotStatus,
           ),
           destination(
+            '订阅 Webhook', CupertinoIcons.link, const Color(0xFF657389),
+            () => _openWebhooks(context),
+          ),
+          destination(
             'TMDB',
             CupertinoIcons.film_fill,
             const Color(0xFF32ADE6),
