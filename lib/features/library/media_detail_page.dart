@@ -72,6 +72,7 @@ import 'media_image_request.dart';
 import '../badges/badge_svg.dart';
 import 'anime_tracking.dart';
 import 'cupertino_detail_components.dart';
+import 'media_external_ratings.dart';
 import 'cupertino_episode_browser.dart';
 import 'media_brand_icons.dart';
 import 'media_detail_info_builder.dart';
@@ -342,6 +343,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               ? null : _inlinePlaybackDetail ?? detail);
         }
         return _DetailContent(
+          tmdb: _tmdbClient,
           preferences: widget.preferences,
           resourceBadges: widget.preferences.playerUiPreferences.resourceBadges,
           activityPanel: Column(

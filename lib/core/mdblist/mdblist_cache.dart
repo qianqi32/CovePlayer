@@ -1,18 +1,27 @@
-class MdblistCacheEntry {
-  const MdblistCacheEntry(this.ratings, this.savedAt);
-  final List<Map<String, String>> ratings;
-  final DateTime savedAt;
-}
+import '../storage/playback_records.dart';
+import 'mdblist_models.dart';
 
 class MdblistCache {
-  MdblistCache({this.ttl = const Duration(days: 7)});
-  final Duration ttl;
-  final _entries = <String, MdblistCacheEntry>{};
-  MdblistCacheEntry? get(String key, {DateTime? now}) {
-    final entry = _entries[key];
-    if (entry == null) return null;
-    if ((now ?? DateTime.now()).difference(entry.savedAt) > ttl) { _entries.remove(key); return null; }
-    return entry;
+  MdblistCache(this.rows);
+  final Map<String, dynamic> rows;
+  static final store = PlaybackRecords('mdblist_ratings_v1');
+  List<MdblistRating>? get(String key, {DateTime? now}) {
+    final row = rows[key];
+    if (row is! Map || row['at'] is! int) return null;
+    final age = (now ?? DateTime.now()).difference(
+      DateTime.fromMillisecondsSinceEpoch(row['at']),
+    );
+    if (age.isNegative || age >= const Duration(days: 7)) {
+      rows.remove(key);
+      return null;
+    }
+    return parseMdblistRatings(row['ratings']);
   }
-  void put(String key, List<Map<String, String>> ratings, {DateTime? now}) => _entries[key] = MdblistCacheEntry(ratings, now ?? DateTime.now());
+
+  void put(String key, List<MdblistRating> ratings, {DateTime? now}) {
+    rows[key] = {
+      'at': (now ?? DateTime.now()).millisecondsSinceEpoch,
+      'ratings': [for (final r in ratings) r.toJson()],
+    };
+  }
 }

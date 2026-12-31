@@ -9,6 +9,7 @@ import '../../app/cove_settings.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/tmdb_api.dart';
+import 'mdblist_settings.dart';
 import 'cupertino_general_settings_page.dart'
     show cupertinoSettingsSectionDensity;
 
@@ -182,6 +183,7 @@ class _TmdbSettingsPageState extends State<TmdbSettingsPage> {
         CoveSettingsSection(
           title: '访问凭据',
           children: [
+            const MdblistSettings(),
             CoveSettingsTile(
               icon: Icons.key_outlined,
               title: 'API Key / 读取访问令牌',

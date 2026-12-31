@@ -14,12 +14,14 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../ui/cove_shimmer.dart';
 import '../library/media_image_request.dart';
 import '../library/media_item.dart';
+import '../library/media_external_ratings.dart';
 import '../library/media_swr_controller.dart';
 import '../servers/server.dart';
 
 import 'cupertino_home_components.dart' show CoveResumeTime;
 
 part 'media_rail_cards.dart';
+part 'media_rail_rating.dart';
 part 'media_rail_list_tile.dart';
 part 'media_rail_skeleton.dart';
 

@@ -128,10 +128,12 @@ class _DetailWatchHistoryState extends State<_DetailWatchHistory> {
 }
 
 class _DetailContent extends StatefulWidget {
+  final TmdbClient tmdb;
   final AppPreferences preferences;
   final Widget activityPanel;
   final bool resourceBadges;
   const _DetailContent({
+    required this.tmdb,
     required this.resourceBadges,
     required this.preferences,
     required this.activityPanel,

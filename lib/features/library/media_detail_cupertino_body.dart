@@ -8,7 +8,6 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
   }) {
     final isSeriesStage = contextDetail.isSeries || contextDetail.isSeason;
     final stageDetail = isSeriesStage ? contextDetail : detail;
-    final badges = _buildDetailRatingBadges(stageDetail);
     final playbackDetail = _cupertinoSelectedEpisodeDetail ?? detail;
     final playbackSelectionPending =
         _cupertinoSelectedEpisode != null &&
@@ -126,8 +125,8 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
           overview: overview,
           contextPrefix: contextPrefix,
           tagline: isSeriesStage ? null : stageDetail.tagline,
-          badges: badges,
         ),
+        MediaExternalRatings(item: stageDetail, tmdb: widget.tmdb),
         if (isSeriesStage) ...[
           const SizedBox(height: 24),
           _cupertinoEpisodeSection(context, contextDetail),
@@ -306,92 +305,5 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
       if (epNum != null) '第$epNum集',
     ];
     return '[${parts.join(' · ')}]';
-  }
-
-  List<CupertinoDetailRatingBadge> _buildDetailRatingBadges(
-    MediaDetail detail,
-  ) {
-    final badges = <CupertinoDetailRatingBadge>[];
-    final isTv = detail.isSeries || detail.isSeason || detail.type == 'Episode';
-    final tmdbId = detail.tmdbId;
-    if (detail.rating != null || tmdbId != null) {
-      final uri = tmdbId == null
-          ? null
-          : Uri.parse(
-              'https://www.themoviedb.org/${isTv ? 'tv' : 'movie'}/$tmdbId',
-            );
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.tmdb,
-          value: detail.rating?.toStringAsFixed(1),
-          onTap: uri == null
-              ? null
-              : () => unawaited(
-                  launchUrl(uri, mode: LaunchMode.externalApplication),
-                ),
-        ),
-      );
-    }
-    if (detail.imdbId case final imdbId?) {
-      final uri = Uri.parse('https://www.imdb.com/title/$imdbId/');
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.imdb,
-          onTap: () =>
-              unawaited(launchUrl(uri, mode: LaunchMode.externalApplication)),
-        ),
-      );
-    }
-    if (detail.criticRating != null && detail.criticRating! > 0) {
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.rottenTomatoes,
-          value: '${detail.criticRating!.round()}%',
-        ),
-      );
-    }
-    String? providerIgnoreCase(String key) {
-      for (final entry in detail.providerIds.entries) {
-        if (entry.key.toLowerCase() == key.toLowerCase() &&
-            entry.value.trim().isNotEmpty) {
-          return entry.value.trim();
-        }
-      }
-      return null;
-    }
-
-    if (providerIgnoreCase('Douban') case final doubanId?) {
-      final uri = Uri.parse('https://movie.douban.com/subject/$doubanId/');
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.douban,
-          onTap: () =>
-              unawaited(launchUrl(uri, mode: LaunchMode.externalApplication)),
-        ),
-      );
-    }
-    if (detail.tvdbId case final tvdbId?) {
-      final uri = Uri.parse('https://thetvdb.com/?id=$tvdbId');
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.tvdb,
-          onTap: () =>
-              unawaited(launchUrl(uri, mode: LaunchMode.externalApplication)),
-        ),
-      );
-    }
-    if (providerIgnoreCase('Trakt') case final traktId?) {
-      final uri = Uri.parse(
-        'https://trakt.tv/${isTv ? 'shows' : 'movies'}/$traktId',
-      );
-      badges.add(
-        CupertinoDetailRatingBadge(
-          source: CupertinoRatingSource.trakt,
-          onTap: () =>
-              unawaited(launchUrl(uri, mode: LaunchMode.externalApplication)),
-        ),
-      );
-    }
-    return badges;
   }
 }

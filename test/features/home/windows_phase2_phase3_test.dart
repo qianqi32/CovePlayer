@@ -487,6 +487,10 @@ void main() {
         final batchBtn = find.byKey(
           const ValueKey('windows-season-batch-played'),
         );
+        // 分季选择器先出现，分集的请求完成后才可批量标记。
+        for (var i = 0; i < 12 && batchBtn.evaluate().isEmpty; i++) {
+          await _flushAsyncAndPump(tester, rounds: 1);
+        }
         expect(batchBtn, findsOneWidget);
         await tester.ensureVisible(batchBtn);
         await _flushAsyncAndPump(tester, rounds: 1);

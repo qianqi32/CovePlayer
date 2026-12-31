@@ -27,6 +27,13 @@ void main() {
     requires('lib/player/mpv_video_state.dart', ['ParallelRangeProxy(', 'widget.rangeWorkers']);
     requires('lib/player/mpv_tls_relay.dart', ['parallelProxy?.open', 'AbortableRequest']);
   });
+  test('MDBList 连接和两端详情共用评分栏', () {
+    requires('lib/features/home/tmdb_settings_page.dart', ['MdblistSettings()']);
+    for (final page in ['cupertino_body', 'fluent']) {
+      requires('lib/features/library/media_detail_$page.dart', ['MediaExternalRatings(']);
+    }
+    requires('lib/features/home/media_rail_cards.dart', ['MediaExternalRatings(']);
+  });
   test('追剧订阅使用原生空间预算并保护播放项', () {
     requires('$player/series_downloads.dart',['AutoDownloadPlanner.checkSpace','OfflineDownloads.storageStatus()', 'removeSubscription(', '_playing(source']);
     requires('$player/offline_downloads_content.dart',['showSeriesSubscriptions']);

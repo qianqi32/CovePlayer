@@ -18,6 +18,7 @@ import '../../app/cove_modal.dart';
 import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_item.dart';
+import '../library/media_external_ratings.dart';
 import '../library/episode_mapping.dart';
 import '../../app/cove_feedback.dart';
 import '../library/cupertino_detail_components.dart';
@@ -518,7 +519,13 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?_primaryPlayButton(context),
-        ...cupertinoDetailSummary(overview: overview, rating: rating),
+        ...cupertinoDetailSummary(overview: overview),
+        MediaExternalRatings(item: MediaItem(
+          id: widget.item.id.toString(), name: widget.item.title,
+          type: widget.item.isMovie ? 'Movie' : 'Series',
+          isFolder: !widget.item.isMovie, rating: rating?.toDouble(),
+          providerIds: {'Tmdb': widget.item.id.toString(), 'Imdb': ?_detail?.imdbId},
+        )),
         if (_detailLoading && _detail == null)
           const CoveCupertinoStatus(message: '正在加载详细资料')
         else if (_detailFailure)

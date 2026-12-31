@@ -26,9 +26,6 @@ extension _MediaDetailFluent on _DetailContentState {
         final heroHeight = (MediaQuery.heightOf(context) * .57)
             .clamp(380.0, 540.0)
             .toDouble();
-        final ratingBadges = resolvedDetail == null
-            ? const <CupertinoDetailRatingBadge>[]
-            : _buildDetailRatingBadges(resolvedDetail);
         final brightness = Theme.of(context).brightness;
         final isDark = brightness == Brightness.dark;
         final pageBg = Theme.of(context).colorScheme.surface;
@@ -240,18 +237,16 @@ extension _MediaDetailFluent on _DetailContentState {
                                         [
                                           ?resolvedDetail.year?.toString(),
                                           ?_mediaDurationLabel(resolvedDetail),
-                                          if (ratingBadges.isEmpty &&
-                                              resolvedDetail.rating != null)
-                                            '★ ${resolvedDetail.rating!.toStringAsFixed(1)}',
                                         ].join(' · '),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium,
                                       ),
-                                      if (ratingBadges.isNotEmpty)
-                                        _WindowsDetailRatingsRow(
-                                          badges: ratingBadges,
-                                        ),
+                                      MediaExternalRatings(
+                                        tmdb: widget.tmdb,
+                                        item: resolvedDetail,
+                                        builder: (badges) => _WindowsDetailRatingsRow(badges: badges),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 12),
