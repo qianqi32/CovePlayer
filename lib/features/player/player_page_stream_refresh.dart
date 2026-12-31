@@ -2,6 +2,7 @@ part of 'player_page.dart';
 
 extension _PlayerPageStreamRefresh on _PlayerPageState {
   Future<bool> _refreshPlaybackTarget({
+    bool retrySoftware = false,
     bool fromBeginning = false,
     bool forceServerFallback = false,
     String? retryReason,
@@ -177,6 +178,9 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
         if (!stopped || !_ownsPlaybackReplacement(replacement)) return false;
       }
       if (!_playbackRuns.commit(replacement)) return false;
+      if (retrySoftware && !changedMediaSource && !target.hasHdrVideo) {
+        _mpvSoftwareRetryRun = _playbackRuns.run;
+      }
       if (selectingMediaSource) _mediaSourceLocked = true;
       final previousPosition = _position;
       _pauseOnFrameRun = keepPaused ? _playbackRuns.run : null;

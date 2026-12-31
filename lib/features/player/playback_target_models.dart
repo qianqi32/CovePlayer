@@ -143,6 +143,26 @@ class PlaybackTarget {
   bool get serverFallbackAvailable =>
       _selectedSource?.serverFallbackAvailable ?? true;
 
+  bool get hasHdrVideo {
+    final format = videoHdrFormat?.trim().toLowerCase();
+    return format != null && format.isNotEmpty && format != 'sdr';
+  }
+
+  bool get supportsParallelRead {
+    if (isLive || sourceMimeType != null || playMethod == 'Transcode') {
+      return false;
+    }
+    if (playMethod == 'DirectPlay') return true;
+    if (playMethod != 'DirectStream') return false;
+    final staticFlag = source.queryParameters.entries
+        .where((entry) => entry.key.toLowerCase() == 'static')
+        .firstOrNull;
+    // Emya/STRM 也可能只提供重定向入口。最终由中继确认 206 和文件长度。
+    return staticFlag == null
+        ? isRemoteDirectSource && transcodingReasons.isEmpty
+        : staticFlag.value.toLowerCase() == 'true';
+  }
+
   bool get simpleStartupStream {
     final selected = _selectedSource;
     if (selected == null || isLive || playMethod != 'DirectPlay' ||

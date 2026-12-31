@@ -4,13 +4,11 @@ extension _MpvDiagnostics on _MpvVideoState {
   Future<void> _observeFirstFrame() async {
     try {
       final elapsed = Stopwatch()..start();
-      await _videoController.waitUntilFirstFrameRendered.timeout(
-        _firstFrameTimeout,
-      );
-      // Android 的 MediaKit 在尺寸就绪时完成 Future，此时可能仍在使用空输出。
+      // 预先创建 Surface 后，尺寸相同的首帧不会再触发尺寸变更通知。
+      // Android 只认实际视频输出和解码帧，不能把空纹理当成首帧。
       if (defaultTargetPlatform == TargetPlatform.android && !widget.isMusic) {
         final native = _player.platform as NativePlayer;
-        while (!_disposed && !_reportedOpenFailure) {
+        while (!_disposed && !_reportedOpenFailure && !_reportedFirstFrame) {
           if (elapsed.elapsed >= _firstFrameTimeout) {
             throw TimeoutException('MPV video output');
           }
@@ -28,6 +26,10 @@ extension _MpvDiagnostics on _MpvVideoState {
             ),
           );
         }
+      } else {
+        await _videoController.waitUntilFirstFrameRendered.timeout(
+          _firstFrameTimeout,
+        );
       }
       if (_disposed || _reportedOpenFailure) return;
       if (!_reportedFirstFrame) {

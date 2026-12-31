@@ -192,9 +192,16 @@ extension _PlayerPageStartup on _PlayerPageState {
     if (!_startupTimeoutRetryUsed) {
       _startupTimeoutRetryUsed = true;
       if (!_tryEngineFallback('first_frame_timeout')) {
+        final retrySoftware = _isAndroid && _usesMpv &&
+            _currentDecoder == DecoderPreference.automatic &&
+            !_target.hasHdrVideo && _inspectorSnapshot.videoHardware == true &&
+            _inspectorSnapshot.videoCodec?.toLowerCase() == 'h264';
         unawaited(
           _refreshPlaybackTarget(
-            retryReason: '播放启动超时，未收到首帧',
+            retrySoftware: retrySoftware,
+            retryReason: retrySoftware
+                ? '硬解未输出首帧，本次改用软解'
+                : '播放启动超时，未收到首帧',
             forceTranscode: false,
           ),
         );

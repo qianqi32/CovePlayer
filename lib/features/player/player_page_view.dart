@@ -58,13 +58,12 @@ extension _PlayerPageView on _PlayerPageState {
                             child: MpvVideo(
                               key: ValueKey((playbackRun, useMpvTlsRelay)),
                               useTlsRelay: useMpvTlsRelay,
-                              rangeWorkers: kIsWeb || _target.isLive ||
+                              rangeWorkers: kIsWeb || _target.isLive || _target.sourceMimeType != null ||
                                       _target.playMethod == 'Transcode' ||
-                                      (_isServerPlayback && _target.playMethod != 'DirectPlay' &&
-                                          !(_target.playMethod == 'DirectStream' &&
-                                              _source.url.queryParameters.entries.any((e) =>
-                                                  e.key.toLowerCase() == 'static' && e.value.toLowerCase() == 'true')))
+                                      (_isServerPlayback && !_target.supportsParallelRead)
                                   ? 0 : widget.preferences.playerUiPreferences.rangeWorkers,
+                              initialVideoWidth: _target.videoWidth,
+                              initialVideoHeight: _target.videoHeight,
                               startupSpeedProfile: widget.preferences.startupSpeedProfile,
                               simpleStream: !_isBlurayIso && _target.simpleStartupStream,
                               remoteDirect: _target.isRemoteDirectSource,
@@ -130,15 +129,13 @@ extension _PlayerPageView on _PlayerPageState {
                               dolbyVisionFixEnabled: _requestDvCorrection,
                               dolbyVisionMode: _dvMode,
                               reconnect: widget.preferences.mpvReconnectEnabled,
-                              hdr: _inspectorUsesSourceVideoMetadata &&
-                                  (_target.videoHdrFormat?.isNotEmpty ?? false),
+                              hdr: _inspectorUsesSourceVideoMetadata && _target.hasHdrVideo,
                               stretchImageSubtitlesEnabled:
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
-                              decoderPreference: _isAndroid && _startupTimeoutRetryUsed &&
-                                      _target.isRemoteTransportStream &&
+                              decoderPreference: playbackRun == _mpvSoftwareRetryRun &&
                                       _currentDecoder == DecoderPreference.automatic
-                                  ? DecoderPreference.hardwareCopy
+                                  ? DecoderPreference.preferSoftware
                                   : _currentDecoder,
                               bufferTimeLimit: _cellular?BufferTimeLimit.seconds10:_preferences.mpvBufferTimeLimit,
                               bufferByteLimit: MpvBufferPolicy.networkLimit(_preferences.mpvBufferByteLimit,_mobileMb),

@@ -1,6 +1,61 @@
 part of 'mpv_video.dart';
 
 extension _MpvOpening on _MpvVideoState {
+  // 在 loadfile 前完成首次输出绑定，避免首帧阶段再切换 vo 并触发精确 seek。
+  Future<void> _prepareAndroidSurface() async {
+    final width = widget.initialVideoWidth;
+    final height = widget.initialVideoHeight;
+    final native = _player.platform;
+    if (native is! NativePlayer || width == null || height == null ||
+        width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+        width * height > 4096 * 2160) {
+      return;
+    }
+    const budget = Duration(milliseconds: 300);
+    final watch = Stopwatch()..start();
+    var ready = false;
+    try {
+      await _videoController.platform.future.timeout(budget);
+      if (_disposed) return;
+      final handle = await _player.handle.timeout(budget - watch.elapsed);
+      if (_disposed || watch.elapsed >= budget) return;
+      const channel = MethodChannel('com.alexmercerind/media_kit_video');
+      await channel.invokeMethod<void>('VideoOutputManager.SetSurfaceSize', {
+        'handle': handle.toString(),
+        'width': width.toString(),
+        'height': height.toString(),
+      }).timeout(budget - watch.elapsed);
+      while (!_disposed && watch.elapsed < budget) {
+        final wid = int.tryParse(await native.getProperty('wid'));
+        if (_disposed) return;
+        if (wid != null && wid != 0 && wid != -1) {
+          final vo = await native.getProperty('vo');
+          if (vo == 'gpu' || vo == 'gpu-next') {
+            ready = true;
+            break;
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    } on Exception catch (error) {
+      if (_disposed) return;
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback,
+        event: 'mpv_surface_prepare_failed',
+        fields: {'error_type': error.runtimeType},
+      );
+      return;
+    }
+    if (_disposed) return;
+    RuntimeDiagnosticLog.instance.record(
+      level: RuntimeDiagnosticLevel.info,
+      category: RuntimeDiagnosticCategory.playback,
+      event: 'mpv_surface_prepare',
+      fields: {'ready': ready, 'elapsed_ms': watch.elapsedMilliseconds},
+    );
+  }
+
   Future<void> _openPreparedMedia(
     String mediaUrl,
     Map<String, String> requestHeaders,
@@ -13,6 +68,8 @@ extension _MpvOpening on _MpvVideoState {
       fields: {
         'header_count': requestHeaders.length,
         'tls_relay': widget.useTlsRelay,
+        'range_workers': _tlsRelay?.parallelProxy?.concurrency ?? 0,
+        'resume': widget.startPosition > Duration.zero,
         'source_kind': _diagnosticSourceKind(widget.source.url),
       },
     );
@@ -42,7 +99,11 @@ extension _MpvOpening on _MpvVideoState {
     }
     widget.source.startup?.opening();
     final opening = _player.open(
-      Media(mediaUrl, httpHeaders: requestHeaders, start: widget.startPosition),
+      Media(
+        mediaUrl,
+        httpHeaders: requestHeaders,
+        start: widget.startPosition > Duration.zero ? widget.startPosition : null,
+      ),
       play: widget.controller.playWhenOpened,
     );
     _openingMedia = opening;

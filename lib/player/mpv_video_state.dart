@@ -121,7 +121,6 @@ class _MpvVideoState extends State<MpvVideo> {
     );
     if (!kIsWeb) {
       _subscriptions.add(_player.stream.log.listen(_handleMpvLog));
-      unawaited(_observeFirstFrame());
     }
     _subscriptions.add(
       _player.stream.position.listen((position) {
@@ -280,7 +279,9 @@ class _MpvVideoState extends State<MpvVideo> {
           await relay.dispose();
           _tlsRelay = null;
           final status = MpvNetworkPolicy.httpFailureStatus(error.toString());
-          if (widget.useTlsRelay || status == 404 || status == 410) rethrow;
+          if (widget.useTlsRelay || (!parallel && (status == 404 || status == 410))) {
+            rethrow;
+          }
           MpvOnlineCache.status = 'Range 探测失败，已切回 MPV 直连';
         }
         if (_disposed) return;
@@ -298,6 +299,13 @@ class _MpvVideoState extends State<MpvVideo> {
           return;
         }
       }
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+          !widget.isMusic && !widget.hdr && !widget.isBlurayIso &&
+          const {'http', 'https'}.contains(widget.source.url.scheme)) {
+        await _prepareAndroidSurface();
+        if (_disposed) return;
+      }
+      if (!kIsWeb) unawaited(_observeFirstFrame());
       await _openPreparedMedia(discUrl ?? mediaUrl.toString(), requestHeaders);
     } catch (error) {
       _reportPrimaryMediaOpenFailure(_pendingOpenFailureMessage('$error'));

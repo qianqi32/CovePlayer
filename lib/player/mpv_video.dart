@@ -779,7 +779,10 @@ class MpvVideoController implements NativeVideoController {
 class MpvVideo extends StatefulWidget {
   const MpvVideo({
     super.key,
-    this.rangeWorkers = 0, this.useTlsRelay = false,
+    this.rangeWorkers = 0,
+    this.useTlsRelay = false,
+    this.initialVideoWidth,
+    this.initialVideoHeight,
     this.isBlurayIso = false,
     this.remoteDirect = false,
     this.startupSpeedProfile = StartupSpeedProfile.smart,
@@ -852,6 +855,8 @@ class MpvVideo extends StatefulWidget {
 
   final PlayerSource source;
   final int rangeWorkers;
+  final int? initialVideoWidth;
+  final int? initialVideoHeight;
   final bool useTlsRelay;
   final bool isBlurayIso;
   final bool remoteDirect;
