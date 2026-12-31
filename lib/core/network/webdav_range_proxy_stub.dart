@@ -25,6 +25,7 @@ class WebDavRangeProxy {
     required WebDavProxyOpenRead openRead,
   });
 
+  static Uri original(Uri url) => url;
   bool get isSupported => false;
 
   Future<Uri> urlFor(Uri resource) => Future<Uri>.error(

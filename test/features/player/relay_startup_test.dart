@@ -73,6 +73,7 @@ void main() {
   });
   for (final (gateway, cdn, lifetime, status) in [
     ('max-age=90', 'max-age=600', 60, 403),
+    ('max-age=90', 'max-age=600', 60, 410),
     ('no-store, max-age=0', 'max-age=600', 60, 401),
     ('no-cache, max-age=600', 'max-age=600', 60, 403),
     ('max-age=600', 'no-cache, max-age=0', 60, 404),
@@ -118,6 +119,12 @@ void main() {
       await relay.probeSize();
       expect(origin, 1);
       await (await relay.readBytes(1, 2)).drain<void>();
+      if (gateway.contains('no-') || cdn.contains('no-')) {
+        expect(origin, 2);
+        await (await relay.readBytes(1, 2)).drain<void>();
+        expect(origin, 3);
+        return;
+      }
       expect(origin, 1);
       expect(trace.redirectCache, isTrue);
       now = now.add(Duration(seconds: lifetime - 1));

@@ -58,6 +58,21 @@ extension _SettingsTabPlayerDirectory on _SettingsTabState {
     return CoveSettingsSection(
       title: '起播与预加载',
       children: [
+        CoveSettingsChoiceTile<int>(
+          icon: Icons.multiple_stop,
+          title: '多线程并发加速（实验）',
+          subtitle: '仅 MPV 远程直链，临时分段使用在线缓存额度',
+          value: preferences.playerUiPreferences.rangeWorkers,
+          choices: const [
+            CoveSettingsChoice(value: 0, label: '关闭'),
+            CoveSettingsChoice(value: 2, label: '2 路'),
+            CoveSettingsChoice(value: 3, label: '3 路'),
+            CoveSettingsChoice(value: 4, label: '4 路'),
+          ],
+          onSelected: (n) => preferences.setPlayerUiPreferences(
+            preferences.playerUiPreferences.copyWith(rangeWorkers: n),
+          ),
+        ),
         CoveSettingsChoiceTile<StartupSpeedProfile>(
           icon: Icons.speed,
           title: '起播策略',

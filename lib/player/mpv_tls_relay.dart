@@ -19,16 +19,17 @@ class MpvTlsRelay {
     this.cache,
     this.startup,
     this.onStatus,
-    ParallelRangeProxy? parallelProxy,
+    this.parallelProxy,
     http.Client? client,
     DateTime Function()? now,
   }) : _client = client ?? CoveNetworkSecurity.createClient(),
-       _now = now ?? DateTime.now,
-       _parallelProxy = parallelProxy ?? ParallelRangeProxy();
+       _now = now ?? DateTime.now;
 
   final void Function(int)? onStatus;
   final DateTime Function() _now;
-  final ParallelRangeProxy _parallelProxy;
+  final ParallelRangeProxy? parallelProxy;
+  Future<void>? _refreshing;
+  String? _etag;
   Uri? _resolvedUrl;
   DateTime? _expires;
   Future<void>? _probing;
@@ -121,6 +122,7 @@ class MpvTlsRelay {
     final size = int.parse(probe.headers['content-range']!.split('/').last);
     if (_disposed) throw StateError('MPV 播放已结束');
     _size = size;
+    _etag = probe.headers['etag'];
     _caching =
         await cache?.prepare(
           _source,
@@ -142,14 +144,19 @@ class MpvTlsRelay {
     try {
       final stream = _caching
           ? cache!.read(start, endExclusive)
-          : await _parallelProxy.open(
-              start: start,
-              length: endExclusive - start,
-              fetch: (from, to) async => (await _readRange(from, to, _size)).stream,
-              onCancel: () async {
-                if (!_disposed) return;
-              },
-            );
+          : parallelProxy?.open(start, endExclusive, (from, to, abort) async {
+                  final response = await _readRange(from, to, _size, abort);
+                  if (_etag != null && response.headers['etag'] != _etag) {
+                    await response.stream.listen(null).cancel();
+                    throw StateError('分段文件版本已变更');
+                  }
+                  return response.stream;
+                }) ??
+                (await _readRange(
+                  start,
+                  endExclusive,
+                  _size,
+                )).stream.timeout(MpvNetworkPolicy.initialReadTimeout);
       return stream.handleError((Object error) {}, test: _isShutdownError);
     } on Object catch (error) {
       if (_isShutdownError(error)) return const Stream.empty();
@@ -158,8 +165,11 @@ class MpvTlsRelay {
   }
 
   bool _isShutdownError(Object? error) {
-    return _disposed && error != null && (error is http.ClientException || error is StateError ||
-        isRelaySocketError(error));
+    return _disposed &&
+        error != null &&
+        (error is http.ClientException ||
+            error is StateError ||
+            isRelaySocketError(error));
   }
 
   Future<Uri> open() async {
@@ -180,8 +190,12 @@ class MpvTlsRelay {
     int start,
     int endExclusive, [
     int? expectedSize,
+    Future<void>? abort,
   ]) async {
     if (_disposed) throw StateError('MPV 播放已结束');
+    while (_refreshing != null) {
+      await _refreshing;
+    }
     final cached = _resolvedUrl;
     if (cached != null && _now().isBefore(_expires!)) {
       try {
@@ -190,8 +204,10 @@ class MpvTlsRelay {
           start,
           endExclusive,
           expectedSize,
+          abort,
         );
         startup?.redirectCache = true;
+        if (abort != null) return response;
         return http.StreamedResponse(
           _readCachedBody(response, cached, start, endExclusive, expectedSize),
           response.statusCode,
@@ -199,6 +215,7 @@ class MpvTlsRelay {
           contentLength: response.contentLength,
         );
       } on Object catch (error) {
+        if (error is http.RequestAbortedException) rethrow;
         if (identical(cached, _resolvedUrl)) _resolvedUrl = null;
         if (_disposed || error is StateError || error is FormatException) {
           rethrow;
@@ -209,7 +226,21 @@ class MpvTlsRelay {
         }
       }
     }
-    return _follow(_source, start, endExclusive, expectedSize);
+    if (cached == null && _expires == null) {
+      return _follow(_source, start, endExclusive, expectedSize, abort);
+    }
+    if (_refreshing != null ||
+        (_resolvedUrl != null && !identical(_resolvedUrl, cached))) {
+      return _readRange(start, endExclusive, expectedSize, abort);
+    }
+    final done = Completer<void>();
+    _refreshing = done.future;
+    try {
+      return await _follow(_source, start, endExclusive, expectedSize, abort);
+    } finally {
+      _refreshing = null;
+      done.complete();
+    }
   }
 
   Stream<List<int>> _readCachedBody(
@@ -264,19 +295,22 @@ class MpvTlsRelay {
     Uri url,
     int start,
     int endExclusive,
-    int? expectedSize,
-  ) async {
+    int? expectedSize, [
+    Future<void>? abort,
+  ]) async {
     DateTime? deadline;
     final range = '$start-${endExclusive - 1}';
     for (var redirects = 0; redirects <= 5; redirects++) {
       if (_disposed) throw StateError('MPV 播放已结束');
-      final request = http.Request('GET', url)..followRedirects = false;
+      final request = http.AbortableRequest('GET', url, abortTrigger: abort)
+        ..followRedirects = false;
       // 跨域只发送播放所需的通用头，避免把服务器会话凭据传给 CDN。
       request.headers.addAll(
         url.origin == _source.origin
             ? _headers
             : MpvNetworkPolicy.requestHeadersFor(const {}),
       );
+      request.headers['Accept-Encoding'] = 'identity';
       request.headers['Range'] = 'bytes=$range';
       final response = await _client
           .send(request)
@@ -287,9 +321,8 @@ class MpvTlsRelay {
       final shortSession = RegExp(r'\bno-(store|cache)\b').hasMatch(policy);
       final match = RegExp(r'(?:^|,)\s*max-age\s*=\s*"?(\d+)')
           .firstMatch(policy);
-      // 只在当前中继内短时复用跳转地址，忽略该跳的 max-age。
       final seconds = shortSession
-          ? 90
+          ? 0
           : (match == null ? 120 : int.tryParse(match[1]!) ?? 0);
       final ttl =
           seconds.clamp(0, 3600) -
@@ -297,6 +330,13 @@ class MpvTlsRelay {
           (int.tryParse(response.headers['age'] ?? '') ?? 0).clamp(0, 3600);
       final expires = _now().add(Duration(seconds: ttl));
       if (deadline == null || expires.isBefore(deadline)) deadline = expires;
+      final epoch = int.tryParse(
+        url.queryParameters['expires'] ?? url.queryParameters['exp'] ?? '',
+      );
+      if (epoch != null && epoch > 0 && epoch < 100000000000) {
+        final signed = DateTime.fromMillisecondsSinceEpoch((epoch - 15) * 1000);
+        if (signed.isBefore(deadline)) deadline = signed;
+      }
       final contentRange = response.headers['content-range'] ?? '';
       final size = int.tryParse(contentRange.split('/').last);
       // 只有已确认长度的完整读取才能直接使用 200，避免拖动后读到文件开头。
@@ -339,6 +379,7 @@ class MpvTlsRelay {
       await _proxy?.dispose();
     } finally {
       cache?.close();
+      await parallelProxy?.dispose();
       _client.close();
     }
   }

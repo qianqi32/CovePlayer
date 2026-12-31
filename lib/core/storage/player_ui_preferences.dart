@@ -45,6 +45,7 @@ class PlayerUiPreferences {
     this.showDanmakuButton = true,
     this.playbackFallbackEngine = PlaybackFallbackEngine.mpv,
     this.episodePanelStyle,
+    this.rangeWorkers = 0,
     this.autoVersion = true,
     this.autoRoute = false,
     this.playerBadges = true,
@@ -112,6 +113,7 @@ class PlayerUiPreferences {
   final bool showDanmakuButton;
   final PlaybackFallbackEngine playbackFallbackEngine;
   final EpisodePanelStyle? episodePanelStyle;
+  final int rangeWorkers;
   final bool autoVersion;
   final bool autoRoute;
   final bool playerBadges;
@@ -214,6 +216,7 @@ class PlayerUiPreferences {
     bool? showDanmakuButton,
     PlaybackFallbackEngine? playbackFallbackEngine,
     EpisodePanelStyle? episodePanelStyle,
+    int? rangeWorkers,
     bool? autoVersion,
     bool? autoRoute,
     bool? playerBadges,
@@ -303,6 +306,7 @@ class PlayerUiPreferences {
           _ => this.playbackFallbackEngine,
         },
     episodePanelStyle: episodePanelStyle ?? this.episodePanelStyle,
+    rangeWorkers: rangeWorkers ?? this.rangeWorkers,
     autoVersion: autoVersion ?? this.autoVersion,
     autoRoute: autoRoute ?? this.autoRoute,
     playerBadges: playerBadges ?? this.playerBadges,
@@ -380,6 +384,7 @@ class PlayerUiPreferences {
     'showDanmakuButton': showDanmakuButton,
     'playbackFallbackEngine': playbackFallbackEngine.name,
     'episodePanelStyle': episodePanelStyle?.name,
+    'rangeWorkers': rangeWorkers,
     'autoVersion': autoVersion,
     'autoRoute': autoRoute,
     'playerBadges': playerBadges,
@@ -580,6 +585,7 @@ class PlayerUiPreferences {
           showDanmakuButton == other.showDanmakuButton &&
           playbackFallbackEngine == other.playbackFallbackEngine &&
           episodePanelStyle == other.episodePanelStyle &&
+          rangeWorkers == other.rangeWorkers &&
           autoVersion == other.autoVersion &&
           autoRoute == other.autoRoute &&
           playerBadges == other.playerBadges &&
@@ -648,6 +654,7 @@ class PlayerUiPreferences {
     showDanmakuButton,
     playbackFallbackEngine,
     episodePanelStyle,
+    rangeWorkers,
     autoVersion,
     autoRoute,
     playerBadges,

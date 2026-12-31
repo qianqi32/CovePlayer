@@ -235,7 +235,9 @@ class _MpvVideoState extends State<MpvVideo> {
           : MpvNetworkPolicy.requestHeadersFor(webDecision.headers);
       var mediaUrl = widget.source.url;
       final scope = widget.streamingCacheScope;
-      final cache = scope != null && widget.streamingCacheLimit > 0
+      final parallel = widget.rangeWorkers > 0 && !widget.isBlurayIso &&
+          ParallelRangeProxy.supports(mediaUrl);
+      final cache = !parallel && scope != null && widget.streamingCacheLimit > 0
           ? MpvOnlineCache(
               scope,
               widget.streamingCacheLimit,
@@ -264,8 +266,12 @@ class _MpvVideoState extends State<MpvVideo> {
           }
           return;
         }
-      } else if (widget.useTlsRelay || cache != null) {
-        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache, startup: widget.source.startup);
+      } else if (widget.useTlsRelay || cache != null || parallel) {
+        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache, startup: widget.source.startup,
+          parallelProxy: parallel ? ParallelRangeProxy(
+            concurrency: widget.rangeWorkers, capacity: widget.streamingCacheLimit,
+          ) : null,
+        );
         _tlsRelay = relay;
         try {
           mediaUrl = await relay.open();

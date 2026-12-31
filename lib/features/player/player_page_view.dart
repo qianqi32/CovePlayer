@@ -58,6 +58,13 @@ extension _PlayerPageView on _PlayerPageState {
                             child: MpvVideo(
                               key: ValueKey((playbackRun, useMpvTlsRelay)),
                               useTlsRelay: useMpvTlsRelay,
+                              rangeWorkers: kIsWeb || _target.isLive ||
+                                      _target.playMethod == 'Transcode' ||
+                                      (_isServerPlayback && _target.playMethod != 'DirectPlay' &&
+                                          !(_target.playMethod == 'DirectStream' &&
+                                              _source.url.queryParameters.entries.any((e) =>
+                                                  e.key.toLowerCase() == 'static' && e.value.toLowerCase() == 'true')))
+                                  ? 0 : widget.preferences.playerUiPreferences.rangeWorkers,
                               startupSpeedProfile: widget.preferences.startupSpeedProfile,
                               simpleStream: !_isBlurayIso && _target.simpleStartupStream,
                               remoteDirect: _target.isRemoteDirectSource,

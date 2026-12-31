@@ -10,6 +10,7 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     topTools: top,
     bottomTools: bottom,
     toolLabels: readBool('toolLabels', false),
+    rangeWorkers: switch(value['rangeWorkers']) { int n when n>=2 && n<=4 => n, _ => 0 },
     autoVersion: readBool('autoVersion', true),
     autoRoute: readBool('autoRoute', false),
     playerBadges: readBool('playerBadges', true),

@@ -24,6 +24,7 @@ import 'mpv_native_options.dart';
 import 'mpv_network_policy.dart';
 import 'mpv_online_cache.dart';
 import 'mpv_tls_relay.dart';
+import '../core/network/parallel_range_proxy.dart';
 import 'player_engine.dart';
 import 'playback_video_state.dart';
 import 'native_video_controller.dart';
@@ -778,7 +779,7 @@ class MpvVideoController implements NativeVideoController {
 class MpvVideo extends StatefulWidget {
   const MpvVideo({
     super.key,
-    this.useTlsRelay = false,
+    this.rangeWorkers = 0, this.useTlsRelay = false,
     this.isBlurayIso = false,
     this.remoteDirect = false,
     this.startupSpeedProfile = StartupSpeedProfile.smart,
@@ -850,6 +851,7 @@ class MpvVideo extends StatefulWidget {
   });
 
   final PlayerSource source;
+  final int rangeWorkers;
   final bool useTlsRelay;
   final bool isBlurayIso;
   final bool remoteDirect;

@@ -85,6 +85,11 @@ class WebDavRangeProxy {
   var _listening = false;
   var _disposed = false;
 
+  static final _origins = <String, Uri>{};
+  static Uri original(Uri url) => url.pathSegments.length == 2 &&
+      url.pathSegments.first == 'webdav' && url.host == '127.0.0.1'
+      ? _origins[url.pathSegments.last] ?? url : url;
+
   bool get isSupported => true;
 
   Future<Uri> urlFor(Uri resource) async {
@@ -102,6 +107,7 @@ class WebDavRangeProxy {
         _listening = true;
         unawaited(_listen(server));
       }
+      _origins[token] = resource;
       return Uri(
         scheme: 'http',
         host: InternetAddress.loopbackIPv4.address,
@@ -140,6 +146,7 @@ class WebDavRangeProxy {
     if (segments.length != 2 || segments.first != 'webdav') return;
     final token = segments.last;
     _resources.remove(token);
+    _origins.remove(token);
     _prefetch.release(token);
     final responses = _activeResponses.remove(token);
     for (final response
@@ -332,6 +339,9 @@ class WebDavRangeProxy {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    for (final token in _resources.keys) {
+      _origins.remove(token);
+    }
     _resources.clear();
     _prefetch.dispose();
     final responses = [
