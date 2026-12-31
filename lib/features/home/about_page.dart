@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_version.dart';
 import '../../app/cove_design.dart';
+import '../../app/cove_design_system.dart';
 import '../../app/cove_feedback.dart';
 import '../../app/cove_localizations.dart';
 import '../../app/cove_modal.dart';
@@ -112,6 +113,11 @@ class _AboutPageState extends State<AboutPage> {
                   ),
                   onTap: _associationBusy ? null : _toggleAssociations,
                 ),
+              CoveSettingsTile(
+                icon: Icons.link,
+                title: '外部调用（URL Scheme）',
+                onTap: () => _showPlayLink(context),
+              ),
               CoveSettingsTile(
                 icon: Icons.send_outlined,
                 title: context.l10n.text('Telegram 频道'),
@@ -275,6 +281,23 @@ class _AboutPageState extends State<AboutPage> {
       );
     }
   }
+}
+
+Future<void> _showPlayLink(BuildContext context) async {
+  const example = 'coveplayer://play?url=https%3A%2F%2Fexample.com%2Fmovie.mp4&position=90';
+  await showCoveDialog<void>(context, builder: (dialog) => CoveDialog(
+    title: const Text('Android 外部调用'),
+    content: const SingleChildScrollView(child: SelectableText(
+      'coveplayer://play?url=…\ncoveplayer://x-callback-url/play?url=…\n\n'
+      '参数值需 URL 编码。url 必填，视频与 sub 字幕仅支持 HTTP(S)。\n'
+      'title 标题（最多 160 字）\nposition 起点（90 秒写 90 或 90000ms）\n'
+      'headers 为 JSON 对象，支持 User-Agent、Referer、Origin、Accept、Accept-Language、Cache-Control。',
+    )),
+    actions: [CoveDialogAction(label: '复制示例链接', onPressed: () async {
+      await Clipboard.setData(const ClipboardData(text: example));
+      if (dialog.mounted) Navigator.pop(dialog);
+    })],
+  ));
 }
 
 class _AboutBrandHeader extends StatelessWidget {

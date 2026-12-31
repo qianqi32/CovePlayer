@@ -11,6 +11,7 @@ import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../player/player_page.dart';
 import 'android_local_playback_source.dart';
+import 'external_play_link.dart';
 import 'local_media_player_page.dart';
 import 'media_source.dart';
 
@@ -80,7 +81,13 @@ class AndroidMediaOpenCoordinator extends NavigatorObserver {
             'takePendingVideo',
           );
           if (request == null || _pendingChanged || !_initialized) continue;
-          await _open(request);
+          final link = request['playLink'];
+          await _open(link is String ? ExternalPlayLink.parse(link).toRequest() : request);
+        } on FormatException {
+          final context = navigator?.context;
+          if (context != null && context.mounted) {
+            showCoveFeedback(context, '外部播放链接或参数无效', severity: CoveFeedbackSeverity.error);
+          }
         } on PlatformException catch (error) {
           if (!_initialized || _pendingChanged) continue;
           if (error.details case final int token) {

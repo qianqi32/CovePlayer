@@ -1,5 +1,9 @@
 part of 'app_preferences_models.dart';
 
+enum PlayerGestureSensitivity { low, medium, high }
+
+enum DetailHeroImageStyle { backdrop, poster }
+
 enum DoubleTapAction { seek, toggle, off }
 
 enum LongPressAction { off, slow, fast }
@@ -48,6 +52,14 @@ class PlayerUiPreferences {
     this.rangeWorkers = 0,
     this.autoVersion = true,
     this.autoRoute = false,
+    this.brightnessVolumeSensitivity = PlayerGestureSensitivity.medium,
+    this.seekGestureSensitivity = PlayerGestureSensitivity.medium,
+    this.externalSearchServerIds = const [],
+    this.externalSearchMaxServers = 0,
+    this.maxParallelDownloads = 3,
+    this.serverPrivacyMode = false,
+    this.detailHeroImageStyle = DetailHeroImageStyle.backdrop,
+    this.detailHeroPreferTmdb = false,
     this.playerBadges = true,
     this.badgesFollowControls = false,
     this.rollingDurationDigits = true,
@@ -116,6 +128,17 @@ class PlayerUiPreferences {
   final int rangeWorkers;
   final bool autoVersion;
   final bool autoRoute;
+  final PlayerGestureSensitivity brightnessVolumeSensitivity;
+  final PlayerGestureSensitivity seekGestureSensitivity;
+  List<String> retainedSearchServers(Set<String> valid) =>
+      externalSearchServerIds.where(valid.contains).toList(growable: false);
+
+  final List<String> externalSearchServerIds;
+  final int externalSearchMaxServers;
+  final int maxParallelDownloads;
+  final bool serverPrivacyMode;
+  final DetailHeroImageStyle detailHeroImageStyle;
+  final bool detailHeroPreferTmdb;
   final bool playerBadges;
   final bool badgesFollowControls;
   final bool rollingDurationDigits;
@@ -219,6 +242,14 @@ class PlayerUiPreferences {
     int? rangeWorkers,
     bool? autoVersion,
     bool? autoRoute,
+    PlayerGestureSensitivity? brightnessVolumeSensitivity,
+    PlayerGestureSensitivity? seekGestureSensitivity,
+    List<String>? externalSearchServerIds,
+    int? externalSearchMaxServers,
+    int? maxParallelDownloads,
+    bool? serverPrivacyMode,
+    DetailHeroImageStyle? detailHeroImageStyle,
+    bool? detailHeroPreferTmdb,
     bool? playerBadges,
     bool? badgesFollowControls,
     bool? rollingDurationDigits,
@@ -309,6 +340,14 @@ class PlayerUiPreferences {
     rangeWorkers: rangeWorkers ?? this.rangeWorkers,
     autoVersion: autoVersion ?? this.autoVersion,
     autoRoute: autoRoute ?? this.autoRoute,
+    brightnessVolumeSensitivity: brightnessVolumeSensitivity ?? this.brightnessVolumeSensitivity,
+    seekGestureSensitivity: seekGestureSensitivity ?? this.seekGestureSensitivity,
+    externalSearchServerIds: externalSearchServerIds ?? this.externalSearchServerIds,
+    externalSearchMaxServers: externalSearchMaxServers ?? this.externalSearchMaxServers,
+    maxParallelDownloads: maxParallelDownloads ?? this.maxParallelDownloads,
+    serverPrivacyMode: serverPrivacyMode ?? this.serverPrivacyMode,
+    detailHeroImageStyle: detailHeroImageStyle ?? this.detailHeroImageStyle,
+    detailHeroPreferTmdb: detailHeroPreferTmdb ?? this.detailHeroPreferTmdb,
     playerBadges: playerBadges ?? this.playerBadges,
     badgesFollowControls: badgesFollowControls ?? this.badgesFollowControls,
     rollingDurationDigits: rollingDurationDigits ?? this.rollingDurationDigits,
@@ -387,6 +426,14 @@ class PlayerUiPreferences {
     'rangeWorkers': rangeWorkers,
     'autoVersion': autoVersion,
     'autoRoute': autoRoute,
+    'brightnessVolumeSensitivity': brightnessVolumeSensitivity.name,
+    'seekGestureSensitivity': seekGestureSensitivity.name,
+    'externalSearchServerIds': externalSearchServerIds,
+    'externalSearchMaxServers': externalSearchMaxServers,
+    'maxParallelDownloads': maxParallelDownloads,
+    'serverPrivacyMode': serverPrivacyMode,
+    'detailHeroImageStyle': detailHeroImageStyle.name,
+    'detailHeroPreferTmdb': detailHeroPreferTmdb,
     'playerBadges': playerBadges,
     'badgesFollowControls': badgesFollowControls,
     'rollingDurationDigits': rollingDurationDigits,
@@ -588,6 +635,14 @@ class PlayerUiPreferences {
           rangeWorkers == other.rangeWorkers &&
           autoVersion == other.autoVersion &&
           autoRoute == other.autoRoute &&
+          brightnessVolumeSensitivity == other.brightnessVolumeSensitivity &&
+          seekGestureSensitivity == other.seekGestureSensitivity &&
+          listEquals(externalSearchServerIds, other.externalSearchServerIds) &&
+          externalSearchMaxServers == other.externalSearchMaxServers &&
+          maxParallelDownloads == other.maxParallelDownloads &&
+          serverPrivacyMode == other.serverPrivacyMode &&
+          detailHeroImageStyle == other.detailHeroImageStyle &&
+          detailHeroPreferTmdb == other.detailHeroPreferTmdb &&
           playerBadges == other.playerBadges &&
           badgesFollowControls == other.badgesFollowControls &&
           rollingDurationDigits == other.rollingDurationDigits &&
@@ -657,6 +712,14 @@ class PlayerUiPreferences {
     rangeWorkers,
     autoVersion,
     autoRoute,
+    brightnessVolumeSensitivity,
+    seekGestureSensitivity,
+    Object.hashAll(externalSearchServerIds),
+    externalSearchMaxServers,
+    maxParallelDownloads,
+    serverPrivacyMode,
+    detailHeroImageStyle,
+    detailHeroPreferTmdb,
     playerBadges,
     badgesFollowControls,
     rollingDurationDigits,

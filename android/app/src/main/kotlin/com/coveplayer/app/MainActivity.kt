@@ -367,6 +367,12 @@ class MainActivity : FlutterFragmentActivity() {
         if (mediaOpenRequest(intent) != null) "/" else super.getInitialRoute()
 
     private fun mediaOpenRequest(intent: Intent): Intent? {
+        val uri = intent.data
+        if (intent.action == Intent.ACTION_VIEW && uri?.scheme == "coveplayer") {
+            return intent.takeIf {
+                uri.host == "play" || (uri.host == "x-callback-url" && uri.path == "/play")
+            }
+        }
         val mimeType = intent.type
         if (mimeType != null && !mimeType.startsWith("video/", ignoreCase = true)) return null
         return when (intent.action) {
@@ -608,6 +614,11 @@ class MainActivity : FlutterFragmentActivity() {
                         pendingMediaOpen = null
                         if (request == null) {
                             result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        if (request.data?.scheme == "coveplayer") {
+                            mediaResultToken = null
+                            result.success(mapOf("playLink" to request.dataString))
                             return@setMethodCallHandler
                         }
                         val token = if (callingActivity != null &&
@@ -1141,6 +1152,7 @@ class MainActivity : FlutterFragmentActivity() {
                             call.argument<String>("networkPolicy"),
                             call.argument<Number>("storageReserveBytes")?.toLong(),
                             call.argument<Number>("storageLimitBytes")?.toLong(),
+                            call.argument<Number>("maxParallelDownloads")?.toInt(),
                         )
                         result.success(null)
                     }

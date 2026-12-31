@@ -311,6 +311,10 @@ extension AppPreferencesAppearance on AppPreferences {
 
   Future<void> reconcileHomeReferences(Iterable<String> serverIds) async {
     final valid = serverIds.toSet();
+    final ids = playerUiPreferences.retainedSearchServers(valid);
+    if (!listEquals(ids, playerUiPreferences.externalSearchServerIds)) {
+      await setPlayerUiPreferences(playerUiPreferences.copyWith(externalSearchServerIds: ids));
+    }
     final pages = availableHomePages(valid);
     if (!listEquals(pages, cupertinoHomePages)) {
       await setCupertinoHomePages(pages);

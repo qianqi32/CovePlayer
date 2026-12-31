@@ -187,6 +187,7 @@ class OfflineDownloadManager private constructor(context: Context) {
     private val pendingRemovals = mutableMapOf<String, (Boolean) -> Unit>()
 
     init {
+        downloadManager.maxParallelDownloads = downloadSettings.getInt("parallel_downloads", 3).coerceIn(1, 3)
         downloadManager.setRequirements(requirementsFor(networkPolicy))
         notMetRequirements = downloadManager.notMetRequirements
         downloadManager.addListener(object : DownloadManager.Listener {
@@ -281,7 +282,12 @@ class OfflineDownloadManager private constructor(context: Context) {
 
     fun downloadManager(): DownloadManager = downloadManager
 
-    fun configure(networkPolicyValue: String?, storageReserve: Long?, storageLimit: Long? = null) {
+    fun configure(networkPolicyValue: String?, storageReserve: Long?, storageLimit: Long? = null, parallel: Int? = null) {
+        if (parallel != null) {
+            val limit = parallel.coerceIn(1, 3)
+            downloadManager.maxParallelDownloads = limit
+            downloadSettings.edit().putInt("parallel_downloads", limit).apply()
+        }
         val configuredNetworkPolicy = OfflineDownloadNetworkPolicy.fromWireValue(networkPolicyValue)
         val configuredStorageReserve = normalizeStorageReserve(
             storageReserve ?: DEFAULT_STORAGE_RESERVE_BYTES,

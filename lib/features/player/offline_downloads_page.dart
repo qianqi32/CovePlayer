@@ -61,21 +61,22 @@ List<Widget> downloadSettingsTiles(
       value: preferences.downloadNextEpisode,
       onChanged: preferences.setDownloadNextEpisode,
     ),
-  CoveSettingsChoiceTile<OfflineDownloadNetworkPolicy>(
-    icon: Icons.wifi_outlined,
-    title: context.l10n.text('下载网络'),
-    value: preferences.offlineDownloadNetworkPolicy,
-    choices: [
-      CoveSettingsChoice(
-        value: OfflineDownloadNetworkPolicy.wifiOnly,
-        label: context.l10n.text('仅 Wi-Fi'),
-      ),
-      CoveSettingsChoice(
-        value: OfflineDownloadNetworkPolicy.anyNetwork,
-        label: context.l10n.text('任意网络'),
-      ),
-    ],
-    onSelected: preferences.setOfflineDownloadNetworkPolicy,
+  CoveSettingsSwitchTile(
+    icon: Icons.network_cell,
+    title: '下载网络',
+    subtitle: '允许移动网络下载，关闭时仅使用 Wi-Fi',
+    value: preferences.offlineDownloadNetworkPolicy == OfflineDownloadNetworkPolicy.anyNetwork,
+    onChanged: (enabled) => preferences.setOfflineDownloadNetworkPolicy(enabled
+        ? OfflineDownloadNetworkPolicy.anyNetwork : OfflineDownloadNetworkPolicy.wifiOnly),
+  ),
+  CoveSettingsChoiceTile<int>(
+    icon: Icons.downloading,
+    title: '最大同时下载数',
+    value: preferences.playerUiPreferences.maxParallelDownloads,
+    choices: [for (final n in [1, 2, 3]) CoveSettingsChoice(value: n, label: '$n')],
+    onSelected: (n) => preferences.setPlayerUiPreferences(
+      preferences.playerUiPreferences.copyWith(maxParallelDownloads: n),
+    ),
   ),
   CoveSettingsChoiceTile<int>(
     icon: Icons.storage_rounded,

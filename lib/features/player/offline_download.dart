@@ -314,10 +314,12 @@ class OfflineDownloads {
   static Future<void> configure({
     required OfflineDownloadNetworkPolicy networkPolicy,
     int? storageLimitGb,
+    int? maxParallelDownloads,
     required OfflineDownloadStorageReserve storageReserve,
   }) => _channel.invokeMethod<void>('configure', {
     'networkPolicy': networkPolicy.name,
     'storageReserveBytes': storageReserve.bytes,
+    'maxParallelDownloads': ?maxParallelDownloads,
     if (storageLimitGb != null) 'storageLimitBytes': storageLimitGb * 1024 * 1024 * 1024,
   });
 
