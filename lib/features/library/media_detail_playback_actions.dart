@@ -210,6 +210,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
           longList: true,
           barrierLabel: context.l10n.text('关闭其他播放源'),
           builder: (context) => _OtherPlaybackSourceSheet(
+            serverPriority: widget.preferences.playerUiPreferences.externalSearchServerIds,
             showBadges: widget.preferences.playerUiPreferences.resourceBadges,
             useCupertinoStyle:
                 CoveDesignSystemScope.of(this.context) ==
@@ -307,18 +308,12 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     );
   }
 
-  List<Server> _otherSourceServers() {
-    final servers = <String, Server>{};
-    for (final server in [
-      _server,
-      ...widget.sessionController?.servers ?? const <Server>[],
-    ]) {
-      if (server.id.trim().isNotEmpty && server.token.trim().isNotEmpty) {
-        servers[server.id] = server;
-      }
-    }
-    return servers.values.toList(growable: false);
-  }
+  List<Server> _otherSourceServers({bool downloads = false}) => externalSearchScope(
+    widget.sessionController?.servers ?? const <Server>[],
+    widget.preferences.playerUiPreferences,
+    current: _server,
+    downloads: downloads,
+  );
 
   Set<String> _otherSourceTerms(MediaDetail detail, MediaItem item) =>
       item.type == 'Episode'

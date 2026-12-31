@@ -58,7 +58,11 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
       if (item.id > 0 &&
           item.hasKnownMediaType &&
           (item.isMovie || _seasonNumber != null))
-        MoviePilotButton(
+        SubscriptionButton(
+          originalTitle: _detail?.originalTitle,
+          imdbId: _detail?.imdbId,
+          tvdbId: _detail?.tvdbId,
+          seasons: [for (final s in _detail?.seasons ?? const <TmdbSeason>[]) if (s.number > 0) s.number],
           key: ValueKey((item.id, item.isMovie, _seasonNumber)),
           item: item,
           season: item.isMovie ? null : _seasonNumber,

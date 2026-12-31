@@ -256,6 +256,8 @@ extension _MediaDetailBody on _DetailContentState {
                                   server: server,
                                   detail: resolvedDetail,
                                   showLogo: androidMaterialDetail,
+                                  tmdb: widget.tmdb,
+                                  preferences: widget.preferences,
                                   logoDetail: logoDetail,
                                   backgroundColor: backgroundColor,
                                   artworkTint: androidMaterialDetail

@@ -384,15 +384,7 @@ _ancestors ??= _repository
       item: item,
       mediaSources: detail.mediaVersions,
     );
-    final servers = _otherSourceServers()
-        .where(
-          (s) =>
-              s.id != _server.id &&
-              !s.isPrivate &&
-              s.includeInAggregation &&
-              s.allowDownloads != false,
-        )
-        .toList();
+    final servers = _otherSourceServers(downloads: true).skip(1).toList();
     final terms = _otherSourceTerms(detail, item);
     final search = servers.isNotEmpty && terms.isNotEmpty;
     if (!alwaysShow && !search && detail.mediaVersions.length <= 1) {
@@ -405,6 +397,7 @@ _ancestors ??= _repository
       context,
       longList: true,
       builder: (_) => _OtherPlaybackSourceSheet(
+        serverPriority: widget.preferences.playerUiPreferences.externalSearchServerIds,
         forDownload: true,
         showBadges: false,
         useCupertinoStyle: true,

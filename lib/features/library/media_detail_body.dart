@@ -203,6 +203,7 @@ class _DetailBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (!isWindowsDesktop) SubscriptionButton.forDetail(detail),
         activityPanel,
         if (!isWindowsDesktop && !compactMaterialLayout && ancestors != null)
           FutureBuilder<List<MediaItem>>(

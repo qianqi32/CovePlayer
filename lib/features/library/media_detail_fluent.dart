@@ -91,6 +91,8 @@ extension _MediaDetailFluent on _DetailContentState {
                                 server: server,
                                 detail: resolvedDetail,
                                 showLogo: false,
+                                tmdb: widget.tmdb,
+                                preferences: widget.preferences,
                                 backgroundColor: backgroundColor,
                                 onImageReady: ambientColorKey == null
                                     ? null
@@ -242,6 +244,7 @@ extension _MediaDetailFluent on _DetailContentState {
                                             .textTheme
                                             .bodyMedium,
                                       ),
+                                      SubscriptionButton.forDetail(contextDetail ?? resolvedDetail),
                                       MediaExternalRatings(
                                         tmdb: widget.tmdb,
                                         item: resolvedDetail,

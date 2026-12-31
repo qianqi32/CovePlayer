@@ -110,6 +110,8 @@ class _DetailLoadingBody extends StatelessWidget {
 
 class _DetailHero extends StatefulWidget {
   const _DetailHero({
+    required this.tmdb,
+    required this.preferences,
     required this.server,
     required this.detail,
     this.showLogo = true,
@@ -121,6 +123,8 @@ class _DetailHero extends StatefulWidget {
     this.artworkTint,
     this.onImageReady,
   });
+  final TmdbClient tmdb;
+  final AppPreferences preferences;
   final Server server;
   final MediaDetail detail;
   final bool showLogo;
@@ -203,7 +207,8 @@ class _DetailHeroState extends State<_DetailHero> {
         : MediaImageRequest.bestAvailable(
             imageServer,
             widget.detail,
-            landscape: !widget.preferPortraitArtwork,
+            landscape: !widget.preferPortraitArtwork &&
+                widget.preferences.playerUiPreferences.detailHeroImageStyle != DetailHeroImageStyle.poster,
             role: MediaImageRole.detailHero,
             quality: quality,
           );
@@ -242,41 +247,15 @@ class _DetailHeroState extends State<_DetailHero> {
           opacity: _imageLoaded ? 1 : 0,
           duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutCubic,
-          child: CovePosterImage(
-            imageUrl: image.uri.toString(),
-            httpHeaders: image.headers,
-            cacheKey: image.cacheKey,
-            cacheManager: CoveImageCacheManager.instance,
-            fit: BoxFit.cover,
-            imageBuilder: (_, provider) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _markImageLoaded();
-                widget.onImageReady?.call(provider);
-              });
-              return Image(
-                image: provider,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                filterQuality: FilterQuality.high,
-              );
+          child: _DetailHeroSource(
+            key: ValueKey((widget.server.id, widget.detail.id, widget.detail.tmdbId)),
+            item: widget.detail, tmdb: widget.tmdb, preferences: widget.preferences,
+            requests: [image],
+            onImageReady: (provider) {
+              _markImageLoaded();
+              widget.onImageReady?.call(provider);
             },
-            fadeInDuration: Duration.zero,
-            placeholder: (_, _) => const SizedBox.expand(),
-            errorWidget: (_, _, _) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _markImageFailed();
-              });
-              return ColoredBox(
-                color: Colors.transparent,
-                child: Center(
-                  child: Icon(
-                    Icons.movie_outlined,
-                    size: 52,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              );
-            },
+            onImagesUnavailable: _markImageFailed,
           ),
         ),
         AnimatedContainer(

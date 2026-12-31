@@ -1,8 +1,10 @@
-import '../subscriptions/moviepilot_settings_page.dart';
+import '../library/external_search_scope.dart';
+import '../subscriptions/subscription_button.dart';
 import '../../app/cove_motion.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' as material;
@@ -347,7 +349,8 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
 
     _sourceSubscription = _repository
         .searchOtherPlaybackSources(
-          widget.session.servers,
+          externalSearchScope(widget.session.servers,
+            widget.preferences?.playerUiPreferences ?? const PlayerUiPreferences()),
           reference: MediaItem(
             id: item.isMovie
                 ? 'tmdb:${item.id}'
@@ -387,9 +390,13 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         );
   }
 
+  bool get _posterHero => widget.preferences?.playerUiPreferences.detailHeroImageStyle ==
+      DetailHeroImageStyle.poster;
+
   List<String> get _heroImagePaths {
     final poster = widget.item.posterPath?.trim();
     return <String>{
+      if (_posterHero && poster?.isNotEmpty == true) poster!,
       if (widget.item.backdropPath?.trim().isNotEmpty == true)
         widget.item.backdropPath!.trim(),
       for (final path in _detail?.artwork ?? const <String>[])
@@ -612,7 +619,12 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           unawaited(_setSurfaceColor(sceneContext, provider, identity, path));
         });
-        return Image(image: provider, fit: BoxFit.cover);
+        final image = Image(image: provider, fit: BoxFit.cover);
+        if (!_posterHero) return image;
+        return ClipRect(child: ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12, tileMode: ui.TileMode.clamp),
+          child: image,
+        ));
       },
     );
   }
@@ -649,6 +661,7 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
           await chooseCupertinoPlaybackSource(
             context,
             result,
+            serverPriority: widget.preferences?.playerUiPreferences.externalSearchServerIds ?? const [],
             showBadges:
                 widget.preferences?.playerUiPreferences.resourceBadges ?? true,
           );

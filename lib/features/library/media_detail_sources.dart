@@ -73,6 +73,12 @@ extension _MediaDetailSources on _DetailContentState {
         ];
     cards.sort((left, right) {
       if (left.selected != right.selected) return left.selected ? -1 : 1;
+      final order = widget.preferences.playerUiPreferences.externalSearchServerIds;
+      if (order.isNotEmpty) {
+        final priority = order.indexOf(left.otherSource?.server.id ?? server.id)
+            .compareTo(order.indexOf(right.otherSource?.server.id ?? server.id));
+        if (priority != 0) return priority;
+      }
       final quality = comparePlaybackMediaSourceQuality(
         left.source,
         right.source,
