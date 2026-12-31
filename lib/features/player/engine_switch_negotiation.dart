@@ -7,6 +7,8 @@ import 'playback_target.dart';
 Future<T> resolveEngineSwitchTarget<T>({
   required String? mediaSourceId,
   required bool mediaSourceLocked,
+  bool autoVersion = true,
+  bool Function()? isCurrent,
   required int? audioStreamIndex,
   required int? subtitleStreamIndex,
   required Future<T> Function({
@@ -18,34 +20,29 @@ Future<T> resolveEngineSwitchTarget<T>({
 }) async {
   final pinnedId = mediaSourceId?.trim();
   final hasPinnedId = pinnedId != null && pinnedId.isNotEmpty;
-  try {
-    return await negotiate(
-      mediaSourceId: hasPinnedId ? pinnedId : null,
-      audioStreamIndex: audioStreamIndex,
-      subtitleStreamIndex: subtitleStreamIndex,
-    );
-  } on PlaybackException {
-    if (audioStreamIndex != null || subtitleStreamIndex != null) {
-      try {
-        return await negotiate(
-          mediaSourceId: hasPinnedId ? pinnedId : null,
-          audioStreamIndex: null,
-          subtitleStreamIndex: null,
-        );
-      } on PlaybackException {
-        if (mediaSourceLocked || !hasPinnedId) rethrow;
-        return negotiate(
-          mediaSourceId: null,
-          audioStreamIndex: null,
-          subtitleStreamIndex: null,
-        );
+  final canChangeSource = hasPinnedId && !mediaSourceLocked && autoVersion;
+  var id = hasPinnedId ? pinnedId : null;
+  var audio = audioStreamIndex;
+  var subtitle = subtitleStreamIndex;
+  while (true) {
+    try {
+      return await negotiate(
+        mediaSourceId: id,
+        audioStreamIndex: audio,
+        subtitleStreamIndex: subtitle,
+      );
+    } on PlaybackSourceException catch (error) {
+      if (isCurrent?.call() == false) rethrow;
+      if (error.retryWithoutTracks && (audio != null || subtitle != null)) {
+        audio = null;
+        subtitle = null;
+      } else if (canChangeSource && id != null) {
+        id = null;
+        audio = null;
+        subtitle = null;
+      } else {
+        rethrow;
       }
     }
-    if (mediaSourceLocked || !hasPinnedId) rethrow;
-    return negotiate(
-      mediaSourceId: null,
-      audioStreamIndex: null,
-      subtitleStreamIndex: null,
-    );
   }
 }

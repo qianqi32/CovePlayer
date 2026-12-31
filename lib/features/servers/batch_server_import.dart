@@ -25,6 +25,9 @@ class BatchServerParseResult {
 }
 
 List<BatchServerParseResult> parseBatchServers(String value) {
+  if (value.contains('服务器地址') || value.contains('服务器URL')) {
+    return _parseSharedText(value);
+  }
   final results = <BatchServerParseResult>[];
   final lines = value.split(RegExp(r'\r?\n'));
   for (var index = 0; index < lines.length; index++) {
@@ -64,6 +67,31 @@ List<BatchServerParseResult> parseBatchServers(String value) {
     );
   }
   return results;
+}
+
+List<BatchServerParseResult> _parseSharedText(String value) {
+  final lines = value.split(RegExp(r'\r?\n'));
+  String find(List<String> labels) {
+    for (final line in lines) {
+      for (final label in labels) {
+        final index = line.indexOf(label);
+        if (index >= 0) {
+          final separator = line.indexOf(':', index) >= 0 ? ':' : '：';
+          return line.substring(line.indexOf(separator, index) + 1).trim();
+        }
+      }
+    }
+    return '';
+  }
+  final url = find(['服务器地址', '服务器URL', '地址']);
+  final username = find(['用户名', '账号', '用户']);
+  final password = find(['用户密码', '密码']);
+  final kindValue = find(['类型', '服务器类型']).toLowerCase();
+  final kind = kindValue.contains('jelly') ? ServerKind.jellyfin : ServerKind.emby;
+  if (url.isEmpty || username.isEmpty || password.isEmpty) {
+    return [const BatchServerParseResult(error: '未找到完整的服务器地址、用户名和密码')];
+  }
+  return [BatchServerParseResult(draft: BatchServerDraft(line: 1, url: url, username: username, password: password, kind: kind))];
 }
 
 class BatchServerImportResult {

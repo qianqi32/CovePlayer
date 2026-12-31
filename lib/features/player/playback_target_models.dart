@@ -718,6 +718,12 @@ class PlaybackException implements Exception {
   String toString() => message;
 }
 
+class PlaybackSourceException extends PlaybackException {
+  const PlaybackSourceException(super.message, {this.retryWithoutTracks = false});
+
+  final bool retryWithoutTracks;
+}
+
 class PlaybackBitrateLimitException extends PlaybackException {
   const PlaybackBitrateLimitException(this.sourceBitrate, this.limit)
     : super('媒体码率超过当前播放上限，服务器也没有提供转码流');

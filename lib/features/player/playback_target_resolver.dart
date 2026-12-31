@@ -253,11 +253,14 @@ class PlaybackResolver {
             maxStreamingBitrate,
             livePlaybackPreference,
           );
-          throw const PlaybackException('所选版本当前不可播放，请重新选择');
+          throw const PlaybackSourceException(
+            '所选版本当前不可播放，请重新选择',
+            retryWithoutTracks: true,
+          );
         }
         return _ResolvedMediaSource(source, selection);
       }
-      throw const PlaybackException('服务器没有返回所选媒体版本');
+      throw const PlaybackSourceException('服务器没有返回所选媒体版本');
     }
 
     if (mediaSourceFingerprint != null) {

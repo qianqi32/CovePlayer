@@ -225,6 +225,8 @@ onTap: () =>
           : await resolveEngineSwitchTarget(
               mediaSourceId: mediaSourceId.isEmpty ? null : mediaSourceId,
               mediaSourceLocked: _mediaSourceLocked,
+              autoVersion: widget.preferences.playerUiPreferences.autoVersion,
+              isCurrent: () => _ownsPlaybackReplacement(replacement),
               audioStreamIndex: selectedAudioStream?.index,
               subtitleStreamIndex: selectedSubtitleStream?.index,
               negotiate:

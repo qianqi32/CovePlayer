@@ -50,7 +50,7 @@ void main() {
           subtitle: subtitleStreamIndex,
         ));
         if (calls.length == 1) {
-          throw const PlaybackException('所选版本当前不可播放，请重新选择');
+          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
         }
         return 'kept-source';
       },
@@ -81,7 +81,7 @@ void main() {
             audio: audioStreamIndex,
             subtitle: subtitleStreamIndex,
           ));
-          throw const PlaybackException('所选版本当前不可播放，请重新选择');
+          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
         },
       ),
       throwsA(isA<PlaybackException>()),
@@ -111,7 +111,7 @@ void main() {
           subtitle: subtitleStreamIndex,
         ));
         if (calls.length < 3) {
-          throw const PlaybackException('所选版本当前不可播放，请重新选择');
+          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
         }
         return 'fallback-source';
       },
