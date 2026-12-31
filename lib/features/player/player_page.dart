@@ -59,6 +59,9 @@ import '../../core/platform/safe_stream_cancel.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/trakt/trakt_service.dart';
 import 'player_toolbar_editor.dart';
+import 'skip_segment_policy.dart';
+import 'player_gesture_math.dart';
+import 'subtitle_style_presets.dart';
 import '../../features/library/cupertino_media_menu.dart';
 import '../../features/library/media_item.dart';
 import '../library/media_identity.dart';
@@ -968,7 +971,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _onPlayerPointerCancel(PointerCancelEvent event) {
-    if (_playerTouchPointers.remove(event.pointer)) _gestureCancelled = true;
+    if (!_playerTouchPointers.remove(event.pointer)) return;
+    _gestureCancelled = true;
+    if (_seekSliderStart != null) _clearSeekPreview();
   }
 
   bool get _isBlurayIso {

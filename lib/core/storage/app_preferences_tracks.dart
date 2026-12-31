@@ -141,10 +141,7 @@ extension AppPreferencesTracks on AppPreferences {
     }
     _subtitleBackgroundColor = value;
     notifyListeners();
-    await _storage.write(
-      key: AppPreferences._subtitleBackgroundColorKey,
-      value: '$value',
-    );
+    await _writeDebounced(AppPreferences._subtitleBackgroundColorKey, '$value');
   }
 
   Future<void> setSubtitleBackgroundOpacity(double value) async {
@@ -173,10 +170,7 @@ extension AppPreferencesTracks on AppPreferences {
     }
     _subtitleColor = value;
     notifyListeners();
-    await _storage.write(
-      key: AppPreferences._subtitleColorKey,
-      value: value.toString(),
-    );
+    await _writeDebounced(AppPreferences._subtitleColorKey, '$value');
   }
 
   Future<void> setSubtitleOpacity(double value) async {
@@ -256,6 +250,66 @@ extension AppPreferencesTracks on AppPreferences {
     ]);
   }
 
+  Future<void> applySubtitleStyle({
+    required int subtitleColor,
+    required double subtitleOpacity,
+    required double subtitleOutlineSize,
+    required double subtitleShadowOffset,
+    required int subtitleBackgroundColor,
+    required double subtitleBackgroundOpacity,
+    required double subtitleScale,
+  }) async {
+    if (!AppPreferences._isSubtitleColor(subtitleColor) ||
+        !AppPreferences._isSubtitleColor(subtitleBackgroundColor) ||
+        !AppPreferences._isSubtitleOpacity(subtitleOpacity) ||
+        !AppPreferences._isSubtitleScale(subtitleScale) ||
+        !AppPreferences._isSubtitleOutlineSize(subtitleOutlineSize) ||
+        !AppPreferences._isSubtitleShadowOffset(subtitleShadowOffset) ||
+        !subtitleBackgroundOpacity.isFinite ||
+        subtitleBackgroundOpacity < 0 ||
+        subtitleBackgroundOpacity > 1) {
+      throw ArgumentError('字幕样式无效');
+    }
+    _subtitleColor = subtitleColor;
+    _subtitleOpacity = subtitleOpacity;
+    _subtitleOutlineSize = subtitleOutlineSize;
+    _subtitleShadowOffset = subtitleShadowOffset;
+    _subtitleBackgroundColor = subtitleBackgroundColor;
+    _subtitleBackgroundOpacity = subtitleBackgroundOpacity;
+    _subtitleScale = subtitleScale;
+    notifyListeners();
+    await Future.wait([
+      _writeDebounced(
+        AppPreferences._subtitleColorKey,
+        subtitleColor.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleOpacityKey,
+        subtitleOpacity.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleOutlineSizeKey,
+        subtitleOutlineSize.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleShadowOffsetKey,
+        subtitleShadowOffset.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleBackgroundColorKey,
+        subtitleBackgroundColor.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleBackgroundOpacityKey,
+        subtitleBackgroundOpacity.toString(),
+      ),
+      _writeDebounced(
+        AppPreferences._subtitleScaleKey,
+        subtitleScale.toString(),
+      ),
+    ]);
+  }
+
   Future<void> resetSubtitleStyle() async {
     if (_subtitleScale == 1 &&
         _secondarySubtitleScale == 1 &&
@@ -269,48 +323,23 @@ extension AppPreferencesTracks on AppPreferences {
         _subtitleShadowOffset == 1.0) {
       return;
     }
-    _subtitleScale = 1;
     _secondarySubtitleScale = 1;
     _subtitleBottomPadding = .08;
     _subtitleTopPadding = .05;
-    _subtitleBackgroundColor = 0xFF000000;
-    _subtitleBackgroundOpacity = 0;
-    _subtitleColor = 0xFFFFFFFF;
-    _subtitleOpacity = 1.0;
-    _subtitleOutlineSize = 2.5;
-    _subtitleShadowOffset = 1.0;
-    _changeRevision++;
     await Future.wait([
-      _storage.write(key: AppPreferences._subtitleScaleKey, value: '1.0'),
-      _storage.write(
-        key: AppPreferences._secondarySubtitleScaleKey,
-        value: '1.0',
+      applySubtitleStyle(
+        subtitleColor: 0xFFFFFFFF,
+        subtitleOpacity: 1,
+        subtitleOutlineSize: 2.5,
+        subtitleShadowOffset: 1,
+        subtitleBackgroundColor: 0xFF000000,
+        subtitleBackgroundOpacity: 0,
+        subtitleScale: 1,
       ),
-      _storage.write(
-        key: AppPreferences._subtitleBottomPaddingKey,
-        value: '0.08',
-      ),
-      _storage.write(key: AppPreferences._subtitleTopPaddingKey, value: '0.05'),
-      _storage.write(
-        key: AppPreferences._subtitleBackgroundColorKey,
-        value: '4278190080',
-      ),
-      _storage.write(
-        key: AppPreferences._subtitleBackgroundOpacityKey,
-        value: '0.0',
-      ),
-      _storage.write(
-        key: AppPreferences._subtitleColorKey,
-        value: '4294967295',
-      ),
-      _storage.write(key: AppPreferences._subtitleOpacityKey, value: '1.0'),
-      _storage.write(key: AppPreferences._subtitleOutlineSizeKey, value: '2.5'),
-      _storage.write(
-        key: AppPreferences._subtitleShadowOffsetKey,
-        value: '1.0',
-      ),
+      _writeDebounced(AppPreferences._secondarySubtitleScaleKey, '1.0'),
+      _writeDebounced(AppPreferences._subtitleBottomPaddingKey, '0.08'),
+      _writeDebounced(AppPreferences._subtitleTopPaddingKey, '0.05'),
     ]);
-    notifyListeners();
   }
 
   Future<void> setWifiMaxBitrateMbps(int value) async {

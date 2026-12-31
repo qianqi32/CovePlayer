@@ -426,13 +426,15 @@ extension _PlayerPageCommands on _PlayerPageState {
   ) {
     if (!segment.isSkippable ||
         (segment.type == 'Intro' && _manualIntroDraftStart != null) ||
-        segment.end - segment.start < const Duration(seconds: 3) ||
+        (segment.end - segment.start < const Duration(seconds: 3) &&
+            !segment.hasPostCredits(_duration)) ||
         !segment.contains(_position)) {
       return false;
     }
     return switch (segment.type) {
       'Intro' => _preferences.introSkipPolicy == SegmentSkipPolicy.showButton,
-      'Outro' => _preferences.outroSkipPolicy == SegmentSkipPolicy.showButton,
+      'Outro' => segment.effectivePolicy(_preferences.outroSkipPolicy, _duration) ==
+          SegmentSkipPolicy.showButton,
       _ => false,
     };
   }).firstOrNull;
@@ -454,7 +456,8 @@ extension _PlayerPageCommands on _PlayerPageState {
       }
       final enabled = switch (segment.type) {
         'Intro' => preferences.introSkipPolicy == SegmentSkipPolicy.automatic,
-        'Outro' => preferences.outroSkipPolicy == SegmentSkipPolicy.automatic,
+        'Outro' => segment.effectivePolicy(preferences.outroSkipPolicy, _duration) ==
+            SegmentSkipPolicy.automatic,
         _ => false,
       };
       return enabled &&
@@ -471,7 +474,7 @@ extension _PlayerPageCommands on _PlayerPageState {
     MediaSegment segment, {
     bool revealControls = true,
   }) async {
-    final endMilliseconds = (segment.end.inMicroseconds + 999) ~/ 1000;
+    final endMilliseconds = segment.skipTargetMilliseconds;
     await _seekToPosition(endMilliseconds.toDouble(), skipped: segment);
     if (mounted && !_isLeaving && revealControls) _revealControls();
   }

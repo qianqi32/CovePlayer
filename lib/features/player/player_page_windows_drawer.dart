@@ -9,6 +9,7 @@ const _windowsDrawerTabs = [
 
 class _WindowsPlayerSideDrawer extends StatelessWidget {
   const _WindowsPlayerSideDrawer({
+    required this.preferences,
     required this.activeTab,
     required this.translate,
     required this.translateAll,
@@ -64,6 +65,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
     required this.onSelectQueueIndex,
   });
 
+  final AppPreferences preferences;
   final int activeTab;
   final VoidCallback translate, translateAll;
   final bool translating;
@@ -198,6 +200,7 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                   onSelectAudio: onSelectAudio,
                 ),
                 1 => _SubtitleDrawerTab(
+                  preferences: preferences,
                   translate: translate,
                   translateAll: translateAll,
                   translating: translating,

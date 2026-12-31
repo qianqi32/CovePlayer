@@ -42,6 +42,11 @@ extension _PlayerPageView on _PlayerPageState {
               onHover: _onDesktopHover,
               child: Listener(
                 onPointerDown: _onPlayerPointerDown,
+                onPointerMove: (event) {
+                  if (_seekSliderStart != null && _playerTouchPointers.contains(event.pointer)) {
+                    _updateSeekCancellation(event.localPosition);
+                  }
+                },
                 onPointerUp: _onPlayerPointerUp,
                 onPointerCancel: _onPlayerPointerCancel,
                 child: CoveWindowsContextFlyout(
@@ -852,7 +857,7 @@ extension _PlayerPageView on _PlayerPageState {
                         IgnorePointer(child: _SeekBurstFeedback(seconds: _seekBurstSeconds)),
                       if (_seekPreview != null &&
                           _seekGestureLabel != null &&
-                          !(_seekSliderStart != null &&
+                          !(!_cancelHorizontalSeek && _seekSliderStart != null &&
                               _seekThumbnail != null &&
                               (_canLoadLocalSeekThumbnail(_target) ||
                                   _canLoadServerSeekThumbnail(_target) ||
@@ -871,7 +876,7 @@ extension _PlayerPageView on _PlayerPageState {
                                 ),
                                 child: Text(
                                   _cancelHorizontalSeek
-                                      ? context.l10n.text('松开手指，取消进退')
+                                      ? context.l10n.text('松手取消跳转')
                                       : _seekGestureLabel!,
                                   style: TextStyle(
                                     color: _cancelHorizontalSeek ? Colors.amber : Colors.white,
@@ -964,7 +969,7 @@ extension _PlayerPageView on _PlayerPageState {
                           bottom: 128 + bottomInset,
                           child: _PlayerGlassPillButton(
                             icon: Icons.skip_next_rounded,
-                            label: skipSegment.label,
+                            label: skipSegment.prompt(_duration),
                             onPressed: () => _skipSegment(skipSegment),
                           ),
                         ),

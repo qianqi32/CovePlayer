@@ -156,7 +156,9 @@ class _AudioVideoDrawerTab extends StatelessWidget {
 class _SubtitleDrawerTab extends StatelessWidget {
   final VoidCallback translate, translateAll;
   final bool translating;
+  final AppPreferences preferences;
   const _SubtitleDrawerTab({
+    required this.preferences,
     required this.translate,
     required this.translateAll,
     required this.translating,
@@ -198,6 +200,7 @@ class _SubtitleDrawerTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
         Wrap(
           children: [
             TextButton(

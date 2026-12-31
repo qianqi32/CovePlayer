@@ -293,6 +293,7 @@ extension _PlayerPageOverlays on _PlayerPageState {
     child: _DrawerEntrance(
       child: _WindowsPlayerSideDrawer(
         activeTab: _windowsSideDrawerTab,
+        preferences: widget.preferences,
         translate: _translateSubtitle,
         translateAll: _translateWholeSubtitle,
         translating: _aiTranslationSession?.active == true,

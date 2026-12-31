@@ -86,6 +86,7 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                   ? text.text('音轨与字幕')
                   : text.text('字幕'),
               children: [
+                SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
                 if (defaultTargetPlatform == TargetPlatform.android)
                   _PlayerOverlayPanelAction(
                     icon: Icons.audiotrack_rounded,
@@ -484,6 +485,7 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
           return _PlayerOverlayPanel(
             title: text.text('字幕设置'),
             children: [
+              SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
               _PlayerOverlaySlider(
                 icon: Icons.vertical_align_bottom_outlined,
                 referenceStyle: true,

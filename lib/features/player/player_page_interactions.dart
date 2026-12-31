@@ -304,6 +304,15 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _seekBy(fraction < .5 ? -offset : offset);
   }
 
+  void _updateSeekCancellation(Offset point) {
+    final cancel = PlayerGestureMath.cancelSeek(
+      _singlePointerStart.dy - point.dy, cancelling: _cancelHorizontalSeek,
+    ) || (_isAndroid && seekCancelCorner(point, MediaQuery.sizeOf(context)));
+    if (cancel == _cancelHorizontalSeek) return;
+    if (cancel) _hapticFeedback();
+    _refreshView(() => _cancelHorizontalSeek = cancel);
+  }
+
   void _onGestureSeekStart() {
     if (!_canUseTouchGestures) return;
     _endLongPressSpeed();
@@ -322,7 +331,9 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final start = _gestureSeekStart;
     final maximum = _duration.inMilliseconds.toDouble();
     if (start == null || maximum <= 0 || width <= 0) return;
-    _gestureSeekDelta += deltaX;
+    _gestureSeekDelta += PlayerGestureMath.scaled(
+      deltaX, widget.preferences.playerUiPreferences.seekGestureSensitivity,
+    );
     final span = _isAndroid
         ? (maximum * .15).clamp(90000.0, 300000.0)
         : math.min(maximum, const Duration(seconds: 90).inMilliseconds);
@@ -456,6 +467,9 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _clearSeekPreview({bool notify = true}) {
+    if (!_usesNativeVideo && (_gestureSeekStart != null || _seekSliderStart != null)) {
+      unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+    }
     _cancelSeekThumbnail();
 
     void clear() {
@@ -562,6 +576,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   Future<void> _onSliderSeekEnd(double value) async {
+    if (_cancelHorizontalSeek) {
+      _clearSeekPreview();
+      return;
+    }
     _seekSliderStart = null;
     if (!_usesNativeVideo) await Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false});
     await _commitSeek(value);
@@ -766,7 +784,9 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final gesture = _verticalGesture;
     final start = _verticalGestureStart;
     if (gesture == null || height <= 0) return;
-    _verticalGestureDelta += deltaY;
+    _verticalGestureDelta += PlayerGestureMath.scaled(
+      deltaY, widget.preferences.playerUiPreferences.brightnessVolumeSensitivity,
+    );
     if (start == null) return;
     final level = (start - _verticalGestureDelta / (height * .72))
         .clamp(0.0, 1.0)

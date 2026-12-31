@@ -94,6 +94,7 @@ extension _PlayerPageSwipes on _PlayerPageState {
         _singlePointerGesture = gesture;
         delta = movement;
       }
+      _updateSeekCancellation(details.localFocalPoint);
       _onGestureSeekUpdate(delta.dx, MediaQuery.sizeOf(context).width);
       return;
     }
@@ -149,9 +150,7 @@ extension _PlayerPageSwipes on _PlayerPageState {
 
     switch (gesture) {
       case _SinglePointerGesture.seek:
-        final cancel = _isAndroid && seekCancelCorner(details.localFocalPoint, MediaQuery.sizeOf(context));
-        if (cancel && !_cancelHorizontalSeek) _hapticFeedback();
-        _cancelHorizontalSeek = cancel;
+        _updateSeekCancellation(details.localFocalPoint);
         _onGestureSeekUpdate(delta.dx, MediaQuery.sizeOf(context).width);
       case _SinglePointerGesture.vertical:
         _onVerticalGestureUpdate(delta.dy, MediaQuery.sizeOf(context).height);
