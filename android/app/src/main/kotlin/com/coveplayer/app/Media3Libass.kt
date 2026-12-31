@@ -222,8 +222,8 @@ internal fun playbackExtractors(path: DvPlaybackPath, parser: SubtitleParser.Fac
         val mode = path.mode
         defaults.createExtractors().map { extractor ->
             val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor() ?: extractor else extractor
-            val video = if (mode != DvConversionMode.DISABLED &&
-                (inner is MatroskaExtractor || inner is Mp4Extractor || inner is FragmentedMp4Extractor)
+            val video = if ((mode != DvConversionMode.DISABLED && inner is MatroskaExtractor) ||
+                inner is Mp4Extractor || inner is FragmentedMp4Extractor
             ) DoviExtractorWrapper(inner, mode, onTrack = { track ->
                 if (path.mode == mode) path.convertedTrack = track
             }) else inner

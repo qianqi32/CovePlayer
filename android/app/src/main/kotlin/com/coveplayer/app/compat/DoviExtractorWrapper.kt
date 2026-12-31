@@ -18,9 +18,10 @@ class DoviExtractorOutputWrapper(
   private val delegate: ExtractorOutput,
   private val dvMode: DvConversionMode,
   private val emitLog: ((String, String, String) -> Unit)?,
+  private val splitTrueHd: Boolean,
   private val onVideoTrackWrapped: (DoviConvertingTrackOutput) -> Unit
 ) : ExtractorOutput {
-  private val trackOutputs = mutableListOf<DoviConvertingTrackOutput>()
+  private val trackOutputs = mutableListOf<BufferedTransformingTrackOutput>()
 
   fun resetTracks() {
     trackOutputs.forEach { it.resetBufferedData() }
@@ -28,7 +29,10 @@ class DoviExtractorOutputWrapper(
 
   override fun track(id: Int, type: Int): TrackOutput {
     val original = delegate.track(id, type)
-    if (type == C.TRACK_TYPE_VIDEO) {
+    if (splitTrueHd && type == C.TRACK_TYPE_AUDIO) {
+      return TrueHdTrackOutput(original).also { trackOutputs.add(it) }
+    }
+    if (type == C.TRACK_TYPE_VIDEO && dvMode != DvConversionMode.DISABLED) {
       return DoviConvertingTrackOutput(original, dvMode, emitLog).also {
         trackOutputs.add(it)
         onVideoTrackWrapped(it)
@@ -60,7 +64,12 @@ class DoviExtractorWrapper(
   override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
 
   override fun init(output: ExtractorOutput) {
-    val wrapper = DoviExtractorOutputWrapper(output, dvMode, emitLog) { doviTrackOutput = it; onTrack?.invoke(it) }
+    val mp4 = delegate is androidx.media3.extractor.mp4.Mp4Extractor ||
+      delegate is androidx.media3.extractor.mp4.FragmentedMp4Extractor
+    val wrapper = DoviExtractorOutputWrapper(output, dvMode, emitLog, mp4) {
+      doviTrackOutput = it
+      onTrack?.invoke(it)
+    }
     outputWrapper = wrapper
     delegate.init(wrapper)
   }

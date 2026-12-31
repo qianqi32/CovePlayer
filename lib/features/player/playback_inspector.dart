@@ -930,13 +930,13 @@ final _ffmpegDecoderPattern = RegExp(
 
 final _knownDecoderPatterns = <RegExp>[
   RegExp(
-    r'^c2\.(?:android|google|qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:avc|h264|hevc|h265|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)\.decoder$',
+    r'^c2\.(?:android|google|qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:avc|h264|hevc|h265|dv|dvh|dolby-vision|dolbyvision|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)\.decoder$',
   ),
   RegExp(
-    r'^omx\.(?:google|qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:avc|h264|hevc|h265|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)\.decoder$',
+    r'^omx\.(?:google|qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:avc|h264|hevc|h265|dv|dvh|dolby-vision|dolbyvision|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)\.decoder$',
   ),
   RegExp(
-    r'^omx\.(?:qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:video|audio)\.decoder\.(?:avc|h264|hevc|h265|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)$',
+    r'^omx\.(?:qti|qcom|exynos|mtk|amlogic|rk|hisi|sprd|intel|nvidia)\.(?:video|audio)\.decoder\.(?:avc|h264|hevc|h265|dv|dvh|dolby-vision|dolbyvision|vp8|vp9|av1|mpeg2|mpeg4|aac|ac3|eac3|opus|vorbis|flac|mp3|pcm|raw|dts|truehd)$',
   ),
 ];
 

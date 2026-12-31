@@ -110,9 +110,7 @@ abstract class BufferedTransformingTrackOutput(
       val transformedLength = transformSample(size, flags)
       if (transformedLength < 0) return
 
-      outputParsable.reset(transformedBuffer, transformedLength)
-      delegate.sampleData(outputParsable, transformedLength, TrackOutput.SAMPLE_DATA_PART_MAIN)
-      delegate.sampleMetadata(timeUs, flags, transformedLength, 0, cryptoData)
+      writeSample(timeUs, flags, transformedLength, cryptoData)
     } finally {
       if (offset > 0) {
         System.arraycopy(inputBuffer, sampleEnd, inputBuffer, 0, offset)
@@ -120,6 +118,12 @@ abstract class BufferedTransformingTrackOutput(
       inputLength = offset
       buffering = offset > 0
     }
+  }
+
+  protected open fun writeSample(timeUs: Long, flags: Int, size: Int, cryptoData: TrackOutput.CryptoData?) {
+    outputParsable.reset(transformedBuffer, size)
+    delegate.sampleData(outputParsable, size, TrackOutput.SAMPLE_DATA_PART_MAIN)
+    delegate.sampleMetadata(timeUs, flags, size, 0, cryptoData)
   }
 
   /** Drops sample bytes buffered before an extractor seek while retaining allocated storage. */
