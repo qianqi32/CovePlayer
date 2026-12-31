@@ -13,7 +13,6 @@ import android.app.PictureInPictureParams
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.Context
-import android.content.ComponentName
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -567,28 +566,6 @@ class MainActivity : FlutterFragmentActivity() {
                         getSharedPreferences("cove_rendering", MODE_PRIVATE).edit()
                             .putBoolean("media_http2_enabled", enabled).apply()
                         result.success(null)
-                    }
-                }
-                "setIcon" -> {
-                    val icon = call.arguments as? String
-                    val aliases = mapOf(
-                        "default" to "LauncherDefault", "mint" to "LauncherMint",
-                        "coral" to "LauncherCoral", "violet" to "LauncherViolet",
-                        "dusk" to "LauncherDusk", "amber" to "LauncherAmber",
-                    )
-                    if (icon !in aliases) result.error("invalid_icon", "Unknown launcher icon", null)
-                    else try {
-                        for ((id, component) in aliases) {
-                            packageManager.setComponentEnabledSetting(
-                                ComponentName(this, "$packageName.$component"),
-                                if (id == icon) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                                PackageManager.DONT_KILL_APP,
-                            )
-                        }
-                        result.success(null)
-                    } catch (error: Exception) {
-                        result.error("icon_failed", error.message, null)
                     }
                 }
                 else -> result.notImplemented()

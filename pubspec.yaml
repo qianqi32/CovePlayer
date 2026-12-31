@@ -1,7 +1,7 @@
 name: cove_player
 description: "CovePlayer for Emby and Jellyfin."
 publish_to: "none"
-version: 0.1.2-dev.95+4057
+version: 0.1.2-dev.96+4058
 
 environment:
   sdk: ^3.13.0
@@ -89,11 +89,6 @@ flutter:
     - assets/licenses/libass-ISC.txt
     - assets/licenses/fvp-BSD-3-Clause.txt
     - assets/images/cove_logo.jpg
-    - assets/images/cove_icon_mint.png
-    - assets/images/cove_icon_coral.png
-    - assets/images/cove_icon_violet.png
-    - assets/images/cove_icon_dusk.png
-    - assets/images/cove_icon_amber.png
     - assets/images/tmdb_logo.svg
     - assets/images/ducklog.svg
     - assets/images/bangumi.png

@@ -19,7 +19,6 @@ extension AppPreferencesCupertinoGeneral on AppPreferences {
       _cupertinoBackgroundStyle;
   String get cupertinoFontPath => _cupertinoFontPath;
   String get cupertinoFontName => _cupertinoFontName;
-  String get cupertinoLauncherIcon => _cupertinoLauncherIcon;
   bool get impellerEnabled => _impellerEnabled;
   bool get mediaHttp2Enabled => _mediaHttp2Enabled;
 
@@ -93,11 +92,6 @@ extension AppPreferencesCupertinoGeneral on AppPreferences {
     notifyListeners();
   }
 
-  Future<void> setCupertinoLauncherIcon(String value) => _saveCupertinoGeneral(
-    AppPreferences._cupertinoLauncherIconKey,
-    value,
-    () => _cupertinoLauncherIcon = value,
-  );
   Future<void> setImpellerEnabled(bool value) => _saveCupertinoGeneral(
     AppPreferences._impellerEnabledKey,
     '$value',

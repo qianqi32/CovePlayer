@@ -1,7 +1,6 @@
 import 'display_preferences_page.dart'
     show pageTransitionLabel, showPageTransitionPicker;
 
-import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -88,124 +87,6 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
   const CupertinoVisualSettingsPage({super.key, required this.preferences});
 
   final AppPreferences preferences;
-  static const _appearance = MethodChannel(
-    CovePlatformChannels.generalAppearance,
-  );
-  static const _icons = {
-    'default': '经典',
-    'mint': '薄荷',
-    'coral': '珊瑚',
-    'violet': '紫藤',
-    'dusk': '暮色',
-    'amber': '琥珀',
-  };
-
-  Future<void> _pickIcon(BuildContext context) async {
-    var selected = preferences.cupertinoLauncherIcon;
-    Widget iconPicker(ScrollController? scrollController) => StatefulBuilder(
-      builder: (sheetContext, update) => SingleChildScrollView(
-        controller: scrollController,
-        physics: scrollController == null
-            ? null
-            : const AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  CupertinoButton(
-                    child: Text(context.l10n.text('取消')),
-                    onPressed: () => Navigator.pop(sheetContext),
-                  ),
-                  Expanded(
-                    child: Center(child: Text(context.l10n.text('APP 图标'))),
-                  ),
-                  CupertinoButton(
-                    child: Text(context.l10n.text('保存')),
-                    onPressed: () => Navigator.pop(sheetContext, selected),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _icons.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  childAspectRatio: .92,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 8,
-                ),
-                itemBuilder: (context, index) {
-                  final entry = _icons.entries.elementAt(index);
-                  return Semantics(
-                    selected: selected == entry.key,
-                    child: CupertinoButton(
-                      padding: const EdgeInsets.all(4),
-                      onPressed: () => update(() => selected = entry.key),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Stack(
-                              children: [
-                                ClipRSuperellipse(
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Image.asset(
-                                    entry.key == 'default'
-                                        ? 'assets/images/cove_logo.jpg'
-                                        : 'assets/images/cove_icon_${entry.key}.png',
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                                if (selected == entry.key)
-                                  const Positioned(
-                                    bottom: 3,
-                                    right: 3,
-                                    child: prism.SelectionBadge(),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            context.l10n.text(entry.value),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    final choice = await showCoveAdaptiveSheet<String>(
-      context,
-      builder: (sheetContext) => iconPicker(null),
-      snapBuilder: (sheetContext, controller) => iconPicker(controller),
-    );
-    if (choice == null || choice == preferences.cupertinoLauncherIcon) return;
-    try {
-      await _appearance.invokeMethod<void>('setIcon', choice);
-      await preferences.setCupertinoLauncherIcon(choice);
-    } on Object catch (error) {
-      if (context.mounted) {
-        showCoveFeedback(
-          context,
-          '切换图标失败：$error',
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    }
-  }
 
   Widget _choice<T>(
     BuildContext context, {
@@ -299,15 +180,6 @@ class CupertinoVisualSettingsPage extends StatelessWidget {
                 CupertinoBottomBarBehavior.hide: '滚动隐藏',
               },
               onSelected: preferences.setCupertinoBottomBarBehavior,
-            ),
-            CoveSettingsTile(
-              icon: Icons.tune_outlined,
-              title: context.l10n.text('APP 图标'),
-              value: context.l10n.text(
-                _icons[preferences.cupertinoLauncherIcon] ??
-                    preferences.cupertinoLauncherIcon,
-              ),
-              onTap: () => _pickIcon(context),
             ),
             ...appAppearanceTiles(context, preferences),
           ],

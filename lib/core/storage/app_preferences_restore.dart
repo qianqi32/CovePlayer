@@ -214,7 +214,6 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._cupertinoBackgroundStyleKey,
       AppPreferences._cupertinoFontPathKey,
       AppPreferences._cupertinoFontNameKey,
-      AppPreferences._cupertinoLauncherIconKey,
       AppPreferences._impellerEnabledKey,
       AppPreferences._mediaHttp2EnabledKey,
       AppPreferences._playbackSelectionPreferencesKey,
@@ -915,8 +914,6 @@ extension AppPreferencesRestore on AppPreferences {
         CupertinoBackgroundStyle.artwork;
     _cupertinoFontPath = values[AppPreferences._cupertinoFontPathKey] ?? '';
     _cupertinoFontName = values[AppPreferences._cupertinoFontNameKey] ?? '';
-    _cupertinoLauncherIcon =
-        values[AppPreferences._cupertinoLauncherIconKey] ?? 'default';
     _impellerEnabled = values[AppPreferences._impellerEnabledKey] != 'false';
     _mediaHttp2Enabled = values[AppPreferences._mediaHttp2EnabledKey] == 'true';
     _playbackSelectionPreferences = _playbackSelectionPreferencesFor(

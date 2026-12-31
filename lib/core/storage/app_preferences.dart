@@ -349,7 +349,6 @@ class AppPreferences extends ChangeNotifier {
   static const _cupertinoBackgroundStyleKey = 'cupertino_background_style';
   static const _cupertinoFontPathKey = 'cupertino_font_path';
   static const _cupertinoFontNameKey = 'cupertino_font_name';
-  static const _cupertinoLauncherIconKey = 'cupertino_launcher_icon';
   static const _impellerEnabledKey = 'impeller_enabled';
   static const _mediaHttp2EnabledKey = 'media_http2_enabled';
   static const _cupertinoHomePagesKey = 'cupertino_home_pages';
@@ -855,7 +854,6 @@ class AppPreferences extends ChangeNotifier {
       CupertinoBackgroundStyle.artwork;
   String _cupertinoFontPath = '';
   String _cupertinoFontName = '';
-  String _cupertinoLauncherIcon = 'default';
   bool _impellerEnabled = true;
   bool _mediaHttp2Enabled = false;
   List<CupertinoHomePageConfiguration> _cupertinoHomePages = const [];
