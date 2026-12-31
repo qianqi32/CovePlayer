@@ -13,6 +13,7 @@ import '../servers/session_controller.dart';
 import 'offline_download.dart';
 import 'offline_download_manifest.dart';
 import 'offline_playback_progress.dart';
+import 'auto_download_planner.dart';
 
 typedef SeriesDownloadRule = ({int count, bool specials, bool cleanPlayed});
 
@@ -231,7 +232,16 @@ class SeriesDownloads extends ChangeNotifier {
                 item.canDownload != false &&
                 (rule.specials || (item.parentIndexNumber ?? 0) > 0),
           );
-          for (final item in candidates.take(rule.count)) {
+          final plannedIds = AutoDownloadPlanner().plan(
+            episodes: [
+              for (final item in candidates)
+                AutoDownloadCandidate(itemId: item.id, bytes: 0),
+            ],
+            keepCount: rule.count,
+            usedBytes: 0,
+            budgetBytes: 1 << 62,
+          ).map((candidate) => candidate.itemId).toSet();
+          for (final item in candidates.where((item) => plannedIds.contains(item.id))) {
             if (!current()) break;
             // 自动缓存不得触碰当前正在播放的分集。
             if (OfflinePlaybackProgress.shared.isActive(source, item.id)) {
