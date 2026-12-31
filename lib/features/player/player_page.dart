@@ -1504,6 +1504,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _queue = widget.queue;
     _externalAudioFailures = _source.externalAudioFailures;
     _target = widget.target;
+    SeriesDownloads.shared.watchPlayer(this, (s, id) => _activeServer.id == s.id && _activeServer.userId == s.userId && _target.itemId == id);
     if (_isAndroid) {
       _actionOwner = _media3OwnerId;
       _actions.setMethodCallHandler((call) async {
@@ -1781,6 +1782,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    SeriesDownloads.shared.forgetPlayer(this);
     if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
     unawaited(_connections?.cancel());
     if (_actionOwner == _media3OwnerId) {

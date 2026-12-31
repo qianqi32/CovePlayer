@@ -15,6 +15,7 @@ import '../../core/network/server_http_error_message.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/trakt/trakt_service.dart';
 import '../player/device_profile.dart';
+import '../player/offline_playback_progress.dart';
 import '../servers/server.dart';
 import '../servers/server_session_cache.dart';
 import '../player/playback_target.dart';
@@ -557,7 +558,10 @@ class MediaServerRepository {
   /// Updates a user's manual watched state using the compatible route for the
   /// selected server. Emby expects a POST suffix for the unplayed transition,
   /// while Jellyfin accepts DELETE on the normal played-items route.
-  Future<void> setPlayed(Server server, String itemId, bool played) async {
+  Future<void> setPlayed(Server server, String itemId, bool played) =>
+      OfflinePlaybackProgress.shared.markPlayed(server,itemId,played,()=>_sendPlayed(server,itemId,played));
+
+  Future<void> _sendPlayed(Server server, String itemId, bool played) async {
     if (server.kind == ServerKind.plex) return _Plex(this,server).played(itemId,played);
     var response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(

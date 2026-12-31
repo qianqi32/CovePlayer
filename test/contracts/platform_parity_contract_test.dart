@@ -22,6 +22,10 @@ void main() {
     requires('lib/core/cache/cove_image_cache_config_io.dart', ['OriginImageClient()']);
   });
   const player = 'lib/features/player';
+  test('追剧订阅使用原生空间预算并保护播放项', () {
+    requires('$player/series_downloads.dart',['AutoDownloadPlanner.checkSpace','OfflineDownloads.storageStatus()', 'removeSubscription(', '_playing(source']);
+    requires('$player/offline_downloads_page.dart',['showSeriesSubscriptions']);
+  });
   test('拍子校准与路由记忆', () {
     requires('$player/player_page_control_subtitles.dart', ['BeatCalibration(']);
     requires('$player/player_page_windows_tabs.dart', ['BeatCalibration(']);

@@ -19,6 +19,25 @@ class OfflinePlaybackProgress {
   Map<String, _OfflineProgress>? _entries;
   Future<void> _writes = Future.value();
   bool _syncing = false;
+  final _uploads = <String,Future<void>>{};
+
+  Future<void> markPlayed(Server server,String itemId,bool played,Future<void> Function() send) async {
+    final key = _key(server,itemId);
+    begin(server,itemId);
+    try {
+      await _uploads[key]?.catchError((Object error) => logFailure('offline_superseded_upload_failed',error));
+      final changedAt = DateTime.now().toUtc();
+      await send();
+      await _write(key,(entries){
+        final old = entries[key];
+        if(old == null || old.updatedAt.isAfter(changedAt)) return false;
+        entries[key] = _OfflineProgress(position: Duration.zero,completed: played,updatedAt: changedAt,pending:false);
+        return true;
+      });
+    } finally {
+      end(server,itemId);
+    }
+  }
 
   String _key(Server server, String itemId) =>
       jsonEncode([server.id, server.userId, itemId]);
@@ -143,7 +162,7 @@ class OfflinePlaybackProgress {
             progress.updatedAt,
           );
           if (!newerServerProgress) {
-            await repository.reportOfflineProgress(
+            final upload = _uploads[record.key] = repository.reportOfflineProgress(
               server,
               itemId,
               progress.position,
@@ -151,6 +170,11 @@ class OfflinePlaybackProgress {
               completed: progress.completed,
               remoteServerId: state.remoteServerId,
             );
+            try {
+              await upload;
+            } finally {
+              _uploads.remove(record.key);
+            }
           }
           await _write(record.key, (entries) {
             if (_active.containsKey(record.key) ||

@@ -15,7 +15,13 @@ import 'offline_download_manifest.dart';
 import 'offline_playback_progress.dart';
 import 'auto_download_planner.dart';
 
-typedef SeriesDownloadRule = ({int count, bool specials, bool cleanPlayed});
+typedef SeriesDownloadRule = ({
+  int count,
+  bool specials,
+  bool cleanPlayed,
+  bool delayed,
+  String title,
+});
 
 class SeriesDownloads extends ChangeNotifier {
   SeriesDownloads._();
@@ -31,6 +37,20 @@ class SeriesDownloads extends ChangeNotifier {
   AppPreferences? _preferences;
   Future<void>? _loading;
   bool _running = false;
+  final _players = <Object, bool Function(Server, String)>{};
+  void watchPlayer(Object owner, bool Function(Server, String) playing) =>
+      _players[owner] = playing;
+  void forgetPlayer(Object owner) => _players.remove(owner);
+  bool _playing(Server server, String itemId) =>
+      OfflinePlaybackProgress.shared.isActive(server, itemId) ||
+      _players.values.any((active) => active(server, itemId));
+  Iterable<String> get subscriptions => _rules.keys.where((id) {
+    final ids = jsonDecode(id) as List;
+    return _session?.servers.any(
+          (s) => s.id == ids[0] && s.userId == ids[1] && !s.isPrivate,
+        ) ==
+        true;
+  });
   bool saving = false;
   bool loadFailed = false;
   bool get ready => _session != null && _loaded;
@@ -93,11 +113,14 @@ class SeriesDownloads extends ChangeNotifier {
       final count = entry.value['count'] as int;
       if (ids.length != 3 ||
           !ids.every((id) => id is String) ||
-          ![1, 3, 5].contains(count)) {
+          count < 1 ||
+          count > 5) {
         throw const FormatException('剧集下载规则无效');
       }
       rules[entry.key] = (
         count: count,
+        delayed: entry.value['delayed'] as bool? ?? false,
+        title: entry.value['title'] as String? ?? '追剧订阅',
         specials: entry.value['specials'] as bool,
         cleanPlayed: entry.value['cleanPlayed'] as bool? ?? false,
       );
@@ -124,6 +147,8 @@ class SeriesDownloads extends ChangeNotifier {
         for (final entry in updated.entries)
           entry.key: {
             'count': entry.value.count,
+            'title': entry.value.title,
+            'delayed': entry.value.delayed,
             'specials': entry.value.specials,
             'cleanPlayed': entry.value.cleanPlayed,
           },
@@ -198,6 +223,10 @@ class SeriesDownloads extends ChangeNotifier {
               (item) =>
                   item.seriesId == series.id &&
                   item.isPlayed &&
+                  (!rule.delayed ||
+                      (item.lastPlayedAt != null &&
+                          DateTime.now().difference(item.lastPlayedAt!) >=
+                              const Duration(hours: 24))) &&
                   (item.resumeTicks ?? 0) == 0,
             )) {
               final downloadId = OfflineDownloads.idFor(source.id, item.id);
@@ -213,40 +242,29 @@ class SeriesDownloads extends ChangeNotifier {
               }
               final progress = OfflinePlaybackProgress.shared;
               if (await progress.hasPending(source, item.id) ||
-                  progress.isActive(source, item.id) ||
+                  _playing(source, item.id) ||
                   !current()) {
                 continue;
               }
               await OfflineDownloads.removeSubscription(
                 downloadId,
                 id,
-                () => current() && !progress.isActive(source, item.id),
+                () => current() && !_playing(source, item.id),
               );
             }
           }
-          final candidates = episodes.where(
-            (item) =>
-                item.seriesId == series.id &&
-                item.isPlayable &&
-                !item.isPlayed &&
-                item.canDownload != false &&
-                (rule.specials || (item.parentIndexNumber ?? 0) > 0),
+          final candidates = AutoDownloadPlanner.upcoming(
+            episodes,
+            seriesId: series.id,
+            count: rule.count,
+            includeSpecials: rule.specials,
+            now: DateTime.now(),
+            isPlaying: (itemId) => _playing(source, itemId),
           );
-          final plannedIds = AutoDownloadPlanner().plan(
-            episodes: [
-              for (final item in candidates)
-                AutoDownloadCandidate(itemId: item.id, bytes: 0),
-            ],
-            keepCount: rule.count,
-            usedBytes: 0,
-            budgetBytes: 1 << 62,
-          ).map((candidate) => candidate.itemId).toSet();
-          for (final item in candidates.where((item) => plannedIds.contains(item.id))) {
+          for (final item in candidates) {
             if (!current()) break;
-            // 自动缓存不得触碰当前正在播放的分集。
-            if (OfflinePlaybackProgress.shared.isActive(source, item.id)) {
-              continue;
-            }
+            bool wanted() => current() && !_playing(source, item.id);
+            if (!wanted()) continue;
             final downloadId = OfflineDownloads.idFor(source.id, item.id);
             final task = await OfflineDownloads.status(downloadId);
             if (task.state != OfflineDownloadState.none) {
@@ -260,7 +278,7 @@ class SeriesDownloads extends ChangeNotifier {
                   _errors[id] = '有分集下载失败，请在下载管理中处理';
                   continue;
                 }
-                if (current()) await OfflineDownloads.retry(downloadId);
+                if (wanted()) await OfflineDownloads.retry(downloadId);
               } else if (task.state == OfflineDownloadState.completed) {
                 _retried.remove(downloadId);
               }
@@ -277,6 +295,9 @@ class SeriesDownloads extends ChangeNotifier {
               storageReserve: _preferences!.offlineDownloadStorageReserve,
               storageLimitGb: _preferences!.playerUiPreferences.offlineLimitGb,
             );
+            final storage = await OfflineDownloads.storageStatus();
+            if (!wanted()) break;
+            AutoDownloadPlanner.checkSpace(target.contentLength, storage);
             await OfflineDownloads.enqueueMedia(
               server: source,
               entry: OfflineDownloadManifestEntry(
@@ -289,7 +310,7 @@ class SeriesDownloads extends ChangeNotifier {
               source: target.source,
               headers: target.headers,
               expectedBytes: target.contentLength,
-              stillWanted: current,
+              stillWanted: wanted,
             );
           }
         } on Object catch (error) {

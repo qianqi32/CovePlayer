@@ -43,6 +43,7 @@ import '../home/media_rail.dart';
 import 'cupertino_media_menu.dart';
 import '../home/cupertino_home_components.dart';
 import '../player/offline_download.dart';
+import '../player/series_download_button.dart';
 import '../player/player_device_status.dart';
 import '../player/player_orientation_controller.dart';
 import '../player/series_downloads.dart';
@@ -357,7 +358,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                   original.canDownload != false &&
                   OfflineDownloads.isSupported &&
                   widget.sessionController != null)
-                _SeriesDownloadButton(
+                SeriesDownloadButton(
+                  title: original.title,
                   id: SeriesDownloads.shared.key(_server, original.id),
                 ),
             ],
