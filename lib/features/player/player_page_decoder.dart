@@ -79,6 +79,7 @@ class _PlaybackStallWindow {
 
 extension _PlayerDecoder on _PlayerPageState {
   MpvDolbyVisionMode get _dvMode {
+    if (_detectedP5Run == _playbackRuns.run) return MpvDolbyVisionMode.software;
     if (!_requestDvCorrection || _pendingDecoder == null) {
       return widget.preferences.mpvDolbyVisionMode;
     }

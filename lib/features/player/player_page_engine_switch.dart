@@ -256,7 +256,11 @@ onTap: () =>
       final switchedTarget = target.copyWith(resumePosition: position);
       if (!_playbackRuns.commit(replacement)) return;
       _detectedP5Run = reason == 'dv_p5' ? _playbackRuns.run : null;
-      _pendingDecoder = reason == 'dv_p5' ? DecoderPreference.preferSoftware : decoder;
+      _pendingDecoder = decoder;
+      if (reason == 'decoder' && targetEngine == PlayerEnginePreference.mpv &&
+          _engine != PlayerEnginePreference.mpv) {
+        _mpvSoftwareRetryRun = _playbackRuns.run;
+      }
       _pauseOnFrameRun = keepPaused ? _playbackRuns.run : null;
       _preferredSourceFingerprint =
           target.mediaSourceFingerprint ?? _preferredSourceFingerprint;

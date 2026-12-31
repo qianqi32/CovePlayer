@@ -95,6 +95,9 @@ extension _MpvDiagnostics on _MpvVideoState {
         'no' => false,
         _ => true,
       };
+      if (_dvSoftwareRetry && values[0] == 'no' && values[5] == 'gpu-next') {
+        _enhancementStatus = 'P7 已回退 gpu-next 软件解码';
+      }
       _decoderDrops = int.tryParse(values[1] ?? '');
       _outputDrops = int.tryParse(values[2] ?? '');
       final pixel = values[3] ?? '';

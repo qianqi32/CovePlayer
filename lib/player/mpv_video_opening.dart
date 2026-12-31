@@ -206,6 +206,15 @@ extension _MpvOpening on _MpvVideoState {
       final status = MpvNetworkPolicy.httpFailureStatus(log.text);
       if (status != null) _handlePlayerError('HTTP error $status');
     }
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        !_dvSoftwareRetry && _dvProfile == 7 &&
+        widget.dolbyVisionMode == MpvDolbyVisionMode.hardware &&
+        log.prefix.startsWith('ffmpeg') &&
+        (log.text.contains('Dolby Vision RPU conversion failed') ||
+            log.text.contains('No usable Dolby Vision profile 7 path'))) {
+      _dvSoftwareRetry = true;
+      unawaited(_retryDvSoftware());
+    }
     if (isWarning && defaultTargetPlatform != TargetPlatform.windows) return;
     if (isError || isWarning) {
       debugPrint(
@@ -288,6 +297,28 @@ extension _MpvOpening on _MpvVideoState {
       event: issue.$1,
       fields: {'detail': issue.$2},
     );
+  }
+
+  Future<void> _retryDvSoftware() async {
+    final native = _player.platform;
+    if (native is! NativePlayer || _disposed) return;
+    try {
+      final options = (await native.getProperty('vd-lavc-o')).split(',')
+          .where((v) => v.isNotEmpty && !v.startsWith('dolby_vision=') &&
+              !v.startsWith('dv_p7_mode='));
+      if (_disposed) return;
+      await native.setProperty('vd-lavc-o',
+          [...options, 'dolby_vision=1', 'dv_p7_mode=native'].join(','),
+          throwOnError: true);
+      if (_disposed) return;
+      await native.setProperty('hwdec', 'no', throwOnError: true);
+      if (_disposed) return;
+      _enhancementStatus = 'P7 硬件路径失败，已请求软件重映射';
+    } on Object {
+      if (_disposed) return;
+      _enhancementStatus = 'P7 硬件路径失败，无法切换软件重映射';
+    }
+    _emitSnapshot();
   }
 
   // 在解封装完成、视频解码器创建前读取码流，避免依赖服务器的 DV 标签。
