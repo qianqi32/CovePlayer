@@ -180,11 +180,11 @@ class _AndroidFeaturedCaption extends StatelessWidget {
     final overview = item.overview?.trim();
     final officialRating = item.officialRating?.trim() ?? '';
     final metadata = [
-      if (item.rating != null) '★ ${item.rating!.toStringAsFixed(1)}',
       if (item.year != null) '${item.year}',
       if (item.genres.isNotEmpty) item.genres.first,
     ];
 
+    final hasMetadata = metadata.isNotEmpty || item.rating != null || item.tmdbId != null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -209,27 +209,25 @@ class _AndroidFeaturedCaption extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: titleStyle,
               ),
-            if (metadata.isNotEmpty || officialRating.isNotEmpty) ...[
+            if (hasMetadata || officialRating.isNotEmpty) ...[
               const SizedBox(height: 5),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (metadata.isNotEmpty)
+                  if (hasMetadata)
                     Flexible(
                       flex: 4,
-                      child: Text(
-                        metadata.join('  •  '),
-                        textAlign: TextAlign.center,
+                      child: _FeaturedMetadata(
+                        item: item,
+                        fields: metadata,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: heroMutedForeground,
                           fontWeight: FontWeight.w700,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   if (officialRating.isNotEmpty) ...[
-                    if (metadata.isNotEmpty) const SizedBox(width: 10),
+                    if (hasMetadata) const SizedBox(width: 10),
                     Flexible(
                       child: DecoratedBox(
                         decoration: BoxDecoration(

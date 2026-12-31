@@ -891,14 +891,13 @@ class _WindowsSpotlightSlideState extends State<_WindowsSpotlightSlide> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        [
+                      _FeaturedMetadata(
+                        item: widget.item,
+                        fields: [
                           ?widget.item.year?.toString(),
                           widget.item.isSeries ? '剧集' : '电影',
-                          if (widget.item.rating case final rating?)
-                            '★ ${rating.toStringAsFixed(1)}',
-                        ].join(' · '),
-                        key: ValueKey(
+                        ],
+                        labelKey: ValueKey(
                           'windows-spotlight-rating-${widget.item.id}',
                         ),
                         style: const TextStyle(

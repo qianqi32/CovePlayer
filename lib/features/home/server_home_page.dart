@@ -26,6 +26,7 @@ import '../../app/router.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_image_request.dart';
 import '../library/media_detail_page.dart' show resumeServerMedia;
+import '../library/media_external_ratings.dart';
 import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../library/media_swr_controller.dart';

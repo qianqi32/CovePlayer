@@ -1,5 +1,48 @@
 part of 'server_home_page.dart';
 
+class _FeaturedMetadata extends StatelessWidget {
+  const _FeaturedMetadata({
+    required this.item,
+    required this.fields,
+    required this.style,
+    this.labelKey,
+  });
+
+  final MediaItem item;
+  final List<String> fields;
+  final TextStyle? style;
+  final Key? labelKey;
+
+  @override
+  Widget build(BuildContext context) => MediaExternalRatings(
+    item: item,
+    heroColor: style?.color ?? Colors.white,
+    heroBuilder: (ratings) {
+      final label = Text(
+        [
+          ...fields,
+          if (ratings == null && (item.rating ?? 0) > 0)
+            '★ ${item.rating!.toStringAsFixed(1)}',
+        ].join(' · '),
+        key: labelKey,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+      if (ratings == null) return label;
+      if (fields.isEmpty) return ratings;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: label),
+          const SizedBox(width: 10),
+          Flexible(flex: 3, child: ratings),
+        ],
+      );
+    },
+  );
+}
+
 class _FeaturedMedia extends StatelessWidget {
   const _FeaturedMedia({
     required this.server,
@@ -23,7 +66,6 @@ class _FeaturedMedia extends StatelessWidget {
         : _borderRadius;
     final metadata = <String>[
       if (item.year != null) '${item.year}',
-      if (item.rating != null) '★ ${item.rating!.toStringAsFixed(1)}',
       ...item.genres.take(2),
     ];
     final overview = item.overview?.trim();
@@ -125,7 +167,7 @@ class _FeaturedMedia extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                   ),
-                  if (metadata.isNotEmpty) ...[
+                  if (metadata.isNotEmpty || item.rating != null || item.tmdbId != null) ...[
                     const SizedBox(height: 7),
                     DecoratedBox(
                       decoration: ShapeDecoration(
@@ -141,8 +183,9 @@ class _FeaturedMedia extends StatelessWidget {
                           horizontal: 10,
                           vertical: 4,
                         ),
-                        child: Text(
-                          metadata.join(' · '),
+                        child: _FeaturedMetadata(
+                          item: item,
+                          fields: metadata,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: Colors.white.withValues(alpha: .88),
                           ),

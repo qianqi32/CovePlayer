@@ -109,6 +109,7 @@ class _ConnectionState extends State<_Connection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(service.status),
+          const Text('Data via MDBList'),
           const SizedBox(height: 12),
           if (code != null) ...[
             SelectableText('$uri'),

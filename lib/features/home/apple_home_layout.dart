@@ -17,6 +17,8 @@ import '../../ui/cove_shimmer.dart';
 import '../../ui/typography.dart';
 import '../../core/storage/app_preferences.dart';
 import '../library/media_brand_icons.dart';
+import '../library/media_external_ratings.dart';
+import '../library/media_item.dart';
 import '../library/tmdb_api.dart';
 import 'home_artwork_palette.dart';
 
@@ -676,18 +678,11 @@ class AppleHeroComposition extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        if (immersivePhone)
-                          Column(
-                            children: [
-                              metadata,
-                              if (rating != null) ...[
-                                const SizedBox(height: 6),
-                                rating!,
-                              ],
-                            ],
-                          )
-                        else
-                          metadata,
+                        metadata,
+                        if (rating != null) ...[
+                          const SizedBox(height: 6),
+                          rating!,
+                        ],
                         if (overviewContent != null ||
                             overview?.trim().isNotEmpty == true) ...[
                           const SizedBox(height: 8),
@@ -1005,20 +1000,16 @@ class AppleHomeRailSkeleton extends StatelessWidget {
   }
 }
 
-/// Shared metadata retains semantic fields instead of flattening gold rating
-/// stars and classification badges into a single unstyled text string.
 class AppleHeroMetadata extends StatelessWidget {
   const AppleHeroMetadata({
     super.key,
     required this.background,
-    this.rating,
     this.year,
     this.category,
     this.classification,
   });
 
   final Color background;
-  final double? rating;
   final String? year;
   final String? category;
   final String? classification;
@@ -1028,22 +1019,7 @@ class AppleHeroMetadata extends StatelessWidget {
     final foreground = appleHomeHeroForegroundBackground(context, background);
     final ink = AppleHomeTypography.ink(foreground);
     final style = AppleHomeTypography.metadata(context, foreground);
-    final score = rating;
-    final hasRating = score != null && score > 0;
     final parts = <Widget>[
-      if (hasRating)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.star_rounded,
-              size: 13,
-              color: const Color(0xFFFFCC1B),
-            ),
-            const SizedBox(width: 3),
-            Text(score.toStringAsFixed(1), style: style),
-          ],
-        ),
       if (year?.trim().isNotEmpty == true) Text(year!.trim(), style: style),
       if (category?.trim().isNotEmpty == true)
         Text(category!.trim(), style: style),
@@ -1066,7 +1042,6 @@ class AppleHeroMetadata extends StatelessWidget {
     if (parts.isEmpty) return const SizedBox.shrink();
     return Semantics(
       label: [
-        if (hasRating) '评分 ${score.toStringAsFixed(1)}',
         ?year,
         ?category,
         ?classification,
@@ -1093,6 +1068,7 @@ class AppleHeroRating extends StatelessWidget {
   const AppleHeroRating({
     super.key,
     required this.background,
+    required this.item,
     this.communityRating,
     this.criticRating,
     this.tmdbRating,
@@ -1100,6 +1076,7 @@ class AppleHeroRating extends StatelessWidget {
   });
 
   final Color background;
+  final MediaItem item;
   final double? communityRating;
   final double? criticRating;
   final double? tmdbRating;
@@ -1107,6 +1084,15 @@ class AppleHeroRating extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final foreground = appleHomeHeroForegroundBackground(context, background);
+    return MediaExternalRatings(
+      item: item,
+      heroColor: AppleHomeTypography.ink(foreground),
+      heroBuilder: (ratings) => ratings ?? _singleRating(context, foreground),
+    );
+  }
+
+  Widget _singleRating(BuildContext context, Color foreground) {
     final String source;
     final String value;
     final String? brand;
@@ -1126,7 +1112,6 @@ class AppleHeroRating extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final foreground = appleHomeHeroForegroundBackground(context, background);
     final style = AppleHomeTypography.metadata(
       context,
       foreground,

@@ -16,12 +16,16 @@ class MediaExternalRatings extends StatefulWidget {
     required this.item,
     this.builder,
     this.poster,
+    this.heroBuilder,
+    this.heroColor = Colors.white,
     this.tmdb,
   });
   final MediaItem item;
   final TmdbClient? tmdb;
   final Widget Function(List<CupertinoDetailRatingBadge>)? builder;
   final Widget Function(double)? poster;
+  final Widget Function(Widget? ratings)? heroBuilder;
+  final Color heroColor;
   @override
   State<MediaExternalRatings> createState() => _RatingsState();
 }
@@ -32,11 +36,12 @@ class _RatingsState extends State<MediaExternalRatings> {
   bool painted = false;
   int generation = 0;
   TmdbMediaDetail? fallback;
+  bool get _loadOnPaint => widget.poster != null || widget.heroBuilder != null;
   @override
   void initState() {
     super.initState();
     service.addListener(_reload);
-    if (widget.poster == null) _load();
+    if (!_loadOnPaint) _load();
   }
 
   @override
@@ -48,7 +53,7 @@ class _RatingsState extends State<MediaExternalRatings> {
       values = [];
       fallback = null;
       generation++;
-      if (widget.poster == null) _load();
+      if (!_loadOnPaint) _load();
     }
   }
 
@@ -65,7 +70,7 @@ class _RatingsState extends State<MediaExternalRatings> {
       painted = false;
       generation++;
     });
-    if (widget.poster == null) _load();
+    if (!_loadOnPaint) _load();
   }
 
   Future<void> _baseline(MediaItem item, int run) async {
@@ -98,7 +103,7 @@ class _RatingsState extends State<MediaExternalRatings> {
     final result = await service.ratings(
       item.isSeries ? 'show' : 'movie',
       id,
-      visible: widget.poster != null,
+      visible: _loadOnPaint,
     );
     if (mounted && run == generation && result.isNotEmpty) {
       setState(() => values = result);
@@ -120,35 +125,33 @@ class _RatingsState extends State<MediaExternalRatings> {
           onPaint: _load,
         );
       }
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          poster(external.score / 10),
-          const ColoredBox(
-            color: Colors.black54,
-            child: Text(
-              'Data via MDBList',
-              style: TextStyle(color: Colors.white, fontSize: 9),
+      return poster(external.score / 10);
+    }
+    final hero = widget.heroBuilder;
+    if (hero != null) {
+      if (values.isEmpty) {
+        return _OnPaint(
+          key: ValueKey((item.tmdbId, generation)),
+          onPaint: _load,
+          child: hero(null),
+        );
+      }
+      // 轮播整页点击进入详情，评分仅展示，避免抢占点击和横滑手势。
+      return hero(
+        IgnorePointer(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CupertinoDetailRatingsRow(
+              badges: ratingBadges(item, values),
+              textColor: widget.heroColor,
             ),
           ),
-        ],
+        ),
       );
     }
     final badges = ratingBadges(item, values, fallback?.voteAverage);
     if (badges.isEmpty) return const SizedBox.shrink();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        widget.builder?.call(badges) ??
-            CupertinoDetailRatingsRow(badges: badges),
-        if (values.isNotEmpty)
-          const Text(
-            'Data via MDBList',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal),
-          ),
-      ],
-    );
+    return widget.builder?.call(badges) ?? CupertinoDetailRatingsRow(badges: badges);
   }
 }
 
@@ -232,10 +235,13 @@ List<CupertinoDetailRatingBadge> ratingBadges(
   return result;
 }
 
-// 只在海报真正进入绘制阶段后排队，跳过列表预布局的屏外条目。
+// 只在海报或轮播进入绘制阶段后排队，跳过预布局的屏外条目。
 class _OnPaint extends SingleChildRenderObjectWidget {
-  const _OnPaint({super.key, required this.onPaint})
-    : super(child: const SizedBox.square(dimension: 1));
+  const _OnPaint({
+    super.key,
+    required this.onPaint,
+    super.child = const SizedBox.square(dimension: 1),
+  });
   final VoidCallback onPaint;
   @override
   RenderProxyBox createRenderObject(BuildContext context) =>

@@ -461,14 +461,15 @@ class CupertinoDetailOverview extends StatelessWidget {
 }
 
 class CupertinoDetailRatingsRow extends StatelessWidget {
-  const CupertinoDetailRatingsRow({super.key, required this.badges});
+  const CupertinoDetailRatingsRow({super.key, required this.badges, this.textColor});
 
   final List<CupertinoDetailRatingBadge> badges;
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context) {
     if (badges.isEmpty) return const SizedBox.shrink();
-    final primaryText = CoveCupertinoColors.primaryText(context);
+    final primaryText = textColor ?? CoveCupertinoColors.primaryText(context);
     return Center(
       child: Wrap(
         alignment: WrapAlignment.center,
