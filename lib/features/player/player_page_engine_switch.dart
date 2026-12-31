@@ -220,32 +220,32 @@ onTap: () =>
         retainLocalPlayback: true,
       );
       if (!stopped || !_ownsPlaybackReplacement(replacement)) return;
-      Future<PlaybackTarget> resolveForEngine({required bool pinned}) =>
-          _repository.playbackTarget(
-            _activeServer,
-            itemId,
-            routeUrl: _playbackRouteUrl,
-            preferences: _preferences,
-            runtime: runtime,
-            mediaSourceId: pinned && mediaSourceId.isNotEmpty
-                ? mediaSourceId
-                : null,
-            mediaSourceFingerprint: _preferredSourceFingerprint,
-            audioStreamIndex: selectedAudioStream?.index,
-            subtitleStreamIndex: pinned ? selectedSubtitleStream?.index : null,
-            startPosition: position,
-            enableDirectPlay: true,
-          );
       final target = (_isLocalPlayback || _source.offlineOnly)
           ? _target
-          : await () async {
-              try {
-                return await resolveForEngine(pinned: true);
-              } on PlaybackException {
-                if (mediaSourceId.isEmpty) rethrow;
-                return resolveForEngine(pinned: false);
-              }
-            }();
+          : await resolveEngineSwitchTarget(
+              mediaSourceId: mediaSourceId.isEmpty ? null : mediaSourceId,
+              mediaSourceLocked: _mediaSourceLocked,
+              audioStreamIndex: selectedAudioStream?.index,
+              subtitleStreamIndex: selectedSubtitleStream?.index,
+              negotiate:
+                  ({
+                    required String? mediaSourceId,
+                    required int? audioStreamIndex,
+                    required int? subtitleStreamIndex,
+                  }) => _repository.playbackTarget(
+                    _activeServer,
+                    itemId,
+                    routeUrl: _playbackRouteUrl,
+                    preferences: _preferences,
+                    runtime: runtime,
+                    mediaSourceId: mediaSourceId,
+                    mediaSourceFingerprint: _preferredSourceFingerprint,
+                    audioStreamIndex: audioStreamIndex,
+                    subtitleStreamIndex: subtitleStreamIndex,
+                    startPosition: position,
+                    enableDirectPlay: true,
+                  ),
+            );
       if (!_ownsPlaybackReplacement(replacement)) return;
       final switchedTarget = target.copyWith(resumePosition: position);
       if (!_playbackRuns.commit(replacement)) return;

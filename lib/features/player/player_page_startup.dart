@@ -149,8 +149,12 @@ extension _PlayerPageStartup on _PlayerPageState {
           _isLeaving ||
           run != _playbackRuns.run ||
           !_acceptsPlaybackEvents ||
-          _primaryFirstFrameRendered ||
-          _buffering) {
+          _primaryFirstFrameRendered) {
+        return;
+      }
+      if (_buffering) {
+        // 第 8 秒恰好重新进入缓冲时，重新挂载主启动超时保护，避免失去自动恢复能力。
+        _armPrimaryMediaStartupTimeout(retryDelay: Duration.zero);
         return;
       }
       if (_refreshingStream || _switchingItem || _switchingEngine) {

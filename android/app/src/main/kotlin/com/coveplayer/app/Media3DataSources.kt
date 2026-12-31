@@ -16,13 +16,22 @@ import java.util.concurrent.TimeUnit
 import okhttp3.Protocol
 import okhttp3.Credentials
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
+import java.net.SocketTimeoutException
 import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
@@ -206,42 +215,125 @@ internal class PrimaryMediaHeadersDataSourceFactory(
         )
 }
 
-private class SessionRedirectCache(private val primaryUrl: String) {
+internal class SessionRedirectCache(
+    private val primaryUrl: String,
+    private val elapsedMs: () -> Long = SystemClock::elapsedRealtime,
+    private val wallClockSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+) {
     @Volatile
-    private var entry: Pair<Uri, Long>? = null
+    private var entry: Pair<String, Long>? = null
 
-    fun get(): Uri? {
+    fun get(): String? {
         val current = entry ?: return null
-        if (SystemClock.elapsedRealtime() >= current.second) {
+        if (elapsedMs() >= current.second) {
             entry = null
             return null
         }
         return current.first
     }
 
-    fun record(finalUri: Uri, responseHeaders: Map<String, List<String>>) {
-        val scheme = finalUri.scheme?.lowercase()
+    fun record(finalUrl: String, responseHeaders: Map<String, List<String>>) {
+        val parsed = runCatching { URI(finalUrl) }.getOrNull() ?: return
+        val scheme = parsed.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return
-        if (!finalUri.userInfo.isNullOrEmpty() || finalUri.toString() == primaryUrl) return
-        val cacheControl = responseHeaders.entries
-            .firstOrNull { it.key.equals("Cache-Control", true) }
-            ?.value?.joinToString(",")?.lowercase().orEmpty()
-        val maxAgeSeconds = Regex("""(?:^|,)\s*max-age\s*=\s*"?(\d+)""")
-            .find(cacheControl)?.groupValues?.getOrNull(1)?.toLongOrNull()
-        val ttlMs = if (maxAgeSeconds != null) {
-            (maxAgeSeconds - 15L).coerceIn(15L, 90L) * 1000L
-        } else {
-            90_000L
+        if (!parsed.rawUserInfo.isNullOrEmpty() || finalUrl == primaryUrl) return
+        val cacheControl = headerValue(responseHeaders, "Cache-Control")?.lowercase(Locale.ROOT).orEmpty()
+        if (NO_CACHE_DIRECTIVE.containsMatchIn(cacheControl)) return
+
+        val nowSeconds = wallClockSeconds()
+        var ttlSeconds: Long? = null
+        val maxAge = MAX_AGE_REGEX.find(cacheControl)?.groupValues?.getOrNull(1)?.toLongOrNull()
+        if (maxAge != null) {
+            val age = headerValue(responseHeaders, "Age")?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+            val remaining = maxAge - age - SAFETY_BUFFER_SECONDS
+            if (remaining <= 0L) return
+            ttlSeconds = remaining.coerceAtMost(MAX_TTL_SECONDS)
         }
-        entry = finalUri to (SystemClock.elapsedRealtime() + ttlMs)
+
+        val expiresHeader = headerValue(responseHeaders, "Expires")?.trim()
+        if (!expiresHeader.isNullOrEmpty()) {
+            val expiresEpoch = runCatching {
+                ZonedDateTime.parse(expiresHeader, DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond()
+            }.getOrNull()
+            val remaining = if (expiresEpoch == null) 0L else expiresEpoch - nowSeconds - SAFETY_BUFFER_SECONDS
+            if (remaining <= 0L) return
+            ttlSeconds = minOf(ttlSeconds ?: MAX_TTL_SECONDS, remaining.coerceAtMost(MAX_TTL_SECONDS))
+        }
+
+        val signedRemaining = signedUrlRemainingSeconds(parsed, nowSeconds)
+        if (signedRemaining != null) {
+            val remaining = signedRemaining - SAFETY_BUFFER_SECONDS
+            if (remaining <= 0L) return
+            ttlSeconds = minOf(ttlSeconds ?: MAX_TTL_SECONDS, remaining.coerceAtMost(MAX_TTL_SECONDS))
+        }
+
+        val effectiveTtlMs = (ttlSeconds ?: MAX_TTL_SECONDS).coerceIn(1L, MAX_TTL_SECONDS) * 1000L
+        entry = finalUrl to (elapsedMs() + effectiveTtlMs)
     }
 
-    fun invalidate(uri: Uri) {
+    fun invalidate(url: String) {
         val current = entry
-        if (current?.first == uri) {
+        if (current?.first == url) {
             entry = null
         }
     }
+
+    private fun headerValue(headers: Map<String, List<String>>, name: String): String? =
+        headers.entries
+            .firstOrNull { it.key.equals(name, ignoreCase = true) }
+            ?.value?.joinToString(",")
+
+    private fun signedUrlRemainingSeconds(uri: URI, nowSeconds: Long): Long? {
+        val rawQuery = uri.rawQuery ?: return null
+        val params = mutableMapOf<String, String>()
+        for (pair in rawQuery.split('&')) {
+            if (pair.isEmpty()) continue
+            val key = URLDecoder.decode(pair.substringBefore('='), StandardCharsets.UTF_8.name())
+                .lowercase(Locale.ROOT)
+            val value = URLDecoder.decode(pair.substringAfter('=', ""), StandardCharsets.UTF_8.name())
+            params[key] = value
+        }
+        var minRemaining: Long? = null
+        for (key in listOf("expires", "exp", "expire", "e")) {
+            val raw = params[key]?.trim() ?: continue
+            val epoch = raw.toLongOrNull() ?: continue
+            if (epoch in 1_000_000_000L..9_999_999_999L) {
+                val remaining = epoch - nowSeconds
+                minRemaining = if (minRemaining == null) remaining else minOf(minRemaining, remaining)
+            }
+        }
+        val amzDate = params["x-amz-date"]
+        val amzExpires = params["x-amz-expires"]?.toLongOrNull()
+        if (amzDate != null && amzExpires != null) {
+            val issuedEpoch = runCatching {
+                LocalDateTime.parse(amzDate, AMZ_DATE_FORMATTER).toEpochSecond(ZoneOffset.UTC)
+            }.getOrNull()
+            if (issuedEpoch != null) {
+                val remaining = (issuedEpoch + amzExpires) - nowSeconds
+                minRemaining = if (minRemaining == null) remaining else minOf(minRemaining, remaining)
+            }
+        }
+        return minRemaining
+    }
+
+    private companion object {
+        const val MAX_TTL_SECONDS = 90L
+        const val SAFETY_BUFFER_SECONDS = 15L
+        val NO_CACHE_DIRECTIVE = Regex("""(?:^|,)\s*no-(?:store|cache)\b""")
+        val MAX_AGE_REGEX = Regex("""(?:^|,)\s*max-age\s*=\s*"?(\d+)""")
+        val AMZ_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+    }
+}
+
+internal fun shouldFallbackFromCachedRedirect(error: Throwable, threadInterrupted: Boolean): Boolean {
+    if (threadInterrupted || error !is IOException) return false
+    var cause: Throwable? = error
+    repeat(8) {
+        val current = cause ?: return true
+        if (current is InterruptedIOException && current !is SocketTimeoutException) return false
+        cause = current.cause
+    }
+    return true
 }
 
 private fun isSameOrigin(first: Uri, second: Uri): Boolean {
@@ -316,14 +408,18 @@ private class PrimaryMediaHeadersDataSource(
                 "headers=${if (isPrimary) headers.keys.joinToString(",") else "none"}",
         )
         if (isPrimary && cachedRedirect != null) {
-            val sameOrigin = isSameOrigin(dataSpec.uri, cachedRedirect)
+            val cachedUri = Uri.parse(cachedRedirect)
+            val sameOrigin = isSameOrigin(dataSpec.uri, cachedUri)
             applyHeaders(http, attachSessionHeaders = sameOrigin)
-            val redirectSpec = dataSpec.buildUpon().setUri(cachedRedirect).build()
+            val redirectSpec = dataSpec.buildUpon().setUri(cachedUri).build()
             try {
                 val length = delegate.open(redirectSpec)
                 emitPrimaryResponse(dataSpec, http, length, usedCachedRedirect = true)
                 return length
-            } catch (error: Throwable) {
+            } catch (error: IOException) {
+                if (!shouldFallbackFromCachedRedirect(error, Thread.currentThread().isInterrupted)) {
+                    throw error
+                }
                 Log.w(TAG, "cached_redirect_failed errorType=${error::class.java.name}")
                 redirectCache.invalidate(cachedRedirect)
                 runCatching { delegate.close() }
@@ -339,7 +435,7 @@ private class PrimaryMediaHeadersDataSource(
             if (isPrimary && http != null) {
                 val finalUri = http.uri
                 if (finalUri != null && finalUri != dataSpec.uri) {
-                    redirectCache.record(finalUri, http.responseHeaders)
+                    redirectCache.record(finalUri.toString(), http.responseHeaders)
                 }
                 emitPrimaryResponse(dataSpec, http, length, usedCachedRedirect = false)
             } else {
