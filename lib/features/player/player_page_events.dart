@@ -521,6 +521,9 @@ extension _PlayerPageEvents on _PlayerPageState {
           }
         }
       case 'error':
+        if (_refreshingStream || _switchingItem || _switchingEngine || _isLeaving) {
+          return;
+        }
         final category = event['category'] as String?;
         final message = event['message'] as String? ?? '播放失败，请重试。';
         _cancelPrimaryMediaStartupTimeout();
@@ -545,23 +548,31 @@ extension _PlayerPageEvents on _PlayerPageState {
             'after_first_frame': event['renderedVideo'],
           },
         );
-        if (category == 'stream_expired' && !_refreshedCurrentStream) {
+        final blocked = _requiresUserAction(category);
+        if (_tryRebuildCurrentEngine(category)) return;
+        if (!blocked && _sameEngineRetryRun != null &&
+            _tryEngineFallback(category ?? 'startup')) {
+          return;
+        }
+        if (category == 'stream_expired' && !_refreshedCurrentStream &&
+            _sameEngineRetryRun == null) {
           _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
           unawaited(_refreshPlaybackTarget());
           return;
         }
         // 内核运行时异常不能作为远程直链失效的依据。
-        if (event['errorCodeName'] != 'ERROR_CODE_FAILED_RUNTIME_CHECK' &&
+        if (!blocked && event['errorCodeName'] != 'ERROR_CODE_FAILED_RUNTIME_CHECK' &&
             _fallbackRemoteDirectSource(failureCategory: category)) {
           return;
         }
-        if ((category == 'decoder' || !_primaryMediaOpened ||
+        if (!blocked && _sameEngineRetryRun == null &&
+            (category == 'decoder' || !_primaryMediaOpened ||
                 (category == 'unknown' && _target.isRemoteTransportStream)) &&
             _tryEngineFallback(category ?? 'startup')) {
           return;
         }
         void recover() {
-          if (_tryNextMediaSourceFallback(
+          if (!blocked && _tryNextMediaSourceFallback(
             event['message'] as String? ?? 'Media3 未能打开当前媒体源',
             allowRoute: category == 'network' || category == 'stream_expired',
           )) {

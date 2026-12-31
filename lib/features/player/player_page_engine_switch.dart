@@ -160,7 +160,8 @@ onTap: () =>
     String reason = 'manual',
     DecoderPreference? decoder,
   }) async {
-    final keepPaused = !_playing && !_buffering;
+    final keepPaused = _pauseOnFrameRun == _playbackRuns.run ||
+        (_acceptsPlaybackEvents && _primaryFirstFrameRendered && !_playing && !_buffering);
     if (_isBlurayIso && targetEngine != PlayerEnginePreference.mpv) {
       if (mounted) showCoveFeedback(context, '蓝光 ISO 需要使用 MPV 播放');
       return;
@@ -190,7 +191,7 @@ onTap: () =>
     _switchingEngine = true;
     final replacement = _playbackRuns.beginReplacement();
     final previousEngine = _engineLabel;
-    final position = !_primaryMediaOpened && _position == Duration.zero
+    final position = !_primaryFirstFrameRendered && _position == Duration.zero
         ? _target.resumePosition
         : _position;
     final itemId = _target.itemId;
@@ -214,11 +215,13 @@ onTap: () =>
     int? switchedRun;
     try {
       if (!_ownsPlaybackReplacement(replacement)) return;
-      final stopped = await _endCurrentPlaybackForReplacement(
-        replacement,
-        position,
-        retainLocalPlayback: true,
-      );
+      // 同核重建在请求新地址前已经停止旧实例，协商失败后无需重复上报停止。
+      final stopped = _sameEngineRetryRun == replacement.run ||
+          await _endCurrentPlaybackForReplacement(
+            replacement,
+            position,
+            retainLocalPlayback: true,
+          );
       if (!stopped || !_ownsPlaybackReplacement(replacement)) return;
       final target = (_isLocalPlayback || _source.offlineOnly)
           ? _target
@@ -240,6 +243,7 @@ onTap: () =>
                     routeUrl: _playbackRouteUrl,
                     preferences: _preferences,
                     runtime: runtime,
+                    allowRecentPlayback: _sameEngineRetryRun == null,
                     mediaSourceId: mediaSourceId,
                     mediaSourceFingerprint: _preferredSourceFingerprint,
                     audioStreamIndex: audioStreamIndex,

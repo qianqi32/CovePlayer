@@ -2577,6 +2577,14 @@ internal class Media3Player : EventChannel.StreamHandler {
     )
 
     private fun classifyError(error: PlaybackException): PlayerError {
+        val certificateFailure = generateSequence<Throwable>(error) { it.cause }.take(8).any {
+            it is java.security.cert.CertificateException ||
+                it is java.security.cert.CertPathValidatorException ||
+                it is javax.net.ssl.SSLPeerUnverifiedException
+        }
+        if (certificateFailure) {
+            return PlayerError("security", "tls", "服务器证书验证失败，请检查服务器配置。", false)
+        }
         if (hasSubtitleCause(error)) {
             return PlayerError(
                 "subtitle",
@@ -2595,7 +2603,7 @@ internal class Media3Player : EventChannel.StreamHandler {
             401 -> PlayerError("authentication", "source-open", "播放被服务器拒绝：登录凭据已失效，请重新登录。", false)
             403 -> PlayerError("forbidden", "source-open", "播放被服务器拒绝：当前账户没有此媒体的访问权限。", false)
             404, 410 -> PlayerError("stream_expired", sourceStage, "播放地址已失效，正在重新协商。", false)
-            429 -> PlayerError("server_busy", sourceStage, "服务器请求过于频繁。", true)
+            429 -> PlayerError("server_busy", sourceStage, "服务器请求过于频繁。", false)
             in 500..599 -> if (reportContext?.playMethod == "Transcode") {
                 PlayerError("transcode", "server-transcode", "服务器转码失败，请调整字幕或播放质量后重试。", true)
             } else {

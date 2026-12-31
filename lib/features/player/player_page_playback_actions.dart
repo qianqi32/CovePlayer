@@ -691,7 +691,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             _media3PrimaryMediaOpened = false;
             _primaryFirstFrameRendered = false;
             _startupTimeoutRetryUsed = false;
-            if (!recoveringSource) _recoveryBudget.reset();
+            if (!recoveringSource) {
+              _sameEngineRetryRun = null;
+              _recoveryBudget.reset();
+            }
             _appliedAudioLanguage = false;
             _appliedSubtitleLanguage = false;
             _appliedSecondarySubtitleLanguage = false;
@@ -1018,7 +1021,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _media3PrimaryMediaOpened = false;
         _primaryFirstFrameRendered = false;
         _startupTimeoutRetryUsed = false;
-        if (!recoveringSource) _recoveryBudget.reset();
+        if (!recoveringSource) {
+          _sameEngineRetryRun = null;
+          _recoveryBudget.reset();
+        }
         _appliedAudioLanguage = false;
         _appliedSubtitleLanguage = false;
         _appliedSecondarySubtitleLanguage = false;

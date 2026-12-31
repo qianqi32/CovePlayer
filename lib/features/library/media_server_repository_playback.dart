@@ -25,6 +25,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     bool forceTranscode = false,
     bool preloadOnly = false,
     bool probeStreamPrefix = false,
+    bool allowRecentPlayback = true,
     Future<void>? abortTrigger,
     Set<String> excludedVideoCodecs = const {},
     Set<String> excludedAudioCodecs = const {},
@@ -134,7 +135,7 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       if (startPosition != null)
         'StartTimeTicks': '${startPosition.inMicroseconds * 10}',
     };
-    final allowRecent = routeUrl == null && failedRedirect == null &&
+    final allowRecent = allowRecentPlayback && routeUrl == null && failedRedirect == null &&
         !transcodeRequested && enableDirectPlay && !preloadOnly &&
         !probeStreamPrefix && runtime != PlaybackRuntime.androidCast;
     final recent = allowRecent ? _recentSources(server, itemId) : null;

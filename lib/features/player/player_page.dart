@@ -796,6 +796,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final AsyncCallback _windowsOpenMediaExit = _leavePlayer;
   var _showedEngineFallback = false;
   PlaybackRunToken? _refreshingRun;
+  int? _sameEngineRetryRun;
   var _refreshedCurrentStream = false;
   var _remoteDirectFallbackAttempted = false;
   var _switchingEngine = false;
@@ -1317,7 +1318,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return run != null && _playbackRuns.isCurrent(run);
   }
 
-  bool get _acceptsPlaybackEvents => _terminalPlaybackRun != _playbackRuns.run;
+  bool get _acceptsPlaybackEvents =>
+      _terminalPlaybackRun != _playbackRuns.run &&
+      _sameEngineRetryRun != _playbackRuns.run;
 
   bool get _primaryMediaOpened =>
       _usesNativeVideo ? _nativePrimaryMediaOpened : _media3PrimaryMediaOpened;

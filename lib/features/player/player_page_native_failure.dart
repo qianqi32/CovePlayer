@@ -117,10 +117,6 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
       _recoverNativeOpenFailure(playbackRun, error, failure);
       return;
     }
-    if ((!_nativePrimaryMediaOpened || failure.category == 'decoder') &&
-        _tryEngineFallback(failure.category)) {
-      return;
-    }
     if (_isAndroid &&
         _usesMpv &&
         _mpvTlsRetryRun != playbackRun &&
@@ -133,6 +129,16 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
         const {'DirectPlay', 'DirectStream'}.contains(_target.playMethod)) {
       _updatePlayerState(() => _mpvTlsRetryRun = playbackRun);
       _armPrimaryMediaStartupTimeout();
+      return;
+    }
+    if (_requiresUserAction(failure.category)) {
+      final replacement = _playbackRuns.beginReplacement();
+      unawaited(_finishNativeError(playbackRun, replacement, error, failure));
+      return;
+    }
+    if (_tryRebuildCurrentEngine(failure.category)) return;
+    if ((_sameEngineRetryRun != null || !_nativePrimaryMediaOpened ||
+            failure.category == 'decoder') && _tryEngineFallback(failure.category)) {
       return;
     }
     if (_fallbackRemoteDirectSource(failureCategory: failure.category)) return;
@@ -149,12 +155,13 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     MpvOpenFailure failure,
   ) {
     if (failure.category == 'stream_expired' &&
-        ((_isServerPlayback && !_refreshedCurrentStream) ||
+        ((_isServerPlayback && !_refreshedCurrentStream && _sameEngineRetryRun == null) ||
             (_isLocalPlayback && !_playbackRuns.localRecoveryAttempted))) {
       unawaited(_refreshPlaybackTarget());
       return;
     }
     if (_isServerPlayback &&
+        _sameEngineRetryRun == null &&
         !_nativePrimaryMediaOpened &&
         !_refreshedCurrentStream &&
         MpvNetworkPolicy.shouldRenegotiateBeforeReady(failure)) {

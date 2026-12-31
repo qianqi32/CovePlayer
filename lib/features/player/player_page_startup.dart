@@ -189,13 +189,18 @@ extension _PlayerPageStartup on _PlayerPageState {
       _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
       return;
     }
-    if (!_startupTimeoutRetryUsed) {
+    final retrySoftware = _isAndroid && _usesMpv &&
+        _currentDecoder == DecoderPreference.automatic &&
+        !_target.hasHdrVideo && _inspectorSnapshot.videoHardware == true &&
+        _inspectorSnapshot.videoCodec?.toLowerCase() == 'h264';
+    if (_tryRebuildCurrentEngine('first_frame_timeout', retrySoftware: retrySoftware)) {
+      _startupTimeoutRetryUsed = true;
+      return;
+    }
+    if (_sameEngineRetryRun != null && _tryEngineFallback('first_frame_timeout')) return;
+    if (!_startupTimeoutRetryUsed && _sameEngineRetryRun == null) {
       _startupTimeoutRetryUsed = true;
       if (!_tryEngineFallback('first_frame_timeout')) {
-        final retrySoftware = _isAndroid && _usesMpv &&
-            _currentDecoder == DecoderPreference.automatic &&
-            !_target.hasHdrVideo && _inspectorSnapshot.videoHardware == true &&
-            _inspectorSnapshot.videoCodec?.toLowerCase() == 'h264';
         unawaited(
           _refreshPlaybackTarget(
             retrySoftware: retrySoftware,
