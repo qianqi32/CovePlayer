@@ -21,6 +21,10 @@ import 'dart:async';
 import '../../core/network/playback_preload_gate.dart';
 
 import 'watch_room.dart';
+import 'syncplay/syncplay_client_stub.dart'
+    if (dart.library.io) 'syncplay/syncplay_client_io.dart';
+import 'syncplay/syncplay_engine.dart';
+import 'syncplay/syncplay_models.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;
@@ -587,6 +591,8 @@ enum _SinglePointerGesture { seek, vertical }
 
 class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   WatchRoom? _room;
+  SyncplayClient? _syncplay;
+  final _syncplayEngine = SyncplayEngine();
   static int _nextMedia3OwnerId = 0;
 
   final int _media3OwnerId = _nextMedia3OwnerId++;
@@ -1847,6 +1853,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _watchRecorder.flush();
     }
     _room?.dispose();
+    unawaited(_syncplay?.disconnect());
     _matchRefreshRate(null);
     _sendLocalPlaybackResult();
     _cancelNextPreload();

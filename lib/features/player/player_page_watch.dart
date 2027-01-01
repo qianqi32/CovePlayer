@@ -1,6 +1,12 @@
 part of 'player_page.dart';
 
 extension _WatchTogether on _PlayerPageState {
+  Future<void> _showSyncplay() async {
+    await _withPlayerControlPanel(() => showDialog<void>(
+      context: _playerModalContext,
+      builder: (_) => _SyncplayDialog(owner: this),
+    ));
+  }
   Map<String, dynamic> _roomSnapshot() => {
     'title': _currentItem?.title ?? _source.title,
     'ids': reliableIds(_currentItem?.providerIds ?? const {}),
@@ -71,7 +77,7 @@ extension _WatchTogether on _PlayerPageState {
       await _withPlayerControlPanel(
         () => showDialog<void>(
           context: _playerModalContext,
-          builder: (_) => _RoomDialog(room),
+          builder: (_) => _RoomDialog(room, onSyncplay: _showSyncplay),
         ),
       );
     } finally {
@@ -80,9 +86,58 @@ extension _WatchTogether on _PlayerPageState {
   }
 }
 
+class _SyncplayDialog extends StatefulWidget {
+  const _SyncplayDialog({required this.owner});
+  final _PlayerPageState owner;
+  @override State<_SyncplayDialog> createState() => _SyncplayDialogState();
+}
+
+class _SyncplayDialogState extends State<_SyncplayDialog> {
+  final _host = TextEditingController(text: 'syncplay.pl');
+  final _port = TextEditingController(text: '8999');
+  final _room = TextEditingController(text: 'CovePlayer');
+  final _name = TextEditingController(text: 'CovePlayer');
+  final _password = TextEditingController();
+  bool _tls = true;
+  String? _error;
+  @override void dispose() { for (final c in [_host, _port, _room, _name, _password]) { c.dispose(); } super.dispose(); }
+  Future<void> _connect() async {
+    final port = int.tryParse(_port.text.trim());
+    if (port == null || port < 1 || port > 65535 || _host.text.trim().isEmpty || _room.text.trim().isEmpty || _name.text.trim().isEmpty) { setState(() => _error = '请填写有效的服务器、端口、房间名和昵称'); return; }
+    await widget.owner._syncplay?.disconnect();
+    final config = SyncplayConfig(host: _host.text.trim(), port: port, username: _name.text.trim(), room: _room.text.trim(), password: _password.text.isEmpty ? null : _password.text, useTls: _tls);
+    final client = SyncplayClient(config, onEnvelope: (envelope) {
+      if (!mounted) return;
+      if (envelope.kind == 'chat' && envelope.message != null) showCoveFeedback(context, '${envelope.sender}: ${envelope.message}');
+    }, onError: (error) { if (mounted) setState(() => _error = error.toString()); }, onState: (_) { if (mounted) setState(() {}); });
+    widget.owner._syncplay = client;
+    widget.owner._syncplayEngine.userBaseSpeed = widget.owner._speed;
+    try { await client.connect(); client.sendFile(widget.owner._currentItem?.title ?? widget.owner._source.title, widget.owner._duration.inSeconds.toDouble()); client.setReady(true); if (mounted) setState(() {}); } on Object catch (error) { if (mounted) setState(() => _error = error.toString()); }
+  }
+  @override Widget build(BuildContext context) {
+    final client = widget.owner._syncplay;
+    return AlertDialog(title: const Text('Syncplay 房间'), scrollable: true, content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (client?.state != SyncplayConnectionState.connected) ...[
+        TextField(controller: _host, decoration: const InputDecoration(labelText: '服务器')),
+        TextField(controller: _port, decoration: const InputDecoration(labelText: '端口'), keyboardType: TextInputType.number),
+        TextField(controller: _room, decoration: const InputDecoration(labelText: '房间')),
+        TextField(controller: _name, decoration: const InputDecoration(labelText: '昵称')),
+        TextField(controller: _password, decoration: const InputDecoration(labelText: '房间密码（可选）'), obscureText: true),
+        SwitchListTile(title: const Text('要求 StartTLS 加密'), value: _tls, onChanged: (value) => setState(() => _tls = value)),
+        FilledButton(onPressed: _connect, child: const Text('连接 Syncplay')),
+      ] else ...[
+        Text('已连接 · ${_room.text}'),
+        OutlinedButton(onPressed: () async { await client?.disconnect(); if (mounted) setState(() {}); }, child: const Text('退出房间')),
+      ],
+      if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    ])), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭'))]);
+  }
+}
+
 class _RoomDialog extends StatefulWidget {
-  const _RoomDialog(this.room);
+  const _RoomDialog(this.room, {required this.onSyncplay});
   final WatchRoom room;
+  final VoidCallback onSyncplay;
   @override
   State<_RoomDialog> createState() => _RoomDialogState();
 }
@@ -181,6 +236,15 @@ class _RoomDialogState extends State<_RoomDialog> {
                   child: Text(room.hosting ? '解散房间' : '退出房间'),
                 ),
               ],
+              const Divider(),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.public),
+                label: const Text('Syncplay 房间（异地 / 跨播放器）'),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onSyncplay();
+                },
+              ),
             ],
           ),
         ),
