@@ -250,7 +250,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             if (!_media3PrimaryMediaOpened && _audioDelayMilliseconds != 0) {
               _setAudioDelay(_audioDelayMilliseconds, remember: false);
             }
-            _networkFailurePlaybackRun = null;
+            _playbackRuns.networkFailed = false;
             _media3PrimaryMediaOpened = true;
             if (_playing && _isCurrentQueueItemAudio) {
               _markPrimaryFirstFrameRendered();
@@ -565,12 +565,12 @@ extension _PlayerPageEvents on _PlayerPageState {
           return;
         }
         if (_tryRebuildCurrentEngine(category)) return;
-        if (!blocked && _sameEngineRetryRun != null &&
+        if (!blocked && _playbackRuns.retryRun != null &&
             _tryEngineFallback(category ?? 'startup')) {
           return;
         }
         if (category == 'stream_expired' && !_refreshedCurrentStream &&
-            _sameEngineRetryRun == null) {
+            _playbackRuns.retryRun == null) {
           _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
           unawaited(_refreshPlaybackTarget());
           return;
@@ -580,7 +580,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             _fallbackRemoteDirectSource(failureCategory: category)) {
           return;
         }
-        if (!blocked && _sameEngineRetryRun == null &&
+        if (!blocked && _playbackRuns.retryRun == null &&
             (category == 'decoder' || !_primaryMediaOpened ||
                 (category == 'unknown' && _target.isRemoteTransportStream)) &&
             _tryEngineFallback(category ?? 'startup')) {
@@ -594,20 +594,7 @@ extension _PlayerPageEvents on _PlayerPageState {
             return;
           }
           if (mounted) {
-            _cancelNextPreload();
-            _updatePlayerState(() {
-              _terminalPlaybackRun = _playbackRuns.run;
-              _networkFailurePlaybackRun = category == 'network'
-                  ? _playbackRuns.run
-                  : null;
-              _playing = false;
-              _buffering = false;
-              _inspectorSnapshot = _inspectorSnapshot.copyWith(
-                isPlaying: false,
-                isBuffering: false,
-                engineStage: 'failed',
-              );
-            });
+            _markPlaybackFailed(network: category == 'network');
             _showPlaybackError(diagnostic.message, category: category);
             _revealControls();
           }

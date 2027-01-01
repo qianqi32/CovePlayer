@@ -13,7 +13,7 @@ extension _PlayerPageView on _PlayerPageState {
         (_isAndroid || _isWindows) && _canUseTouchGestures;
     final starting = _isAndroid &&
         !_primaryFirstFrameRendered && !_isCurrentQueueItemAudio &&
-        _playbackRetry == null && _terminalPlaybackRun != _playbackRuns.run;
+        _playbackRetry == null && !_playbackRuns.failed;
     final skipSegment = _activeSkippableSegment;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final playbackRun = _playbackRuns.run;
@@ -1025,7 +1025,7 @@ extension _PlayerPageView on _PlayerPageState {
                         ),
                       if (_playbackRetry != null ||
                           (_previousPlaybackSource != null &&
-                              _terminalPlaybackRun == _playbackRuns.run))
+                              _playbackRuns.failed))
                         Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1101,8 +1101,7 @@ extension _PlayerPageView on _PlayerPageState {
                                               onPressed: () => _togglePlaybackEngine(),
                                             ),
                                           if (_previousPlaybackSource != null &&
-                                              _terminalPlaybackRun ==
-                                                  _playbackRuns.run)
+                                              _playbackRuns.failed)
                                             _PlayerGlassPillButton(
                                               label: context.l10n.text(
                                                 '返回原播放源',

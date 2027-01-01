@@ -133,7 +133,6 @@ import '../../player/subtitle_layout_policy.dart';
 import '../../player/subtitle_playback_policy.dart';
 import '../../player/subtitle_font_store.dart';
 import '../../player/mpv_network_policy.dart';
-import '../../player/mpv_stream_recovery.dart';
 import '../../player/mpv_online_cache.dart';
 import '../../player/mpv_tls_relay.dart';
 import '../../player/mpv_native_options_result.dart';
@@ -696,8 +695,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   _AutomaticSubtitleBinding? _automaticPrimaryPendingSelection;
   bool _automaticPrimaryRestoring = false;
   List<_Track> _audioTracks = const [];
-  final Set<String> _failedVideoCodecs = {};
-  final Set<String> _failedAudioCodecs = {};
   List<PlayerAudioTrackFailure> _externalAudioFailures = const [];
   List<_Track> _subtitleTracks = const [];
   MpvCoreCapabilities _mpvCoreCapabilities =
@@ -801,7 +798,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final AsyncCallback _windowsOpenMediaExit = _leavePlayer;
   var _showedEngineFallback = false;
   PlaybackRunToken? _refreshingRun;
-  int? _sameEngineRetryRun;
   var _refreshedCurrentStream = false;
   var _remoteDirectFallbackAttempted = false;
   var _switchingEngine = false;
@@ -813,8 +809,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _castTranscodeRetryAttempted = false;
   bool _activeCastForceTranscode = false;
   final PlaybackRunGuard _playbackRuns = PlaybackRunGuard();
-  int? _terminalPlaybackRun;
-  int? _networkFailurePlaybackRun;
   var _nativePrimaryMediaOpened = false;
   int? _mpvTlsRetryRun;
   int? _mpvDirectRetryRun;
@@ -839,7 +833,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Stopwatch? _episodeSwitchTimer;
   Duration _media3StartupDeadline = Duration.zero;
   var _startupTimeoutRetryUsed = false;
-  final _recoveryBudget = StreamRecoveryBudget();
   final Set<String> _attemptedMediaSourceIds = {};
   bool _triedAlternateRoute = false;
   bool _episodeSwipe = false;
@@ -1329,9 +1322,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return run != null && _playbackRuns.isCurrent(run);
   }
 
-  bool get _acceptsPlaybackEvents =>
-      _terminalPlaybackRun != _playbackRuns.run &&
-      _sameEngineRetryRun != _playbackRuns.run;
+  bool get _acceptsPlaybackEvents => _playbackRuns.acceptsEvents;
 
   bool get _primaryMediaOpened =>
       _usesNativeVideo ? _nativePrimaryMediaOpened : _media3PrimaryMediaOpened;
@@ -1790,11 +1781,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       position: !_privatePlayback && _primaryMediaOpened ? _position : null,
       duration: _duration > Duration.zero ? _duration : null,
       completed: !_privatePlayback && completed,
-      status: _playbackErrorFeedback != null
-          ? 'failed'
-          : completed || _primaryMediaOpened
-          ? 'ready'
-          : 'cancelled',
+      status: _playbackRuns.resultStatus(
+        opened: _primaryMediaOpened,
+        completed: completed,
+      ),
     ));
   }
 
@@ -1991,8 +1981,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         !_switchingItem &&
         !_switchingEngine &&
         !_acceptsPlaybackEvents &&
-        _networkFailurePlaybackRun == _playbackRuns.run) {
-      _networkFailurePlaybackRun = null;
+        _playbackRuns.networkFailed) {
+      _playbackRuns.networkFailed = false;
       unawaited(_refreshPlaybackTarget(retryReason: '网络恢复'));
     }
   }

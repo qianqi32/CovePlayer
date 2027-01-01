@@ -286,43 +286,6 @@ extension _PlayerPageControlVisibility on _PlayerPageState {
     if (_controlsLocked) _refreshView(() => _showControls = true);
   }
 
-  PlaybackSessionReporter? _createNativeReporter(PlaybackTarget target) {
-    if (_privatePlayback) return null;
-    final server = _activeServer;
-    final pinToServerUrl = _playbackRouteUrl != null;
-    return PlaybackSessionReporter(
-      onStart: (snapshot) => _ignoreReportError(
-        _repository.reportStart(
-          server,
-          target,
-          snapshot.position,
-          audioStreamIndex: snapshot.audioStreamIndex,
-          subtitleStreamIndex: snapshot.subtitleStreamIndex,
-          pinToServerUrl: pinToServerUrl,
-        ),
-      ),
-      onProgress: (snapshot) => _ignoreReportError(
-        _repository.reportProgress(
-          server,
-          target,
-          snapshot.position,
-          isPaused: snapshot.isPaused,
-          audioStreamIndex: snapshot.audioStreamIndex,
-          subtitleStreamIndex: snapshot.subtitleStreamIndex,
-          pinToServerUrl: pinToServerUrl,
-        ),
-      ),
-      onStop: (snapshot) => _ignoreReportError(
-        _repository.reportStopped(
-          server,
-          target,
-          snapshot.position,
-          pinToServerUrl: pinToServerUrl,
-        ),
-      ),
-    );
-  }
-
   MediaResource? get _localResource {
     final session = widget.localSession;
     if (session == null ||

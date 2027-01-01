@@ -197,8 +197,8 @@ extension _PlayerPageStartup on _PlayerPageState {
       _startupTimeoutRetryUsed = true;
       return;
     }
-    if (_sameEngineRetryRun != null && _tryEngineFallback('first_frame_timeout')) return;
-    if (!_startupTimeoutRetryUsed && _sameEngineRetryRun == null) {
+    if (_playbackRuns.retryRun != null && _tryEngineFallback('first_frame_timeout')) return;
+    if (!_startupTimeoutRetryUsed && _playbackRuns.retryRun == null) {
       _startupTimeoutRetryUsed = true;
       if (!_tryEngineFallback('first_frame_timeout')) {
         unawaited(

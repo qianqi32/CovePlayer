@@ -185,7 +185,6 @@ onTap: () =>
     _stopAiTranslation();
     _cancelNextPreload();
     _dismissPlaybackErrorFeedback();
-    _networkFailurePlaybackRun = null;
     _sleepTimer.cancelForPlaybackReplacement();
     _cancelTransientPlayerInteractions();
     _switchingEngine = true;
@@ -216,7 +215,7 @@ onTap: () =>
     try {
       if (!_ownsPlaybackReplacement(replacement)) return;
       // 同核重建在请求新地址前已经停止旧实例，协商失败后无需重复上报停止。
-      final stopped = _sameEngineRetryRun == replacement.run ||
+      final stopped = _playbackRuns.retryRun == replacement.run ||
           await _endCurrentPlaybackForReplacement(
             replacement,
             position,
@@ -243,9 +242,10 @@ onTap: () =>
                     _repository,
                     _activeServer,
                     itemId,
+                    abortTrigger: replacement.abortTrigger,
                     preferences: _preferences,
                     runtime: runtime,
-                    allowRecentPlayback: _sameEngineRetryRun == null,
+                    allowRecentPlayback: _playbackRuns.retryRun == null,
                     mediaSourceId: mediaSourceId,
                     mediaSourceFingerprint: _preferredSourceFingerprint,
                     audioStreamIndex: audioStreamIndex,
@@ -257,6 +257,7 @@ onTap: () =>
       if (!_ownsPlaybackReplacement(replacement)) return;
       final switchedTarget = target.copyWith(resumePosition: position);
       if (!_playbackRuns.commit(replacement)) return;
+      _playbackRuns.resetDecoderFailures();
       _detectedP5Run = reason == 'dv_p5' ? _playbackRuns.run : null;
       _pendingDecoder = decoder;
       if (reason == 'decoder' && targetEngine == PlayerEnginePreference.mpv &&

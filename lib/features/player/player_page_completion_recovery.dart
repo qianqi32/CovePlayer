@@ -134,8 +134,8 @@ extension _PlayerPageCompletionRecovery on _PlayerPageState {
       },
     );
     if (end.transportInterrupted && (_isServerPlayback || _isLocalPlayback)) {
-      if (_recoveryBudget.available) {
-        _recoveryBudget.record(end.position);
+      if (_playbackRuns.streamRecovery.available) {
+        _playbackRuns.streamRecovery.record(end.position);
         if (_isLocalPlayback) _playbackRuns.resetLocalRecovery();
         _position = end.position;
         unawaited(_refreshPlaybackTarget(retryReason: '媒体流读取中断'));
@@ -159,7 +159,7 @@ extension _PlayerPageCompletionRecovery on _PlayerPageState {
   }
 
   bool _tryAutomaticPrematureEndRecovery(Duration position) {
-    if (!_recoveryBudget.available) return false;
+    if (!_playbackRuns.streamRecovery.available) return false;
     final reason = '$_engineLabel 媒体流提前结束';
     var started = false;
     if (_isServerPlayback && _fallbackRemoteDirectSource()) {
@@ -171,11 +171,13 @@ extension _PlayerPageCompletionRecovery on _PlayerPageState {
       started = true;
     }
     if (!started) return false;
-    _recoveryBudget.record(position);
+    _playbackRuns.streamRecovery.record(position);
     return true;
   }
 
   void _recordPrematureEndRecoveryProgress(Duration position) {
-    if (_recoveryBudget.progress(position)) _refreshedCurrentStream = false;
+    if (_playbackRuns.streamRecovery.progress(position)) {
+      _refreshedCurrentStream = false;
+    }
   }
 }

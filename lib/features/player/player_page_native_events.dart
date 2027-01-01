@@ -51,9 +51,7 @@ extension _PlayerPageNativeEvents on _PlayerPageState {
         snapshot.audioCodec?.isNotEmpty == true;
     if (hasMediaReadyEvidence) {
       _nativePrimaryMediaOpened = true;
-    }
-    if (hasMediaReadyEvidence) {
-      _networkFailurePlaybackRun = null;
+      _playbackRuns.networkFailed = false;
     }
     final displayDuration = _nativeDisplayDuration(snapshot.duration);
     final reportSnapshot = _nativeReportingSnapshot(snapshot: snapshot);

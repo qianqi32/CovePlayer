@@ -808,11 +808,9 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
   }
 
   Future<void> _sessionAbortFor(Server server) {
+    // 同一登录会话可并行使用多条线路，目的 URL 变化不能取消其他请求。
     final fingerprint = [
-      server.id,
-      server.url,
-      server.originUrl,
-      server.userId,
+      _sessionCache.serverKey(server),
       server.token,
       server.deviceId,
     ].join('\u0000');

@@ -8,7 +8,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
   bool _tryRebuildCurrentEngine(String? category, {bool retrySoftware = false}) {
     if (!_isServerPlayback || !_supportsInSessionEngineSwitch ||
         _target.isLive || _source.offlineOnly || _isBlurayIso ||
-        _sameEngineRetryRun != null || _pendingDecoder != null ||
+        _playbackRuns.retryRun != null || _pendingDecoder != null ||
         _isLeaving || _refreshingStream || _switchingItem ||
         _switchingEngine || !_acceptsPlaybackEvents) {
       return false;
@@ -21,7 +21,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
       return false;
     }
     // 只屏蔽即将停掉的实例，提交新 run 后恢复事件接收。换集才重置额度。
-    _sameEngineRetryRun = _playbackRuns.run;
+    _playbackRuns.markRebuilding();
     _cancelPrimaryMediaStartupTimeout();
     RuntimeDiagnosticLog.instance.record(
       level: RuntimeDiagnosticLevel.warning,
@@ -72,7 +72,6 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
     _cancelWholeSubtitleTranslation();
     _cancelNextPreload();
     _dismissPlaybackErrorFeedback();
-    _networkFailurePlaybackRun = null;
     _cancelTransientPlayerInteractions();
     final replacement = _playbackRuns.beginReplacement();
     _refreshingRun = replacement;
@@ -168,6 +167,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
             _repository,
             _activeServer,
             itemId,
+            abortTrigger: replacement.abortTrigger,
             preferences: _preferences,
             runtime: _runtime,
             allowRecentPlayback: !rebuildCurrentEngine,
@@ -187,8 +187,8 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
                 rebuildCurrentEngine ||
                 (!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode),
             forceTranscode: forceTranscode,
-            excludedVideoCodecs: _failedVideoCodecs,
-            excludedAudioCodecs: _failedAudioCodecs,
+            excludedVideoCodecs: _playbackRuns.failedVideoCodecs,
+            excludedAudioCodecs: _playbackRuns.failedAudioCodecs,
           );
         if (!rebuildCurrentEngine) {
           return negotiate(
@@ -509,8 +509,8 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
           defaultAudio?.codec ??
           _target.audioStreams.firstOrNull?.codec,
     );
-    if (video != null) _failedVideoCodecs.add(video);
-    if (audio != null) _failedAudioCodecs.add(audio);
+    if (video != null) _playbackRuns.failedVideoCodecs.add(video);
+    if (audio != null) _playbackRuns.failedAudioCodecs.add(audio);
   }
 
   String? _negotiationCodec(String? value) {

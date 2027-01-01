@@ -86,6 +86,43 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     return _selectedMediaStream(tracks, streams)?.index;
   }
 
+  PlaybackSessionReporter? _createNativeReporter(PlaybackTarget target) {
+    if (_privatePlayback) return null;
+    final server = _activeServer;
+    final pinToServerUrl = _playbackRouteUrl != null;
+    return PlaybackSessionReporter(
+      onStart: (snapshot) => _ignoreReportError(
+        _repository.reportStart(
+          server,
+          target,
+          snapshot.position,
+          audioStreamIndex: snapshot.audioStreamIndex,
+          subtitleStreamIndex: snapshot.subtitleStreamIndex,
+          pinToServerUrl: pinToServerUrl,
+        ),
+      ),
+      onProgress: (snapshot) => _ignoreReportError(
+        _repository.reportProgress(
+          server,
+          target,
+          snapshot.position,
+          isPaused: snapshot.isPaused,
+          audioStreamIndex: snapshot.audioStreamIndex,
+          subtitleStreamIndex: snapshot.subtitleStreamIndex,
+          pinToServerUrl: pinToServerUrl,
+        ),
+      ),
+      onStop: (snapshot) => _ignoreReportError(
+        _repository.reportStopped(
+          server,
+          target,
+          snapshot.position,
+          pinToServerUrl: pinToServerUrl,
+        ),
+      ),
+    );
+  }
+
   Future<void> _reportStopped(Duration position) async {
     if (!_usesNativeVideo) return;
     final reporter = _nativeReporter;
@@ -329,6 +366,7 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     PlaybackRunToken replacement,
     Duration position, {
     bool alreadyStopped = false,
+    bool network = false,
   }) async {
     if (!_ownsPlaybackReplacement(replacement)) return false;
     // 停播上报可能耗时，先结束本次启动计时，避免覆盖已知错误。
@@ -341,8 +379,14 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
       _weTrakr?.stop(position: position, duration: _duration);
       _simklPlaybackReporter.stop(position: position, duration: _duration);
     }
+    _markPlaybackFailed(network: network);
+    return true;
+  }
+
+  void _markPlaybackFailed({bool network = false}) {
+    _cancelNextPreload();
     _updatePlayerState(() {
-      _terminalPlaybackRun = replacement.run;
+      _playbackRuns.markFailed(network: network);
       _playing = false;
       _buffering = false;
       _inspectorSnapshot = _inspectorSnapshot.copyWith(
@@ -351,6 +395,5 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
         engineStage: 'failed',
       );
     });
-    return true;
   }
 }

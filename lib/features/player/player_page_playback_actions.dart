@@ -579,7 +579,6 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     _cancelNextPreload(keepPreparedSource: switchingToNext);
     _dismissPlaybackErrorFeedback();
     _cancelNextEpisode();
-    _networkFailurePlaybackRun = null;
     _sleepTimer.cancelForPlaybackReplacement();
     _cancelTransientPlayerInteractions();
     _completedDuringItemSwitch = false;
@@ -590,6 +589,13 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     var acknowledgeSimklFailure = false;
     var switchCommitted = false;
     var currentPlaybackStopRequested = false;
+    void reportSwitchFailure(String message) {
+      if (!_ownsPlaybackReplacement(replacement)) return;
+      if (recoveringSource && _isLocalPlayback) _markPlaybackFailed();
+      final diagnostic = _recordPlaybackDiagnostic(message, category: 'queue');
+      _showPlaybackError(diagnostic.message, category: 'queue');
+    }
+
     Future<void> waitForNativeCompletion() async {
       final completion = _pendingNativeCompletion;
       if (completion?.run == replacement.run) await completion!.future;
@@ -625,7 +631,6 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           if (!_ownsPlaybackReplacement(replacement)) return;
           if (!_playbackRuns.commit(replacement)) return;
           switchCommitted = true;
-          if (!recoveringSource) _playbackRuns.resetLocalRecovery();
           if (_completedDuringItemSwitch) {
             unawaited(_recordLocalProgress(completed: true));
           }
@@ -691,10 +696,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             _media3PrimaryMediaOpened = false;
             _primaryFirstFrameRendered = false;
             _startupTimeoutRetryUsed = false;
-            if (!recoveringSource) {
-              _sameEngineRetryRun = null;
-              _recoveryBudget.reset();
-            }
+            if (!recoveringSource) _playbackRuns.resetEpisodeRecovery();
             _appliedAudioLanguage = false;
             _appliedSubtitleLanguage = false;
             _appliedSecondarySubtitleLanguage = false;
@@ -747,6 +749,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
               _repository,
               targetServer,
               item.id,
+              abortTrigger: replacement.abortTrigger,
               subtitleStreamIndex: sameItem
                   ? (_subtitleSelectionDisabled ? -1 : _preferredSubtitleStreamIndex)
                   : null,
@@ -1025,10 +1028,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         _media3PrimaryMediaOpened = false;
         _primaryFirstFrameRendered = false;
         _startupTimeoutRetryUsed = false;
-        if (!recoveringSource) {
-          _sameEngineRetryRun = null;
-          _recoveryBudget.reset();
-        }
+        if (!recoveringSource) _playbackRuns.resetEpisodeRecovery();
         _appliedAudioLanguage = false;
         _appliedSubtitleLanguage = false;
         _appliedSecondarySubtitleLanguage = false;
@@ -1047,37 +1047,13 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       _loadPlaybackMetadata(target);
       unawaited(_loadDanmakuForCurrentItem());
     } on http.RequestAbortedException {
-      if (_ownsPlaybackReplacement(replacement)) {
-        final diagnostic = _recordPlaybackDiagnostic(
-          '播放请求已取消，请重试。',
-          category: 'queue',
-        );
-        _showPlaybackError(diagnostic.message, category: 'queue');
-      }
+      reportSwitchFailure('播放请求已取消，请重试。');
     } on MediaServerException catch (error) {
-      if (_ownsPlaybackReplacement(replacement)) {
-        final diagnostic = _recordPlaybackDiagnostic(
-          error.message,
-          category: 'queue',
-        );
-        _showPlaybackError(diagnostic.message, category: 'queue');
-      }
+      reportSwitchFailure(error.message);
     } on PlaybackException catch (error) {
-      if (_ownsPlaybackReplacement(replacement)) {
-        final diagnostic = _recordPlaybackDiagnostic(
-          error.message,
-          category: 'queue',
-        );
-        _showPlaybackError(diagnostic.message, category: 'queue');
-      }
+      reportSwitchFailure(error.message);
     } on MediaSourceException catch (error) {
-      if (_ownsPlaybackReplacement(replacement)) {
-        final diagnostic = _recordPlaybackDiagnostic(
-          error.message,
-          category: 'queue',
-        );
-        _showPlaybackError(diagnostic.message, category: 'queue');
-      }
+      reportSwitchFailure(error.message);
     } finally {
       try {
         if (!switchCommitted && _ownsPlaybackReplacement(replacement)) {

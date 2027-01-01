@@ -137,7 +137,7 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
       return;
     }
     if (_tryRebuildCurrentEngine(failure.category)) return;
-    if ((_sameEngineRetryRun != null || !_nativePrimaryMediaOpened ||
+    if ((_playbackRuns.retryRun != null || !_nativePrimaryMediaOpened ||
             failure.category == 'decoder') && _tryEngineFallback(failure.category)) {
       return;
     }
@@ -155,13 +155,13 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     MpvOpenFailure failure,
   ) {
     if (failure.category == 'stream_expired' &&
-        ((_isServerPlayback && !_refreshedCurrentStream && _sameEngineRetryRun == null) ||
+        ((_isServerPlayback && !_refreshedCurrentStream && _playbackRuns.retryRun == null) ||
             (_isLocalPlayback && !_playbackRuns.localRecoveryAttempted))) {
       unawaited(_refreshPlaybackTarget());
       return;
     }
     if (_isServerPlayback &&
-        _sameEngineRetryRun == null &&
+        _playbackRuns.retryRun == null &&
         !_nativePrimaryMediaOpened &&
         !_refreshedCurrentStream &&
         MpvNetworkPolicy.shouldRenegotiateBeforeReady(failure)) {
@@ -199,13 +199,14 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     String error,
     MpvOpenFailure failure,
   ) async {
-    if (!await _finishFailedPlaybackReplacement(replacement, _position)) {
+    if (!await _finishFailedPlaybackReplacement(
+      replacement,
+      _position,
+      network: failure.category == 'network',
+    )) {
       return;
     }
     if (playbackRun != _playbackRuns.run || !mounted) return;
-    _networkFailurePlaybackRun = failure.category == 'network'
-        ? _playbackRuns.run
-        : null;
     _recordPlaybackDiagnostic(
       error,
       category: failure.category,
