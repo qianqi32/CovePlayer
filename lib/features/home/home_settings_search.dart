@@ -885,6 +885,12 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
+    id: 'trusted-certificates',
+    destination: _SettingsDestination.experiments,
+    title: '已信任的自签证书',
+    keywords: ['NAS', '指纹', '撤销', 'TLS'],
+  ),
+  _SettingsSearchEntry(
     id: 'ignore-invalid-certificates',
     destination: _SettingsDestination.experiments,
     title: '忽略 SSL 证书错误',

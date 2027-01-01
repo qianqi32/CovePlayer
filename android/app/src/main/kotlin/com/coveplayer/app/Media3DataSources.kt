@@ -25,15 +25,11 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.net.ssl.SSLContext
-import javax.net.ssl.X509TrustManager
 
 /**
  * CacheDataSource asks its upstream only when a cached span is missing. This
@@ -149,7 +145,7 @@ internal fun primaryMediaClient(
     mediaProxyRoute: CoveMediaProxyRoute,
     http2Enabled: Boolean,
 ): OkHttpClient {
-    val base = if (ignoreInvalidCertificates) insecureHttpClient() else mediaClient
+    val base = mediaClient
     val builder = mediaProxyRoute.configure(base.newBuilder().connectionPool(mediaConnectionPool))
     builder.addNetworkInterceptor { chain ->
         val request = chain.request()
@@ -169,7 +165,7 @@ internal fun primaryMediaClient(
 }
 
 private val mediaConnectionPool = okhttp3.ConnectionPool()
-private val mediaClient by lazy { OkHttpClient.Builder()
+private val mediaClient by lazy { TrustedCertificates.configure(OkHttpClient.Builder())
     .connectTimeout(10, TimeUnit.SECONDS)
     .readTimeout(20, TimeUnit.SECONDS)
     .writeTimeout(15, TimeUnit.SECONDS)
@@ -186,23 +182,9 @@ internal class PrimaryMediaHeadersDataSourceFactory(
     private val requestInitialRange: Boolean = false,
     private val onPrimaryResponse: ((Map<String, Any?>) -> Unit)? = null,
 ) : DataSource.Factory {
-    private val httpFactory: HttpDataSource.Factory = if (
-        ignoreInvalidCertificates || mediaProxyRoute.mode != "system" || http2Enabled
-    ) {
-        OkHttpDataSource.Factory(
-            primaryMediaClient(primaryUrl, headers, ignoreInvalidCertificates, mediaProxyRoute, http2Enabled),
-        )
-            .setUserAgent(CoveNetworkPolicy.USER_AGENT)
-    } else {
-        // Some STRM/Emby gateways expose the authenticated HTTPS endpoint but
-        // redirect the actual file to an HTTP object-store URL. Media3 rejects
-        // this cross-protocol redirect by default, leaving playback at 307.
-        DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(10_000)
-            .setReadTimeoutMs(20_000)
-            .setUserAgent(CoveNetworkPolicy.USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-    }
+    private val httpFactory: HttpDataSource.Factory = OkHttpDataSource.Factory(
+        primaryMediaClient(primaryUrl, headers, ignoreInvalidCertificates, mediaProxyRoute, http2Enabled),
+    ).setUserAgent(CoveNetworkPolicy.USER_AGENT)
 
     private val redirectCache = SessionRedirectCache(primaryUrl)
 
@@ -353,26 +335,9 @@ internal object CoveMediaHttp2 {
         .getBoolean("media_http2_enabled", false)
 
     fun factory(context: Context): HttpDataSource.Factory =
-        if (enabled(context)) OkHttpDataSource.Factory(mediaClient)
+        OkHttpDataSource.Factory(if (enabled(context)) mediaClient else
+            mediaClient.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).build())
             .setUserAgent(CoveNetworkPolicy.USER_AGENT)
-        else DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(10_000)
-            .setReadTimeoutMs(20_000).setUserAgent(CoveNetworkPolicy.USER_AGENT)
-}
-
-private fun insecureHttpClient(): OkHttpClient {
-    val trustManager = object : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
-        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-    val sslContext = SSLContext.getInstance("TLS").apply {
-        init(null, arrayOf(trustManager), SecureRandom())
-    }
-    return mediaClient.newBuilder()
-        .sslSocketFactory(sslContext.socketFactory, trustManager)
-        .hostnameVerifier { _, _ -> true }
-        .build()
 }
 
 private class PrimaryMediaHeadersDataSource(

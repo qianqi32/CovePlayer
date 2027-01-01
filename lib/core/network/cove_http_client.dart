@@ -10,7 +10,7 @@ export 'cove_proxy_route.dart';
 
 /// Shared certificate policy for CovePlayer-owned server and WebDAV traffic.
 ///
-/// Self-signed/private servers can opt in through the explicit setting.
+/// Private servers require explicit per-origin leaf certificate approval.
 /// Third-party clients (TMDB, danmaku and update checks) do not use this
 /// factory and therefore retain their platform certificate policy.
 abstract final class CoveNetworkSecurity {
@@ -34,7 +34,7 @@ abstract final class CoveNetworkSecurity {
     CoveNetworkService service = CoveNetworkService.mediaServer,
     bool allowInvalidCertificates = true,
   }) => implementation.createClient(
-    () => allowInvalidCertificates && _ignoreInvalidCertificates,
+    () => allowInvalidCertificates,
     () => routeFor(service),
   );
 }

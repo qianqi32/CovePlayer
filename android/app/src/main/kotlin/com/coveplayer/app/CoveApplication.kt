@@ -13,6 +13,7 @@ import kotlin.system.exitProcess
 class CoveApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        TrustedCertificates.init(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching { writeCrashReport(throwable) }

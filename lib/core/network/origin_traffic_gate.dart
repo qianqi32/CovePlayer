@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'cove_http_client.dart';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
@@ -147,7 +148,7 @@ class _OriginQueue {
 }
 
 class OriginImageClient extends http.BaseClient {
-  final _client = http.Client();
+  final _client = CoveNetworkSecurity.createClient();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {

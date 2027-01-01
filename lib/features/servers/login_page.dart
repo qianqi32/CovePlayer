@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'trusted_certificates_page.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -310,7 +311,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Future<void> _submit({bool quick = false}) async {
+  Future<void> _submit({bool quick = false, bool retry = true}) async {
     if (_busy) return;
     if (quick) {
       final port = _portController.text.trim();
@@ -325,6 +326,7 @@ class _LoginPageState extends State<LoginPage> {
     } else if (!_formKey.currentState!.validate()) {
       return;
     }
+    var again = false;
     setState(() => _submitting = true);
     try {
       if (_editing) {
@@ -402,9 +404,13 @@ class _LoginPageState extends State<LoginPage> {
       }
       if (mounted) Navigator.of(context).pop();
     } on ServerAuthenticationException catch (error) {
-if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text(error.message));}
+if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
+        again = true;
+      } else if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text(error.message));}
     } on Object {
-if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('网络异常，无法连接服务器'));}
+if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
+        again = true;
+      } else if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('网络异常，无法连接服务器'));}
     } finally {
       if (mounted) {
         setState(() {
@@ -414,6 +420,7 @@ if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('
         });
       }
     }
+    if (mounted && again) await _submit(quick: quick, retry: false);
   }
 
   Server _draftServerForRoutes() {
@@ -477,7 +484,7 @@ if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('
     }
   }
 
-  Future<void> _testConnection() async {
+  Future<void> _testConnection({bool retry = true}) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _testingConnection = true);
     try {
@@ -496,6 +503,10 @@ if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('
       _showFeedback(context.l10n.text('连接成功'), CoveFeedbackSeverity.success);
     } on ServerAuthenticationException catch (error) {
       if (!mounted) return;
+      if (retry && await reviewRejectedServer(context, _serverUrl()) && mounted) {
+        return _testConnection(retry: false);
+      }
+      if (!mounted) return;
       final message = switch (error.statusCode) {
         401 => '用户名或密码错误',
         403 => '服务器拒绝访问，请检查账号权限',
@@ -504,6 +515,9 @@ if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('
       };
       _showError(context.l10n.text(message));
     } on Object {
+      if (mounted && retry && await reviewRejectedServer(context, _serverUrl()) && mounted) {
+        return _testConnection(retry: false);
+      }
       if (mounted) _showError(context.l10n.text('无法连接服务器，请检查地址和网络'));
     } finally {
       if (mounted) setState(() => _testingConnection = false);

@@ -6,25 +6,46 @@ import 'package:http/io_client.dart';
 import 'package:socks5_proxy/socks_client.dart';
 
 import 'cove_proxy_route.dart';
+import 'trusted_certificate_store.dart';
+
+bool _accept(X509Certificate certificate, String host, int port) {
+  final store = TrustedCertificateStore.local;
+  final check = store.verify(host, port, certificate.der);
+  if (check.status == CertificateStatus.trusted) return true;
+  store.report(
+    TrustedServerCertificate(
+      host: host,
+      port: port,
+      sha256Fingerprint: check.current,
+      subject: certificate.subject,
+      issuer: certificate.issuer,
+      validFrom: certificate.startValidity,
+      validUntil: certificate.endValidity,
+      trustedAt: DateTime.fromMillisecondsSinceEpoch(0),
+    ),
+  );
+  return false;
+}
 
 http.Client createClient(
-  bool Function() ignoreInvalidCertificates,
+  bool Function() allowPins,
   CoveProxyRoute Function() proxyRoute,
 ) {
   return _CoveProxyClient(
-    IOClient(_createDirectClient(ignoreInvalidCertificates, proxyRoute)),
-    ignoreInvalidCertificates,
+    IOClient(_createDirectClient(allowPins, proxyRoute)),
+    allowPins,
     proxyRoute,
   );
 }
 
 HttpClient _createDirectClient(
-  bool Function() ignoreInvalidCertificates,
-  CoveProxyRoute Function() proxyRoute,
-) {
-  final client = HttpClient()
+  bool Function() allowPins,
+  CoveProxyRoute Function() proxyRoute, [
+  bool pinned = false,
+]) {
+  final client = HttpClient(context: pinned ? SecurityContext() : null)
     ..badCertificateCallback = (certificate, host, port) =>
-        ignoreInvalidCertificates();
+        allowPins() && _accept(certificate, host, port);
   client.findProxy = (uri) {
     final route = proxyRoute();
     if (route.shouldBypass(uri)) return 'DIRECT';
@@ -59,28 +80,38 @@ HttpClient _createDirectClient(
 Future<HttpClient> createSocketClient(
   Uri uri,
   CoveProxyRoute route,
-  bool Function() ignoreInvalidCertificates,
+  bool Function() allowPins,
 ) async {
   if (route.mode != CoveProxyMode.socks5 || route.shouldBypass(uri)) {
-    return _createDirectClient(ignoreInvalidCertificates, () => route);
+    return _createDirectClient(
+      allowPins,
+      () => route,
+      allowPins() &&
+          TrustedCertificateStore.local.lookup(uri.host, uri.port) != null,
+    );
   }
   if (!route.isConfigured) throw StateError('SOCKS5 代理配置无效');
-  return _createSocksClient(route, ignoreInvalidCertificates);
+  return _createSocksClient(route, allowPins, uri);
 }
 
 class _CoveProxyClient extends http.BaseClient {
-  _CoveProxyClient(this._direct, this._ignoreInvalidCertificates, this._route);
+  _CoveProxyClient(this._direct, this._allowPins, this._route);
 
   final http.Client _direct;
-  final bool Function() _ignoreInvalidCertificates;
+  final bool Function() _allowPins;
   final CoveProxyRoute Function() _route;
+  final _pinned = <String, http.Client>{};
+  String? _socksOrigin;
   CoveProxyRoute? _activeSocksRoute;
   Future<http.Client>? _activeSocksClient;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final route = _route();
-    if (route.mode != CoveProxyMode.socks5) return _direct.send(request);
+    if (route.mode != CoveProxyMode.socks5 &&
+        TrustedCertificateStore.local.records.isEmpty) {
+      return _direct.send(request);
+    }
     if (!request.followRedirects) return _sendHop(request, route);
 
     var current = request;
@@ -100,7 +131,8 @@ class _CoveProxyClient extends http.BaseClient {
       if (hop >= request.maxRedirects || !seen.add(next)) {
         throw http.ClientException('重定向次数超限或存在循环', next);
       }
-      if (!const {'http', 'https'}.contains(next.scheme) || next.userInfo.isNotEmpty) {
+      if (!const {'http', 'https'}.contains(next.scheme) ||
+          next.userInfo.isNotEmpty) {
         throw http.ClientException('无效重定向地址', next);
       }
       final redirected = http.AbortableRequest(
@@ -111,11 +143,22 @@ class _CoveProxyClient extends http.BaseClient {
       final sameOrigin = current.url.origin == next.origin;
       for (final header in current.headers.entries) {
         final name = header.key.toLowerCase();
-        if (const {'host', 'content-length', 'transfer-encoding'}.contains(name)) continue;
+        if (const {
+          'host',
+          'content-length',
+          'transfer-encoding',
+        }.contains(name))
+          continue;
         if (toGet && name.startsWith('content-')) continue;
-        if (!sameOrigin && !const {
-          'accept', 'accept-encoding', 'accept-language', 'user-agent', 'range', 'if-range',
-        }.contains(name)) {
+        if (!sameOrigin &&
+            !const {
+              'accept',
+              'accept-encoding',
+              'accept-language',
+              'user-agent',
+              'range',
+              'if-range',
+            }.contains(name)) {
           continue;
         }
         redirected.headers[header.key] = header.value;
@@ -128,18 +171,41 @@ class _CoveProxyClient extends http.BaseClient {
     http.BaseRequest request,
     CoveProxyRoute route,
   ) async {
-    if (route.shouldBypass(request.url)) {
+    final uri = request.url;
+    final pin = _allowPins()
+        ? TrustedCertificateStore.local.lookup(uri.host, uri.port)
+        : null;
+    if (route.mode != CoveProxyMode.socks5 || route.shouldBypass(uri)) {
+      if (pin != null && uri.scheme == 'https') {
+        // 空根证书库强制检查已固定的叶证书，即使新证书已获系统信任。
+        final key = '${uri.origin}|${pin.trustedAt.microsecondsSinceEpoch}';
+        return _pinned
+            .putIfAbsent(
+              key,
+              () => IOClient(_createDirectClient(_allowPins, _route, true)),
+            )
+            .send(request);
+      }
       return _direct.send(request);
     }
     if (!route.isConfigured) throw StateError('SOCKS5 代理配置无效');
-    if (!identical(_activeSocksRoute, route)) {
+    final origin = '${uri.origin}|${pin?.trustedAt.microsecondsSinceEpoch}';
+    if (!identical(_activeSocksRoute, route) || _socksOrigin != origin) {
+      _socksOrigin = origin;
       final previous = _activeSocksClient;
       _activeSocksRoute = route;
-      _activeSocksClient = _createSocksClient(route, _ignoreInvalidCertificates)
-          .then(IOClient.new);
+      _activeSocksClient = _createSocksClient(
+        route,
+        _allowPins,
+        uri,
+      ).then(IOClient.new);
       if (previous != null) {
-        unawaited(previous.then<void>((client) => client.close(),
-            onError: (Object _) {}));
+        unawaited(
+          previous.then<void>(
+            (client) => client.close(),
+            onError: (Object _) {},
+          ),
+        );
       }
     }
     late final http.Client client;
@@ -157,24 +223,32 @@ class _CoveProxyClient extends http.BaseClient {
 
   @override
   void close() {
+    for (final client in _pinned.values) {
+      client.close();
+    }
     _direct.close();
     final socksClient = _activeSocksClient;
     if (socksClient != null) {
-      unawaited(socksClient.then<void>((client) => client.close(),
-          onError: (Object _) {}));
+      unawaited(
+        socksClient.then<void>(
+          (client) => client.close(),
+          onError: (Object _) {},
+        ),
+      );
     }
   }
 }
 
 Future<HttpClient> _createSocksClient(
   CoveProxyRoute route,
-  bool Function() ignoreInvalidCertificates,
+  bool Function() allowPins,
+  Uri uri,
 ) async {
   final addresses = await InternetAddress.lookup(route.host);
   if (addresses.isEmpty) throw SocketException('SOCKS5 代理主机无法解析');
   final client = HttpClient()
     ..badCertificateCallback = (certificate, host, port) =>
-        ignoreInvalidCertificates();
+        allowPins() && _accept(certificate, host, port);
   SocksTCPClient.assignToHttpClientWithSecureOptions(
     client,
     [
@@ -185,7 +259,13 @@ Future<HttpClient> _createSocksClient(
         password: route.username.isEmpty ? null : route.password,
       ),
     ],
-    onBadCertificate: (certificate) => ignoreInvalidCertificates(),
+    context:
+        allowPins() &&
+            TrustedCertificateStore.local.lookup(uri.host, uri.port) != null
+        ? SecurityContext()
+        : null,
+    onBadCertificate: (certificate) =>
+        allowPins() && _accept(certificate, uri.host, uri.port),
   );
   return client;
 }

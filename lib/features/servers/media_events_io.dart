@@ -95,7 +95,7 @@ class _Connection {
       final client = await createSocketClient(
         uri,
         route,
-        () => CoveNetworkSecurity.ignoreInvalidCertificates,
+        () => true,
       );
       if (_closed) {
         client.close(force: true);

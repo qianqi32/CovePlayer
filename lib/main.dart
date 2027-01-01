@@ -14,6 +14,7 @@ import 'core/storage/app_preferences.dart';
 import 'features/player/windows_external_mpv_session.dart';
 
 import 'player/mpv_dv_render_policy.dart';
+import 'core/network/trusted_certificate_store.dart';
 
 void main() {
   runZonedGuarded(
@@ -41,6 +42,7 @@ void main() {
               fields:{'type':error.runtimeType});
         }
       }
+      await TrustedCertificateStore.local.initialize();
       final preferences = AppPreferences(config: appConfig);
       try {
         await preferences.restore();

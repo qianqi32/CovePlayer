@@ -154,7 +154,7 @@ class _MdkController extends MdkVideoController {
       player.setProperty('avformat.safe', '0');
       player.setProperty('avio.reconnect', '1');
       player.setProperty('avio.reconnect_delay_max', '7');
-      if (ignoreInvalidCertificates) player.setProperty('avio.tls_verify', '0');
+      player.setProperty('avio.tls_verify', '1');
       final requestHeaders = MpvNetworkPolicy.requestHeadersFor(
         source.requestHeaders,
       );

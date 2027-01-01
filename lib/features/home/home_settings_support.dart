@@ -8,12 +8,18 @@ Widget _settingsSectionForPlatform(BuildContext context, Widget section) {
   return cupertinoSettingsSectionDensity(section);
 }
 
+Widget _certificateTile(BuildContext context) => CoveSettingsTile(
+  icon: Icons.security, title: '已信任的自签证书',
+  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TrustedCertificatesPage())),
+);
+
 extension _SettingsTabExperiments on _SettingsTabState {
   List<Widget> _experimentTiles(BuildContext context) => [
+    _certificateTile(context),
     CoveSettingsSwitchTile(
       icon: Icons.verified_user_outlined,
-      title: context.l10n.text('忽略 SSL 证书错误'),
-      subtitle: context.l10n.text('允许服务器、播放和 WebDAV 使用自签名证书'),
+      title: 'MPV 忽略 SSL 证书错误',
+      subtitle: certificateNotice,
       value: preferences.ignoreInvalidCertificates,
       onChanged: preferences.setIgnoreInvalidCertificates,
     ),

@@ -490,11 +490,12 @@ extension _CupertinoSettings on _SettingsTabState {
           children: [
             CoveSettingsSwitchTile(
               icon: CupertinoIcons.lock,
-              title: '忽略证书错误',
-              subtitle: '可能降低安全性，请谨慎开启。更改会立即用于后续请求',
+              title: 'MPV 忽略证书错误',
+              subtitle: certificateNotice,
               value: preferences.ignoreInvalidCertificates,
               onChanged: preferences.setIgnoreInvalidCertificates,
             ),
+            _certificateTile(page),
             ...androidPlaybackPlatformSettings(
               page,
               preferences,

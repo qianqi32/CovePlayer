@@ -545,6 +545,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        TrustedCertificates.bind(flutterEngine.dartExecutor.binaryMessenger)
         media3Player = Media3Player.shared()
         media3Player.setFrameExportCancellationListener(::cancelFrameExport)
         offlineDownloads = OfflineDownloadManager.shared(applicationContext)
