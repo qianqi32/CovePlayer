@@ -406,6 +406,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byTooltip('查找同名资源'), findsNothing);
+      await tester.tap(find.byTooltip('更多操作').first);
+      await tester.pumpAndSettle();
+      expect(find.text('查找同名资源'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 550));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('媒体信息'),
         300,

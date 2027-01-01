@@ -210,11 +210,8 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
         const SizedBox(height: 26),
         cupertinoArtworkRail(
           detail.artwork.length,
-          (context, index) => CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: () => _openArtwork(index),
-            child: _publicImage(detail.artwork[index], 'w500'),
-          ),
+          (context, index) => _publicImage(detail.artwork[index], 'w500'),
+          onTap: _openArtwork,
         ),
       ],
       if (detail.recommendations.isNotEmpty) ...[
@@ -423,46 +420,23 @@ extension _PublicDetailSections on _CupertinoPublicDetailState {
       tag == '4K' ||
       RegExp(r'^\d+X\d+$').hasMatch(tag);
 
-  void _openArtwork(int initialIndex) {
-    var index = initialIndex;
-    final images = _detail!.artwork;
-    final controller = PageController(initialPage: initialIndex);
-    Navigator.of(context)
-        .push(
-          coveCupertinoPageRoute<void>(
-            context,
-            builder: (_) => StatefulBuilder(
-              builder: (context, update) => CupertinoPageScaffold(
-                navigationBar: CoveCupertinoNavigationBar(
-                  middle: Text('${index + 1} / ${images.length}'),
-                ),
-                child: SafeArea(
-                  child: PageView.builder(
-                    controller: controller,
-                    itemCount: images.length,
-                    onPageChanged: (value) => update(() => index = value),
-                    itemBuilder: (_, index) => InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 4,
-                      child: Center(
-                        child: CovePosterImage(
-                          imageUrl: tmdbImageUrl(
-                            images[index],
-                            size: 'original',
-                            preferences: widget.preferences,
-                          )!,
-                          fit: BoxFit.contain,
-                          errorWidget: (_, _, _) => const Text('图片加载失败'),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+  void _openArtwork(int index) {
+    openArtworkViewer(context, [
+      for (final (i, path) in _detail!.artwork.indexed)
+        ArtworkViewerEntry(
+          uri: Uri.parse(
+            tmdbImageUrl(
+              path,
+              size: 'original',
+              preferences: widget.preferences,
+            )!,
           ),
-        )
-        .whenComplete(controller.dispose);
+          previewUri: Uri.parse(
+            tmdbImageUrl(path, preferences: widget.preferences)!,
+          ),
+          suggestedFileName: '${widget.item.title}-artwork-${i + 1}',
+        ),
+    ], index);
   }
 
   Future<void> _openExternal(Uri uri) async {

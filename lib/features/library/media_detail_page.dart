@@ -1,3 +1,4 @@
+import '../library/cupertino_artwork_viewer.dart';
 import '../home/home_page.dart' show SyncSettingsPage;
 
 import 'package:prism_ui/prism_ui.dart' as prism;

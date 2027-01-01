@@ -2,8 +2,6 @@ import '../../ui/surface.dart';
 
 import 'package:flutter/material.dart' show Theme;
 
-import 'dart:ui' as ui;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 
@@ -46,84 +44,139 @@ class CupertinoDetailNavigation extends StatelessWidget {
     required this.controller,
     required this.title,
     required this.background,
-    this.trailingInset = 68,
+    required this.onMedia,
+    this.navigationThumbnail,
   });
-
   final CupertinoDetailScrollController controller;
   final String title;
   final Color background;
-  final double trailingInset;
+  final bool onMedia;
+  final Widget? navigationThumbnail;
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     controller.measureAfterLayout(top + 60);
+    final inset =
+        CoveCupertinoLayout.pageHorizontalInset(context) +
+        CoveCupertinoTokens.controlSize +
+        12;
     return Positioned(
+      top: 0,
       left: 0,
       right: 0,
-      top: 0,
       height: top + 88,
-      child: IgnorePointer(
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, child) =>
-              Opacity(opacity: controller.titleProgress, child: child),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                    child: ColoredBox(
-                      color: background.withValues(alpha: .86),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          CoveCupertinoLayout.isAndroidPad(context) ? 80 : 68,
-                          top,
-                          trailingInset,
-                          0,
-                        ),
-                        child: Align(
-                          alignment: CoveCupertinoLayout.isAndroidPad(context)
-                              ? Alignment.centerLeft
-                              : Alignment.center,
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: CoveCupertinoTypography.navigationTitle(
-                              context,
-                            ),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, child) {
+          final t = controller.titleProgress;
+          return IgnorePointer(
+            ignoring: t <= .02,
+            child: Opacity(
+              opacity: t,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              (onMedia ? CupertinoColors.black : background)
+                                  .withValues(alpha: .55),
+                              background.withValues(alpha: 0),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              SizedBox(
-                height: 28,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        background.withValues(alpha: .86),
-                        background.withValues(alpha: .32),
-                        background.withValues(alpha: 0),
-                      ],
+                  Positioned(
+                    top: top + 8,
+                    left: inset,
+                    right: inset,
+                    child: Center(
+                      child: Transform.translate(
+                        offset: Offset(0, (1 - t) * 8),
+                        child: Transform.scale(
+                          scale: .94 + .06 * t,
+                          child: child,
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          );
+        },
+        child: _title(context),
+      ),
+    );
+  }
+
+  Widget _title(BuildContext context) => GestureDetector(
+    onTap: () => controller.animateTo(
+      0,
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+    ),
+    child: CoveCupertinoFloatingSurface(
+      style: onMedia
+          ? CoveCupertinoFloatingSurfaceStyle.onMedia
+          : CoveCupertinoFloatingSurfaceStyle.neutral,
+      allowLargeCorners: true,
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: CoveCupertinoTokens.controlSize,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: navigationThumbnail == null ? 14 : 5,
+            right: 14,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (navigationThumbnail != null) ...[
+                ClipRSuperellipse(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    width: 22,
+                    height: 30,
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(0x55FFFFFF),
+                        width: .5,
+                      ),
+                    ),
+                    child: navigationThumbnail,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveCupertinoTypography.navigationTitle(context)
+                      .copyWith(
+                        color: onMedia
+                            ? CupertinoColors.white
+                            : CupertinoColors.label.resolveFrom(context),
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class CupertinoDetailTechBadge {
@@ -681,19 +734,26 @@ Widget cupertinoCredit(
   );
 }
 
-Widget cupertinoArtworkRail(int count, IndexedWidgetBuilder builder) =>
-    CupertinoDetailRail(
-      title: '艺术图',
-      height: 120,
-      count: count,
-      builder: (context, index) => AspectRatio(
-        aspectRatio: 16 / 9,
-        child: ClipRSuperellipse(
-          borderRadius: BorderRadius.circular(14),
-          child: builder(context, index),
-        ),
+Widget cupertinoArtworkRail(
+  int count,
+  IndexedWidgetBuilder builder, {
+  ValueChanged<int>? onTap,
+}) => CupertinoDetailRail(
+  title: '艺术图',
+  height: 120,
+  count: count,
+  builder: (context, index) => AspectRatio(
+    aspectRatio: 16 / 9,
+    child: ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(14),
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        onPressed: onTap == null ? null : () => onTap(index),
+        child: SizedBox.expand(child: builder(context, index)),
       ),
-    );
+    ),
+  ),
+);
 Widget cupertinoRelatedPoster(
   BuildContext context, {
   required String title,

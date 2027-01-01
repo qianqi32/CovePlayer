@@ -5,6 +5,7 @@ enum _DetailLoadState { loading, error, ready }
 enum _SeasonEpisodeLayout { list, grid }
 
 enum _CupertinoDetailMenuAction {
+  quickSearch,
   animeTracking,
   switchRoute,
   playerEngineMenu,

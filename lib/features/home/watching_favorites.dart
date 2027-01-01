@@ -134,8 +134,8 @@ extension _WatchingFavorites on _CupertinoWatchingPageState {
                   CoveResumeTime(
                     item: item,
                     onResume: () => _open(server, item, resume: true),
-                  ),
-                if (_section != _CupertinoWatchingSection.following &&
+                  )
+                else if (_section != _CupertinoWatchingSection.following &&
                     item.hasResume &&
                     (item.runtimeTicks ?? 0) > 0)
                   Align(

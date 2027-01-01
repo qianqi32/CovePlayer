@@ -245,7 +245,6 @@ class _WatchingLandscapeRow extends StatelessWidget {
   Widget _artwork(BuildContext context) {
     final positionTicks = item.resumeTicks ?? 0;
     final showPosition = showResumePosition && positionTicks > 0;
-    final hasDuration = (item.runtimeTicks ?? 0) > 0;
     return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(CoveCupertinoTokens.thumbnailRadius),
       child: Stack(
@@ -259,21 +258,6 @@ class _WatchingLandscapeRow extends StatelessWidget {
           ),
           if (onResume != null || showPosition)
             CoveResumeTime(item: item, onResume: onResume),
-          if (showPosition && hasDuration)
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 6,
-              child: ClipRSuperellipse(
-                borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  minHeight: 3,
-                  value: _watchingProgress(item),
-                  color: Colors.white,
-                  backgroundColor: const Color(0x66000000),
-                ),
-              ),
-            ),
         ],
       ),
     );

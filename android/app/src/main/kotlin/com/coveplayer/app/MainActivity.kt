@@ -241,6 +241,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var widgetRuntimes = emptyList<ForwardRuntime>()
     private companion object {
         const val frameDocumentRequestCode = 7421
+        const val artworkDocumentRequestCode = 7428
         const val documentTreeRequestCode = 7422
         const val textDocumentRequestCode = 7423
         const val interpolationModelRequestCode = 7427
@@ -251,6 +252,7 @@ class MainActivity : FlutterFragmentActivity() {
     private lateinit var offlineDownloads: OfflineDownloadManager
     private var frameExportInProgress = false
     private var pendingFrameExport: PendingFrameExport? = null
+    private var pendingArtwork: Pair<ByteArray, MethodChannel.Result>? = null
     private var activeFrameExportResult: MethodChannel.Result? = null
     private var frameExportGeneration = 0L
     private var pendingDocumentTreeResult: MethodChannel.Result? = null
@@ -514,6 +516,24 @@ class MainActivity : FlutterFragmentActivity() {
                 }.getOrDefault("failed")
             }
             result.success(status)
+            return
+        }
+        if (requestCode == artworkDocumentRequestCode) {
+            val (bytes, reply) = pendingArtwork ?: return
+            pendingArtwork = null
+            val target = data?.data
+            if (resultCode != Activity.RESULT_OK || target == null) {
+                reply.success(null)
+                return
+            }
+            localThumbnailExecutor.execute {
+                try {
+                    checkNotNull(contentResolver.openOutputStream(target, "w")).use { it.write(bytes) }
+                    reply.success(mapOf("uri" to target.toString()))
+                } catch (error: Exception) {
+                    reply.error("artwork", "图片保存失败", null)
+                }
+            }
             return
         }
         if (requestCode != frameDocumentRequestCode) return
@@ -1454,6 +1474,34 @@ class MainActivity : FlutterFragmentActivity() {
                     "thumbnail" -> {
                         val positionMs = (call.argument<Number>("positionMs") ?: 0).toLong()
                         media3Player.thumbnail(positionMs.coerceAtLeast(0), result)
+                    }
+                    "saveGalleryImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")!!
+                        val name = call.argument<String>("fileName")!!
+                        val mime = call.argument<String>("mimeType")!!
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            localThumbnailExecutor.execute {
+                                try {
+                                    result.success(FrameGallery.saveImageBytes(applicationContext, bytes, name, mime))
+                                } catch (error: Exception) {
+                                    result.error("artwork", "图片保存失败", null)
+                                }
+                            }
+                        } else if (pendingArtwork != null) {
+                            result.error("artwork", "正在保存图片", null)
+                        } else {
+                            pendingArtwork = bytes to result
+                            try {
+                                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType(mime)
+                                    .putExtra(Intent.EXTRA_TITLE, name)
+                                startActivityForResult(intent, artworkDocumentRequestCode)
+                            } catch (error: Exception) {
+                                pendingArtwork = null
+                                result.error("artwork", "无法打开文件选择器", null)
+                            }
+                        }
                     }
                     "frameAction" -> {
                         try {

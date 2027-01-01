@@ -104,11 +104,6 @@ extension _MediaDetailCupertinoScene on _DetailContentState {
                   .where((source) => source.id == activeVersionId)
                   .firstOrNull ??
               activePlaybackDetail.mediaVersions.firstOrNull;
-    final detailMenuItems = _cupertinoDetailMenuItems(
-      downloadAction: downloadAction,
-      isBatchDownload: isBatchDownload,
-      source: menuSource,
-    );
     final canQuickSearchEpisodes =
         isSeriesStage ||
         (resolvedDetail?.type == 'Episode' && episodeQueue.length > 1);
@@ -117,10 +112,24 @@ extension _MediaDetailCupertinoScene on _DetailContentState {
         activePlaybackDetail != null &&
         activePlaybackDetail.isPlayable &&
         onOpenCupertinoSources != null;
-    final hasSearchButton = canQuickSearchEpisodes || canQuickSearchSources;
-
+    final detailMenuItems = _cupertinoDetailMenuItems(
+      downloadAction: downloadAction,
+      isBatchDownload: isBatchDownload,
+      source: menuSource,
+      searchLabel: canQuickSearchEpisodes && resolvedContext != null
+          ? '搜索分集'
+          : canQuickSearchSources
+          ? '查找同名资源'
+          : null,
+    );
+    final thumbnail = heroIdentityItem == null
+        ? null
+        : _detailPoster(context, heroIdentityItem) ?? requests.firstOrNull;
     return CupertinoDetailShell(
       controller: _cupertinoScrollController,
+      navigationThumbnail: thumbnail == null
+          ? null
+          : _cupertinoRemoteImage(context, thumbnail),
       title: episodeSeriesTitle ?? heroIdentityItem?.name ?? '',
       hasImage: _cupertinoHeroHasImage,
       pastArtwork: _showCupertinoNavigationTitle,
@@ -181,24 +190,18 @@ extension _MediaDetailCupertinoScene on _DetailContentState {
                 detailMenuItems,
                 downloadAction,
                 menuSource,
+                () async {
+                  if (canQuickSearchEpisodes && resolvedContext != null) {
+                    await _showCupertinoEpisodeQuickSearch(
+                      context,
+                      resolvedContext,
+                    );
+                  } else if (activePlaybackDetail != null) {
+                    await onOpenCupertinoSources?.call(activePlaybackDetail);
+                  }
+                },
               ),
             ),
-      searchLabel: canQuickSearchEpisodes ? '搜索分集' : '查找同名资源',
-      onSearch: !hasSearchButton
-          ? null
-          : (innerContext) {
-              if (canQuickSearchEpisodes && resolvedContext != null) {
-                unawaited(
-                  _showCupertinoEpisodeQuickSearch(
-                    innerContext,
-                    resolvedContext,
-                  ),
-                );
-              } else if (activePlaybackDetail != null &&
-                  onOpenCupertinoSources != null) {
-                unawaited(onOpenCupertinoSources!(activePlaybackDetail));
-              }
-            },
     );
   }
 }
@@ -217,8 +220,7 @@ class CupertinoDetailShell extends StatelessWidget {
     this.surface,
     this.cinemaColor,
     this.onMenu,
-    this.searchLabel,
-    this.onSearch,
+    this.navigationThumbnail,
     this.loading = false,
   });
   final CupertinoDetailScrollController controller;
@@ -229,8 +231,8 @@ class CupertinoDetailShell extends StatelessWidget {
   final ImageProvider? image;
   final Color? surface, cinemaColor;
   final bool hasImage, pastArtwork, loading;
-  final ValueChanged<BuildContext>? onMenu, onSearch;
-  final String? searchLabel;
+  final ValueChanged<BuildContext>? onMenu;
+  final Widget? navigationThumbnail;
   Widget _cupertinoNavigationAction(
     BuildContext context, {
     required IconData icon,
@@ -460,7 +462,6 @@ class CupertinoDetailShell extends StatelessWidget {
     bool useCinemaImmersion,
     AppPreferences? preferences,
   ) {
-    final hasSearchButton = onSearch != null;
     return cupertino.CupertinoPageScaffold(
       backgroundColor: currentBg,
       child: Stack(
@@ -513,7 +514,8 @@ class CupertinoDetailShell extends StatelessWidget {
             controller: controller,
             title: title,
             background: currentBg,
-            trailingInset: hasSearchButton ? 114 : 68,
+            navigationThumbnail: navigationThumbnail,
+            onMedia: heroInStatusBar,
           ),
           Positioned(
             left: CoveCupertinoLayout.pageHorizontalInset(context),
@@ -531,16 +533,6 @@ class CupertinoDetailShell extends StatelessWidget {
                     onPressed: () => Navigator.maybePop(context),
                   ),
                   const Spacer(),
-                  if (hasSearchButton) ...[
-                    _cupertinoNavigationAction(
-                      context,
-                      icon: cupertino.CupertinoIcons.search,
-                      label: context.l10n.text(searchLabel!),
-                      onMedia: heroInStatusBar,
-                      onPressed: () => onSearch!(context),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                   CoveCupertinoMenuAnchor(
                     enabled: CoveCupertinoLayout.usesAndroidStyle(context),
                     onPointerOpen: onMenu,

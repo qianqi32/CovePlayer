@@ -162,8 +162,8 @@ class _MediaCard extends StatelessWidget {
                         ),
                       ),
                       if (onResume != null)
-                        CoveResumeTime(item: item, onResume: onResume),
-                      if (progress != null)
+                        CoveResumeTime(item: item, onResume: onResume)
+                      else if (progress != null)
                         Positioned(
                           left: 8,
                           right: 8,

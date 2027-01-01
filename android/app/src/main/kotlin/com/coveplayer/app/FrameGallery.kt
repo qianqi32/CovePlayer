@@ -9,6 +9,27 @@ import android.provider.MediaStore
 import java.io.ByteArrayOutputStream
 
 internal object FrameGallery {
+    fun saveImageBytes(context: Context, bytes: ByteArray, fileName: String, mimeType: String): Map<String, Any> {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CovePlayer")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+        try {
+            checkNotNull(resolver.openOutputStream(uri)).use { it.write(bytes) }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            check(resolver.update(uri, values, null, null) == 1)
+            return mapOf("uri" to uri.toString())
+        } catch (error: Exception) {
+            resolver.delete(uri, null, null)
+            throw error
+        }
+    }
+
     fun save(context: Context, bitmap: Bitmap): Map<String, Any> {
         val resolver = context.contentResolver
         val images = MediaStore.Images.Media.EXTERNAL_CONTENT_URI

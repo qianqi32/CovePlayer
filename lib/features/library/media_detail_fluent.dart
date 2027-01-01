@@ -370,6 +370,9 @@ extension _MediaDetailFluent on _DetailContentState {
                               child: resourceActions,
                             ),
                           detailBody,
+                          if (widget.showDetailArtwork &&
+                              resolvedDetail != null)
+                            _cupertinoArtworkSection(context, resolvedDetail),
                         ],
                       ),
                     ),

@@ -66,6 +66,7 @@ abstract final class CovePlatformChannels {
     'thumbnail',
     'exportFrame',
     'frameAction',
+    'saveGalleryImage',
     'setSeekMode',
     'setScrubbingMode',
     'setAudioDelay',

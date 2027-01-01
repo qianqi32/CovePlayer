@@ -1,3 +1,4 @@
+import '../library/cupertino_artwork_viewer.dart';
 import '../library/cupertino_detail_components.dart';
 import '../library/cupertino_episode_browser.dart';
 import '../library/media_detail_page.dart';
@@ -242,6 +243,10 @@ class _PageState extends State<ForwardWidgetDetailPage> {
       final detail = snapshot.data;
       final item = detail?.item ?? widget.item;
       final selected = episode?.item ?? item;
+      final paths = {item.backdrop, item.poster}.where((path) {
+        final url = tmdbImageUrl(path, preferences: prefs);
+        return url != null && widgetVideoUri(url) != null;
+      }).toList();
       final path = item.backdrop.isEmpty ? item.poster : item.backdrop;
       final url = tmdbImageUrl(path, preferences: prefs);
       final artwork = url == null || widgetVideoUri(url) == null
@@ -250,6 +255,7 @@ class _PageState extends State<ForwardWidgetDetailPage> {
       return ListenableBuilder(
         listenable: controller,
         builder: (context, _) => CupertinoDetailShell(
+          navigationThumbnail: paths.isEmpty ? null : image(paths.last, 22, 30),
           controller: controller,
           title: item.title,
           hasImage: artwork != null,
@@ -366,11 +372,27 @@ class _PageState extends State<ForwardWidgetDetailPage> {
                     },
                   ),
                 ],
-                if (item.backdrop.isNotEmpty) ...[
+                if (paths.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   cupertinoArtworkRail(
-                    1,
-                    (_, _) => image(item.backdrop, double.infinity, 120),
+                    paths.length,
+                    (_, index) => image(paths[index], double.infinity, 120),
+                    onTap: (index) => openArtworkViewer(context, [
+                      for (final (i, path) in paths.indexed)
+                        ArtworkViewerEntry(
+                          uri: Uri.parse(
+                            tmdbImageUrl(
+                              path,
+                              size: 'original',
+                              preferences: prefs,
+                            )!,
+                          ),
+                          previewUri: Uri.parse(
+                            tmdbImageUrl(path, preferences: prefs)!,
+                          ),
+                          suggestedFileName: '${item.title}-artwork-${i + 1}',
+                        ),
+                    ], index),
                   ),
                 ],
                 for (final group in [

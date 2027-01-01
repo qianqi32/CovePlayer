@@ -38,33 +38,12 @@ extension _MediaDetailArtworkRails on _DetailContentState {
     );
   }
 
-  Widget _cupertinoArtworkSection(BuildContext context, MediaDetail detail) {
+  MediaImageRequest? _detailPoster(BuildContext context, MediaItem detail) {
     final quality = AppDisplayLayoutScope.imageQualityOf(context);
-    final backdropTag = detail.backdropImageTag?.trim();
-    final parentBackdropId = detail.parentBackdropItemId?.trim();
-    final parentBackdropTag = detail.parentBackdropImageTag?.trim();
-    final backdrop = backdropTag?.isNotEmpty == true
-        ? MediaImageRequest.backdrop(
-            server,
-            detail,
-            role: MediaImageRole.detailHero,
-            quality: quality,
-          )
-        : parentBackdropId?.isNotEmpty == true &&
-              parentBackdropTag?.isNotEmpty == true
-        ? MediaImageRequest.backdropForId(
-            server,
-            itemId: parentBackdropId!,
-            backdropImageTag: parentBackdropTag!,
-            imageBaseUrl: detail.imageBaseUrl,
-            role: MediaImageRole.detailHero,
-            quality: quality,
-          )
-        : null;
     final primaryTag = detail.primaryImageTag?.trim();
     final seriesId = detail.seriesId?.trim();
     final seriesPrimaryTag = detail.seriesPrimaryImageTag?.trim();
-    final poster = primaryTag?.isNotEmpty == true
+    return primaryTag?.isNotEmpty == true
         ? MediaImageRequest.primary(
             server,
             detail,
@@ -81,11 +60,50 @@ extension _MediaDetailArtworkRails on _DetailContentState {
             quality: quality,
           )
         : null;
-    if (backdrop == null && poster == null) return const SizedBox.shrink();
-    final images = [?backdrop, ?poster];
+  }
+
+  Widget _cupertinoArtworkSection(BuildContext context, MediaDetail detail) {
+    final own = detail.backdropImageTags.isNotEmpty
+        ? detail.backdropImageTags
+        : [?detail.backdropImageTag];
+    final parent = detail.parentBackdropImageTags.isNotEmpty
+        ? detail.parentBackdropImageTags
+        : [?detail.parentBackdropImageTag];
+    final tags = own.isNotEmpty ? own : parent;
+    final id = own.isNotEmpty ? detail.id : detail.parentBackdropItemId;
+    final seen = <String>{};
+    final images = <MediaImageRequest>[
+      if (id != null && id.isNotEmpty)
+        for (final (index, tag) in tags.indexed)
+          if (tag.isNotEmpty && seen.add(tag))
+            MediaImageRequest.backdropForId(
+              server,
+              itemId: id,
+              backdropImageTag: tag,
+              index: index,
+              imageBaseUrl: detail.imageBaseUrl,
+              role: MediaImageRole.detailHero,
+              quality: AppDisplayLayoutScope.imageQualityOf(context),
+            ),
+      if (seen.add(
+        detail.primaryImageTag ?? detail.seriesPrimaryImageTag ?? '',
+      ))
+        ?_detailPoster(context, detail),
+    ];
+    if (images.isEmpty) return const SizedBox.shrink();
     return cupertinoArtworkRail(
       images.length,
       (context, index) => _cupertinoRemoteImage(context, images[index]),
+      onTap: (index) => openArtworkViewer(context, [
+        for (final (i, image) in images.indexed)
+          ArtworkViewerEntry(
+            uri: image.original.uri,
+            headers: image.headers,
+            cacheKey: image.original.cacheKey,
+            previewUri: image.uri,
+            suggestedFileName: '${detail.name}-artwork-${i + 1}',
+          ),
+      ], index),
     );
   }
 

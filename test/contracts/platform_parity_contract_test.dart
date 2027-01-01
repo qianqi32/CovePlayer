@@ -14,6 +14,23 @@ void requires(String path, List<String> references) {
 }
 
 void main() {
+  test('详情艺术图在两端均可浏览并保存原图', () {
+    requires('lib/features/library/media_detail_fluent.dart', [
+      '_cupertinoArtworkSection(',
+    ]);
+    requires('lib/features/library/cupertino_artwork_viewer.dart', [
+      'getSingleFile(',
+      'saveGalleryImage',
+      'getSaveLocation(',
+      'saveTo(',
+    ]);
+    requires('android/app/src/main/kotlin/com/coveplayer/app/FrameGallery.kt', [
+      'saveImageBytes(',
+      'Pictures/CovePlayer',
+      'it.write(bytes)',
+    ]);
+  });
+
   const home = 'lib/features/home';
   test('双端订阅、分项偏好与 Android 专属入口', () {
     for (final page in ['cupertino_body', 'fluent']) {

@@ -65,8 +65,9 @@ class CoveCupertinoContentRail extends StatelessWidget {
         : (hero
                   ? 300.0
                   : resume
-                  // Capy 基准：继续观看卡固定 156dp 宽，16:9 图 + 下方标题/元数据。
-                  ? 156.0
+                  ? (MediaQuery.sizeOf(context).width * .54)
+                        .clamp(188.0, 232.0)
+                        .toDouble()
                   : landscape
                   ? CoveCupertinoTokens.landscapeCardWidth
                   : CoveCupertinoTokens.posterCardWidth) *

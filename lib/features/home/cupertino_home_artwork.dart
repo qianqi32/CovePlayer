@@ -159,6 +159,33 @@ class CoveCupertinoMediaImage extends StatelessWidget {
   }
 }
 
+String? resumeLastPlayedLabel(
+  CoveLocalizations l10n,
+  DateTime? played, {
+  DateTime? now,
+}) {
+  if (played == null) return null;
+  final date = played.toLocal();
+  final current = (now ?? DateTime.now()).toLocal();
+  final age = current.difference(date);
+  if (age.inMinutes < 1) return l10n.text('刚刚');
+  if (age.inHours < 1) return l10n.format('{n} 分钟前', {'n': age.inMinutes});
+  if (age.inHours < 24) return l10n.format('{n} 小时前', {'n': age.inHours});
+  final days = DateTime.utc(
+    current.year,
+    current.month,
+    current.day,
+  ).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
+  if (days <= 1) return l10n.text('昨天');
+  if (days < 7) return l10n.format('{n} 天前', {'n': days});
+  if (date.year != current.year) {
+    return '${date.year}/${date.month}/${date.day}';
+  }
+  return l10n.isEnglish
+      ? '${date.month}/${date.day}'
+      : '${date.month}月${date.day}日';
+}
+
 class CoveResumeTime extends StatelessWidget {
   const CoveResumeTime({super.key, required this.item, required this.onResume});
 
@@ -170,69 +197,115 @@ class CoveResumeTime extends StatelessWidget {
     final hours = seconds ~/ 3600;
     final minutes = (seconds ~/ 60 % 60).toString().padLeft(2, '0');
     final remainder = (seconds % 60).toString().padLeft(2, '0');
-    return hours > 0 ? '$hours:$minutes:$remainder' : '$minutes:$remainder';
+    return hours > 0
+        ? '$hours:$minutes:$remainder'
+        : '${seconds ~/ 60}:$remainder';
   }
 
   @override
   Widget build(BuildContext context) {
     final duration = item.runtimeTicks ?? 0;
     final position = _time(item.resumeTicks ?? 0);
-    final label = duration > 0 ? '$position / ${_time(duration)}' : position;
+    final last = resumeLastPlayedLabel(context.l10n, item.lastPlayedAt);
     return Positioned.fill(
-      child: Align(
-        alignment: Alignment.bottomRight,
-        child: Semantics(
-          container: true,
-          button: onResume != null,
-          label: onResume == null ? '上次播放位置 $position' : '继续播放 $label',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onResume,
-            child: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 7, 14),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: const Color(0xA6000000),
-                      shape: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            CupertinoIcons.play_fill,
-                            size: 10,
-                            color: CupertinoColors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            label,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              height: 1.1,
-                              color: CupertinoColors.white,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: FractionallySizedBox(
+                alignment: Alignment.bottomCenter,
+                heightFactor: .43,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xB8000000)],
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 8,
+            child: DefaultTextStyle(
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.1,
+                color: CupertinoColors.white,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onResume,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                CupertinoIcons.play_fill,
+                                size: 10,
+                                color: CupertinoColors.white,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: LinearProgressIndicator(
+                                  minHeight: 3.5,
+                                  borderRadius: BorderRadius.circular(999),
+                                  value: duration > 0
+                                      ? ((item.resumeTicks ?? 0) / duration)
+                                            .clamp(0.0, 1.0)
+                                      : 0,
+                                  color: CupertinoColors.white,
+                                  backgroundColor: const Color(0x59FFFFFF),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      box.maxWidth *
+                                      (last == null ? 0.55 : 0.32),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(position, maxLines: 1),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (last != null) ...[
+                      const SizedBox(width: 10),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * .39,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(last, maxLines: 1),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -252,27 +325,11 @@ class CoveCupertinoResumeArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = item.runtimeTicks ?? 0;
     return Stack(
       fit: StackFit.expand,
       children: [
         CoveCupertinoMediaImage(server: server, item: item, landscape: true),
         CoveResumeTime(item: item, onResume: onResume),
-        if (duration > 0)
-          Positioned(
-            left: 8,
-            right: 8,
-            bottom: 7,
-            child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                minHeight: 3,
-                value: ((item.resumeTicks ?? 0) / duration).clamp(0.0, 1.0),
-                color: CupertinoColors.white,
-                backgroundColor: const Color(0x66000000),
-              ),
-            ),
-          ),
       ],
     );
   }

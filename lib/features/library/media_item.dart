@@ -33,8 +33,10 @@ class MediaItem {
     this.primaryImageTag,
     this.seriesPrimaryImageTag,
     this.backdropImageTag,
+    this.backdropImageTags = const [],
     this.parentBackdropItemId,
     this.parentBackdropImageTag,
+    this.parentBackdropImageTags = const [],
     this.logoImageTag,
     this.collectionType,
     this.album,
@@ -78,8 +80,10 @@ class MediaItem {
   final String? primaryImageTag;
   final String? seriesPrimaryImageTag;
   final String? backdropImageTag;
+  final List<String> backdropImageTags;
   final String? parentBackdropItemId;
   final String? parentBackdropImageTag;
+  final List<String> parentBackdropImageTags;
   final String? logoImageTag;
   final String? collectionType;
   final String? album;
@@ -189,8 +193,10 @@ class MediaItem {
     primaryImageTag: primaryImageTag,
     seriesPrimaryImageTag: seriesPrimaryImageTag,
     backdropImageTag: backdropImageTag,
+    backdropImageTags: backdropImageTags,
     parentBackdropItemId: parentBackdropItemId,
     parentBackdropImageTag: parentBackdropImageTag,
+    parentBackdropImageTags: parentBackdropImageTags,
     logoImageTag: logoImageTag,
     path: path,
     imageBaseUrl: imageBaseUrl,
@@ -265,8 +271,10 @@ class MediaItem {
     'primaryImageTag': primaryImageTag,
     'seriesPrimaryImageTag': seriesPrimaryImageTag,
     'backdropImageTag': backdropImageTag,
+    'backdropImageTags': backdropImageTags,
     'parentBackdropItemId': parentBackdropItemId,
     'parentBackdropImageTag': parentBackdropImageTag,
+    'parentBackdropImageTags': parentBackdropImageTags,
     'logoImageTag': logoImageTag,
     'collectionType': collectionType,
     'album': album,
@@ -308,8 +316,18 @@ class MediaItem {
     primaryImageTag: json['primaryImageTag'] as String?,
     seriesPrimaryImageTag: json['seriesPrimaryImageTag'] as String?,
     backdropImageTag: json['backdropImageTag'] as String?,
+    backdropImageTags:
+        (json['backdropImageTags'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const [],
     parentBackdropItemId: json['parentBackdropItemId'] as String?,
     parentBackdropImageTag: json['parentBackdropImageTag'] as String?,
+    parentBackdropImageTags:
+        (json['parentBackdropImageTags'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const [],
     logoImageTag: json['logoImageTag'] as String?,
     collectionType: json['collectionType'] as String?,
     album: json['album'] as String?,
@@ -331,6 +349,16 @@ class MediaItem {
     Map<String, dynamic> json, {
     String? imageBaseUrl,
   }) {
+    final backdropImageTags =
+        (json['BackdropImageTags'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const <String>[];
+    final parentBackdropImageTags =
+        (json['ParentBackdropImageTags'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const <String>[];
     final userData = json['UserData'] as Map<String, dynamic>?;
     return MediaItem(
       id: json['Id'] as String,
@@ -362,14 +390,11 @@ class MediaItem {
           ? (json['ImageTags'] as Map<String, dynamic>)['Primary'] as String?
           : null,
       seriesPrimaryImageTag: json['SeriesPrimaryImageTag'] as String?,
-      backdropImageTag: (json['BackdropImageTags'] as List<dynamic>?)
-          ?.whereType<String>()
-          .firstOrNull,
+      backdropImageTag: backdropImageTags.firstOrNull,
+      backdropImageTags: backdropImageTags,
       parentBackdropItemId: _optionalString(json['ParentBackdropItemId']),
-      parentBackdropImageTag:
-          (json['ParentBackdropImageTags'] as List<dynamic>?)
-              ?.whereType<String>()
-              .firstOrNull,
+      parentBackdropImageTag: parentBackdropImageTags.firstOrNull,
+      parentBackdropImageTags: parentBackdropImageTags,
       logoImageTag: json['ImageTags'] is Map<String, dynamic>
           ? (json['ImageTags'] as Map<String, dynamic>)['Logo'] as String?
           : null,
@@ -498,8 +523,10 @@ class MediaDetail extends MediaItem {
     super.primaryImageTag,
     super.seriesPrimaryImageTag,
     super.backdropImageTag,
+    super.backdropImageTags,
     super.parentBackdropItemId,
     super.parentBackdropImageTag,
+    super.parentBackdropImageTags,
     super.logoImageTag,
     super.collectionType,
     super.album,
@@ -624,8 +651,10 @@ class MediaDetail extends MediaItem {
       primaryImageTag: item.primaryImageTag,
       seriesPrimaryImageTag: item.seriesPrimaryImageTag,
       backdropImageTag: item.backdropImageTag,
+      backdropImageTags: item.backdropImageTags,
       parentBackdropItemId: item.parentBackdropItemId,
       parentBackdropImageTag: item.parentBackdropImageTag,
+      parentBackdropImageTags: item.parentBackdropImageTags,
       logoImageTag: item.logoImageTag,
       collectionType: item.collectionType,
       album: item.album,
@@ -691,8 +720,10 @@ class MediaDetail extends MediaItem {
       primaryImageTag: item.primaryImageTag,
       seriesPrimaryImageTag: item.seriesPrimaryImageTag,
       backdropImageTag: item.backdropImageTag,
+      backdropImageTags: item.backdropImageTags,
       parentBackdropItemId: item.parentBackdropItemId,
       parentBackdropImageTag: item.parentBackdropImageTag,
+      parentBackdropImageTags: item.parentBackdropImageTags,
       logoImageTag: item.logoImageTag,
       collectionType: item.collectionType,
       album: item.album,
@@ -756,8 +787,10 @@ class MediaDetail extends MediaItem {
     primaryImageTag: primaryImageTag,
     seriesPrimaryImageTag: seriesPrimaryImageTag,
     backdropImageTag: backdropImageTag,
+    backdropImageTags: backdropImageTags,
     parentBackdropItemId: parentBackdropItemId,
     parentBackdropImageTag: parentBackdropImageTag,
+    parentBackdropImageTags: parentBackdropImageTags,
     logoImageTag: logoImageTag,
     collectionType: collectionType,
     album: album,

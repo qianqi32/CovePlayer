@@ -15,6 +15,17 @@ class MediaImageRequest {
   final Map<String, String> headers;
   final String cacheKey;
 
+  MediaImageRequest get original {
+    if (!uri.queryParameters.containsKey('maxHeight')) return this;
+    return MediaImageRequest(
+      uri: uri.replace(
+        queryParameters: Map.of(uri.queryParameters)..remove('maxHeight'),
+      ),
+      headers: headers,
+      cacheKey: '$cacheKey|original',
+    );
+  }
+
   static MediaImageRequest _plex(
     Server server,
     String id,
@@ -41,10 +52,14 @@ class MediaImageRequest {
     MediaItem item, {
     required MediaImageRole role,
     required ImageQuality quality,
+    int index = 0,
   }) => backdropForId(
     server,
     itemId: item.id,
-    backdropImageTag: item.backdropImageTag!,
+    index: index,
+    backdropImageTag: item.backdropImageTags.isEmpty
+        ? item.backdropImageTag!
+        : item.backdropImageTags[index],
     imageBaseUrl: item.imageBaseUrl,
     role: role,
     quality: quality,
@@ -54,6 +69,7 @@ class MediaImageRequest {
     Server server, {
     required String itemId,
     required String backdropImageTag,
+    int index = 0,
     String? imageBaseUrl,
     required MediaImageRole role,
     required ImageQuality quality,
@@ -66,12 +82,12 @@ class MediaImageRequest {
         ? imageBaseUrl!.trim()
         : server.url;
     return MediaImageRequest(
-      uri: Uri.parse('$base/Items/$itemId/Images/Backdrop/0').replace(
+      uri: Uri.parse('$base/Items/$itemId/Images/Backdrop/$index').replace(
         queryParameters: {'maxHeight': '$height', 'tag': backdropImageTag},
       ),
       headers: mediaServerAuthorizationHeaders(server),
       cacheKey:
-          'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(base)}|item:${Uri.encodeComponent(itemId)}|type:Backdrop|tag:${Uri.encodeComponent(backdropImageTag)}|h:$height',
+          'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(base)}|item:${Uri.encodeComponent(itemId)}|type:Backdrop|idx:$index|tag:${Uri.encodeComponent(backdropImageTag)}|h:$height',
     );
   }
 

@@ -173,6 +173,7 @@ extension _MediaDetailTechnical on _DetailContentState {
 
   List<CoveCupertinoAnchoredMenuItem<_CupertinoDetailMenuAction>>
   _cupertinoDetailMenuItems({
+    String? searchLabel,
     required Future<void> Function()? downloadAction,
     required bool isBatchDownload,
     required PlaybackMediaSource? source,
@@ -227,6 +228,12 @@ extension _MediaDetailTechnical on _DetailContentState {
     }
 
     return [
+      if (searchLabel != null)
+        CoveCupertinoAnchoredMenuItem(
+          value: _CupertinoDetailMenuAction.quickSearch,
+          label: context.l10n.text(searchLabel),
+          icon: cupertino.CupertinoIcons.search,
+        ),
       if (widget.onSwitchRoute != null)
         CoveCupertinoAnchoredMenuItem(
           value: _CupertinoDetailMenuAction.switchRoute,
@@ -330,6 +337,7 @@ extension _MediaDetailTechnical on _DetailContentState {
     List<CoveCupertinoAnchoredMenuItem<_CupertinoDetailMenuAction>> items,
     Future<void> Function()? downloadAction,
     PlaybackMediaSource? source,
+    Future<void> Function() onQuickSearch,
   ) async {
     final targetId = _cupertinoSelectedEpisode?.id ?? widget.detail?.id;
     final serverId = server.id;
@@ -349,6 +357,9 @@ extension _MediaDetailTechnical on _DetailContentState {
       return;
     }
     switch (action) {
+      case _CupertinoDetailMenuAction.quickSearch:
+        await onQuickSearch();
+        break;
       case _CupertinoDetailMenuAction.animeTracking:
         await _openTracking(
           _cupertinoSelectedEpisode ?? detail ?? widget.initialItem,

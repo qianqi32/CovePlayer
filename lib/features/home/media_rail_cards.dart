@@ -411,8 +411,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                 CoveResumeTime(
                                   item: widget.item,
                                   onResume: widget.onQuickPlay,
-                                ),
-                              if (widget.showProgress && progress > 0)
+                                )
+                              else if (widget.showProgress && progress > 0)
                                 Align(
                                   alignment: Alignment.bottomCenter,
                                   child: LinearProgressIndicator(

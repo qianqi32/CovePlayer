@@ -1,3 +1,4 @@
+import '../library/cupertino_artwork_viewer.dart';
 import '../library/external_search_scope.dart';
 import '../subscriptions/subscription_button.dart';
 import '../../app/cove_motion.dart';
@@ -483,7 +484,11 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
     final paths = _heroImagePaths;
     final artwork =
         CoveCupertinoGeneralScope.artworkOf(context) ?? _artwork.value;
+    final thumb = item.posterPath?.trim().isNotEmpty == true
+        ? item.posterPath
+        : paths.firstOrNull;
     return CupertinoDetailShell(
+      navigationThumbnail: thumb == null ? null : _publicImage(thumb, 'w185'),
       controller: _scrollController,
       title: title,
       hasImage: artwork.image != null,
