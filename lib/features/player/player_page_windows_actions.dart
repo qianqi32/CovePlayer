@@ -5,13 +5,15 @@ extension _PlayerPageWindowsActions on _PlayerPageState {
     if (!_isWindows || _isLocalPlayback || _isLeaving) return;
     final item = _currentItem;
     if (item == null) return;
-    final resumePosition = await resolveExternalMpvResumePosition(
-      context,
-      server: _activeServer,
-      item: item,
-      series: _programDetailItem,
-      serverPosition: _position,
-    );
+    final resumePosition = _privatePlayback
+        ? _position
+        : await resolveExternalMpvResumePosition(
+            context,
+            server: _activeServer,
+            item: item,
+            series: _programDetailItem,
+            serverPosition: _position,
+          );
     if (!mounted || _isLeaving) return;
     final target = _target.copyWith(resumePosition: resumePosition);
     if (!ExternalPlaybackPolicy.isSafeServerMediaUrl(
@@ -34,6 +36,7 @@ extension _PlayerPageWindowsActions on _PlayerPageState {
         playbackPreferences: _preferences,
         ignoreInvalidCertificates: widget.preferences.ignoreInvalidCertificates,
         title: _currentItem?.name ?? _source.title,
+        reportPlayback: !_privatePlayback,
         historyItem: item,
         historySeries: _programDetailItem,
         danmakuComments: _sessionDanmakuEnabled

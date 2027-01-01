@@ -78,16 +78,7 @@ extension _PlayerPageOverlays on _PlayerPageState {
         currentMediaSources: () => _target.mediaSources,
         currentSelectedMediaSourceId: () => _target.mediaSourceId,
         onSelectMediaSource: _selectPlaybackMediaSource,
-        supportsOtherSources:
-            !_isLocalPlayback &&
-            (widget.sessionController?.servers
-                    .where(
-                      (server) =>
-                          server.id != _activeServer.id &&
-                          server.token.isNotEmpty,
-                    )
-                    .isNotEmpty ??
-                false),
+        supportsOtherSources: !_isLocalPlayback && _otherPlaybackServers.isNotEmpty,
         onShowOtherSources: () => unawaited(_showOtherPlaybackSources()),
         onShowPlaybackRoutes: _canSelectPlaybackRoute
             ? () => unawaited(_showPlaybackRoutes())

@@ -315,10 +315,14 @@ class OfflineDownloadManager private constructor(context: Context) {
         expectedBytes: Long?,
     ) {
         val sourceUri = Uri.parse(url)
-        // Authentication always travels in encrypted request headers. Keeping
-        // no query parameters in the persisted request prevents signed URLs,
-        // api_key, token, and future credential names from reaching the index.
-        val sanitizedUri = sourceUri.buildUpon().clearQuery().build()
+        // 只持久化选定版本所需的参数，认证信息仍然仅通过请求头传递。
+        val sanitizedUri = sourceUri.buildUpon().clearQuery().apply {
+            val version = sourceUri.getQueryParameter("MediaSourceId")
+            if (!version.isNullOrBlank() && sourceUri.getQueryParameter("Static") == "true") {
+                appendQueryParameter("Static", "true")
+                appendQueryParameter("MediaSourceId", version)
+            }
+        }.build()
         val knownExpectedBytes = expectedBytes?.takeIf { it > 0L }
         val requestBuilder = DownloadRequest.Builder(id, sanitizedUri)
             .setCustomCacheKey(id)

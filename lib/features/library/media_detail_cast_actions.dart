@@ -4,10 +4,11 @@ extension _MediaDetailCastActions on _MediaDetailPageState {
   Future<void> _openExternalPlayer(MediaDetail detail) async {
     if (_isStartingPlayback) return;
     final item = detail.playableItem ?? detail;
+    final privatePlayback = widget.preferences.privatePlayback;
     _updateState(() => _isStartingPlayback = true);
     try {
       final resumePosition =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+          !privatePlayback && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
           ? await resolveExternalMpvResumePosition(
               context,
               server: _server,
@@ -41,6 +42,7 @@ extension _MediaDetailCastActions on _MediaDetailPageState {
                   ignoreInvalidCertificates:
                       widget.preferences.ignoreInvalidCertificates,
                   title: item.name,
+                  reportPlayback: !privatePlayback,
                   historyItem: item,
                   historySeries: detail.isSeries ? detail : null,
                 )

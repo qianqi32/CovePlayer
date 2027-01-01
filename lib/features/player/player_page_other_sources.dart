@@ -29,16 +29,15 @@ extension _PlayerPageOtherSources on _PlayerPageState {
     );
   }
 
+  List<Server> get _otherPlaybackServers => externalSearchScope(
+    (widget.sessionController?.servers ?? const <Server>[])
+        .where((server) => server.id != _activeServer.id),
+    widget.preferences.playerUiPreferences,
+  );
+
   Future<void> _showOtherPlaybackSources() async {
     final item = _currentItem;
-    final servers =
-        widget.sessionController?.servers
-            .where(
-              (server) =>
-                  server.id != _activeServer.id && server.token.isNotEmpty,
-            )
-            .toList(growable: false) ??
-        const <Server>[];
+    final servers = _otherPlaybackServers;
     if (item == null ||
         (servers.isEmpty && _target.mediaSources.length < 2) ||
         _switchingItem ||

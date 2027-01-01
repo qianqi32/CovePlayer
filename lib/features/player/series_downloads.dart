@@ -284,10 +284,10 @@ class SeriesDownloads extends ChangeNotifier {
               }
               continue;
             }
-            final target = await repository.downloadTarget(
+            final (:target, :version) = await repository.episodeDownload(
               source,
-              item.id,
-              itemCanDownload: item.canDownload,
+              item,
+              _preferences!.playbackVersionPreference,
             );
             if (!current()) break;
             await OfflineDownloads.configure(
@@ -307,6 +307,7 @@ class SeriesDownloads extends ChangeNotifier {
                 userId: source.userId,
                 item: item,
               ),
+              mediaSource: version,
               source: target.source,
               headers: target.headers,
               expectedBytes: target.contentLength,

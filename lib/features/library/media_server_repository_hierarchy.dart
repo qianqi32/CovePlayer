@@ -6,7 +6,7 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     String parentId, {
     bool audio = false,
   }) async {
-    final response = await _getUserItems(server, {
+    final query = {
       'ParentId': parentId,
       'Recursive': 'true',
       'IncludeItemTypes': audio ? 'Audio' : 'Episode',
@@ -15,8 +15,10 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
           ? 'ParentIndexNumber,IndexNumber,SortName'
           : 'ParentIndexNumber,IndexNumber',
       'SortOrder': 'Ascending',
-      'Limit': '500',
-    });
+    };
+    final response = audio
+        ? await _getUserItems(server, {...query, 'Limit': '500'})
+        : await _episodePages((page) => _getUserItems(server, {...query, ...page}));
     final items = _catalogPage(server, response).items;
     return audio
         ? items

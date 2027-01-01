@@ -135,7 +135,7 @@ class WindowsExternalMpvSessionManager {
     final reporting = reportPlayback
         ? _reportingSessionFactory(server, target)
         : null;
-    final historyReporting = historyItem == null
+    final historyReporting = !reportPlayback || historyItem == null
         ? null
         : _createHistoryReportingSession(
             server,

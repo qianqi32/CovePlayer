@@ -46,7 +46,7 @@ class _BrowserCatalog implements _MediaCatalog {
     String series, {
     String? seasonId,
     String? season,
-  }) async => repo._decode(
+  }) => repo._episodePages((page) async => repo._decode(
     await repo._getWithEmbyBase(server, '/Shows/$series/Episodes', {
       'UserId': server.userId,
       'seasonid': ?seasonId,
@@ -55,12 +55,40 @@ class _BrowserCatalog implements _MediaCatalog {
       'EnableUserData': 'true',
       'EnableImages': 'true',
       'IsMissing': 'false',
-      'Limit': '500',
+      ...page,
     }, abortTrigger: abort),
-  );
+  ));
 }
 
 extension _CatalogAccess on MediaServerRepository {
+  Future<_Row> _episodePages(
+    Future<_Row> Function(Map<String, String> page) load,
+  ) async {
+    const limit = 500;
+    final episodes = <_Row>[];
+    final seen = <String>{};
+    var start = 0;
+    while (true) {
+      final response = await load({
+        'StartIndex': '$start',
+        'Limit': '$limit',
+        'EnableTotalRecordCount': 'true',
+      });
+      final rows = _itemJsonValues(response);
+      final before = episodes.length;
+      for (final row in rows) {
+        final id = row['Id'];
+        if (id is String && seen.add(id)) episodes.add(row);
+      }
+      // 部分兼容服忽略 StartIndex，重复返回首批时停止。
+      if (episodes.length == before) break;
+      start += rows.length;
+      final total = response['TotalRecordCount'];
+      if (total is int && total > 0 ? start >= total : rows.length < limit) break;
+    }
+    return {'Items': episodes, 'TotalRecordCount': episodes.length};
+  }
+
   _MediaCatalog _catalog(Server server, [Future<void>? abort]) =>
       switch (server.kind) {
         ServerKind.plex => _Plex(this, server, abort),

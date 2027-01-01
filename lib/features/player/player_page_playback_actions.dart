@@ -28,10 +28,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
               OfflineDownloadState.none) {
         return;
       }
-      final target = await _repository.downloadTarget(
+      final (:target, :version) = await _repository.episodeDownload(
         server,
-        next.id,
-        itemCanDownload: next.canDownload,
+        next,
+        widget.preferences.playbackVersionPreference,
       );
       if (!mounted || !stillWanted()) return;
       await OfflineDownloads.enqueueMedia(
@@ -42,6 +42,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           userId: server.userId,
           item: next,
         ),
+        mediaSource: version,
         source: target.source,
         headers: target.headers,
         expectedBytes: target.contentLength,

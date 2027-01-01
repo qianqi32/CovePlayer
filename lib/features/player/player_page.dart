@@ -64,6 +64,7 @@ import 'player_gesture_math.dart';
 import 'subtitle_style_presets.dart';
 import '../../features/library/cupertino_media_menu.dart';
 import '../../features/library/media_item.dart';
+import '../library/external_search_scope.dart';
 import '../library/media_identity.dart';
 import '../library/anime_tracking.dart';
 import '../library/episode_mapping.dart';

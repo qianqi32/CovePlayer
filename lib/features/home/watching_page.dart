@@ -17,6 +17,7 @@ import '../../core/trakt/trakt_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../ui/typography.dart';
 import '../library/media_item.dart';
+import '../library/external_search_scope.dart';
 import '../library/media_identity.dart';
 import '../library/cupertino_media_menu.dart';
 import '../library/media_server_repository.dart';
@@ -449,15 +450,13 @@ class _CupertinoWatchingPageState extends State<CupertinoWatchingPage> {
   ) async {
     final tmdbId = episode.showId;
     if (tmdbId == null || tmdbId <= 0) return;
-    final activeServer = widget.session.activeServer;
-    final servers = widget.session.servers;
     final title = episode.showTitle;
     final result = await _repository
         .searchOtherPlaybackSources(
-          [
-            ?activeServer,
-            ...servers.where((server) => server.id != activeServer?.id),
-          ],
+          externalSearchScope(
+            widget.session.servers,
+            widget.preferences.playerUiPreferences,
+          ),
           reference: MediaItem(
             id: 'tmdb:$tmdbId:${episode.season}:${episode.number}',
             name: episode.title,

@@ -49,6 +49,34 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
     }
   }
 
+  Future<({MediaDownloadTarget target, PlaybackMediaSource? version})>
+  episodeDownload(
+    Server server,
+    MediaItem episode,
+    PlaybackVersionPreference preference,
+  ) async {
+    PlaybackMediaSource? version;
+    if (server.kind != ServerKind.plex) {
+      final detail = await this.detail(
+        server,
+        episode.id,
+        versionPreference: preference,
+      );
+      if (detail.canDownload == false) {
+        throw const MediaServerException('服务器已禁用此媒体的离线下载', statusCode: 403);
+      }
+      version = detail.mediaVersions.firstOrNull;
+    }
+    final target = await downloadTarget(
+      server,
+      episode.id,
+      itemCanDownload: episode.canDownload,
+      mediaSourceId: version?.id,
+      expectedBytes: version?.sizeBytes,
+    );
+    return (target: target, version: version);
+  }
+
   /// Builds Emby's official original-file download endpoint. The URL is only
   /// handed to Android's DownloadManager; no download request is made here.
   /// Authentication remains in request headers so no token is persisted in

@@ -1080,8 +1080,7 @@ extension _PlayerPageView on _PlayerPageState {
                                             ),
                                           if (_isServerPlayback && _currentItem != null &&
                                               (_target.mediaSources.length > 1 ||
-                                                  widget.sessionController?.servers.any((server) =>
-                                                      server.id != _activeServer.id && server.token.isNotEmpty) == true))
+                                                  _otherPlaybackServers.isNotEmpty))
                                             _PlayerGlassPillButton(
                                               label: context.l10n.text('切换版本'),
                                               primary: false,
