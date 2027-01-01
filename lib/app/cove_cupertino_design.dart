@@ -790,10 +790,14 @@ Future<T?> showCoveCupertinoGlassMenu<T>({
   Color borderColor = const Color(0x24FFFFFF),
   double radius = 18,
   bool fitToContent = false,
+  bool onMedia = false,
+  bool useRootNavigator = false,
   required WidgetBuilder builder,
 }) {
   assert((anchorContext == null) != (position == null));
-  final navigator = prism.sheetNavigatorOf(context);
+  final navigator = useRootNavigator
+      ? Navigator.of(context, rootNavigator: true)
+      : prism.sheetNavigatorOf(context);
   final overlay = navigator.overlay?.context.findRenderObject();
   if (overlay is! RenderBox || !overlay.hasSize) return Future.value();
   final anchor = anchorContext?.findRenderObject();
@@ -815,27 +819,36 @@ Future<T?> showCoveCupertinoGlassMenu<T>({
       placement: prism.PopupPlacement.belowPoint,
       elevated: prism.ElevatedSurfaceTheme.isIn(context),
       barrierLabel: context.l10n.text('关闭菜单'),
-      builder: (overlayContext) => ConstrainedBox(
-        constraints: constraints,
-        child: CoveCupertinoMaterialSurface(
-          borderRadius: BorderRadius.circular(radius),
-          fallbackColor: fallbackColor,
-          borderColor: borderColor,
-          liquid: true,
-          frostedFallback: true,
-          elevated: true,
-          blur: 16,
-          child: Material(
-            type: MaterialType.transparency,
-            child: fitToContent
-                ? builder(overlayContext)
-                : SizedBox(
-                    width: constraints.maxWidth,
-                    child: builder(overlayContext),
-                  ),
+      builder: (overlayContext) {
+        final surface = ConstrainedBox(
+          constraints: constraints,
+          child: CoveCupertinoMaterialSurface(
+            borderRadius: BorderRadius.circular(radius),
+            fallbackColor: fallbackColor,
+            borderColor: borderColor,
+            liquid: !onMedia,
+            brightness: onMedia ? Brightness.dark : null,
+            frostedFallback: true,
+            elevated: true,
+            blur: 16,
+            child: Material(
+              type: MaterialType.transparency,
+              child: fitToContent
+                  ? builder(overlayContext)
+                  : SizedBox(
+                      width: constraints.maxWidth,
+                      child: builder(overlayContext),
+                    ),
+            ),
           ),
-        ),
-      ),
+        );
+        return onMedia
+            ? prism.Theme(
+                data: prism.ThemeData(brightness: Brightness.dark),
+                child: surface,
+              )
+            : surface;
+      },
     ),
   );
 }

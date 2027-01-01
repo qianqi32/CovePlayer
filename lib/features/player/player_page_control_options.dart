@@ -24,6 +24,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
     final text = anchorContext.l10n;
     final selected = await _showPlayerPanel<AsyncCallback>(
       anchorContext,
+      anchored: true,
       builder: (panel) {
         void choose(AsyncCallback action) =>
             Navigator.of(panel, rootNavigator: true).pop(action);
@@ -340,6 +341,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
   Future<void> _showTouchAdvancedMenu(BuildContext context) async {
     final selected = await _showPlayerPanel<AsyncCallback>(
       context,
+      anchored: true,
       builder: (panel) => _advancedOptions(
         context,
         (action) => Navigator.of(panel, rootNavigator: true).pop(action),

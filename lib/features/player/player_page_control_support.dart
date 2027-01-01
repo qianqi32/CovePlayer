@@ -43,30 +43,43 @@ double _playerTouchMenuWidth(BuildContext context) =>
 Future<T?> _showPlayerTouchMenu<T>({
   required BuildContext context,
   required RelativeRect position,
-  required BoxConstraints constraints,
   required WidgetBuilder builder,
+  bool panel = false,
 }) {
-  final appleTouch = _isCupertinoAndroidPlayer(context);
-  final width = _playerTouchMenuWidth(context);
+  final size = MediaQuery.sizeOf(context);
+  final padding = MediaQuery.viewPaddingOf(context);
+  final width = math.min(
+    panel
+        ? (CoveCupertinoLayout.isAndroidPad(context) ? 352.0 : 304.0)
+        : _playerTouchMenuWidth(context),
+    math.max(0.0, size.width - padding.horizontal - 32),
+  );
+  final rect = position.toRect(Offset.zero & size);
+  final space = math.max(
+    rect.top - padding.top,
+    size.height - padding.bottom - rect.bottom,
+  );
+  final anchor = Rect.fromCenter(
+    center: rect.center,
+    width: width,
+    height: rect.height + 12,
+  );
   return showCoveCupertinoGlassMenu<T>(
     context: context,
-    position: position,
-    constraints: appleTouch
-        ? BoxConstraints(
-            minWidth: width,
-            maxWidth: width,
-            maxHeight: constraints.maxHeight,
-          )
-        : constraints,
-    fallbackColor: appleTouch
-        ? const Color(0xF02C2C30)
-        : const Color(0xF01D1D20),
-    borderColor: appleTouch ? Colors.transparent : const Color(0x24FFFFFF),
-    radius: appleTouch ? CoveCorner.md : 18,
-    fitToContent: appleTouch,
-    builder: (menuContext) => appleTouch
-        ? _playerDarkControlTheme(menuContext, Builder(builder: builder))
-        : builder(menuContext),
+    position: RelativeRect.fromRect(anchor, Offset.zero & size),
+    constraints: BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: math.min(372.0, math.max(144.0, space - 24)),
+    ),
+    onMedia: true,
+    useRootNavigator: panel,
+    fallbackColor: const Color(0xE617181C),
+    borderColor: const Color(0x26FFFFFF),
+    radius: 18,
+    fitToContent: true,
+    builder: (menuContext) =>
+        _playerDarkControlTheme(menuContext, Builder(builder: builder)),
   );
 }
 
@@ -449,8 +462,9 @@ class _PlayerOverlayPanel extends StatelessWidget {
       );
     }
     final appleTouch = _isCupertinoAndroidPlayer(context);
-    final glassPanel =
-        appleTouch && _PlayerPanelNavigatorScope.maybeOf(context) != null;
+    final scope = _PlayerPanelNavigatorScope.maybeOf(context);
+    final floating = scope?.anchored == true;
+    final glassPanel = floating || (appleTouch && scope != null);
     return Material(
       color: glassPanel
           ? Colors.transparent
@@ -462,15 +476,13 @@ class _PlayerOverlayPanel extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+              padding: floating
+                  ? const EdgeInsets.fromLTRB(16, 4, 6, 4)
+                  : const EdgeInsets.fromLTRB(20, 14, 12, 10),
               child: Row(
                 children: [
                   if (androidTouch &&
-                      _PlayerPanelNavigatorScope.maybeOf(context)
-                              ?.navigatorKey
-                              .currentState
-                              ?.canPop() ==
-                          true)
+                      scope?.navigatorKey.currentState?.canPop() == true)
                     _PlayerOverlayIconButton(
                       tooltip: context.l10n.text('返回'),
                       icon: Icons.arrow_back_rounded,
@@ -485,19 +497,20 @@ class _PlayerOverlayPanel extends StatelessWidget {
                           title,
                           maxLines: appleTouch ? 2 : null,
                           overflow: appleTouch ? TextOverflow.ellipsis : null,
-                          style: (appleTouch
-                                  ? CoveTextStyle.headline
-                                  : CoveTextStyle.title3)
-                              .of(context, emphasized: true)
-                              .copyWith(color: foreground),
+                          style:
+                              (appleTouch
+                                      ? CoveTextStyle.headline
+                                      : CoveTextStyle.title3)
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: foreground),
                         ),
                         if (subtitle != null) ...[
                           const SizedBox(height: 4),
                           Text(
                             subtitle!,
-                            style: CoveTextStyle.footnote.of(context).copyWith(
-                              color: secondary,
-                            ),
+                            style: CoveTextStyle.footnote
+                                .of(context)
+                                .copyWith(color: secondary),
                           ),
                         ],
                       ],
@@ -514,9 +527,18 @@ class _PlayerOverlayPanel extends StatelessWidget {
                 ],
               ),
             ),
+            if (floating)
+              const Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: Colors.white12,
+              ),
             Expanded(
               child: ListView(
-                padding: appleTouch
+                padding: floating
+                    ? const EdgeInsets.symmetric(horizontal: 6, vertical: 5)
+                    : appleTouch
                     ? const EdgeInsets.fromLTRB(10, 2, 10, 20)
                     : const EdgeInsets.fromLTRB(8, 0, 8, 18),
                 children: children,
@@ -532,10 +554,12 @@ class _PlayerOverlayPanel extends StatelessWidget {
 class _PlayerPanelNavigatorScope extends InheritedWidget {
   const _PlayerPanelNavigatorScope({
     required this.navigatorKey,
+    required this.anchored,
     required super.child,
   });
 
   final GlobalKey<NavigatorState> navigatorKey;
+  final bool anchored;
 
   static _PlayerPanelNavigatorScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PlayerPanelNavigatorScope>();
@@ -579,6 +603,7 @@ RelativeRect? _playerMenuPosition(BuildContext anchorContext) {
 
 Future<T?> _showPlayerPanel<T>(
   BuildContext context, {
+  bool anchored = false,
   required WidgetBuilder builder,
 }) async {
   final appleTouch = _isCupertinoAndroidPlayer(context);
@@ -613,7 +638,37 @@ Future<T?> _showPlayerPanel<T>(
       ?.onChanged;
   onVisibilityChanged?.call(true);
   final navigatorKey = GlobalKey<NavigatorState>();
+  final anchor = anchored ? _playerMenuPosition(context) : null;
+  final navigator = _PlayerPanelNavigatorScope(
+    navigatorKey: navigatorKey,
+    anchored: anchor != null,
+    child: NavigatorPopHandler<dynamic>(
+      onPopWithResult: (result) => navigatorKey.currentState?.pop(result),
+      child: Navigator(
+        key: navigatorKey,
+        onGenerateRoute: (_) => PageRouteBuilder<T>(
+          pageBuilder: (pageContext, _, _) => builder(pageContext),
+          transitionDuration: Duration.zero,
+        ),
+      ),
+    ),
+  );
   try {
+    if (anchor != null) {
+      return await _showPlayerTouchMenu<T>(
+        context: context,
+        position: anchor,
+        panel: true,
+        builder: (menuContext) => MediaQuery.removePadding(
+          context: menuContext,
+          removeLeft: true,
+          removeRight: true,
+          removeTop: true,
+          removeBottom: true,
+          child: navigator,
+        ),
+      );
+    }
     return await showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
@@ -631,19 +686,6 @@ Future<T?> _showPlayerPanel<T>(
             : (size.width * .42).clamp(240.0, 560.0);
         final radius = pad ? BorderRadius.circular(20)
             : const BorderRadius.horizontal(left: Radius.circular(20));
-        final navigator = _PlayerPanelNavigatorScope(
-          navigatorKey: navigatorKey,
-          child: NavigatorPopHandler<dynamic>(
-            onPopWithResult: (result) => navigatorKey.currentState?.pop(result),
-            child: Navigator(
-              key: navigatorKey,
-              onGenerateRoute: (_) => PageRouteBuilder<T>(
-                pageBuilder: (pageContext, _, _) => builder(pageContext),
-                transitionDuration: Duration.zero,
-              ),
-            ),
-          ),
-        );
         final apple =
             appleTouch ||
             CoveDesignSystemScope.of(panelContext) == CoveInterfaceStyle.cupertino;

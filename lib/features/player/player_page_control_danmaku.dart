@@ -1,182 +1,95 @@
 part of 'player_page.dart';
 
 extension _PlayerControlLayerDanmaku on _PlayerControlLayer {
-  Future<void> _showTouchDanmakuMenu(
-    BuildContext anchorContext,
-  ) => _withControlPanel(() async {
-    final position = _playerMenuPosition(anchorContext);
-    if (position == null) return;
-    final text = anchorContext.l10n;
-    final appleTouch = _isCupertinoAndroidPlayer(anchorContext);
-    final selected = await _showPlayerTouchMenu<int>(
-      context: anchorContext,
-      position: position,
-      constraints: BoxConstraints(
-        minWidth: 250,
-        maxWidth: 300,
-        maxHeight: MediaQuery.sizeOf(anchorContext).height * .75,
-      ),
-      builder: (menuContext) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop(0),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        text.text('启用弹幕'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(color: Colors.white),
-                      ),
+  Future<void> _showTouchDanmakuMenu(BuildContext anchorContext) =>
+      _withControlPanel(() async {
+        final position = _playerMenuPosition(anchorContext);
+        if (position == null) return;
+        final text = anchorContext.l10n;
+        final selected = await _showPlayerTouchMenu<int>(
+          context: anchorContext,
+          position: position,
+          builder: (menuContext) {
+            void choose(int action) => Navigator.of(menuContext).pop(action);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _PlayerOverlayPanelAction(
+                    label: text.text('启用弹幕'),
+                    trailing: CoveCupertinoSwitch(
+                      value: currentDanmakuVisible(),
+                      label: text.text('启用弹幕'),
+                      onChanged: (_) => choose(0),
                     ),
-                    if (appleTouch)
-                      CoveCupertinoSwitch(
-                        value: currentDanmakuVisible(),
-                        label: text.text('启用弹幕'),
-                        onChanged: (_) => Navigator.of(menuContext).pop(0),
-                      )
-                    else
-                      Switch(
-                        value: currentDanmakuVisible(),
-                        onChanged: (_) => Navigator.of(menuContext).pop(0),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  currentDanmakuStatus(anchorContext) ??
-                      text.text('未找到匹配，尝试手动搜索'),
-                  maxLines: 2,
-                  style: appleTouch
-                      ? CoveTextStyle.footnote
+                    onTap: () => choose(0),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        currentDanmakuStatus(anchorContext) ??
+                            text.text('未找到匹配，尝试手动搜索'),
+                        style: CoveTextStyle.footnote
                             .of(menuContext)
-                            .copyWith(color: Colors.white70)
-                      : const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ),
-            ),
-            CoveCupertinoGlassMenuRow(
-              enabled: hasDanmuApiEndpoints,
-              onPressed: () => Navigator.of(menuContext).pop(1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        text.text('搜索弹幕'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(color: Colors.white),
+                            .copyWith(color: Colors.white70),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const Divider(
+                    height: 1,
+                    indent: 14,
+                    endIndent: 14,
+                    color: Colors.white12,
+                  ),
+                  _PlayerOverlayPanelAction(
+                    icon: Icons.search_rounded,
+                    label: text.text('搜索弹幕'),
+                    onTap: hasDanmuApiEndpoints ? () => choose(1) : null,
+                  ),
+                  _PlayerOverlayPanelAction(
+                    icon: Icons.settings_outlined,
+                    label: text.text('显示设置'),
+                    onTap: () => choose(2),
+                  ),
+                  _PlayerOverlayPanelAction(
+                    icon: Icons.layers_outlined,
+                    label: text.text('弹幕来源'),
+                    onTap: () => choose(3),
+                  ),
+                ],
               ),
-            ),
-            const CoveCupertinoMenuDivider(),
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop(2),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.settings_outlined,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        text.text('显示设置'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop(3),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.layers_outlined,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        text.text('弹幕来源'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !anchorContext.mounted) return;
-    if (selected == 0) {
-      onToggleDanmaku();
-    } else if (selected == 1) {
-      if (canRematchDanmaku) {
-        await onManualSearchDanmaku();
-      } else {
-        await onLoadDanmakuFromApi();
-      }
-    } else if (selected == 2) {
-      await _showDanmakuStylePanel(anchorContext);
-    } else {
-      await _showDanmakuPanel(anchorContext);
-    }
-  });
+            );
+          },
+        );
+        if (selected == null || !anchorContext.mounted) return;
+        if (selected == 0) {
+          onToggleDanmaku();
+        } else if (selected == 1) {
+          if (canRematchDanmaku) {
+            await onManualSearchDanmaku();
+          } else {
+            await onLoadDanmakuFromApi();
+          }
+        } else if (selected == 2) {
+          await _showDanmakuStylePanel(anchorContext, anchored: true);
+        } else {
+          await _showDanmakuPanel(anchorContext, anchored: true);
+        }
+      });
 
-  Future<void> _showDanmakuPanel(BuildContext context) {
+  Future<void> _showDanmakuPanel(
+    BuildContext context, {
+    bool anchored = false,
+  }) {
     final text = context.l10n;
     if (defaultTargetPlatform == TargetPlatform.android) {
       return _withControlPanel(
         () => _showPlayerPanel<void>(
           context,
+          anchored: anchored,
           builder: (sheetContext) => AnimatedBuilder(
             animation: Listenable.merge([preferences, trackRevision]),
             builder: (sheetContext, _) => _PlayerOverlayPanel(
@@ -606,7 +519,10 @@ extension _PlayerControlLayerDanmaku on _PlayerControlLayer {
     );
   }
 
-  Future<void> _showDanmakuStylePanel(BuildContext context) {
+  Future<void> _showDanmakuStylePanel(
+    BuildContext context, {
+    bool anchored = false,
+  }) {
     final revisions = <String, int>{};
     void save(String key, Future<void> Function() write) {
       final revision = (revisions[key] ?? 0) + 1;
@@ -626,6 +542,7 @@ extension _PlayerControlLayerDanmaku on _PlayerControlLayer {
 
     return _showPlayerPanel<void>(
       context,
+      anchored: anchored,
       builder: (sheetContext) => AnimatedBuilder(
         animation: preferences,
         builder: (sheetContext, _) => _PlayerOverlayPanel(

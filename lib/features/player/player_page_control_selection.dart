@@ -211,6 +211,7 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
     required bool allowNone,
     required ValueChanged<_Track?> onSelect,
     bool secondary = false,
+    bool anchored = false,
     bool includeSubtitleActions = false,
     bool includeAudio = false,
   }) async {
@@ -218,6 +219,7 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
     final choice = await _withControlPanel(
       () => _showPlayerPanel<_TrackPickerChoice>(
         context,
+        anchored: anchored,
         builder: (context) => AnimatedBuilder(
           animation: trackRevision,
           builder: (context, _) {

@@ -19,19 +19,9 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
         : null;
     if (position != null && anchorContext != null) {
       final activeColor = playerColorScheme(widget.preferences).primary;
-      final menuWidth = _playerTouchMenuWidth(anchorContext);
-      final selected = await showCoveCupertinoGlassMenu<PlayerEnginePreference>(
+      final selected = await _showPlayerTouchMenu<PlayerEnginePreference>(
         context: anchorContext,
         position: position,
-        constraints: BoxConstraints(
-          minWidth: menuWidth,
-          maxWidth: menuWidth,
-          maxHeight: MediaQuery.sizeOf(anchorContext).height * .68,
-        ),
-        fallbackColor: const Color(0xFF1D1D20),
-        borderColor: Colors.transparent,
-        radius: 16,
-        fitToContent: true,
         builder: (menuContext) => SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

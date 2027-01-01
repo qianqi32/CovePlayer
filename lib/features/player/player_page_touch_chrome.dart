@@ -136,6 +136,7 @@ extension _PlayerPageTouchChrome on _PlayerControlLayer {
                 PlayerTool.skip => () => _showTouchSkipMenu(anchor),
                 PlayerTool.audio => () => _showTrackPicker(
                   anchor,
+                  anchored: true,
                   icon: CupertinoIcons.speaker_2,
                   title: label,
                   currentTracks: currentAudioTracks,
@@ -144,6 +145,7 @@ extension _PlayerPageTouchChrome on _PlayerControlLayer {
                 ),
                 PlayerTool.tracks => () => _showTrackPicker(
                   anchor,
+                  anchored: true,
                   icon: CupertinoIcons.captions_bubble,
                   title: label,
                   currentTracks: currentSubtitleTracks,

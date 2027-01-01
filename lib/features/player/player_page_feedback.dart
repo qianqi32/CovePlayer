@@ -243,6 +243,7 @@ extension _PlayerPageFeedback on _PlayerPageState {
       await _withPlayerControlPanel(
         () => _showPlayerPanel<void>(
           host ?? context,
+          anchored: host != null,
           builder: (panelContext) => ValueListenableBuilder<int>(
             valueListenable: refresh,
             builder: (context, _, _) => _PlaybackStatisticsOverlay(

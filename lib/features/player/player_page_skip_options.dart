@@ -8,14 +8,9 @@ extension _PlayerPageSkipOptions on _PlayerControlLayer {
     if (anchor == null) return;
     final choice = _isCupertinoAndroidPlayer(anchorContext)
         ? await _showCupertinoTouchSkipMenu(anchorContext, anchor)
-        : await showCoveCupertinoGlassMenu<String>(
+        : await _showPlayerTouchMenu<String>(
             context: anchorContext,
             position: anchor,
-            constraints: BoxConstraints(
-              minWidth: 150,
-              maxWidth: 170,
-              maxHeight: MediaQuery.sizeOf(anchorContext).height * .8,
-            ),
             builder: (menuContext) => SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -254,18 +249,6 @@ extension _PlayerPageSkipOptions on _PlayerControlLayer {
     RelativeRect anchor,
   ) {
     final text = anchorContext.l10n;
-    final viewport = MediaQuery.sizeOf(anchorContext);
-    final width = _playerTouchMenuWidth(anchorContext);
-    final center = (anchor.left + viewport.width - anchor.right) / 2;
-    final left = (center - width / 2)
-        .clamp(12.0, math.max(12.0, viewport.width - width - 12))
-        .toDouble();
-    final menuPosition = RelativeRect.fromLTRB(
-      left,
-      anchor.top,
-      viewport.width - left - width,
-      anchor.bottom,
-    );
     String policyLabel(SegmentSkipPolicy policy) => text.text(switch (policy) {
       SegmentSkipPolicy.off => '关闭',
       SegmentSkipPolicy.showButton => '显示跳过按钮',
@@ -274,12 +257,7 @@ extension _PlayerPageSkipOptions on _PlayerControlLayer {
 
     return _showPlayerTouchMenu<String>(
       context: anchorContext,
-      position: menuPosition,
-      constraints: BoxConstraints(
-        minWidth: width,
-        maxWidth: width,
-        maxHeight: viewport.height * .76,
-      ),
+      position: anchor,
       builder: (menuContext) => SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -446,6 +424,7 @@ extension _PlayerPageSkipOptions on _PlayerControlLayer {
       _withControlPanel(
         () => _showPlayerPanel<void>(
           context,
+          anchored: true,
           builder: (panelContext) => AnimatedBuilder(
             animation: preferences,
             builder: (panelContext, _) => _PlayerOverlayPanel(

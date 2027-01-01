@@ -248,16 +248,19 @@ extension _PlayerPageTransport on _PlayerControlLayer {
               onPressed: () => unawaited(onShowQueue()),
             ),
           if (audioTracks.isNotEmpty)
-            _PlayerOverlayIconButton(
-              tooltip: text.text('音轨'),
-              icon: Icons.graphic_eq_rounded,
-              onPressed: () => _showTrackPicker(
-                context,
+            Builder(
+              builder: (anchor) => _PlayerOverlayIconButton(
+                tooltip: text.text('音轨'),
                 icon: Icons.graphic_eq_rounded,
-                title: text.text('音轨'),
-                currentTracks: currentAudioTracks,
-                allowNone: false,
-                onSelect: onSelectAudio,
+                onPressed: () => _showTrackPicker(
+                  anchor,
+                  anchored: true,
+                  icon: Icons.graphic_eq_rounded,
+                  title: text.text('音轨'),
+                  currentTracks: currentAudioTracks,
+                  allowNone: false,
+                  onSelect: onSelectAudio,
+                ),
               ),
             ),
           Builder(
