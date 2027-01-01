@@ -702,6 +702,7 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
   required String barrierLabel,
   required List<CoveCupertinoAnchoredMenuItem<T>> items,
   bool onMedia = false,
+  bool multilineDetails = false,
 }) async {
   assert((anchorContext == null) != (anchorRect == null));
   if (items.isEmpty) return null;
@@ -728,6 +729,7 @@ Future<T?> showCoveCupertinoAnchoredMenu<T>(
   if (position() == null) return null;
   T? selected;
   final menu = prism.PopupMenu(
+    multilineDetails: multilineDetails,
     items: covePopupItems(context, items, (value) => selected = value),
   );
   final snapshot = anchor != null && CoveMotion.spatial(context)

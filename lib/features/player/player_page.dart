@@ -215,6 +215,7 @@ part 'player_page_dialogs.dart';
 
 part 'player_page_windows_drawer.dart';
 part 'player_page_overlays.dart';
+part 'player_gesture_feedback.dart';
 part 'player_page_windows_tabs.dart';
 part 'player_page_windows_info.dart';
 part 'player_page_windows_progress.dart';

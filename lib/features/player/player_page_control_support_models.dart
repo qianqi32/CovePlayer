@@ -543,58 +543,6 @@ class _PlayerShortcutsSheet extends StatelessWidget {
   }
 }
 
-class _SystemLevelIndicator extends StatelessWidget {
-  const _SystemLevelIndicator({required this.gesture, required this.level});
-
-  final _VerticalGesture gesture;
-  final double level;
-
-  @override
-  Widget build(BuildContext context) {
-    final isBrightness = gesture == _VerticalGesture.brightness;
-    final percent = (level * 100).round();
-    return Center(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xCC000000),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isBrightness
-                    ? (percent < 34
-                          ? Icons.brightness_low_rounded
-                          : percent < 67
-                          ? Icons.brightness_medium_rounded
-                          : Icons.brightness_high_rounded)
-                    : (percent == 0
-                          ? Icons.volume_off_rounded
-                          : percent < 50
-                          ? Icons.volume_down_rounded
-                          : Icons.volume_up_rounded),
-                color: Colors.white,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${context.l10n.text(isBrightness ? '亮度' : '音量')} $percent%',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 String _subtitleColorLabel(int value) => switch (value) {
   0xFFFFFFFF => '白色',
   0xFFFFFF00 => '黄色',

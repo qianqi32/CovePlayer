@@ -249,7 +249,9 @@ class PlaybackMediaSource {
     return parts.isEmpty ? null : parts.join(' ');
   }
 
-  ({String title, String? detail}) get versionMenuLabel {
+  ({String title, String? detail}) get versionMenuLabel => versionLabel();
+
+  ({String title, String? detail}) versionLabel({bool multiline = false}) {
     final resolution = playbackResolution(width ?? 0, height ?? 0);
     final range = specificationLabels.where(const {
       'Dolby Vision', 'HDR10+', 'HDR10', 'HDR', 'HLG', 'SDR',
@@ -259,8 +261,8 @@ class PlaybackMediaSource {
     final codec = playbackVideoCodec(videoCodec);
     final quality = [
       ?resolution,
-      if (range != null && range != 'SDR') (range == 'Dolby Vision' ? 'DV' : range)
-      else ?codec,
+      if (range != null && range != 'SDR') (range == 'Dolby Vision' ? 'DV' : range),
+      if (multiline || range == null || range == 'SDR') ?codec,
     ].join(' ');
     final title = [
       quality.isEmpty ? label : quality,
@@ -275,10 +277,13 @@ class PlaybackMediaSource {
       if (container != null && !const {'','unknown','null'}.contains(container!.toLowerCase())) container!.toUpperCase(),
       if (audioTracks.isNotEmpty) '♫ ×${audioTracks.length}',
       if (subtitleTracks.isNotEmpty) 'CC ×${subtitleTracks.length}',
+    ].join(' · ');
+    final description = [
+      if (detail.isNotEmpty) detail,
       if (quality.isNotEmpty && !label.startsWith('版本 ') && label != quality &&
           !const {'null','unknown',''}.contains(label.toLowerCase())) label,
-    ].join(' · ');
-    return (title: title, detail: detail.isEmpty ? null : detail);
+    ].join(multiline ? '\n' : ' · ');
+    return (title: title, detail: description.isEmpty ? null : description);
   }
 
   List<String> get specificationLabels {

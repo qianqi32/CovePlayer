@@ -21,7 +21,7 @@ Future<PlaybackMediaSource?> showPlaybackVersionMenu(
   final items = <CoveCupertinoAnchoredMenuItem<PlaybackMediaSource>>[];
   for (final source in sources) {
     if (source.id.isEmpty) continue;
-    final label = source.versionMenuLabel;
+    final label = source.versionLabel(multiline: true);
     items.add(CoveCupertinoAnchoredMenuItem(
       value: source,
       label: label.title,
@@ -35,6 +35,7 @@ Future<PlaybackMediaSource?> showPlaybackVersionMenu(
     anchorContext: anchor,
     barrierLabel: anchor.l10n.text('关闭选项'),
     onMedia: onMedia,
+    multilineDetails: true,
     items: items,
   );
 }

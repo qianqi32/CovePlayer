@@ -787,113 +787,6 @@ extension _PlayerPageView on _PlayerPageState {
                           left: 8,
                           child: _playbackStatisticsOverlay,
                         ),
-                      if (_verticalGesture != null && _systemLevel != null)
-                        _SystemLevelIndicator(
-                          gesture: _verticalGesture!,
-                          level: _systemLevel!,
-                        ),
-                      if (_showLongPressSpeedHint)
-                        Positioned(
-                          top:
-                              MediaQuery.paddingOf(context).top +
-                              (_isWindows && !_windowsFullscreen ? 118 : 86),
-                          left: 0,
-                          right: 0,
-                          child: IgnorePointer(
-                            child: Center(
-                              child: _PlayerControlSurface(
-                                platformViewBackdrop: !_usesNativeVideo,
-                                radius: 18,
-                                surfaceColor: Colors.black.withValues(
-                                  alpha: _isWindows ? .58 : .42,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minWidth: _isWindows ? 156 : 144,
-                                    minHeight: _isWindows ? 44 : 72,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: _isWindows ? 8 : 0,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          _isWindows
-                                              ? Icons.fast_forward_rounded
-                                              : Icons.speed_rounded,
-                                          color: Colors.white70,
-                                          size: _isWindows ? 20 : 22,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _speedLabel(_longPressSpeedValue),
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: _isWindows ? 18 : 28,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
-                                        if (_isWindows) ...[
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            context.l10n.text('临时倍速'),
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (_seekBurstSeconds != 0)
-                        IgnorePointer(child: _SeekBurstFeedback(seconds: _seekBurstSeconds)),
-                      if (_seekPreview != null &&
-                          _seekGestureLabel != null &&
-                          !(!_cancelHorizontalSeek && _seekSliderStart != null &&
-                              _seekThumbnail != null &&
-                              (_canLoadLocalSeekThumbnail(_target) ||
-                                  _canLoadServerSeekThumbnail(_target) ||
-                                  _allowRemotePreview(_target))))
-                        IgnorePointer(
-                          child: Center(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: const Color(0xCC000000),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 12,
-                                ),
-                                child: Text(
-                                  _cancelHorizontalSeek
-                                      ? context.l10n.text('松手取消跳转')
-                                      : _seekGestureLabel!,
-                                  style: TextStyle(
-                                    color: _cancelHorizontalSeek ? Colors.amber : Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
                       if (starting)
                         const IgnorePointer(child: ColoredBox(color: Colors.black)),
                       if (_buffering || starting)
@@ -999,6 +892,7 @@ extension _PlayerPageView on _PlayerPageState {
                         position: position,
                         maximum: maximum,
                       ),
+                      _gestureFeedback(context),
                       if (_isWindows && _windowsSideDrawerOpen)
                         _desktopDrawer(context),
                       if (_isWindows && _windowsOsdMessage != null)

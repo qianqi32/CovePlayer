@@ -1109,6 +1109,7 @@ class CoveLocalizations {
     '查看详情': 'View details',
     '返回': 'Back',
     '分类': 'Categories',
+    '播放选项': 'Playback options',
     '更多播放选项': 'More playback options',
     '投屏（待实现）': 'Cast (planned)',
     '外部播放器播放': 'Play in external player',

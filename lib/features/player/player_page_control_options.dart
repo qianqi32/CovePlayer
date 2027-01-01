@@ -21,220 +21,86 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
     BuildContext anchorContext, {
     bool includeMediaActions = false,
   }) => _withControlPanel(() async {
-    final position = _playerMenuPosition(anchorContext);
-    if (position == null) return;
-    final appleTouch = _isCupertinoAndroidPlayer(anchorContext);
-    final selected = await _showPlayerTouchMenu<String>(
-      context: anchorContext,
-      position: position,
-      constraints: appleTouch
-          ? BoxConstraints(
-              minWidth: 170,
-              maxWidth: 220,
-              maxHeight: MediaQuery.sizeOf(anchorContext).height * .76,
-            )
-          : const BoxConstraints(minWidth: 140, maxWidth: 190),
-      builder: (menuContext) {
-        final contents = Column(
-          mainAxisSize: MainAxisSize.min,
+    final text = anchorContext.l10n;
+    final selected = await _showPlayerPanel<AsyncCallback>(
+      anchorContext,
+      builder: (panel) {
+        void choose(AsyncCallback action) =>
+            Navigator.of(panel, rootNavigator: true).pop(action);
+
+        Widget entry(
+          IconData icon,
+          String label,
+          VoidCallback open, {
+          String? detail,
+        }) => _PlayerOverlayPanelAction(
+          icon: icon,
+          label: text.text(label),
+          detail: detail,
+          onTap: open,
+          trailing: const Icon(
+            Icons.chevron_right_rounded,
+            color: Colors.white60,
+            size: 20,
+          ),
+        );
+
+        return _PlayerOverlayPanel(
+          title: text.text('播放选项'),
           children: [
-            if (includeMediaActions)
-              for (final action in [
-                if (!isLocalPlayback &&
-                    (preferences.playerUiPreferences.showQualityVersionButton &&
-                        mediaSources.length > 1))
-                  ('versions', CupertinoIcons.square_stack_3d_up, '播放版本'),
-                if (!isLocalPlayback &&
-                    (preferences
-                            .playerUiPreferences
-                            .showCrossServerSourceButton &&
-                        supportsOtherSources))
-                  ('sources', CupertinoIcons.globe, '其他服务器版本'),
-                ('skip', CupertinoIcons.forward_end, '跳过片头/片尾'),
-              ])
-                CoveCupertinoGlassMenuRow(
-                  onPressed: () => Navigator.of(menuContext).pop(action.$1),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(action.$2, color: Colors.white, size: 20),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            anchorContext.l10n.text(action.$3),
-                            style: _playerTouchMenuLabel(menuContext),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+            if (includeMediaActions) ...[
+              if (!isLocalPlayback &&
+                  preferences.playerUiPreferences.showQualityVersionButton &&
+                  mediaSources.length > 1)
+                entry(
+                  CupertinoIcons.square_stack_3d_up,
+                  '播放版本',
+                  () => choose(() => _showTouchMediaSources(anchorContext)),
                 ),
-            if (supportsEngineSwitch) ...[
-              CoveCupertinoGlassMenuRow(
-                onPressed: () => Navigator.of(menuContext).pop('engine'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.settings_outlined,
-                        color: Colors.white,
-                        size: appleTouch ? 20 : 16,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              anchorContext.l10n.text('播放内核'),
-                              style: appleTouch
-                                  ? _playerTouchMenuLabel(menuContext)
-                                  : const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              '当前：${_playerEngineDisplayName(inspectorSnapshot.engine)}',
-                              style: appleTouch
-                                  ? CoveTextStyle.footnote
-                                        .of(menuContext)
-                                        .copyWith(color: Colors.white70)
-                                  : const TextStyle(
-                                      color: Colors.white60,
-                                      fontSize: 10,
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+              if (!isLocalPlayback &&
+                  preferences.playerUiPreferences.showCrossServerSourceButton &&
+                  supportsOtherSources)
+                entry(
+                  CupertinoIcons.globe,
+                  '其他服务器版本',
+                  () => choose(() async => onShowOtherSources()),
                 ),
+              entry(
+                CupertinoIcons.forward_end,
+                '跳过片头/片尾',
+                () => choose(() => _showTouchSkipMenu(anchorContext)),
               ),
-              const CoveCupertinoMenuDivider(),
             ],
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop('osd'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 16,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        anchorContext.l10n.text('OSD 信息'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
+            if (supportsEngineSwitch)
+              entry(
+                Icons.settings_outlined,
+                '播放内核',
+                () => choose(() => onTogglePlaybackEngine(anchorContext)),
+                detail: _playerEngineDisplayName(inspectorSnapshot.engine),
               ),
+            entry(
+              Icons.info_outline_rounded,
+              'OSD 信息',
+              () => choose(() => onShowPlaybackInformation(anchorContext)),
             ),
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop('settings'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 16,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        anchorContext.l10n.text('播放设置'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            entry(
+              Icons.tune_rounded,
+              '播放设置',
+              () => _showTouchPlaybackSettings(panel),
             ),
-            CoveCupertinoGlassMenuRow(
-              onPressed: () => Navigator.of(menuContext).pop('advanced'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      color: Colors.white,
-                      size: appleTouch ? 20 : 16,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        anchorContext.l10n.text('更多播放选项'),
-                        style: appleTouch
-                            ? _playerTouchMenuLabel(menuContext)
-                            : const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
+            entry(
+              Icons.more_horiz_rounded,
+              '更多播放选项',
+              () => _showPlayerPanel<void>(
+                panel,
+                builder: (_) => _advancedOptions(anchorContext, choose),
               ),
             ),
           ],
         );
-        return appleTouch ? SingleChildScrollView(child: contents) : contents;
       },
     );
-    if (!anchorContext.mounted) return;
-    switch (selected) {
-      case 'versions':
-        await _showTouchMediaSources(anchorContext);
-      case 'sources':
-        onShowOtherSources();
-      case 'skip':
-        await _showTouchSkipMenu(anchorContext);
-      case 'engine':
-        await onTogglePlaybackEngine(anchorContext);
-      case 'osd':
-        await onShowPlaybackInformation(anchorContext);
-      case 'settings':
-        await _showTouchPlaybackSettings(anchorContext);
-      case 'advanced':
-        await _showTouchAdvancedMenu(anchorContext);
-    }
+    if (anchorContext.mounted) await selected?.call();
   });
 
   Future<void> _updateTouchPlaybackSettings(
@@ -472,7 +338,20 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
   }
 
   Future<void> _showTouchAdvancedMenu(BuildContext context) async {
-    final appleTouch = _isCupertinoAndroidPlayer(context);
+    final selected = await _showPlayerPanel<AsyncCallback>(
+      context,
+      builder: (panel) => _advancedOptions(
+        context,
+        (action) => Navigator.of(panel, rootNavigator: true).pop(action),
+      ),
+    );
+    if (context.mounted) await selected?.call();
+  }
+
+  Widget _advancedOptions(
+    BuildContext context,
+    ValueChanged<AsyncCallback> choose,
+  ) {
     final actions = _moreActions(
       context,
       supportsAnime4k: supportsAnime4k,
@@ -491,75 +370,20 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
       supportsCast: supportsCast,
       onCast: onCast,
     );
-    final selected = await _showPlayerTouchMenu<CoveMenuAction>(
-      context: context,
-      position:
-          _playerMenuPosition(context) ??
-          RelativeRect.fromLTRB(
-            MediaQuery.sizeOf(context).width - 200,
-            64,
-            12,
-            0,
+    return _PlayerOverlayPanel(
+      title: context.l10n.text('更多播放选项'),
+      children: [
+        for (final action in actions)
+          _PlayerOverlayPanelAction(
+            icon: action.icon,
+            label: action.label,
+            selected: action.selected,
+            onTap: action.onPressed == null
+                ? null
+                : () => choose(() async => action.onPressed!()),
           ),
-      constraints: BoxConstraints(
-        minWidth: 180,
-        maxWidth: 260,
-        maxHeight: MediaQuery.sizeOf(context).height * .75,
-      ),
-      builder: (menuContext) {
-        final contents = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final action in actions)
-              CoveCupertinoGlassMenuRow(
-                enabled: action.onPressed != null,
-                onPressed: action.onPressed == null
-                    ? null
-                    : () => Navigator.of(menuContext).pop(action),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  child: Row(
-                    children: [
-                      if (action.icon != null) ...[
-                        if (appleTouch &&
-                            action.icon == Icons.photo_camera_outlined)
-                          const CovePlayerIcon(
-                            CovePlayerGlyph.camera,
-                            color: Colors.white,
-                            size: 20,
-                          )
-                        else
-                          Icon(
-                            action.icon,
-                            color: appleTouch ? Colors.white : Colors.white70,
-                            size: appleTouch ? 20 : 18,
-                          ),
-                        const SizedBox(width: 12),
-                      ],
-                      Expanded(
-                        child: Text(
-                          action.label,
-                          style: appleTouch
-                              ? _playerTouchMenuLabel(menuContext)
-                              : const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-        return appleTouch ? SingleChildScrollView(child: contents) : contents;
-      },
+      ],
     );
-    if (context.mounted) selected?.onPressed?.call();
   }
 
   List<CoveMenuAction> _moreActions(

@@ -534,37 +534,10 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                             ),
                                     ),
                                     if (seekThumbnailPositionMs != null)
-                                      Container(
-                                        margin: const EdgeInsets.only(
-                                          bottom: 6,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.72,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          clock(
-                                            Duration(
-                                              milliseconds:
-                                                  seekThumbnailPositionMs!,
-                                            ),
-                                          ),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            fontFeatures: [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 5),
+                                        child: _GesturePill(
+                                          text: clock(Duration(milliseconds: seekThumbnailPositionMs!)),
                                         ),
                                       ),
                                   ],

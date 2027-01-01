@@ -1858,7 +1858,14 @@ const _menuMaxWidth = 280.0;
 const _defaultMaxVisibleItems = 7;
 
 class PopupMenu extends StatefulWidget {
-  const PopupMenu({super.key, required this.items, this.maxVisibleItems});
+  const PopupMenu({
+    super.key,
+    required this.items,
+    this.maxVisibleItems,
+    this.multilineDetails = false,
+  });
+
+  final bool multilineDetails;
 
   static final double labelMaxWidth =
       _menuMaxWidth - 2 * _cardInset - _itemPadding.horizontal;
@@ -2006,6 +2013,7 @@ class _PopupMenuState extends State<PopupMenu>
   /// A menu given its own cap builds only the rows in view, since building
   /// them all costs its first frame a row each; its rows share one height.
   bool _buildsLazily(_MenuLevel level) =>
+      !widget.multilineDetails &&
       widget.maxVisibleItems != null &&
       level.owner == null &&
       level.items.every(
@@ -2121,7 +2129,7 @@ class _PopupMenuState extends State<PopupMenu>
         top: 0,
         fromWidth: _menuMinWidth,
         minWidth: _menuMinWidth,
-        maxWidth: _menuMaxWidth,
+        maxWidth: widget.multilineDetails ? 380 : _menuMaxWidth,
       ),
     ];
     for (final step in _path) {
@@ -2389,6 +2397,9 @@ class _PopupMenuState extends State<PopupMenu>
     final enabled = onTap != null;
     final color = item.danger ? colorScheme.error : colorScheme.onSurface;
     final foregroundColor = enabled ? color : color.opacity30;
+    final subtitle = widget.multilineDetails
+        ? item.detail ?? item.subtitle
+        : item.subtitle;
     Widget? arrow;
     if (item.subItems.isNotEmpty) {
       arrow = GlyphIcon(
@@ -2450,11 +2461,13 @@ class _PopupMenuState extends State<PopupMenu>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildLabel(context, item, foregroundColor, enabled),
-                    if (item.subtitle case final subtitle?)
+                    if (subtitle != null)
                       EmojiText(
                         subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: widget.multilineDetails ? null : 2,
+                        overflow: widget.multilineDetails
+                            ? TextOverflow.clip
+                            : TextOverflow.ellipsis,
                         style: AppTextStyle.footnote
                             .of(context)
                             .copyWith(
@@ -2501,12 +2514,14 @@ class _PopupMenuState extends State<PopupMenu>
     final style = AppTextStyle.subheadline.of(context);
     final label = EmojiText(
       item.label,
-      maxLines: item.labelLines,
-      overflow: TextOverflow.ellipsis,
+      maxLines: widget.multilineDetails ? null : item.labelLines,
+      overflow: widget.multilineDetails
+          ? TextOverflow.clip
+          : TextOverflow.ellipsis,
       style: style.copyWith(color: color),
     );
     final detail = item.detail;
-    if (detail == null) {
+    if (widget.multilineDetails || detail == null) {
       return label;
     }
     final secondary = context.colorScheme.onSurfaceVariant;
