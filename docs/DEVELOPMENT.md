@@ -131,7 +131,7 @@ CI 执行架构检查、格式检查、静态分析和测试。只修改文档�
 ### 标准发布与补挂约定
 
 1. **仓库分工**：日常开发使用 `CovePlayer`，对外发布使用 `CovePlayer-Public`（`qianqi32/CovePlayer`），Android TV 源码独立维护在 `CovePlayer-TV`（`qianqi32/CovePlayer-TV`）。
-2. **中文更新日志**：每次发布须对照上一个公开发布版本，梳理从开发仓同步的新增功能与修复，按模块撰写简洁中文更新日志（通过 `release_notes` 或环境变量 `RELEASE_NOTES` 传入 `tool/release_page.cjs`），不得只留 GitHub 自动生成的对比链接。
+2. **中文更新日志**：从 v0.1.2 起，正式版和尝鲜版均沿用 [v0.1.2 编号格式](../tool/release_notes/v0.1.2.md)。在「更新日志」下依次列出「新增」「优化」「修复」，每组从 1 开始编号，每条说明一项用户可感知的变化。注明平台与使用限制，验收说明另列。正式版以上一个正式版为基线，合并期间所有尝鲜版及后续改动，去重并剔除已撤回功能。尝鲜版只列上次公开发布后的变化。
 3. **五平台统一资产与下载徽章表**：每个对外版本尽量配齐 5 个平台，统一由 `tool/release_page.cjs` 生成总下载量徽章与 shields.io 下载表（顺序：Android、Android TV、Windows、Linux、iOS）：
    - **Android & Windows**：由 `release.yml` 自动构建并随 Release 上传。
    - **Linux x64**：运行 `linux.yml`（填入相同 `release_version`），使用 `ubuntu-24.04` 并保留 `libwebkit2gtk-4.1-dev`、`libsoup-3.0-dev`、`libcurl4-openssl-dev`、`libssl-dev`、`zlib1g-dev`、`libmpv-dev` 等依赖；产物 `CovePlayer_linux_*_x64.tar.gz` 上传至同一 Release。
@@ -139,7 +139,7 @@ CI 执行架构检查、格式检查、静态分析和测试。只修改文档�
    - **Android TV 独立版资产镜像**：从 `qianqi32/CovePlayer-TV` 最新正式版下载 3 个核心包（`CovePlayer-TV-<ver>-arm64-v8a.apk`、`CovePlayer-TV-<ver>-armeabi-v7a.apk`、`CovePlayer-TV-Lite-<ver>.apk`）并直接上传到本次 `CovePlayer` Release 资产列表，用户无需跳转外部仓库即可下载（文件名使用连字符，不与手机端 `_arm64-v8a.apk` 冲突；`x86` / `x86_64` 仍引导至 TV 独立发布页）。`tool/release_page.cjs` 会优先自动识别本版本中的 TV 资产并生成本版本直链，未附带时回退到 `CovePlayer-TV/releases/latest` 动态徽章。
 4. **补传后刷新与核验**：所有补挂资产上传完成后，须按线上最新完整资产列表重新运行 `tool/release_page.cjs`（以 UTF-8 编码提交）刷新 Release 正文，并复核全部资产大小、中文显示与下载链接有效性。
 
-手动发布时可填写 `release_notes`（中文 Markdown）。发布页按本次上传的文件生成下载表。Linux 与 iOS 体验包在 main 单独构建，补发时填写对应的 `release_version`（如 `0.1.1-dev.16`），上传后按实际附件更新下载表。
+公开发布前准备 `tool/release_notes/<完整标签>.md`，也可手动填写 `release_notes` 覆盖文件内容。正文从三级标题开始，脚本自动添加「更新日志」。发布页按本次上传的文件生成下载表。Linux 与 iOS 体验包在 main 单独构建，补发时填写对应的 `release_version`（如 `0.1.1-dev.16`），上传后按实际附件更新下载表。
 
 在 Actions 运行 **iOS unsigned IPA**，下载并解压 `ios-unsigned`。工作流从固定 Flutter 模板生成 iOS 工程，复用 Release 的服务配置。IPA 需自行签名才能安装，不是 TestFlight 包。首次验收请使用测试账号，确认局域网授权、登录、播放、字幕和重启后的凭据保存。
 

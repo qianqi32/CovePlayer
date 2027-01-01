@@ -5,9 +5,17 @@ const files = paths.map(file => basename(file));
 const repo = process.env.GITHUB_REPOSITORY;
 const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const notesPath = /^v\d+\.\d+\.\d+$/.test(tag) && join(__dirname, 'release_notes', tag + '.md');
+const notesPath = /^v\d+\.\d+\.\d+(?:-dev\.\d+)?$/.test(tag) && join(__dirname, 'release_notes', tag + '.md');
 const notes = process.env.RELEASE_NOTES?.trim() ||
   (notesPath && existsSync(notesPath) ? readFileSync(notesPath, 'utf8').trim() : '');
+const sections = notes.split(/^### /m);
+for (const [index, title] of ['新增', '优化', '修复'].entries()) {
+  const [heading, ...lines] = (sections[index + 1] || '').split(/\r?\n/).filter(line => line.trim());
+  if (sections[0].trim() || heading !== title || !lines.length ||
+      lines.some((line, i) => !line.trimEnd().startsWith(`${i + 1}. `))) {
+    throw new Error('发布前请按 tool/release_notes/v0.1.2.md 的格式填写新增、优化、修复，各组从 1 开始编号');
+  }
+}
 const downloads = [];
 
 function add(platform, suffix, label, color, logo) {
@@ -73,7 +81,7 @@ add('Windows', '_x64_portable.zip', 'Portable-x64', '67b7d1', 'windows');
 add('Linux（体验版）', '_x64.tar.gz', 'tar.gz-x64', 'e95420', 'linux');
 add('iOS（体验版，需自行签名）', '_unsigned.ipa', 'IPA-Unsigned', '555555', 'apple');
 
-if (notes) console.log('## 更新日志\n\n' + notes + '\n');
+console.log('## 更新日志\n\n' + notes + '\n');
 console.log('<div align="center"><img alt="下载量" src="https://img.shields.io/github/downloads/' +
   repo + '/' + tag + '/total?style=flat-square&amp;logo=github"></div>\n');
 console.log('<table>');

@@ -9,7 +9,7 @@ on:
         options: [none, preview_build, preview, stable]
         default: none
       release_notes:
-        description: 中文更新日志（可选，支持 Markdown）
+        description: 中文更新日志（新增、优化、修复分组编号，留空读取对应标签的 Markdown 文件）
         type: string
         default: ''
       signed_android:
