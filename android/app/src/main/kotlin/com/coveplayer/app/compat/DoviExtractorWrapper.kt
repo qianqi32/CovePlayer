@@ -33,9 +33,8 @@ class DoviExtractorOutputWrapper(
       return TrueHdTrackOutput(original).also { trackOutputs.add(it) }
     }
     if (type == C.TRACK_TYPE_VIDEO && dvMode != DvConversionMode.DISABLED) {
-      return DoviConvertingTrackOutput(original, dvMode, emitLog).also {
+      return DoviConvertingTrackOutput(original, dvMode, emitLog, onVideoTrackWrapped).also {
         trackOutputs.add(it)
-        onVideoTrackWrapped(it)
       }
     }
     return original

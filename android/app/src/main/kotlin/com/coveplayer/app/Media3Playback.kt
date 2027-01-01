@@ -550,6 +550,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                                     context.applicationContext, sessionId, attemptId, url, startPositionMs,
                                     policy, libass != null, sourceMimeType, CoveNetworkPolicy.withUserAgent(headers),
                                     ignoreInvalidCertificates, mediaProxyRoute,
+                                    DvPlaybackPath(context).apply {
+                                        allowConversion = !adaptive && sourceMimeType != MimeTypes.VIDEO_MP2T
+                                    },
                                 )
                                 pendingSource = next
                                 next.prepare(data, hls, upstream)
@@ -864,12 +867,18 @@ internal class Media3Player : EventChannel.StreamHandler {
             dataSourceFactory,
             subtitlePolicy.maximumSubtitleBytes,
         )
+        // 预载只保留显示能力的判断结果，播放接管时重新核对外接屏与当前显示模式。
+        val currentPath = DvPlaybackPath(context).apply {
+            allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
+        }
         val mismatch = when {
             candidate == null -> null
             preloadedRange == null -> "cache_key_changed"
             candidate.session != previousSession || candidate.session != preloadedRange.session ||
                 candidate.attempt != preloadedRange.attempt -> "session_changed"
             onExtensionFailure == null -> "extension_fallback"
+            candidate.dvPath.allowConversion != currentPath.allowConversion ||
+                currentPath.allowConversion && candidate.dvPath.mode != currentPath.mode -> "video_policy_changed"
             clearCacheAfterPlayback -> "cache_cleared_after_playback"
             else -> candidate.mismatch(url, startPositionMs, subtitlePolicy, exoLibassEnabled, sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
         }
@@ -886,8 +895,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val path = playingSource?.dvPath ?: DvPlaybackPath(context)
-        path.allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
+        val path = playingSource?.dvPath ?: currentPath
         path.preferSoftware = videoDecoderPreference == "preferSoftware"
         if (path.allowConversion && !isMusic) {
             path.hdrMode = (videoProcessing?.get("hdrMode") as? String)
@@ -1154,9 +1162,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 val nativeP7 = videoError && failed?.codecs?.let {
                     it.startsWith("dvhe.07", true) || it.startsWith("dvh1.07", true)
                 } == true
-                val converted = path.convertedTrack?.convertedFormat
-                val convertedFailure = invalidRpu != null || (videoError && converted != null &&
-                    failed?.codecs == converted.codecs && failed?.id == converted.id)
+                val convertedFailure = invalidRpu != null || (videoError && path.conversion(failed) != null)
                 val next = when {
                     dvPath !== path || !path.allowConversion -> null
                     path.mode == DvConversionMode.DISABLED && nativeP7 && invalidRpu != null ->
@@ -1181,8 +1187,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                         }
                         "original-hdr"
                     } else if (next != null) {
-                        path.mode = next
-                        path.convertedTrack = null
+                        path.retryConversion(next)
                         "dv-${next.name}"
                     } else {
                         if ((error as? ExoPlaybackException)?.rendererName == "CoveFfmpegVideoRenderer") {
@@ -2615,13 +2620,13 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "audioOutput" to outputAudio,
                 "dvPath" to dvPath?.let { path ->
                     if (path.synthesisStatus != null) return@let path.synthesisStatus
-                    val track = path.convertedTrack
-                    val converted = track?.convertedFormat
-                    if (converted != null && videoFormat != null && converted.codecs == videoFormat.codecs &&
-                        converted.id == videoFormat.id) {
-                        val output = if (path.mode == DvConversionMode.DV81) "P8.1 RPU=${track.convertedRpuCount}" else "HEVC BL"
-                        listOfNotNull("P7 -> $output", path.fallbackReason).joinToString(" / ")
-                    } else null
+                    val track = path.conversion(videoFormat) ?: return@let null
+                    val output = when {
+                        path.mode == DvConversionMode.DV81 -> "P8.1 RPU=${track.convertedRpuCount}"
+                        track.hdr10Base -> "HDR10 BL"
+                        else -> "HEVC BL"
+                    }
+                    listOfNotNull("P7 -> $output", path.fallbackReason).joinToString(" / ")
                 },
                 "audioDecoder" to audioDecoderName,
                 "inputBitrate" to inputBitrate,

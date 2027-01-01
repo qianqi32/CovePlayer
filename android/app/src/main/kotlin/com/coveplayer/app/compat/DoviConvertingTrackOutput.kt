@@ -3,16 +3,19 @@ package com.coveplayer.app
 
 import android.util.Log
 import androidx.media3.common.C
+import androidx.media3.common.ColorInfo
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.ParserException
+import androidx.media3.container.NalUnitUtil
 import androidx.media3.extractor.TrackOutput
 
 /**
  * TrackOutput wrapper that processes DV Profile 7 HEVC samples based on conversion mode:
  *
  * - DV81: Convert RPU NALs via libdovi mode 2 to Profile 8.1, present as
- *   video/dolby-vision with dvhe.08.XX codec string. Conversion failures drop
- *   that RPU instead of forwarding Profile 7 metadata into a Profile 8.1 stream.
+ *   video/dolby-vision with dvhe.08.XX codec string. Conversion failures trigger
+ *   a bounded retry with the compatible base layer.
  * - HEVC_STRIP: Strip DV RPU/EL NALs, present as plain video/hevc.
  *
  * Two modes of NAL framing (auto-detected):
@@ -29,7 +32,8 @@ import androidx.media3.extractor.TrackOutput
 class DoviConvertingTrackOutput(
   delegate: TrackOutput,
   private val dvMode: DvConversionMode = DvConversionMode.HEVC_STRIP,
-  private val emitLog: ((String, String, String) -> Unit)? = null
+  private val emitLog: ((String, String, String) -> Unit)? = null,
+  private val onConverted: ((DoviConvertingTrackOutput) -> Unit)? = null
 ) : BufferedTransformingTrackOutput(delegate, INITIAL_BUFFER_SIZE) {
 
   companion object {
@@ -43,6 +47,8 @@ class DoviConvertingTrackOutput(
   }
 
   @Volatile var convertedFormat: Format? = null
+    private set
+  var hdr10Base = false
     private set
   var conversionActive = false
     private set
@@ -81,7 +87,7 @@ class DoviConvertingTrackOutput(
   override fun format(format: Format) {
     convertedFormat = null
     conversionActive = false
-    if (format.drmInitData == null) {
+    if (format.drmInitData == null && format.cryptoType == C.CRYPTO_TYPE_NONE) {
       val codecs = format.codecs
       if (isDvProfile7Codec(codecs)) {
         val codecString = codecs ?: ""
@@ -98,6 +104,17 @@ class DoviConvertingTrackOutput(
             "(${format.initializationData.mapIndexed { i, d -> "$i:${d.size}B" }.joinToString()})"
         )
         val strippedInitializationData = stripInitializationData(format.initializationData)
+        val color = baseLayerColor(format, strippedInitializationData)
+        hdr10Base = color?.colorTransfer == C.COLOR_TRANSFER_ST2084 &&
+          color.colorSpace == C.COLOR_SPACE_BT2020 && color.lumaBitdepth == 10 &&
+          color.chromaBitdepth == 10 && color.colorRange != C.COLOR_RANGE_FULL
+        if (dvMode == DvConversionMode.DV81 && color != null &&
+          (color.colorTransfer !in setOf(Format.NO_VALUE, C.COLOR_TRANSFER_ST2084) ||
+            color.colorSpace !in setOf(Format.NO_VALUE, C.COLOR_SPACE_BT2020) ||
+            color.lumaBitdepth !in setOf(Format.NO_VALUE, 10) ||
+            color.chromaBitdepth !in setOf(Format.NO_VALUE, 10) || color.colorRange == C.COLOR_RANGE_FULL)) {
+          throw InvalidDvRpu("Incompatible P7 base layer")
+        }
 
         val newFormat = when (dvMode) {
           DvConversionMode.DV81 -> {
@@ -108,6 +125,7 @@ class DoviConvertingTrackOutput(
             logInfo("DV81: rewriting to $newCodecs, config=${dvConfigRecord.size}B")
 
             format.buildUpon()
+              .setColorInfo(color)
               .setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION)
               .setCodecs(newCodecs)
               .setInitializationData(strippedInitializationData + dvConfigRecord)
@@ -117,6 +135,7 @@ class DoviConvertingTrackOutput(
             // HEVC_STRIP: present as plain HEVC
             logInfo("HEVC_STRIP: rewriting to video/hevc")
             format.buildUpon()
+              .setColorInfo(color)
               .setSampleMimeType(MimeTypes.VIDEO_H265)
               .setCodecs(null)
               .setInitializationData(strippedInitializationData)
@@ -129,6 +148,7 @@ class DoviConvertingTrackOutput(
             "codecs=${newFormat.codecs}, initData=${newFormat.initializationData.size} entries"
         )
         convertedFormat = newFormat
+        onConverted?.invoke(this)
         delegate.format(newFormat)
         return
       }
@@ -166,9 +186,7 @@ class DoviConvertingTrackOutput(
       }
     } catch (e: Exception) {
       if (dvMode == DvConversionMode.DV81) throw InvalidDvRpu("NAL conversion failed", e)
-      outputIsProcessed = false
-      logError("NAL processing failed, passing raw sample", e)
-      if (inputLength == 0) -1 else inputLength
+      throw ParserException.createForMalformedContainer("Invalid P7 base layer", e)
     }
     if (dvMode == DvConversionMode.DV81) {
       if (rpuConversionFailureCount > failures) throw InvalidDvRpu("Invalid P7 RPU")
@@ -386,12 +404,7 @@ class DoviConvertingTrackOutput(
         ((inputBuffer[pos + 2].toInt() and 0xFF) shl 8) or
         (inputBuffer[pos + 3].toInt() and 0xFF)
 
-      if (nalLen <= 0 || pos + 4 + nalLen > dataEnd) {
-        if (sampleCount < 5) {
-          logWarn("Bad NAL length $nalLen at pos ${pos - dataOffset} (data.size=$dataLen)")
-        }
-        break
-      }
+      require(nalLen in 2..(dataEnd - pos - 4)) { "Invalid HEVC NAL length" }
 
       val nalStart = pos + 4
       val action = processNalInline(nalStart, nalLen)
@@ -421,6 +434,7 @@ class DoviConvertingTrackOutput(
 
       pos += 4 + nalLen
     }
+    require(pos == dataEnd) { "Truncated HEVC NAL length" }
 
     sampleCount++
     if (sampleCount <= 3 || (sampleCount % 500 == 0L)) {
@@ -487,6 +501,34 @@ class DoviConvertingTrackOutput(
           "rpuFailures=$rpuConversionFailureCount, rpuTooSmall=$rpuOutputTooSmallCount"
       )
     }
+  }
+
+  // P7 通常有 HDR10 基础层。SPS 明确给出的参数优先于容器，缺失时保留容器声明。
+  private fun baseLayerColor(format: Format, initialization: List<ByteArray>): ColorInfo? {
+    for (data in initialization) {
+      var start = findStartCodeEnd(data, 0) ?: continue
+      while (start + 2 < data.size) {
+        val end = findNextStartCodeOffset(data, start) ?: data.size
+        if ((data[start].toInt() ushr 1) and 63 == 33) {
+          val sps = try {
+            NalUnitUtil.parseH265SpsNalUnit(data, start, end, null)
+          } catch (error: RuntimeException) {
+            logWarn("P7 SPS unavailable: ${error.javaClass.simpleName}")
+            return format.colorInfo
+          }
+          if (sps.nalHeader.layerId == 0) {
+            val color = format.colorInfo?.buildUpon() ?: ColorInfo.Builder()
+            if (sps.colorTransfer != Format.NO_VALUE) color.setColorTransfer(sps.colorTransfer)
+            if (sps.colorSpace != Format.NO_VALUE) color.setColorSpace(sps.colorSpace)
+            if (sps.colorRange != Format.NO_VALUE) color.setColorRange(sps.colorRange)
+            return color.setLumaBitdepth(8 + sps.bitDepthLumaMinus8)
+              .setChromaBitdepth(8 + sps.bitDepthChromaMinus8).build()
+          }
+        }
+        start = findStartCodeEnd(data, end) ?: break
+      }
+    }
+    return format.colorInfo
   }
 
   private fun stripInitializationData(initializationData: List<ByteArray>): List<ByteArray> {
@@ -649,11 +691,6 @@ class DoviConvertingTrackOutput(
   private fun logWarn(message: String) {
     Log.w(TAG, message)
     emitLog?.invoke("warn", "dv-convert", message)
-  }
-
-  private fun logError(message: String, throwable: Throwable) {
-    Log.e(TAG, message, throwable)
-    emitLog?.invoke("error", "dv-convert", "$message: ${throwable.message}")
   }
 
 }

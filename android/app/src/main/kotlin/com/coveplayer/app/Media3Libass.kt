@@ -211,7 +211,24 @@ internal class Media3Libass(
 @UnstableApi
 internal class DvPlaybackPath(context: Context) {
     @Volatile var mode = DoviBridge.getConversionMode(context)
-    @Volatile var convertedTrack: DoviConvertingTrackOutput? = null
+    private val convertedTracks = mutableMapOf<String?, DoviConvertingTrackOutput>()
+
+    @Synchronized fun recordConversion(sourceMode: DvConversionMode, track: DoviConvertingTrackOutput) {
+        if (sourceMode == mode) convertedTracks[track.convertedFormat?.id] = track
+    }
+
+    @Synchronized fun conversion(format: Format?): DoviConvertingTrackOutput? {
+        if (format == null) return null
+        val track = convertedTracks[format.id] ?: return null
+        val converted = track.convertedFormat ?: return null
+        return track.takeIf { converted.codecs == format.codecs && converted.sampleMimeType == format.sampleMimeType }
+    }
+
+    @Synchronized fun retryConversion(next: DvConversionMode) {
+        mode = next
+        convertedTracks.clear()
+    }
+
     @Volatile var dynamicHdr: String? = null
     var allowConversion = true
     var hdrMode = "original"
@@ -229,13 +246,13 @@ internal class DvPlaybackPath(context: Context) {
 internal fun playbackExtractors(path: DvPlaybackPath, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
     val defaults = streamingExtractors().setSubtitleParserFactory(parser)
     return ExtractorsFactory {
-        val mode = path.mode
+        val mode = if (path.allowConversion) path.mode else DvConversionMode.DISABLED
         defaults.createExtractors().map { extractor ->
             val inner = if (extractor is MatroskaExtractor) ass?.mkvExtractor() ?: extractor else extractor
             val video = if ((mode != DvConversionMode.DISABLED && inner is MatroskaExtractor) ||
                 inner is Mp4Extractor || inner is FragmentedMp4Extractor
             ) DoviExtractorWrapper(inner, mode, onTrack = { track ->
-                if (path.mode == mode) path.convertedTrack = track
+                path.recordConversion(mode, track)
             }) else inner
             if (inner is MatroskaExtractor) CuelessSeekExtractorWrapper(video) else video
         }.toTypedArray()

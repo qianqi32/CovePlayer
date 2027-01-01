@@ -29,8 +29,8 @@ internal class NextMediaSource(
     private val headers: Map<String, String>,
     private val ignoreInvalidCertificates: Boolean,
     private val route: CoveMediaProxyRoute,
+    val dvPath: DvPlaybackPath,
 ) {
-    val dvPath = DvPlaybackPath(context)
     val loopers = PlaybackLooperProvider()
     private val playbackHandler = Handler(loopers.obtainLooper())
     private val item = MediaItem.Builder().setUri(url).setMimeType(mime).build()

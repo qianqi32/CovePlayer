@@ -704,7 +704,7 @@ final _vividPattern = RegExp(
   r'^(?:Tunneling / )?CUVA / (?:unparsed|MaxRGB=\d{1,4},\d{1,4},\d{1,4} / SEI=\d+)$',
 );
 final _exoDvPattern = RegExp(
-  r'^P7 -> (?:P8\.1 RPU=\d+|HEVC BL)(?: / (?:ERROR_CODE_[A-Z_]+|Invalid P7 RPU|Missing P7 keyframe RPU|NAL conversion failed))?$',
+  r'^P7 -> (?:P8\.1 RPU=\d+|HEVC BL|HDR10 BL)(?: / (?:ERROR_CODE_[A-Z_]+|Invalid P7 RPU|Incompatible P7 base layer|Missing P7 keyframe RPU|NAL conversion failed))?$',
 );
 final _exoPathPattern = RegExp(r'^(?:Tunneling / )?DV / frames=\d+$');
 
@@ -858,6 +858,7 @@ const _fixedTechnicalValues = <String>{
   'source_not_ready',
   'source_unavailable',
   'request_changed',
+  'video_policy_changed',
   'cache_key_changed',
   'current_buffer_low',
   'background',

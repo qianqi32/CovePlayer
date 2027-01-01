@@ -782,11 +782,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "mediaCodecs" -> result.success(deviceMediaCodecs())
                     "displayHdrTypes" -> {
-                        @Suppress("DEPRECATION")
-                        val screen = window.decorView.display
-                        val types = if (Build.VERSION.SDK_INT >= 24) {
-                            screen?.hdrCapabilities?.supportedHdrTypes
-                        } else null
+                        val types = window.decorView.display?.let(DoviBridge::getDisplayHdrTypes)
                         result.success(types?.asList()?.mapNotNull { type ->
                             when (type) {
                                 1 -> "Dolby Vision"

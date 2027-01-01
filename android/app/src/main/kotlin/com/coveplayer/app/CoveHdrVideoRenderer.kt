@@ -46,7 +46,7 @@ internal class CoveHdrVideoRenderer(
         if (!hevc || !path.allowConversion || path.hdrMode == "original" || path.synthesisFailed ||
             format.cryptoType != C.CRYPTO_TYPE_NONE || format.sampleMimeType != MimeTypes.VIDEO_H265 ||
             MimeTypes.isDolbyVisionCodec(format.codecs, null) || color.colorSpace != C.COLOR_SPACE_BT2020 ||
-            color.colorRange == C.COLOR_RANGE_FULL || path.convertedTrack?.convertedFormat == format) return null
+            color.colorRange == C.COLOR_RANGE_FULL || path.conversion(format) != null) return null
         hlg = color.colorTransfer == C.COLOR_TRANSFER_HLG
         if (hlg && path.hdrMode !in listOf("hlg", "all")) return null
         if (!hlg && (color.colorTransfer != C.COLOR_TRANSFER_ST2084 || path.hdrMode == "hlg")) return null
@@ -55,7 +55,7 @@ internal class CoveHdrVideoRenderer(
         val fps = format.frameRate
         level = when {
             format.width <= 0 || format.height <= 0 || fps > 60.1f -> 0
-            format.width <= 1280 && pixels <= 1280 * 720 -> if (fps in 0f..24.1f) 1 else 2
+            format.width <= 1280 && pixels <= 1280 * 720 && fps in 0f..30.1f -> if (fps <= 24.1f) 1 else 2
             format.width <= 1920 && pixels <= 1920 * 1080 -> when {
                 fps in 0f..24.1f -> 3
                 fps in 0f..30.1f -> 4
@@ -64,6 +64,7 @@ internal class CoveHdrVideoRenderer(
             format.width <= 3840 && pixels <= 3840 * 2160 -> when {
                 fps in 0f..24.1f -> 6
                 fps in 0f..30.1f -> 7
+                fps in 0f..48.1f -> 8
                 else -> 9
             }
             else -> 0
@@ -114,8 +115,7 @@ internal class CoveHdrVideoRenderer(
         val dv = if (format.drmInitData == null && parts?.firstOrNull() in listOf("dvhe", "dvh1"))
             parts?.getOrNull(1)?.toIntOrNull() else null
         inspectNativeP7 = dv == 7 && path.allowConversion && path.mode == DvConversionMode.DISABLED && DoviBridge.isAvailable()
-        val converted = path.convertedTrack?.convertedFormat
-        val convertedP8 = dv == 8 && converted != null && converted.id == format.id
+        val convertedP8 = dv == 8 && path.conversion(format) != null
         requireDv = format.takeIf { dv == 5 || (dv == 7 && path.allowConversion) || convertedP8 }
         if (dv != null && requireDv != null &&
             !DoviBridge.supportsStream(dv, parts?.getOrNull(2)?.toIntOrNull(),
@@ -149,7 +149,7 @@ internal class CoveHdrVideoRenderer(
         }
         if (hevc && !buffer.isEncrypted) {
             val data = buffer.data
-            if (data != null && (writer != null || buffer.isKeyFrame || path.dynamicHdr != null)) {
+            if (data != null) {
                 sei.inspect(data)
                 sei.type?.let { path.dynamicHdr = it }
                 if (sei.type == "HDR Vivid") {

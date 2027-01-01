@@ -341,7 +341,7 @@ object DoviBridge {
     display.hdrCapabilities
   }.onFailure { Log.w(TAG, "Failed to query display HDR capabilities", it) }.getOrNull()
 
-  private fun getDisplayHdrTypes(display: Display): IntArray {
+  internal fun getDisplayHdrTypes(display: Display): IntArray {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       runCatching { display.mode.supportedHdrTypes }
         .onSuccess { return it }

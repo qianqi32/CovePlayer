@@ -55,6 +55,14 @@ Windows 必须分发完整的 `build/windows/x64/runner/Release/`。
 
 Windows 便携包通过根目录的 `CovePlayer.portable` 标记启用 `userdata/`；安装版使用系统用户数据目录。
 
+## Android 视频输出
+
+Exo 默认走 MediaCodec。P7 转换先从 HEVC 基础层 SPS 读取位深和色彩参数，缺失字段沿用容器声明。只有 10 位 BT.2020 PQ 且未声明全范围时，播放诊断才标记 HDR10 基础层。预载接管时复核当前显示模式。用户主动开启合成杜比后，播放器按 HDR10 静态信息或单窗口 ST 2094-40 的 MaxRGB 生成 P8.1，按 HLG 映射生成 P8.4。合成 RPU 不含原厂逐场景调色。CUVA 005.1 数据保留在原始 HEVC 码流中，诊断中的 MaxRGB 是最小、平均、最大三个 12 位编码值。
+
+Exo 软件解码动态链接现有 Android MPV 包中的 FFmpeg 8.0.1。更新 `mpvRevision` 时同步核对 libavcodec、libavutil、libswscale 的 ABI 和公共头文件。插帧用 ONNX Runtime CPU 执行，动态模型按长边 512、320、192 像素分档，尺寸对齐到 32。每 20 次按 p95 与原帧间隔的 75% 比较，严重超时提前降档。固定尺寸模型不改输入大小，超出预算时停止插帧。计数只包含成功提交到 Surface 的中间帧。
+
+现有 Android MPV 使用带 `dv_p7_mode` 的构建。诊断读取实际解码器、像素格式与 gpu-next 重映射阶段。P010 只说明像素布局，无法单独证明 RPU 已参与纠色。当前构建没有逐帧 RPU 应用计数接口，保留未确认状态，不叠加其他播放器的二进制补丁。
+
 ## Windows libmpv
 
 项目通过 `third_party/media_kit` 保留 Windows 回调销毁修复，并通过 `third_party/media_kit_libs_windows_video` 固定本地 libmpv 包。不要用独立 `mpv.exe` 替换 `libmpv-2.dll`。
