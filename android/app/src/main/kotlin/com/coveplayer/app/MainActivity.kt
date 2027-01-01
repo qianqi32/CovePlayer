@@ -901,7 +901,10 @@ class MainActivity : FlutterFragmentActivity() {
                 if (DoviBridge.deviceSupportsDvProfile8) add("dv8")
             }
         }
-        return mapOf("video" to video.toList(), "audio" to audio.toList(), "dv" to profiles)
+        return mapOf("video" to video.toList(), "audio" to audio.toList(), "dv" to profiles,
+            "screen" to DoviBridge.screenTypes(this),
+            "environment" to listOf(android.os.Build.FINGERPRINT, android.os.Build.MODEL,
+                android.os.Build.SUPPORTED_ABIS.first(), BuildConfig.MPV_REVISION))
     }
 
     private fun registerOrientationChannel(messenger: BinaryMessenger) {

@@ -74,6 +74,9 @@ class _MpvVideoState extends State<MpvVideo> {
   double? _containerFps;
   String? _enhancementStatus;
   int? _dvProfile;
+  bool _dvHardwarePending=false;
+  Map<String,String>? _beforeDv;
+  MpvRenderTelemetry? _telemetry;
   bool _dvSoftwareRetry = false;
 
   @override

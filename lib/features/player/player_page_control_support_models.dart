@@ -191,7 +191,7 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
           MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
         if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
             snapshot.dvDetails?.startsWith('P7') == true)
-          MapEntry('Dolby Vision 处理', snapshot.enhancementStatus ??
+          MapEntry(snapshot.enhancementStatus?.contains('屏幕能力') == true ? 'MPV 渲染' : 'Dolby Vision 处理', snapshot.enhancementStatus ??
               (snapshot.dvDetails?.startsWith('P7 ->') == true ? '已丢弃增强层' : '增强层合成未验证')),
         MapEntry(snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径', snapshot.renderPath ?? ''),
         if (snapshot.interpolation case final String state) ...[

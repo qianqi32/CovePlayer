@@ -174,6 +174,17 @@ object DoviBridge {
     }
   }
 
+  fun screenTypes(context: Context): List<String> =
+    getCurrentDisplay(context)?.let { display ->
+      getDisplayHdrTypes(display).map { when (it) {
+        1 -> "Dolby Vision"
+        2 -> "HDR10"
+        3 -> "HLG"
+        4 -> "HDR10+"
+        else -> "HDR $it"
+      } }
+    }.orEmpty()
+
   fun displaySupportsDolbyVision(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
       Log.i(TAG, "Display Dolby Vision support: false (HDR capabilities require API 24, device API=${Build.VERSION.SDK_INT})")

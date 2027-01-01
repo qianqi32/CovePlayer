@@ -63,7 +63,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField("String", "MPV_REVISION", "\"$mpvRevision\"")
         applicationId = "com.coveplayer.app"
         minSdk = 26
         externalNativeBuild.cmake.arguments.add("-DCOVE_FFMPEG_DIR=${mpvJni.get().asFile.invariantSeparatorsPath}")

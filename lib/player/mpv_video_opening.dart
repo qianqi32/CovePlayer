@@ -212,6 +212,7 @@ extension _MpvOpening on _MpvVideoState {
         log.prefix.startsWith('ffmpeg') &&
         (log.text.contains('Dolby Vision RPU conversion failed') ||
             log.text.contains('No usable Dolby Vision profile 7 path'))) {
+      _finishDv(false);
       _dvSoftwareRetry = true;
       unawaited(_retryDvSoftware());
     }
@@ -323,9 +324,9 @@ extension _MpvOpening on _MpvVideoState {
 
   // 在解封装完成、视频解码器创建前读取码流，避免依赖服务器的 DV 标签。
   Future<void> _routeDolbyVision(NativePlayer native) async {
-    native.useAndroidGpuNext = false;
-    if (widget.dolbyVisionMode == MpvDolbyVisionMode.off) return;
     try {
+      await _restoreDv(native);
+      if (widget.dolbyVisionMode == MpvDolbyVisionMode.off) return;
       final count =
           int.tryParse(await native.getProperty('track-list/count')) ?? 0;
       for (var index = 0; index < count; index++) {
@@ -342,8 +343,10 @@ extension _MpvOpening on _MpvVideoState {
         final supported = codecs.contains('dv$profile');
         final convert = profile == 7 && !supported && codecs.contains('dv8');
         // P5 没有可直接显示的兼容基础层，不能剥离元数据后按普通 HEVC 播放。
-        final reshape = widget.dolbyVisionMode == MpvDolbyVisionMode.software ||
-            (profile == 5 && !supported);
+        final plan=resolveMpvDvPlan(dvProfile:profile,mode:widget.dolbyVisionMode,
+          profiles:codecs,history:MpvDvCache.local.state(profile!));
+        final reshape=plan.hwdec=='no';
+        await _beginDv(native,plan);
         final mode = convert
             ? 'convert'
             : supported
@@ -368,7 +371,7 @@ extension _MpvOpening on _MpvVideoState {
         );
         await native.setProperty(
           'hwdec',
-          reshape ? 'no' : 'mediacodec-copy',
+          plan.hwdec,
           throwOnError: true,
         );
         native.useAndroidGpuNext = true;
@@ -376,13 +379,14 @@ extension _MpvOpening on _MpvVideoState {
         if (wid != null && wid != 0 && wid != -1) {
           await native.setProperty(
             'vo',
-            'gpu-next',
+            plan.vo,
             waitForInitialization: false,
             throwOnError: true,
           );
         }
         await native.setProperty('dither', 'fruit', throwOnError: false);
         _dvProfile = profile;
+        _dvHardwarePending=!reshape;
         _enhancementStatus = reshape
             ? '请求 gpu-next 软件重映射'
             : convert
@@ -394,6 +398,7 @@ extension _MpvOpening on _MpvVideoState {
       }
     } on Object catch (error) {
       if (_disposed) return;
+      await _restoreDv(native);
       _enhancementStatus = '杜比视界路由设置失败';
       RuntimeDiagnosticLog.instance.record(
         level: RuntimeDiagnosticLevel.warning,

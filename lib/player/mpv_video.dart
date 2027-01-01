@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'mpv_dv_render_policy.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,7 @@ import 'subtitle_font_store.dart';
 import 'mpv_stream_recovery.dart';
 
 part 'mpv_video_state.dart';
+part 'mpv_video_render.dart';
 part 'mpv_video_options.dart';
 part 'mpv_video_opening.dart';
 part 'mpv_video_diagnostics.dart';

@@ -45,6 +45,7 @@ extension _MpvDiagnostics on _MpvVideoState {
       );
     } on TimeoutException {
       if (_disposed || _reportedOpenFailure || _reportedFirstFrame) return;
+      _finishDv(false);
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_timeout',
         level: RuntimeDiagnosticLevel.warning,
@@ -83,13 +84,12 @@ extension _MpvDiagnostics on _MpvVideoState {
         read('current-vo'),
         read('video-frame-info/interlaced'),
         read('cache-speed'),
-        if (_streamRecovery.fileSize == null) read('file-size'),
-        if (_streamRecovery.format == null) read('file-format'),
+        read('file-size'),
+        read('file-format'),
       ]);
       if (_disposed || _reportedOpenFailure) return;
-      var index = 8;
-      _streamRecovery.fileSize ??= int.tryParse(values[index++] ?? '');
-      _streamRecovery.format ??= values[index];
+      _streamRecovery.fileSize ??= int.tryParse(values[8] ?? '');
+      _streamRecovery.format ??= values[9];
       _hardware = switch (values[0]) {
         null => null,
         'no' => false,
@@ -119,7 +119,8 @@ extension _MpvDiagnostics on _MpvVideoState {
         _streamRecovery.cancelWatchdog();
         widget.onFirstFrame();
       }
-      _emitSnapshot();
+      await _renderStats(values,read);
+      if (!_disposed) _emitSnapshot();
     } finally {
       _readingDecodeStats = false;
     }
@@ -233,7 +234,7 @@ extension _MpvDiagnostics on _MpvVideoState {
         videoFrameRate: video.fps ?? _containerFps,
         renderPath: _renderPath,
         dvProfile: _dvProfile,
-        enhancementStatus: _enhancementStatus,
+        enhancementStatus: _telemetry == null ? _enhancementStatus : [_enhancementStatus, _telemetry!.summary].nonNulls.join('\n'),
         inputBitrate: _inputBitrate,
         videoHardware: _hardware,
         decoderDrops: _decoderDrops,

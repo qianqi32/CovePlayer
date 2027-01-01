@@ -13,6 +13,8 @@ import 'core/storage/cove_storage_backend.dart';
 import 'core/storage/app_preferences.dart';
 import 'features/player/windows_external_mpv_session.dart';
 
+import 'player/mpv_dv_render_policy.dart';
+
 void main() {
   runZonedGuarded(
     () async {
@@ -29,6 +31,15 @@ void main() {
         await CrashReporter.instance.initialize();
       } on Object {
         CrashReporter.instance.installGlobalHandlersNow();
+      }
+      if (DeviceCapabilities.environment.isNotEmpty) {
+        try {
+          await MpvDvCache.local.load(DeviceCapabilities.environment);
+        } on Object catch (error) {
+          RuntimeDiagnosticLog.instance.record(level:RuntimeDiagnosticLevel.warning,
+              category:RuntimeDiagnosticCategory.playback,event:'mpv_probe_load_failed',
+              fields:{'type':error.runtimeType});
+        }
       }
       final preferences = AppPreferences(config: appConfig);
       try {
