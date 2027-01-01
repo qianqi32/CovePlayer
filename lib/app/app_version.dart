@@ -7,7 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 class CoveAppVersion {
   const CoveAppVersion._();
 
-  static const releaseVersion = '0.1.2-dev.102';
+  static const releaseVersion = '0.1.2-dev.103';
   static const releaseStage = 'preview';
   static const fallback = releaseVersion;
   static const _buildVersion = String.fromEnvironment('COVE_BUILD_VERSION');
