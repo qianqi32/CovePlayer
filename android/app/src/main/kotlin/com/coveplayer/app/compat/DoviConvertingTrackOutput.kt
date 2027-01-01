@@ -104,7 +104,7 @@ class DoviConvertingTrackOutput(
             // Parse DV level from codec string: "dvhe.07.06" → 6
             val level = codecString.split('.').getOrNull(2)?.toIntOrNull() ?: 6
             val newCodecs = "dvhe.08.%02d".format(java.util.Locale.ROOT, level)
-            val dvConfigRecord = buildDv81ConfigRecord(level)
+            val dvConfigRecord = dv8ConfigRecord(level, 1)
             logInfo("DV81: rewriting to $newCodecs, config=${dvConfigRecord.size}B")
 
             format.buildUpon()
@@ -656,25 +656,26 @@ class DoviConvertingTrackOutput(
     emitLog?.invoke("error", "dv-convert", "$message: ${throwable.message}")
   }
 
-  /**
-   * Build a 24-byte DOVIDecoderConfigurationRecord for DV Profile 8.1.
-   *
-   * Binary layout (from Dolby Vision spec):
-   * byte[0]:    dv_version_major = 1
-   * byte[1]:    dv_version_minor = 0
-   * byte[2]:    dv_profile (7 bits) | dv_level MSB (1 bit)
-   * byte[3]:    dv_level low 5 bits (5 bits) | rpu_present (1) | el_present (1) | bl_present (1)
-   * byte[4]:    bl_compatibility_id (4 bits) | md_compression (2 bits) | reserved (2 bits)
-   * byte[5-23]: reserved (zeros)
-   */
-  private fun buildDv81ConfigRecord(level: Int): ByteArray {
-    val record = ByteArray(24)
-    record[0] = 0x01 // dv_version_major = 1
-    record[1] = 0x00 // dv_version_minor = 0
-    record[2] = ((8 shl 1) or ((level ushr 5) and 0x01)).toByte() // profile=8 | level MSB
-    record[3] = (((level and 0x1F) shl 3) or 0x05).toByte() // level low 5 | rpu=1 el=0 bl=1
-    record[4] = (1 shl 4).toByte() // bl_compatibility_id=1 (HDR10)
-    // bytes 5-23 remain 0 (reserved)
-    return record
-  }
+}
+
+/**
+ * Build a 24-byte DOVIDecoderConfigurationRecord for DV Profile 8.1 / 8.4.
+ *
+ * Binary layout (from Dolby Vision spec):
+ * byte[0]:    dv_version_major = 1
+ * byte[1]:    dv_version_minor = 0
+ * byte[2]:    dv_profile (7 bits) | dv_level MSB (1 bit)
+ * byte[3]:    dv_level low 5 bits (5 bits) | rpu_present (1) | el_present (1) | bl_present (1)
+ * byte[4]:    bl_compatibility_id (4 bits) | md_compression (2 bits) | reserved (2 bits)
+ * byte[5-23]: reserved (zeros)
+ */
+internal fun dv8ConfigRecord(level: Int, compatibility: Int): ByteArray {
+  val record = ByteArray(24)
+  record[0] = 0x01 // dv_version_major = 1
+  record[1] = 0x00 // dv_version_minor = 0
+  record[2] = ((8 shl 1) or ((level ushr 5) and 0x01)).toByte() // profile=8 | level MSB
+  record[3] = (((level and 0x1F) shl 3) or 0x05).toByte() // level low 5 | rpu=1 el=0 bl=1
+  record[4] = (compatibility shl 4).toByte()
+  // bytes 5-23 remain 0 (reserved)
+  return record
 }

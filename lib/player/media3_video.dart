@@ -65,6 +65,7 @@ class Media3Video extends StatefulWidget {
     this.normalizeMovies = false,
     this.boostDialogue = false,
     required this.exoLibassEnabled,
+    this.exoHdrMode = ExoHdrMode.original,
     required this.streamingCacheSizeBytes,
     required this.clearCacheAfterPlayback,
     required this.bufferTimeLimit,
@@ -159,6 +160,7 @@ class Media3Video extends StatefulWidget {
   final bool normalizeMovies;
   final bool boostDialogue;
   final bool exoLibassEnabled;
+  final ExoHdrMode exoHdrMode;
   final int streamingCacheSizeBytes;
   final bool clearCacheAfterPlayback;
   final BufferTimeLimit bufferTimeLimit;
@@ -236,6 +238,7 @@ class _Media3VideoState extends State<Media3Video> {
         'normalizeMovies': widget.normalizeMovies,
         'boostDialogue': widget.boostDialogue,
         'exoLibassEnabled': widget.exoLibassEnabled,
+        'videoProcessing': {'hdrMode': widget.exoHdrMode.name},
         'streamingCacheSizeBytes': widget.streamingCacheSizeBytes,
         'clearCacheAfterPlayback': widget.clearCacheAfterPlayback,
         'bufferTimeLimitSeconds': widget.bufferTimeLimit.seconds,

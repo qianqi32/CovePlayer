@@ -111,10 +111,14 @@ SOFTWARE.
 - Android libmpv and FFmpeg binaries from https://github.com/edde746/mpv-build/releases/tag/binaries-android, revision 046978adf55a. Retain the upstream build configuration, component licenses and corresponding source when distributing.
 - The Android Media3 video renderer dynamically links those same FFmpeg libraries. Build headers are from https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz (LGPL-2.1-or-later, license included in the header archive), with avconfig.h for little-endian Android.
 - libdovi 2.3.1 from https://github.com/edde746/libdovi-builds/releases/tag/v2.3.1, upstream https://github.com/quietvoid/dovi_tool.
+- Profile 8.1 / 8.4 mapping and RPU syntax adapted from quietvoid/dovi_tool 2.1.2 (MIT), https://github.com/quietvoid/dovi_tool/tree/2.1.2/dolby_vision/src/rpu.
+- Microsoft ONNX Runtime Android 1.22.0 (MIT), https://github.com/microsoft/onnxruntime/tree/v1.22.0. Retain the [third-party notices](https://github.com/microsoft/onnxruntime/blob/v1.22.0/ThirdPartyNotices.txt) when distributing. No model weights are bundled.
 
 MIT License
 
 Copyright (c) 2026 quietvoid
+Copyright (c) 2024 quietvoid
+Copyright (c) Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

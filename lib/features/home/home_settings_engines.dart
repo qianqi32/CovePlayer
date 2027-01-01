@@ -605,6 +605,23 @@ extension _HomeSettingsEngines on _SettingsTabState {
         ],
         onSelected: preferences.setExoVideoDecodeMode,
       ),
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+      CoveSettingsChoiceTile<ExoHdrMode>(
+        icon: Icons.hdr_on_outlined,
+        title: context.l10n.text('合成杜比视界（实验）'),
+        subtitle: context.l10n.text('仅支持兼容的 HEVC 10 位片源和 P8 设备，失败时恢复原始 HDR'),
+        value: preferences.playerUiPreferences.exoHdrMode,
+        choices: [
+          CoveSettingsChoice(value: ExoHdrMode.original, label: context.l10n.text('保留原始 HDR')),
+          const CoveSettingsChoice(value: ExoHdrMode.hdr10Plus, label: 'HDR10+ → P8.1'),
+          const CoveSettingsChoice(value: ExoHdrMode.hdr10, label: 'HDR10 → P8.1'),
+          const CoveSettingsChoice(value: ExoHdrMode.hlg, label: 'HLG → P8.4'),
+          CoveSettingsChoice(value: ExoHdrMode.all, label: context.l10n.text('所有兼容的 HDR 片源')),
+        ],
+        onSelected: (value) => preferences.setPlayerUiPreferences(
+          preferences.playerUiPreferences.copyWith(exoHdrMode: value),
+        ),
+      ),
     CoveSettingsChoiceTile<DecoderPreference>(
       icon: Icons.audiotrack_outlined,
       title: context.l10n.text('音频解码策略'),

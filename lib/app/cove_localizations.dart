@@ -910,6 +910,11 @@ class CoveLocalizations {
     '记住手动匹配和每部影片的弹幕轨道开关':
         'Remember manual matches and each title\'s danmaku tracks',
     'MPV HDR 色调映射': 'MPV HDR tone mapping',
+    '合成杜比视界（实验）': 'Synthesize Dolby Vision (experimental)',
+    '保留原始 HDR': 'Keep original HDR',
+    '所有兼容的 HDR 片源': 'All compatible HDR sources',
+    '仅支持兼容的 HEVC 10 位片源和 P8 设备，失败时恢复原始 HDR':
+        'Requires compatible 10-bit HEVC and a P8 device. Reverts to original HDR on failure.',
     '选择的内核': 'Preferred engine',
     '当前内核': 'Current engine',
     '内核状态': 'Engine status',

@@ -661,6 +661,8 @@ String? sanitizePlaybackTechnicalValue(String? value) {
   }
   if (_exoOutputPattern.hasMatch(redacted) ||
       _exoDvPattern.hasMatch(redacted) ||
+      _syntheticDvPattern.hasMatch(redacted) ||
+      _vividPattern.hasMatch(redacted) ||
       _exoPathPattern.hasMatch(redacted) ||
       _fixedTechnicalValues.contains(redacted) ||
       _isResolution(redacted) ||
@@ -678,6 +680,12 @@ String? sanitizePlaybackTechnicalValue(String? value) {
 
 final _exoOutputPattern = RegExp(
   r'^(?:PCM|IEC61937|encoding \d{1,3}|(?:AC3|E-AC3(?: JOC)?|DTS(?:-HD)?|TrueHD) passthrough) / \d{4,6} Hz / \d{1,2} ch$',
+);
+final _syntheticDvPattern = RegExp(
+  r'^(?:(?:HDR10\+? -> P8\.1|HLG -> P8\.4) / synthetic RPU=\d+|Original HDR / (?:capability|decoder|NAL|CUVA|HDR10\+|no ST2094|buffer|RPU))$',
+);
+final _vividPattern = RegExp(
+  r'^(?:Tunneling / )?CUVA / (?:unparsed|MaxRGB=\d{1,4},\d{1,4},\d{1,4} / SEI=\d+)$',
 );
 final _exoDvPattern = RegExp(
   r'^P7 -> (?:P8\.1 RPU=\d+|HEVC BL)(?: / (?:ERROR_CODE_[A-Z_]+|Invalid P7 RPU|Missing P7 keyframe RPU|NAL conversion failed))?$',

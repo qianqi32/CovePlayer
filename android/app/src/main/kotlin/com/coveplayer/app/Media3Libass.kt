@@ -214,6 +214,11 @@ internal class DvPlaybackPath(context: Context) {
     @Volatile var convertedTrack: DoviConvertingTrackOutput? = null
     @Volatile var dynamicHdr: String? = null
     var allowConversion = true
+    var hdrMode = "original"
+    @Volatile var synthesizing = false
+    @Volatile var synthesisFailed = false
+    @Volatile var synthesisStatus: String? = null
+    @Volatile var vividStatus: String? = null
     var preferSoftware = false
     @Volatile var forceSoftware = false
     @Volatile var softwareFailed = false

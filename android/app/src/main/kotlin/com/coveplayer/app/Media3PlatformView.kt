@@ -49,6 +49,7 @@ internal class Media3ViewFactory(
         val normalizeMovies = parameters["normalizeMovies"] == true
         val boostDialogue = parameters["boostDialogue"] == true
         val exoLibassEnabled = parameters["exoLibassEnabled"] as? Boolean ?: true
+        val videoProcessing = parameters["videoProcessing"] as? Map<*, *>
         val streamingCacheSizeBytes =
             (parameters["streamingCacheSizeBytes"] as? Number)?.toLong() ?: 0L
         val clearCacheAfterPlayback =
@@ -150,6 +151,7 @@ internal class Media3ViewFactory(
             normalizeMovies,
             boostDialogue,
             exoLibassEnabled,
+            videoProcessing,
             streamingCacheSizeBytes,
             clearCacheAfterPlayback,
             bufferTimeLimitSeconds,
@@ -230,6 +232,7 @@ internal class Media3PlatformView(
     normalizeMovies: Boolean,
     boostDialogue: Boolean,
     exoLibassEnabled: Boolean,
+    videoProcessing: Map<*, *>?,
     streamingCacheSizeBytes: Long,
     clearCacheAfterPlayback: Boolean,
     bufferTimeLimitSeconds: Int,
@@ -345,6 +348,7 @@ internal class Media3PlatformView(
                 initialSubtitleDisabled,
                 isLive = isLive,
                 sourceMimeType = sourceMimeType,
+                videoProcessing = videoProcessing,
                 onExtensionFailure = if (extensions) { position ->
                     android.util.Log.w("CoveMedia3", "extension failure; retry with standard Media3")
                     start(false, position)

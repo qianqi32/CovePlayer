@@ -8,6 +8,8 @@ enum DoubleTapAction { seek, toggle, off }
 
 enum LongPressAction { off, slow, fast }
 
+enum ExoHdrMode { original, hdr10Plus, hdr10, hlg, all }
+
 class PlayerUiPreferences {
   int get seekBackwardSeconds => rewindSeconds;
   int get seekForwardSeconds => forwardSeconds;
@@ -93,6 +95,7 @@ class PlayerUiPreferences {
     this.hdrSubtitlePeakNits = 400,
     this.mpvHdrToneMapping = MpvHdrToneMapping.automatic,
     this.mpvHdrTargetPeakNits = 0,
+    this.exoHdrMode = ExoHdrMode.original,
     this.videoAudioMode = VideoAudioMode.original,
     this.danmakuHeatmapStyle = DanmakuHeatmapStyle.area,
     this.danmakuRenderer = DanmakuRenderer.canvas,
@@ -204,6 +207,7 @@ class PlayerUiPreferences {
   final int hdrSubtitlePeakNits;
   final MpvHdrToneMapping mpvHdrToneMapping;
   final int mpvHdrTargetPeakNits;
+  final ExoHdrMode exoHdrMode;
   final VideoAudioMode videoAudioMode;
   final DanmakuHeatmapStyle danmakuHeatmapStyle;
   final DanmakuRenderer danmakuRenderer;
@@ -285,6 +289,7 @@ class PlayerUiPreferences {
     int? hdrSubtitlePeakNits,
     MpvHdrToneMapping? mpvHdrToneMapping,
     int? mpvHdrTargetPeakNits,
+    ExoHdrMode? exoHdrMode,
     VideoAudioMode? videoAudioMode,
     DanmakuHeatmapStyle? danmakuHeatmapStyle,
     DanmakuRenderer? danmakuRenderer,
@@ -387,6 +392,7 @@ class PlayerUiPreferences {
     hdrSubtitlePeakNits: hdrSubtitlePeakNits ?? this.hdrSubtitlePeakNits,
     mpvHdrToneMapping: mpvHdrToneMapping ?? this.mpvHdrToneMapping,
     mpvHdrTargetPeakNits: mpvHdrTargetPeakNits ?? this.mpvHdrTargetPeakNits,
+    exoHdrMode: exoHdrMode ?? this.exoHdrMode,
     videoAudioMode: videoAudioMode ?? this.videoAudioMode,
     danmakuHeatmapStyle: danmakuHeatmapStyle ?? this.danmakuHeatmapStyle,
     danmakuRenderer: danmakuRenderer ?? this.danmakuRenderer,
@@ -469,6 +475,7 @@ class PlayerUiPreferences {
     'hdrSubtitlePeakNits': hdrSubtitlePeakNits,
     'mpvHdrToneMapping': mpvHdrToneMapping.name,
     'mpvHdrTargetPeakNits': mpvHdrTargetPeakNits,
+    'exoHdrMode': exoHdrMode.name,
     'videoAudioMode': videoAudioMode.name,
     'danmakuHeatmapStyle': danmakuHeatmapStyle.name,
     'danmakuRenderer': danmakuRenderer.name,
@@ -677,6 +684,7 @@ class PlayerUiPreferences {
           hdrSubtitlePeakNits == other.hdrSubtitlePeakNits &&
           mpvHdrToneMapping == other.mpvHdrToneMapping &&
           mpvHdrTargetPeakNits == other.mpvHdrTargetPeakNits &&
+          exoHdrMode == other.exoHdrMode &&
           videoAudioMode == other.videoAudioMode &&
           danmakuHeatmapStyle == other.danmakuHeatmapStyle &&
           danmakuRenderer == other.danmakuRenderer &&
@@ -753,6 +761,7 @@ class PlayerUiPreferences {
     hdrSubtitlePeakNits,
     mpvHdrToneMapping,
     mpvHdrTargetPeakNits,
+    exoHdrMode,
     videoAudioMode,
     danmakuHeatmapStyle,
     danmakuRenderer,

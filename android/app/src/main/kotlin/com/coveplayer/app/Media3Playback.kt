@@ -705,6 +705,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         initialSubtitleDisabled: Boolean,
         isLive: Boolean = false,
         sourceMimeType: String? = null,
+        videoProcessing: Map<*, *>? = null,
         onExtensionFailure: ((Long) -> Unit)? = null,
     ): ExoPlayer {
         val previousPreload = completedPreload
@@ -888,6 +889,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         val path = playingSource?.dvPath ?: DvPlaybackPath(context)
         path.allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
         path.preferSoftware = videoDecoderPreference == "preferSoftware"
+        if (path.allowConversion && !isMusic) {
+            path.hdrMode = (videoProcessing?.get("hdrMode") as? String)
+                ?.takeIf { it in setOf("hdr10Plus", "hdr10", "hlg", "all") } ?: "original"
+        }
         if (onExtensionFailure != null) dvPath = path
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
@@ -1137,13 +1142,22 @@ internal class Media3Player : EventChannel.StreamHandler {
                     path.mode == DvConversionMode.DV81 && convertedFailure -> DvConversionMode.HEVC_STRIP
                     else -> null
                 }
+                val originalHdr = dvPath === path && path.synthesizing && !path.synthesisFailed &&
+                    (error as? ExoPlaybackException)?.rendererName == "MediaCodecVideoRenderer"
                 val softwareRetry = videoError && dvPath === path && next == null &&
                     videoDecoderPreference != "hardwareOnly" && !path.softwareFailed &&
                     !path.forceSoftware && failed != null && CoveFfmpegVideoRenderer.codec(failed) != null
-                if (next != null || softwareRetry) {
+                if (next != null || softwareRetry || originalHdr) {
                     // 同一播放器重建媒体源，保留音轨、字幕覆盖、暂停状态和播放位置。
                     val position = player.currentPosition.coerceAtLeast(0)
-                    val stage = if (next != null) {
+                    val stage = if (originalHdr) {
+                        path.synthesisFailed = true
+                        path.synthesizing = false
+                        if (path.synthesisStatus?.startsWith("Original HDR") != true) {
+                            path.synthesisStatus = "Original HDR / decoder"
+                        }
+                        "original-hdr"
+                    } else if (next != null) {
                         path.mode = next
                         path.convertedTrack = null
                         "dv-${next.name}"
@@ -2553,6 +2567,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoHdrFormat" to (dvPath?.dynamicHdr ?: hdrFormatLabel(videoFormat)),
                 "renderPath" to listOfNotNull(
                     if (player.isTunnelingEnabled) "Tunneling" else null,
+                    dvPath?.vividStatus,
                     if (videoDecoderName?.startsWith("ffmpeg-") == true) "FFmpeg / RGBA" else null,
                     if (videoFormat?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION)
                         "DV / frames=${counters?.renderedOutputBufferCount ?: 0}" else null,
@@ -2570,6 +2585,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoDecoder" to videoDecoderName,
                 "audioOutput" to outputAudio,
                 "dvPath" to dvPath?.let { path ->
+                    if (path.synthesisStatus != null) return@let path.synthesisStatus
                     val track = path.convertedTrack
                     val converted = track?.convertedFormat
                     if (converted != null && videoFormat != null && converted.codecs == videoFormat.codecs &&

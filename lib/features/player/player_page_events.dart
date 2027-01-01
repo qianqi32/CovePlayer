@@ -87,7 +87,10 @@ extension _PlayerPageEvents on _PlayerPageState {
               dvDetails: _technicalEventValue(event['dvPath']) ?? switch (_eventInt(event['dvProfile'])) {
                 final int profile when profile > 0 && profile <= 15 =>
                   'P$profile (codec)',
-                _ => _sourceDvDetails,
+                _ => _technicalEventValue(event['videoHdrFormat']) == null &&
+                        _technicalEventValue(event['videoCodec']) == null
+                    ? _sourceDvDetails
+                    : null,
               },
               videoColorSpace: _technicalEventValue(event['videoColorSpace']),
               videoColorRange: _technicalEventValue(event['videoColorRange']),

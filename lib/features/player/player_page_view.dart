@@ -376,6 +376,7 @@ extension _PlayerPageView on _PlayerPageState {
                               normalizeMovies: widget.preferences.playerUiPreferences.normalizeMovies,
                               boostDialogue: widget.preferences.playerUiPreferences.boostDialogue,
                               exoLibassEnabled: _preferences.exoLibassEnabled,
+                              exoHdrMode: widget.preferences.playerUiPreferences.exoHdrMode,
                               streamingCacheSizeBytes:
                                   _diskCacheBytes(_preferences.exoStreamingCacheSize),
                               clearCacheAfterPlayback:

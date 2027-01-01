@@ -445,7 +445,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'player-exoplayer',
     destination: _SettingsDestination.exoPlayer,
     title: 'ExoPlayer 设置',
-    keywords: ['exoplayer', 'media3', 'android'],
+    keywords: ['exoplayer', 'media3', 'android', '杜比视界', 'dolby vision', 'hdr10+', 'hlg', 'ffmpeg'],
     supportedOnWindows: false,
     androidOnly: true,
   ),
