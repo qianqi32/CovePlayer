@@ -1,3 +1,5 @@
+import 'package:cove_player/core/network/origin_traffic_gate.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -50,7 +52,7 @@ void main() {
       contains('triggerMode: RefreshIndicatorTriggerMode.anywhere'),
     );
     expect(
-      libraryPage,
+      libraryPage.replaceAll(RegExp(r'\s+'), ' '),
       contains(
         'physics: fluentWindows ? const ClampingScrollPhysics() : const AlwaysScrollableScrollPhysics()',
       ),
@@ -88,7 +90,10 @@ void main() {
       }
       throw StateError('Unexpected request: ${request.url}');
     });
-    final repository = MediaServerRepository(client: client);
+    final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
+      client: client,
+    );
     addTearDown(repository.dispose);
 
     await tester.pumpWidget(_libraryHarness(repository));
@@ -141,7 +146,10 @@ void main() {
       }
       throw StateError('Unexpected request: ${request.url}');
     });
-    final repository = MediaServerRepository(client: client);
+    final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
+      client: client,
+    );
     addTearDown(repository.dispose);
 
     await tester.pumpWidget(_libraryHarness(repository));
@@ -174,11 +182,14 @@ void main() {
   ) async {
     final pending = Completer<http.Response>();
     final client = _LibraryClient((_) => pending.future);
-    final repository = MediaServerRepository(client: client);
+    final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
+      client: client,
+    );
     addTearDown(repository.dispose);
 
     await tester.pumpWidget(_libraryHarness(repository));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(client.requests, hasLength(1));
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -208,11 +219,14 @@ void main() {
       }
       throw StateError('Unexpected request: ${request.url}');
     });
-    final repository = MediaServerRepository(client: client);
+    final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
+      client: client,
+    );
     addTearDown(repository.dispose);
 
     await tester.pumpWidget(_libraryHarness(repository));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpWidget(_libraryHarness(repository, server: _secondServer));
     await tester.pumpAndSettle();
 

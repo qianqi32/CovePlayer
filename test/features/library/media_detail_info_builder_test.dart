@@ -414,6 +414,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byType(CupertinoDetailShell), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(find.text('媒体信息')),
+        alignment: .5,
+      );
+      await tester.pump();
       await tester.tap(find.text('媒体信息'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'playback_storage_fixture.dart';
+
 import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/library/media_server_repository.dart';
 import 'package:cove_player/features/servers/server.dart';
@@ -29,6 +31,7 @@ const _jellyfin = Server(
 );
 
 void main() {
+  usePlaybackStorage();
   for (final server in [_emby, _jellyfin]) {
     test('收藏分页去重与中途取消 ${server.kind}', () async {
       final offsets = <int>[];

@@ -759,11 +759,22 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
         ? _disposeAbort.future
         : Future.any([_disposeAbort.future, abortTrigger]);
     try {
-      final gate = OriginTrafficGate.instance;
+      final gate = _trafficGate;
       gate.bind(server.id, uri);
       Future<http.Response> send() => gate.run(
         uri,
         () async {
+          // 排队期间同源请求可能已触发限流，返回剩余冷却时间，避免首页整批挂起。
+          if (homeRequests != null) {
+            final remaining = gate.remaining(uri.origin);
+            if (remaining > Duration.zero) {
+              throw MediaServerException(
+                '请求过于频繁',
+                statusCode: 429,
+                retryAfter: remaining,
+              );
+            }
+          }
           final response = await sendAbortableHttpRequest(
             client: _client,
             method: method,
@@ -782,7 +793,6 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
           return response;
         },
         playback: uri.path.toLowerCase().endsWith('/playbackinfo'),
-        background: homeRequests != null,
         abort: combinedAbort,
       );
       final response =

@@ -53,6 +53,7 @@ class MediaServerRepository {
     http.Client? client,
     Future<bool> Function()? isWifiConnection,
     ServerSessionCache? sessionCache,
+    OriginTrafficGate? trafficGate,
     DateTime Function()? now,
     this.routeFailureCooldown = const Duration(seconds: 30),
     this.requestTimeout = const Duration(seconds: 15),
@@ -62,12 +63,14 @@ class MediaServerRepository {
            sessionCache ??
            (client == null ? ServerSessionCache.shared : ServerSessionCache()),
        _isWifiConnection = isWifiConnection ?? _defaultIsWifiConnection,
+       _trafficGate = trafficGate ?? OriginTrafficGate.instance,
        _now = now ?? DateTime.now;
 
   final HomeRequestQueue? homeRequests;
   final bool _ownsClient;
   final AppPreferences? activityPreferences;
   final http.Client _client;
+  final OriginTrafficGate _trafficGate;
   final ServerSessionCache _sessionCache;
   final Future<bool> Function() _isWifiConnection;
   final DateTime Function() _now;

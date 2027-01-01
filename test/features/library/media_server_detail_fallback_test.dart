@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'playback_storage_fixture.dart';
+
 import 'package:cove_player/features/library/media_server_repository.dart';
 import 'package:cove_player/features/player/device_profile.dart';
 import 'package:cove_player/features/player/playback_target.dart';
@@ -29,6 +31,7 @@ const _plainEmbyServer = Server(
 );
 
 void main() {
+  usePlaybackStorage();
   test('emya detail starts with its stable user-scoped route', () async {
     final client = _DetailFallbackClient();
     final repository = MediaServerRepository(client: client);

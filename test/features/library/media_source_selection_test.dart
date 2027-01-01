@@ -1,3 +1,5 @@
+import 'package:cove_player/core/network/origin_traffic_gate.dart';
+
 import 'dart:convert';
 
 import 'package:cove_player/core/cache/media_snapshot_store.dart';
@@ -945,6 +947,7 @@ void main() {
       return _jsonResponse([]);
     });
     final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
       client: client,
       isWifiConnection: () async => true,
     );
@@ -1005,6 +1008,7 @@ void main() {
   testWidgets('详情通过下拉列表选择版本、音轨和字幕', (tester) async {
     _mockOfflineDownloads();
     final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
       client: _FakeClient(_jsonResponse(_movieDetail(sources: _twoVersions))),
     );
     addTearDown(repository.dispose);
@@ -1073,6 +1077,7 @@ void main() {
     });
     _mockOfflineDownloads();
     final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
       client: _FakeClient(_jsonResponse(_movieDetail(sources: _twoVersions))),
     );
     addTearDown(repository.dispose);
@@ -1115,6 +1120,7 @@ void main() {
   testWidgets('详情媒体信息展示服务端返回的技术参数', (tester) async {
     _mockOfflineDownloads();
     final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
       client: _FakeClient(
         _jsonResponse(_movieDetail(sources: [_technicalVersion])),
       ),
@@ -1123,6 +1129,7 @@ void main() {
 
     await tester.pumpWidget(_detailHarness(repository: repository));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('媒体信息'), findsOneWidget);
     expect(
@@ -1187,6 +1194,7 @@ void main() {
       return _jsonResponse([]);
     });
     final repository = MediaServerRepository(
+      trafficGate: OriginTrafficGate(),
       client: client,
       isWifiConnection: () async => true,
     );

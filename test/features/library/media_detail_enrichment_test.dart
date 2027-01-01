@@ -123,15 +123,19 @@ void main() {
     expect(detail.studios, ['Cove Studios']);
     expect(client.requests.map((request) => request.url.path), [
       '/Items',
-      '/Users/user-1',
       '/Items/movie-1/PlaybackInfo',
+      '/Users/user-1',
     ]);
   });
 
   test('同一详情的并发请求复用同一网络加载', () async {
     final response = Completer<http.Response>();
+    final started = Completer<void>();
     final client = _DeferredRouteClient((request) {
-      if (request.url.path == '/Items') return response.future;
+      if (request.url.path == '/Items') {
+        started.complete();
+        return response.future;
+      }
       if (request.url.path == '/Users/user-1') {
         return Future.value(
           _jsonResponse({
@@ -148,7 +152,7 @@ void main() {
     final second = repository.detail(_emby, 'movie-1');
 
     expect(identical(first, second), isTrue);
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
     expect(client.requests.map((request) => request.url.path), ['/Items']);
 
     response.complete(
@@ -160,8 +164,8 @@ void main() {
     expect(details.first.name, 'Example movie');
     expect(client.requests.map((request) => request.url.path), [
       '/Items',
-      '/Users/user-1',
       '/Items/movie-1/PlaybackInfo',
+      '/Users/user-1',
     ]);
   });
 
@@ -217,8 +221,8 @@ void main() {
     expect(client.requests.map((request) => request.url.path), [
       '/Items',
       '/Users/user-1/Items/movie-1',
-      '/Users/user-1',
       '/Items/movie-1/PlaybackInfo',
+      '/Users/user-1',
     ]);
   });
 
@@ -247,9 +251,9 @@ void main() {
     expect(detail.name, 'Example movie');
     expect(client.requests.map((request) => request.url.path), [
       '/Items',
-      '/Users/user-1',
       '/Items/movie-1/PlaybackInfo',
       '/emby/Items/movie-1/PlaybackInfo',
+      '/Users/user-1',
     ]);
   });
 

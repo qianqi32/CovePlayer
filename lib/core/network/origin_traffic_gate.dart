@@ -4,6 +4,7 @@ import 'cove_http_client.dart';
 
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 
 Duration? parseRetryAfter(String? value, DateTime now) {
@@ -58,7 +59,7 @@ class OriginTrafficGate {
   String? originFor(String server) => _servers[server];
 
   Duration remaining(String origin) {
-    final delay = _cooldowns[origin]?.difference(DateTime.now());
+    final delay = _cooldowns[origin]?.difference(clock.now());
     if (delay == null || delay.isNegative) {
       _cooldowns.remove(origin);
       return Duration.zero;
@@ -74,7 +75,7 @@ class OriginTrafficGate {
       }
       return;
     }
-    final now = DateTime.now();
+    final now = clock.now();
     final exponent = _failures[key] ?? 0;
     _failures[key] = min(exponent + 1, 5);
     final delay =
@@ -115,6 +116,10 @@ class OriginTrafficGate {
     waiting.add(ticket);
     abort?.then((_) {
       if (waiting.remove(ticket)) {
+        if (queue.normal.isEmpty) {
+          queue.timer?.cancel();
+          queue.timer = null;
+        }
         ticket.completeError(http.RequestAbortedException(uri));
       }
     });
@@ -137,8 +142,8 @@ class OriginTrafficGate {
       queue.active--;
       queue.pump();
       if (queue.active == 0 &&
-          !queue.scheduled &&
-          queue.next.isBefore(DateTime.now())) {
+          queue.timer == null &&
+          queue.next.isBefore(clock.now())) {
         _queues.remove(key);
       }
     }
@@ -151,24 +156,21 @@ class _OriginQueue {
   final normal = <Completer<void>>[];
   final priority = <Completer<void>>[];
   var active = 0;
-  var scheduled = false;
+  Timer? timer;
   var next = DateTime.fromMillisecondsSinceEpoch(0);
 
   void pump() {
     while (active < (image ? 6 : 3) &&
         (normal.isNotEmpty || priority.isNotEmpty)) {
-      final delay = next.difference(DateTime.now());
+      final delay = next.difference(clock.now());
       if (priority.isEmpty && delay > Duration.zero) {
-        if (!scheduled) {
-          scheduled = true;
-          Timer(delay, () {
-            scheduled = false;
-            pump();
-          });
-        }
+        timer ??= Timer(delay, () {
+          timer = null;
+          pump();
+        });
         return;
       }
-      if (!image) next = DateTime.now().add(const Duration(milliseconds: 65));
+      if (!image) next = clock.now().add(const Duration(milliseconds: 65));
       active++;
       (priority.isEmpty ? normal : priority).removeAt(0).complete();
     }

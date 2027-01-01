@@ -138,8 +138,8 @@ void main() {
         containsAllInOrder([
           '/Items',
           '/emby/Users/user-1/Items/movie-1',
-          '/emby/Users/user-1',
           '/emby/Items/movie-1/PlaybackInfo',
+          '/emby/Users/user-1',
         ]),
       );
       expect(
