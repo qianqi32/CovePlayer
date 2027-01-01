@@ -673,111 +673,6 @@ class DanmuApiClient {
     }
   }
 
-  DanmakuComment? _commentFromJson(Map<dynamic, dynamic> json) {
-    final text = json['m'] ?? json['text'];
-    if (text is! String || text.trim().isEmpty) return null;
-    final fields = (json['p'] is String ? json['p'] as String : '').split(',');
-    final startSeconds = double.tryParse(
-      fields.isNotEmpty ? fields.first.trim() : '${json['time'] ?? ''}',
-    );
-    if (startSeconds == null || !startSeconds.isFinite || startSeconds < 0) {
-      return null;
-    }
-    final mode = int.tryParse(
-      fields.length > 1 ? fields[1].trim() : '${json['mode'] ?? ''}',
-    );
-    final colorValue = int.tryParse(
-      fields.length > 2 ? fields[2].trim() : '${json['color'] ?? ''}',
-    );
-    final extension = json['danmux'];
-    return DanmakuComment(
-      start: Duration(microseconds: (startSeconds * 1000000).round()),
-      text: text.trim(),
-      type: switch (mode) {
-        4 => DanmakuItemType.bottom,
-        5 => DanmakuItemType.top,
-        7 => DanmakuItemType.special,
-        _ => DanmakuItemType.scroll,
-      },
-      color: colorValue == null || colorValue < 0 || colorValue > 0xFFFFFF
-          ? Colors.white
-          : Color(0xFF000000 | colorValue),
-      gradient: _gradientFromJson(extension, 'fill'),
-      strokeGradient: _gradientFromJson(extension, 'stroke'),
-    );
-  }
-
-  DanmakuLinearGradient? _gradientFromJson(Object? value, String target) {
-    if (value is! Map ||
-        value['extensionVersion'] != 1 ||
-        value['effects'] is! List) {
-      return null;
-    }
-    for (final rawEffect in value['effects'] as List) {
-      if (rawEffect is! Map ||
-          rawEffect['type'] != 'gradient' ||
-          rawEffect['target'] != target) {
-        continue;
-      }
-      final source = rawEffect['source'];
-      if (source is! Map || source['type'] != 'linear') continue;
-      final rawAngle = source['angle'];
-      final angle = rawAngle is num
-          ? rawAngle.toDouble()
-          : double.tryParse('$rawAngle');
-      final rawStops = source['stops'];
-      if (angle == null || !angle.isFinite || rawStops is! List) continue;
-      if (rawStops.length < 2 || rawStops.length > 16) continue;
-
-      final stops = <DanmakuGradientStop>[];
-      var valid = true;
-      for (final rawStop in rawStops) {
-        if (rawStop is! Map) {
-          valid = false;
-          break;
-        }
-        final rawPosition = rawStop['position'];
-        final position = rawPosition is num
-            ? rawPosition.toDouble()
-            : double.tryParse('$rawPosition');
-        final color = _gradientColor(rawStop['color'], rawStop['alpha']);
-        if (position == null ||
-            !position.isFinite ||
-            position < 0 ||
-            position > 1 ||
-            color == null) {
-          valid = false;
-          break;
-        }
-        stops.add(DanmakuGradientStop(position: position, color: color));
-      }
-      if (!valid) continue;
-      stops.sort((left, right) => left.position.compareTo(right.position));
-      return DanmakuLinearGradient(
-        angle: ((angle % 360) + 360) % 360,
-        stops: List.unmodifiable(stops),
-      );
-    }
-    return null;
-  }
-
-  Color? _gradientColor(Object? value, Object? rawAlpha) {
-    if (value is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) {
-      return null;
-    }
-    final alpha = rawAlpha == null
-        ? 1.0
-        : rawAlpha is num
-        ? rawAlpha.toDouble()
-        : double.tryParse('$rawAlpha');
-    if (alpha == null || !alpha.isFinite || alpha < 0 || alpha > 1) {
-      return null;
-    }
-    return Color(
-      ((alpha * 255).round() << 24) | int.parse(value.substring(1), radix: 16),
-    );
-  }
-
   Future<List<DanmuApiMatchCandidate>> _match(
     DanmuApiEndpoint endpoint,
     DanmuApiRequest request,
@@ -1099,6 +994,111 @@ class DanmuApiClient {
     429 => '弹幕 API 请求过于频繁，请稍后重试',
     _ => '弹幕 API 请求失败（HTTP $statusCode）',
   };
+}
+
+DanmakuComment? _commentFromJson(Map<dynamic, dynamic> json) {
+  final text = json['m'] ?? json['text'];
+  if (text is! String || text.trim().isEmpty) return null;
+  final fields = (json['p'] is String ? json['p'] as String : '').split(',');
+  final startSeconds = double.tryParse(
+    fields.isNotEmpty ? fields.first.trim() : '${json['time'] ?? ''}',
+  );
+  if (startSeconds == null || !startSeconds.isFinite || startSeconds < 0) {
+    return null;
+  }
+  final mode = int.tryParse(
+    fields.length > 1 ? fields[1].trim() : '${json['mode'] ?? ''}',
+  );
+  final colorValue = int.tryParse(
+    fields.length > 2 ? fields[2].trim() : '${json['color'] ?? ''}',
+  );
+  final extension = json['danmux'];
+  return DanmakuComment(
+    start: Duration(microseconds: (startSeconds * 1000000).round()),
+    text: text.trim(),
+    type: switch (mode) {
+      4 => DanmakuItemType.bottom,
+      5 => DanmakuItemType.top,
+      7 => DanmakuItemType.special,
+      _ => DanmakuItemType.scroll,
+    },
+    color: colorValue == null || colorValue < 0 || colorValue > 0xFFFFFF
+        ? Colors.white
+        : Color(0xFF000000 | colorValue),
+    gradient: _gradientFromJson(extension, 'fill'),
+    strokeGradient: _gradientFromJson(extension, 'stroke'),
+  );
+}
+
+DanmakuLinearGradient? _gradientFromJson(Object? value, String target) {
+  if (value is! Map ||
+      value['extensionVersion'] != 1 ||
+      value['effects'] is! List) {
+    return null;
+  }
+  for (final rawEffect in value['effects'] as List) {
+    if (rawEffect is! Map ||
+        rawEffect['type'] != 'gradient' ||
+        rawEffect['target'] != target) {
+      continue;
+    }
+    final source = rawEffect['source'];
+    if (source is! Map || source['type'] != 'linear') continue;
+    final rawAngle = source['angle'];
+    final angle = rawAngle is num
+        ? rawAngle.toDouble()
+        : double.tryParse('$rawAngle');
+    final rawStops = source['stops'];
+    if (angle == null || !angle.isFinite || rawStops is! List) continue;
+    if (rawStops.length < 2 || rawStops.length > 16) continue;
+
+    final stops = <DanmakuGradientStop>[];
+    var valid = true;
+    for (final rawStop in rawStops) {
+      if (rawStop is! Map) {
+        valid = false;
+        break;
+      }
+      final rawPosition = rawStop['position'];
+      final position = rawPosition is num
+          ? rawPosition.toDouble()
+          : double.tryParse('$rawPosition');
+      final color = _gradientColor(rawStop['color'], rawStop['alpha']);
+      if (position == null ||
+          !position.isFinite ||
+          position < 0 ||
+          position > 1 ||
+          color == null) {
+        valid = false;
+        break;
+      }
+      stops.add(DanmakuGradientStop(position: position, color: color));
+    }
+    if (!valid) continue;
+    stops.sort((left, right) => left.position.compareTo(right.position));
+    return DanmakuLinearGradient(
+      angle: ((angle % 360) + 360) % 360,
+      stops: List.unmodifiable(stops),
+    );
+  }
+  return null;
+}
+
+Color? _gradientColor(Object? value, Object? rawAlpha) {
+  if (value is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) {
+    return null;
+  }
+  final alpha = rawAlpha == null
+      ? 1.0
+      : rawAlpha is num
+      ? rawAlpha.toDouble()
+      : double.tryParse('$rawAlpha');
+  if (alpha == null || !alpha.isFinite || alpha < 0 || alpha > 1) {
+    return null;
+  }
+  return Color(
+    ((alpha * 255).round() << 24) | int.parse(value.substring(1), radix: 16),
+  );
 }
 
 class _CandidateAttempt {

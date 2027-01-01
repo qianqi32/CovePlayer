@@ -147,6 +147,43 @@ class _Plex implements _MediaCatalog {
     );
   }
 
+  Future<_Row> _searchItems(
+    String term, {
+    required String parent,
+    required Set<String> types,
+    required int start,
+    required int limit,
+  }) async {
+    final hubs = await request(
+      '/hubs/search',
+      query: {
+        'query': term,
+        'limit': '${start + limit}',
+        'includeGuids': '1',
+      },
+    );
+    final results = <String, _Row>{};
+    for (final hub in _rows(hubs['Hub'])) {
+      for (final row in _rows(hub['Metadata'])) {
+        if (!types.contains(_plexTypes[row['type']]) ||
+            row['ratingKey'] == null) {
+          continue;
+        }
+        if (parent.startsWith('section:') &&
+            '${row['librarySectionID'] ?? hub['librarySectionID']}' !=
+                parent.substring(8)) {
+          continue;
+        }
+        final item = mapItem(row);
+        results[item['Id']] = item;
+      }
+    }
+    return {
+      'Items': results.values.skip(start).take(limit).toList(),
+      'TotalRecordCount': results.length,
+    };
+  }
+
   @override
   Future<_Row> items(Map<String, String> query) async {
     final parent = query['ParentId'] ?? '';
@@ -157,34 +194,13 @@ class _Plex implements _MediaCatalog {
     final ids = query['Ids'];
     final term = query['SearchTerm'];
     if (term != null) {
-      final hubs = await request(
-        '/hubs/search',
-        query: {
-          'query': term,
-          'limit': '${start + limit}',
-          'includeGuids': '1',
-        },
+      return _searchItems(
+        term,
+        parent: parent,
+        types: types,
+        start: start,
+        limit: limit,
       );
-      final results = <String, _Row>{};
-      for (final hub in _rows(hubs['Hub'])) {
-        for (final row in _rows(hub['Metadata'])) {
-          if (!types.contains(_plexTypes[row['type']]) ||
-              row['ratingKey'] == null) {
-            continue;
-          }
-          if (parent.startsWith('section:') &&
-              '${row['librarySectionID'] ?? hub['librarySectionID']}' !=
-                  parent.substring(8)) {
-            continue;
-          }
-          final item = mapItem(row);
-          results[item['Id']] = item;
-        }
-      }
-      return {
-        'Items': results.values.skip(start).take(limit).toList(),
-        'TotalRecordCount': results.length,
-      };
     }
     if (parent.isNotEmpty && !parent.startsWith('section:')) {
       return page(

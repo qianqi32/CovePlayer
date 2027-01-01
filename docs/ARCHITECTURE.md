@@ -53,7 +53,7 @@ Android 与 Windows 共用 Dart 层 SSDP/UPnP AVTransport 实现；Android 仅�
 - `SessionController`：服务器列表、当前会话、线路和服务健康状态。
 - `MediaServerRepository`：媒体浏览、详情、图片、`PlaybackInfo`、章节和播放上报。
 - `MediaSource`：本地、SAF、SMB 和媒体 WebDAV 的浏览、播放解析和资源生命周期。
-- `PlayerPage`：当前播放会话、控制层、字幕/弹幕和播放器切换。
+- `PlayerPage` 持有控制层、字幕与弹幕状态。`PlaybackSessionOptions` 保存线路、码率和字幕协商选项，`PlaybackRunGuard` 负责取消过期协商、判定播放结果和管理恢复次数。
 
 长生命周期状态由根应用持有；页面状态留在对应 feature。网络请求、播放计划和来源代理都必须支持取消，并在页面退出或播放器替换时释放资源。
 
@@ -76,6 +76,10 @@ Emby 兼容服务可能使用 `/emby` 根路径，只在已定义的兼容失败
 - Android 默认使用 Media3，可选择 MPV 或 MDK；Cast 通过原生桥接接管远端播放。
 - Windows 默认使用 MediaKit/libmpv，也可选择 MDK 或交接给受管外部 mpv；独立播放窗口重挂载同一 Flutter View。
 - Web 使用浏览器媒体能力，不承诺原生平台的容器和编解码覆盖。
+
+同一媒体切换内核或解码器时复用会话选项，换集时恢复自动字幕，跨服时清除旧线路。新协商和页面退出会取消尚未完成的替换请求。进度上报与预载可以走同一登录会话的不同线路。Windows 外部 mpv 在无痕播放时跳过本地历史和服务器进度上报。
+
+Android 的 `Media3PlaybackConfig` 在视图创建时读取一次，重试位置由当前播放实例提供。`DvPlaybackPath` 负责 HDR、杜比视界与软硬解回退。FFmpeg 按设备内存限制画面缓冲，RIFE 另外核算历史帧和张量，预算不足时停用插帧。
 
 切换媒体源、码率或字幕烧录策略时重新协商播放目标；部分交互会先协商以便失败时保留旧播放，但不会预先创建并等待新播放器就绪。切换内核可能先停止旧播放，再协商目标。Media3 停止命令携带页面和播放会话标识，原生层仅释放匹配的播放器；播放上报和服务器转码清理仍是独立的异步操作，跨会话竞态需要另外处理。播放进度按播放会话上报，不能把旧会话状态写入新媒体。
 

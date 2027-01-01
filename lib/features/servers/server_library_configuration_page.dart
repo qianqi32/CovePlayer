@@ -102,6 +102,84 @@ class _ServerLibraryConfigurationPageState
     await _persist();
   }
 
+  Widget _cupertinoLibraryTile(
+    BuildContext context,
+    MediaItem library,
+    int index,
+  ) {
+    final visible = !_server.hiddenLibraryIds.contains(
+      library.id,
+    );
+    final visibilityLabel = context.l10n.text(
+      visible ? '隐藏媒体库' : '显示媒体库',
+    );
+    return Padding(
+      key: ValueKey(library.id),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: CoveCupertinoGroupedSurface(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+          child: Row(
+            children: [
+              Icon(
+                visible
+                    ? CupertinoIcons.eye
+                    : CupertinoIcons.eye_slash,
+                size: 20,
+                color: CupertinoColors.secondaryLabel
+                    .resolveFrom(context),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  library.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveCupertinoTypography.body(
+                    context,
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: visibilityLabel,
+                child: CupertinoButton(
+                  minimumSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  onPressed: () =>
+                      _toggleVisibility(library),
+                  child: Icon(
+                    visible
+                        ? CupertinoIcons.eye
+                        : CupertinoIcons.eye_slash,
+                    size: 20,
+                    color: CupertinoColors.secondaryLabel
+                        .resolveFrom(context),
+                  ),
+                ),
+              ),
+              ReorderableDragStartListener(
+                index: index,
+                child: Semantics(
+                  label: context.l10n.text('拖动排序'),
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: Icon(
+                      CupertinoIcons.line_horizontal_3,
+                      size: 20,
+                      color: CupertinoColors.tertiaryLabel
+                          .resolveFrom(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _cupertinoPage(BuildContext context) {
     final libraries = _libraries;
     return CupertinoPageScaffold(
@@ -164,80 +242,8 @@ class _ServerLibraryConfigurationPageState
                         itemCount: libraries.length,
                         buildDefaultDragHandles: false,
                         onReorderItem: _reorder,
-                        itemBuilder: (context, index) {
-                          final library = libraries[index];
-                          final visible = !_server.hiddenLibraryIds.contains(
-                            library.id,
-                          );
-                          final visibilityLabel = context.l10n.text(
-                            visible ? '隐藏媒体库' : '显示媒体库',
-                          );
-                          return Padding(
-                            key: ValueKey(library.id),
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: CoveCupertinoGroupedSurface(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      visible
-                                          ? CupertinoIcons.eye
-                                          : CupertinoIcons.eye_slash,
-                                      size: 20,
-                                      color: CupertinoColors.secondaryLabel
-                                          .resolveFrom(context),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        library.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: CoveCupertinoTypography.body(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                    Semantics(
-                                      button: true,
-                                      label: visibilityLabel,
-                                      child: CupertinoButton(
-                                        minimumSize: const Size.square(44),
-                                        padding: EdgeInsets.zero,
-                                        onPressed: () =>
-                                            _toggleVisibility(library),
-                                        child: Icon(
-                                          visible
-                                              ? CupertinoIcons.eye
-                                              : CupertinoIcons.eye_slash,
-                                          size: 20,
-                                          color: CupertinoColors.secondaryLabel
-                                              .resolveFrom(context),
-                                        ),
-                                      ),
-                                    ),
-                                    ReorderableDragStartListener(
-                                      index: index,
-                                      child: Semantics(
-                                        label: context.l10n.text('拖动排序'),
-                                        child: SizedBox.square(
-                                          dimension: 48,
-                                          child: Icon(
-                                            CupertinoIcons.line_horizontal_3,
-                                            size: 20,
-                                            color: CupertinoColors.tertiaryLabel
-                                                .resolveFrom(context),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                        itemBuilder: (context, index) =>
+                            _cupertinoLibraryTile(context, libraries[index], index),
                       ),
               ),
             ],

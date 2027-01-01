@@ -1,8 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show setEquals;
-import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/cove_cupertino_design.dart';
@@ -12,11 +9,12 @@ import '../../app/cove_modal.dart';
 import '../../app/router.dart';
 import '../../core/trakt/trakt_service.dart';
 import '../../core/storage/app_preferences.dart';
-import '../../core/network/cove_http_client.dart';
-import '../../core/network/cove_user_agent.dart';
 import '../library/tmdb_api.dart';
+import 'bangumi_calendar_client.dart';
 import 'cupertino_home_components.dart';
 import 'tvmaze_calendar_client.dart';
+
+part 'trakt_calendar_view.dart';
 
 class CalendarServerShows {
   const CalendarServerShows({required this.shows, required this.failedSources});
@@ -66,14 +64,13 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
   late DateTime _selectedDate;
   Future<List<TraktCalendarEntry>>? _request;
   Future<List<TraktCalendarEntry>>? _localizedRequest;
-  Future<Map<int, List<_BangumiScheduleItem>>>? _bangumiRequest;
-  late final http.Client _bangumiClient;
+  Future<Map<int, List<BangumiScheduleItem>>>? _bangumiRequest;
+  final _bangumiClient = BangumiCalendarClient();
   late final TmdbClient _tmdb;
   late final TvmazeCalendarClient _tvmaze;
   final Map<String, Future<List<TmdbCalendarEpisode>>> _tmdbCalendarCache = {};
   final Map<int, Future<List<TvmazeCalendarEpisode>>> _tvmazeCalendarCache = {};
   final Map<int, Future<List<TraktEpisode>>> _bangumiEpisodeCache = {};
-  Future<void> _bangumiRequestSlot = Future<void>.value();
   Set<int> _bangumiDatedSubjects = const {};
   var _language = 'zh-CN';
   bool _expanded = false;
@@ -118,9 +115,6 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     _lastPublicTraktUsername = widget.preferences.calendarPublicTraktUsername;
     _lastServerSources = widget.preferences.calendarServerSources;
     _lastTmdbToken = widget.preferences.tmdbReadAccessToken;
-    _bangumiClient = CoveNetworkSecurity.createClient(
-      service: CoveNetworkService.metadata,
-    );
     if (_lastBangumiEnabled) _reloadBangumi();
     _tmdb = TmdbClient(
       token: widget.preferences.tmdbReadAccessToken,
@@ -334,20 +328,77 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     required int generation,
   }) async {
     final entries = await request;
+    if (!mounted || generation != _calendarGeneration) return entries;
     final end = start.add(const Duration(days: 6));
-    final trackedByTmdb = <int, TraktTrackedShow>{};
     final calendarService = widget.preferences.calendarSyncService;
+    final sources = await _trackedShows(calendarService, forceRefresh);
+    if (!mounted || generation != _calendarGeneration) return entries;
+    final progress = <int, TraktShowProgress>{
+      for (final entry in entries)
+        if (entry.episode.showTraktId != null && entry.progress != null)
+          entry.episode.showTraktId!: entry.progress!,
+    };
+    var progressFailed = false;
+    if (calendarService != null && calendarService.connected) {
+      try {
+        progress.addAll(
+          await calendarService.watchedProgress(forceRefresh: forceRefresh),
+        );
+      } on Object {
+        progressFailed = true;
+      }
+    }
+    if (!mounted || generation != _calendarGeneration) return entries;
+    final supplements = <TraktCalendarEntry>[];
+    final failures = await _supplementTrackedShows(
+      tracked: sources.shows,
+      calendarService: calendarService,
+      progress: progress,
+      progressFailed: progressFailed,
+      entries: entries,
+      supplements: supplements,
+      start: start,
+      end: end,
+      generation: generation,
+    );
+    if (!mounted || generation != _calendarGeneration) return entries;
+    final bangumi = await _supplementBangumi(start, supplements, generation);
+    if (mounted && generation == _calendarGeneration) {
+      setState(() {
+        _tmdbFailures = failures.tmdb;
+        _tvmazeFailures = failures.tvmaze;
+        _bangumiFailures = bangumi.failures;
+        _bangumiDatedSubjects = bangumi.datedSubjects;
+        _traktListUnavailable = sources.traktUnavailable;
+        _serverSourceFailures = sources.serverFailures;
+        _watchedProgressUnavailable =
+            progressFailed && widget.preferences.calendarHideWatched;
+      });
+    }
+    return [...entries, ...supplements]..sort(
+      (left, right) =>
+          left.episode.firstAired.compareTo(right.episode.firstAired),
+    );
+  }
+
+  Future<({
+    List<TraktTrackedShow> shows,
+    bool traktUnavailable,
+    int serverFailures,
+  })> _trackedShows(TraktService? calendarService, bool forceRefresh) async {
+    final view = widget;
+    final trackedByTmdb = <int, TraktTrackedShow>{};
     var traktUnavailable = false;
     var serverFailures = 0;
     if (calendarService != null &&
         (calendarService.connected ||
-            (identical(calendarService, widget.trakt) &&
-                widget.preferences.calendarPublicTraktUsername.isNotEmpty))) {
+            (identical(calendarService, view.trakt) &&
+                view.preferences.calendarPublicTraktUsername.isNotEmpty))) {
       try {
         final traktShows = calendarService.connected
             ? await calendarService.trackedShows(forceRefresh: forceRefresh)
             : await calendarService.publicTrackedShows(
-                widget.preferences.calendarPublicTraktUsername,
+                view.preferences.calendarPublicTraktUsername,
                 forceRefresh: forceRefresh,
               );
         for (final show in traktShows) {
@@ -355,15 +406,15 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         }
       } on Object {
         traktUnavailable = true;
-        if (widget.serverShows == null ||
-            widget.preferences.calendarServerSources.isEmpty) {
+        if (view.serverShows == null ||
+            view.preferences.calendarServerSources.isEmpty) {
           rethrow;
         }
       }
     }
-    if (widget.serverShows != null &&
-        widget.preferences.calendarServerSources.isNotEmpty) {
-      final local = await widget.serverShows!(forceRefresh);
+    if (mounted && view.serverShows != null &&
+        view.preferences.calendarServerSources.isNotEmpty) {
+      final local = await view.serverShows!(forceRefresh);
       serverFailures = local.failedSources;
       for (final show in local.shows) {
         final existing = trackedByTmdb[show.tmdbId];
@@ -380,32 +431,43 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         }
       }
     }
-    final tracked = trackedByTmdb.values.toList(growable: false);
-    final progress = <int, TraktShowProgress>{
-      for (final entry in entries)
-        if (entry.episode.showTraktId != null && entry.progress != null)
-          entry.episode.showTraktId!: entry.progress!,
-    };
-    var progressFailed = false;
-    if (calendarService != null && calendarService.connected) {
-      try {
-        progress.addAll(
-          await calendarService.watchedProgress(forceRefresh: forceRefresh),
-        );
-      } on Object {
-        progressFailed = true;
-      }
-    }
+    return (
+      shows: trackedByTmdb.values.toList(growable: false),
+      traktUnavailable: traktUnavailable,
+      serverFailures: serverFailures,
+    );
+  }
+
+  Future<({int tmdb, int tvmaze})> _supplementTrackedShows({
+    required List<TraktTrackedShow> tracked,
+    required TraktService? calendarService,
+    required Map<int, TraktShowProgress> progress,
+    required bool progressFailed,
+    required List<TraktCalendarEntry> entries,
+    required List<TraktCalendarEntry> supplements,
+    required DateTime start,
+    required DateTime end,
+    required int generation,
+  }) async {
     final existing = {
       for (final entry in entries)
         '${entry.episode.showId}:${entry.episode.season}:${entry.episode.number}',
     };
-    final supplements = <TraktCalendarEntry>[];
+    void addEpisode(TraktEpisode episode) {
+      final key = '${episode.showId}:${episode.season}:${episode.number}';
+      if (!existing.add(key)) return;
+      supplements.add(TraktCalendarEntry(
+        progress: progress[episode.showTraktId],
+        episode: episode,
+      ));
+    }
+
     var tmdbFailed = 0;
     var tvmazeFailed = 0;
     var next = 0;
     Future<void> loadNext() async {
       while (next < tracked.length) {
+        if (!mounted || generation != _calendarGeneration) return;
         final show = tracked[next++];
         if (calendarService?.connected == true &&
             widget.preferences.calendarHideWatched &&
@@ -422,33 +484,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
                 .calendarEpisodesForShow(show.tmdbId, start, end));
             hasTmdbEpisodes = episodes.isNotEmpty;
             for (final item in episodes) {
-              final key =
-                  '${show.tmdbId}:${item.season}:${item.episode.number}';
-              if (!existing.add(key)) continue;
-              supplements.add(
-                TraktCalendarEntry(
-                  progress: show.traktId == null
-                      ? null
-                      : progress[show.traktId],
-                  episode: TraktEpisode(
-                    showId: show.tmdbId,
-                    showTraktId: show.traktId,
-                    showTitle: item.showTitle.isEmpty
-                        ? show.title
-                        : item.showTitle,
-                    showYear: show.year,
-                    overview: item.episode.overview ?? '',
-                    rating: item.episode.rating,
-                    title: item.episode.name,
-                    season: item.season,
-                    number: item.episode.number,
-                    firstAired: item.day,
-                    episodeType: '',
-                    source: 'TMDB',
-                    hasExactAirTime: false,
-                  ),
-                ),
-              );
+              addEpisode(_tmdbEpisode(show, item));
             }
           } on Object {
             tmdbError = true;
@@ -458,6 +494,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
           if (tmdbError) tmdbFailed++;
           continue;
         }
+        if (!mounted || generation != _calendarGeneration) return;
         try {
           final episodes = await (_tvmazeCalendarCache[show.tvdbId!] ??= _tvmaze
               .episodesForTvdb(show.tvdbId!));
@@ -466,28 +503,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
                 !item.firstAired.isBefore(end.add(const Duration(days: 1)))) {
               continue;
             }
-            final key = '${show.tmdbId}:${item.season}:${item.number}';
-            if (!existing.add(key)) continue;
-            supplements.add(
-              TraktCalendarEntry(
-                progress: show.traktId == null ? null : progress[show.traktId],
-                episode: TraktEpisode(
-                  showId: show.tmdbId,
-                  showTraktId: show.traktId,
-                  showTitle: show.title,
-                  showYear: show.year,
-                  overview: '',
-                  rating: null,
-                  title: item.title,
-                  season: item.season,
-                  number: item.number,
-                  firstAired: item.firstAired,
-                  episodeType: '',
-                  source: 'TVmaze',
-                  hasExactAirTime: item.hasExactAirTime,
-                ),
-              ),
-            );
+            addEpisode(_tvmazeEpisode(show, item));
           }
         } on Object {
           tvmazeFailed++;
@@ -499,6 +515,54 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     await Future.wait(
       List.generate(tracked.length.clamp(0, 4), (_) => loadNext()),
     );
+    return (tmdb: tmdbFailed, tvmaze: tvmazeFailed);
+  }
+
+  TraktEpisode _tmdbEpisode(
+    TraktTrackedShow show,
+    TmdbCalendarEpisode item,
+  ) => TraktEpisode(
+    showId: show.tmdbId,
+    showTraktId: show.traktId,
+    showTitle: item.showTitle.isEmpty
+        ? show.title
+        : item.showTitle,
+    showYear: show.year,
+    overview: item.episode.overview ?? '',
+    rating: item.episode.rating,
+    title: item.episode.name,
+    season: item.season,
+    number: item.episode.number,
+    firstAired: item.day,
+    episodeType: '',
+    source: 'TMDB',
+    hasExactAirTime: false,
+  );
+
+  TraktEpisode _tvmazeEpisode(
+    TraktTrackedShow show,
+    TvmazeCalendarEpisode item,
+  ) => TraktEpisode(
+    showId: show.tmdbId,
+    showTraktId: show.traktId,
+    showTitle: show.title,
+    showYear: show.year,
+    overview: '',
+    rating: null,
+    title: item.title,
+    season: item.season,
+    number: item.number,
+    firstAired: item.firstAired,
+    episodeType: '',
+    source: 'TVmaze',
+    hasExactAirTime: item.hasExactAirTime,
+  );
+
+  Future<({int failures, Set<int> datedSubjects})> _supplementBangumi(
+    DateTime start,
+    List<TraktCalendarEntry> supplements,
+    int generation,
+  ) async {
     var bangumiFailed = 0;
     final datedSubjects = <int>{};
     final selectedDay = _selectedDate;
@@ -510,17 +574,21 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         var subjectIndex = 0;
         Future<void> loadBangumi() async {
           while (subjectIndex < subjects.length) {
+            if (!mounted || generation != _calendarGeneration) return;
             final subject = subjects[subjectIndex++];
+            final request = _bangumiEpisodeCache[subject.id] ??=
+                _bangumiClient.episodesFor(subject);
             try {
-              final episodes = await (_bangumiEpisodeCache[subject.id] ??=
-                  _loadBangumiEpisodes(subject));
+              final episodes = await request;
               for (final episode in episodes) {
                 if (!_sameDay(episode.firstAired, selectedDay)) continue;
                 datedSubjects.add(subject.id);
                 supplements.add(TraktCalendarEntry(episode: episode));
               }
             } on Object {
-              _bangumiEpisodeCache.remove(subject.id);
+              if (identical(_bangumiEpisodeCache[subject.id], request)) {
+                _bangumiEpisodeCache.remove(subject.id);
+              }
               bangumiFailed++;
             }
           }
@@ -533,22 +601,7 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         bangumiFailed++;
       }
     }
-    if (mounted && generation == _calendarGeneration) {
-      setState(() {
-        _tmdbFailures = tmdbFailed;
-        _tvmazeFailures = tvmazeFailed;
-        _bangumiFailures = bangumiFailed;
-        _bangumiDatedSubjects = datedSubjects;
-        _traktListUnavailable = traktUnavailable;
-        _serverSourceFailures = serverFailures;
-        _watchedProgressUnavailable =
-            progressFailed && widget.preferences.calendarHideWatched;
-      });
-    }
-    return [...entries, ...supplements]..sort(
-      (left, right) =>
-          left.episode.firstAired.compareTo(right.episode.firstAired),
-    );
+    return (failures: bangumiFailed, datedSubjects: datedSubjects);
   }
 
   Future<void> _openTraktAccount() async {
@@ -730,845 +783,19 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     ],
   );
 
-  Widget _calendarSurface(BuildContext context) {
-    final surface = CupertinoColors.secondarySystemGroupedBackground
-        .resolveFrom(context);
-    final visibleDates = _expanded
-        ? _monthDates(_selectedDate)
-        : List.generate(
-            7,
-            (index) => _startOfWeek(_selectedDate).add(Duration(days: index)),
-          );
-    return AnimatedContainer(
-      duration: CoveCupertinoTokens.transitionDuration,
-      curve: Curves.easeInOutCubic,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F000000),
-            blurRadius: 14,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 34,
-            child: Row(
-              children: [
-                Text(
-                  _monthLabel(_selectedDate),
-                  style: TextStyle(
-                    color: CupertinoColors.label.resolveFrom(context),
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const Spacer(),
-                CupertinoButton(
-                  minimumSize: const Size.square(34),
-                  padding: EdgeInsets.zero,
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                  child: Icon(
-                    _expanded
-                        ? CupertinoIcons.chevron_up
-                        : CupertinoIcons.chevron_down,
-                    size: 21,
-                    color: CupertinoColors.systemGrey.resolveFrom(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              for (final weekday in const [
-                '周一',
-                '周二',
-                '周三',
-                '周四',
-                '周五',
-                '周六',
-                '周日',
-              ])
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      weekday,
-                      style: TextStyle(
-                        color: CupertinoColors.systemGrey2.resolveFrom(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          GridView.builder(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisExtent: 47,
-            ),
-            itemCount: visibleDates.length,
-            itemBuilder: (context, index) => _dayButton(
-              context,
-              visibleDates[index],
-              dimmed:
-                  _expanded && visibleDates[index].month != _selectedDate.month,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  void _toggleCalendar() => setState(() => _expanded = !_expanded);
 
-  Widget _dayButton(
-    BuildContext context,
-    DateTime date, {
-    required bool dimmed,
-  }) {
-    final selected = _sameDay(date, _selectedDate);
-    final available = _dateInRange(date);
-    return CupertinoButton(
-      minimumSize: const Size.square(44),
-      padding: const EdgeInsets.all(3),
-      onPressed: available ? () => _selectDate(date) : null,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: selected
-              ? CupertinoColors.systemBackground.resolveFrom(context)
-              : const Color(0x00000000),
-          shape: BoxShape.circle,
-        ),
-        child: SizedBox.expand(
-          child: Center(
-            child: Text(
-              '${date.day}',
-              style: TextStyle(
-                color: !available
-                    ? CupertinoColors.systemGrey4.resolveFrom(context)
-                    : selected
-                    ? CoveCupertinoColors.selectionAccent(context)
-                    : dimmed
-                    ? CupertinoColors.systemGrey3.resolveFrom(context)
-                    : CupertinoColors.label.resolveFrom(context),
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  void _retryBangumi() {
+    setState(() {
+      _reloadBangumi();
+      _reload(forceRefresh: true);
+    });
   }
 
   void _reloadBangumi() {
-    _bangumiRequest = _loadBangumiSchedule();
+    _bangumiRequest = _bangumiClient.schedule();
     _bangumiRequest!.ignore();
   }
-
-  Future<Map<int, List<_BangumiScheduleItem>>> _loadBangumiSchedule() async {
-    final response = await _bangumiClient
-        .get(
-          Uri.parse('https://api.bgm.tv/calendar'),
-          headers: withCovePlayerUserAgent(),
-        )
-        .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) {
-      throw StateError('Bangumi 返回 HTTP ${response.statusCode}');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! List) throw const FormatException('Bangumi 日历响应无效');
-    final schedule = <int, List<_BangumiScheduleItem>>{};
-    for (final day in decoded) {
-      if (day is! Map || day['weekday'] is! Map || day['items'] is! List) {
-        throw const FormatException('Bangumi 日历响应无效');
-      }
-      final weekday = (day['weekday'] as Map)['id'];
-      if (weekday is! int || weekday < 1 || weekday > 7) {
-        throw const FormatException('Bangumi 日历星期无效');
-      }
-      final items = <_BangumiScheduleItem>[];
-      for (final raw in day['items'] as List) {
-        if (raw is! Map || raw['id'] is! int) continue;
-        final title = (raw['name_cn'] as String?)?.trim();
-        final fallback = (raw['name'] as String?)?.trim();
-        final name = title?.isNotEmpty == true ? title! : fallback ?? '';
-        if (name.isNotEmpty) {
-          items.add(_BangumiScheduleItem(raw['id'] as int, name));
-        }
-      }
-      schedule[weekday] = List.unmodifiable(items);
-    }
-    return Map.unmodifiable(schedule);
-  }
-
-  Future<List<TraktEpisode>> _loadBangumiEpisodes(
-    _BangumiScheduleItem subject,
-  ) async {
-    final episodes = <TraktEpisode>[];
-    var offset = 0;
-    while (true) {
-      final slot = _bangumiRequestSlot;
-      _bangumiRequestSlot = slot.then(
-        (_) => Future<void>.delayed(const Duration(milliseconds: 550)),
-      );
-      await slot;
-      final response = await _bangumiClient
-          .get(
-            Uri.https('api.bgm.tv', '/v0/episodes', {
-              'subject_id': '${subject.id}',
-              'limit': '100',
-              'offset': '$offset',
-            }),
-            headers: withCovePlayerUserAgent(),
-          )
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw StateError('Bangumi 分集返回 HTTP ${response.statusCode}');
-      }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map ||
-          decoded['data'] is! List ||
-          decoded['total'] is! int) {
-        throw const FormatException('Bangumi 分集响应无效');
-      }
-      final page = decoded['data'] as List;
-      for (final raw in page) {
-        if (raw is! Map || raw['type'] != 0) continue;
-        final date = DateTime.tryParse(raw['airdate'] as String? ?? '');
-        final number =
-            (raw['ep'] as num?)?.toInt() ?? (raw['sort'] as num?)?.toInt();
-        if (date == null || number == null || number <= 0) continue;
-        final chinese = (raw['name_cn'] as String?)?.trim() ?? '';
-        final original = (raw['name'] as String?)?.trim() ?? '';
-        episodes.add(
-          TraktEpisode(
-            showId: null,
-            showTraktId: null,
-            showTitle: subject.title,
-            showYear: date.year,
-            overview: '',
-            rating: null,
-            title: chinese.isNotEmpty ? chinese : original,
-            season: 1,
-            number: number,
-            firstAired: date,
-            episodeType: '',
-            source: 'Bangumi',
-            sourceItemId: subject.id,
-            hasExactAirTime: false,
-          ),
-        );
-      }
-      offset += page.length;
-      if (page.isEmpty || offset >= (decoded['total'] as int)) break;
-    }
-    return List.unmodifiable(episodes);
-  }
-
-  Widget _bangumiContent(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        'Bangumi 周播节目',
-        style: CoveCupertinoTypography.body(context)
-            .copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 4),
-      Text('未核实具体分集日期的节目', style: CoveCupertinoTypography.metadata(context)),
-      const SizedBox(height: 10),
-      if (!_sameDay(_startOfWeek(_selectedDate), _startOfWeek(DateTime.now())))
-        const Text('Bangumi 仅提供本周节目表')
-      else
-        FutureBuilder<Map<int, List<_BangumiScheduleItem>>>(
-          future: _bangumiRequest,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(
-                child: CupertinoActivityIndicator(radius: 12),
-              );
-            }
-            if (snapshot.hasError) {
-              return CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: () => setState(() {
-                  _reloadBangumi();
-                  _reload(forceRefresh: true);
-                }),
-                child: const Text('Bangumi 放送表加载失败，重试'),
-              );
-            }
-            final items = (snapshot.data?[_selectedDate.weekday] ?? const [])
-                .where((item) => !_bangumiDatedSubjects.contains(item.id))
-                .toList(growable: false);
-            if (items.isEmpty) {
-              return Text(
-                (snapshot.data?[_selectedDate.weekday] ?? const []).isEmpty
-                    ? '这一天没有放送节目'
-                    : '这一天的分集已显示在时间线',
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final item in items)
-                  CupertinoButton(
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    onPressed: () => _openBangumiSubject(item.id),
-                    child: Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-    ],
-  );
-
-  Future<void> _openBangumiSubject(int subjectId) async {
-    try {
-      final opened = await launchUrl(
-        Uri.parse('https://bgm.tv/subject/$subjectId'),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && mounted) showCoveFeedback(context, '无法打开 Bangumi 节目详情');
-    } on Object {
-      if (mounted) showCoveFeedback(context, '无法打开 Bangumi 节目详情');
-    }
-  }
-
-  Widget _content(BuildContext context) {
-    final hasServerSource =
-        widget.serverShows != null &&
-        widget.preferences.calendarServerSources.isNotEmpty;
-    final service = widget.preferences.calendarSyncService;
-    if (service != null && !service.hasCredentials &&
-        !hasServerSource &&
-        !widget.preferences.calendarBangumiEnabled) {
-      return _status(
-        context,
-        icon: CupertinoIcons.exclamationmark_triangle,
-        message: '当前构建未配置所选同步服务',
-      );
-    }
-    if (_storageError != null) {
-      return _status(
-        context,
-        icon: CupertinoIcons.exclamationmark_circle,
-        message: '同步服务数据读取失败',
-        detail: _errorText(_storageError!),
-        onRetry: _initialize,
-      );
-    }
-    if (!_storageReady) {
-      return const SizedBox(
-        height: 260,
-        child: Center(child: CupertinoActivityIndicator(radius: 14)),
-      );
-    }
-    if (widget.preferences.calendarSyncService?.connected != true &&
-        widget.preferences.syncCalendarSource != 'mediaServer' &&
-        (!identical(service, widget.trakt) || widget.preferences.calendarPublicTraktUsername.isEmpty) &&
-        !hasServerSource &&
-        !widget.preferences.calendarBangumiEnabled) {
-      return _status(
-        context,
-        icon: CupertinoIcons.person_crop_circle_badge_plus,
-        message: '连接所选同步服务后查看追更',
-        detail: '追更列表与播出日历来自当前选择的同步服务',
-        onRetry: _openTraktAccount,
-        actionLabel: '连接 ${service?.displayName}',
-      );
-    }
-    if (_calendarLoadError != null) {
-      return _status(
-        context,
-        icon: CupertinoIcons.exclamationmark_circle,
-        message: '公开 Trakt 列表加载失败',
-        detail: _errorText(_calendarLoadError!),
-        onRetry: refresh,
-      );
-    }
-    if (_request == null) {
-      return const SizedBox(
-        height: 260,
-        child: Center(child: CupertinoActivityIndicator(radius: 14)),
-      );
-    }
-    return FutureBuilder<List<TraktCalendarEntry>>(
-      future: _localizedRequest ?? _request,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox(
-            height: 260,
-            child: Center(child: CupertinoActivityIndicator(radius: 14)),
-          );
-        }
-        if (snapshot.hasError) {
-          return _status(
-            context,
-            icon: CupertinoIcons.exclamationmark_circle,
-            message: '日历加载失败',
-            detail: _errorText(snapshot.error!),
-            onRetry: refresh,
-          );
-        }
-        final dailyEntries = (snapshot.data ?? const <TraktCalendarEntry>[])
-            .where((item) => _sameDay(item.episode.firstAired, _selectedDate))
-            .toList(growable: false);
-        final episodes = dailyEntries
-            .where(
-              (item) => !widget.preferences.calendarHiddenShows.containsKey(
-                item.episode.showTraktId,
-              ),
-            )
-            .where(
-              (item) =>
-                  !widget.preferences.calendarHideWatched || !item.isWatched,
-            )
-            .toList(growable: false);
-        if (episodes.isEmpty) {
-          return _status(
-            context,
-            icon: CupertinoIcons.doc_text,
-            message: dailyEntries.isEmpty ? '暂无内容' : '这一天没有符合筛选的剧集',
-            detail: _enrichingCalendar ? '正在核对播出日期' : _calendarWarningText,
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_enrichingCalendar)
-              Text(
-                '正在核对播出日期',
-                style: CoveCupertinoTypography.metadata(context),
-              ),
-            if (_calendarWarningText != null)
-              Text(
-                _calendarWarningText!,
-                style: CoveCupertinoTypography.metadata(context),
-              ),
-            _timeline(context, episodes),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _timeline(BuildContext context, List<TraktCalendarEntry> episodes) {
-    final groups = <String, List<TraktCalendarEntry>>{};
-    for (final entry in episodes) {
-      final time = entry.episode.hasExactAirTime
-          ? _timeLabel(entry.episode.firstAired)
-          : '时间待定 · ${entry.episode.source}';
-      groups.putIfAbsent(time, () => []).add(entry);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final group in groups.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              group.key,
-              style: TextStyle(
-                color: CupertinoColors.secondaryLabel.resolveFrom(context),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0,
-              ),
-            ),
-          ),
-          for (var index = 0; index < group.value.length; index++)
-            _episodeRow(
-              context,
-              group.value[index],
-              last: index == group.value.length - 1,
-            ),
-          const SizedBox(height: 14),
-        ],
-      ],
-    );
-  }
-
-  String? get _calendarWarningText {
-    final issues = <String>[
-      if (_tmdbFailures < 0) '播出日期补充失败，请重试',
-      if (_tmdbFailures > 0) 'TMDB 有 $_tmdbFailures 部剧集未能核实日期',
-      if (_traktListUnavailable) '同步服务追看列表读取失败',
-      if (_tvmazeFailures > 0) 'TVmaze 有 $_tvmazeFailures 部剧集未能核实日期',
-      if (_bangumiFailures > 0) 'Bangumi 有 $_bangumiFailures 部番剧未能核实分集日期',
-      if (_serverSourceFailures > 0) '有 $_serverSourceFailures 个服务器来源未能读取',
-      if (_watchedProgressUnavailable) '观看状态读取失败，未纳入状态未知的 TMDB 分集',
-      if (widget.preferences.calendarSyncService?.connected != true &&
-          widget.preferences.syncCalendarSource == 'trakt' &&
-          widget.preferences.calendarPublicTraktUsername.isNotEmpty &&
-          widget.preferences.calendarHideWatched)
-        '公开 Trakt 用户名无法判断逐集已看状态',
-    ];
-    return issues.isEmpty ? null : issues.join('；');
-  }
-
-  Widget _episodeRow(
-    BuildContext context,
-    TraktCalendarEntry entry, {
-    required bool last,
-  }) {
-    final episode = entry.episode;
-    final metadata = [
-      if (episode.source == 'Bangumi')
-        '第 ${episode.number} 集'
-      else
-        'S${episode.season.toString().padLeft(2, '0')}E${episode.number.toString().padLeft(2, '0')}',
-      if (episode.title.isNotEmpty) episode.title,
-      if (episode.showYear != null) '${episode.showYear}',
-      if (episode.rating != null) episode.rating!.toStringAsFixed(1),
-    ].join('  ·  ');
-    final progress = entry.progress;
-    final canFindLibraryEpisode =
-        widget.playLibraryEpisode != null &&
-        episode.showId != null &&
-        episode.showId! > 0 &&
-        episode.number > 0;
-    return GestureDetector(
-      onTap: episode.source == 'Bangumi' && episode.sourceItemId != null
-          ? () => _openBangumiSubject(episode.sourceItemId!)
-          : null,
-      onLongPress: episode.showTraktId == null
-          ? null
-          : () => _hideShow(episode.showTraktId!, episode.showTitle),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 22,
-              child: Column(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: CoveCupertinoColors.selectionAccent(context),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  if (!last)
-                    Expanded(
-                      child: Container(
-                        width: 1,
-                        color: CupertinoColors.separator.resolveFrom(context),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 15),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            episode.showTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: CoveCupertinoTypography.body(context)
-                                .copyWith(fontSize: 16),
-                          ),
-                        ),
-                        if (entry.isNextEpisode)
-                          _badge(
-                            context,
-                            '下一集未看',
-                            CoveCupertinoColors.selectionAccent(context),
-                          ),
-                        if (episode.hasExactAirTime &&
-                            !entry.isNextEpisode &&
-                            entry.isUpcoming)
-                          _badge(context, '待播', CupertinoColors.systemOrange),
-                        if (episode.isPremiere)
-                          _badge(context, '新剧', CupertinoColors.systemGreen),
-                        if (episode.isSeasonFinale)
-                          _badge(context, '季终', CupertinoColors.systemOrange),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      metadata,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: CoveCupertinoTypography.metadata(context)
-                          .copyWith(fontSize: 13),
-                    ),
-                    if (canFindLibraryEpisode)
-                      CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        sizeStyle: CupertinoButtonSize.small,
-                        onPressed: _openingLibraryEpisode == null
-                            ? () => _openLibraryEpisode(episode)
-                            : null,
-                        child: Text(
-                          context.l10n.text(
-                            identical(_openingLibraryEpisode, episode)
-                                ? '正在查找本集…'
-                                : '播放库内分集',
-                          ),
-                        ),
-                      ),
-                    if (progress != null && progress.aired > 0) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        '${entry.isCaughtUp ? '已追平' : '已看至'} ${progress.completed}/${progress.aired} · ${(progress.completion * 100).round()}%',
-                        style: CoveCupertinoTypography.metadata(context),
-                      ),
-                      const SizedBox(height: 5),
-                      _progressBar(context, progress.completion),
-                    ],
-                    if (episode.overview.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        episode.overview,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.metadata(context),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _hideShow(int traktId, String title) async {
-    final confirmed = CoveCupertinoLayout.usesAndroidStyle(context)
-        ? await showCoveConfirmationDialog(
-            context,
-            title: context.l10n.text('从追剧日历隐藏'),
-            message: title,
-            confirmLabel: context.l10n.text('隐藏'),
-            destructive: true,
-          )
-        : await _showHideSheet(title);
-    if (confirmed != true || !mounted) return;
-    try {
-      await widget.preferences.hideCalendarShow(traktId, title);
-    } on Object {
-      if (mounted) {
-        showCoveFeedback(
-          context,
-          '无法保存隐藏的剧集',
-          severity: CoveFeedbackSeverity.error,
-        );
-      }
-    }
-  }
-
-  Future<bool?> _showHideSheet(String title) => showCoveActionSheet<bool>(
-    context: context,
-    builder: (sheetContext) => CoveActionSheet(
-      title: Text(title),
-      actions: [
-        CoveSheetAction(
-          isDestructiveAction: true,
-          onPressed: () => Navigator.pop(sheetContext, true),
-          child: const Text('从追剧日历隐藏'),
-        ),
-      ],
-      cancelButton: CoveSheetAction(
-        onPressed: () => Navigator.pop(sheetContext, false),
-        child: const Text('取消'),
-      ),
-    ),
-  );
-
-  Widget _badge(BuildContext context, String label, Color color) {
-    final resolvedColor = color is CupertinoDynamicColor
-        ? color.resolveFrom(context)
-        : color;
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: resolvedColor.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: resolvedColor,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _progressBar(BuildContext context, double value) => ClipRSuperellipse(
-    borderRadius: BorderRadius.circular(2),
-    child: SizedBox(
-      height: 4,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(color: CupertinoColors.systemGrey5.resolveFrom(context)),
-          FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: value,
-            child: ColoredBox(
-              color: CoveCupertinoColors.selectionAccent(context),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _status(
-    BuildContext context, {
-    required IconData icon,
-    required String message,
-    String? detail,
-    Future<void> Function()? onRetry,
-    String actionLabel = '重试',
-  }) => SizedBox(
-    height: 360,
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 58,
-            color: CupertinoColors.systemGrey.resolveFrom(context),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: CupertinoColors.label.resolveFrom(context),
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-            ),
-          ),
-          if (detail != null) ...[
-            const SizedBox(height: 7),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                detail,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: CoveCupertinoTypography.status(context),
-              ),
-            ),
-          ],
-          if (onRetry != null)
-            CupertinoButton(onPressed: onRetry, child: Text(actionLabel)),
-        ],
-      ),
-    ),
-  );
-
-  static DateTime _dateOnly(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
-
-  static DateTime _startOfWeek(DateTime value) => _dateOnly(
-    value.subtract(Duration(days: value.weekday - DateTime.monday)),
-  );
-
-  static bool _sameDay(DateTime left, DateTime right) =>
-      left.year == right.year &&
-      left.month == right.month &&
-      left.day == right.day;
-
-  static List<DateTime> _monthDates(DateTime selected) {
-    final first = DateTime(selected.year, selected.month);
-    final last = DateTime(selected.year, selected.month + 1, 0);
-    final start = _startOfWeek(first);
-    final end = _startOfWeek(last).add(const Duration(days: 6));
-    return List.generate(
-      end.difference(start).inDays + 1,
-      (index) => start.add(Duration(days: index)),
-    );
-  }
-
-  static DateTime _shiftMonth(DateTime value, int offset) {
-    final month = DateTime(value.year, value.month + offset);
-    final lastDay = DateTime(month.year, month.month + 1, 0).day;
-    return DateTime(
-      month.year,
-      month.month,
-      value.day > lastDay ? lastDay : value.day,
-    );
-  }
-
-  static String _monthLabel(DateTime value) {
-    const months = [
-      '一月',
-      '二月',
-      '三月',
-      '四月',
-      '五月',
-      '六月',
-      '七月',
-      '八月',
-      '九月',
-      '十月',
-      '十一月',
-      '十二月',
-    ];
-    return '${months[value.month - 1]} ${value.year}';
-  }
-
-  static String _timeLabel(DateTime value) =>
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-
-  static String _errorText(Object error) => error
-      .toString()
-      .replaceFirst('Exception: ', '')
-      .replaceFirst('Bad state: ', '');
-}
-
-class _BangumiScheduleItem {
-  const _BangumiScheduleItem(this.id, this.title);
-
-  final int id;
-  final String title;
 }
 
 class _CalendarLocalizationTarget {

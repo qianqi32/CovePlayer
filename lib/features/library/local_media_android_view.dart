@@ -1,6 +1,75 @@
 part of 'local_media_page.dart';
 
 extension _AndroidLocalBrowser on _LocalMediaPageState {
+  Widget _androidActions(
+    AndroidDocumentTreeSource? source, {
+    Color? iconColor,
+  }) {
+    final l10n = context.l10n;
+    return CoveMenuButton(
+      builder: (_, open, _) => CoveIconButton(
+        tooltip: l10n.text('本地媒体操作'),
+        icon: Icon(
+          Icons.more_vert_rounded,
+          color: iconColor,
+          semanticLabel: l10n.text('本地媒体操作'),
+        ),
+        onPressed: open,
+      ),
+      actions: [
+        CoveMenuAction(
+          label: 'Wi-Fi 传输',
+          icon: Icons.wifi_rounded,
+          onPressed: () => openWifiTransfer(context, widget.preferences),
+        ),
+        if (source != null && (source.mediaStoreView == null || _parent != null))
+          CoveMenuAction(
+            label: '加入媒体库',
+            icon: Icons.create_new_folder_outlined,
+            onPressed: () => addScrapedLibrary(context, widget.preferences,
+                source, folder: _parent, name: _folderTitles[_parent]),
+          ),
+        CoveMenuAction(
+          label: l10n.text('打开视频文件'),
+          icon: Icons.file_open_outlined,
+          onPressed: () => _runAndroidAction(_openAndroidFiles),
+        ),
+        CoveMenuAction(
+          label: l10n.text('播放链接'),
+          icon: Icons.link_rounded,
+          onPressed: () => _runAndroidAction(_openAndroidLink),
+        ),
+        CoveMenuAction(
+          label: l10n.text('授权文件夹'),
+          icon: Icons.folder_open_rounded,
+          onPressed: () => _runAndroidAction(_pickRoot),
+        ),
+        if (source != null)
+          CoveMenuAction(
+            label: l10n.text('刷新'),
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              source.invalidateVideoIndex();
+              _reload();
+            },
+          ),
+        if (source?.mediaStoreView != null && _partialVideoAccess)
+          CoveMenuAction(
+            label: l10n.text('管理视频访问权限'),
+            icon: Icons.video_settings_outlined,
+            onPressed: () =>
+                _runAndroidAction(() => _setVideoIndex(requestAccess: true)),
+          ),
+        if (source?.mediaStoreView != null)
+          CoveMenuAction(
+            label: l10n.text('恢复已排除的文件夹'),
+            icon: Icons.folder_copy_outlined,
+            onPressed: () => _runAndroidAction(_restoreExcludedFolder),
+          ),
+      ],
+    );
+  }
+
   Widget _buildAndroidBrowser(BuildContext context, MediaSource? source) {
     final l10n = context.l10n;
     final androidSource = source is AndroidDocumentTreeSource ? source : null;
@@ -678,20 +747,8 @@ class _AndroidGalleryTileState extends State<_AndroidGalleryTile> {
     );
   }
 
-  Widget _preview(BuildContext context) {
+  Widget _thumbnailImage(ColorScheme colors) {
     final resource = widget.resource;
-    final state = resource.userState;
-    final colors = Theme.of(context).colorScheme;
-    final cupertino =
-        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-    final duration = resource.duration;
-    final progress =
-        state.hasResume && duration != null && duration.inMilliseconds > 0
-        ? (state.resumePosition.inMilliseconds / duration.inMilliseconds).clamp(
-            0.0,
-            1.0,
-          )
-        : null;
     final fallback = ColoredBox(
       color: colors.surfaceContainerHighest,
       child: Center(
@@ -706,22 +763,39 @@ class _AndroidGalleryTileState extends State<_AndroidGalleryTile> {
         ),
       ),
     );
+    return FutureBuilder<MediaImage?>(
+      future: _thumbnail,
+      builder: (_, snapshot) {
+        final uri = snapshot.data?.uri;
+        return uri == null || uri.scheme != 'file'
+            ? fallback
+            : Image.file(
+                File.fromUri(uri),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+              );
+      },
+    );
+  }
+
+  Widget _preview(BuildContext context) {
+    final resource = widget.resource;
+    final state = resource.userState;
+    final colors = Theme.of(context).colorScheme;
+    final cupertino =
+        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
+    final duration = resource.duration;
+    final progress =
+        state.hasResume && duration != null && duration.inMilliseconds > 0
+        ? (state.resumePosition.inMilliseconds / duration.inMilliseconds).clamp(
+            0.0,
+            1.0,
+          )
+        : null;
     return Stack(
       fit: StackFit.expand,
       children: [
-        FutureBuilder<MediaImage?>(
-          future: _thumbnail,
-          builder: (_, snapshot) {
-            final uri = snapshot.data?.uri;
-            return uri == null || uri.scheme != 'file'
-                ? fallback
-                : Image.file(
-                    File.fromUri(uri),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => fallback,
-                  );
-          },
-        ),
+        _thumbnailImage(colors),
         if (widget.featured)
           const Center(
             child: DecoratedBox(

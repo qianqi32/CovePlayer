@@ -122,6 +122,7 @@ part 'home_settings_playback.dart';
 part 'home_settings_tracks.dart';
 part 'home_settings_network.dart';
 part 'home_settings_engines.dart';
+part 'home_settings_exo.dart';
 part 'home_settings_services.dart';
 
 part 'home_library_options.dart';
