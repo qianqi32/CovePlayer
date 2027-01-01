@@ -124,6 +124,7 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._aiSpeechModelKey,
       AppPreferences._aiSpeechLanguageKey,
       AppPreferences._aiSpeechTranslateAfterRecognitionKey,
+      AppPreferences._aiSpeechModeKey,
       AppPreferences._appLocaleKey,
       AppPreferences._offlineDownloadNetworkPolicyKey,
       AppPreferences._offlineDownloadStorageReserveKey,
@@ -979,6 +980,9 @@ extension AppPreferencesRestore on AppPreferences {
     _aiSpeechLanguage = values[AppPreferences._aiSpeechLanguageKey] ?? '';
     _aiSpeechTranslateAfterRecognition =
         values[AppPreferences._aiSpeechTranslateAfterRecognitionKey] == 'true';
+    _aiSpeechMode = const {'off', 'local', 'cloud'}.contains(
+      values[AppPreferences._aiSpeechModeKey],
+    ) ? values[AppPreferences._aiSpeechModeKey]! : 'cloud';
     _subtitleColor = _subtitleColorFor(
       values[AppPreferences._subtitleColorKey],
     );

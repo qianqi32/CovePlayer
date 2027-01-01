@@ -6,6 +6,16 @@ class AiSpeechRecognizer {
 
   void dispose() {}
 
+  Future<List<MediaSubtitleCue>> recognizeLocal({
+    required Uri mediaUri,
+    required Map<String, String> mediaHeaders,
+    required Duration start,
+    required Duration end,
+    required String modelPath,
+    String? language,
+    bool Function()? isCurrent,
+  }) => throw const AiSubtitleException('当前平台不支持本地 Whisper');
+
   Future<List<MediaSubtitleCue>> recognize({
     required Uri mediaUri,
     required Map<String, String> mediaHeaders,

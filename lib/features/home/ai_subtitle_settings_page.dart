@@ -7,6 +7,7 @@ import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/domain/media_source.dart';
+import '../../core/ai/ai_model_manager.dart';
 import 'ai_model_manager_page.dart';
 import '../../core/storage/app_preferences.dart';
 import '../player/ai_subtitle_translator.dart';
@@ -172,7 +173,12 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
   }
 
   Future<void> _testSpeechRecognition() async {
-    if (_checkingService || !widget.preferences.hasAiSpeechApiKey) return;
+    if (_checkingService ||
+        (widget.preferences.aiSpeechMode == 'cloud' &&
+            !widget.preferences.hasAiSpeechApiKey) ||
+        widget.preferences.aiSpeechMode == 'off') {
+      return;
+    }
     final selected = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(label: '音视频', mimeTypes: ['audio/*', 'video/*']),
@@ -183,10 +189,10 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
       context,
       builder: (dialogContext) => CoveDialog(
         title: const Text('测试语音识别'),
-        content: Text(
-          '将解码 ${selected.name} 的前 10 秒音频并发送到 '
-          '${Uri.parse(widget.preferences.aiSpeechApiBaseUrl).host}，服务商可能计费。',
-        ),
+        content: Text(widget.preferences.aiSpeechMode == 'local'
+            ? '将使用本机 Whisper 解码 ${selected.name} 的前 10 秒音频，音频不会上传。'
+            : '将解码 ${selected.name} 的前 10 秒音频并发送到 '
+                '${Uri.parse(widget.preferences.aiSpeechApiBaseUrl).host}，服务商可能计费。'),
         actions: [
           CoveDialogAction(
             label: '取消',
@@ -209,7 +215,9 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
       final mediaUri = parsed?.hasScheme == true
           ? parsed!
           : Uri.file(selected.path);
-      final cues = await recognizer.recognize(
+      final cues = widget.preferences.aiSpeechMode == 'local'
+          ? await _recognizeLocal(recognizer, mediaUri)
+          : await recognizer.recognize(
         mediaUri: mediaUri,
         mediaHeaders: const {},
         start: Duration.zero,
@@ -220,7 +228,7 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
         language: widget.preferences.aiSpeechLanguage.isEmpty
             ? null
             : widget.preferences.aiSpeechLanguage,
-      );
+            );
       if (!mounted) return;
       await showCoveDialog<void>(
         context,
@@ -255,6 +263,29 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
       recognizer.dispose();
       if (mounted) setState(() => _checkingService = false);
     }
+  }
+
+  Future<List<MediaSubtitleCue>> _recognizeLocal(
+    AiSpeechRecognizer recognizer,
+    Uri mediaUri,
+  ) async {
+    final specs = AiModelManager.catalog.where((spec) => spec.kind == AiModelKind.whisper);
+    for (final spec in specs) {
+      final file = await AiModelManager.shared.fileOf(spec);
+      if (await file.exists()) {
+        return recognizer.recognizeLocal(
+          mediaUri: mediaUri,
+          mediaHeaders: const {},
+          start: Duration.zero,
+          end: const Duration(seconds: 10),
+          modelPath: file.path,
+          language: widget.preferences.aiSpeechLanguage.isEmpty
+              ? null
+              : widget.preferences.aiSpeechLanguage,
+        );
+      }
+    }
+    throw const AiSubtitleException('未安装 Whisper 模型，请先打开 AI 模型管理中心');
   }
 
   Future<void> _editSpeechService() async {
@@ -647,10 +678,23 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
             CoveSettingsTile(
               icon: Icons.record_voice_over_outlined,
               title: '识别服务',
-              description: widget.preferences.hasAiSpeechApiKey
+              description: widget.preferences.aiSpeechMode == 'local'
+                  ? '本地离线 Whisper · 音频不离开设备'
+                  : widget.preferences.hasAiSpeechApiKey
                   ? '已配置 · ${widget.preferences.aiSpeechModel}'
                   : '未配置',
               onTap: _editSpeechService,
+            ),
+            CoveSettingsChoiceTile<String>(
+              icon: Icons.shield_outlined,
+              title: '语音识别模式',
+              value: widget.preferences.aiSpeechMode,
+              choices: const [
+                CoveSettingsChoice(value: 'off', label: '关闭'),
+                CoveSettingsChoice(value: 'local', label: '本地离线 Whisper'),
+                CoveSettingsChoice(value: 'cloud', label: '自定义云端 API'),
+              ],
+              onSelected: widget.preferences.setAiSpeechMode,
             ),
             if (widget.preferences.hasAiSpeechApiKey)
               CoveSettingsTile(

@@ -109,6 +109,7 @@ class AppPreferences extends ChangeNotifier {
   String _aiSpeechModel = '';
   String _aiSpeechLanguage = '';
   bool _aiSpeechTranslateAfterRecognition = false;
+  String _aiSpeechMode = 'cloud';
   late final TraktService trakt = TraktService(_config);
   late final TraktService ducklog = TraktService(
     _config,
@@ -177,6 +178,7 @@ class AppPreferences extends ChangeNotifier {
   static const _aiSpeechLanguageKey = 'ai_speech_language';
   static const _aiSpeechTranslateAfterRecognitionKey =
       'ai_speech_translate_after_recognition';
+  static const _aiSpeechModeKey = 'ai_speech_mode';
   static const _offlineDownloadNetworkPolicyKey =
       'offline_download_network_policy';
   static const _offlineDownloadStorageReserveKey =
@@ -1164,6 +1166,7 @@ class AppPreferences extends ChangeNotifier {
   String get aiSpeechLanguage => _aiSpeechLanguage;
   bool get aiSpeechTranslateAfterRecognition =>
       _aiSpeechTranslateAfterRecognition;
+  String get aiSpeechMode => _aiSpeechMode;
 
   List<_AiProfile> _aiProfiles = [];
   final _profileKeys = <String, String>{};

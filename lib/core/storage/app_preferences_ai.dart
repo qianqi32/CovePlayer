@@ -194,6 +194,15 @@ extension AppPreferencesAi on AppPreferences {
     notifyListeners();
   }
 
+  Future<void> setAiSpeechMode(String value) async {
+    if (!const {'off', 'local', 'cloud'}.contains(value)) {
+      throw const FormatException('不支持的语音识别模式');
+    }
+    await _storage.write(key: AppPreferences._aiSpeechModeKey, value: value);
+    _aiSpeechMode = value;
+    notifyListeners();
+  }
+
   Future<void> setSkipAiSubtitleCostWarning(bool value) async {
     await _storage.write(
       key: AppPreferences._skipAiSubtitleCostWarningKey,

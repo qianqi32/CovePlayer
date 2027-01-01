@@ -5,6 +5,8 @@
 /// CI before it reaches a device.
 abstract final class CovePlatformChannels {
   static const mcp = 'cove_player/mcp';
+  static const whisper = 'cove_player/whisper';
+  static const whisperMethods = <String>{'open', 'transcribe', 'close'};
   static const mcpMethods = {
     'mcpStartService',
     'mcpStopService',

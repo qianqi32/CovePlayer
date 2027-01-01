@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/domain/media_source.dart';
 import '../../player/mpv_network_policy.dart';
@@ -19,6 +20,74 @@ class AiSpeechRecognizer {
   final http.Client _client;
 
   void dispose() => _client.close();
+
+  /// 通过 Android whisper.cpp 通道执行本地识别。音频只以 PCM 数组传入原生层，
+  /// 不会经过 HTTP。未安装原生引擎时返回明确错误，避免静默回退到云端。
+  Future<List<MediaSubtitleCue>> recognizeLocal({
+    required Uri mediaUri,
+    required Map<String, String> mediaHeaders,
+    required Duration start,
+    required Duration end,
+    required String modelPath,
+    String? language,
+    bool Function()? isCurrent,
+  }) async {
+    if (end <= start || end - start > maximumChunkDuration) {
+      throw const AiSubtitleException('语音识别片段时长无效');
+    }
+    final model = File(modelPath);
+    if (!await model.exists() || await model.length() < 1024) {
+      throw const AiSubtitleException('未安装有效的 Whisper 模型，请先打开 AI 模型管理中心');
+    }
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}${Platform.pathSeparator}cove_asr_local_${DateTime.now().microsecondsSinceEpoch}.wav');
+    try {
+      await _extractAudio(mediaUri, mediaHeaders: mediaHeaders, start: start, end: end,
+        audioTrackId: null, output: file, isCurrent: isCurrent);
+      if (isCurrent?.call() == false) throw const AiSubtitleException('播放内容已更换，识别已取消');
+      final channel = const MethodChannel('cove_player/whisper');
+      try {
+        await channel.invokeMethod<void>('open', {'modelPath': model.path});
+        final bytes = await file.readAsBytes();
+        if (bytes.length <= 44) throw const AiSubtitleException('本地音频片段为空');
+        final pcm = _wavPcm16ToFloat(bytes);
+        final result = await channel.invokeMethod<List<dynamic>>('transcribe', {
+          'pcm': pcm,
+          'language': language,
+          'threads': 2,
+        });
+        final cues = <MediaSubtitleCue>[];
+        for (final item in result ?? const []) {
+          if (item is! Map) continue;
+          final text = item['text']?.toString().trim() ?? '';
+          final from = (item['startMs'] as num?)?.toInt();
+          final to = (item['endMs'] as num?)?.toInt();
+          if (text.isEmpty || from == null || to == null) continue;
+          final cue = MediaSubtitleCue(start: start + Duration(milliseconds: from), end: start + Duration(milliseconds: to), text: text);
+          if (cue.isValid) cues.add(cue);
+        }
+        if (cues.isEmpty) throw const AiSubtitleException('本地 Whisper 未返回字幕');
+        return List.unmodifiable(cues);
+      } on MissingPluginException {
+        throw const AiSubtitleException('当前 Android 构建未包含 whisper.cpp 本地引擎');
+      } finally {
+        await channel.invokeMethod<void>('close');
+      }
+    } finally {
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  List<double> _wavPcm16ToFloat(List<int> bytes) {
+    final data = bytes.sublist(44);
+    final result = <double>[];
+    for (var i = 0; i + 1 < data.length; i += 2) {
+      final value = data[i] | (data[i + 1] << 8);
+      final signed = value >= 0x8000 ? value - 0x10000 : value;
+      result.add(signed / 32768.0);
+    }
+    return result;
+  }
 
   Future<List<MediaSubtitleCue>> recognize({
     required Uri mediaUri,
