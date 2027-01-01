@@ -25,6 +25,8 @@ class PlaybackInspectorSnapshot {
     this.dvDetails,
     this.displayHdr,
     this.renderPath,
+    this.interpolation,
+    this.interpolatedFrames,
     this.mpvDvProfile,
     this.enhancementStatus,
     this.videoColorSpace,
@@ -95,6 +97,8 @@ class PlaybackInspectorSnapshot {
   final String? dvDetails;
   final String? displayHdr;
   final String? renderPath;
+  final String? interpolation;
+  final int? interpolatedFrames;
   final int? mpvDvProfile;
   final String? enhancementStatus;
   final String? videoColorSpace;
@@ -176,6 +180,8 @@ class PlaybackInspectorSnapshot {
     String? dvDetails,
     String? displayHdr,
     String? renderPath,
+    String? interpolation,
+    int? interpolatedFrames,
     String? videoColorSpace,
     String? videoColorRange,
     String? videoColorTransfer,
@@ -230,6 +236,8 @@ class PlaybackInspectorSnapshot {
     dvDetails: dvDetails ?? this.dvDetails,
     displayHdr: displayHdr ?? this.displayHdr,
     renderPath: renderPath ?? this.renderPath,
+    interpolation: interpolation ?? this.interpolation,
+    interpolatedFrames: interpolatedFrames ?? this.interpolatedFrames,
     mpvDvProfile: mpvDvProfile,
     enhancementStatus: enhancementStatus,
     videoColorSpace: videoColorSpace ?? this.videoColorSpace,
@@ -585,6 +593,8 @@ class PlaybackSupportBundle {
     if (snapshot.mpvDvProfile != null) 'MPV DV profile: ${snapshot.mpvDvProfile}',
     if (snapshot.enhancementStatus != null) 'MPV EL: ${snapshot.enhancementStatus}',
     'Render path: ${snapshot.renderPath ?? PlaybackSupportBundle.unavailable}',
+    if (snapshot.interpolation != null)
+      'Interpolation: ${_safeTechnicalValue(snapshot.interpolation)}, frames=${snapshot.interpolatedFrames ?? 0}',
     'Color space: ${_safeTechnicalValue(snapshot.videoColorSpace)}',
     'Color range: ${_safeTechnicalValue(snapshot.videoColorRange)}',
     'Color transfer: ${_safeTechnicalValue(snapshot.videoColorTransfer)}',
@@ -663,6 +673,7 @@ String? sanitizePlaybackTechnicalValue(String? value) {
       _exoDvPattern.hasMatch(redacted) ||
       _syntheticDvPattern.hasMatch(redacted) ||
       _vividPattern.hasMatch(redacted) ||
+      _interpolationPattern.hasMatch(redacted) ||
       _exoPathPattern.hasMatch(redacted) ||
       _fixedTechnicalValues.contains(redacted) ||
       _isResolution(redacted) ||
@@ -683,6 +694,11 @@ final _exoOutputPattern = RegExp(
 );
 final _syntheticDvPattern = RegExp(
   r'^(?:(?:HDR10\+? -> P8\.1|HLG -> P8\.4) / synthetic RPU=\d+|Original HDR / (?:capability|decoder|NAL|CUVA|HDR10\+|no ST2094|buffer|RPU))$',
+);
+final _interpolationPattern = RegExp(
+  r'^(?:model missing|low memory|incompatible source|hardware only|live|stream type|'
+  r'decoder failed|profiling|PiP|speed|resolution|thermal|power saver|frame interval|'
+  r'inference failed|runtime unavailable|budget / p95=\d+ms|\d{1,4}x\d{1,4} / (?:profiling|p95=\d+ms))$',
 );
 final _vividPattern = RegExp(
   r'^(?:Tunneling / )?CUVA / (?:unparsed|MaxRGB=\d{1,4},\d{1,4},\d{1,4} / SEI=\d+)$',

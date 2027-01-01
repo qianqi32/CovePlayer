@@ -11,3 +11,6 @@
 -keepnames class **.AssSubtitle**
 -keepnames class **.AssMatroska**
 -keepnames class **.ZlibMatroska**
+
+# ONNX Runtime 在 JNI 中按类名和方法名绑定张量、会话。
+-keep class ai.onnxruntime.** { *; }

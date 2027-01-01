@@ -18,8 +18,23 @@ struct Decoder {
     AVPacket* packet = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
     SwsContext* scaler = nullptr;
+    SwsContext* down = nullptr;
+    SwsContext* up = nullptr;
+    uint8_t* scratch = nullptr;
+    int capacity = 0;
+    bool resize(int pixels) {
+        if (capacity >= pixels) return true;
+        auto* buffer = static_cast<uint8_t*>(av_realloc(scratch, pixels * 4 + AV_INPUT_BUFFER_PADDING_SIZE));
+        if (!buffer) return false;
+        scratch = buffer;
+        capacity = pixels;
+        return true;
+    }
     ~Decoder() {
         sws_freeContext(scaler);
+        sws_freeContext(down);
+        sws_freeContext(up);
+        av_free(scratch);
         av_frame_free(&frame);
         av_packet_free(&packet);
         avcodec_free_context(&ctx);
@@ -147,4 +162,51 @@ VIDEO_JNI(jboolean, draw)(JNIEnv* env, jclass, jobject surface, jobject buffer, 
         for (int y = 0; y < h; ++y) std::memcpy(dst + y * out.stride * 4, src + y * w * 4, w * 4);
     }
     return ANativeWindow_unlockAndPost(target) == 0 && ok;
+}
+
+// ONNX 使用连续的 NCHW RGB float32。缩放和像素转换保留在解码线程，复用缓冲区。
+VIDEO_JNI(jboolean, inputTensor)(JNIEnv* env, jclass, jlong handle, jobject pixels, jint w, jint h,
+                                jobject tensor, jint offset, jint tw, jint th) {
+    if (!valid(w, h) || !valid(tw, th) || offset < 0 || offset > 3 * tw * th) return false;
+    auto* d = reinterpret_cast<Decoder*>(handle);
+    const int plane = tw * th;
+    auto* input = bytes(env, pixels, w * h * 4);
+    auto* floats = reinterpret_cast<float*>(bytes(env, tensor, (offset + plane * 3) * sizeof(float)));
+    if (!input || !floats) return false;
+    d->down = sws_getCachedContext(d->down, w, h, AV_PIX_FMT_RGBA, tw, th, AV_PIX_FMT_RGBA,
+                                   SWS_AREA, nullptr, nullptr, nullptr);
+    if (!d->down || !d->resize(plane)) return false;
+    const uint8_t* src[] = {input, nullptr, nullptr, nullptr};
+    uint8_t* dst[] = {d->scratch, nullptr, nullptr, nullptr};
+    const int from[] = {w * 4, 0, 0, 0}, to[] = {tw * 4, 0, 0, 0};
+    if (sws_scale(d->down, src, from, 0, h, dst, to) != th) return false;
+    for (int i = 0; i < plane; ++i) {
+        for (int c = 0; c < 3; ++c) floats[offset + c * plane + i] = d->scratch[4 * i + c] / 255.0f;
+    }
+    return true;
+}
+
+VIDEO_JNI(jboolean, outputTensor)(JNIEnv* env, jclass, jlong handle, jobject tensor, jint tw, jint th,
+                                 jobject pixels, jint w, jint h) {
+    if (!valid(w, h) || !valid(tw, th)) return false;
+    auto* d = reinterpret_cast<Decoder*>(handle);
+    const int plane = tw * th;
+    auto* floats = reinterpret_cast<float*>(bytes(env, tensor, plane * 3 * sizeof(float)));
+    auto* output = bytes(env, pixels, w * h * 4);
+    if (!output || !floats || !d->resize(plane)) return false;
+    for (int i = 0; i < plane; ++i) {
+        for (int c = 0; c < 3; ++c) {
+            const float v = floats[c * plane + i];
+            if (!std::isfinite(v)) return false;
+            d->scratch[4 * i + c] = static_cast<uint8_t>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+        }
+        d->scratch[4 * i + 3] = 255;
+    }
+    d->up = sws_getCachedContext(d->up, tw, th, AV_PIX_FMT_RGBA, w, h, AV_PIX_FMT_RGBA,
+                                 SWS_BILINEAR, nullptr, nullptr, nullptr);
+    if (!d->up) return false;
+    const uint8_t* src[] = {d->scratch, nullptr, nullptr, nullptr};
+    uint8_t* dst[] = {output, nullptr, nullptr, nullptr};
+    const int from[] = {tw * 4, 0, 0, 0}, to[] = {w * 4, 0, 0, 0};
+    return sws_scale(d->up, src, from, 0, th, dst, to) == h;
 }

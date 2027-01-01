@@ -220,6 +220,7 @@ internal class DvPlaybackPath(context: Context) {
     @Volatile var synthesisStatus: String? = null
     @Volatile var vividStatus: String? = null
     var preferSoftware = false
+    var interpolation: FrameInterpolation? = null
     @Volatile var forceSoftware = false
     @Volatile var softwareFailed = false
     var fallbackReason: String? = null

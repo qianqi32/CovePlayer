@@ -41,6 +41,10 @@ internal object CoveVideoNative {
     @JvmStatic external fun receive(handle: Long, info: LongArray): Int
     @JvmStatic external fun rgba(handle: Long, dest: ByteBuffer, space: Int, full: Boolean): Boolean
     @JvmStatic external fun draw(surface: Surface, data: ByteBuffer, w: Int, h: Int): Boolean
+    @JvmStatic external fun inputTensor(handle: Long, pixels: ByteBuffer, w: Int, h: Int,
+        tensor: ByteBuffer, offset: Int, tw: Int, th: Int): Boolean
+    @JvmStatic external fun outputTensor(handle: Long, tensor: ByteBuffer, tw: Int, th: Int,
+        pixels: ByteBuffer, w: Int, h: Int): Boolean
 }
 
 @UnstableApi
@@ -69,13 +73,15 @@ internal class CoveFfmpegVideoRenderer(
         }
     }
 
+    private var synthetic = false
+
     override fun getName() = "CoveFfmpegVideoRenderer"
 
     override fun supportsFormat(format: Format): Int {
         if (!MimeTypes.isVideo(format.sampleMimeType)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
         val support = when {
             path.softwareFailed || codec(format) == null -> C.FORMAT_UNSUPPORTED_SUBTYPE
-            path.preferSoftware || path.forceSoftware -> C.FORMAT_HANDLED
+            path.preferSoftware || path.forceSoftware || path.interpolation?.eligible(format) == true -> C.FORMAT_HANDLED
             // 系统可处理的轨道优先交给 MediaCodec，缺少系统解码器时允许选择软解。
             else -> C.FORMAT_EXCEEDS_CAPABILITIES
         }
@@ -85,7 +91,14 @@ internal class CoveFfmpegVideoRenderer(
     override fun createDecoder(format: Format, cryptoConfig: CryptoConfig?): FfmpegVideoDecoder {
         val name = codec(format) ?: throw DecoderException("Unsupported FFmpeg video format")
         if (cryptoConfig != null) throw DecoderException("Encrypted FFmpeg input")
-        return FfmpegVideoDecoder(name, format)
+        val interpolation = path.interpolation?.takeIf { it.eligible(format) }
+        return FfmpegVideoDecoder(name, format, interpolation?.Session()) { synthetic = it }
+    }
+
+    // 插帧没有对应的压缩包，不能递减 Media3 的待处理输入包数量。
+    override fun onProcessedOutputBuffer(presentationTimeUs: Long) {
+        if (!synthetic) super.onProcessedOutputBuffer(presentationTimeUs)
+        synthetic = false
     }
 
     // 仅向 PlayerView 的 Surface 输出，不向外暴露 YUV 平面。
@@ -96,6 +109,7 @@ internal class CoveFfmpegVideoRenderer(
             if (!CoveVideoNative.draw(surface, checkNotNull(buffer.data), buffer.width, buffer.height)) {
                 throw DecoderException("FFmpeg surface output failed")
             }
+            if (buffer.decoderPrivate == 1L) path.interpolation?.displayed()
         } finally {
             buffer.release()
         }
@@ -104,7 +118,12 @@ internal class CoveFfmpegVideoRenderer(
 
 // FFmpeg 允许一个包产生零至多帧，不能使用要求输入输出一一对应的 SimpleDecoder。
 @UnstableApi
-internal class FfmpegVideoDecoder(private val codec: String, private val format: Format) :
+internal class FfmpegVideoDecoder(
+    private val codec: String,
+    private val format: Format,
+    private val interpolation: FrameInterpolation.Session?,
+    private val outputKind: (Boolean) -> Unit,
+) :
     Decoder<DecoderInputBuffer, VideoDecoderOutputBuffer, DecoderException> {
     private class Input(val buffer: DecoderInputBuffer, val generation: Long)
     private val inputs = ArrayBlockingQueue<DecoderInputBuffer>(6)
@@ -138,7 +157,7 @@ internal class FfmpegVideoDecoder(private val codec: String, private val format:
                 error = DecoderException("FFmpeg $codec decode failed", failure)
                 notifyOutput?.invoke()
             } finally {
-                CoveVideoNative.close(handle)
+                try { interpolation?.close() } finally { CoveVideoNative.close(handle) }
             }
         }
     }
@@ -163,7 +182,7 @@ internal class FfmpegVideoDecoder(private val codec: String, private val format:
 
     override fun dequeueOutputBuffer(): VideoDecoderOutputBuffer? {
         error?.let { throw it }
-        return ready.poll()
+        return ready.poll()?.also { outputKind(it.decoderPrivate == 1L) }
     }
 
     @Synchronized override fun flush() {
@@ -197,6 +216,7 @@ internal class FfmpegVideoDecoder(private val codec: String, private val format:
                 if (input.generation != generation) continue
                 if (epoch != input.generation) {
                     CoveVideoNative.flush(handle)
+                    interpolation?.reset()
                     epoch = input.generation
                     skipped = 0
                 }
@@ -214,6 +234,7 @@ internal class FfmpegVideoDecoder(private val codec: String, private val format:
                 if (result == 1 && info[0] < startUs) { skipped++; continue }
                 val output = outputs.take()
                 output.clear()
+                output.decoderPrivate = 0L
                 output.skippedOutputBufferCount = skipped
                 skipped = 0
                 if (result == 2) {
@@ -235,6 +256,9 @@ internal class FfmpegVideoDecoder(private val codec: String, private val format:
                     else -> if (height > 576) 1 else 5
                 }
                 check(CoveVideoNative.rgba(handle, pixels, space, format.colorInfo?.colorRange == C.COLOR_RANGE_FULL))
+                if (epoch == generation && !released) {
+                    interpolation?.process(handle, output, outputs::take) { publish(it, epoch) }
+                }
                 publish(output, epoch)
             }
         }

@@ -893,6 +893,18 @@ internal class Media3Player : EventChannel.StreamHandler {
             path.hdrMode = (videoProcessing?.get("hdrMode") as? String)
                 ?.takeIf { it in setOf("hdr10Plus", "hdr10", "hlg", "all") } ?: "original"
         }
+        if (videoProcessing?.get("interpolate") == true && !isMusic && onExtensionFailure != null) {
+            val blocked = when {
+                videoDecoderPreference == "hardwareOnly" -> "hardware only"
+                isLive -> "live"
+                adaptiveSource || remoteTs -> "stream type"
+                else -> null
+            }
+            path.interpolation = FrameInterpolation(context, blocked).apply {
+                normalSpeed = desiredSpeed == 1f
+                pip = pictureInPicture
+            }
+        }
         if (onExtensionFailure != null) dvPath = path
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
@@ -922,6 +934,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         val player = ExoPlayer.Builder(context)
             .apply {
                 if (tv && !isMusic && !boostDialogue && !normalizeMovies && !needsPcm() &&
+                    path.interpolation?.available != true && path.hdrMode == "original" &&
                     videoDecoderPreference != "preferSoftware" && audioDecoderPreference != "preferSoftware") {
                     val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context)
                     selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(true))
@@ -1029,6 +1042,16 @@ internal class Media3Player : EventChannel.StreamHandler {
                     emitPlaybackInfo(player, session)
                     emitTracks(player, session, player.currentTracks)
                 }
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (!isCurrentSession(player, session)) return
+                path.interpolation?.live = isLive || player.isCurrentMediaItemLive
+            }
+
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                if (!isCurrentSession(player, session)) return
+                path.interpolation?.normalSpeed = playbackParameters.speed == 1f
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1164,6 +1187,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     } else {
                         if ((error as? ExoPlaybackException)?.rendererName == "CoveFfmpegVideoRenderer") {
                             path.softwareFailed = true
+                            path.interpolation?.decoderFailed()
                             "mediacodec"
                         } else {
                             path.forceSoftware = true
@@ -2024,6 +2048,7 @@ internal class Media3Player : EventChannel.StreamHandler {
     fun setSpeed(speed: Double) {
         val before = needsPcm()
         desiredSpeed = speed.toFloat().coerceIn(0.25f, 8.0f)
+        dvPath?.interpolation?.normalSpeed = desiredSpeed == 1f
         if (before != needsPcm()) reselectAudio()
         exoPlayer?.playbackParameters = PlaybackParameters(desiredSpeed)
     }
@@ -2455,6 +2480,7 @@ internal class Media3Player : EventChannel.StreamHandler {
 
     fun emitPictureInPictureState(active: Boolean) {
         pictureInPicture = active
+        dvPath?.interpolation?.pip = active
         emitCurrent(mapOf("type" to "pip", "active" to active))
     }
 
@@ -2565,6 +2591,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoHeight" to videoFormat?.height?.takeIf { it > 0 },
                 "videoBitrate" to videoFormat?.bitrate?.takeIf { it > 0 },
                 "videoHdrFormat" to (dvPath?.dynamicHdr ?: hdrFormatLabel(videoFormat)),
+                "interpolation" to dvPath?.interpolation?.status,
+                "interpolationActive" to (dvPath?.interpolation?.active() == true),
+                "interpolatedFrames" to dvPath?.interpolation?.rendered,
                 "renderPath" to listOfNotNull(
                     if (player.isTunnelingEnabled) "Tunneling" else null,
                     dvPath?.vividStatus,

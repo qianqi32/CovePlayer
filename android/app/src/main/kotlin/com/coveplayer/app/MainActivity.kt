@@ -243,6 +243,7 @@ class MainActivity : FlutterFragmentActivity() {
         const val frameDocumentRequestCode = 7421
         const val documentTreeRequestCode = 7422
         const val textDocumentRequestCode = 7423
+        const val interpolationModelRequestCode = 7427
     }
 
     private lateinit var media3Player: Media3Player
@@ -268,6 +269,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var mediaOpenChannel: MethodChannel? = null
     private var pendingMediaOpen: Intent? = null
     private var pendingVideoPicker: MethodChannel.Result? = null
+    private var pendingModelPicker: MethodChannel.Result? = null
     private var pendingVideoPermission: MethodChannel.Result? = null
     private var mediaResultToken: Int? = null
     private var nextMediaResultToken = 0
@@ -431,6 +433,26 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 39661) finishSpaceAuth(resultCode == Activity.RESULT_OK)
+        if (requestCode == interpolationModelRequestCode) {
+            val result = pendingModelPicker ?: return
+            pendingModelPicker = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+            } else {
+                localThumbnailExecutor.execute {
+                    try {
+                        val size = RifeModel.install(applicationContext, uri)
+                        runOnUiThread { result.success(size) }
+                    } catch (error: Exception) {
+                        runOnUiThread { result.error("invalid_model", error.javaClass.simpleName, null) }
+                    } catch (_: LinkageError) {
+                        runOnUiThread { result.error("runtime_unavailable", null, null) }
+                    }
+                }
+            }
+            return
+        }
         if (requestCode == 7425) {
             val result = pendingVideoPicker ?: return
             pendingVideoPicker = null
@@ -1549,6 +1571,22 @@ class MainActivity : FlutterFragmentActivity() {
                             runOnUiThread { result.error("detail_head_failed", "首段缓存不可用", null) }
                         }
                     }
+                    "hasInterpolationModel" -> result.success(RifeModel.file(applicationContext).isFile)
+                    "importInterpolationModel" -> {
+                        if (pendingModelPicker != null) {
+                            result.error("busy", null, null)
+                        } else {
+                            pendingModelPicker = result
+                            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                            try {
+                                startActivityForResult(picker, interpolationModelRequestCode)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                pendingModelPicker = null
+                                result.error("picker_unavailable", null, null)
+                            }
+                        }
+                    }
                     "streamingCacheUsage" -> localThumbnailExecutor.execute {
                         try {
                             val directory = java.io.File(applicationContext.cacheDir, "media3-streaming")
@@ -2060,6 +2098,8 @@ class MainActivity : FlutterFragmentActivity() {
         mediaOpenChannel = null
         mediaOpenExecutor.shutdown()
         if (::nativePlayback.isInitialized) nativePlayback.release()
+        pendingModelPicker?.success(null)
+        pendingModelPicker = null
         localThumbnailExecutor.shutdown()
         secondarySubtitleExecutor.shutdown()
         subtitleContentReads.values.toList().forEach(::cancelSubtitleContentRead)

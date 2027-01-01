@@ -51,7 +51,10 @@ extension _PlayerPageEvents on _PlayerPageState {
               _seekPreview! <= ((event['bufferedPositionMs'] as num?)?.toDouble() ?? 0);
           final isBuffering = seekInBuffer ? false : requestedBuffering;
           if (isPlaying && event['videoFrameRate'] != null) {
-            _matchRefreshRate(_eventDouble(event['videoFrameRate']));
+            final fps = _eventDouble(event['videoFrameRate']);
+            _matchRefreshRate(
+              fps != null && event['interpolationActive'] == true ? fps * 2 : fps,
+            );
           }
           final rendered = _eventInt(event['renderedFrames']);
           if (!_primaryFirstFrameRendered &&
@@ -84,6 +87,8 @@ extension _PlayerPageEvents on _PlayerPageState {
               videoHdrFormat: _technicalEventValue(event['videoHdrFormat']),
               displayHdr: _inspectorSnapshot.displayHdr,
               renderPath: _technicalEventValue(event['renderPath']),
+              interpolation: _technicalEventValue(event['interpolation']),
+              interpolatedFrames: _eventInt(event['interpolatedFrames']),
               dvDetails: _technicalEventValue(event['dvPath']) ?? switch (_eventInt(event['dvProfile'])) {
                 final int profile when profile > 0 && profile <= 15 =>
                   'P$profile (codec)',

@@ -572,6 +572,38 @@ extension _HomeSettingsEngines on _SettingsTabState {
     }
   }
 
+  Future<bool> _importInterpolationModel(BuildContext context) async {
+    try {
+      final size = await Media3Video.control.invokeMethod<String>(
+        'importInterpolationModel',
+      );
+      if (size == null || !context.mounted) return false;
+      showCoveFeedback(
+        context,
+        context.l10n.format('插帧模型已导入（{size}）', {
+          'size': size == 'dynamic' ? context.l10n.text('动态尺寸') : size,
+        }),
+        severity: CoveFeedbackSeverity.success,
+      );
+      return true;
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        final message = switch (error.code) {
+          'busy' => '请先完成当前的文件选择',
+          'picker_unavailable' => '无法打开文件选择器',
+          'runtime_unavailable' => '当前设备无法加载推理引擎',
+          _ => '无法导入，请检查模型格式、大小和存储空间',
+        };
+        showCoveFeedback(
+          context,
+          context.l10n.text(message),
+          severity: CoveFeedbackSeverity.error,
+        );
+      }
+      return false;
+    }
+  }
+
   List<Widget> _exoPlayerTiles(
     BuildContext context, {
     bool grouped = false,
@@ -622,6 +654,43 @@ extension _HomeSettingsEngines on _SettingsTabState {
           preferences.playerUiPreferences.copyWith(exoHdrMode: value),
         ),
       ),
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+      CoveSettingsSwitchTile(
+        icon: Icons.slow_motion_video_outlined,
+        title: context.l10n.text('AI 插帧（实验）'),
+        subtitle: context.l10n.text(
+          preferences.exoVideoDecodeMode == ExoVideoDecodeMode.hardwareOnly
+              ? '仅硬件解码时不可用，请先调整视频解码策略'
+              : '使用 FFmpeg 软解，仅限 1080p、30 帧以内的 SDR 点播。过热或推理过慢时暂停插帧',
+        ),
+        value: preferences.playerUiPreferences.exoInterpolation,
+        enabled: preferences.exoVideoDecodeMode != ExoVideoDecodeMode.hardwareOnly ||
+            preferences.playerUiPreferences.exoInterpolation,
+        onChanged: (enabled) async {
+          if (enabled) {
+            final installed = await Media3Video.control.invokeMethod<bool>(
+              'hasInterpolationModel',
+            );
+            if (!context.mounted) return;
+            if (installed != true && !await _importInterpolationModel(context)) {
+              return;
+            }
+          }
+          if (!context.mounted) return;
+          await preferences.setPlayerUiPreferences(
+            preferences.playerUiPreferences.copyWith(exoInterpolation: enabled),
+          );
+        },
+      ),
+      CoveSettingsTile(
+        icon: Icons.file_open_outlined,
+        title: context.l10n.text('导入或替换 RIFE 模型'),
+        subtitle: context.l10n.text(
+          '请选择可信的单文件 ONNX 模型（FP32、RGB、NCHW，最大 64 MiB），仅保存在本机',
+        ),
+        onTap: () => _importInterpolationModel(context),
+      ),
+    ],
     CoveSettingsChoiceTile<DecoderPreference>(
       icon: Icons.audiotrack_outlined,
       title: context.l10n.text('音频解码策略'),

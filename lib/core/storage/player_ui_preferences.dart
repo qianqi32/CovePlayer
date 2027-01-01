@@ -96,6 +96,7 @@ class PlayerUiPreferences {
     this.mpvHdrToneMapping = MpvHdrToneMapping.automatic,
     this.mpvHdrTargetPeakNits = 0,
     this.exoHdrMode = ExoHdrMode.original,
+    this.exoInterpolation = false,
     this.videoAudioMode = VideoAudioMode.original,
     this.danmakuHeatmapStyle = DanmakuHeatmapStyle.area,
     this.danmakuRenderer = DanmakuRenderer.canvas,
@@ -208,6 +209,7 @@ class PlayerUiPreferences {
   final MpvHdrToneMapping mpvHdrToneMapping;
   final int mpvHdrTargetPeakNits;
   final ExoHdrMode exoHdrMode;
+  final bool exoInterpolation;
   final VideoAudioMode videoAudioMode;
   final DanmakuHeatmapStyle danmakuHeatmapStyle;
   final DanmakuRenderer danmakuRenderer;
@@ -290,6 +292,7 @@ class PlayerUiPreferences {
     MpvHdrToneMapping? mpvHdrToneMapping,
     int? mpvHdrTargetPeakNits,
     ExoHdrMode? exoHdrMode,
+    bool? exoInterpolation,
     VideoAudioMode? videoAudioMode,
     DanmakuHeatmapStyle? danmakuHeatmapStyle,
     DanmakuRenderer? danmakuRenderer,
@@ -393,6 +396,7 @@ class PlayerUiPreferences {
     mpvHdrToneMapping: mpvHdrToneMapping ?? this.mpvHdrToneMapping,
     mpvHdrTargetPeakNits: mpvHdrTargetPeakNits ?? this.mpvHdrTargetPeakNits,
     exoHdrMode: exoHdrMode ?? this.exoHdrMode,
+    exoInterpolation: exoInterpolation ?? this.exoInterpolation,
     videoAudioMode: videoAudioMode ?? this.videoAudioMode,
     danmakuHeatmapStyle: danmakuHeatmapStyle ?? this.danmakuHeatmapStyle,
     danmakuRenderer: danmakuRenderer ?? this.danmakuRenderer,
@@ -476,6 +480,7 @@ class PlayerUiPreferences {
     'mpvHdrToneMapping': mpvHdrToneMapping.name,
     'mpvHdrTargetPeakNits': mpvHdrTargetPeakNits,
     'exoHdrMode': exoHdrMode.name,
+    'exoInterpolation': exoInterpolation,
     'videoAudioMode': videoAudioMode.name,
     'danmakuHeatmapStyle': danmakuHeatmapStyle.name,
     'danmakuRenderer': danmakuRenderer.name,
@@ -685,6 +690,7 @@ class PlayerUiPreferences {
           mpvHdrToneMapping == other.mpvHdrToneMapping &&
           mpvHdrTargetPeakNits == other.mpvHdrTargetPeakNits &&
           exoHdrMode == other.exoHdrMode &&
+          exoInterpolation == other.exoInterpolation &&
           videoAudioMode == other.videoAudioMode &&
           danmakuHeatmapStyle == other.danmakuHeatmapStyle &&
           danmakuRenderer == other.danmakuRenderer &&
@@ -762,6 +768,7 @@ class PlayerUiPreferences {
     mpvHdrToneMapping,
     mpvHdrTargetPeakNits,
     exoHdrMode,
+    exoInterpolation,
     videoAudioMode,
     danmakuHeatmapStyle,
     danmakuRenderer,

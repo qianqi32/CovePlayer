@@ -22,6 +22,7 @@
 | Media3 杜比与 HDR | Android Exo 对非加密 MP4、MKV 的 P7 按能力选择原生、P8.1 转换或 HEVC 基础层，解码或 RPU 转换失败时有限回退。P5 可按兜底偏好切换 MPV 软件重映射。播放信息显示解码前识别的 HDR10+ / HDR Vivid、转换路径及 AudioTrack 输出。电视设备在兼容配置下请求隧道播放 | MediaCodec、AudioTrack 和隧道播放为 Android 专属，Windows 保持 MPV / MDK 输出。识别元数据不代表显示端已启用对应 HDR 模式 |
 | Exo 合成杜比与 HDR Vivid | 默认保留原始 HDR。对兼容的 10 位 HEVC 点播可在 P8 设备合成 P8.1（HDR10 静态或 HDR10+ 单窗口 MaxRGB）或 P8.4（HLG），关键帧用 libdovi 复核。失败回原片。HDR Vivid 解析 CUVA MaxRGB、统计并原样送解码器 | Android MediaCodec 专属，Windows 保留现有输出。Android 公开显示接口没有统一的 Vivid 能力标志 |
 | Exo 视频软解 | Android 的软件优先模式及系统解码失败时可用内置 FFmpeg 解码非加密、无旋转的 SDR AVC / HEVC / VP8 / VP9 / MPEG-2 / MPEG-4。仅硬解时不注册 | 专属于 Media3，Windows 沿用 MPV / MDK 的解码设置 |
+| Exo AI 插帧 | 默认关闭。在 ExoPlayer 设置导入本地 RIFE ONNX，兼容的 SDR 点播使用 FFmpeg 软解，每两帧间生成一帧。限 1920×1080、30 fps，按推理耗时 p95 降档或停止，播放信息显示原因和已显示插帧数 | Android Media3 的解码队列与 Surface 输出专属，Windows 保留 MPV / MDK，不加载模型 |
 | Android 原生视频输出 | Media3 拖动时启用 scrubbing，首帧后按 Range 读取远程 MKV 字体，退出播放延迟 400ms 恢复刷新率 | Media3 和 Android 窗口显示模式为平台专属，桌面使用 MPV / MDK |
 | 本地与 NAS | 文件夹加入媒体库、分页海报墙、搜索、筛选排序 | 资源库 → Cinema 海报墙，聚合搜索可查媒体库。两端共享分页、季集和版本选择。支持本地、SMB、WebDAV 加库，两端库菜单提供增量扫描、失败重试、同协议 NAS 连接重新关联和匹配管理，详情可播片 |
 | Forward | 组件中心，Android WebView | 资源库 → Forward 组件中心，隐藏 WebView2。两端共享 assets/scripts/forward.js、待安装确认、重试、忽略和详情线路、剧集播放 |

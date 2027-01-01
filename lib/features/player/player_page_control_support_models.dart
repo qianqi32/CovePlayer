@@ -194,10 +194,40 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
           MapEntry('Dolby Vision 处理', snapshot.enhancementStatus ??
               (snapshot.dvDetails?.startsWith('P7 ->') == true ? '已丢弃增强层' : '增强层合成未验证')),
         MapEntry(snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径', snapshot.renderPath ?? ''),
+        if (snapshot.interpolation case final String state) ...[
+          MapEntry(text.text('AI 插帧'), _interpolationDescription(text, state)),
+          MapEntry(text.text('已显示插帧'), '${snapshot.interpolatedFrames ?? 0}'),
+        ],
         MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
         MapEntry(text.text('显示端 HDR 输出'), text.text('未知')),
         MapEntry(text.text('色彩空间'), _colorInfo),
       ]);
+
+  String _interpolationDescription(CoveLocalizations text, String state) {
+    final reason = switch (state) {
+      'model missing' => '未导入模型',
+      'low memory' => '低内存设备',
+      'incompatible source' => '片源或解码器不兼容',
+      'hardware only' => '仅硬件解码',
+      'live' => '直播',
+      'stream type' => '不支持当前流类型',
+      'decoder failed' => '软解失败',
+      'profiling' => '正在评估设备性能',
+      'PiP' => '画中画',
+      'speed' => '非原速播放',
+      'resolution' => '分辨率超限',
+      'thermal' => '设备温度过高',
+      'power saver' => '省电模式',
+      'frame interval' => '帧间隔不适合插帧',
+      'inference failed' => '模型推理失败',
+      'runtime unavailable' => '当前设备无法加载推理引擎',
+      _ => null,
+    };
+    if (reason != null) return text.text(reason);
+    return state
+        .replaceFirst('budget', text.text('推理超时，已停用'))
+        .replaceFirst('profiling', text.text('正在评估设备性能'));
+  }
 
   List<MapEntry<String, String>> _decoderFields(CoveLocalizations text) =>
       _fields([
