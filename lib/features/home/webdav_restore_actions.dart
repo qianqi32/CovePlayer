@@ -342,7 +342,7 @@ extension _WebdavRestoreActions on _WebDavBackupPageState {
           WebDavBackupService.localConfigurationMaxBytes) {
         throw const WebDavBackupException('本地配置文件过大');
       }
-      return file.readAsString();
+      return readXFileText(file);
     });
   }
 

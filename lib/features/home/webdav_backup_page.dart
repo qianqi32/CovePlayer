@@ -15,6 +15,7 @@ import '../../app/cove_modal.dart';
 import '../../app/cove_design_system.dart';
 import '../../app/cove_settings.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/storage/xfile_text.dart';
 import '../../core/storage/webdav_auto_sync_coordinator.dart';
 import '../../core/storage/webdav_backup_service.dart';
 import '../../core/storage/webdav_sync_service.dart';

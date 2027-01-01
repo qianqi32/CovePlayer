@@ -1,9 +1,11 @@
 import '../../app/cove_modal.dart';
+import '../../core/storage/xfile_text.dart';
 
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../app/cove_cupertino_design.dart';
 import '../../ui/cove_cupertino_switch.dart';
+import '../../ui/cove_poster_image.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
@@ -40,6 +42,7 @@ part 'forward_module_form.dart';
 
 Widget _widgetBadge(
   String? id, {
+  String? imageUrl,
   double size = 34,
   double iconSize = 18,
   double radius = 9,
@@ -53,8 +56,27 @@ Widget _widgetBadge(
       borderRadius: BorderRadius.circular(radius),
     ),
     alignment: Alignment.center,
-    child: Icon(icon, size: iconSize, color: CupertinoColors.white),
+    child: imageUrl != null
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: CovePosterImage(
+              imageUrl: imageUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorWidget: (_, _, _) =>
+                  Icon(icon, size: iconSize, color: CupertinoColors.white),
+            ),
+          )
+        : Icon(icon, size: iconSize, color: CupertinoColors.white),
   );
+}
+
+String? _safeWidgetIcon(Object? value) {
+  final uri = Uri.tryParse(value?.toString() ?? '');
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+      ? uri.toString()
+      : null;
 }
 
 String _description(WidgetJson meta) =>
@@ -122,7 +144,7 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
     if (await file.length() > ForwardWidgets.limit) {
       throw const FormatException('文件超过 2 MB');
     }
-    return store.install(await file.readAsString(), updating: id);
+    return store.install(await readXFileText(file), updating: id);
   }
 
   Future<String?> _link() async {
@@ -373,7 +395,10 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
                         horizontal: 14,
                         vertical: 10,
                       ),
-                      leading: _widgetBadge(entry['meta']['id']?.toString()),
+                      leading: _widgetBadge(
+                        entry['meta']['id']?.toString(),
+                        imageUrl: _safeWidgetIcon(entry['meta']['icon']),
+                      ),
                       title: Text(
                         entry['meta']['title'],
                         maxLines: 1,

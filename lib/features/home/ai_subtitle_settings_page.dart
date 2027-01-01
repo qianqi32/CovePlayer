@@ -7,6 +7,7 @@ import '../../app/cove_modal.dart';
 import '../../app/cove_settings.dart';
 import '../../app/platform_interactions.dart';
 import '../../core/domain/media_source.dart';
+import 'ai_model_manager_page.dart';
 import '../../core/storage/app_preferences.dart';
 import '../player/ai_subtitle_translator.dart';
 import '../player/ai_speech_recognizer_stub.dart'
@@ -633,6 +634,16 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
         CoveSettingsSection(
           title: '语音识别',
           children: [
+            CoveSettingsTile(
+              icon: Icons.model_training_outlined,
+              title: 'AI 模型管理中心',
+              description: '导入 Whisper 与 RIFE 模型，模型仅保存在本机',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AiModelManagerPage(),
+                ),
+              ),
+            ),
             CoveSettingsTile(
               icon: Icons.record_voice_over_outlined,
               title: '识别服务',

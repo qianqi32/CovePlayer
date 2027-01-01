@@ -64,7 +64,7 @@ class ForwardRuntime(private val context: Context, messenger: BinaryMessenger, n
             }
             val seconds = JSONObject(input).optLong("timeoutSeconds", 30).coerceIn(1L, 120L)
             handler.postDelayed(timeout, seconds * 1000L)
-            view.loadData("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-eval'\">", "text/html", "utf-8")
+            view.loadData("<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-eval'\">", "text/html; charset=utf-8", "utf-8")
         }
 
         @JavascriptInterface
@@ -95,3 +95,4 @@ class ForwardRuntime(private val context: Context, messenger: BinaryMessenger, n
         }
     }
 }
+

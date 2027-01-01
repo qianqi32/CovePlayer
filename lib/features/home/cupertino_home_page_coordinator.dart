@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/storage/xfile_text.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -172,7 +174,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
             );
             if (file == null) return null;
             if (await file.length() > limit) throw const FormatException();
-            source = await file.readAsString();
+            source = await readXFileText(file);
           }
           if (source.length > limit || utf8.encode(source).length > limit) {
             throw const FormatException();
