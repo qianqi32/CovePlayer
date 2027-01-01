@@ -105,7 +105,7 @@ class AppMcpTools implements McpTools {
                 ? await repository.search(s, a['query'], includeItemTypes: type)
                 : await repository.resumeItems(s);
             return items
-                .where((i) => RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(i.id))
+                .where((i) => validMcpItemId(i.id))
                 .take(limit)
                 .map((i) => _item(s, i));
           }),
@@ -146,7 +146,7 @@ class AppMcpTools implements McpTools {
                   (e) =>
                       (a['seasonNumber'] == null ||
                           a['seasonNumber'] == e.parentIndexNumber) &&
-                      RegExp(r'^[\w-]+$').hasMatch(e.id),
+                      validMcpItemId(e.id),
                 )
                 .take(100))
           _item(s, e),
@@ -182,7 +182,9 @@ class AppMcpTools implements McpTools {
     _opening = true;
     try {
       var item = detail.playableItem ?? detail;
-      if (!item.isPlayable) throw StateError('not playable');
+      if (!validMcpItemId(item.id) || !item.isPlayable) {
+        throw StateError('not playable');
+      }
       final num? position = args['positionSeconds'];
       if (position != null) {
         item = item.withActivityProgress(

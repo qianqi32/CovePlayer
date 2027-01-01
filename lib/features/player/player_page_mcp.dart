@@ -108,7 +108,7 @@ extension _McpPlayer on _PlayerPageState {
           : 'paused',
       if (_isServerPlayback)
         'serverId': McpPlaybackBridge.serverId(_activeServer.id),
-      if (_isServerPlayback && RegExp(r'^[\w-]+$').hasMatch(_target.itemId))
+      if (_isServerPlayback && validMcpItemId(_target.itemId))
         'itemId': _target.itemId,
       'title': mcpText(item?.name),
       if (item?.indexNumber != null)

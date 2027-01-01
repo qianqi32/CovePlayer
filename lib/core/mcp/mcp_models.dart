@@ -11,12 +11,18 @@ String mcpSecret() {
 }
 
 bool bearerMatches(String? header, String token) {
-  if (token.isEmpty || header == null) return false;
-  final expected = 'Bearer $token';
-  var diff = header.length ^ expected.length;
-  for (var i = 0; i < expected.length; i++) {
+  if (token.isEmpty ||
+      header == null ||
+      header.length < 7 ||
+      header.substring(0, 7).toLowerCase() != 'bearer ') {
+    return false;
+  }
+  final supplied = header.substring(7);
+  var diff = supplied.length ^ token.length;
+  for (var i = 0; i < token.length; i++) {
     diff |=
-        expected.codeUnitAt(i) ^ (i < header.length ? header.codeUnitAt(i) : 0);
+        token.codeUnitAt(i) ^
+        (i < supplied.length ? supplied.codeUnitAt(i) : 0);
   }
   return diff == 0;
 }
@@ -46,7 +52,9 @@ bool allowedOrigin(String? input) {
       !uri.hasQuery &&
       !uri.hasFragment &&
       uri.path.isEmpty &&
-      (uri.host == 'localhost' || privateAddress(uri.host));
+      (uri.host == 'localhost' ||
+          uri.host == '::1' ||
+          privateAddress(uri.host));
 }
 
 class McpConfig {
@@ -87,13 +95,31 @@ typedef McpAudit = ({
   int ms,
 });
 
+final _directUrl = RegExp(r'^(?:https?|file):', caseSensitive: false);
+final _mediaId = RegExp(r'^[A-Za-z0-9_./:~+-]+$');
+
+bool validMcpItemId(String id) =>
+    id.length <= 256 &&
+    _mediaId.hasMatch(id) &&
+    !id.contains('..') &&
+    !id.startsWith('//') &&
+    !_directUrl.hasMatch(id);
+
+final _userInfo = RegExp(r'(://|(?:^|[\s(])(?=[^/\s?#@:]+:))[^/\s?#@]+@');
+final _cookie = RegExp(
+  r'''(\b(?:set-cookie|cookie)\s*:\s*)[^\s;，。]+(?:[ \t]*;[ \t]*[^\s;=，。]+=[^\s;，。]*)*''',
+  caseSensitive: false,
+);
+final _credential = RegExp(
+  r'''(\b(?:(?:x-emby-|x-plex-|x-mediabrowser-|access[_-]|refresh[_-]|auth[_-]?)?token|api[_-]?key|secret|password|authorization|cookie|passwd|credential|signature)["']?\s*[:=]\s*|\bbearer\s+)(?:(?:basic|bearer)\s+)?(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s&#,;"'，。；]+)''',
+  caseSensitive: false,
+);
+
 String mcpText(String? value) {
-  final s = value ?? '';
-  if (RegExp(
-    r'://|(?:token|api[_-]?key|secret|password|authorization|cookie|passwd|credential|signature)\s*[:=]|bearer\s|[\w.-]+:[^\s]+@|[A-Za-z0-9_-]{32,}',
-    caseSensitive: false,
-  ).hasMatch(s)) {
-    return '[redacted]';
-  }
+  String mask(Match m) => '${m[1]}[redacted]';
+  final s = (value ?? '')
+      .replaceAllMapped(_userInfo, (m) => '${m[1]}[redacted]@')
+      .replaceAllMapped(_cookie, mask)
+      .replaceAllMapped(_credential, mask);
   return s.length > 1000 ? s.substring(0, 1000) : s;
 }

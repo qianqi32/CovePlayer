@@ -29,8 +29,8 @@ bool validMcpArgs(Json schema, Json args, String name) {
     switch (spec['type']) {
       case 'string':
         if (x is! String || x.trim().isEmpty || x.length > 256) return false;
-        if ((e.key == 'serverId' || e.key == 'itemId') &&
-            !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(x)) {
+        if (e.key == 'itemId' && !validMcpItemId(x)) return false;
+        if (e.key == 'serverId' && !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(x)) {
           return false;
         }
       case 'boolean':

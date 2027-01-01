@@ -100,6 +100,72 @@ void main() {
     }
     expect(log.any((e) => !e.success), isTrue);
   });
+  test('脱敏保留字幕名、简介和非敏感 URL 参数', () {
+    const label = 'Frieren_S01E04_1080p_BluRay_x265_CHS.ass';
+    expect(mcpText(label), label);
+    expect(mcpText('user:pass@host'), '[redacted]@host');
+    expect(mcpText('简介 Cookie: id=$secret 结尾'), '简介 Cookie: [redacted] 结尾');
+    expect(
+      mcpText('简介 https://media.example/a?lang=zh EN'),
+      '简介 https://media.example/a?lang=zh EN',
+    );
+    expect(
+      mcpText(
+        '播放 https://user:pass@host/x?api_key=$secret&lang=zh&X-Emby-Token=$secret 结束',
+      ),
+      '播放 https://[redacted]@host/x?api_key=[redacted]&lang=zh&X-Emby-Token=[redacted] 结束',
+    );
+    for (final key in [
+      'token',
+      'secret',
+      'password',
+      'cookie',
+      'X-Plex-Token',
+      'access_token',
+    ]) {
+      expect(mcpText('标题 $key=$secret 后续'), '标题 $key=[redacted] 后续');
+    }
+    expect(
+      mcpText('Authorization: Bearer $secret 后续'),
+      'Authorization: [redacted] 后续',
+    );
+    expect(
+      mcpText('Cookie: id=$secret; key=$secret\n片名'),
+      'Cookie: [redacted]\n片名',
+    );
+  });
+
+  test('兼容 Plex 媒体 ID，仍限制服务器别名和路径穿越', () async {
+    Future<Json?> detail(String id, {String server = 's'}) => rpc.handle(
+      message('tools/call', {
+        'name': 'get_media_detail',
+        'arguments': {'serverId': server, 'itemId': id},
+      }),
+      '127.0.0.1',
+    );
+    for (final id in [
+      'collection:17',
+      '/library/metadata/42',
+      'plex://movie/ab.12',
+    ]) {
+      expect((await detail(id))!['result']['isError'], false);
+    }
+    for (final id in [
+      'x y',
+      'x\n',
+      'x\u0000y',
+      '../x',
+      'a..b',
+      'x?y',
+      'x#y',
+      'https://host/path',
+      '%2e%2e/x',
+    ]) {
+      expect((await detail(id))!['error']['code'], -32602);
+    }
+    expect((await detail('v', server: 's/x'))!['error']['code'], -32602);
+  });
+
   test('来源、凭据、发现记录和平台契约', () {
     for (final ip in ['127.0.0.1', '192.168.1.2', '10.0.0.1', '172.16.0.1']) {
       expect(privateAddress(ip), isTrue);
@@ -113,9 +179,13 @@ void main() {
     ]) {
       expect(privateAddress(ip), isFalse);
     }
+    expect(allowedOrigin('http://[::1]:8080'), isTrue);
+    expect(allowedOrigin('http://[::2]'), isFalse);
     expect(allowedOrigin('http://localhost:8080'), isTrue);
     expect(allowedOrigin('https://localhost.example.org'), isFalse);
     expect(allowedOrigin('https://evil.example@localhost'), isFalse);
+    expect(bearerMatches('bearer $secret', secret), isTrue);
+    expect(bearerMatches('BeArEr A$secret', 'a$secret'), isFalse);
     expect(bearerMatches('Bearer $secret', secret), isTrue);
     for (final value in [
       'Cookie: $secret',
@@ -123,7 +193,8 @@ void main() {
       'password=$secret',
       'Bearer $secret',
     ]) {
-      expect(mcpText(value), '[redacted]');
+      expect(mcpText(value), contains('[redacted]'));
+      expect(mcpText(value), isNot(contains(secret)));
     }
     final alias = McpPlaybackBridge.serverId('https://server.example::$secret');
     expect(alias, isNot(contains('server.example')));
@@ -239,7 +310,7 @@ void main() {
         verb,
         Uri.parse('http://127.0.0.1:${server.port}$path'),
       );
-      if (auth) req.headers.set('Authorization', 'Bearer $secret');
+      if (auth) req.headers.set('Authorization', 'bearer $secret');
       if (origin != null) req.headers.set('Origin', origin);
       if (session != null) req.headers.set('MCP-Session-Id', session);
       if (body != null) {
@@ -260,7 +331,12 @@ void main() {
     expect((await send('POST', origin: 'https://example.org')).$1, 403);
     expect((await send('POST', body: 'a' * maxMcpBody)).$1, 413);
     expect((await send('GET')).$1, 405);
-    final hello = await send('POST', body: message('initialize'));
+    final hello = await send(
+      'POST',
+      path: '/mcp?client=local',
+      origin: 'http://[::1]:8080',
+      body: message('initialize'),
+    );
     expect(hello.$3, isNotNull);
     expect(
       (await send('POST', body: message('tools/list'), session: hello.$3)).$2,
