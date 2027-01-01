@@ -17,10 +17,8 @@ ColorScheme _playerDarkColorScheme(BuildContext context) {
 Widget _playerDarkControlTheme(BuildContext context, Widget child) {
   final scheme = _playerDarkColorScheme(context);
   return Theme(
-    data: Theme.of(context).copyWith(
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-    ),
+    data: Theme.of(context)
+        .copyWith(brightness: Brightness.dark, colorScheme: scheme),
     child: CoveDesignSystemScope(
       style: CoveInterfaceStyle.cupertino,
       child: CupertinoTheme(
@@ -37,8 +35,8 @@ Widget _playerDarkControlTheme(BuildContext context, Widget child) {
 
 double _playerTouchMenuWidth(BuildContext context) =>
     CoveCupertinoLayout.isAndroidPad(context)
-        ? (MediaQuery.sizeOf(context).width * .26).clamp(280.0, 320.0)
-        : math.min(232.0, math.max(0.0, MediaQuery.sizeOf(context).width - 24));
+    ? (MediaQuery.sizeOf(context).width * .26).clamp(280.0, 320.0)
+    : math.min(232.0, math.max(0.0, MediaQuery.sizeOf(context).width - 24));
 
 Future<T?> _showPlayerTouchMenu<T>({
   required BuildContext context,
@@ -132,14 +130,21 @@ class _PlayerTouchProgramIdentity extends StatelessWidget {
             onTap: onPressed,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: pad ? (MediaQuery.sizeOf(context).width * .42).clamp(260.0, 520.0) : appleLandscape
+                maxWidth: pad
+                    ? (MediaQuery.sizeOf(context).width * .42).clamp(
+                        260.0,
+                        520.0,
+                      )
+                    : appleLandscape
                     ? 170
                     : compact
                     ? 150
                     : 220,
               ),
               child: SizedBox(
-                height: pad ? 44 : appleLandscape
+                height: pad
+                    ? 44
+                    : appleLandscape
                     ? 36
                     : compact
                     ? 32
@@ -450,8 +455,7 @@ class _PlayerOverlayPanel extends StatelessWidget {
     final style = CoveDesignSystemScope.of(context);
     const foreground = Colors.white;
     const secondary = Colors.white70;
-    final androidTouch =
-        defaultTargetPlatform == TargetPlatform.android;
+    final androidTouch = defaultTargetPlatform == TargetPlatform.android;
     if (!androidTouch &&
         (style == CoveInterfaceStyle.fluent ||
             style == CoveInterfaceStyle.cupertino)) {
@@ -616,10 +620,10 @@ Future<T?> _showPlayerPanel<T>(
         transitionsBuilder: (context, animation, _, child) => reduceMotion
             ? FadeTransition(opacity: animation, child: child)
             : SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(.12, 0),
-                  end: Offset.zero,
-                ).chain(CurveTween(curve: CoveMotion.sheetCurve)).animate(animation),
+                position:
+                    Tween<Offset>(begin: const Offset(.12, 0), end: Offset.zero)
+                        .chain(CurveTween(curve: CoveMotion.sheetCurve))
+                        .animate(animation),
                 child: child,
               ),
         transitionDuration: reduceMotion
@@ -681,14 +685,18 @@ Future<T?> _showPlayerPanel<T>(
         final size = MediaQuery.sizeOf(panelContext);
         final portrait = size.height > size.width;
         final pad = CoveCupertinoLayout.isAndroidPad(panelContext);
-        final width = pad ? (size.width * .34).clamp(340.0, 400.0) : appleTouch && portrait
+        final width = pad
+            ? (size.width * .34).clamp(340.0, 400.0)
+            : appleTouch && portrait
             ? (size.width * .92).clamp(240.0, 560.0)
             : (size.width * .42).clamp(240.0, 560.0);
-        final radius = pad ? BorderRadius.circular(20)
+        final radius = pad
+            ? BorderRadius.circular(20)
             : const BorderRadius.horizontal(left: Radius.circular(20));
         final apple =
             appleTouch ||
-            CoveDesignSystemScope.of(panelContext) == CoveInterfaceStyle.cupertino;
+            CoveDesignSystemScope.of(panelContext) ==
+                CoveInterfaceStyle.cupertino;
         return Align(
           alignment: Alignment.centerRight,
           child: SafeArea(
@@ -853,7 +861,9 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
                       style: CoveTextStyle.subheadline
                           .of(context, emphasized: true)
                           .copyWith(
-                            color: onTap == null ? Colors.white54 : Colors.white,
+                            color: onTap == null
+                                ? Colors.white54
+                                : Colors.white,
                           ),
                     ),
                     if (!referenceStyle && detail != null) ...[
@@ -862,9 +872,9 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
                         detail!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: CoveTextStyle.footnote.of(context).copyWith(
-                          color: Colors.white60,
-                        ),
+                        style: CoveTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: Colors.white60),
                       ),
                     ],
                   ],
@@ -878,9 +888,9 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: CoveTextStyle.footnote.of(context).copyWith(
-                      color: Colors.white70,
-                    ),
+                    style: CoveTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: Colors.white70),
                   ),
                 ),
               ],
@@ -918,8 +928,7 @@ class _PlayerOverlayPanelAction extends StatelessWidget {
       );
     }
     final referenceTouch =
-        referenceStyle &&
-        defaultTargetPlatform == TargetPlatform.android;
+        referenceStyle && defaultTargetPlatform == TargetPlatform.android;
     final tile = ListTile(
       dense: referenceTouch,
       contentPadding: EdgeInsets.symmetric(
@@ -1059,9 +1068,9 @@ class _PlayerOverlaySlider extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: appleTouch
-                      ? CoveTextStyle.footnote.of(context).copyWith(
-                          color: secondary,
-                        )
+                      ? CoveTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: secondary)
                       : TextStyle(
                           color: referenceStyle ? foreground : secondary,
                           fontSize: referenceStyle ? 15 : null,

@@ -45,11 +45,11 @@ class LocalSeekThumbnail {
     );
     _active = request;
     try {
-      final bytes=await request;
-      if(!isCurrent())return null;
-      if(remote&&bytes!=null){
-        if(_frames.length>=40)_frames.remove(_frames.keys.first);
-        _frames[key]=bytes;
+      final bytes = await request;
+      if (!isCurrent()) return null;
+      if (remote && bytes != null) {
+        if (_frames.length >= 40) _frames.remove(_frames.keys.first);
+        _frames[key] = bytes;
       }
       return bytes;
     } finally {

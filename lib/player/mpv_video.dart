@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'mpv_dv_render_policy.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -65,7 +67,8 @@ class MpvVideoController implements NativeVideoController {
   var _subtitleSelectionRevision = 0;
   var _secondarySubtitleSelectionRevision = 0;
   bool _preferredExternalSubtitlePending = false;
-  bool get preferredExternalSubtitlePending => _preferredExternalSubtitlePending;
+  bool get preferredExternalSubtitlePending =>
+      _preferredExternalSubtitlePending;
   VoidCallback? _onTracksChanged;
   VoidCallback? _onSecondarySubtitleChanged;
   Future<void> _subtitleSelectionQueue = Future<void>.value();
@@ -77,11 +80,14 @@ class MpvVideoController implements NativeVideoController {
     final player = _player;
     final generation = _attachmentGeneration;
     final ready = _subtitleSelectionQueue.then<void>(
-      (_) {}, onError: (Object _, StackTrace _) {},
+      (_) {},
+      onError: (Object _, StackTrace _) {},
     );
     final operation = ready.then((_) async {
-      if (player == null || !identical(_player, player) ||
-          generation != _attachmentGeneration || isCurrent?.call() == false) {
+      if (player == null ||
+          !identical(_player, player) ||
+          generation != _attachmentGeneration ||
+          isCurrent?.call() == false) {
         return;
       }
       await action();
@@ -264,8 +270,9 @@ class MpvVideoController implements NativeVideoController {
     _previousHwdecForCrop = null;
     _lastPendingCrop = null;
     _appliedVideoCrop = null;
-    _preferredExternalSubtitlePending =
-        externalSubtitles.any((subtitle) => subtitle.selectedByDefault);
+    _preferredExternalSubtitlePending = externalSubtitles.any(
+      (subtitle) => subtitle.selectedByDefault,
+    );
     _updateExternalSubtitles(externalSubtitles);
   }
 
@@ -484,8 +491,10 @@ class MpvVideoController implements NativeVideoController {
 
   Future<void> selectSubtitle(String? id) {
     final revision = ++_subtitleSelectionRevision;
-    return _enqueueSubtitleSelection(() => _selectSubtitleNow(id),
-        isCurrent: () => revision == _subtitleSelectionRevision);
+    return _enqueueSubtitleSelection(
+      () => _selectSubtitleNow(id),
+      isCurrent: () => revision == _subtitleSelectionRevision,
+    );
   }
 
   Future<void> _selectSubtitleNow(String? id) async {
@@ -541,8 +550,10 @@ class MpvVideoController implements NativeVideoController {
 
   Future<void> selectSecondarySubtitle(String? id) {
     final revision = ++_secondarySubtitleSelectionRevision;
-    return _enqueueSubtitleSelection(() => _selectSecondarySubtitleNow(id),
-        isCurrent: () => revision == _secondarySubtitleSelectionRevision);
+    return _enqueueSubtitleSelection(
+      () => _selectSecondarySubtitleNow(id),
+      isCurrent: () => revision == _secondarySubtitleSelectionRevision,
+    );
   }
 
   Future<void> _selectSecondarySubtitleNow(String? id) async {
@@ -569,10 +580,15 @@ class MpvVideoController implements NativeVideoController {
         return;
       }
     }
-    await runMpvCommand(player, ['set', 'secondary-sid', nativeId ?? 'no'], throwOnError: true);
+    await runMpvCommand(player, [
+      'set',
+      'secondary-sid',
+      nativeId ?? 'no',
+    ], throwOnError: true);
     final native = player.platform;
     if (native is! NativePlayer ||
-        (await native.getProperty('secondary-sid')).trim() != (nativeId ?? 'no')) {
+        (await native.getProperty('secondary-sid')).trim() !=
+            (nativeId ?? 'no')) {
       throw StateError('MPV secondary subtitle selection failed');
     }
     _secondarySubtitleId = id;
@@ -585,10 +601,13 @@ class MpvVideoController implements NativeVideoController {
     required bool select,
     int? expectedRevision,
   }) {
-    final revision = expectedRevision ??
+    final revision =
+        expectedRevision ??
         (select ? ++_subtitleSelectionRevision : _subtitleSelectionRevision);
-    return _enqueueSubtitleSelection(() => _addSubtitleNow(subtitle, select: select),
-        isCurrent: () => revision == _subtitleSelectionRevision);
+    return _enqueueSubtitleSelection(
+      () => _addSubtitleNow(subtitle, select: select),
+      isCurrent: () => revision == _subtitleSelectionRevision,
+    );
   }
 
   Future<void> applyAutomaticSubtitle(
@@ -597,10 +616,13 @@ class MpvVideoController implements NativeVideoController {
     required bool Function() isCurrent,
   }) {
     final revision = secondary
-        ? ++_secondarySubtitleSelectionRevision : ++_subtitleSelectionRevision;
-    bool valid() => isCurrent() && (secondary
-        ? revision == _secondarySubtitleSelectionRevision
-        : revision == _subtitleSelectionRevision);
+        ? ++_secondarySubtitleSelectionRevision
+        : ++_subtitleSelectionRevision;
+    bool valid() =>
+        isCurrent() &&
+        (secondary
+            ? revision == _secondarySubtitleSelectionRevision
+            : revision == _subtitleSelectionRevision);
     return _enqueueSubtitleSelection(() async {
       if (!secondary) {
         await _addSubtitleNow(subtitle, select: true);
@@ -635,11 +657,13 @@ class MpvVideoController implements NativeVideoController {
     }
     try {
       final previousId = (await native.getProperty('sid')).trim();
-      await runMpvCommand(
-        player,
-        ['sub-add', sourceKey, 'select', subtitle.label, 'auto'],
-        throwOnError: true,
-      );
+      await runMpvCommand(player, [
+        'sub-add',
+        sourceKey,
+        'select',
+        subtitle.label,
+        'auto',
+      ], throwOnError: true);
       if (!identical(_player, player) ||
           attachmentGeneration != _attachmentGeneration) {
         return;
@@ -987,7 +1011,12 @@ extension _MpvCrop on MpvVideoController {
       final h = int.tryParse(values[1].trim());
       final x = int.tryParse(values[2].trim());
       final y = int.tryParse(values[3].trim());
-      if (w == null || h == null || x == null || y == null || w <= 0 || h <= 0) {
+      if (w == null ||
+          h == null ||
+          x == null ||
+          y == null ||
+          w <= 0 ||
+          h <= 0) {
         return;
       }
       final sourceW =

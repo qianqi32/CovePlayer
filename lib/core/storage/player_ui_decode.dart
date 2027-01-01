@@ -10,34 +10,75 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     topTools: top,
     bottomTools: bottom,
     toolLabels: readBool('toolLabels', false),
-    rangeWorkers: switch(value['rangeWorkers']) { int n when n>=2 && n<=4 => n, _ => 0 },
+    rangeWorkers: switch (value['rangeWorkers']) {
+      int n when n >= 2 && n <= 4 => n,
+      _ => 0,
+    },
     autoVersion: readBool('autoVersion', true),
     autoRoute: readBool('autoRoute', false),
-    brightnessVolumeSensitivity: choice(PlayerGestureSensitivity.values, 'brightnessVolumeSensitivity', PlayerGestureSensitivity.medium),
-    seekGestureSensitivity: choice(PlayerGestureSensitivity.values, 'seekGestureSensitivity', PlayerGestureSensitivity.medium),
-    externalSearchServerIds: List.unmodifiable((value['externalSearchServerIds'] is List ? value['externalSearchServerIds'] as List : const []).whereType<String>().where((id)=>id.trim().isNotEmpty).toSet()),
-    externalSearchMaxServers: const [0,2,3,5,8].where((v)=>v==value['externalSearchMaxServers']).firstOrNull ?? 0,
-    maxParallelDownloads: const [1,2,3].where((v)=>v==value['maxParallelDownloads']).firstOrNull ?? 3,
+    brightnessVolumeSensitivity: choice(
+      PlayerGestureSensitivity.values,
+      'brightnessVolumeSensitivity',
+      PlayerGestureSensitivity.medium,
+    ),
+    seekGestureSensitivity: choice(
+      PlayerGestureSensitivity.values,
+      'seekGestureSensitivity',
+      PlayerGestureSensitivity.medium,
+    ),
+    externalSearchServerIds: List.unmodifiable(
+      (value['externalSearchServerIds'] is List
+              ? value['externalSearchServerIds'] as List
+              : const [])
+          .whereType<String>()
+          .where((id) => id.trim().isNotEmpty)
+          .toSet(),
+    ),
+    externalSearchMaxServers:
+        const [
+          0,
+          2,
+          3,
+          5,
+          8,
+        ].where((v) => v == value['externalSearchMaxServers']).firstOrNull ??
+        0,
+    maxParallelDownloads:
+        const [
+          1,
+          2,
+          3,
+        ].where((v) => v == value['maxParallelDownloads']).firstOrNull ??
+        3,
     serverPrivacyMode: readBool('serverPrivacyMode', false),
-    detailHeroImageStyle: choice(DetailHeroImageStyle.values, 'detailHeroImageStyle', DetailHeroImageStyle.backdrop),
-    detailHeroPreferTmdb: readBool('detailHeroPreferTmdb',false),
+    detailHeroImageStyle: choice(
+      DetailHeroImageStyle.values,
+      'detailHeroImageStyle',
+      DetailHeroImageStyle.backdrop,
+    ),
+    detailHeroPreferTmdb: readBool('detailHeroPreferTmdb', false),
     playerBadges: readBool('playerBadges', true),
     badgesFollowControls: readBool('badgesFollowControls', false),
     rollingDurationDigits: readBool('rollingDurationDigits', true),
     interfaceScale:
         value['interfaceScale'] is int &&
-            PlayerUiPreferences.interfaceScaleOptions.contains(value['interfaceScale'])
+            PlayerUiPreferences.interfaceScaleOptions.contains(
+              value['interfaceScale'],
+            )
         ? value['interfaceScale'] as int
         : 100,
     danmakuSkipMinutes:
         value['danmakuSkipMinutes'] is int &&
-            PlayerUiPreferences.danmakuSkipMinutesOptions.contains(value['danmakuSkipMinutes'])
+            PlayerUiPreferences.danmakuSkipMinutesOptions.contains(
+              value['danmakuSkipMinutes'],
+            )
         ? value['danmakuSkipMinutes'] as int
         : 0,
     volumeGainDb: value['volumeGainDb'] is int
         ? (value['volumeGainDb'] as int).clamp(0, 12)
         : 0,
-    danmakuOrder: PlayerUiPreferences.danmakuOrderOptions.contains(value['danmakuOrder'])
+    danmakuOrder:
+        PlayerUiPreferences.danmakuOrderOptions.contains(value['danmakuOrder'])
         ? value['danmakuOrder'] as String
         : 'local,server,api',
     discLaunchTransition: readBool('discLaunchTransition', true),
@@ -65,7 +106,9 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     ),
     matchFrameRate: readBool('matchFrameRate', false),
     foreignSubtitlesOnly: readBool('foreignSubtitlesOnly', false),
-    audioRouteDelays: Map<String, int>.unmodifiable(value['audioRouteDelays'] as Map? ?? const {}),
+    audioRouteDelays: Map<String, int>.unmodifiable(
+      value['audioRouteDelays'] as Map? ?? const {},
+    ),
     normalizeMovies: readBool('normalizeMovies', false),
     boostDialogue: readBool('boostDialogue', false),
     offlineLimitGb:
@@ -96,8 +139,7 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     exoInterpolation: readBool('exoInterpolation', false),
     mpvSmoothMotionEnabled: readBool('mpvSmoothMotionEnabled', false),
     mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {
-      final int nits
-          when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>
+      final int nits when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>
         nits,
       _ => 0,
     },

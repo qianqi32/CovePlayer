@@ -20,12 +20,11 @@ Future<bool> exportDiagnosticText({
 }) async {
   if (defaultTargetPlatform == TargetPlatform.android) {
     final status =
-        await const MethodChannel(
-          CovePlatformChannels.crashDiagnostics,
-        ).invokeMethod<String>('exportReport', {
-          'fileName': fileName,
-          'content': content,
-        });
+        await const MethodChannel(CovePlatformChannels.crashDiagnostics)
+            .invokeMethod<String>('exportReport', {
+              'fileName': fileName,
+              'content': content,
+            });
     if (status == null || status == 'cancelled') return false;
     if (status != 'saved') {
       throw StateError('Diagnostic export failed.');

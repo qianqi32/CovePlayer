@@ -197,8 +197,9 @@ String _convertVisible(
           final digits = token.substring(hex ? 3 : 2, token.length - 1);
           final code = int.tryParse(digits, radix: hex ? 16 : 10);
           if (code != null && ChineseHelper.isChineseCode(code)) {
-            replacement = convert(String.fromCharCode(code))
-                .runes.map((value) => '&#$value;').join();
+            replacement = convert(String.fromCharCode(code)).runes
+                .map((value) => '&#$value;')
+                .join();
           }
         }
       }

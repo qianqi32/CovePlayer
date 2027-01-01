@@ -46,9 +46,14 @@ class _MpvVideoState extends State<MpvVideo> {
   void _trimBuffer(int level) {
     if (_disposed) return;
     _restoreBudget?.cancel();
-    _pressure = level == 0 ? _pressure - 1 : math.max(_pressure, level >= 15 ? 2 : 1);
-    final plan = MpvBufferPolicy.resolve(widget.bufferPreset,
-      byteLimit: widget.bufferByteLimit, timeLimit: widget.bufferTimeLimit);
+    _pressure = level == 0
+        ? _pressure - 1
+        : math.max(_pressure, level >= 15 ? 2 : 1);
+    final plan = MpvBufferPolicy.resolve(
+      widget.bufferPreset,
+      byteLimit: widget.bufferByteLimit,
+      timeLimit: widget.bufferTimeLimit,
+    );
     final native = _player.platform;
     if (native is NativePlayer) {
       for (final command in plan.memoryCommands(_pressure)) {
@@ -167,7 +172,9 @@ class _MpvVideoState extends State<MpvVideo> {
       }),
     );
     _subscriptions.add(
-      _player.stream.completed.where((completed) => completed).listen(_handleEnd),
+      _player.stream.completed
+          .where((completed) => completed)
+          .listen(_handleEnd),
     );
     _subscriptions.add(_player.stream.error.listen(_handlePlayerError));
     _open();
@@ -200,8 +207,13 @@ class _MpvVideoState extends State<MpvVideo> {
           transportInterrupted: _streamRecovery.shouldRecover(
             position: state.position,
             duration: duration,
-            remoteStream: widget.remoteDirect ||
-                const {'http', 'https', 'smb'}.contains(widget.source.url.scheme),
+            remoteStream:
+                widget.remoteDirect ||
+                const {
+                  'http',
+                  'https',
+                  'smb',
+                }.contains(widget.source.url.scheme),
           ),
         ),
       );
@@ -239,7 +251,9 @@ class _MpvVideoState extends State<MpvVideo> {
           : MpvNetworkPolicy.requestHeadersFor(webDecision.headers);
       var mediaUrl = widget.source.url;
       final scope = widget.streamingCacheScope;
-      final parallel = widget.rangeWorkers > 0 && !widget.isBlurayIso &&
+      final parallel =
+          widget.rangeWorkers > 0 &&
+          !widget.isBlurayIso &&
           ParallelRangeProxy.supports(mediaUrl);
       final cache = !parallel && scope != null && widget.streamingCacheLimit > 0
           ? MpvOnlineCache(
@@ -271,19 +285,29 @@ class _MpvVideoState extends State<MpvVideo> {
           return;
         }
       } else if (widget.useTlsRelay || cache != null || parallel) {
-        final relay = MpvTlsRelay(mediaUrl, requestHeaders, cache: cache, startup: widget.source.startup,
+        final relay = MpvTlsRelay(
+          mediaUrl,
+          requestHeaders,
+          cache: cache,
+          startup: widget.source.startup,
           onRangeStartupFailure: () {
-            if (_disposed || _reportedFirstFrame || _reportedOpenFailure ||
-                widget.useTlsRelay || widget.onRangeStartupFailure?.call() != true) {
+            if (_disposed ||
+                _reportedFirstFrame ||
+                _reportedOpenFailure ||
+                widget.useTlsRelay ||
+                widget.onRangeStartupFailure?.call() != true) {
               return false;
             }
             _reportedOpenFailure = true;
             return true;
           },
-          parallelProxy: parallel ? ParallelRangeProxy(
-            firstFrameReady: () => _reportedFirstFrame,
-            concurrency: widget.rangeWorkers, capacity: widget.streamingCacheLimit,
-          ) : null,
+          parallelProxy: parallel
+              ? ParallelRangeProxy(
+                  firstFrameReady: () => _reportedFirstFrame,
+                  concurrency: widget.rangeWorkers,
+                  capacity: widget.streamingCacheLimit,
+                )
+              : null,
         );
         _tlsRelay = relay;
         try {
@@ -296,7 +320,8 @@ class _MpvVideoState extends State<MpvVideo> {
           await relay.dispose();
           _tlsRelay = null;
           final status = MpvNetworkPolicy.httpFailureStatus(error.toString());
-          if (widget.useTlsRelay || (!parallel && (status == 404 || status == 410))) {
+          if (widget.useTlsRelay ||
+              (!parallel && (status == 404 || status == 410))) {
             rethrow;
           }
           MpvOnlineCache.status = 'Range 探测失败，已切回 MPV 直连';
@@ -316,8 +341,11 @@ class _MpvVideoState extends State<MpvVideo> {
           return;
         }
       }
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
-          !widget.isMusic && !widget.hdr && !widget.isBlurayIso &&
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          !widget.isMusic &&
+          !widget.hdr &&
+          !widget.isBlurayIso &&
           const {'http', 'https'}.contains(widget.source.url.scheme)) {
         await _prepareAndroidSurface();
         if (_disposed) return;

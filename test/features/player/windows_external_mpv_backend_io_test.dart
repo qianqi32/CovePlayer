@@ -24,12 +24,10 @@ void main() {
       final live = Directory('${root.path}${Platform.pathSeparator}live');
       await dead.create(recursive: true);
       await live.create(recursive: true);
-      await File(
-        '${dead.path}${Platform.pathSeparator}session.json',
-      ).writeAsString(jsonEncode({'pid': 2147483647}));
-      await File(
-        '${live.path}${Platform.pathSeparator}session.json',
-      ).writeAsString(jsonEncode({'pid': pid}));
+      await File('${dead.path}${Platform.pathSeparator}session.json')
+          .writeAsString(jsonEncode({'pid': 2147483647}));
+      await File('${live.path}${Platform.pathSeparator}session.json')
+          .writeAsString(jsonEncode({'pid': pid}));
 
       final backend = WindowsExternalMpvIoBackend(
         appDataDirectory: AppDataDirectory(

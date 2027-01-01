@@ -214,7 +214,8 @@ class _TmdbPersonDetails extends StatelessWidget {
               width: double.infinity,
               height: 260,
               child: CovePosterImage(
-                imageUrl: client?.imageUrl(profilePath) ?? tmdbImageUrl(profilePath)!,
+                imageUrl:
+                    client?.imageUrl(profilePath) ?? tmdbImageUrl(profilePath)!,
                 httpHeaders: withCovePlayerUserAgent(),
                 cacheManager: CoveImageCacheManager.instance,
                 fit: BoxFit.cover,
@@ -411,15 +412,16 @@ class _TmdbCreditRail extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           child: credit.posterPath == null
                               ? ColoredBox(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerHighest,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest,
                                   child: const Center(
                                     child: Icon(Icons.movie_outlined),
                                   ),
                                 )
                               : CovePosterImage(
-                                  imageUrl: client?.imageUrl(credit.posterPath) ??
+                                  imageUrl:
+                                      client?.imageUrl(credit.posterPath) ??
                                       tmdbImageUrl(credit.posterPath)!,
                                   httpHeaders: withCovePlayerUserAgent(),
                                   cacheManager: CoveImageCacheManager.instance,
@@ -462,7 +464,9 @@ class _ExternalLinkButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = TextStyle(color: Theme.of(context).colorScheme.onSurface);
+    final labelStyle = TextStyle(
+      color: Theme.of(context).colorScheme.onSurface,
+    );
     return Wrap(
       spacing: 8,
       runSpacing: 8,

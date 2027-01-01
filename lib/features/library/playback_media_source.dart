@@ -39,10 +39,22 @@ String? playbackVideoCodec(String? value) {
   if (value == null) return null;
   final token = _summaryCodecToken.firstMatch(value.trim().toLowerCase())?[1];
   return switch (token) {
-    'avc' || 'avc1' || 'avc3' || 'h264' || 'h.264' || 'x264' ||
-    'dvav' || 'dva1' => 'H.264',
-    'hevc' || 'hev1' || 'hvc1' || 'h265' || 'h.265' || 'x265' ||
-    'dvhe' || 'dvh1' => 'HEVC',
+    'avc' ||
+    'avc1' ||
+    'avc3' ||
+    'h264' ||
+    'h.264' ||
+    'x264' ||
+    'dvav' ||
+    'dva1' => 'H.264',
+    'hevc' ||
+    'hev1' ||
+    'hvc1' ||
+    'h265' ||
+    'h.265' ||
+    'x265' ||
+    'dvhe' ||
+    'dvh1' => 'HEVC',
     'av01' || 'av1' => 'AV1',
     'vp09' || 'vp9' => 'VP9',
     'mpeg2' || 'mpeg-2' || 'mpeg2video' || 'mp2v' => 'MPEG2',
@@ -150,7 +162,8 @@ class PlaybackMediaSource {
       runtimeTicks: _integer(json['RunTimeTicks']),
       bitrate: _integer(json['Bitrate']),
       videoBitrate:
-          _integer(videoStream?['BitRate']) ?? _integer(videoStream?['Bitrate']),
+          _integer(videoStream?['BitRate']) ??
+          _integer(videoStream?['Bitrate']),
       width: width,
       height: height,
       videoDisplayTitle: _firstText([
@@ -200,7 +213,8 @@ class PlaybackMediaSource {
       supportsDirectStream: json['SupportsDirectStream'] as bool? ?? false,
       supportsTranscoding: json['SupportsTranscoding'] as bool? ?? false,
       // original.strm 即使声明支持 DirectPlay，也可能只有同一个重定向入口。
-      serverFallbackAvailable: json['SupportsTranscoding'] != false ||
+      serverFallbackAvailable:
+          json['SupportsTranscoding'] != false ||
           (json['SupportsDirectPlay'] == true &&
               _firstText([json['DirectStreamUrl']]) == null),
       audioTracks: streams
@@ -253,15 +267,25 @@ class PlaybackMediaSource {
 
   ({String title, String? detail}) versionLabel({bool multiline = false}) {
     final resolution = playbackResolution(width ?? 0, height ?? 0);
-    final range = specificationLabels.where(const {
-      'Dolby Vision', 'HDR10+', 'HDR10', 'HDR', 'HLG', 'SDR',
-    }.contains).firstOrNull;
+    final range = specificationLabels
+        .where(
+          const {
+            'Dolby Vision',
+            'HDR10+',
+            'HDR10',
+            'HDR',
+            'HLG',
+            'SDR',
+          }.contains,
+        )
+        .firstOrNull;
     final bits = (bitrate ?? 0) > 0 ? bitrate : videoBitrate;
     final mbps = bits != null && bits > 0 ? bits / 1000000 : null;
     final codec = playbackVideoCodec(videoCodec);
     final quality = [
       ?resolution,
-      if (range != null && range != 'SDR') (range == 'Dolby Vision' ? 'DV' : range),
+      if (range != null && range != 'SDR')
+        (range == 'Dolby Vision' ? 'DV' : range),
       if (multiline || range == null || range == 'SDR') ?codec,
     ].join(' ');
     final title = [
@@ -270,18 +294,25 @@ class PlaybackMediaSource {
     ].join(' · ');
     final fps = videoFrameRate;
     final detail = [
-      if ((sizeBytes ?? 0) > 0) '${(sizeBytes! / 1073741824).toStringAsFixed(1)} GB',
+      if ((sizeBytes ?? 0) > 0)
+        '${(sizeBytes! / 1073741824).toStringAsFixed(1)} GB',
       if (codec != null && !quality.contains(codec)) codec,
       if ((videoBitDepth ?? 0) > 0) '${videoBitDepth}bit',
-      if (fps != null && fps.isFinite && fps > 0) '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'.?0+$'), '')} FPS',
-      if (container != null && !const {'','unknown','null'}.contains(container!.toLowerCase())) container!.toUpperCase(),
+      if (fps != null && fps.isFinite && fps > 0)
+        '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'.?0+$'), '')} FPS',
+      if (container != null &&
+          !const {'', 'unknown', 'null'}.contains(container!.toLowerCase()))
+        container!.toUpperCase(),
       if (audioTracks.isNotEmpty) '♫ ×${audioTracks.length}',
       if (subtitleTracks.isNotEmpty) 'CC ×${subtitleTracks.length}',
     ].join(' · ');
     final description = [
       if (detail.isNotEmpty) detail,
-      if (quality.isNotEmpty && !label.startsWith('版本 ') && label != quality &&
-          !const {'null','unknown',''}.contains(label.toLowerCase())) label,
+      if (quality.isNotEmpty &&
+          !label.startsWith('版本 ') &&
+          label != quality &&
+          !const {'null', 'unknown', ''}.contains(label.toLowerCase()))
+        label,
     ].join(multiline ? '\n' : ' · ');
     return (title: title, detail: description.isEmpty ? null : description);
   }
@@ -289,21 +320,34 @@ class PlaybackMediaSource {
   List<String> get specificationLabels {
     final pixels = height ?? 0;
     final columns = width ?? 0;
-    final range = [videoRangeType, videoRange, videoColorTransfer]
-        .whereType<String>().join(' ').toLowerCase();
+    final range = [
+      videoRangeType,
+      videoRange,
+      videoColorTransfer,
+    ].whereType<String>().join(' ').toLowerCase();
     final audio = audioTracks.firstOrNull?.codec;
     return [
-      ?playbackResolution(columns,pixels),
-      if (dolbyVisionDetails?.startsWith('P') == true || range.contains('dolby') || range.contains('dovi') || range.startsWith('dv')) 'Dolby Vision'
-      else if (range.contains('hlg') || range.contains('arib-std-b67')) 'HLG'
-      else if (range.contains('hdr10+') || range.contains('hdr10plus')) 'HDR10+'
-      else if (range.contains('hdr10')) 'HDR10'
-      else if (range.contains('hdr') || range.contains('smpte2084')) 'HDR'
-      else if (range.contains('sdr')) 'SDR',
+      ?playbackResolution(columns, pixels),
+      if (dolbyVisionDetails?.startsWith('P') == true ||
+          range.contains('dolby') ||
+          range.contains('dovi') ||
+          range.startsWith('dv'))
+        'Dolby Vision'
+      else if (range.contains('hlg') || range.contains('arib-std-b67'))
+        'HLG'
+      else if (range.contains('hdr10+') || range.contains('hdr10plus'))
+        'HDR10+'
+      else if (range.contains('hdr10'))
+        'HDR10'
+      else if (range.contains('hdr') || range.contains('smpte2084'))
+        'HDR'
+      else if (range.contains('sdr'))
+        'SDR',
       if (videoCodec?.isNotEmpty == true) videoCodec!.toUpperCase(),
       if (audio != null && audio.isNotEmpty) audio.toUpperCase(),
     ];
   }
+
   final String? videoAspectRatio;
   final bool? videoIsInterlaced;
   final String? videoColorSpace;

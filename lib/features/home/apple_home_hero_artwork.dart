@@ -140,7 +140,11 @@ class AppleHomeTitleArtworkState extends State<AppleHomeTitleArtwork> {
     );
     return Image(
       key: ValueKey(widget.request.cacheKey),
-      image: ResizeImage.resizeIfNeeded(null, (height * MediaQuery.devicePixelRatioOf(context)).ceil(), provider),
+      image: ResizeImage.resizeIfNeeded(
+        null,
+        (height * MediaQuery.devicePixelRatioOf(context)).ceil(),
+        provider,
+      ),
       height: height,
       fit: BoxFit.contain,
       // 透明片名图不能和占位文字交叉淡入淡出。

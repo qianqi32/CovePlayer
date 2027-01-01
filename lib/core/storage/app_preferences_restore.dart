@@ -259,17 +259,25 @@ extension AppPreferencesRestore on AppPreferences {
       failedKeys.addAll(keys);
     }
     if (_changeRevision != revisionAtStart) return;
-    _desktopNavigation = DesktopNavigation.values
-        .where((mode) => mode.name == values[_desktopNavKey])
-        .firstOrNull ?? DesktopNavigation.islands;
+    _desktopNavigation =
+        DesktopNavigation.values
+            .where((mode) => mode.name == values[_desktopNavKey])
+            .firstOrNull ??
+        DesktopNavigation.islands;
     _collapseEmptyRows = values[_collapseRowsKey] != 'false';
     _themeMode =
         _themeModeFor(values[AppPreferences._themeModeKey]) ?? ThemeMode.system;
     _materialDynamicColorEnabled =
         values[AppPreferences._materialDynamicColorEnabledKey] != 'false';
     _amoledDarkMode = values[AppPreferences._amoledDarkModeKey] == 'true';
-    _playerFollowAccent = values[AppPreferences._playerFollowAccentKey] != 'false';
-    _themeColorStyle = AppPreferences._enumFor(values[AppPreferences._themeColorStyleKey], CoveColorStyle.values) ?? CoveColorStyle.vivid;
+    _playerFollowAccent =
+        values[AppPreferences._playerFollowAccentKey] != 'false';
+    _themeColorStyle =
+        AppPreferences._enumFor(
+          values[AppPreferences._themeColorStyleKey],
+          CoveColorStyle.values,
+        ) ??
+        CoveColorStyle.vivid;
     _fontScale =
         _fontScaleFor(values[AppPreferences._fontScaleKey]) ??
         AppFontScale.standard;
@@ -386,10 +394,19 @@ extension AppPreferencesRestore on AppPreferences {
         values[AppPreferences._autoPictureInPictureKey] == 'true';
     _mediaSessionEnabled =
         values[AppPreferences._mediaSessionEnabledKey] != 'false';
-    _startupSpeedProfile = StartupSpeedProfile.values.where((v) => v.name == values[AppPreferences._startupSpeedProfileKey]).firstOrNull ?? StartupSpeedProfile.smart;
-    _detailPrewarmEnabled = values[AppPreferences._detailPrewarmEnabledKey] != 'false';
-    _detailHeadPrefetchEnabled = values[AppPreferences._detailHeadPrefetchEnabledKey] == 'true';
-    _nextPreloadWifiOnly = values[AppPreferences._nextPreloadWifiOnlyKey] != 'false';
+    _startupSpeedProfile =
+        StartupSpeedProfile.values
+            .where(
+              (v) => v.name == values[AppPreferences._startupSpeedProfileKey],
+            )
+            .firstOrNull ??
+        StartupSpeedProfile.smart;
+    _detailPrewarmEnabled =
+        values[AppPreferences._detailPrewarmEnabledKey] != 'false';
+    _detailHeadPrefetchEnabled =
+        values[AppPreferences._detailHeadPrefetchEnabledKey] == 'true';
+    _nextPreloadWifiOnly =
+        values[AppPreferences._nextPreloadWifiOnlyKey] != 'false';
     _mpvPreloadNextEpisode =
         values[AppPreferences._mpvPreloadNextEpisodeKey] != 'false';
     _mpvStreamingCacheSize =
@@ -441,7 +458,12 @@ extension AppPreferencesRestore on AppPreferences {
     );
     final playerUiJson = values[AppPreferences._playerUiPreferencesKey];
     _playerUiPreferences = playerUiJson == null
-        ? PlayerUiPreferences(showSeekBackwardButton:defaultTargetPlatform==TargetPlatform.windows,showSeekForwardButton:defaultTargetPlatform==TargetPlatform.windows)
+        ? PlayerUiPreferences(
+            showSeekBackwardButton:
+                defaultTargetPlatform == TargetPlatform.windows,
+            showSeekForwardButton:
+                defaultTargetPlatform == TargetPlatform.windows,
+          )
         : PlayerUiPreferences.fromJson(jsonDecode(playerUiJson)) ??
               const PlayerUiPreferences();
     if (playerUiJson == null ||
@@ -586,7 +608,8 @@ extension AppPreferencesRestore on AppPreferences {
     }
     _accentColor = restoredAccentColor;
     _accentColors = AppPreferences._upgradePalette(
-      restoredAccentColors, restoredAccentColor,
+      restoredAccentColors,
+      restoredAccentColor,
     );
     _navigationMode =
         _navigationModeFor(values[AppPreferences._navigationModeKey]) ??

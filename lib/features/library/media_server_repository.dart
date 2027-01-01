@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import '../../core/network/playback_preload_gate.dart';
 import '../../core/network/origin_traffic_gate.dart';
+
 import 'dart:convert';
 import 'dart:math' show max;
 
@@ -75,8 +77,13 @@ class MediaServerRepository {
   // 缓存跟随本轮列表条目释放，轮播切回同一条目时复用请求。
   final _heroDetails = Expando<Future<MediaItem>>();
 
-  ({String scope, String item,DateTime expires,Map<String,dynamic> data})? _nextDanmaku;
-  final _nextChapters = <(String, String, String), Future<({List<MediaChapter> chapters, Object? trickplayJson})>>{};
+  ({String scope, String item, DateTime expires, Map<String, dynamic> data})?
+  _nextDanmaku;
+  final _nextChapters =
+      <
+        (String, String, String),
+        Future<({List<MediaChapter> chapters, Object? trickplayJson})>
+      >{};
   final Map<String, _DownloadCapabilityCache> _downloadCapabilityRequests = {};
   final Map<String, DateTime> _routeCooldowns = {};
   final Map<String, DateTime> _serverRateLimits = {};
@@ -127,7 +134,10 @@ class MediaServerRepository {
         abortTrigger: abortTrigger,
       );
     } on MediaServerException catch (error) {
-      if (homeRequests != null && (error.isTransportFailure || const {401, 403, 429}.contains(error.statusCode))) rethrow;
+      if (homeRequests != null &&
+          (error.isTransportFailure ||
+              const {401, 403, 429}.contains(error.statusCode)))
+        rethrow;
       if (error.isTransportFailure) {
         return const ServerLibrarySummary(isReachable: false);
       }
@@ -163,7 +173,10 @@ class MediaServerRepository {
         ),
       );
     } on MediaServerException catch (error) {
-      if (error.isTransportFailure || (homeRequests != null && const {401, 403, 429}.contains(error.statusCode))) rethrow;
+      if (error.isTransportFailure ||
+          (homeRequests != null &&
+              const {401, 403, 429}.contains(error.statusCode)))
+        rethrow;
     }
     if (server.kind != ServerKind.emby ||
         _usesEmbyBasePath(server) ||
@@ -259,7 +272,8 @@ class MediaServerRepository {
     String includeItemTypes = 'Movie,Series',
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).facets(parentId);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server, abortTrigger).facets(parentId);
     final response = await _getWithEmbyBase(server, '/Items/Filters', {
       'UserId': server.userId,
       'ParentId': parentId,
@@ -281,7 +295,8 @@ class MediaServerRepository {
     bool favoritesOnly = false,
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).channels(startIndex,limit);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server, abortTrigger).channels(startIndex, limit);
     final response = await _getWithEmbyBase(server, '/LiveTv/Channels', {
       if (favoritesOnly) 'IsFavorite': 'true',
       'UserId': server.userId,
@@ -297,7 +312,8 @@ class MediaServerRepository {
     Server server,
     String channelId,
   ) async {
-    if (server.kind == ServerKind.plex) return _Plex(this,server).guide(channelId);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server).guide(channelId);
     final now = _now().toUtc();
     final response = await _getWithEmbyBase(server, '/LiveTv/Programs', {
       'UserId': server.userId,
@@ -320,14 +336,19 @@ class MediaServerRepository {
   }
 
   Future<List<MediaItem>> instantMix(Server server, MediaItem album) async {
-    final response = await _getWithEmbyBase(server, '/Albums/${Uri.encodeComponent(album.id)}/InstantMix', {
-      'UserId': server.userId,
-      'Limit': '50',
-      'Fields': 'ProviderIds,UserData,MediaSources',
-    });
-    return _page(server, response).items
-        .where((item) => item.isAudio && item.isPlayable)
-        .toList();
+    final response = await _getWithEmbyBase(
+      server,
+      '/Albums/${Uri.encodeComponent(album.id)}/InstantMix',
+      {
+        'UserId': server.userId,
+        'Limit': '50',
+        'Fields': 'ProviderIds,UserData,MediaSources',
+      },
+    );
+    return _page(
+      server,
+      response,
+    ).items.where((item) => item.isAudio && item.isPlayable).toList();
   }
 
   Future<MediaItemPage> musicAlbums(
@@ -354,33 +375,63 @@ class MediaServerRepository {
     final preferences = serverOnly ? null : activityPreferences;
     final service = preferences?.syncServiceFor(preferences.syncContinueSource);
     if (service != null) {
-      return _activityItems(server, service, 'playback', abortTrigger: abortTrigger);
+      return _activityItems(
+        server,
+        service,
+        'playback',
+        abortTrigger: abortTrigger,
+      );
     }
     final items = server.kind == ServerKind.plex
-        ? await _Plex(this,server,abortTrigger).continueWatching(resume:true)
+        ? await _Plex(this, server, abortTrigger).continueWatching(resume: true)
         : server.kind == ServerKind.jellyfin
         ? await _jellyfinResumeItems(server, abortTrigger: abortTrigger)
         : await _embyResumeItems(server, abortTrigger: abortTrigger);
     // Resume endpoints already filter for resumable items. The client only
     // removes unplayable or completed anomalies. Some Emby servers omit the
     // playback position for episodes that they still include in this feed.
-    return _enrichSeriesIds(server, items
-        .where((item) => item.isPlayable && (!item.isPlayed || item.hasResume))
-        .toList(growable: false), abortTrigger);
+    return _enrichSeriesIds(
+      server,
+      items
+          .where(
+            (item) => item.isPlayable && (!item.isPlayed || item.hasResume),
+          )
+          .toList(growable: false),
+      abortTrigger,
+    );
   }
 
-  Future<List<MediaItem>> _enrichSeriesIds(Server server, List<MediaItem> rows, Future<void>? abortTrigger) async {
-    final ids = {for (final row in rows) if (row.type == 'Episode' && row.seriesProviderIds.isEmpty) ?row.seriesId};
+  Future<List<MediaItem>> _enrichSeriesIds(
+    Server server,
+    List<MediaItem> rows,
+    Future<void>? abortTrigger,
+  ) async {
+    final ids = {
+      for (final row in rows)
+        if (row.type == 'Episode' && row.seriesProviderIds.isEmpty)
+          ?row.seriesId,
+    };
     if (ids.isEmpty) return rows;
     try {
       final response = await _getUserItems(server, {
-        'Ids': ids.join(','), 'Fields': 'ProviderIds', 'IncludeItemTypes': 'Series', 'Recursive': 'true', 'Limit': '${ids.length}',
+        'Ids': ids.join(','),
+        'Fields': 'ProviderIds',
+        'IncludeItemTypes': 'Series',
+        'Recursive': 'true',
+        'Limit': '${ids.length}',
       }, abortTrigger: abortTrigger);
-      final shows = {for (final show in _catalogPage(server, response).items) if (show.isSeries) show.id: show.providerIds};
-      return [for (final item in rows)
-        if (item.seriesProviderIds.isEmpty && shows.containsKey(item.seriesId))
-          item.withSeriesIds(shows[item.seriesId]!)
-        else item];
+      final shows = {
+        for (final show in _catalogPage(server, response).items)
+          if (show.isSeries) show.id: show.providerIds,
+      };
+      return [
+        for (final item in rows)
+          if (item.seriesProviderIds.isEmpty &&
+              shows.containsKey(item.seriesId))
+            item.withSeriesIds(shows[item.seriesId]!)
+          else
+            item,
+      ];
     } on http.RequestAbortedException {
       rethrow;
     } on Object {
@@ -410,9 +461,22 @@ class MediaServerRepository {
     return _page(server, response).items;
   }
 
-  Future<List<MediaItem>> recentCompletions(Server server, {Future<void>? abortTrigger}) async {
-    final history = await watchHistory(server, maxItems: 20, abortTrigger: abortTrigger);
-    return _enrichSeriesIds(server, history.where((item) => item.isPlayed && (item.resumeTicks ?? 0) == 0).toList(), abortTrigger);
+  Future<List<MediaItem>> recentCompletions(
+    Server server, {
+    Future<void>? abortTrigger,
+  }) async {
+    final history = await watchHistory(
+      server,
+      maxItems: 20,
+      abortTrigger: abortTrigger,
+    );
+    return _enrichSeriesIds(
+      server,
+      history
+          .where((item) => item.isPlayed && (item.resumeTicks ?? 0) == 0)
+          .toList(),
+      abortTrigger,
+    );
   }
 
   Future<List<MediaItem>> watchHistory(
@@ -464,7 +528,8 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex) return _Plex(this,server,abortTrigger).continueWatching(resume:false);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server, abortTrigger).continueWatching(resume: false);
     final response = await _getWithEmbyBase(server, '/Shows/NextUp', {
       'UserId': server.userId,
       'Fields': _resumeFields,
@@ -488,8 +553,10 @@ class MediaServerRepository {
     if (server.kind != ServerKind.emby) return null;
     final hasScore = (item.rating ?? 0) > 0 || (item.criticRating ?? 0) > 0;
     if (hasScore && item.overview?.trim().isNotEmpty == true) return null;
-    return _heroDetails[item] ??= _userScopedDetail(server, item.id)
-        .then((json) => _mediaItem(server, json));
+    return _heroDetails[item] ??= _userScopedDetail(
+      server,
+      item.id,
+    ).then((json) => _mediaItem(server, json));
   }
 
   Future<List<MediaItem>> recommendedItems(
@@ -564,13 +631,17 @@ class MediaServerRepository {
   /// while Jellyfin accepts DELETE on the normal played-items route.
   Future<void> setPlayed(Server server, String itemId, bool played) =>
       OfflineDownloads.isSupported
-          ? OfflinePlaybackProgress.shared.markPlayed(
-              server, itemId, played, () => _sendPlayed(server, itemId, played),
-            )
-          : _sendPlayed(server, itemId, played);
+      ? OfflinePlaybackProgress.shared.markPlayed(
+          server,
+          itemId,
+          played,
+          () => _sendPlayed(server, itemId, played),
+        )
+      : _sendPlayed(server, itemId, played);
 
   Future<void> _sendPlayed(Server server, String itemId, bool played) async {
-    if (server.kind == ServerKind.plex) return _Plex(this,server).played(itemId,played);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server).played(itemId, played);
     var response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(
             server,
@@ -608,7 +679,7 @@ class MediaServerRepository {
   /// Removes only the resumable presentation state. This does not delete the
   /// media, its play history, or its downloaded cache.
   Future<void> hideFromResume(Server server, String itemId) async {
-    if(server.kind==ServerKind.plex) return _Plex(this,server).hide(itemId);
+    if (server.kind == ServerKind.plex) return _Plex(this, server).hide(itemId);
     final response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(
             server,
@@ -635,10 +706,17 @@ class MediaServerRepository {
     Future<void>? abortTrigger,
   }) async {
     final preferences = activityPreferences;
-    final service = preferences?.syncServiceFor(preferences.syncFavoritesSource);
+    final service = preferences?.syncServiceFor(
+      preferences.syncFavoritesSource,
+    );
     if (service != null) {
-      final items = await _activityItems(server, service, 'favorites',
-          abortTrigger: abortTrigger, types: includeItemTypes.split(',').toSet());
+      final items = await _activityItems(
+        server,
+        service,
+        'favorites',
+        abortTrigger: abortTrigger,
+        types: includeItemTypes.split(',').toSet(),
+      );
       if (sortBy == 'SortName') items.sort((a, b) => a.name.compareTo(b.name));
       return items;
     }
@@ -698,7 +776,9 @@ class MediaServerRepository {
   ).uri;
 
   Future<List<MediaItem>> searchByProvider(
-    Server server, MapEntry<String, String> provider, String types, {
+    Server server,
+    MapEntry<String, String> provider,
+    String types, {
     Future<void>? abortTrigger,
   }) async {
     final response = await _getUserItems(server, {
@@ -710,8 +790,15 @@ class MediaServerRepository {
     }, abortTrigger: abortTrigger);
     final page = _catalogPage(server, response);
     if (page.total > page.items.length) return const [];
-    return page.items.where((item) => item.providerIds.entries.any((pair) =>
-        pair.key.toLowerCase() == provider.key && pair.value == provider.value)).toList();
+    return page.items
+        .where(
+          (item) => item.providerIds.entries.any(
+            (pair) =>
+                pair.key.toLowerCase() == provider.key &&
+                pair.value == provider.value,
+          ),
+        )
+        .toList();
   }
 
   Future<List<MediaItem>> search(

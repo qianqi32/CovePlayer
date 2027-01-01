@@ -31,7 +31,8 @@ const _secondServer = Server(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('cove/private_space');
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
   test('无设备认证的平台直接设置 PIN，恢复后仍需正确 PIN', () async {
@@ -43,10 +44,13 @@ void main() {
     final store = _Store();
     final session = SessionController(store, _Authenticator());
     addTearDown(session.dispose);
-    expect(await session.authenticateSpace((setup) async {
-      expect(setup, isTrue);
-      return '1234';
-    }, setup: true), isTrue);
+    expect(
+      await session.authenticateSpace((setup) async {
+        expect(setup, isTrue);
+        return '1234';
+      }, setup: true),
+      isTrue,
+    );
     await session.restore();
     expect(session.spaceLocked, isTrue);
     expect(await session.authenticateSpace((_) async => '9999'), isFalse);
@@ -58,18 +62,28 @@ void main() {
     var response = 'cancelled';
     messenger.setMockMethodCallHandler(channel, (_) async => response);
     final store = _Store()..lock = '0:device';
-    final session = SessionController(store, _Authenticator(), deviceLockSupported: true);
+    final session = SessionController(
+      store,
+      _Authenticator(),
+      deviceLockSupported: true,
+    );
     addTearDown(session.dispose);
     await session.restore();
-    expect(await session.authenticateSpace((_) async => fail('不应提示 PIN')), isFalse);
+    expect(
+      await session.authenticateSpace((_) async => fail('不应提示 PIN')),
+      isFalse,
+    );
     response = 'unavailable';
     expect(await session.authenticateSpace((_) async => null), isFalse);
     expect(store.lock, '0:device');
     expect(session.spaceLocked, isTrue);
-    expect(await session.authenticateSpace((setup) async {
-      expect(setup, isTrue);
-      return '123456';
-    }), isTrue);
+    expect(
+      await session.authenticateSpace((setup) async {
+        expect(setup, isTrue);
+        return '123456';
+      }),
+      isTrue,
+    );
     expect(store.lock, '0:123456');
     expect(session.spaceLocked, isFalse);
   });

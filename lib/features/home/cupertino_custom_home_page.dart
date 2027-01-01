@@ -118,8 +118,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
         !widget.preferences.showFeaturedCarousel ||
         count < 2 ||
         !CoveMotion.shouldAnimate(context) ||
-        CoveMotionScope.preferenceOf(context) ==
-            AppMotionPreference.reduced ||
+        CoveMotionScope.preferenceOf(context) == AppMotionPreference.reduced ||
         !_heroController.hasClients) {
       return;
     }
@@ -136,7 +135,8 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     _content.update(page: widget.page, defaultServerId: widget.defaultServerId);
     if (oldWidget.page.id != widget.page.id ||
         oldWidget.page.carouselEnabled != widget.page.carouselEnabled ||
-        jsonEncode(oldWidget.page.carouselSource.toJson()) != jsonEncode(widget.page.carouselSource.toJson()) ||
+        jsonEncode(oldWidget.page.carouselSource.toJson()) !=
+            jsonEncode(widget.page.carouselSource.toJson()) ||
         oldWidget.defaultServerId != widget.defaultServerId) {
       _heroIndex = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -267,7 +267,9 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
                 16,
                 0,
                 16,
-                CoveCupertinoLayout.isAndroidPad(context) ? CoveCupertinoLayout.bottomClearance(context) : 128 + MediaQuery.paddingOf(context).bottom,
+                CoveCupertinoLayout.isAndroidPad(context)
+                    ? CoveCupertinoLayout.bottomClearance(context)
+                    : 128 + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverList.list(
                 children: _pageContent(
@@ -381,9 +383,13 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     final activeTmdb = activeMedia == null ? tmdb[activeIndex] : null;
     if (activeMedia == null) AppleHomeArtworkDiagnostics.clearRole('logo');
     return FutureBuilder<MediaItem>(
-      future: activeMedia == null ? null : _content.heroMetadata(snapshot.server!, activeMedia),
+      future: activeMedia == null
+          ? null
+          : _content.heroMetadata(snapshot.server!, activeMedia),
       builder: (context, result) {
-        final detail = result.connectionState == ConnectionState.done ? result.data : null;
+        final detail = result.connectionState == ConnectionState.done
+            ? result.data
+            : null;
         return AppleHeroComposition(
           background: background,
           statusBarBackground: statusBarBackground,
@@ -402,29 +408,38 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
                 background,
               );
               return activeMedia != null
-                  ? _mediaTitle(context, snapshot.server!, activeMedia, foreground)
+                  ? _mediaTitle(
+                      context,
+                      snapshot.server!,
+                      activeMedia,
+                      foreground,
+                    )
                   : TmdbHeroTitle(
                       item: activeTmdb!,
                       preferences: widget.preferences,
                       load: _content.heroDetail,
                       fallback: Text(
-                      activeTmdb.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppleHomeTypography.title(context, foreground),
-                    ));
+                        activeTmdb.title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppleHomeTypography.title(context, foreground),
+                      ),
+                    );
             },
           ),
           metadata: activeMedia != null
               ? _mediaMetadata(activeMedia, background)
               : _tmdbHeroMetadata(activeTmdb!, background),
           overview: activeMedia?.overview?.trim().isNotEmpty == true
-              ? activeMedia?.overview : detail?.overview ?? activeTmdb?.overview,
+              ? activeMedia?.overview
+              : detail?.overview ?? activeTmdb?.overview,
           rating: AppleHeroRating(
             background: background,
             item: activeMedia != null
-                ? (activeMedia.tmdbId == null ? detail ?? activeMedia : activeMedia)
+                ? (activeMedia.tmdbId == null
+                      ? detail ?? activeMedia
+                      : activeMedia)
                 : MediaItem(
                     id: activeTmdb!.id.toString(),
                     name: activeTmdb.title,
@@ -432,10 +447,13 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
                     isFolder: !activeTmdb.isMovie,
                     rating: activeTmdb.rating,
                     providerIds: activeTmdb.hasKnownMediaType
-                        ? activeTmdb.widgetProviderIds ?? {'Tmdb': activeTmdb.id.toString()}
+                        ? activeTmdb.widgetProviderIds ??
+                              {'Tmdb': activeTmdb.id.toString()}
                         : const {},
                   ),
-            communityRating: (activeMedia?.rating ?? 0) > 0 ? activeMedia?.rating : detail?.rating,
+            communityRating: (activeMedia?.rating ?? 0) > 0
+                ? activeMedia?.rating
+                : detail?.rating,
             criticRating: activeMedia?.criticRating ?? detail?.criticRating,
             tmdbRating: activeTmdb?.rating,
             hasImdbId: activeMedia?.imdbId != null,
@@ -534,8 +552,10 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     final sourceLibrary = _sourceLibraryFor(component);
     final title = component.title?.trim().isNotEmpty == true
         ? component.title!
-        : component.view.isCategory ? '媒体分类'
-        : component.view == CupertinoHomeComponentView.resumeAggregate ? '继续观看聚合'
+        : component.view.isCategory
+        ? '媒体分类'
+        : component.view == CupertinoHomeComponentView.resumeAggregate
+        ? '继续观看聚合'
         : widget.sourcePage &&
               component.dataSource.provider ==
                   CupertinoHomeDataProvider.server &&
@@ -563,15 +583,31 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
               Expanded(
                 child: Text(title, style: AppleHomeTypography.section(context)),
               ),
-              if (snapshot != null && snapshot.source.provider == CupertinoHomeDataProvider.script &&
+              if (snapshot != null &&
+                  snapshot.source.provider ==
+                      CupertinoHomeDataProvider.script &&
                   snapshot.source.parameters.containsKey('__covePaging')) ...[
                 for (final delta in [-1, 1])
                   material.IconButton(
                     tooltip: delta == 1 ? '下一页' : '上一页',
-                    icon: Icon(delta == 1 ? material.Icons.chevron_right : material.Icons.chevron_left),
-                    onPressed: snapshot.isWaiting || snapshot.source.page + delta < 1 ||
-                        snapshot.source.page + delta > 500 || delta == 1 && !snapshot.hasData
-                        ? null : () => _content.load(component.id, snapshot.source.copyWith(page: snapshot.source.page + delta), force: false),
+                    icon: Icon(
+                      delta == 1
+                          ? material.Icons.chevron_right
+                          : material.Icons.chevron_left,
+                    ),
+                    onPressed:
+                        snapshot.isWaiting ||
+                            snapshot.source.page + delta < 1 ||
+                            snapshot.source.page + delta > 500 ||
+                            delta == 1 && !snapshot.hasData
+                        ? null
+                        : () => _content.load(
+                            component.id,
+                            snapshot.source.copyWith(
+                              page: snapshot.source.page + delta,
+                            ),
+                            force: false,
+                          ),
                   ),
               ],
               if (sourceLibrary?.library.recursiveItemCount case final count?)
@@ -663,7 +699,8 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     snapshot: snapshot,
     preferences: widget.preferences,
     onOpen: widget.onOpen,
-    onResume: component.dataSource.serverSource == CupertinoHomeComponentSource.resume
+    onResume:
+        component.dataSource.serverSource == CupertinoHomeComponentSource.resume
         ? (server, item) async {
             await widget.onResume(server, item);
             if (mounted) await _content.load(component.id, snapshot.source);
@@ -798,13 +835,25 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     _openingTmdb = true;
     try {
       if (item is ForwardDiscovery && item.media.actionable) {
-        await openForwardItem(context, item.media, widget.preferences, widget.session);
+        await openForwardItem(
+          context,
+          item.media,
+          widget.preferences,
+          widget.session,
+        );
         return;
       }
       if (item.widgetProviderIds != null || item.id <= 0) {
-        final match = await Navigator.of(context).push(material.MaterialPageRoute<(Server, MediaItem)>(builder: (_) => CupertinoSearchPage(
-          preferences: widget.preferences, session: widget.session, initialQuery: item.title, initialWidgetItem: item,
-        )));
+        final match = await Navigator.of(context).push(
+          material.MaterialPageRoute<(Server, MediaItem)>(
+            builder: (_) => CupertinoSearchPage(
+              preferences: widget.preferences,
+              session: widget.session,
+              initialQuery: item.title,
+              initialWidgetItem: item,
+            ),
+          ),
+        );
         if (mounted && match != null) widget.onOpen(match.$1, match.$2);
         return;
       }
@@ -826,24 +875,23 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
   }
 }
 
-  String homeLoadFailureMessage(Object error, {required String fallback}) =>
-      switch (error) {
-        MediaServerException(statusCode: 429, :final retryAfter) =>
-          retryAfter != null && retryAfter > Duration.zero
-              ? '服务器限流，请在 ${(retryAfter.inMilliseconds / 1000).ceil()} 秒后重试'
-              : '服务器限流，请稍后重试',
-        MediaServerException(statusCode: 401) => '登录已过期，请重新登录服务器',
-        MediaServerException(statusCode: 403) => '当前账号无权访问此内容',
-        MediaServerException(statusCode: 408 || 504) || TimeoutException() => '服务器响应超时，请稍后重试',
-        MediaServerException(:final message) => message,
-        StateError(:final message) => message,
-        FormatException(:final message) => message,
-        TmdbApiException(statusCode: 401 || 403) => 'TMDB 鉴权失败，请检查 API 凭据',
-        TmdbApiException(failure: TmdbFailure.configuration) =>
-          'TMDB 未配置，请在设置中填写 API 凭据',
-        TmdbApiException(failure: TmdbFailure.connection) =>
-          '无法连接 TMDB，请检查网络或代理',
-        TmdbApiException(failure: TmdbFailure.timeout) =>
-          'TMDB 请求超时，请检查网络后重试',
-        _ => fallback,
-      };
+String homeLoadFailureMessage(Object error, {required String fallback}) =>
+    switch (error) {
+      MediaServerException(statusCode: 429, :final retryAfter) =>
+        retryAfter != null && retryAfter > Duration.zero
+            ? '服务器限流，请在 ${(retryAfter.inMilliseconds / 1000).ceil()} 秒后重试'
+            : '服务器限流，请稍后重试',
+      MediaServerException(statusCode: 401) => '登录已过期，请重新登录服务器',
+      MediaServerException(statusCode: 403) => '当前账号无权访问此内容',
+      MediaServerException(statusCode: 408 || 504) ||
+      TimeoutException() => '服务器响应超时，请稍后重试',
+      MediaServerException(:final message) => message,
+      StateError(:final message) => message,
+      FormatException(:final message) => message,
+      TmdbApiException(statusCode: 401 || 403) => 'TMDB 鉴权失败，请检查 API 凭据',
+      TmdbApiException(failure: TmdbFailure.configuration) =>
+        'TMDB 未配置，请在设置中填写 API 凭据',
+      TmdbApiException(failure: TmdbFailure.connection) => '无法连接 TMDB，请检查网络或代理',
+      TmdbApiException(failure: TmdbFailure.timeout) => 'TMDB 请求超时，请检查网络后重试',
+      _ => fallback,
+    };

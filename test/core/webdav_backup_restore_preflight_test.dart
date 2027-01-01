@@ -32,13 +32,12 @@ void main() {
 
   Map<String, dynamic> backup({bool includesLoginSessions = false}) {
     return jsonDecode(
-          service.buildBackup(
-            preferences: preferences,
-            servers: const [_server],
-            includeLoginSessions: includesLoginSessions,
-          ),
-        )
-        as Map<String, dynamic>;
+      service.buildBackup(
+        preferences: preferences,
+        servers: const [_server],
+        includeLoginSessions: includesLoginSessions,
+      ),
+    ) as Map<String, dynamic>;
   }
 
   test('Exo libass 偏好重启与导入后保持关闭，预检拒绝非布尔值', () async {
@@ -68,12 +67,17 @@ void main() {
       );
     }
     final data = preferences.exportAiSubtitleBackupJson();
-    await preferences.restoreAiSubtitleBackupJson({...data, 'translationModel': 'first'});
+    await preferences.restoreAiSubtitleBackupJson({
+      ...data,
+      'translationModel': 'first',
+    });
     expect(preferences.aiSubtitleModel, 'first');
     expect(preferences.aiProfileLabels, hasLength(2));
     expect(
       () => preferences.validateAiSubtitleBackupJson({
-        ...data, 'speechUrl': 'http://localhost', 'speechModel': 'local',
+        ...data,
+        'speechUrl': 'http://localhost',
+        'speechModel': 'local',
       }),
       throwsFormatException,
     );
@@ -128,43 +132,46 @@ void main() {
     }
   });
 
-  test('WebDAV preflight validates and freezes appearance preferences', () async {
-    await preferences.setPaletteStyle(AppPaletteStyle.vibrant);
-    await preferences.setColorSpec(AppColorSpec.spec2025);
-    await preferences.setCupertinoGlassStyle(CupertinoGlassStyle.frosted);
-    final preview = service.preflightRestore(
-      backup(),
-      preferences: preferences,
-    );
-
-    expect(preview.preferences['miuixPaletteStyle'], 'vibrant');
-    expect(preview.preferences['colorSpec'], 'spec2025');
-    expect(preview.preferences['cupertinoGlassStyle'], 'frosted');
-    expect(
-      () => preview.preferences['miuixPaletteStyle'] = 'neutral',
-      throwsUnsupportedError,
-    );
-    expect(
-      () => preview.preferences['colorSpec'] = 'spec2021',
-      throwsUnsupportedError,
-    );
-
-    for (final invalid in [
-      <String, Object?>{'miuixPaletteStyle': 'unsupported'},
-      <String, Object?>{'colorSpec': 'future'},
-      <String, Object?>{'cupertinoGlassStyle': 'true'},
-    ]) {
-      final document = backup();
-      document['preferences'] = <String, dynamic>{
-        ...document['preferences'] as Map<String, dynamic>,
-        ...invalid,
-      };
-      expect(
-        () => service.preflightRestore(document, preferences: preferences),
-        throwsA(isA<WebDavBackupException>()),
+  test(
+    'WebDAV preflight validates and freezes appearance preferences',
+    () async {
+      await preferences.setPaletteStyle(AppPaletteStyle.vibrant);
+      await preferences.setColorSpec(AppColorSpec.spec2025);
+      await preferences.setCupertinoGlassStyle(CupertinoGlassStyle.frosted);
+      final preview = service.preflightRestore(
+        backup(),
+        preferences: preferences,
       );
-    }
-  });
+
+      expect(preview.preferences['miuixPaletteStyle'], 'vibrant');
+      expect(preview.preferences['colorSpec'], 'spec2025');
+      expect(preview.preferences['cupertinoGlassStyle'], 'frosted');
+      expect(
+        () => preview.preferences['miuixPaletteStyle'] = 'neutral',
+        throwsUnsupportedError,
+      );
+      expect(
+        () => preview.preferences['colorSpec'] = 'spec2021',
+        throwsUnsupportedError,
+      );
+
+      for (final invalid in [
+        <String, Object?>{'miuixPaletteStyle': 'unsupported'},
+        <String, Object?>{'colorSpec': 'future'},
+        <String, Object?>{'cupertinoGlassStyle': 'true'},
+      ]) {
+        final document = backup();
+        document['preferences'] = <String, dynamic>{
+          ...document['preferences'] as Map<String, dynamic>,
+          ...invalid,
+        };
+        expect(
+          () => service.preflightRestore(document, preferences: preferences),
+          throwsA(isA<WebDavBackupException>()),
+        );
+      }
+    },
+  );
 
   test(
     'WebDAV rejects insecure transport before sending Basic credentials',
@@ -320,7 +327,10 @@ void main() {
   test(
     'WebDAV archives the previous version before uploading the latest file',
     () async {
-      final encrypted = await service.encryptBackup(jsonEncode(backup()), 'secret');
+      final encrypted = await service.encryptBackup(
+        jsonEncode(backup()),
+        'secret',
+      );
       final previous = jsonDecode(encrypted) as Map<String, dynamic>;
       final client = _SequenceClient([
         http.Response.bytes(utf8.encode(jsonEncode(previous)), 200),
@@ -345,7 +355,10 @@ void main() {
       );
 
       expect(client.requests.map((request) => request.method), [
-        'GET', 'PUT', 'PUT', 'PROPFIND',
+        'GET',
+        'PUT',
+        'PUT',
+        'PROPFIND',
       ]);
       expect(jsonDecode((client.requests[1] as http.Request).body), previous);
       expect(

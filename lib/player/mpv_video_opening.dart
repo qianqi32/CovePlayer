@@ -6,8 +6,13 @@ extension _MpvOpening on _MpvVideoState {
     final width = widget.initialVideoWidth;
     final height = widget.initialVideoHeight;
     final native = _player.platform;
-    if (native is! NativePlayer || width == null || height == null ||
-        width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+    if (native is! NativePlayer ||
+        width == null ||
+        height == null ||
+        width <= 0 ||
+        height <= 0 ||
+        width > 4096 ||
+        height > 4096 ||
         width * height > 4096 * 2160) {
       return;
     }
@@ -20,11 +25,13 @@ extension _MpvOpening on _MpvVideoState {
       final handle = await _player.handle.timeout(budget - watch.elapsed);
       if (_disposed || watch.elapsed >= budget) return;
       const channel = MethodChannel('com.alexmercerind/media_kit_video');
-      await channel.invokeMethod<void>('VideoOutputManager.SetSurfaceSize', {
-        'handle': handle.toString(),
-        'width': width.toString(),
-        'height': height.toString(),
-      }).timeout(budget - watch.elapsed);
+      await channel
+          .invokeMethod<void>('VideoOutputManager.SetSurfaceSize', {
+            'handle': handle.toString(),
+            'width': width.toString(),
+            'height': height.toString(),
+          })
+          .timeout(budget - watch.elapsed);
       while (!_disposed && watch.elapsed < budget) {
         final wid = int.tryParse(await native.getProperty('wid'));
         if (_disposed) return;
@@ -102,7 +109,9 @@ extension _MpvOpening on _MpvVideoState {
       Media(
         mediaUrl,
         httpHeaders: requestHeaders,
-        start: widget.startPosition > Duration.zero ? widget.startPosition : null,
+        start: widget.startPosition > Duration.zero
+            ? widget.startPosition
+            : null,
       ),
       play: widget.controller.playWhenOpened,
     );
@@ -136,7 +145,9 @@ extension _MpvOpening on _MpvVideoState {
     }
   }
 
-  Future<void> _finishPresentation(Future<MpvNativeOptionsResult> Function() apply) async {
+  Future<void> _finishPresentation(
+    Future<MpvNativeOptionsResult> Function() apply,
+  ) async {
     final generation = _nativeOptionsGeneration;
     try {
       final result = await _queueNativeOptions(apply);
@@ -186,14 +197,23 @@ extension _MpvOpening on _MpvVideoState {
   void _handleMpvLog(PlayerLog log) {
     if (_disposed) return;
     _streamRecovery.recordLog(log.prefix, log.text);
-    if (!_reportedFirstFrame && !widget.isMusic && !_reportedOpenFailure &&
-        log.prefix.startsWith('ffmpeg') && MpvNetworkPolicy.httpFailureStatus(log.text) == 503) {
-      _streamRecovery.start503Watchdog(onTimeout: () {
-        if (_disposed || _reportedFirstFrame || _reportedOpenFailure || _reportedEnd) return;
-        _reportedOpenFailure = true;
-        unawaited(_player.stop());
-        widget.onError('HTTP error 503：等待首帧超时，请重试');
-      });
+    if (!_reportedFirstFrame &&
+        !widget.isMusic &&
+        !_reportedOpenFailure &&
+        log.prefix.startsWith('ffmpeg') &&
+        MpvNetworkPolicy.httpFailureStatus(log.text) == 503) {
+      _streamRecovery.start503Watchdog(
+        onTimeout: () {
+          if (_disposed ||
+              _reportedFirstFrame ||
+              _reportedOpenFailure ||
+              _reportedEnd)
+            return;
+          _reportedOpenFailure = true;
+          unawaited(_player.stop());
+          widget.onError('HTTP error 503：等待首帧超时，请重试');
+        },
+      );
     }
     final level = log.level.trim().toLowerCase();
     final isError = level == 'error' || level == 'fatal';
@@ -207,7 +227,9 @@ extension _MpvOpening on _MpvVideoState {
       if (status != null) _handlePlayerError('HTTP error $status');
     }
     if (defaultTargetPlatform == TargetPlatform.android &&
-        !_dvSoftwareRetry && _dvProfile == 7 && _dvHardwareActive &&
+        !_dvSoftwareRetry &&
+        _dvProfile == 7 &&
+        _dvHardwareActive &&
         widget.dolbyVisionMode == MpvDolbyVisionMode.hardware &&
         log.prefix.startsWith('ffmpeg') &&
         (log.text.contains('Dolby Vision RPU conversion failed') ||
@@ -304,13 +326,20 @@ extension _MpvOpening on _MpvVideoState {
     final native = _player.platform;
     if (native is! NativePlayer || _disposed) return;
     try {
-      final options = (await native.getProperty('vd-lavc-o')).split(',')
-          .where((v) => v.isNotEmpty && !v.startsWith('dolby_vision=') &&
-              !v.startsWith('dv_p7_mode='));
+      final options = (await native.getProperty('vd-lavc-o'))
+          .split(',')
+          .where(
+            (v) =>
+                v.isNotEmpty &&
+                !v.startsWith('dolby_vision=') &&
+                !v.startsWith('dv_p7_mode='),
+          );
       if (_disposed) return;
-      await native.setProperty('vd-lavc-o',
-          [...options, 'dolby_vision=1', 'dv_p7_mode=native'].join(','),
-          throwOnError: true);
+      await native.setProperty(
+        'vd-lavc-o',
+        [...options, 'dolby_vision=1', 'dv_p7_mode=native'].join(','),
+        throwOnError: true,
+      );
       if (_disposed) return;
       await native.setProperty('hwdec', 'no', throwOnError: true);
       if (_disposed) return;
@@ -375,11 +404,7 @@ extension _MpvOpening on _MpvVideoState {
           ].join(','),
           throwOnError: true,
         );
-        await native.setProperty(
-          'hwdec',
-          plan.hwdec,
-          throwOnError: true,
-        );
+        await native.setProperty('hwdec', plan.hwdec, throwOnError: true);
         native.useAndroidGpuNext = true;
         final wid = int.tryParse(await native.getProperty('wid'));
         if (wid != null && wid != 0 && wid != -1) {

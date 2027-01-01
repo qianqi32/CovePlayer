@@ -142,8 +142,10 @@ class _WindowsMediaHoverPreviewTriggerState
     if (!mounted || !_cardHovered || _entry != null) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     final renderBox = context.findRenderObject();
-    if (overlay == null || renderBox is! RenderBox ||
-        !renderBox.attached || !renderBox.hasSize) {
+    if (overlay == null ||
+        renderBox is! RenderBox ||
+        !renderBox.attached ||
+        !renderBox.hasSize) {
       return;
     }
 
@@ -158,7 +160,13 @@ class _WindowsMediaHoverPreviewTriggerState
     // if near the top edge. Keep strictly clamped inside window bounds.
     final centerX = cardOffset.dx + cardSize.width / 2;
     final left = (centerX - previewWidth / 2)
-        .clamp(margin, (screenSize.width - previewWidth - margin).clamp(margin, double.infinity))
+        .clamp(
+          margin,
+          (screenSize.width - previewWidth - margin).clamp(
+            margin,
+            double.infinity,
+          ),
+        )
         .toDouble();
 
     final roomAbove = cardOffset.dy - margin;
@@ -298,14 +306,16 @@ class _WindowsMediaHoverPreviewCard extends StatelessWidget {
                         cacheManager: CoveImageCacheManager.instance,
                         fit: BoxFit.cover,
                         placeholder: (_, _) => ColoredBox(
-                          color: CoveWindowsFluentTokens.contentSurfaceSecondary(
-                            brightness,
-                          ),
+                          color:
+                              CoveWindowsFluentTokens.contentSurfaceSecondary(
+                                brightness,
+                              ),
                         ),
                         errorWidget: (_, _, _) => ColoredBox(
-                          color: CoveWindowsFluentTokens.contentSurfaceSecondary(
-                            brightness,
-                          ),
+                          color:
+                              CoveWindowsFluentTokens.contentSurfaceSecondary(
+                                brightness,
+                              ),
                           child: const Center(
                             child: Icon(Icons.movie_outlined, size: 30),
                           ),
@@ -420,7 +430,8 @@ class _WindowsMediaHoverPreviewCard extends StatelessWidget {
                         children: [
                           if (canPlay) ...[
                             Expanded(
-                              child: CoveDesktopPill(selected:true,
+                              child: CoveDesktopPill(
+                                selected: true,
                                 onPressed: onQuickPlay,
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -487,9 +498,9 @@ class _MetaChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontSize: 11,
-          color: fluent.FluentTheme.of(
-            context,
-          ).resources.textFillColorSecondary,
+          color: fluent.FluentTheme.of(context)
+              .resources
+              .textFillColorSecondary,
         ),
       ),
     );

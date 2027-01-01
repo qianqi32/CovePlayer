@@ -36,8 +36,8 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
   final activePage = selection?.type == CupertinoHomePageSelectionType.custom
       ? pages.where((page) => page.id == selection?.id).firstOrNull?.id
       : null;
-  final currentPage = activePage ??
-      (session.servers.isEmpty ? pages.firstOrNull?.id : null);
+  final currentPage =
+      activePage ?? (session.servers.isEmpty ? pages.firstOrNull?.id : null);
   final action =
       directAction ??
       await showCupertinoHomePageManager(
@@ -67,9 +67,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
               preferences.cupertinoHomePageSelection?.id != page.id) {
             return;
           }
-          await preferences.reconcileHomeReferences(
-            session.storedServerIds,
-          );
+          await preferences.reconcileHomeReferences(session.storedServerIds);
         },
       );
   if (!context.mounted || action == null) return null;
@@ -251,9 +249,7 @@ Future<CupertinoHomePageActivation?> coordinateCupertinoHomePages(
           selection?.id != page.id) {
         return null;
       }
-      await preferences.reconcileHomeReferences(
-        session.storedServerIds,
-      );
+      await preferences.reconcileHomeReferences(session.storedServerIds);
       final next = preferences.cupertinoHomePageSelection;
       return next == null ? null : CupertinoHomePageActivation(next);
     case CupertinoHomeManagerActionType.editServer:

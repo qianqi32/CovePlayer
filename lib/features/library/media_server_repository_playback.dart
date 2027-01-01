@@ -4,7 +4,6 @@ const _playbackRangeProbeTimeout = Duration(seconds: 2);
 const _jellyfinPlaybackProbeTimeout = Duration(seconds: 90);
 
 extension MediaServerRepositoryPlayback on MediaServerRepository {
-
   List<String> playbackRouteUrls(Server server) => _requestRouteUrls(server);
 
   Future<PlaybackTarget> playbackTarget(
@@ -44,8 +43,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
             : '',
       );
     }
-    final maxBitrateMbps = maxStreamingBitrateMbps ??
-        await networkBitrateMbps(preferences);
+    final maxBitrateMbps =
+        maxStreamingBitrateMbps ?? await networkBitrateMbps(preferences);
     if (maxBitrateMbps <= 0) {
       throw ArgumentError.value(
         maxStreamingBitrateMbps,
@@ -87,7 +86,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         force: transcodeRequested,
         direct: enableDirectPlay,
         burn: subtitleMode == PlaybackSubtitleMode.burn,
-        preference: preferences?.playbackVersionPreference ??
+        preference:
+            preferences?.playbackVersionPreference ??
             PlaybackVersionPreference.automatic,
         capabilities: capabilities,
         sourceId: requestedMediaSourceId,
@@ -135,14 +135,21 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       if (startPosition != null)
         'StartTimeTicks': '${startPosition.inMicroseconds * 10}',
     };
-    final allowRecent = allowRecentPlayback && routeUrl == null && failedRedirect == null &&
-        !transcodeRequested && enableDirectPlay && !preloadOnly &&
-        !probeStreamPrefix && runtime != PlaybackRuntime.androidCast;
+    final allowRecent =
+        allowRecentPlayback &&
+        routeUrl == null &&
+        failedRedirect == null &&
+        !transcodeRequested &&
+        enableDirectPlay &&
+        !preloadOnly &&
+        !probeStreamPrefix &&
+        runtime != PlaybackRuntime.androidCast;
     final recent = allowRecent ? _recentSources(server, itemId) : null;
     const quickTimeout = Duration(seconds: 5);
     final playbackTimeout = server.kind == ServerKind.jellyfin
         ? _jellyfinPlaybackProbeTimeout
-        : recent != null && requestTimeout > quickTimeout &&
+        : recent != null &&
+              requestTimeout > quickTimeout &&
               _hasDirectVersion(recent, requestedMediaSourceId, maxBitrate)
         ? quickTimeout
         : null;
@@ -156,7 +163,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
           timeout: playbackTimeout,
           abortTrigger: abortTrigger,
           sessionServer: sessionServer,
-          onResolvedBase: routeUrl == null ? null : (base) => explicitBase = base,
+          onResolvedBase: routeUrl == null
+              ? null
+              : (base) => explicitBase = base,
         );
 
     Future<http.Response> requestWithCompatibilityFallback() async {
@@ -202,15 +211,20 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         event: 'playback_info_failed',
         fields: {'error_type': error.runtimeType},
       );
-      if (!allowRecent || error is! MediaServerException || !error.isTransportFailure) {
+      if (!allowRecent ||
+          error is! MediaServerException ||
+          !error.isTransportFailure) {
         rethrow;
       }
       fallbackSources = _recentSources(server, itemId);
       if (fallbackSources == null) rethrow;
     }
-    if (response != null && (response.statusCode < 200 || response.statusCode >= 300)) {
-      if (!const {403,429}.contains(response.statusCode) && routeUrl == null &&
-          server.kind == ServerKind.emby && !_usesEmbyBasePath(server)) {
+    if (response != null &&
+        (response.statusCode < 200 || response.statusCode >= 300)) {
+      if (!const {403, 429}.contains(response.statusCode) &&
+          routeUrl == null &&
+          server.kind == ServerKind.emby &&
+          !_usesEmbyBasePath(server)) {
         final embyBaseResponse = await _postWithEmbyBase(
           _withEmbyBasePath(server),
           '/Items/$itemId/PlaybackInfo',
@@ -233,7 +247,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         }
       }
     }
-    if (response != null && (response.statusCode < 200 || response.statusCode >= 300)) {
+    if (response != null &&
+        (response.statusCode < 200 || response.statusCode >= 300)) {
       RuntimeDiagnosticLog.instance.record(
         level: RuntimeDiagnosticLevel.error,
         category: RuntimeDiagnosticCategory.playback,
@@ -314,9 +329,16 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     }
     if (fallbackSources != null) {
       _checkRecentTarget(playbackServer, target, requestedMediaSourceId);
-    } else if (routeUrl == null && !target.isLive && !transcodeRequested &&
-        target.playMethod != 'Transcode' && playbackJson['MediaSources'] is List) {
-      _rememberPlaybackInfo(server, itemId, playbackJson['MediaSources'] as List);
+    } else if (routeUrl == null &&
+        !target.isLive &&
+        !transcodeRequested &&
+        target.playMethod != 'Transcode' &&
+        playbackJson['MediaSources'] is List) {
+      _rememberPlaybackInfo(
+        server,
+        itemId,
+        playbackJson['MediaSources'] as List,
+      );
     }
     // Chapters and media segments are optional UI enhancements. They load
     // after the player starts so an unavailable optional endpoint cannot delay
@@ -338,7 +360,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String playSessionId, {
     bool pinToServerUrl = false,
   }) async {
-    if(server.kind==ServerKind.plex)return _Plex(this,server).stop(playSessionId);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server).stop(playSessionId);
     final response = await _postWithEmbyBase(
       server,
       '/Videos/ActiveEncodings',
@@ -362,11 +385,15 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     final key = (server.id, server.userId, itemId);
     if (_nextChapters.containsKey(key)) return;
     _nextChapters.clear();
-    final request = _chaptersAndTrickplay(server, itemId,
-        includeTrickplay: server.kind == ServerKind.jellyfin);
+    final request = _chaptersAndTrickplay(
+      server,
+      itemId,
+      includeTrickplay: server.kind == ServerKind.jellyfin,
+    );
     _nextChapters[key] = request;
     request.then((data) {
-      if (data.chapters.isEmpty && data.trickplayJson == null &&
+      if (data.chapters.isEmpty &&
+          data.trickplayJson == null &&
           identical(_nextChapters[key], request)) {
         _nextChapters.remove(key);
       }
@@ -379,13 +406,16 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String? mediaSourceId,
     Duration duration = Duration.zero,
   }) async {
-    if(server.kind==ServerKind.plex)return _Plex(this,server).markers(itemId);
+    if (server.kind == ServerKind.plex)
+      return _Plex(this, server).markers(itemId);
     final segmentsFuture = mediaSegments(server, itemId);
-    final itemFuture = _nextChapters.remove((server.id, server.userId, itemId)) ?? _chaptersAndTrickplay(
-      server,
-      itemId,
-      includeTrickplay: server.kind == ServerKind.jellyfin,
-    );
+    final itemFuture =
+        _nextChapters.remove((server.id, server.userId, itemId)) ??
+        _chaptersAndTrickplay(
+          server,
+          itemId,
+          includeTrickplay: server.kind == ServerKind.jellyfin,
+        );
     final segments = await segmentsFuture;
     final itemData = await itemFuture;
     MediaSegment? detailIntro;
@@ -403,7 +433,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       );
     }
     return PlaybackOptionalMetadata(
-      mediaSegments: detailIntro == null ? segments : [...segments, detailIntro],
+      mediaSegments: detailIntro == null
+          ? segments
+          : [...segments, detailIntro],
       chapters: itemData.chapters,
       trickplayJson: itemData.trickplayJson,
     );
@@ -485,7 +517,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       _supportsPlaybackRange(server, alternate, abortTrigger: abortTrigger),
     ]);
     if (canceled) throw http.RequestAbortedException(source);
-    if (_disposeAbort.isCompleted || revision != _sessionCache.revisionFor(server)) return null;
+    if (_disposeAbort.isCompleted ||
+        revision != _sessionCache.revisionFor(server))
+      return null;
     if (!rangeResults.first && !rangeResults.last) return null;
     final usePrefix = rangeResults.first ? prefixed : !prefixed;
     final prefix = usePrefix ? '/emby' : '';
@@ -523,13 +557,10 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
       Future<void>.delayed(_playbackRangeProbeTimeout),
     ]);
     try {
-      final request = http.AbortableRequest(
-        'GET',
-        uri,
-        abortTrigger: requestAbort,
-      )
-        ..followRedirects = false
-        ..headers.addAll({..._headers(server), 'Range': 'bytes=0-0'});
+      final request =
+          http.AbortableRequest('GET', uri, abortTrigger: requestAbort)
+            ..followRedirects = false
+            ..headers.addAll({..._headers(server), 'Range': 'bytes=0-0'});
       final response = await _client.send(request);
       final supportsRange =
           response.statusCode == 206 ||
@@ -575,15 +606,13 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         if (server.kind == ServerKind.jellyfin) rethrow;
       }
       if (values.isEmpty && server.kind != ServerKind.jellyfin) {
-        values =
-            jsonDecode(
-                  (await _getWithEmbyBase(
-                    server,
-                    '/Items/$itemId/Chapters',
-                    null,
-                  )).body,
-                )
-                as List<dynamic>;
+        values = jsonDecode(
+          (await _getWithEmbyBase(
+            server,
+            '/Items/$itemId/Chapters',
+            null,
+          )).body,
+        ) as List<dynamic>;
       }
       return (
         chapters: values
@@ -703,10 +732,10 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     required bool completed,
     required String? remoteServerId,
   }) async {
-    if(server.kind==ServerKind.plex){
-      final plex=_Plex(this,server);
-      await plex.timeline(itemId,position,'stopped',offline:playedAt);
-      if(completed)await plex.played(itemId,true);
+    if (server.kind == ServerKind.plex) {
+      final plex = _Plex(this, server);
+      await plex.timeline(itemId, position, 'stopped', offline: playedAt);
+      if (completed) await plex.played(itemId, true);
       return;
     }
     final date = playedAt.toUtc().toIso8601String();
@@ -722,7 +751,8 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
         contentType: true,
         body: jsonEncode([
           {
-            'Id': '${server.deviceId}-$itemId-${playedAt.microsecondsSinceEpoch}',
+            'Id':
+                '${server.deviceId}-$itemId-${playedAt.microsecondsSinceEpoch}',
             'ServerId': remoteServerId,
             'UserId': server.userId,
             'ItemId': itemId,
@@ -762,8 +792,17 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
   }) async {
     if (server.kind == ServerKind.plex) {
       final route = target.reportServerUrl;
-      final plex = _Plex(this, route.isEmpty ? server : server.copyWith(url: route), null, server);
-      final state = endpoint == '/Stopped' ? 'stopped' : isPaused == true ? 'paused' : 'playing';
+      final plex = _Plex(
+        this,
+        route.isEmpty ? server : server.copyWith(url: route),
+        null,
+        server,
+      );
+      final state = endpoint == '/Stopped'
+          ? 'stopped'
+          : isPaused == true
+          ? 'paused'
+          : 'playing';
       return plex.timeline(target.itemId, position, state, target: target);
     }
     final body = <String, Object>{

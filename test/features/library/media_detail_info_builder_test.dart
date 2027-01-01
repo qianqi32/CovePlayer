@@ -55,10 +55,14 @@ void main() {
       );
 
       final links = buildMediaDetailLinks(series);
-      expect(
-        links.map((item) => item.label).toList(),
-        ['豆瓣', 'IMDb', 'MovieDb', 'TheTVDB', 'Trakt', 'Bangumi'],
-      );
+      expect(links.map((item) => item.label).toList(), [
+        '豆瓣',
+        'IMDb',
+        'MovieDb',
+        'TheTVDB',
+        'Trakt',
+        'Bangumi',
+      ]);
       expect(
         links.first.uri.toString(),
         'https://m.douban.com/search/?query=%E6%A8%A1%E8%8C%83%E5%87%BA%E7%A7%9F%E8%BD%A6',
@@ -69,35 +73,41 @@ void main() {
       );
     });
 
-    test('synthesizes Trakt search link and includes Letterboxd for movies', () {
-      const movie = MediaDetail(
-        id: 'movie-1',
-        name: 'Interstellar',
-        type: 'Movie',
-        isFolder: false,
-        providerIds: {
-          'Tmdb': '157336',
-          'Imdb': 'tt0816692',
-        },
-      );
+    test(
+      'synthesizes Trakt search link and includes Letterboxd for movies',
+      () {
+        const movie = MediaDetail(
+          id: 'movie-1',
+          name: 'Interstellar',
+          type: 'Movie',
+          isFolder: false,
+          providerIds: {'Tmdb': '157336', 'Imdb': 'tt0816692'},
+        );
 
-      final links = buildMediaDetailLinks(movie);
-      expect(
-        links.map((item) => item.label).toList(),
-        ['豆瓣', 'IMDb', 'MovieDb', 'Trakt', 'Letterboxd'],
-      );
-      expect(
-        links.firstWhere((item) => item.providerKey == 'trakt').uri.toString(),
-        'https://trakt.tv/search/imdb/tt0816692',
-      );
-      expect(
-        links
-            .firstWhere((item) => item.providerKey == 'letterboxd')
-            .uri
-            .toString(),
-        'https://letterboxd.com/tmdb/157336',
-      );
-    });
+        final links = buildMediaDetailLinks(movie);
+        expect(links.map((item) => item.label).toList(), [
+          '豆瓣',
+          'IMDb',
+          'MovieDb',
+          'Trakt',
+          'Letterboxd',
+        ]);
+        expect(
+          links
+              .firstWhere((item) => item.providerKey == 'trakt')
+              .uri
+              .toString(),
+          'https://trakt.tv/search/imdb/tt0816692',
+        );
+        expect(
+          links
+              .firstWhere((item) => item.providerKey == 'letterboxd')
+              .uri
+              .toString(),
+          'https://letterboxd.com/tmdb/157336',
+        );
+      },
+    );
   });
 
   group('buildMediaDetailInfo', () {
@@ -246,9 +256,12 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-      addTearDown(() => MediaSnapshotStore.configure(
-        enabled: true, maximumAge: const Duration(days: 30),
-      ));
+      addTearDown(
+        () => MediaSnapshotStore.configure(
+          enabled: true,
+          maximumAge: const Duration(days: 30),
+        ),
+      );
       const paths = MethodChannel('plugins.flutter.io/path_provider');
       final cache = Directory.systemTemp.createTempSync('cove_detail_');
       messenger.setMockMethodCallHandler(paths, (_) async => cache.path);
@@ -408,12 +421,18 @@ void main() {
       expect(find.text('豆瓣', skipOffstage: false), findsOneWidget);
       expect(find.text('IMDb', skipOffstage: false), findsAtLeastNWidgets(1));
       expect(find.text('MovieDb', skipOffstage: false), findsOneWidget);
-      expect(find.text('TheTVDB', skipOffstage: false), findsAtLeastNWidgets(1));
+      expect(
+        find.text('TheTVDB', skipOffstage: false),
+        findsAtLeastNWidgets(1),
+      );
       expect(find.text('Trakt', skipOffstage: false), findsAtLeastNWidgets(1));
       expect(find.text('Letterboxd', skipOffstage: false), findsOneWidget);
       expect(find.text('媒体信息', skipOffstage: false), findsOneWidget);
       final technical = find.byType(ExpansionTile);
-      expect(find.descendant(of: technical, matching: find.text('视频')), findsOneWidget);
+      expect(
+        find.descendant(of: technical, matching: find.text('视频')),
+        findsOneWidget,
+      );
       expect(find.text('音频', skipOffstage: false), findsOneWidget);
       expect(find.text('yuv420p', skipOffstage: false), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -523,10 +542,7 @@ void main() {
         height: 2160,
         sizeBytes: 4000000000,
       );
-      expect(
-        findBestPlaybackSourceIndex([smallNoBitrate, largeNoBitrate]),
-        1,
-      );
+      expect(findBestPlaybackSourceIndex([smallNoBitrate, largeNoBitrate]), 1);
 
       final emptyA = makeSource(id: 'ea');
       final emptyB = makeSource(id: 'eb');

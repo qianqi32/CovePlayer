@@ -18,16 +18,19 @@ extension _PlayerPageDanmakuSearch on _PlayerPageState {
     final item = _currentItem;
     if (item == null || !mounted) return;
     final playback = _playbackRuns.snapshot();
-    final initialKeyword = (item.seriesName?.trim().isNotEmpty == true
-            ? item.seriesName!
-            : item.name)
-        .trim();
+    final initialKeyword =
+        (item.seriesName?.trim().isNotEmpty == true
+                ? item.seriesName!
+                : item.name)
+            .trim();
     final chosen = await showCoveAdaptiveSheet<_DanmakuChoice>(
       _playerModalContext,
       interfaceStyle: _playerModalStyle(context),
       builder: (sheetContext) => _ManualDanmakuSearchSheet(
         endpoints: endpoints,
-        initialKeyword: initialKeyword.isNotEmpty ? initialKeyword : _source.title,
+        initialKeyword: initialKeyword.isNotEmpty
+            ? initialKeyword
+            : _source.title,
         episodeHint: item.indexNumber,
       ),
     );

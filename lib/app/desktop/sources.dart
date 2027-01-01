@@ -104,7 +104,7 @@ class _CinemaSidebarServerTileState extends State<_CinemaSidebarServerTile> {
                 )
               : Row(
                   children: [
-const SizedBox(width:10),
+                    const SizedBox(width: 10),
                     SizedBox.square(
                       dimension: 18,
                       child:

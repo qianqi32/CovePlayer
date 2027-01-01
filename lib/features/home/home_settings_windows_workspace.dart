@@ -239,42 +239,43 @@ extension _SettingsTabWindowsWorkspace on _SettingsTabState {
                                   onSelected: (entry) =>
                                       _openSearchResult(context, entry),
                                   fieldViewBuilder:
-                                      (
-                                        context,
-                                        controller,
-                                        focus,
-                                        submit,
-                                      ) => TextField(
-                                        key: const ValueKey(
-                                          'windows-settings-search',
-                                        ),
-                                        focusNode: focus,
-                                        controller: controller,
-                                        onSubmitted: (_) => submit(),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          hintText: '搜索设置',
-                                          focusedBorder:
-                                              OutlineInputBorder(
-                                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
-                                                borderRadius: const BorderRadius.all(
-                                                  Radius.circular(999),
+                                      (context, controller, focus, submit) =>
+                                          TextField(
+                                            key: const ValueKey(
+                                              'windows-settings-search',
+                                            ),
+                                            focusNode: focus,
+                                            controller: controller,
+                                            onSubmitted: (_) => submit(),
+                                            decoration: InputDecoration(
+                                              isDense: true,
+                                              hintText: '搜索设置',
+                                              focusedBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
                                                 ),
+                                                borderRadius:
+                                                    const BorderRadius.all(
+                                                      Radius.circular(999),
+                                                    ),
                                               ),
-                                          filled: true,
-                                          fillColor: desktopSoftFill(context),
-                                          border: OutlineInputBorder(
-                                            borderSide: BorderSide.none,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
+                                              filled: true,
+                                              fillColor: desktopSoftFill(
+                                                context,
+                                              ),
+                                              border: OutlineInputBorder(
+                                                borderSide: BorderSide.none,
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              prefixIcon: const Icon(
+                                                Icons.search,
+                                                size: 18,
+                                              ),
                                             ),
                                           ),
-                                          prefixIcon: const Icon(
-                                            Icons.search,
-                                            size: 18,
-                                          ),
-                                        ),
-                                      ),
                                 ),
                                 for (final cat in _categories)
                                   _WindowsWorkspaceCategoryButton(

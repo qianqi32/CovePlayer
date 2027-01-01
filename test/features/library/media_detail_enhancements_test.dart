@@ -202,7 +202,8 @@ void main() {
       expect(find.text('切换线路'), findsOneWidget);
       expect(find.text('播放引擎'), findsOneWidget);
       final arrow = find.byWidgetPredicate(
-        (widget) => widget is GlyphIcon && widget.glyph == Glyphs.chevronForward,
+        (widget) =>
+            widget is GlyphIcon && widget.glyph == Glyphs.chevronForward,
       );
       expect(arrow, findsOneWidget);
 
@@ -210,11 +211,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(result, isNull);
-      final back = find.ancestor(of: arrow, matching: find.byType(RotationTransition));
+      final back = find.ancestor(
+        of: arrow,
+        matching: find.byType(RotationTransition),
+      );
       expect(back, findsOneWidget);
       expect(find.text('MPV'), findsOneWidget);
       expect(find.text('MDK'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.check_mark_circled_solid), findsOneWidget);
+      expect(
+        find.byIcon(CupertinoIcons.check_mark_circled_solid),
+        findsOneWidget,
+      );
 
       await tester.tap(back);
       await tester.pumpAndSettle();

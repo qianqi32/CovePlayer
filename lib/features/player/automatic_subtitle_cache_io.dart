@@ -31,7 +31,10 @@ class AutomaticSubtitleCache {
   Timer? _sweepTimer;
 
   Future<T> _serial<T>(Future<T> Function() operation) {
-    final ready = _queue.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    final ready = _queue.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     final result = ready.then((_) => operation());
     _queue = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
@@ -61,23 +64,38 @@ class AutomaticSubtitleCache {
     if (existing != null && await existing.file.exists()) {
       if (!isCurrent()) throw const AiSubtitleException('字幕转换已取消');
       existing.owners.add(owner);
-      return PlayerSubtitle(url: existing.file.uri, label: label, codec: extension);
+      return PlayerSubtitle(
+        url: existing.file.uri,
+        label: label,
+        codec: extension,
+      );
     }
     if (existing != null) {
       _entries.remove(key);
-      try { await existing.lock.unlock(); } on Object { /* 继续关闭。 */ }
-      try { await existing.lock.close(); } on Object { /* 缓存可稍后清理。 */ }
+      try {
+        await existing.lock.unlock();
+      } on Object {
+        /* 继续关闭。 */
+      }
+      try {
+        await existing.lock.close();
+      } on Object {
+        /* 缓存可稍后清理。 */
+      }
       await _deleteOwnedDirectory(existing.directory);
     }
     if (_entries.length >= _maximumEntries) {
       throw const AiSubtitleException('自动字幕缓存已满，请结束当前播放后重试');
     }
     final bytes = utf8.encode(converted);
-    if (bytes.isEmpty || bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
+    if (bytes.isEmpty ||
+        bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
       throw const AiSubtitleException('字幕文件为空或过大');
     }
     final root = await AppDataDirectory.shared.root();
-    final base = Directory('${root.cacheDirectory.path}${Platform.pathSeparator}auto_subtitles');
+    final base = Directory(
+      '${root.cacheDirectory.path}${Platform.pathSeparator}auto_subtitles',
+    );
     await base.create(recursive: true);
     if (!_swept) {
       _swept = true;
@@ -88,9 +106,15 @@ class AutomaticSubtitleCache {
     }
     if (!isCurrent()) throw const AiSubtitleException('字幕转换已取消');
     final directory = await base.createTemp('active-');
-    final lockFile = File('${directory.path}${Platform.pathSeparator}lease.lock');
-    final partial = File('${directory.path}${Platform.pathSeparator}subtitle.part');
-    final saved = File('${directory.path}${Platform.pathSeparator}subtitle.$extension');
+    final lockFile = File(
+      '${directory.path}${Platform.pathSeparator}lease.lock',
+    );
+    final partial = File(
+      '${directory.path}${Platform.pathSeparator}subtitle.part',
+    );
+    final saved = File(
+      '${directory.path}${Platform.pathSeparator}subtitle.$extension',
+    );
     RandomAccessFile? lock;
     try {
       await lockFile.create(exclusive: true);
@@ -107,8 +131,16 @@ class AutomaticSubtitleCache {
       return PlayerSubtitle(url: saved.uri, label: label, codec: extension);
     } on Object {
       if (lock != null) {
-        try { await lock.unlock(); } on Object { /* 未持有锁时无需解锁。 */ }
-        try { await lock.close(); } on Object { /* 不覆盖原始错误。 */ }
+        try {
+          await lock.unlock();
+        } on Object {
+          /* 未持有锁时无需解锁。 */
+        }
+        try {
+          await lock.close();
+        } on Object {
+          /* 不覆盖原始错误。 */
+        }
       }
       await _deleteOwnedDirectory(directory);
       rethrow;
@@ -116,35 +148,56 @@ class AutomaticSubtitleCache {
   });
 
   void release(Object owner) {
-    unawaited(_serial(() async {
-      for (final entry in _entries.values) {
-        entry.owners.remove(owner);
-      }
-      Timer(const Duration(minutes: 1), () {
-        unawaited(_serial(() async {
-          for (final entry in _entries.entries.toList()) {
-            if (entry.value.owners.isNotEmpty) continue;
-            _entries.remove(entry.key);
-            try { await entry.value.lock.unlock(); } on Object { /* 继续关闭。 */ }
-            try { await entry.value.lock.close(); } on Object { /* 缓存可稍后清理。 */ }
-            await _deleteOwnedDirectory(entry.value.directory);
-          }
-        }));
-      });
-    }));
+    unawaited(
+      _serial(() async {
+        for (final entry in _entries.values) {
+          entry.owners.remove(owner);
+        }
+        Timer(const Duration(minutes: 1), () {
+          unawaited(
+            _serial(() async {
+              for (final entry in _entries.entries.toList()) {
+                if (entry.value.owners.isNotEmpty) continue;
+                _entries.remove(entry.key);
+                try {
+                  await entry.value.lock.unlock();
+                } on Object {
+                  /* 继续关闭。 */
+                }
+                try {
+                  await entry.value.lock.close();
+                } on Object {
+                  /* 缓存可稍后清理。 */
+                }
+                await _deleteOwnedDirectory(entry.value.directory);
+              }
+            }),
+          );
+        });
+      }),
+    );
   }
 
   Future<void> _sweepOldEntries(Directory base) async {
     try {
       await for (final entity in base.list(followLinks: false)) {
         if (entity is! Directory ||
-            !entity.uri.pathSegments.where((part) => part.isNotEmpty).last.startsWith('active-') ||
-            DateTime.now().difference((await entity.stat()).modified) < const Duration(days: 1)) {
+            !entity.uri.pathSegments
+                .where((part) => part.isNotEmpty)
+                .last
+                .startsWith('active-') ||
+            DateTime.now().difference((await entity.stat()).modified) <
+                const Duration(days: 1)) {
           continue;
         }
-        if (_entries.values.any((entry) => entry.directory.path == entity.path)) continue;
-        final lockFile = File('${entity.path}${Platform.pathSeparator}lease.lock');
-        if (await FileSystemEntity.type(lockFile.path, followLinks: false) != FileSystemEntityType.file) continue;
+        if (_entries.values.any((entry) => entry.directory.path == entity.path))
+          continue;
+        final lockFile = File(
+          '${entity.path}${Platform.pathSeparator}lease.lock',
+        );
+        if (await FileSystemEntity.type(lockFile.path, followLinks: false) !=
+            FileSystemEntityType.file)
+          continue;
         RandomAccessFile? lock;
         try {
           lock = await lockFile.open(mode: FileMode.append);
@@ -169,7 +222,8 @@ class AutomaticSubtitleCache {
       await for (final entity in directory.list(followLinks: false)) {
         if (entity is! File) return;
         final name = entity.uri.pathSegments.last;
-        if (name != 'lease.lock' && name != 'subtitle.part' &&
+        if (name != 'lease.lock' &&
+            name != 'subtitle.part' &&
             !RegExp(r'^subtitle\.(srt|vtt|ass|ssa)$').hasMatch(name)) {
           return;
         }
@@ -179,7 +233,9 @@ class AutomaticSubtitleCache {
           await entity.delete();
         }
       }
-      final lockFile = File('${directory.path}${Platform.pathSeparator}lease.lock');
+      final lockFile = File(
+        '${directory.path}${Platform.pathSeparator}lease.lock',
+      );
       if (await lockFile.exists()) await lockFile.delete();
       await directory.delete();
     } on FileSystemException {

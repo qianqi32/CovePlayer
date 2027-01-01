@@ -1,7 +1,11 @@
 part of 'home_page.dart';
 
 class SyncSettingsPage extends StatefulWidget {
-  const SyncSettingsPage({super.key, required this.preferences, this.embedded = false});
+  const SyncSettingsPage({
+    super.key,
+    required this.preferences,
+    this.embedded = false,
+  });
   final bool embedded;
   final AppPreferences preferences;
   @override
@@ -352,7 +356,8 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
             'WeTrakr',
             const Icon(CupertinoIcons.tv, size: 30),
             preferences.wetrakr.connected,
-            () => Navigator.of(context).pushNamed<void>(AppRoutes.wetrakrAccount),
+            () =>
+                Navigator.of(context).pushNamed<void>(AppRoutes.wetrakrAccount),
           ),
           for (final service in AnimeService.values)
             _accountRow(

@@ -26,11 +26,20 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
       (
         title: text.text('运行状态'),
         fields: _fields([
-          MapEntry(text.text('选择的内核'), _enginePreference(text, snapshot.requestedEngine)),
-          MapEntry(text.text('当前内核'), _playerEngineDisplayName(snapshot.engine)),
+          MapEntry(
+            text.text('选择的内核'),
+            _enginePreference(text, snapshot.requestedEngine),
+          ),
+          MapEntry(
+            text.text('当前内核'),
+            _playerEngineDisplayName(snapshot.engine),
+          ),
           MapEntry(text.text('内核状态'), _engineStage(text, snapshot.engineStage)),
           if (snapshot.engineReason != null)
-            MapEntry(text.text('切换原因'), _engineReason(text, snapshot.engineReason)),
+            MapEntry(
+              text.text('切换原因'),
+              _engineReason(text, snapshot.engineReason),
+            ),
           MapEntry(text.text('播放方式'), _technical(snapshot.playMethod)),
           ...selection,
           MapEntry(
@@ -189,11 +198,20 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         MapEntry('Dolby Vision', snapshot.dvDetails ?? ''),
         if (snapshot.mpvDvProfile != null)
           MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
-        if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
+        if (snapshot.enhancementStatus != null ||
+            snapshot.mpvDvProfile == 7 ||
             snapshot.dvDetails?.startsWith('P7') == true)
-          MapEntry('Dolby Vision 处理', snapshot.enhancementStatus ??
-              (snapshot.dvDetails?.startsWith('P7 ->') == true ? '已丢弃增强层' : '增强层合成未验证')),
-        MapEntry(snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径', snapshot.renderPath ?? ''),
+          MapEntry(
+            'Dolby Vision 处理',
+            snapshot.enhancementStatus ??
+                (snapshot.dvDetails?.startsWith('P7 ->') == true
+                    ? '已丢弃增强层'
+                    : '增强层合成未验证'),
+          ),
+        MapEntry(
+          snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径',
+          snapshot.renderPath ?? '',
+        ),
         if (snapshot.interpolation case final String state) ...[
           MapEntry(text.text('AI 插帧'), _interpolationDescription(text, state)),
           MapEntry(text.text('已显示插帧'), '${snapshot.interpolatedFrames ?? 0}'),
@@ -237,7 +255,10 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
 
   List<MapEntry<String, String>> _decoderFields(CoveLocalizations text) =>
       _fields([
-        MapEntry(text.text('解码请求'), _decoderPreference(text, snapshot.decoderRequest)),
+        MapEntry(
+          text.text('解码请求'),
+          _decoderPreference(text, snapshot.decoderRequest),
+        ),
         MapEntry(text.text('实际解码'), _actualDecode(snapshot, text)),
         if (snapshot.videoBitDepth != null)
           MapEntry(text.text('位深'), '${snapshot.videoBitDepth} bit'),
@@ -246,7 +267,10 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         if (snapshot.decoderDrops != null)
           MapEntry(text.text('解码掉帧'), '${snapshot.decoderDrops}'),
         if (snapshot.inputBitrate != null)
-          MapEntry(text.text('估算拉流速率'), '${(snapshot.inputBitrate! / 1000000).toStringAsFixed(2)} Mbps'),
+          MapEntry(
+            text.text('估算拉流速率'),
+            '${(snapshot.inputBitrate! / 1000000).toStringAsFixed(2)} Mbps',
+          ),
         if (snapshot.stallReason != null)
           MapEntry(text.text('卡顿诊断'), text.text(snapshot.stallReason!)),
         MapEntry(text.text('视频解码器'), _technical(snapshot.videoDecoder)),
@@ -256,7 +280,10 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
         if (snapshot.normalization != null && snapshot.normalization != 'off')
           MapEntry('响度处理', snapshot.normalization!),
         if ((snapshot.assCorrectionUs ?? 0) != 0)
-          MapEntry('ASS 自动校准', '${(snapshot.assCorrectionUs! / 1000).toStringAsFixed(1)} ms'),
+          MapEntry(
+            'ASS 自动校准',
+            '${(snapshot.assCorrectionUs! / 1000).toStringAsFixed(1)} ms',
+          ),
       ]);
 
   List<MapEntry<String, String>> _audioFields(CoveLocalizations text) =>
@@ -270,13 +297,19 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
       _fields([
         MapEntry(text.text('网络路由'), _technical(snapshot.networkRoute)),
         for (final entry in snapshot.startupMetrics.entries)
-          MapEntry(entry.key, entry.value is int ? '${entry.value} ms' : entry.value.toString()),
+          MapEntry(
+            entry.key,
+            entry.value is int ? '${entry.value} ms' : entry.value.toString(),
+          ),
         if (snapshot.switchFirstFrameMs != null)
           MapEntry(text.text('切集至首帧'), '${snapshot.switchFirstFrameMs} ms'),
         if (snapshot.preloadNegotiationMs != null)
           MapEntry(text.text('预读地址协商'), '${snapshot.preloadNegotiationMs} ms'),
         if (snapshot.preloadStatus != null)
-          MapEntry(text.text('下一集预读'), _preloadStatus(text, snapshot.preloadStatus)),
+          MapEntry(
+            text.text('下一集预读'),
+            _preloadStatus(text, snapshot.preloadStatus),
+          ),
         if (snapshot.preloadReason != null)
           MapEntry(text.text('预读原因'), _technical(snapshot.preloadReason)),
         if (snapshot.preloadBytes != null)
@@ -325,38 +358,41 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
     _ => text.text('未知'),
   };
 
-  String _engineReason(CoveLocalizations text, String? value) => switch (value) {
-    'dv_p5' => text.text('杜比视界 P5 软件纠色'),
-    'offline_playback' => text.text('离线播放'),
-    'negotiation_fallback' => text.text('播放协商回退'),
-    'platform_fallback' => text.text('平台不支持所选内核'),
-    'manual' => text.text('手动切换'),
-    'decoder' || 'decoder_error' => text.text('解码失败'),
-    'first_frame_timeout' => text.text('首帧超时'),
-    _ => text.text('未知'),
-  };
+  String _engineReason(CoveLocalizations text, String? value) =>
+      switch (value) {
+        'dv_p5' => text.text('杜比视界 P5 软件纠色'),
+        'offline_playback' => text.text('离线播放'),
+        'negotiation_fallback' => text.text('播放协商回退'),
+        'platform_fallback' => text.text('平台不支持所选内核'),
+        'manual' => text.text('手动切换'),
+        'decoder' || 'decoder_error' => text.text('解码失败'),
+        'first_frame_timeout' => text.text('首帧超时'),
+        _ => text.text('未知'),
+      };
 
-  String _decoderPreference(CoveLocalizations text, String? value) => switch (value) {
-    'automatic' => text.text('自动'),
-    'preferHardware' => text.text('优先硬解'),
-    'hardwareCopy' => text.text('硬解拷回'),
-    'preferSoftware' => text.text('优先软解'),
-    'software (DV)' => 'Dolby Vision 软件修正',
-    'hardwareCopy (DV)' => 'Dolby Vision 硬解回拷修正',
-    _ => text.text('未知'),
-  };
+  String _decoderPreference(CoveLocalizations text, String? value) =>
+      switch (value) {
+        'automatic' => text.text('自动'),
+        'preferHardware' => text.text('优先硬解'),
+        'hardwareCopy' => text.text('硬解拷回'),
+        'preferSoftware' => text.text('优先软解'),
+        'software (DV)' => 'Dolby Vision 软件修正',
+        'hardwareCopy (DV)' => 'Dolby Vision 硬解回拷修正',
+        _ => text.text('未知'),
+      };
 
-  String _preloadStatus(CoveLocalizations text, String? value) => switch (value) {
-    'resolving' => text.text('正在解析'),
-    'started' => text.text('已提交预读'),
-    'in_progress' => text.text('正在预读'),
-    'cancel_requested' => text.text('已请求取消预读'),
-    'completed' => text.text('已预读'),
-    'skipped' => text.text('已跳过'),
-    'failed' => text.text('失败'),
-    'canceled' => text.text('已取消'),
-    _ => text.text('未知'),
-  };
+  String _preloadStatus(CoveLocalizations text, String? value) =>
+      switch (value) {
+        'resolving' => text.text('正在解析'),
+        'started' => text.text('已提交预读'),
+        'in_progress' => text.text('正在预读'),
+        'cancel_requested' => text.text('已请求取消预读'),
+        'completed' => text.text('已预读'),
+        'skipped' => text.text('已跳过'),
+        'failed' => text.text('失败'),
+        'canceled' => text.text('已取消'),
+        _ => text.text('未知'),
+      };
 
   String _frameRate(double? value) {
     if (value == null || value <= 0) return '';
@@ -784,8 +820,7 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
   @override
   Widget build(BuildContext context) {
     final windows = isWindowsDesktop;
-    final androidTouch =
-        defaultTargetPlatform == TargetPlatform.android;
+    final androidTouch = defaultTargetPlatform == TargetPlatform.android;
     final referenceStyle =
         androidTouch &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
@@ -912,9 +947,15 @@ class _PlayerOverlayIconButtonState extends State<_PlayerOverlayIconButton> {
     );
     final tooltip = isWindowsDesktop
         ? Tooltip(message: widget.tooltip, child: button)
-        : Tooltip(message: widget.tooltip, child: appleTouch
-            ? CovePressable(enabled: widget.onPressed != null, child: button)
-            : button);
+        : Tooltip(
+            message: widget.tooltip,
+            child: appleTouch
+                ? CovePressable(
+                    enabled: widget.onPressed != null,
+                    child: button,
+                  )
+                : button,
+          );
     return Focus(
       canRequestFocus: widget.onPressed != null,
       onFocusChange: (focused) {

@@ -207,8 +207,10 @@ class _DetailHeroState extends State<_DetailHero> {
         : MediaImageRequest.bestAvailable(
             imageServer,
             widget.detail,
-            landscape: !widget.preferPortraitArtwork &&
-                widget.preferences.playerUiPreferences.detailHeroImageStyle != DetailHeroImageStyle.poster,
+            landscape:
+                !widget.preferPortraitArtwork &&
+                widget.preferences.playerUiPreferences.detailHeroImageStyle !=
+                    DetailHeroImageStyle.poster,
             role: MediaImageRole.detailHero,
             quality: quality,
           );
@@ -248,8 +250,14 @@ class _DetailHeroState extends State<_DetailHero> {
           duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutCubic,
           child: _DetailHeroSource(
-            key: ValueKey((widget.server.id, widget.detail.id, widget.detail.tmdbId)),
-            item: widget.detail, tmdb: widget.tmdb, preferences: widget.preferences,
+            key: ValueKey((
+              widget.server.id,
+              widget.detail.id,
+              widget.detail.tmdbId,
+            )),
+            item: widget.detail,
+            tmdb: widget.tmdb,
+            preferences: widget.preferences,
             requests: [image],
             onImageReady: (provider) {
               _markImageLoaded();
@@ -723,14 +731,29 @@ class _HeroActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-if(isWindowsDesktop){return Tooltip(message:tooltip,child:IconButton(onPressed:onPressed,icon:icon,isSelected:selected,iconSize:18,visualDensity:VisualDensity.compact));}
+    if (isWindowsDesktop) {
+      return Tooltip(
+        message: tooltip,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: icon,
+          isSelected: selected,
+          iconSize: 18,
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
     if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.fluent &&
         label != null) {
       return Tooltip(
         message: tooltip,
         child: SizedBox(
           height: 40,
-          child:CoveDesktopPill(selected:selected,label:tooltip,onPressed:onPressed,child:Row(
+          child: CoveDesktopPill(
+            selected: selected,
+            label: tooltip,
+            onPressed: onPressed,
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconTheme.merge(

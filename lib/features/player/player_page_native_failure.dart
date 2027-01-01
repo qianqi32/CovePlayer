@@ -49,10 +49,17 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
   }
 
   bool _retryMpvDirect(int run) {
-    if (!mounted || _isLeaving || !_usesMpv || !_acceptsPlaybackEvents ||
-        run != _playbackRuns.run || _primaryFirstFrameRendered ||
-        _mpvDirectRetryRun == run || _mpvTlsRetryRun == run ||
-        _refreshingStream || _switchingItem || _switchingEngine) {
+    if (!mounted ||
+        _isLeaving ||
+        !_usesMpv ||
+        !_acceptsPlaybackEvents ||
+        run != _playbackRuns.run ||
+        _primaryFirstFrameRendered ||
+        _mpvDirectRetryRun == run ||
+        _mpvTlsRetryRun == run ||
+        _refreshingStream ||
+        _switchingItem ||
+        _switchingEngine) {
       return false;
     }
     // 只替换当前 MPV 实例，沿用协商好的地址、选轨和续播位置。
@@ -137,8 +144,10 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
       return;
     }
     if (_tryRebuildCurrentEngine(failure.category)) return;
-    if ((_playbackRuns.retryRun != null || !_nativePrimaryMediaOpened ||
-            failure.category == 'decoder') && _tryEngineFallback(failure.category)) {
+    if ((_playbackRuns.retryRun != null ||
+            !_nativePrimaryMediaOpened ||
+            failure.category == 'decoder') &&
+        _tryEngineFallback(failure.category)) {
       return;
     }
     if (_fallbackRemoteDirectSource(failureCategory: failure.category)) return;
@@ -155,7 +164,9 @@ extension _PlayerPageNativeFailure on _PlayerPageState {
     MpvOpenFailure failure,
   ) {
     if (failure.category == 'stream_expired' &&
-        ((_isServerPlayback && !_refreshedCurrentStream && _playbackRuns.retryRun == null) ||
+        ((_isServerPlayback &&
+                !_refreshedCurrentStream &&
+                _playbackRuns.retryRun == null) ||
             (_isLocalPlayback && !_playbackRuns.localRecoveryAttempted))) {
       unawaited(_refreshPlaybackTarget());
       return;

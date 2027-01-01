@@ -5,7 +5,8 @@ import 'package:cove_player/player/mpv_music_filters.dart';
 
 void main() {
   test('旧播放设置默认关闭 Smooth，开启后可完整还原', () {
-    final old = const PlayerUiPreferences().toJson()..remove('mpvSmoothMotionEnabled');
+    final old = const PlayerUiPreferences().toJson()
+      ..remove('mpvSmoothMotionEnabled');
     final restored = PlayerUiPreferences.fromJson(old)!;
     expect(restored.mpvSmoothMotionEnabled, isFalse);
     final next = restored.copyWith(mpvSmoothMotionEnabled: true);

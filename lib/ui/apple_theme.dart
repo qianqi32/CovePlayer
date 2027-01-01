@@ -88,12 +88,14 @@ class AppleMaterialTheme extends StatelessWidget {
             ),
         iconTheme: current.iconTheme.copyWith(color: scheme.onSurface),
         iconButtonTheme: IconButtonThemeData(
-          style: (current.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
-            foregroundColor: WidgetStateProperty.resolveWith((states) =>
-                states.contains(WidgetState.disabled)
-                    ? scheme.onSurface.withValues(alpha: .35)
-                    : scheme.onSurface),
-          ),
+          style: (current.iconButtonTheme.style ?? const ButtonStyle())
+              .copyWith(
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? scheme.onSurface.withValues(alpha: .35)
+                      : scheme.onSurface,
+                ),
+              ),
         ),
         cardTheme: current.cardTheme.copyWith(
           color: CoveSurfaceLevel.card.colorOf(scheme),

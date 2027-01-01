@@ -43,9 +43,15 @@ extension _PlaybackStreamSelection on PlaybackResolver {
     final isRemoteDirectSource =
         _isRemoteMediaSource(mediaSource) ||
         _isEmyaRedirectSource(directStreamUrl);
-    final allowDirectSource = !isRemoteDirectSource || preferRemoteDirectSource ||
-        (supportsDirectStream && _canUseServerRedirect(server, directStreamUrl,
-            onlyRoute: !supportsTranscoding && !hasTranscodingUrl));
+    final allowDirectSource =
+        !isRemoteDirectSource ||
+        preferRemoteDirectSource ||
+        (supportsDirectStream &&
+            _canUseServerRedirect(
+              server,
+              directStreamUrl,
+              onlyRoute: !supportsTranscoding && !hasTranscodingUrl,
+            ));
     final directSourceCompatible =
         capabilities == null ||
         _supportsDirectSource(

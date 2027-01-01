@@ -43,7 +43,10 @@ void main() {
     expect(source, contains('SystemUiMode.edgeToEdge'));
     expect(source, contains('extendBodyBehindAppBar: immersiveHero'));
     expect(source, contains('class _AndroidFeaturedMedia'));
-    expect(source, contains('item.backdropImageTag?.trim().isNotEmpty == true'));
+    expect(
+      source,
+      contains('item.backdropImageTag?.trim().isNotEmpty == true'),
+    );
     expect(source, contains('MediaImageRequest.primary('));
     expect(source, contains('MediaImageRequest.logo('));
     expect(source, contains('item.rating'));

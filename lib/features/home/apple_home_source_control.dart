@@ -88,7 +88,11 @@ class AppleHomeSourceControl extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (pad)
-                    ClipOval(child: leading ?? const Icon(CupertinoIcons.sparkles, size: 28))
+                    ClipOval(
+                      child:
+                          leading ??
+                          const Icon(CupertinoIcons.sparkles, size: 28),
+                    )
                   else
                     leading ?? const Icon(CupertinoIcons.folder, size: 28),
                   const SizedBox(width: 7),

@@ -85,11 +85,21 @@ class MpvOnlineCache {
     final names = headers.keys.toList()..sort();
     final identity = jsonEncode([
       scope,
-      source.replace(queryParameters: {
-        for (final entry in source.queryParametersAll.entries)
-          if (!const {'api_key','token','playsessionid','x-emby-token','x-emby-device-id'}.contains(entry.key.toLowerCase()))
-            entry.key:entry.value,
-      }).toString(),
+      source
+          .replace(
+            queryParameters: {
+              for (final entry in source.queryParametersAll.entries)
+                if (!const {
+                  'api_key',
+                  'token',
+                  'playsessionid',
+                  'x-emby-token',
+                  'x-emby-device-id',
+                }.contains(entry.key.toLowerCase()))
+                  entry.key: entry.value,
+            },
+          )
+          .toString(),
       size,
       _etag,
       for (final name in names) [name, headers[name]],

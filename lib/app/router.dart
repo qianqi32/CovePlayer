@@ -53,29 +53,29 @@ abstract final class AppRoutes {
   }) {
     if (settings.name == player) {
       final args = settings.arguments! as PlayerRouteArguments;
-      final item = args.mediaItem ??
+      final item =
+          args.mediaItem ??
           (args.queueIndex >= 0 && args.queueIndex < args.queue.length
               ? args.queue[args.queueIndex]
               : null);
       return CovePlayerRoute<void>(
         discLaunch: CoveDiscLaunchConfig.forVideo(
           preferences,
-          audio: args.target.sourceMimeType?.startsWith('audio/') == true ||
+          audio:
+              args.target.sourceMimeType?.startsWith('audio/') == true ||
               (item == null &&
                   LocalMediaPolicy.kindForPath(args.source.url.path) ==
                       MediaResourceKind.audio),
-          offlineId: args.source.offlineOnly ? args.source.offlineCacheKey : null,
+          offlineId: args.source.offlineOnly
+              ? args.source.offlineCacheKey
+              : null,
           server: args.server,
           item: item,
           artwork: args.source.artworkUri,
         ),
         settings: settings,
         preference: preferences.motionPreference,
-        builder: (context) => playerPage(
-          args,
-          preferences,
-          sessionController,
-        ),
+        builder: (context) => playerPage(args, preferences, sessionController),
       );
     }
     if (settings.name == detail &&

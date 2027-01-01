@@ -56,7 +56,8 @@ class _CoveConfirmationDialogState extends State<_CoveConfirmationDialog> {
 
   Future<void> _confirm() async {
     if (_submitting) return;
-    if (widget.destructive && CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
+    if (widget.destructive &&
+        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
       CoveHaptics.medium();
     }
     final action = widget.onConfirm;
@@ -131,7 +132,9 @@ class _CoveConfirmationDialogState extends State<_CoveConfirmationDialog> {
         content: _message(context, cupertino: true),
         actions: [
           CoveCupertinoAlertAction(
-            onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
+            onPressed: _submitting
+                ? null
+                : () => Navigator.of(context).pop(false),
             child: Text(context.l10n.text('取消')),
           ),
           CoveCupertinoAlertAction(

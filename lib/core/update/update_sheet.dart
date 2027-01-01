@@ -176,7 +176,9 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             if (message != null) Text(message!),
             if (busy && asset != null) ...[
-              LinearProgressIndicator(minHeight:4,borderRadius:BorderRadius.circular(99),
+              LinearProgressIndicator(
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(99),
                 value: received == 0 ? null : received / asset.size,
               ),
               Text(
@@ -212,7 +214,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             child: const Text('稍后提醒'),
           ),
           if (asset != null)
-            CoveDesktopPill(selected:true,
+            CoveDesktopPill(
+              selected: true,
               onPressed: () => _windowsAction(asset),
               child: Text(
                 file == null
@@ -223,7 +226,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             )
           else
-            CoveDesktopPill(selected:true,
+            CoveDesktopPill(
+              selected: true,
               onPressed: _releasePage,
               child: const Text('查看发布页'),
             ),

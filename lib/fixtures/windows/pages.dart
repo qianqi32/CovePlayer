@@ -458,9 +458,9 @@ class _FixtureFluentDetailHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final imageFailure = state == WindowsUiFixtureState.imageFailure;
-    final secondary = fluent.FluentTheme.of(
-      context,
-    ).resources.textFillColorSecondary;
+    final secondary = fluent.FluentTheme.of(context)
+        .resources
+        .textFillColorSecondary;
     return SizedBox(
       key: const ValueKey('fixture-detail-hero'),
       height: 520,
@@ -487,9 +487,8 @@ class _FixtureFluentDetailHero extends StatelessWidget {
                 colors: [
                   Colors.black.withValues(alpha: .14),
                   Colors.black.withValues(alpha: .48),
-                  CoveWindowsFluentTokens.pageBackground(
-                    theme.brightness,
-                  ).withValues(alpha: .99),
+                  CoveWindowsFluentTokens.pageBackground(theme.brightness)
+                      .withValues(alpha: .99),
                 ],
               ),
             ),
@@ -565,18 +564,16 @@ class _FixtureFluentDetailHero extends StatelessWidget {
                   '工作室 · Cove Fixture Studio · ${server.displayName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: fluent.FluentTheme.of(
-                    context,
-                  ).typography.caption?.copyWith(color: secondary),
+                  style: fluent.FluentTheme.of(context).typography.caption
+                      ?.copyWith(color: secondary),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '一段跨越海岸与城市的旅程，在夜色降临前寻找最后的归途。',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: fluent.FluentTheme.of(
-                    context,
-                  ).typography.body?.copyWith(color: secondary),
+                  style: fluent.FluentTheme.of(context).typography.body
+                      ?.copyWith(color: secondary),
                 ),
                 const SizedBox(height: 16),
                 Wrap(
@@ -615,9 +612,9 @@ class _FixtureFluentDetailHero extends StatelessWidget {
                                   children: [
                                     Text(
                                       '继续播放',
-                                      style: fluent.FluentTheme.of(
-                                        context,
-                                      ).typography.bodyStrong,
+                                      style: fluent.FluentTheme.of(context)
+                                          .typography
+                                          .bodyStrong,
                                     ),
                                     Text(
                                       '1080p HEVC',
@@ -688,9 +685,8 @@ class _FixtureDetailChoice extends StatelessWidget {
                 Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
                   detail,
-                  style: fluent.FluentTheme.of(
-                    context,
-                  ).typography.caption?.copyWith(color: secondary),
+                  style: fluent.FluentTheme.of(context).typography.caption
+                      ?.copyWith(color: secondary),
                 ),
               ],
             ),

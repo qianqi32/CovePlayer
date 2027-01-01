@@ -32,17 +32,12 @@ class PlaybackDiagnostic {
     'subtitlecodecnotsupported',
   };
 
-  static Set<String> safeTranscodingReasons(Iterable<String> reasons) => reasons
-      .map((reason) {
-        final normalized = reason.toLowerCase().replaceAll(
-          RegExp(r'[_\-\s]'),
-          '',
-        );
-        return _knownTranscodingReasons.contains(normalized)
-            ? normalized
-            : 'other';
-      })
-      .toSet();
+  static Set<String> safeTranscodingReasons(
+    Iterable<String> reasons,
+  ) => reasons.map((reason) {
+    final normalized = reason.toLowerCase().replaceAll(RegExp(r'[_\-\s]'), '');
+    return _knownTranscodingReasons.contains(normalized) ? normalized : 'other';
+  }).toSet();
 
   const PlaybackDiagnostic._({
     required this.engine,

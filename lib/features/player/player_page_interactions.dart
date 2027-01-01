@@ -280,7 +280,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _onDoubleTapDown(TapDownDetails details, double width) {
-    if (!_canUseTouchGestures || (!_isTouchGestureInput && !_isWindowsMouseGesture)) {
+    if (!_canUseTouchGestures ||
+        (!_isTouchGestureInput && !_isWindowsMouseGesture)) {
       return;
     }
     final fraction = width <= 0 ? .5 : details.localPosition.dx / width;
@@ -305,9 +306,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _updateSeekCancellation(Offset point) {
-    final cancel = PlayerGestureMath.cancelSeek(
-      _singlePointerStart.dy - point.dy, cancelling: _cancelHorizontalSeek,
-    ) || (_isAndroid && seekCancelCorner(point, MediaQuery.sizeOf(context)));
+    final cancel =
+        PlayerGestureMath.cancelSeek(
+          _singlePointerStart.dy - point.dy,
+          cancelling: _cancelHorizontalSeek,
+        ) ||
+        (_isAndroid && seekCancelCorner(point, MediaQuery.sizeOf(context)));
     if (cancel == _cancelHorizontalSeek) return;
     if (cancel) _hapticFeedback();
     _refreshView(() => _cancelHorizontalSeek = cancel);
@@ -323,7 +327,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _seekPreview = _gestureSeekStart;
     _seekGestureLabel = _clock(Duration(milliseconds: _seekPreview!.round()));
     _hideControlsTimer?.cancel();
-    if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': true}));
+    if (!_usesNativeVideo)
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': true,
+        }),
+      );
   }
 
   void _onGestureSeekUpdate(double deltaX, double width) {
@@ -332,7 +341,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final maximum = _duration.inMilliseconds.toDouble();
     if (start == null || maximum <= 0 || width <= 0) return;
     _gestureSeekDelta += PlayerGestureMath.scaled(
-      deltaX, widget.preferences.playerUiPreferences.seekGestureSensitivity,
+      deltaX,
+      widget.preferences.playerUiPreferences.seekGestureSensitivity,
     );
     final span = _isAndroid
         ? (maximum * .15).clamp(90000.0, 300000.0)
@@ -467,8 +477,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _clearSeekPreview({bool notify = true}) {
-    if (!_usesNativeVideo && (_gestureSeekStart != null || _seekSliderStart != null)) {
-      unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+    if (!_usesNativeVideo &&
+        (_gestureSeekStart != null || _seekSliderStart != null)) {
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': false,
+        }),
+      );
     }
     _cancelSeekThumbnail();
 
@@ -508,7 +523,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _cancelTransientPlayerInteractions({bool notify = true}) {
-    if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+    if (!_usesNativeVideo)
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': false,
+        }),
+      );
     _rightArrowHoldTimer?.cancel();
     _rightArrowHoldTimer = null;
     _keyboardTempSpeedActive = false;
@@ -547,7 +567,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
 
   Future<void> _onGestureSeekEnd() async {
     if (!_usesNativeVideo) {
-      unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': false,
+        }),
+      );
     }
     if (!_canUseTouchGestures) return;
     final preview = _seekPreview;
@@ -567,7 +591,12 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _clearVideoTaps();
     _hideControlsTimer?.cancel();
     _cancelNextEpisode();
-    if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': true}));
+    if (!_usesNativeVideo)
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': true,
+        }),
+      );
     _seekSliderStart = _position.inMilliseconds.toDouble();
     _updatePlayerState(() {
       _seekPreview = _seekSliderStart;
@@ -581,7 +610,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
       return;
     }
     _seekSliderStart = null;
-    if (!_usesNativeVideo) await Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false});
+    if (!_usesNativeVideo)
+      await Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+        'enabled': false,
+      });
     await _commitSeek(value);
     _hapticFeedback();
     _revealControls();
@@ -785,7 +817,8 @@ extension _PlayerPageInteractions on _PlayerPageState {
     final start = _verticalGestureStart;
     if (gesture == null || height <= 0) return;
     _verticalGestureDelta += PlayerGestureMath.scaled(
-      deltaY, widget.preferences.playerUiPreferences.brightnessVolumeSensitivity,
+      deltaY,
+      widget.preferences.playerUiPreferences.brightnessVolumeSensitivity,
     );
     if (start == null) return;
     final level = (start - _verticalGestureDelta / (height * .72))

@@ -60,7 +60,11 @@ extension WebDavBackupCodec on WebDavBackupService {
       try {
         plain = await cipher.decrypt(box, secretKey: key, aad: _backupAad);
       } on SecretBoxAuthenticationError {
-        plain = await cipher.decrypt(box, secretKey: key, aad: _legacyBackupAad);
+        plain = await cipher.decrypt(
+          box,
+          secretKey: key,
+          aad: _legacyBackupAad,
+        );
       }
       return _normalizeBackupDocument(
         WebDavBackupService._jsonObject(jsonDecode(utf8.decode(plain))),

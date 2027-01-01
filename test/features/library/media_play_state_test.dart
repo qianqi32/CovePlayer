@@ -41,13 +41,20 @@ void main() {
           expect(query['Limit'], '100');
           expect(query['Filters'], 'IsFavorite');
           if (offset == 100) cancel?.complete();
-          return http.Response(jsonEncode({
-            'TotalRecordCount': 151,
-            'Items': [
-              for (var i = offset; i < offset + 100 && i < 151; i++)
-                {'Id': '${i == 150 ? 0 : i}', 'Name': 'Movie $i', 'Type': 'Movie'},
-            ],
-          }), 200);
+          return http.Response(
+            jsonEncode({
+              'TotalRecordCount': 151,
+              'Items': [
+                for (var i = offset; i < offset + 100 && i < 151; i++)
+                  {
+                    'Id': '${i == 150 ? 0 : i}',
+                    'Name': 'Movie $i',
+                    'Type': 'Movie',
+                  },
+              ],
+            }),
+            200,
+          );
         }),
       );
       addTearDown(repository.dispose);
@@ -106,30 +113,32 @@ void main() {
     expect(client.requests[1].url.path, '/UserPlayedItems/item-2');
   });
 
-  test('Jellyfin continue watching uses the dedicated resume endpoint', () async {
-    final client = _FakeClient();
-    final repository = MediaServerRepository(client: client);
-    addTearDown(repository.dispose);
+  test(
+    'Jellyfin continue watching uses the dedicated resume endpoint',
+    () async {
+      final client = _FakeClient();
+      final repository = MediaServerRepository(client: client);
+      addTearDown(repository.dispose);
 
-    await repository.resumeItems(_jellyfin);
+      await repository.resumeItems(_jellyfin);
 
-    final request = client.requests.single;
-    expect(request.method, 'GET');
-    expect(request.url.path, '/UserItems/Resume');
-    expect(request.url.queryParameters, {
-      'userId': 'user-1',
-      'ExcludeActiveSessions': 'true',
-      'IncludeItemTypes': 'Movie,Series,Episode',
-      'Fields':
-          'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
-      'EnableImages': 'true',
-      'EnableImageTypes': 'Primary,Backdrop',
-      'ImageTypeLimit': '1',
-      'Limit': '20',
-    });
-    expect(request.url.queryParameters.containsKey('IsResumable'), isFalse);
-    expect(request.url.queryParameters.containsKey('SortBy'), isFalse);
-  });
+      final request = client.requests.single;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/UserItems/Resume');
+      expect(request.url.queryParameters, {
+        'userId': 'user-1',
+        'ExcludeActiveSessions': 'true',
+        'IncludeItemTypes': 'Movie,Series,Episode',
+        'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
+        'EnableImages': 'true',
+        'EnableImageTypes': 'Primary,Backdrop',
+        'ImageTypeLimit': '1',
+        'Limit': '20',
+      });
+      expect(request.url.queryParameters.containsKey('IsResumable'), isFalse);
+      expect(request.url.queryParameters.containsKey('SortBy'), isFalse);
+    },
+  );
 
   test('媒体库分面和筛选参数使用服务端字段', () async {
     final client = _FakeClient(
@@ -173,8 +182,7 @@ void main() {
     expect(request.url.queryParameters, {
       'ExcludeActiveSessions': 'true',
       'IncludeItemTypes': 'Movie,Series,Episode',
-      'Fields':
-          'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
+      'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
       'EnableImages': 'true',
       'EnableImageTypes': 'Primary,Backdrop',
       'ImageTypeLimit': '1',
@@ -201,71 +209,63 @@ void main() {
     expect(query['SortOrder'], 'Descending');
   });
 
-  test(
-    'resume feed respects server progress and excludes finished items and folders',
-    () async {
-      final client = _FakeClient(
-        body: {
-          'Items': [
-            {
-              'Id': 'resume-movie',
-              'Name': 'Resume movie',
-              'Type': 'Movie',
-              'IsFolder': false,
-              'RunTimeTicks': 7200000000,
-              'UserData': {
-                'PlaybackPositionTicks': 1800000000,
-                'Played': false,
-              },
-            },
-            {
-              'Id': 'unplayed',
-              'Name': 'Unplayed',
-              'Type': 'Movie',
-              'IsFolder': false,
-              'RunTimeTicks': 7200000000,
-              'UserData': {'PlaybackPositionTicks': 0, 'Played': false},
-            },
-            {
-              'Id': 'finished',
-              'Name': 'Finished',
-              'Type': 'Movie',
-              'IsFolder': false,
-              'RunTimeTicks': 7200000000,
-              'UserData': {'PlaybackPositionTicks': 7000000000, 'Played': true},
-            },
-            {
-              'Id': 'series-container',
-              'Name': 'Series',
-              'Type': 'Series',
-              'IsFolder': true,
-              'UserData': {
-                'PlaybackPositionTicks': 1800000000,
-                'Played': false,
-              },
-            },
-            {
-              'Id': 'near-end',
-              'Name': 'Near end',
-              'Type': 'Movie',
-              'IsFolder': false,
-              'RunTimeTicks': 7200000000,
-              'UserData': {
-                'PlaybackPositionTicks': 7000000000,
-                'Played': false,
-              },
-            },
-          ],
-        },
-      );
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
+  test('resume feed respects server progress and excludes finished items and folders', () async {
+    final client = _FakeClient(
+      body: {
+        'Items': [
+          {
+            'Id': 'resume-movie',
+            'Name': 'Resume movie',
+            'Type': 'Movie',
+            'IsFolder': false,
+            'RunTimeTicks': 7200000000,
+            'UserData': {'PlaybackPositionTicks': 1800000000, 'Played': false},
+          },
+          {
+            'Id': 'unplayed',
+            'Name': 'Unplayed',
+            'Type': 'Movie',
+            'IsFolder': false,
+            'RunTimeTicks': 7200000000,
+            'UserData': {'PlaybackPositionTicks': 0, 'Played': false},
+          },
+          {
+            'Id': 'finished',
+            'Name': 'Finished',
+            'Type': 'Movie',
+            'IsFolder': false,
+            'RunTimeTicks': 7200000000,
+            'UserData': {'PlaybackPositionTicks': 7000000000, 'Played': true},
+          },
+          {
+            'Id': 'series-container',
+            'Name': 'Series',
+            'Type': 'Series',
+            'IsFolder': true,
+            'UserData': {'PlaybackPositionTicks': 1800000000, 'Played': false},
+          },
+          {
+            'Id': 'near-end',
+            'Name': 'Near end',
+            'Type': 'Movie',
+            'IsFolder': false,
+            'RunTimeTicks': 7200000000,
+            'UserData': {'PlaybackPositionTicks': 7000000000, 'Played': false},
+          },
+        ],
+      },
+    );
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
 
-      final items = await repository.resumeItems(_emby);
+    final items = await repository.resumeItems(_emby);
 
-      expect(items.map((item) => item.id), ['resume-movie', 'unplayed', 'near-end']);
-    },
-  );
+    expect(items.map((item) => item.id), [
+      'resume-movie',
+      'unplayed',
+      'near-end',
+    ]);
+  });
 
   test('从继续观看移除仅发送 HideFromResume 命令', () async {
     final client = _FakeClient();

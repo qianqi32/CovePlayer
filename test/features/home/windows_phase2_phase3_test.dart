@@ -59,7 +59,9 @@ class _FakeHttpClient extends http.BaseClient {
 Future<void> _flushAsyncAndPump(WidgetTester tester, {int rounds = 5}) async {
   for (var i = 0; i < rounds; i++) {
     await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -96,10 +98,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     _sharedTestTempDir = Directory.systemTemp.createTempSync('cove_win_test_');
-    MediaSnapshotStore.configure(
-      enabled: false,
-      maximumAge: Duration.zero,
-    );
+    MediaSnapshotStore.configure(enabled: false, maximumAge: Duration.zero);
   });
   tearDownAll(() {
     if (_sharedTestTempDir.existsSync()) {
@@ -140,10 +139,7 @@ void main() {
               'Douban': '3541415',
             },
             'ExternalUrls': [
-              {
-                'Name': 'IMDb',
-                'Url': 'https://www.imdb.com/title/tt1375666/',
-              },
+              {'Name': 'IMDb', 'Url': 'https://www.imdb.com/title/tt1375666/'},
               {
                 'Name': 'MovieDb',
                 'Url': 'https://www.themoviedb.org/movie/27205',
@@ -189,7 +185,9 @@ void main() {
           };
           if (path.endsWith('/Items')) {
             return http.Response(
-              jsonEncode({'Items': [moviePayload]}),
+              jsonEncode({
+                'Items': [moviePayload],
+              }),
               200,
               headers: {'content-type': 'application/json; charset=utf-8'},
             );
@@ -258,10 +256,22 @@ void main() {
         );
         await _flushAsyncAndPump(tester);
 
-        expect(find.byKey(const ValueKey('windows-detail-poster')), findsNothing);
-        expect(find.byKey(const ValueKey('windows-detail-tracks')), findsOneWidget);
-        expect(find.byKey(const ValueKey('windows-detail-title')), findsOneWidget);
-        expect(find.byKey(const ValueKey('windows-detail-ratings')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('windows-detail-poster')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-detail-tracks')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-detail-title')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-detail-ratings')),
+          findsOneWidget,
+        );
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('windows-detail-ratings')),
@@ -464,7 +474,10 @@ void main() {
         for (var i = 0; i < 12 && browserFinder.evaluate().isEmpty; i++) {
           await _flushAsyncAndPump(tester, rounds: 2);
           if (browserFinder.evaluate().isEmpty &&
-              find.byKey(const ValueKey('windows-detail-scroll')).evaluate().isNotEmpty) {
+              find
+                  .byKey(const ValueKey('windows-detail-scroll'))
+                  .evaluate()
+                  .isNotEmpty) {
             await tester.drag(
               find.byKey(const ValueKey('windows-detail-scroll')),
               const Offset(0, -280),
@@ -505,7 +518,8 @@ void main() {
             'POST /Users/user-1/PlayedItems/ep-1',
             'POST /Users/user-1/PlayedItems/ep-2',
           ]),
-          reason: 'batchBtn rect=${tester.getRect(batchBtn)} requests=${fakeClient.requests}',
+          reason:
+              'batchBtn rect=${tester.getRect(batchBtn)} requests=${fakeClient.requests}',
         );
         expect(find.text('取消整季已观看'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -517,36 +531,52 @@ void main() {
     },
   );
 
-  test('Phase 3 Anime4K v4 & adaptive-sharpen presets match packaged GLSL files', () {
-    for (final mode in [
-      Anime4kMode.adaptiveSharpen,
-      Anime4kMode.modeA,
-      Anime4kMode.modeAHq,
-      Anime4kMode.modeB,
-      Anime4kMode.modeBHq,
-      Anime4kMode.modeCHq,
-    ]) {
-      final plan = Anime4kPolicy.resolve(mode);
-      expect(plan.effectiveMode, mode);
-      expect(plan.isFallback, isFalse);
-      expect(plan.shaderAssets, isNotEmpty);
-    }
-
-    for (final asset in Anime4kShaderAsset.values) {
-      final file = File(asset.assetPath);
-      expect(file.existsSync(), isTrue, reason: 'Missing ${asset.assetPath}');
-      if (asset == Anime4kShaderAsset.artCnn || asset == Anime4kShaderAsset.nvScaler) {
-        expect(file.readAsStringSync(), contains('//!HOOK LUMA'), reason: asset.fileName);
-      } else if (asset != Anime4kShaderAsset.deblurOriginalX2) {
-        final actualSha = sha256.convert(file.readAsBytesSync()).toString().toUpperCase();
-        expect(actualSha, asset.sha256, reason: 'Hash mismatch on ${asset.fileName}');
+  test(
+    'Phase 3 Anime4K v4 & adaptive-sharpen presets match packaged GLSL files',
+    () {
+      for (final mode in [
+        Anime4kMode.adaptiveSharpen,
+        Anime4kMode.modeA,
+        Anime4kMode.modeAHq,
+        Anime4kMode.modeB,
+        Anime4kMode.modeBHq,
+        Anime4kMode.modeCHq,
+      ]) {
+        final plan = Anime4kPolicy.resolve(mode);
+        expect(plan.effectiveMode, mode);
+        expect(plan.isFallback, isFalse);
+        expect(plan.shaderAssets, isNotEmpty);
       }
-    }
-  });
+
+      for (final asset in Anime4kShaderAsset.values) {
+        final file = File(asset.assetPath);
+        expect(file.existsSync(), isTrue, reason: 'Missing ${asset.assetPath}');
+        if (asset == Anime4kShaderAsset.artCnn ||
+            asset == Anime4kShaderAsset.nvScaler) {
+          expect(
+            file.readAsStringSync(),
+            contains('//!HOOK LUMA'),
+            reason: asset.fileName,
+          );
+        } else if (asset != Anime4kShaderAsset.deblurOriginalX2) {
+          final actualSha = sha256
+              .convert(file.readAsBytesSync())
+              .toString()
+              .toUpperCase();
+          expect(
+            actualSha,
+            asset.sha256,
+            reason: 'Hash mismatch on ${asset.fileName}',
+          );
+        }
+      }
+    },
+  );
 
   test('Phase 3 Windows player flyouts, hold-speed, drag-seek, and dynamic crop contracts exist', () {
     final surfaces = readPlayerLibrary();
-    final controls = File('lib/features/player/player_page_transport.dart').readAsStringSync();
+    final controls = File('lib/features/player/player_page_transport.dart')
+        .readAsStringSync();
     final interactions = File(
       'lib/features/player/player_page_interactions.dart',
     ).readAsStringSync();
@@ -576,16 +606,16 @@ void main() {
   });
 
   test('Windows MDK plugin & controller reliability contracts exist', () {
-    final fvpPlugin = File(
-      'third_party/fvp/windows/fvp_plugin.cpp',
-    ).readAsStringSync();
-    final mdkController = File(
-      'lib/player/mdk_controller_io.dart',
-    ).readAsStringSync();
+    final fvpPlugin = File('third_party/fvp/windows/fvp_plugin.cpp')
+        .readAsStringSync();
+    final mdkController = File('lib/player/mdk_controller_io.dart')
+        .readAsStringSync();
 
     expect(
       fvpPlugin,
-      contains('flt_surface_desc->format = kFlutterDesktopPixelFormatBGRA8888;'),
+      contains(
+        'flt_surface_desc->format = kFlutterDesktopPixelFormatBGRA8888;',
+      ),
     );
     expect(fvpPlugin, contains('GetGraphicsAdapter(&adapter)'));
     expect(fvpPlugin, contains('UnregisterTexture('));

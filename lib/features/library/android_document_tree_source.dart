@@ -403,9 +403,14 @@ class AndroidDocumentTreeSource
       return entries.cast<Map>();
     }
     if (parent != null) {
-      _documents[parent] = {'folder': Uri.decodeComponent(parent.split('/').last)};
+      _documents[parent] = {
+        'folder': Uri.decodeComponent(parent.split('/').last),
+      };
     }
-    return [for (final item in await _children(parent)) _documents[item.ref.resourceId]!];
+    return [
+      for (final item in await _children(parent))
+        _documents[item.ref.resourceId]!,
+    ];
   }
 
   Future<List<int>?> readFile(String path, int limit) =>

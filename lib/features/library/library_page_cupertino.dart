@@ -1,7 +1,8 @@
 part of 'library_page.dart';
 
 extension _LibraryPageCupertino on _LibraryPageState {
-  double get _pageHorizontalPadding => CoveCupertinoLayout.pageHorizontalInset(context);
+  double get _pageHorizontalPadding =>
+      CoveCupertinoLayout.pageHorizontalInset(context);
   static const _gridSpacing = CoveCupertinoTokens.posterCardSpacing;
 
   Widget _cupertinoViewTabs(BuildContext context) {
@@ -94,8 +95,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
       _pageHorizontalPadding,
       8,
       _pageHorizontalPadding,
-      44 + CoveFloatingNavigationInsets.bottomOf(context) +
-          (CoveCupertinoLayout.isAndroidPad(context) ? MediaQuery.viewPaddingOf(context).bottom : 0),
+      44 +
+          CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context)
+              ? MediaQuery.viewPaddingOf(context).bottom
+              : 0),
     );
     if (_layout == _LibraryLayout.list) {
       return SliverPadding(
@@ -135,8 +139,12 @@ extension _LibraryPageCupertino on _LibraryPageState {
               ((constraints.crossAxisExtent + _gridSpacing) /
                       (minimumWidth + _gridSpacing))
                   .floor()
-                  .clamp(minimumColumns, CoveCupertinoLayout.isAndroidPad(context)
-                      ? (landscape ? 6 : 10) : (landscape ? 5 : 7));
+                  .clamp(
+                    minimumColumns,
+                    CoveCupertinoLayout.isAndroidPad(context)
+                        ? (landscape ? 6 : 10)
+                        : (landscape ? 5 : 7),
+                  );
           final itemWidth =
               (constraints.crossAxisExtent - (columns - 1) * _gridSpacing) /
               columns;
@@ -184,7 +192,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
     final landscape = _cardOrientation == _LibraryCardOrientation.landscape;
     final rating = item.rating;
     final overview = item.overview?.trim();
-    return CovePressable(scale: .985,
+    return CovePressable(
+      scale: .985,
       child: cupertino.CupertinoButton(
         minimumSize: Size.zero,
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -201,7 +210,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
                       ? CoveCupertinoTokens.thumbnailRadius
                       : CoveCupertinoTokens.posterRadius,
                 ),
-                child: _cupertinoMediaImage(context, item, landscape: landscape),
+                child: _cupertinoMediaImage(
+                  context,
+                  item,
+                  landscape: landscape,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -213,15 +226,20 @@ extension _LibraryPageCupertino on _LibraryPageState {
                     item.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.callout.of(context, emphasized: true)
-                        .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                    style: CoveTextStyle.callout
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: CoveCupertinoColors.primaryText(context),
+                        ),
                   ),
                   if (item.year != null || rating != null) ...[
                     const SizedBox(height: 5),
                     DefaultTextStyle(
-                      style: CoveTextStyle.footnote.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                      style: CoveTextStyle.footnote
+                          .of(context)
+                          .copyWith(
+                            color: CoveCupertinoColors.secondaryText(context),
+                          ),
                       child: Row(
                         children: [
                           if (item.year != null) Text('${item.year}'),
@@ -246,9 +264,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
                       item.genres.take(2).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: CoveTextStyle.footnote.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                      style: CoveTextStyle.footnote
+                          .of(context)
+                          .copyWith(
+                            color: CoveCupertinoColors.secondaryText(context),
+                          ),
                     ),
                   ],
                   if (overview?.isNotEmpty == true) ...[
@@ -257,9 +277,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
                       overview!,
                       maxLines: landscape ? 2 : 3,
                       overflow: TextOverflow.ellipsis,
-                      style: CoveTextStyle.footnote.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                      style: CoveTextStyle.footnote
+                          .of(context)
+                          .copyWith(
+                            color: CoveCupertinoColors.secondaryText(context),
+                          ),
                     ),
                   ],
                 ],
@@ -281,7 +303,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
         ? ((item.resumeTicks ?? 0) / duration).clamp(0, 1).toDouble()
         : 0.0;
     final unplayedCount =
-        item.isSeries && AppDisplayLayoutScope.showSeriesEpisodeCountsOf(context)
+        item.isSeries &&
+            AppDisplayLayoutScope.showSeriesEpisodeCountsOf(context)
         ? item.unplayedItemCount
         : null;
     final playedSeries =
@@ -289,7 +312,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
         AppDisplayLayoutScope.showSeriesEpisodeCountsOf(context) &&
         item.isPlayed &&
         (unplayedCount == null || unplayedCount == 0);
-    final rating = !landscape && AppDisplayLayoutScope.showPosterRatingsOf(context)
+    final rating =
+        !landscape && AppDisplayLayoutScope.showPosterRatingsOf(context)
         ? item.rating
         : null;
     return CovePressable(
@@ -328,7 +352,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
                           ),
                         ),
                       ),
-                    if (!landscape && unplayedCount != null && unplayedCount > 0)
+                    if (!landscape &&
+                        unplayedCount != null &&
+                        unplayedCount > 0)
                       PositionedDirectional(
                         top: 6,
                         end: 6,
@@ -367,18 +393,20 @@ extension _LibraryPageCupertino on _LibraryPageState {
               item.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: CoveTextStyle.footnote.of(context, emphasized: true).copyWith(
-                color: CoveCupertinoColors.primaryText(context),
-              ),
+              style: CoveTextStyle.footnote
+                  .of(context, emphasized: true)
+                  .copyWith(color: CoveCupertinoColors.primaryText(context)),
             ),
             if (item.year != null) ...[
               const SizedBox(height: 3),
               Text(
                 '${item.year}',
                 maxLines: 1,
-                style: CoveTextStyle.caption1.of(context).copyWith(
-                  color: CoveCupertinoColors.secondaryText(context),
-                ),
+                style: CoveTextStyle.caption1
+                    .of(context)
+                    .copyWith(
+                      color: CoveCupertinoColors.secondaryText(context),
+                    ),
               ),
             ],
           ],
@@ -404,10 +432,12 @@ extension _LibraryPageCupertino on _LibraryPageState {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           child: Text(
             value,
-            style: CoveTextStyle.caption2.of(context, emphasized: true).copyWith(
-              color: cupertino.CupertinoColors.white,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: CoveTextStyle.caption2
+                .of(context, emphasized: true)
+                .copyWith(
+                  color: cupertino.CupertinoColors.white,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
           ),
         ),
       ),
@@ -469,9 +499,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: CoveTextStyle.subheadline.of(context).copyWith(
-                color: CoveCupertinoColors.secondaryText(context),
-              ),
+              style: CoveTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: CoveCupertinoColors.secondaryText(context)),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 10),
@@ -491,8 +521,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
       _pageHorizontalPadding,
       8,
       _pageHorizontalPadding,
-      44 + CoveFloatingNavigationInsets.bottomOf(context) +
-          (CoveCupertinoLayout.isAndroidPad(context) ? MediaQuery.viewPaddingOf(context).bottom : 0),
+      44 +
+          CoveFloatingNavigationInsets.bottomOf(context) +
+          (CoveCupertinoLayout.isAndroidPad(context)
+              ? MediaQuery.viewPaddingOf(context).bottom
+              : 0),
     ),
     sliver: SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -550,8 +583,11 @@ extension _LibraryPageCupertino on _LibraryPageState {
                       genre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: CoveTextStyle.callout.of(context, emphasized: true)
-                          .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                      style: CoveTextStyle.callout
+                          .of(context, emphasized: true)
+                          .copyWith(
+                            color: CoveCupertinoColors.primaryText(context),
+                          ),
                     ),
                   ],
                 ),
@@ -680,7 +716,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
             CoveCupertinoAnchoredMenuItem<Object>(
               value: _sort,
               label: '${strings.text('排序')} · ${_sortLabel(context, _sort)}',
-              icon: _descending ? cupertino.CupertinoIcons.arrow_down : cupertino.CupertinoIcons.arrow_up,
+              icon: _descending
+                  ? cupertino.CupertinoIcons.arrow_down
+                  : cupertino.CupertinoIcons.arrow_up,
               submenuTitle: strings.text('排序顺序'),
               children: [
                 for (final sort in _LibrarySort.values)
@@ -688,7 +726,10 @@ extension _LibraryPageCupertino on _LibraryPageState {
                     value: sort,
                     label: _sortLabel(context, sort),
                     selected: sort == _sort,
-                    icon: (sort == _sort ? _descending : sort != _LibrarySort.name)
+                    icon:
+                        (sort == _sort
+                            ? _descending
+                            : sort != _LibrarySort.name)
                         ? cupertino.CupertinoIcons.arrow_down
                         : cupertino.CupertinoIcons.arrow_up,
                   ),
@@ -699,11 +740,15 @@ extension _LibraryPageCupertino on _LibraryPageState {
               CoveCupertinoAnchoredMenuItem<Object>(
                 value: layout,
                 selected: layout == _layout,
-                separatorBefore: layout == _LibraryLayout.values.first && _view == _LibraryView.programs,
+                separatorBefore:
+                    layout == _LibraryLayout.values.first &&
+                    _view == _LibraryView.programs,
                 icon: layout == _LibraryLayout.grid
                     ? cupertino.CupertinoIcons.square_grid_2x2
                     : cupertino.CupertinoIcons.list_bullet,
-                label: strings.text(layout == _LibraryLayout.grid ? '网格视图' : '列表视图'),
+                label: strings.text(
+                  layout == _LibraryLayout.grid ? '网格视图' : '列表视图',
+                ),
               ),
           CoveCupertinoAnchoredMenuItem<Object>(
             value: _cardOrientation,
@@ -715,7 +760,8 @@ extension _LibraryPageCupertino on _LibraryPageState {
                   value: orientation,
                   selected: orientation == _cardOrientation,
                   label: orientation == _LibraryCardOrientation.portrait
-                      ? '${strings.text('竖屏')}  2:3' : '${strings.text('横屏')}  16:9',
+                      ? '${strings.text('竖屏')}  2:3'
+                      : '${strings.text('横屏')}  16:9',
                 ),
             ],
           ),
@@ -724,7 +770,10 @@ extension _LibraryPageCupertino on _LibraryPageState {
               value: _CupertinoLibraryMenuAction.filters,
               separatorBefore: true,
               icon: cupertino.CupertinoIcons.slider_horizontal_3,
-              label: [strings.text('筛选'), if (_activeFilterCount > 0) '$_activeFilterCount'].join(' · '),
+              label: [
+                strings.text('筛选'),
+                if (_activeFilterCount > 0) '$_activeFilterCount',
+              ].join(' · '),
             ),
         ],
       );
@@ -780,7 +829,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
       ),
       transitionBuilder: (context, animation, _, child) {
         if (duration == Duration.zero) return child;
-        final curved = animation.drive(CurveTween(curve: CoveMotion.feedbackCurve));
+        final curved = animation.drive(
+          CurveTween(curve: CoveMotion.feedbackCurve),
+        );
         return FadeTransition(
           opacity: curved,
           child: ScaleTransition(
@@ -938,9 +989,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
         Expanded(
           child: Text(
             label,
-            style: CoveTextStyle.callout.of(context).copyWith(
-              color: CoveCupertinoColors.primaryText(context),
-            ),
+            style: CoveTextStyle.callout
+                .of(context)
+                .copyWith(color: CoveCupertinoColors.primaryText(context)),
           ),
         ),
         SizedBox(
@@ -968,9 +1019,9 @@ extension _LibraryPageCupertino on _LibraryPageState {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         child: Text(
           context.l10n.text(label),
-          style: CoveTextStyle.footnote.of(context, emphasized: true).copyWith(
-            color: CoveCupertinoColors.secondaryText(context),
-          ),
+          style: CoveTextStyle.footnote
+              .of(context, emphasized: true)
+              .copyWith(color: CoveCupertinoColors.secondaryText(context)),
         ),
       );
 }

@@ -1,4 +1,5 @@
 import 'package:crypto/crypto.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -9,9 +10,13 @@ import '../core/domain/anime4k_policy.dart';
 
 Future<File> materializeAnime4kShader(Anime4kShaderAsset asset) async {
   final support = await AppDataDirectory.shared.applicationSupportDirectory();
-  final directory = Directory('${support.path}${Platform.pathSeparator}anime4k');
+  final directory = Directory(
+    '${support.path}${Platform.pathSeparator}anime4k',
+  );
   await directory.create(recursive: true);
-  final file = File('${directory.path}${Platform.pathSeparator}${asset.fileName}');
+  final file = File(
+    '${directory.path}${Platform.pathSeparator}${asset.fileName}',
+  );
   final bundleData = await rootBundle.load(asset.assetPath);
   final content = bundleData.buffer.asUint8List(
     bundleData.offsetInBytes,

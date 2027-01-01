@@ -44,9 +44,16 @@ extension _MediaDetailCupertinoScene on _DetailContentState {
     final outerBrightness = Theme.of(context).brightness;
     final imageQuality = AppDisplayLayoutScope.imageQualityOf(context);
     final requests = <MediaImageRequest>[
-      if (widget.preferences.playerUiPreferences.detailHeroImageStyle == DetailHeroImageStyle.poster &&
-          heroIdentityItem != null && heroIdentityItem.primaryImageTag != null)
-        MediaImageRequest.primary(server, heroIdentityItem, role: MediaImageRole.detailHero, quality: imageQuality),
+      if (widget.preferences.playerUiPreferences.detailHeroImageStyle ==
+              DetailHeroImageStyle.poster &&
+          heroIdentityItem != null &&
+          heroIdentityItem.primaryImageTag != null)
+        MediaImageRequest.primary(
+          server,
+          heroIdentityItem,
+          role: MediaImageRole.detailHero,
+          quality: imageQuality,
+        ),
       if (preferences?.episodeStillBackground == true &&
           presentedItem?.type == 'Episode' &&
           presentedItem?.primaryImageTag?.trim().isNotEmpty == true)
@@ -123,7 +130,9 @@ extension _MediaDetailCupertinoScene on _DetailContentState {
       artwork: heroIdentityItem == null
           ? null
           : _DetailHeroSource(
-              item: heroIdentityItem, tmdb: widget.tmdb, preferences: widget.preferences,
+              item: heroIdentityItem,
+              tmdb: widget.tmdb,
+              preferences: widget.preferences,
               key: ValueKey(colorKey),
               requests: requests,
               onImageReady: (provider) => _acceptCupertinoArtwork(

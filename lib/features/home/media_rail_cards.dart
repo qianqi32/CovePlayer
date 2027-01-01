@@ -384,7 +384,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                       curve: Curves.easeOut,
                                       child: MediaExternalRatings(
                                         item: widget.item,
-                                        poster: (value) => _PosterRatingBadge(rating: value),
+                                        poster: (value) =>
+                                            _PosterRatingBadge(rating: value),
                                       ),
                                     ),
                                   ),
@@ -501,7 +502,8 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                       : 8,
                                   child: MediaExternalRatings(
                                     item: widget.item,
-                                    poster: (value) => _PosterRatingBadge(rating: value),
+                                    poster: (value) =>
+                                        _PosterRatingBadge(rating: value),
                                   ),
                                 ),
                             ],

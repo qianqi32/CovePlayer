@@ -334,13 +334,8 @@ List<String> _changedDartFiles(String? base) {
   }
   paths.addAll(
     _splitLines(
-      _runGit([
-        'ls-files',
-        '--others',
-        '--exclude-standard',
-        '--',
-        'lib',
-      ]).stdout,
+      _runGit(['ls-files', '--others', '--exclude-standard', '--', 'lib'])
+          .stdout,
     ),
   );
   return _normalizePaths(paths);
@@ -525,9 +520,8 @@ String? _methodName(String header) {
   }
   final beforeParen = normalized.substring(0, openParen).trim();
   if (beforeParen.endsWith('=') || beforeParen.endsWith(':')) return null;
-  final nameMatch = RegExp(
-    r'([A-Za-z_]\w*|operator\s+[^\s]+)\s*$',
-  ).firstMatch(beforeParen);
+  final nameMatch = RegExp(r'([A-Za-z_]\w*|operator\s+[^\s]+)\s*$')
+      .firstMatch(beforeParen);
   return nameMatch?.group(1)?.replaceAll(RegExp(r'\s+'), ' ');
 }
 

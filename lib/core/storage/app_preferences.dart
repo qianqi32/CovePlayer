@@ -601,8 +601,16 @@ class AppPreferences extends ChangeNotifier {
   ];
 
   static const defaultAccentColors = <int>[
-    0xFF000000, 0xFF2563EB, 0xFF0891B2, 0xFF0D9488, 0xFF4D7C0F,
-    0xFFD97706, 0xFFE11D48, 0xFF7C3AED, 0xFF4F46E5, 0xFF475569,
+    0xFF000000,
+    0xFF2563EB,
+    0xFF0891B2,
+    0xFF0D9488,
+    0xFF4D7C0F,
+    0xFFD97706,
+    0xFFE11D48,
+    0xFF7C3AED,
+    0xFF4F46E5,
+    0xFF475569,
   ];
 
   // 仅替换完整旧版预设前缀，保留追加的自选色与原选中项。

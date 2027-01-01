@@ -345,9 +345,8 @@ class _ManualRouteDialogState extends State<_ManualRouteDialog> {
                           child: Text(
                             context.l10n.text(editing ? '保存' : '添加'),
                             style: TextStyle(
-                              color: CupertinoColors.systemBackground.resolveFrom(
-                                context,
-                              ),
+                              color: CupertinoColors.systemBackground
+                                  .resolveFrom(context),
                               fontWeight: FontWeight.w700,
                             ),
                           ),

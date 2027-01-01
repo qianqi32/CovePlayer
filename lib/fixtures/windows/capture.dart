@@ -63,9 +63,8 @@ class _WindowsFixtureCaptureBoundaryState
       await output.parent.create(recursive: true);
       await output.writeAsBytes(data.buffer.asUint8List(), flush: true);
     } catch (error, stackTrace) {
-      await File(
-        '$outputPath.error.txt',
-      ).writeAsString('$error\n$stackTrace', flush: true);
+      await File('$outputPath.error.txt')
+          .writeAsString('$error\n$stackTrace', flush: true);
     }
   }
 

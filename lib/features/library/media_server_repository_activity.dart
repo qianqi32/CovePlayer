@@ -50,8 +50,12 @@ extension _MediaServerActivity on MediaServerRepository {
             abortTrigger: abortTrigger,
           );
           if (direct.isNotEmpty) {
-            return direct.length == 1 && direct.single.type == parentType &&
-                compareIds(providers,direct.single.providerIds) == IdentityAgreement.same ? direct.single : null;
+            return direct.length == 1 &&
+                    direct.single.type == parentType &&
+                    compareIds(providers, direct.single.providerIds) ==
+                        IdentityAgreement.same
+                ? direct.single
+                : null;
           }
         }
         final matches = await search(
@@ -73,19 +77,30 @@ extension _MediaServerActivity on MediaServerRepository {
         final season = episode['season'];
         final number = episode['number'];
         if (season is! int || number is! int) return null;
-        final mapped = parent.tmdbId == null ? null : await EpisodeMapping(server, parent.tmdbId!).target(season, number);
-        final response = await _catalog(server,abortTrigger).episodes(parent.id,season:mapped==null?'$season':null);
+        final mapped = parent.tmdbId == null
+            ? null
+            : await EpisodeMapping(
+                server,
+                parent.tmdbId!,
+              ).target(season, number);
+        final response = await _catalog(
+          server,
+          abortTrigger,
+        ).episodes(parent.id, season: mapped == null ? '$season' : null);
         final episodes = _catalogPage(server, response).items.where(
           (candidate) =>
               candidate.type == 'Episode' &&
               candidate.isPlayable &&
               candidate.hasUnambiguousEpisodeNumber &&
-              (mapped != null ? candidate.id == mapped :
-                  candidate.parentIndexNumber == season && candidate.indexNumber == number),
+              (mapped != null
+                  ? candidate.id == mapped
+                  : candidate.parentIndexNumber == season &&
+                        candidate.indexNumber == number),
         );
         if (episodes.length != 1) return null;
         item = episodes.single.withSeriesIds(parent.providerIds);
-        if (compareIds(episode['ids'] as Map? ?? const {}, item.providerIds) == IdentityAgreement.conflict ||
+        if (compareIds(episode['ids'] as Map? ?? const {}, item.providerIds) ==
+                IdentityAgreement.conflict ||
             (item.indexNumberEnd ?? number) != number) {
           return null;
         }
@@ -102,11 +117,16 @@ extension _MediaServerActivity on MediaServerRepository {
         }
         final paused = DateTime.tryParse(row['paused_at'] as String? ?? '');
         final minutes = (episode ?? movie)?['runtime'];
-        if (!incomingWins(item,paused) || (minutes is num && minutes > 0 &&
-            !compatibleRuntime(ticks,(minutes * 600000000).round()))) {
+        if (!incomingWins(item, paused) ||
+            (minutes is num &&
+                minutes > 0 &&
+                !compatibleRuntime(ticks, (minutes * 600000000).round()))) {
           return item.hasResume ? item : null;
         }
-        item = item.withActivityProgress((ticks * progress / 100).round(), paused);
+        item = item.withActivityProgress(
+          (ticks * progress / 100).round(),
+          paused,
+        );
       }
       return item;
     }
@@ -116,7 +136,8 @@ extension _MediaServerActivity on MediaServerRepository {
       final batch = await Future.wait(rows.skip(start).take(4).map(resolve));
       for (final item in batch.whereType<MediaItem>()) {
         final old = result[item.id];
-        if (old == null || incomingWins(old,item.lastPlayedAt)) result[item.id] = item;
+        if (old == null || incomingWins(old, item.lastPlayedAt))
+          result[item.id] = item;
       }
     }
     if (revision != service.accountRevision) {

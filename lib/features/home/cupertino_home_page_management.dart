@@ -532,7 +532,9 @@ class _CupertinoHomePageManagerSheetState
                   last: false,
                   selected: false,
                   onTap: () => _finish(
-                    const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.addServer),
+                    const CupertinoHomeManagerAction(
+                      CupertinoHomeManagerActionType.addServer,
+                    ),
                   ),
                 ),
                 _managerRow(
@@ -543,7 +545,9 @@ class _CupertinoHomePageManagerSheetState
                   first: false,
                   selected: false,
                   onTap: () => _finish(
-                    const CupertinoHomeManagerAction(CupertinoHomeManagerActionType.localFiles),
+                    const CupertinoHomeManagerAction(
+                      CupertinoHomeManagerActionType.localFiles,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),

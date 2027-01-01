@@ -344,7 +344,9 @@ class _PlexLoginState extends State<PlexLogin> {
             turns: expanded == true ? 0.25 : 0,
             duration: const Duration(milliseconds: 180),
             child: Icon(
-              selected ? CupertinoIcons.check_mark : CupertinoIcons.chevron_right,
+              selected
+                  ? CupertinoIcons.check_mark
+                  : CupertinoIcons.chevron_right,
               size: 16,
               color: selected
                   ? CoveCupertinoColors.selectionAccent(context)
@@ -417,8 +419,12 @@ class _PlexLoginState extends State<PlexLogin> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: ShapeDecoration(
-          color: CupertinoColors.systemRed.resolveFrom(context).withValues(alpha: .10),
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+          color: CupertinoColors.systemRed
+              .resolveFrom(context)
+              .withValues(alpha: .10),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: Row(
           children: [
@@ -431,9 +437,11 @@ class _PlexLoginState extends State<PlexLogin> {
             Expanded(
               child: Text(
                 _error!,
-                style: CoveTextStyle.footnote.of(context).copyWith(
-                  color: CupertinoColors.systemRed.resolveFrom(context),
-                ),
+                style: CoveTextStyle.footnote
+                    .of(context)
+                    .copyWith(
+                      color: CupertinoColors.systemRed.resolveFrom(context),
+                    ),
               ),
             ),
           ],
@@ -459,10 +467,7 @@ class _PlexLoginState extends State<PlexLogin> {
           _row(
             '在浏览器中继续授权',
             () => launchUrl(_authorization!),
-            leading: _badgeIcon(
-              CupertinoIcons.globe,
-              const Color(0xFF007AFF),
-            ),
+            leading: _badgeIcon(CupertinoIcons.globe, const Color(0xFF007AFF)),
           ),
       ],
     ),
@@ -474,7 +479,10 @@ class _PlexLoginState extends State<PlexLogin> {
           _row(
             _name ?? '选择用户',
             () => _run(_home),
-            leading: _badgeIcon(CupertinoIcons.group_solid, const Color(0xFF5856D6)),
+            leading: _badgeIcon(
+              CupertinoIcons.group_solid,
+              const Color(0xFF5856D6),
+            ),
           ),
           for (final user in _users)
             _row(user['title'] as String, () {
@@ -517,10 +525,7 @@ class _PlexLoginState extends State<PlexLogin> {
         _row(
           _manual ? '收起手动连接' : '使用地址与 Token 连接',
           () => setState(() => _manual = !_manual),
-          leading: _badgeIcon(
-            CupertinoIcons.link,
-            const Color(0xFF8E8E93),
-          ),
+          leading: _badgeIcon(CupertinoIcons.link, const Color(0xFF8E8E93)),
           expanded: _manual,
         ),
         if (_manual) ...[
@@ -544,10 +549,7 @@ class _PlexLoginState extends State<PlexLogin> {
             onPressed: _busy
                 ? null
                 : () => _run(
-                    () => _connect(
-                      _address.text.trim(),
-                      _token.text.trim(),
-                    ),
+                    () => _connect(_address.text.trim(), _token.text.trim()),
                   ),
           ),
         ],

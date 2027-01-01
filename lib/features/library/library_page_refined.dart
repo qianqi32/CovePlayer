@@ -38,12 +38,25 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(widget.library.name, maxLines: 1,
+                              Text(
+                                widget.library.name,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: CoveCupertinoTypography.navigationTitle(context)),
-                              Text([widget.server.displayName, if (count != null) '$count'].join(' · '),
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: CoveCupertinoTypography.metadata(context)),
+                                style: CoveCupertinoTypography.navigationTitle(
+                                  context,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  widget.server.displayName,
+                                  if (count != null) '$count',
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CoveCupertinoTypography.metadata(
+                                  context,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -55,7 +68,9 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                         const SizedBox.square(
                           dimension: CoveCupertinoTokens.controlSize,
                           child: Center(
-                            child: cupertino.CupertinoActivityIndicator(radius: 8),
+                            child: cupertino.CupertinoActivityIndicator(
+                              radius: 8,
+                            ),
                           ),
                         )
                       else
@@ -89,32 +104,32 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                 const SizedBox(height: 16),
                 Text(
                   widget.library.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: CoveCupertinoTypography.rootTitle(context),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                children: [
-                  CoveCupertinoServerIcon(server: widget.server, size: 18),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      widget.server.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: CoveCupertinoTypography.metadata(context),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: CoveCupertinoTypography.rootTitle(context),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    CoveCupertinoServerIcon(server: widget.server, size: 18),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        widget.server.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CoveCupertinoTypography.metadata(context),
+                      ),
                     ),
-                  ),
-                  if (count != null) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      '${context.l10n.text('共')} $count',
-                      style: CoveCupertinoTypography.metadata(context),
-                    ),
+                    if (count != null) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        '${context.l10n.text('共')} $count',
+                        style: CoveCupertinoTypography.metadata(context),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
               ],
             ],
           ),
@@ -158,7 +173,9 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                     child: Text(
                       label,
                       style: CoveCupertinoTypography.metadata(context).copyWith(
-                        color: cupertino.CupertinoColors.label.resolveFrom(context),
+                        color: cupertino.CupertinoColors.label.resolveFrom(
+                          context,
+                        ),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -177,7 +194,9 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
             child: Icon(
               cupertino.CupertinoIcons.xmark_circle_fill,
               size: 19,
-              color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(context),
+              color: cupertino.CupertinoColors.secondaryLabel.resolveFrom(
+                context,
+              ),
             ),
           ),
         ),
@@ -211,7 +230,8 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
       CoveCupertinoLayout.pageHorizontalInset(context),
       6,
       CoveCupertinoLayout.pageHorizontalInset(context),
-      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+      44 +
+          CoveFloatingNavigationInsets.bottomOf(context) +
           (CoveCupertinoLayout.isAndroidPad(context)
               ? MediaQuery.viewPaddingOf(context).bottom
               : 0),
@@ -222,15 +242,20 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
         final textScaler = MediaQuery.textScalerOf(context);
         const spacing = CoveCupertinoTokens.posterCardSpacing;
         final minimumWidth =
-            (landscape ? 152.0 : (CoveCupertinoLayout.isAndroidPad(context) ? 106.0 : 100.0)) * textScaler.scale(14) / 14;
-        final columns = ((constraints.crossAxisExtent + spacing) /
-                (minimumWidth + spacing))
-            .floor()
-            .clamp(1, _maxCupertinoColumns(context, landscape))
-            .toInt();
+            (landscape
+                ? 152.0
+                : (CoveCupertinoLayout.isAndroidPad(context) ? 106.0 : 100.0)) *
+            textScaler.scale(14) /
+            14;
+        final columns =
+            ((constraints.crossAxisExtent + spacing) / (minimumWidth + spacing))
+                .floor()
+                .clamp(1, _maxCupertinoColumns(context, landscape))
+                .toInt();
         final width =
             (constraints.crossAxisExtent - (columns - 1) * spacing) / columns;
-        final height = width / (landscape ? 16 / 9 : 2 / 3) +
+        final height =
+            width / (landscape ? 16 / 9 : 2 / 3) +
             11 +
             textScaler.scale(14) * 1.2 * 2;
         return SliverGrid.builder(
@@ -276,10 +301,8 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
                     genre,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: CoveCupertinoTypography.body(context).copyWith(
-                      fontSize: 14,
-                      height: 1.2,
-                    ),
+                    style: CoveCupertinoTypography.body(context)
+                        .copyWith(fontSize: 14, height: 1.2),
                   ),
                 ],
               ),
@@ -298,7 +321,8 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
       CoveCupertinoLayout.pageHorizontalInset(context),
       6,
       CoveCupertinoLayout.pageHorizontalInset(context),
-      44 + CoveFloatingNavigationInsets.bottomOf(context) +
+      44 +
+          CoveFloatingNavigationInsets.bottomOf(context) +
           (CoveCupertinoLayout.isAndroidPad(context)
               ? MediaQuery.viewPaddingOf(context).bottom
               : 0),
@@ -318,11 +342,16 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
             final item = items[index];
             return Column(
               children: [
-                _cupertinoItemMenu(item, _refinedCupertinoListTile(context, item)),
+                _cupertinoItemMenu(
+                  item,
+                  _refinedCupertinoListTile(context, item),
+                ),
                 if (index < items.length - 1)
                   Container(
                     height: .5,
-                    color: cupertino.CupertinoColors.separator.resolveFrom(context),
+                    color: cupertino.CupertinoColors.separator.resolveFrom(
+                      context,
+                    ),
                   ),
               ],
             );
@@ -334,19 +363,28 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
       padding: padding,
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) {
-          final landscape = _cardOrientation == _LibraryCardOrientation.landscape;
+          final landscape =
+              _cardOrientation == _LibraryCardOrientation.landscape;
           final textScaler = MediaQuery.textScalerOf(context);
           final scale = textScaler.scale(14) / 14;
           const spacing = CoveCupertinoTokens.posterCardSpacing;
-          final minimumWidth = (landscape ? 152.0 : (CoveCupertinoLayout.isAndroidPad(context) ? 106.0 : 100.0)) * scale;
-          final columns = ((constraints.crossAxisExtent + spacing) /
-                  (minimumWidth + spacing))
-              .floor()
-              .clamp(1, _maxCupertinoColumns(context, landscape))
-              .toInt();
-          final width = (constraints.crossAxisExtent - (columns - 1) * spacing) /
-              columns;
-          final captionHeight = 8 +
+          final minimumWidth =
+              (landscape
+                  ? 152.0
+                  : (CoveCupertinoLayout.isAndroidPad(context)
+                        ? 106.0
+                        : 100.0)) *
+              scale;
+          final columns =
+              ((constraints.crossAxisExtent + spacing) /
+                      (minimumWidth + spacing))
+                  .floor()
+                  .clamp(1, _maxCupertinoColumns(context, landscape))
+                  .toInt();
+          final width =
+              (constraints.crossAxisExtent - (columns - 1) * spacing) / columns;
+          final captionHeight =
+              8 +
               textScaler.scale(15) * 1.25 +
               3 +
               textScaler.scale(12) * 16 / 12 +
@@ -362,12 +400,18 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
             ),
             itemBuilder: (context, index) {
               if (index == items.length) {
-                return const Center(child: cupertino.CupertinoActivityIndicator());
+                return const Center(
+                  child: cupertino.CupertinoActivityIndicator(),
+                );
               }
               final item = items[index];
               return _cupertinoItemMenu(
                 item,
-                _refinedCupertinoPosterCard(context, item, landscape: landscape),
+                _refinedCupertinoPosterCard(
+                  context,
+                  item,
+                  landscape: landscape,
+                ),
               );
             },
           );
@@ -376,97 +420,98 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
     );
   }
 
-  Widget _cupertinoItemMenu(MediaItem item, Widget child) =>
-      CupertinoMediaMenu(
-        server: widget.server,
-        item: item,
-        onOpen: () => _open(item),
-        onPlay: () => _open(item, autoplay: true),
-        onChanged: () {
-          if (mounted) {
-            unawaited(_load(reset: true, preservePosition: true));
-          }
-        },
-        child: _withContextMenu(item, child),
-      );
+  Widget _cupertinoItemMenu(MediaItem item, Widget child) => CupertinoMediaMenu(
+    server: widget.server,
+    item: item,
+    onOpen: () => _open(item),
+    onPlay: () => _open(item, autoplay: true),
+    onChanged: () {
+      if (mounted) {
+        unawaited(_load(reset: true, preservePosition: true));
+      }
+    },
+    child: _withContextMenu(item, child),
+  );
 
-  Widget _refinedCupertinoListTile(BuildContext context, MediaItem item) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final landscape = _cardOrientation == _LibraryCardOrientation.landscape;
-          final imageWidth = landscape
-              ? (constraints.maxWidth * .36).clamp(72.0, 132.0).toDouble()
-              : (constraints.maxWidth * .22).clamp(60.0, 78.0).toDouble();
-          final overview = item.overview?.trim() ?? '';
-          return cupertino.CupertinoButton(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            pressedOpacity: .72,
-            onPressed: () => _open(item),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: imageWidth,
-                  child: AspectRatio(
-                    aspectRatio: landscape ? 16 / 9 : 2 / 3,
-                    child: _refinedCupertinoArtwork(context, item, landscape),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.body(context),
-                      ),
-                      if (item.year != null || item.rating != null) ...[
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 7,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (item.year != null)
-                              Text(
-                                '${item.year}',
-                                style: CoveCupertinoTypography.metadata(context),
-                              ),
-                            if (item.rating != null)
-                              CoveCupertinoSearchRatingBadge(rating: item.rating!),
-                          ],
-                        ),
-                      ],
-                      if (item.genres.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          item.genres.take(2).join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoTypography.metadata(context),
-                        ),
-                      ],
-                      if (overview.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          overview,
-                          maxLines: landscape ? 2 : 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoTypography.metadata(context)
-                              .copyWith(height: 1.3),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+  Widget _refinedCupertinoListTile(
+    BuildContext context,
+    MediaItem item,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final landscape = _cardOrientation == _LibraryCardOrientation.landscape;
+      final imageWidth = landscape
+          ? (constraints.maxWidth * .36).clamp(72.0, 132.0).toDouble()
+          : (constraints.maxWidth * .22).clamp(60.0, 78.0).toDouble();
+      final overview = item.overview?.trim() ?? '';
+      return cupertino.CupertinoButton(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        pressedOpacity: .72,
+        onPressed: () => _open(item),
+        child: Row(
+          children: [
+            SizedBox(
+              width: imageWidth,
+              child: AspectRatio(
+                aspectRatio: landscape ? 16 / 9 : 2 / 3,
+                child: _refinedCupertinoArtwork(context, item, landscape),
+              ),
             ),
-          );
-        },
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CoveCupertinoTypography.body(context),
+                  ),
+                  if (item.year != null || item.rating != null) ...[
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (item.year != null)
+                          Text(
+                            '${item.year}',
+                            style: CoveCupertinoTypography.metadata(context),
+                          ),
+                        if (item.rating != null)
+                          CoveCupertinoSearchRatingBadge(rating: item.rating!),
+                      ],
+                    ),
+                  ],
+                  if (item.genres.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      item.genres.take(2).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveCupertinoTypography.metadata(context),
+                    ),
+                  ],
+                  if (overview.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      overview,
+                      maxLines: landscape ? 2 : 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveCupertinoTypography.metadata(context)
+                          .copyWith(height: 1.3),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       );
+    },
+  );
 
   Widget _refinedCupertinoPosterCard(
     BuildContext context,
@@ -495,10 +540,12 @@ extension _RefinedLibraryCupertino on _LibraryPageState {
           item.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: CoveTextStyle.subheadline.of(context, emphasized: true).copyWith(
-            color: CoveCupertinoColors.primaryText(context),
-            height: 1.25,
-          ),
+          style: CoveTextStyle.subheadline
+              .of(context, emphasized: true)
+              .copyWith(
+                color: CoveCupertinoColors.primaryText(context),
+                height: 1.25,
+              ),
         ),
         if (item.year != null) ...[
           const SizedBox(height: 3),

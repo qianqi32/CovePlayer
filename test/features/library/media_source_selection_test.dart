@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:cove_player/core/cache/media_snapshot_store.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -273,32 +274,30 @@ void main() {
     expect(target.source.queryParameters['api_key'], 'token');
     expect(target.mediaHeaders['User-Agent'], 'CovePlayer/0.1');
     expect(target.mediaHeaders['X-Emby-Token'], _server.token);
-    expect(target.mediaHeaders['Authorization'], target.headers['Authorization']);
+    expect(
+      target.mediaHeaders['Authorization'],
+      target.headers['Authorization'],
+    );
     expect(target.headers['X-Emby-Token'], 'token');
   });
 
   test('显式选择超出 Media3 能力下限的版本会拒绝播放', () {
     expect(
-      () => const PlaybackResolver().fromPlaybackInfo(
-        _server,
-        'movie-1',
-        {
-          'MediaSources': [
-            {
-              'Id': 'hevc-mkv',
-              'Container': 'mkv',
-              'SupportsDirectPlay': true,
-              'SupportsDirectStream': true,
-              'DirectStreamUrl': '/Videos/movie-1/original.mkv',
-              'MediaStreams': [
-                {'Type': 'Video', 'Codec': 'hevc', 'BitDepth': 10},
-                {'Type': 'Audio', 'Codec': 'aac', 'IsDefault': true},
-              ],
-            },
-          ],
-        },
-        capabilities: interoperabilityFloorFor(PlaybackRuntime.androidMedia3),
-      ),
+      () => const PlaybackResolver().fromPlaybackInfo(_server, 'movie-1', {
+        'MediaSources': [
+          {
+            'Id': 'hevc-mkv',
+            'Container': 'mkv',
+            'SupportsDirectPlay': true,
+            'SupportsDirectStream': true,
+            'DirectStreamUrl': '/Videos/movie-1/original.mkv',
+            'MediaStreams': [
+              {'Type': 'Video', 'Codec': 'hevc', 'BitDepth': 10},
+              {'Type': 'Audio', 'Codec': 'aac', 'IsDefault': true},
+            ],
+          },
+        ],
+      }, capabilities: interoperabilityFloorFor(PlaybackRuntime.androidMedia3)),
       throwsA(isA<PlaybackException>()),
     );
   });
@@ -398,65 +397,62 @@ void main() {
     );
   });
 
-  test(
-    'remote DirectPlay sources use the negotiated URL without server credentials',
-    () {
-      const resolver = PlaybackResolver();
-      final info = <String, dynamic>{
-        'PlaySessionId': 'strm-session',
-        'MediaSources': [
-          {
-            'Id': 'strm-source',
-            'IsRemote': true,
-            'Path': 'https://stream.example.net/media/movie.mkv?signature=ok',
-            'SupportsDirectPlay': true,
-            'RequiredHttpHeaders': {
-              'Referer': 'https://stream.example.net/',
-              'Cookie': 'provider-session=remote-only',
-              'Authorization': 'Bearer provider-only',
-              'User-Agent': 'Provider/2.0',
-              'X-Emby-Token': 'must-not-leak',
-            },
-            'MediaStreams': [
-              {
-                'Index': 1,
-                'Type': 'Subtitle',
-                'IsExternal': true,
-                'DeliveryUrl': 'https://subtitle.example.net/movie.srt',
-                'Codec': 'srt',
-              },
-            ],
+  test('remote DirectPlay sources use the negotiated URL without server credentials', () {
+    const resolver = PlaybackResolver();
+    final info = <String, dynamic>{
+      'PlaySessionId': 'strm-session',
+      'MediaSources': [
+        {
+          'Id': 'strm-source',
+          'IsRemote': true,
+          'Path': 'https://stream.example.net/media/movie.mkv?signature=ok',
+          'SupportsDirectPlay': true,
+          'RequiredHttpHeaders': {
+            'Referer': 'https://stream.example.net/',
+            'Cookie': 'provider-session=remote-only',
+            'Authorization': 'Bearer provider-only',
+            'User-Agent': 'Provider/2.0',
+            'X-Emby-Token': 'must-not-leak',
           },
-        ],
-      };
+          'MediaStreams': [
+            {
+              'Index': 1,
+              'Type': 'Subtitle',
+              'IsExternal': true,
+              'DeliveryUrl': 'https://subtitle.example.net/movie.srt',
+              'Codec': 'srt',
+            },
+          ],
+        },
+      ],
+    };
 
-      final direct = resolver.fromPlaybackInfo(_server, 'movie-1', info);
-      final serverFallback = resolver.fromPlaybackInfo(
-        _server,
-        'movie-1',
-        info,
-        preferRemoteDirectSource: false,
-      );
+    final direct = resolver.fromPlaybackInfo(_server, 'movie-1', info);
+    final serverFallback = resolver.fromPlaybackInfo(
+      _server,
+      'movie-1',
+      info,
+      preferRemoteDirectSource: false,
+    );
 
-      expect(
-        direct.source.toString(),
-        'https://stream.example.net/media/movie.mkv?signature=ok',
-      );
-      expect(direct.playMethod, 'DirectPlay');
-      expect(direct.isRemoteDirectSource, isTrue);
-      expect(direct.headers, isEmpty);
-      expect(direct.mediaHeaders, {
-        'Referer': 'https://stream.example.net/',
-        'Cookie': 'provider-session=remote-only',
-        'Authorization': 'Bearer provider-only',
-        'User-Agent': 'CovePlayer/0.1',
-      });
-      expect(direct.externalSubtitles.single.url.host, 'subtitle.example.net');
-      expect(direct.playSessionId, 'strm-session');
-      expect(serverFallback.source.host, 'emby.example.com');
-      expect(serverFallback.isRemoteDirectSource, isFalse);
-    },
-  );
+    expect(
+      direct.source.toString(),
+      'https://stream.example.net/media/movie.mkv?signature=ok',
+    );
+    expect(direct.playMethod, 'DirectPlay');
+    expect(direct.isRemoteDirectSource, isTrue);
+    expect(direct.headers, isEmpty);
+    expect(direct.mediaHeaders, {
+      'Referer': 'https://stream.example.net/',
+      'Cookie': 'provider-session=remote-only',
+      'Authorization': 'Bearer provider-only',
+      'User-Agent': 'CovePlayer/0.1',
+    });
+    expect(direct.externalSubtitles.single.url.host, 'subtitle.example.net');
+    expect(direct.playSessionId, 'strm-session');
+    expect(serverFallback.source.host, 'emby.example.com');
+    expect(serverFallback.isRemoteDirectSource, isFalse);
+  });
 
   test('STRM HTTP paths play directly when the server omits IsRemote', () {
     const resolver = PlaybackResolver();
@@ -1087,7 +1083,10 @@ void main() {
     expect(find.text('资源'), findsOneWidget);
     final split = find.byKey(const ValueKey('playback-source-choice'));
     expect(split, findsOneWidget);
-    expect(find.byKey(const ValueKey('windows-playback-options')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('windows-playback-options')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('windows-detail-title')), findsOneWidget);
     expect(find.byKey(const ValueKey('playback-audio-choice')), findsOneWidget);
     expect(
@@ -1313,7 +1312,11 @@ Widget _detailHarness({
       child: child!,
     ),
   ),
-  localizationsDelegates: const [fluent.FluentLocalizations.delegate,GlobalMaterialLocalizations.delegate,GlobalWidgetsLocalizations.delegate],
+  localizationsDelegates: const [
+    fluent.FluentLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ],
   onGenerateRoute: (settings) {
     if (settings.name == AppRoutes.player) {
       onPlayerRoute?.call(settings.arguments! as PlayerRouteArguments);
@@ -1340,10 +1343,12 @@ Widget _detailHarness({
 
 void _mockOfflineDownloads() {
   MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-  addTearDown(() => MediaSnapshotStore.configure(
-    enabled: true,
-    maximumAge: const Duration(days: 30),
-  ));
+  addTearDown(
+    () => MediaSnapshotStore.configure(
+      enabled: true,
+      maximumAge: const Duration(days: 30),
+    ),
+  );
   const downloads = MethodChannel('cove_player/offline_downloads');
   const events = MethodChannel('cove_player/offline_download_events');
   final messenger =

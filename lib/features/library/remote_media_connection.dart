@@ -6,7 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/storage/cove_secure_storage.dart';
 
 enum RemoteMediaProtocol {
-  webDav, smb, cloud115, alist;
+  webDav,
+  smb,
+  cloud115,
+  alist;
 
   bool get supported => this == webDav || this == smb;
 }
@@ -214,26 +217,35 @@ class RemoteMediaConnection {
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment) {
-      throw ArgumentError.value(value, 'endpoint', 'must be an HTTP(S) URL without embedded credentials');
+      throw ArgumentError.value(
+        value,
+        'endpoint',
+        'must be an HTTP(S) URL without embedded credentials',
+      );
     }
     return uri.toString();
   }
 }
 
 class RemoteMediaConnectionStore {
-  RemoteMediaConnectionStore({FlutterSecureStorage? storage,this.desktop=false})
-    : _storage = storage ?? coveSecureStorage;
+  RemoteMediaConnectionStore({
+    FlutterSecureStorage? storage,
+    this.desktop = false,
+  }) : _storage = storage ?? coveSecureStorage;
 
   static const storageKey = 'cove_remote_media_connections_v1';
   static const _maximumConnections = 16;
 
-  final bool desktop; final FlutterSecureStorage _storage;
+  final bool desktop;
+  final FlutterSecureStorage _storage;
   static Future<void> _pendingWrites = Future<void>.value();
 
   Future<List<RemoteMediaConnection>> read() async {
     await _pendingWrites;
     final values = await _read();
-    return List.unmodifiable(values.where((entry) => desktop||entry.protocol.supported));
+    return List.unmodifiable(
+      values.where((entry) => desktop || entry.protocol.supported),
+    );
   }
 
   Future<List<RemoteMediaConnection>> _read() async {
@@ -299,7 +311,9 @@ class RemoteMediaConnectionStore {
     key: storageKey,
     value: jsonEncode(
       [
-        ...values.where((entry) => entry.protocol.supported).take(_maximumConnections),
+        ...values
+            .where((entry) => entry.protocol.supported)
+            .take(_maximumConnections),
         ...values.where((entry) => !entry.protocol.supported),
       ].map((entry) => entry.toJson()).toList(),
     ),

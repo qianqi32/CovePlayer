@@ -126,14 +126,14 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
           .replaceFirst(RegExp(r'/.*$'), ''),
       '/oauth/authorize',
       {
-      'response_type': 'code',
-      'client_id': widget.trakt.options.clientId,
-      'redirect_uri': widget.trakt.options.redirectUri,
-      'state': state,
-      'scope': 'public offline_access',
-      'prompt': 'login',
-      'code_challenge': _codeChallenge(codeVerifier),
-      'code_challenge_method': 'S256',
+        'response_type': 'code',
+        'client_id': widget.trakt.options.clientId,
+        'redirect_uri': widget.trakt.options.redirectUri,
+        'state': state,
+        'scope': 'public offline_access',
+        'prompt': 'login',
+        'code_challenge': _codeChallenge(codeVerifier),
+        'code_challenge_method': 'S256',
       },
     );
     final callback = await FlutterWebAuth2.authenticate(
@@ -345,9 +345,16 @@ class _TraktAccountPageState extends State<TraktAccountPage> {
             ),
         ],
       ),
-      CoveCupertinoFormSection(title: '账户', children: [
-        CoveCupertinoFormAction('注销 $_name', destructive: true, onPressed: _busy ? null : _disconnect),
-      ]),
+      CoveCupertinoFormSection(
+        title: '账户',
+        children: [
+          CoveCupertinoFormAction(
+            '注销 $_name',
+            destructive: true,
+            onPressed: _busy ? null : _disconnect,
+          ),
+        ],
+      ),
       if (_error != null) ..._cupertinoError(),
     ];
   }

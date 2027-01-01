@@ -50,7 +50,8 @@ class LibraryDisplayPreferencesStore {
     await _writeTail;
     final values = await _read();
     final serverValues = values[serverId];
-    final libraryValues = serverValues?[jsonEncode([userId, libraryId])] ??
+    final libraryValues =
+        serverValues?[jsonEncode([userId, libraryId])] ??
         serverValues?[libraryId];
     if (libraryValues == null) return const LibraryDisplayPreferences();
     return LibraryDisplayPreferences(
@@ -131,7 +132,8 @@ class LibraryDisplayPreferencesStore {
     final values = await _read();
     values.putIfAbsent(serverId, () => {})[libraryId] = {
       'view': ?view,
-      if (scrollOffset.isFinite && scrollOffset > 0) 'scrollOffset': '$scrollOffset',
+      if (scrollOffset.isFinite && scrollOffset > 0)
+        'scrollOffset': '$scrollOffset',
       'type': type,
       'watchState': watchState,
       'sort': sort,

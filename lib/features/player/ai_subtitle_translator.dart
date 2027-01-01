@@ -54,9 +54,16 @@ class AiSubtitleTranslator {
   Map<String, String> _translations = {};
   Map<String, String>? _diskTranslations;
 
-  static String trackKey(List<MediaSubtitleCue> cues) => sha256.convert(utf8.encode(jsonEncode([
-    for (final cue in cues) [cue.start.inMilliseconds, cue.end.inMilliseconds, cue.text],
-  ]))).toString();
+  static String trackKey(List<MediaSubtitleCue> cues) => sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([
+            for (final cue in cues)
+              [cue.start.inMilliseconds, cue.end.inMilliseconds, cue.text],
+          ]),
+        ),
+      )
+      .toString();
 
   void _cacheWarning(String event, Object error) {
     RuntimeDiagnosticLog.instance.record(
@@ -149,7 +156,11 @@ class AiSubtitleTranslator {
       '${normalizedBase.endsWith('/') ? normalizedBase : '$normalizedBase/'}chat/completions',
     );
     final configuration = jsonEncode([
-      cacheTrack, endpoint.toString(), model, targetLanguage, customPrompt,
+      cacheTrack,
+      endpoint.toString(),
+      model,
+      targetLanguage,
+      customPrompt,
     ]);
     if (_configuration != configuration) {
       _configuration = configuration;
@@ -157,7 +168,9 @@ class AiSubtitleTranslator {
       _diskTranslations = null;
     }
     final translatedText = _translations;
-    final cacheId = cacheTrack == null ? null : sha256.convert(utf8.encode(configuration)).toString();
+    final cacheId = cacheTrack == null
+        ? null
+        : sha256.convert(utf8.encode(configuration)).toString();
     String cueId(String text) => sha256.convert(utf8.encode(text)).toString();
     if (cacheId != null) {
       try {
@@ -212,7 +225,8 @@ class AiSubtitleTranslator {
       if (cacheId != null) {
         try {
           await TranslationCache.save(cacheId, {
-            for (var i = 0; i < batch.length; i++) cueId(batch[i]): translations[i],
+            for (var i = 0; i < batch.length; i++)
+              cueId(batch[i]): translations[i],
           });
         } on Object catch (error) {
           _cacheWarning('translation_cache_write_failed', error);
@@ -345,9 +359,12 @@ class AiSubtitleTranslator {
             retryError = const AiSubtitleException('AI 翻译结果格式错误，未应用字幕');
           }
         } else if (response.statusCode == 401 || response.statusCode == 403) {
-          terminalError = const AiSubtitleException('翻译服务拒绝访问，请检查 API Key 和模型权限');
+          terminalError = const AiSubtitleException(
+            '翻译服务拒绝访问，请检查 API Key 和模型权限',
+          );
         } else if (response.statusCode == 402 ||
-            (response.statusCode == 429 && response.body.contains('insufficient_quota'))) {
+            (response.statusCode == 429 &&
+                response.body.contains('insufficient_quota'))) {
           terminalError = const AiSubtitleException('翻译服务额度不足，请更换服务或检查余额');
         } else if (response.statusCode == 429 || response.statusCode >= 500) {
           retryableFailure = true;
@@ -373,7 +390,10 @@ class AiSubtitleTranslator {
     throw const AiSubtitleException('AI 翻译失败');
   }
 
-  Future<void> _waitRetryDelay(Duration delay, Future<void>? abortTrigger) async {
+  Future<void> _waitRetryDelay(
+    Duration delay,
+    Future<void>? abortTrigger,
+  ) async {
     if (abortTrigger == null) {
       await Future<void>.delayed(delay);
       return;

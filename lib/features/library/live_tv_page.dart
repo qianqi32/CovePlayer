@@ -191,20 +191,21 @@ class _LiveTvPageState extends State<LiveTvPage> {
             onSelected: (server) {
               if (_server.id == server.id) return;
               _server = server;
-              _favoritesOnly=false;
+              _favoritesOnly = false;
               _channels.clear();
               unawaited(_load());
             },
           ),
-        if (_server.kind.hasFavorites) IconButton(
-          tooltip: _favoritesOnly ? '显示全部频道' : '仅显示收藏频道',
-          icon: Icon(_favoritesOnly ? Icons.favorite : Icons.favorite_border),
-          onPressed: () {
-            _favoritesOnly = !_favoritesOnly;
-            _channels.clear();
-            unawaited(_load());
-          },
-        ),
+        if (_server.kind.hasFavorites)
+          IconButton(
+            tooltip: _favoritesOnly ? '显示全部频道' : '仅显示收藏频道',
+            icon: Icon(_favoritesOnly ? Icons.favorite : Icons.favorite_border),
+            onPressed: () {
+              _favoritesOnly = !_favoritesOnly;
+              _channels.clear();
+              unawaited(_load());
+            },
+          ),
         IconButton(
           tooltip: '刷新频道',
           onPressed: _loading ? null : _load,
@@ -241,15 +242,16 @@ class _LiveTvPageState extends State<LiveTvPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_server.kind.hasFavorites) IconButton(
-                tooltip: channel.isFavorite ? '取消收藏' : '收藏频道',
-                onPressed: _saving.contains(channel.id)
-                    ? null
-                    : () => _favorite(channel),
-                icon: Icon(
-                  channel.isFavorite ? Icons.favorite : Icons.favorite_border,
+              if (_server.kind.hasFavorites)
+                IconButton(
+                  tooltip: channel.isFavorite ? '取消收藏' : '收藏频道',
+                  onPressed: _saving.contains(channel.id)
+                      ? null
+                      : () => _favorite(channel),
+                  icon: Icon(
+                    channel.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  ),
                 ),
-              ),
               IconButton(
                 tooltip: '节目表',
                 onPressed: () => _guide(channel),

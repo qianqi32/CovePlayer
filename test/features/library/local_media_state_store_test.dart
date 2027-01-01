@@ -23,12 +23,10 @@ void main() {
     subtitleCacheRoot = await Directory.systemTemp.createTemp(
       'cove-local-subtitle-state-',
     );
-    await File(
-      '${mediaRoot.path}${Platform.pathSeparator}Movie.mp4',
-    ).writeAsString('media');
-    await File(
-      '${mediaRoot.path}${Platform.pathSeparator}Movie.zh.srt',
-    ).writeAsString('1\n00:00:01,000 --> 00:00:02,000\n字幕\n');
+    await File('${mediaRoot.path}${Platform.pathSeparator}Movie.mp4')
+        .writeAsString('media');
+    await File('${mediaRoot.path}${Platform.pathSeparator}Movie.zh.srt')
+        .writeAsString('1\n00:00:01,000 --> 00:00:02,000\n字幕\n');
   });
 
   tearDown(() async {
@@ -206,9 +204,8 @@ void main() {
         'Movie.mp4': MediaUserState(isFavorite: true),
       });
 
-      final restored = await LocalMediaStateStore(
-        dataDirectory: dataDirectory,
-      ).readStates('${mediaRoot.path}${Platform.pathSeparator}');
+      final restored = await LocalMediaStateStore(dataDirectory: dataDirectory)
+          .readStates('${mediaRoot.path}${Platform.pathSeparator}');
 
       expect(restored['Movie.mp4']?.isFavorite, isTrue);
     },
@@ -226,14 +223,12 @@ void main() {
         isDirectory: false,
         modifiedMilliseconds: 123,
         size: 456,
-        contentIdentity:
-            'v1:456:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        contentIdentity: 'v1:456:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       ),
     });
 
-    final restored = await LocalMediaStateStore(
-      dataDirectory: dataDirectory,
-    ).readIndex('${mediaRoot.path}${Platform.pathSeparator}');
+    final restored = await LocalMediaStateStore(dataDirectory: dataDirectory)
+        .readIndex('${mediaRoot.path}${Platform.pathSeparator}');
 
     expect(restored['Movie.mp4']?.modifiedMilliseconds, 123);
     expect(restored['Movie.mp4']?.size, 456);
@@ -298,9 +293,8 @@ void main() {
         const MediaPlaybackProgress(position: Duration(minutes: 4)),
       );
 
-      await File(
-        '${mediaRoot.path}${Platform.pathSeparator}Movie.mp4',
-      ).rename('${mediaRoot.path}${Platform.pathSeparator}Moved.mp4');
+      await File('${mediaRoot.path}${Platform.pathSeparator}Movie.mp4')
+          .rename('${mediaRoot.path}${Platform.pathSeparator}Moved.mp4');
       final restored = LocalMediaSource(
         root: mediaRoot,
         sourceId: 'local-session',
@@ -347,15 +341,12 @@ void main() {
       final bytes = await File(
         '${mediaRoot.path}${Platform.pathSeparator}Movie.mp4',
       ).readAsBytes();
-      await File(
-        '${mediaRoot.path}${Platform.pathSeparator}Copy-A.mp4',
-      ).writeAsBytes(bytes);
-      await File(
-        '${mediaRoot.path}${Platform.pathSeparator}Copy-B.mp4',
-      ).writeAsBytes(bytes);
-      await File(
-        '${mediaRoot.path}${Platform.pathSeparator}Movie.mp4',
-      ).delete();
+      await File('${mediaRoot.path}${Platform.pathSeparator}Copy-A.mp4')
+          .writeAsBytes(bytes);
+      await File('${mediaRoot.path}${Platform.pathSeparator}Copy-B.mp4')
+          .writeAsBytes(bytes);
+      await File('${mediaRoot.path}${Platform.pathSeparator}Movie.mp4')
+          .delete();
 
       final restored = LocalMediaSource(
         root: mediaRoot,

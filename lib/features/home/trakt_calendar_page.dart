@@ -381,11 +381,10 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     );
   }
 
-  Future<({
-    List<TraktTrackedShow> shows,
-    bool traktUnavailable,
-    int serverFailures,
-  })> _trackedShows(TraktService? calendarService, bool forceRefresh) async {
+  Future<
+    ({List<TraktTrackedShow> shows, bool traktUnavailable, int serverFailures})
+  >
+  _trackedShows(TraktService? calendarService, bool forceRefresh) async {
     final view = widget;
     final trackedByTmdb = <int, TraktTrackedShow>{};
     var traktUnavailable = false;
@@ -412,7 +411,8 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
         }
       }
     }
-    if (mounted && view.serverShows != null &&
+    if (mounted &&
+        view.serverShows != null &&
         view.preferences.calendarServerSources.isNotEmpty) {
       final local = await view.serverShows!(forceRefresh);
       serverFailures = local.failedSources;
@@ -456,10 +456,12 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     void addEpisode(TraktEpisode episode) {
       final key = '${episode.showId}:${episode.season}:${episode.number}';
       if (!existing.add(key)) return;
-      supplements.add(TraktCalendarEntry(
-        progress: progress[episode.showTraktId],
-        episode: episode,
-      ));
+      supplements.add(
+        TraktCalendarEntry(
+          progress: progress[episode.showTraktId],
+          episode: episode,
+        ),
+      );
     }
 
     var tmdbFailed = 0;
@@ -518,26 +520,22 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
     return (tmdb: tmdbFailed, tvmaze: tvmazeFailed);
   }
 
-  TraktEpisode _tmdbEpisode(
-    TraktTrackedShow show,
-    TmdbCalendarEpisode item,
-  ) => TraktEpisode(
-    showId: show.tmdbId,
-    showTraktId: show.traktId,
-    showTitle: item.showTitle.isEmpty
-        ? show.title
-        : item.showTitle,
-    showYear: show.year,
-    overview: item.episode.overview ?? '',
-    rating: item.episode.rating,
-    title: item.episode.name,
-    season: item.season,
-    number: item.episode.number,
-    firstAired: item.day,
-    episodeType: '',
-    source: 'TMDB',
-    hasExactAirTime: false,
-  );
+  TraktEpisode _tmdbEpisode(TraktTrackedShow show, TmdbCalendarEpisode item) =>
+      TraktEpisode(
+        showId: show.tmdbId,
+        showTraktId: show.traktId,
+        showTitle: item.showTitle.isEmpty ? show.title : item.showTitle,
+        showYear: show.year,
+        overview: item.episode.overview ?? '',
+        rating: item.episode.rating,
+        title: item.episode.name,
+        season: item.season,
+        number: item.episode.number,
+        firstAired: item.day,
+        episodeType: '',
+        source: 'TMDB',
+        hasExactAirTime: false,
+      );
 
   TraktEpisode _tvmazeEpisode(
     TraktTrackedShow show,
@@ -576,8 +574,8 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
           while (subjectIndex < subjects.length) {
             if (!mounted || generation != _calendarGeneration) return;
             final subject = subjects[subjectIndex++];
-            final request = _bangumiEpisodeCache[subject.id] ??=
-                _bangumiClient.episodesFor(subject);
+            final request = _bangumiEpisodeCache[subject.id] ??= _bangumiClient
+                .episodesFor(subject);
             try {
               final episodes = await request;
               for (final episode in episodes) {
@@ -645,11 +643,8 @@ class TraktCalendarViewState extends State<TraktCalendarView> {
       while (nextShow < shows.length) {
         final show = shows[nextShow++];
         try {
-          showValues[show.key] = await widget.preferences.calendarSyncService?.localizedShow(
-            show.key,
-            language: 'zh',
-            country: 'cn',
-          );
+          showValues[show.key] = await widget.preferences.calendarSyncService
+              ?.localizedShow(show.key, language: 'zh', country: 'cn');
         } on Object {
           showValues[show.key] = null;
         }

@@ -14,7 +14,11 @@ class MpvBufferPlan {
   List<List<String>> memoryCommands(int pressure) {
     const floor = 32 * 1024 * 1024;
     final forward = pressure == 2 && maxBytes > floor ? floor : maxBytes;
-    final back = switch (pressure) { 2 => 0, 1 => maxBackBytes ~/ 4, _ => maxBackBytes };
+    final back = switch (pressure) {
+      2 => 0,
+      1 => maxBackBytes ~/ 4,
+      _ => maxBackBytes,
+    };
     return [
       ['set', 'demuxer-max-back-bytes', back.toString()],
       ['set', 'demuxer-max-bytes', forward.toString()],

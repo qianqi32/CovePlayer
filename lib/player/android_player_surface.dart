@@ -35,7 +35,9 @@ class AndroidPlayerSurface extends StatelessWidget {
           creationParamsCodec: const StandardMessageCodec(),
           onFocus: () => params.onFocusChanged(true),
         );
-        controller.addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
+        controller.addOnPlatformViewCreatedListener(
+          params.onPlatformViewCreated,
+        );
         final onCreated = onPlatformViewCreated;
         if (onCreated != null) {
           controller.addOnPlatformViewCreatedListener(onCreated);

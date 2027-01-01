@@ -48,9 +48,8 @@ void main() {
   });
 
   test('ignores damaged and future-schema files without blocking reads', () {
-    File(
-      '${root.path}${Platform.pathSeparator}broken.json',
-    ).writeAsStringSync('{not-json');
+    File('${root.path}${Platform.pathSeparator}broken.json')
+        .writeAsStringSync('{not-json');
     File('${root.path}${Platform.pathSeparator}future.json').writeAsStringSync(
       jsonEncode({..._report(1).toJson(), 'schemaVersion': 999}),
     );

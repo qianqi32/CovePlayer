@@ -17,109 +17,106 @@ const _emby = Server(
 );
 
 void main() {
-  test(
-    'series detail uses dedicated seasons and episodes without changing its queue',
-    () async {
-      final client = _RouteClient((request) {
-        return switch (request.url.path) {
-          '/Items' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'series-1',
-                'Name': 'Example show',
-                'Type': 'Series',
-                'IsFolder': true,
-              },
-            ],
-          }),
-          '/Shows/series-1/Seasons' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'season-1',
-                'Name': 'Season one',
-                'Type': 'Season',
-                'IsFolder': true,
-                'IndexNumber': 1,
-              },
-              {
-                'Id': 'season-0',
-                'Name': 'Specials',
-                'Type': 'Season',
-                'IsFolder': true,
-                'IndexNumber': 0,
-              },
-            ],
-          }),
-          '/Shows/series-1/Episodes' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'episode-2',
-                'Name': 'Second',
-                'Type': 'Episode',
-                'ParentIndexNumber': 1,
-                'IndexNumber': 2,
-              },
-              {
-                'Id': 'missing',
-                'Name': 'Missing',
-                'Type': 'Episode',
-                'ParentIndexNumber': 1,
-                'IndexNumber': 1,
-                'IsMissing': true,
-              },
-              {
-                'Id': 'virtual',
-                'Name': 'Virtual',
-                'Type': 'Episode',
-                'ParentIndexNumber': 1,
-                'IndexNumber': 3,
-                'LocationType': 'Virtual',
-              },
-              {
-                'Id': 'episode-1',
-                'Name': 'First',
-                'Type': 'Episode',
-                'ParentIndexNumber': 1,
-                'IndexNumber': 1,
-              },
-              {
-                'Id': 'special-1',
-                'Name': 'Special',
-                'Type': 'Episode',
-                'ParentIndexNumber': 0,
-                'IndexNumber': 1,
-              },
-            ],
-          }),
-          _ => throw StateError('unexpected request: ${request.url}'),
-        };
-      });
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
+  test('series detail uses dedicated seasons and episodes without changing its queue', () async {
+    final client = _RouteClient((request) {
+      return switch (request.url.path) {
+        '/Items' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'series-1',
+              'Name': 'Example show',
+              'Type': 'Series',
+              'IsFolder': true,
+            },
+          ],
+        }),
+        '/Shows/series-1/Seasons' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'season-1',
+              'Name': 'Season one',
+              'Type': 'Season',
+              'IsFolder': true,
+              'IndexNumber': 1,
+            },
+            {
+              'Id': 'season-0',
+              'Name': 'Specials',
+              'Type': 'Season',
+              'IsFolder': true,
+              'IndexNumber': 0,
+            },
+          ],
+        }),
+        '/Shows/series-1/Episodes' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'episode-2',
+              'Name': 'Second',
+              'Type': 'Episode',
+              'ParentIndexNumber': 1,
+              'IndexNumber': 2,
+            },
+            {
+              'Id': 'missing',
+              'Name': 'Missing',
+              'Type': 'Episode',
+              'ParentIndexNumber': 1,
+              'IndexNumber': 1,
+              'IsMissing': true,
+            },
+            {
+              'Id': 'virtual',
+              'Name': 'Virtual',
+              'Type': 'Episode',
+              'ParentIndexNumber': 1,
+              'IndexNumber': 3,
+              'LocationType': 'Virtual',
+            },
+            {
+              'Id': 'episode-1',
+              'Name': 'First',
+              'Type': 'Episode',
+              'ParentIndexNumber': 1,
+              'IndexNumber': 1,
+            },
+            {
+              'Id': 'special-1',
+              'Name': 'Special',
+              'Type': 'Episode',
+              'ParentIndexNumber': 0,
+              'IndexNumber': 1,
+            },
+          ],
+        }),
+        _ => throw StateError('unexpected request: ${request.url}'),
+      };
+    });
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
 
-      final summary = await repository.detail(_emby, 'series-1');
-      expect(summary.children, isEmpty);
-      final detail = await repository.detailHierarchy(_emby, summary);
+    final summary = await repository.detail(_emby, 'series-1');
+    expect(summary.children, isEmpty);
+    final detail = await repository.detailHierarchy(_emby, summary);
 
-      expect(detail.children, isEmpty);
-      final queue = await repository.playableEpisodesFor(_emby, detail);
-      expect(detail.seasons.map((item) => item.id), ['season-0', 'season-1']);
-      expect(queue.map((item) => item.id), [
-        'special-1',
-        'episode-1',
-        'episode-2',
-      ]);
-      expect(queue.every((item) => item.isPlayable), isTrue);
+    expect(detail.children, isEmpty);
+    final queue = await repository.playableEpisodesFor(_emby, detail);
+    expect(detail.seasons.map((item) => item.id), ['season-0', 'season-1']);
+    expect(queue.map((item) => item.id), [
+      'special-1',
+      'episode-1',
+      'episode-2',
+    ]);
+    expect(queue.every((item) => item.isPlayable), isTrue);
 
-      final episodes = client.requests.singleWhere(
-        (request) => request.url.path == '/Shows/series-1/Episodes',
-      );
-      expect(episodes.url.queryParameters['UserId'], _emby.userId);
-      expect(episodes.url.queryParameters['IsMissing'], 'false');
-      expect(episodes.url.queryParameters['EnableImages'], 'true');
-      expect(episodes.url.queryParameters['EnableUserData'], 'true');
-    },
-  );
+    final episodes = client.requests.singleWhere(
+      (request) => request.url.path == '/Shows/series-1/Episodes',
+    );
+    expect(episodes.url.queryParameters['UserId'], _emby.userId);
+    expect(episodes.url.queryParameters['IsMissing'], 'false');
+    expect(episodes.url.queryParameters['EnableImages'], 'true');
+    expect(episodes.url.queryParameters['EnableUserData'], 'true');
+  });
 
   test('a directly opened season uses its series episodes route', () async {
     final client = _RouteClient((request) {
@@ -278,66 +275,63 @@ void main() {
     },
   );
 
-  test(
-    'dedicated seasons route failure falls back to the common season children query',
-    () async {
-      final client = _RouteClient((request) {
-        return switch (request.url.path) {
-          '/Items' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'series-1',
-                'Name': 'Example show',
-                'Type': 'Series',
-                'IsFolder': true,
-              },
-            ],
-          }),
-          '/Shows/series-1/Seasons' => http.Response('not found', 404),
-          '/Shows/series-1/Episodes' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'episode-1',
-                'Name': 'First',
-                'Type': 'Episode',
-                'ParentIndexNumber': 1,
-                'IndexNumber': 1,
-              },
-            ],
-          }),
-          '/Users/user-1/Items' => _jsonResponse({
-            'Items': [
-              {
-                'Id': 'season-1',
-                'Name': 'Season one',
-                'Type': 'Season',
-                'IsFolder': true,
-                'IndexNumber': 1,
-              },
-            ],
-          }),
-          _ => throw StateError('unexpected request: ${request.url}'),
-        };
-      });
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
+  test('dedicated seasons route failure falls back to the common season children query', () async {
+    final client = _RouteClient((request) {
+      return switch (request.url.path) {
+        '/Items' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'series-1',
+              'Name': 'Example show',
+              'Type': 'Series',
+              'IsFolder': true,
+            },
+          ],
+        }),
+        '/Shows/series-1/Seasons' => http.Response('not found', 404),
+        '/Shows/series-1/Episodes' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'episode-1',
+              'Name': 'First',
+              'Type': 'Episode',
+              'ParentIndexNumber': 1,
+              'IndexNumber': 1,
+            },
+          ],
+        }),
+        '/Users/user-1/Items' => _jsonResponse({
+          'Items': [
+            {
+              'Id': 'season-1',
+              'Name': 'Season one',
+              'Type': 'Season',
+              'IsFolder': true,
+              'IndexNumber': 1,
+            },
+          ],
+        }),
+        _ => throw StateError('unexpected request: ${request.url}'),
+      };
+    });
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
 
-      final summary = await repository.detail(_emby, 'series-1');
-      expect(summary.children, isEmpty);
-      final detail = await repository.detailHierarchy(_emby, summary);
+    final summary = await repository.detail(_emby, 'series-1');
+    expect(summary.children, isEmpty);
+    final detail = await repository.detailHierarchy(_emby, summary);
 
-      expect(detail.children, isEmpty);
-      final queue = await repository.playableEpisodesFor(_emby, detail);
-      expect(detail.seasons.single.id, 'season-1');
-      expect(queue.single.id, 'episode-1');
-      final fallback = client.requests.singleWhere(
-        (request) => request.url.path == '/Users/user-1/Items',
-      );
-      expect(fallback.url.queryParameters['ParentId'], 'series-1');
-      expect(fallback.url.queryParameters['IncludeItemTypes'], 'Season');
-      expect(fallback.url.queryParameters['Recursive'], 'false');
-    },
-  );
+    expect(detail.children, isEmpty);
+    final queue = await repository.playableEpisodesFor(_emby, detail);
+    expect(detail.seasons.single.id, 'season-1');
+    expect(queue.single.id, 'episode-1');
+    final fallback = client.requests.singleWhere(
+      (request) => request.url.path == '/Users/user-1/Items',
+    );
+    expect(fallback.url.queryParameters['ParentId'], 'series-1');
+    expect(fallback.url.queryParameters['IncludeItemTypes'], 'Season');
+    expect(fallback.url.queryParameters['Recursive'], 'false');
+  });
 
   test(
     'person work query uses the opaque ID and retains the Emby common route',
@@ -366,51 +360,48 @@ void main() {
     },
   );
 
-  test(
-    'person details query selects the exact server person and parses profile fields',
-    () async {
-      final client = _RouteClient((request) {
-        expect(request.url.path, '/Persons');
-        expect(request.url.queryParameters['UserId'], _emby.userId);
-        expect(request.url.queryParameters['SearchTerm'], 'Example actor');
-        expect(
-          request.url.queryParameters['Fields'],
-          contains('ProductionLocations'),
-        );
-        return _jsonResponse({
-          'Items': [
-            {
-              'Id': 'person-other',
-              'Name': 'Example actor (voice)',
-              'Overview': 'Wrong person',
-            },
-            {
-              'Id': 'person-full',
-              'Name': 'Example actor',
-              'Overview': 'A complete server biography',
-              'PremiereDate': '1990-01-02T00:00:00.0000000Z',
-              'EndDate': '2025-03-04T00:00:00.0000000Z',
-              'ProductionLocations': ['Guangzhou, China'],
-              'ProviderIds': {'Tmdb': '456', 'Imdb': 'nm789'},
-              'ImageTags': {'Primary': 'portrait-v3'},
-            },
-          ],
-        });
+  test('person details query selects the exact server person and parses profile fields', () async {
+    final client = _RouteClient((request) {
+      expect(request.url.path, '/Persons');
+      expect(request.url.queryParameters['UserId'], _emby.userId);
+      expect(request.url.queryParameters['SearchTerm'], 'Example actor');
+      expect(
+        request.url.queryParameters['Fields'],
+        contains('ProductionLocations'),
+      );
+      return _jsonResponse({
+        'Items': [
+          {
+            'Id': 'person-other',
+            'Name': 'Example actor (voice)',
+            'Overview': 'Wrong person',
+          },
+          {
+            'Id': 'person-full',
+            'Name': 'Example actor',
+            'Overview': 'A complete server biography',
+            'PremiereDate': '1990-01-02T00:00:00.0000000Z',
+            'EndDate': '2025-03-04T00:00:00.0000000Z',
+            'ProductionLocations': ['Guangzhou, China'],
+            'ProviderIds': {'Tmdb': '456', 'Imdb': 'nm789'},
+            'ImageTags': {'Primary': 'portrait-v3'},
+          },
+        ],
       });
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
+    });
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
 
-      final person = await repository.personDetails(_emby, 'Example actor');
+    final person = await repository.personDetails(_emby, 'Example actor');
 
-      expect(person?.id, 'person-full');
-      expect(person?.overview, 'A complete server biography');
-      expect(person?.birthday, '1990-01-02T00:00:00.0000000Z');
-      expect(person?.deathday, '2025-03-04T00:00:00.0000000Z');
-      expect(person?.placeOfBirth, 'Guangzhou, China');
-      expect(person?.tmdbId, '456');
-      expect(person?.primaryImageTag, 'portrait-v3');
-    },
-  );
+    expect(person?.id, 'person-full');
+    expect(person?.overview, 'A complete server biography');
+    expect(person?.birthday, '1990-01-02T00:00:00.0000000Z');
+    expect(person?.deathday, '2025-03-04T00:00:00.0000000Z');
+    expect(person?.placeOfBirth, 'Guangzhou, China');
+    expect(person?.tmdbId, '456');
+    expect(person?.primaryImageTag, 'portrait-v3');
+  });
 
   test(
     'person merge preserves media role and fills missing profile fields',

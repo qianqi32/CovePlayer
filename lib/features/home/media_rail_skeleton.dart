@@ -25,45 +25,53 @@ class _MediaRailSkeleton extends StatelessWidget {
         isWindowsDesktop &&
         CoveDesignSystemScope.of(context) == CoveInterfaceStyle.fluent &&
         !landscape;
-    return CoveShimmer(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showHeader)
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              isWindowsDesktop ? 12 : 22,
-              horizontalPadding,
-              isWindowsDesktop ? 6 : 10,
+    return CoveShimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showHeader)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                isWindowsDesktop ? 12 : 22,
+                horizontalPadding,
+                isWindowsDesktop ? 6 : 10,
+              ),
+              child: Container(width: 96, height: 22, color: color),
             ),
-            child: Container(width: 96, height: 22, color: color),
+          SizedBox(
+            height:
+                imageHeight +
+                (overlaysPosterMetadata
+                    ? 0
+                    : mediaPosterCardTextHeight(context)),
+            child: ListView.separated(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              scrollDirection: Axis.horizontal,
+              itemCount: 3,
+              separatorBuilder: (_, _) => SizedBox(width: layout.railSpacing),
+              itemBuilder: (_, _) => overlaysPosterMetadata
+                  ? Container(
+                      width: cardWidth,
+                      height: imageHeight,
+                      color: color,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: cardWidth,
+                          height: imageHeight,
+                          color: color,
+                        ),
+                        const SizedBox(height: 8),
+                        Container(width: 96, height: 14, color: color),
+                      ],
+                    ),
+            ),
           ),
-        SizedBox(
-          height:
-              imageHeight +
-              (overlaysPosterMetadata ? 0 : mediaPosterCardTextHeight(context)),
-          child: ListView.separated(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            scrollDirection: Axis.horizontal,
-            itemCount: 3,
-            separatorBuilder: (_, _) => SizedBox(width: layout.railSpacing),
-            itemBuilder: (_, _) => overlaysPosterMetadata
-                ? Container(width: cardWidth, height: imageHeight, color: color)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: cardWidth,
-                        height: imageHeight,
-                        color: color,
-                      ),
-                      const SizedBox(height: 8),
-                      Container(width: 96, height: 14, color: color),
-                    ],
-                  ),
-          ),
-        ),
-      ],
-    ));
+        ],
+      ),
+    );
   }
 }

@@ -1,16 +1,18 @@
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'player_library_source.dart';
 
 void main() {
   test('媒体徽章显示、订阅和预览按顺序排列', () {
-    final page=File('lib/features/badges/badge_settings.dart').readAsStringSync();
-    expect(page,contains('媒体徽章'));
-    expect(page,contains('随播放控件显示或隐藏'));
-    expect(page.indexOf("'徽章包'"),greaterThan(page.indexOf("'显示'")));
-    expect(page.indexOf("'效果预览'"),greaterThan(page.indexOf("'徽章包'")));
-    expect(page,contains('showCoveAdaptiveSheet'));
+    final page = File('lib/features/badges/badge_settings.dart')
+        .readAsStringSync();
+    expect(page, contains('媒体徽章'));
+    expect(page, contains('随播放控件显示或隐藏'));
+    expect(page.indexOf("'徽章包'"), greaterThan(page.indexOf("'显示'")));
+    expect(page.indexOf("'效果预览'"), greaterThan(page.indexOf("'徽章包'")));
+    expect(page, contains('showCoveAdaptiveSheet'));
   });
 
   final source = readDartLibrary('lib/features/home/home_page.dart');

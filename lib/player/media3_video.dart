@@ -122,19 +122,20 @@ class Media3Video extends StatefulWidget {
     required bool ignoreInvalidCertificates,
   }) async {
     return await control.invokeMethod<String>('preload', {
-      'sessionId': sessionId,
-      'attemptId': attemptId,
-      'url': url.toString(),
-      'sourceMimeType': sourceMimeType,
-      'headers': headers,
-      'cacheScopeKey': cacheScopeKey,
-      'maximumBytes': maximumBytes,
-      'startPositionMs': startPosition.inMilliseconds,
-      'ignoreInvalidCertificates': ignoreInvalidCertificates,
-      'mediaProxyRoute': CoveNetworkSecurity.routeFor(
-        CoveNetworkService.mediaServer,
-      ).toJson(),
-    }) ?? 'unavailable';
+          'sessionId': sessionId,
+          'attemptId': attemptId,
+          'url': url.toString(),
+          'sourceMimeType': sourceMimeType,
+          'headers': headers,
+          'cacheScopeKey': cacheScopeKey,
+          'maximumBytes': maximumBytes,
+          'startPositionMs': startPosition.inMilliseconds,
+          'ignoreInvalidCertificates': ignoreInvalidCertificates,
+          'mediaProxyRoute': CoveNetworkSecurity.routeFor(
+            CoveNetworkService.mediaServer,
+          ).toJson(),
+        }) ??
+        'unavailable';
   }
 
   static Future<void> cancelPreload(String sessionId, {int? attemptId}) =>
@@ -234,7 +235,9 @@ class _Media3VideoState extends State<Media3Video> {
         'startupSpeedProfile': widget.startupSpeedProfile.name,
         'startupBufferSeconds': widget.startupBufferSeconds,
         'hlsPrefetchEnabled': widget.hlsPrefetchEnabled,
-        'videoDecoderPreference': ExoVideoDecodeMode.from(widget.videoDecoderPreference).name,
+        'videoDecoderPreference': ExoVideoDecodeMode.from(
+          widget.videoDecoderPreference,
+        ).name,
         'audioDecoderPreference': widget.audioDecoderPreference.name,
         'mediaSessionEnabled': widget.mediaSessionEnabled,
         'normalizeMovies': widget.normalizeMovies,

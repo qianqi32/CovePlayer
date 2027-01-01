@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -124,7 +125,8 @@ class SessionController extends ChangeNotifier {
   void reportLibraryAccess(Server server, {required bool authorized}) {
     final current = _servers.where((item) => item.id == server.id).firstOrNull;
     if (current == null ||
-        _serverSessionFingerprint(current) != _serverSessionFingerprint(server)) {
+        _serverSessionFingerprint(current) !=
+            _serverSessionFingerprint(server)) {
       return;
     }
     final changed = authorized
@@ -214,7 +216,9 @@ class SessionController extends ChangeNotifier {
     required VoidCallback onSaving,
   }) async {
     final server = await _authenticator.quickConnect(
-      serverUrl: serverUrl, onCode: onCode, cancel: cancel,
+      serverUrl: serverUrl,
+      onCode: onCode,
+      cancel: cancel,
     );
     if (_isDisposed || cancel.isCompleted) throw http.RequestAbortedException();
     onSaving();
@@ -228,7 +232,10 @@ class SessionController extends ChangeNotifier {
     if (server.kind != ServerKind.plex) throw ArgumentError('无效的 Plex 会话');
     final previous = _servers.where((s) => s.id == server.id).firstOrNull;
     if (previous != null) {
-      final routes = {for (final r in [...server.manualRoutes, ...previous.manualRoutes]) r.url: r};
+      final routes = {
+        for (final r in [...server.manualRoutes, ...previous.manualRoutes])
+          r.url: r,
+      };
       server = server.copyWith(
         note: previous.note,
         icon: previous.icon,
@@ -241,7 +248,9 @@ class SessionController extends ChangeNotifier {
         lastOpenedAt: previous.lastOpenedAt,
         manualRoutes: routes.values.toList(),
         routeOrder: previous.routeOrder,
-        hiddenRouteUrls: previous.hiddenRouteUrls.where((url) => url != server.url).toList(),
+        hiddenRouteUrls: previous.hiddenRouteUrls
+            .where((url) => url != server.url)
+            .toList(),
       );
     }
     await _saveLogin(server);
@@ -277,7 +286,8 @@ class SessionController extends ChangeNotifier {
     );
     if (existing == null ||
         existing.kind != kind ||
-        _normalizeRouteUrl(serverUrl) != _normalizeRouteUrl(existing.originUrl) ||
+        _normalizeRouteUrl(serverUrl) !=
+            _normalizeRouteUrl(existing.originUrl) ||
         existing.originUrl == existing.url ||
         existing.userId != authenticated.userId) {
       return authenticated;
@@ -308,7 +318,8 @@ class SessionController extends ChangeNotifier {
         _servers = [..._servers.where((item) => item.id != server.id), server];
         _expiredSessions.remove(server.id);
         _serverReachability[server.id] = true;
-        if (_activeServer == null || _activeServer!.id == server.id) _activeServer = server;
+        if (_activeServer == null || _activeServer!.id == server.id)
+          _activeServer = server;
         await _rememberPassword(server, draft.password);
         results.add(BatchServerImportResult(draft: draft));
       } on ServerAuthenticationException catch (error) {
@@ -442,7 +453,11 @@ class SessionController extends ChangeNotifier {
         } on http.RequestAbortedException {
           return null;
         } on ServerAuthenticationException catch (error) {
-          return (id: server.id, reachable: false, expired: error.statusCode == 401);
+          return (
+            id: server.id,
+            reachable: false,
+            expired: error.statusCode == 401,
+          );
         } on Object {
           return (id: server.id, reachable: false, expired: false);
         }
@@ -649,10 +664,7 @@ class SessionController extends ChangeNotifier {
     _expiredSessions.removeAll([server.id, updated.id]);
     _servers = [
       for (final item in _servers)
-        if (item.id == server.id)
-          updated
-        else if (item.id != updated.id)
-          item,
+        if (item.id == server.id) updated else if (item.id != updated.id) item,
     ];
     _serverReachability
       ..remove(server.id)

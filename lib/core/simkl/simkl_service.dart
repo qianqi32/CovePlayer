@@ -258,7 +258,12 @@ class SimklService extends ChangeNotifier {
     await load();
     await _serialize(() async {
       if (!playbackSyncEnabled || syncRevision != _playbackSyncRevision) return;
-      await _pending.send(media, action, progress, () => _submit(action, progress, media));
+      await _pending.send(
+        media,
+        action,
+        progress,
+        () => _submit(action, progress, media),
+      );
       _notify();
     });
   }
@@ -275,14 +280,24 @@ class SimklService extends ChangeNotifier {
         final media = Map<String, Object>.from(row['media'] as Map);
         final remote = await playbackProgress(media, syncRevision: revision);
         await _serialize(() async {
-          if (!playbackSyncEnabled || revision != playbackSyncRevision ||
-              !_pending.entries.any((current) => identical(current.value, row))) {
+          if (!playbackSyncEnabled ||
+              revision != playbackSyncRevision ||
+              !_pending.entries.any(
+                (current) => identical(current.value, row),
+              )) {
             return;
           }
-          if (remote != null && remote.episodeUncertain) throw const SimklException('分集匹配失败');
+          if (remote != null && remote.episodeUncertain)
+            throw const SimklException('分集匹配失败');
           final date = DateTime.parse(row['at'] as String);
-          if (remote == null || !remote.sameEpisode || remote.pausedAt?.isBefore(date) == true) {
-            await _submit(row['action'] as String, (row['progress'] as num).toDouble(), media);
+          if (remote == null ||
+              !remote.sameEpisode ||
+              remote.pausedAt?.isBefore(date) == true) {
+            await _submit(
+              row['action'] as String,
+              (row['progress'] as num).toDouble(),
+              media,
+            );
           }
           await _pending.update(entry.key, null);
           _notify();
@@ -295,60 +310,64 @@ class SimklService extends ChangeNotifier {
     }
   }
 
-  Future<void> _submit(String action, double progress, Map<String, Object> media) async {
-      _clearPlaybackCache();
-      final expiresAt = _account!['expires_at'] as int;
-      if (DateTime.now().millisecondsSinceEpoch >= expiresAt - 60000) {
-        await _refresh();
-      }
-      final uri = Uri.https('api.simkl.com', '/scrobble/$action', {
-        'client_id': config.simklClientId,
-        'app-name': 'coveplayer',
-        'app-version': _appVersion,
-      });
-      final body = jsonEncode({
-        ...media,
-        'progress': double.parse(progress.clamp(0, 100).toStringAsFixed(2)),
-      });
-      Future<http.Response> send() => _request(
-        () => _client.post(
-          uri,
-          headers: {
-            'Authorization': 'Bearer ${_account!['access_token']}',
-            'Content-Type': 'application/json',
-            'User-Agent': 'CovePlayer/$_appVersion',
-          },
-          body: body,
-        ),
-      );
-      var response = await send();
-      if (response.statusCode == 401) {
-        await _refresh();
-        response = await send();
-      }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw SimklException('Simkl 同步失败（HTTP ${response.statusCode}）');
-      }
-      Object? decoded;
-      try {
-        decoded = jsonDecode(response.body);
-      } on FormatException {
-        throw const SimklException('Simkl 返回了无法识别的同步结果');
-      }
-      final result = decoded is Map ? decoded['action'] : null;
-      final accepted = switch (action) {
-        'start' => result == 'start',
-        'pause' => result == 'pause',
-        'stop' => result == 'pause' || result == 'scrobble',
-        _ => false,
-      };
-      if (!accepted) {
-        throw const SimklException('Simkl 未确认播放记录');
-      }
-      if (syncError != null) {
-        syncError = null;
-        _notify();
-      }
+  Future<void> _submit(
+    String action,
+    double progress,
+    Map<String, Object> media,
+  ) async {
+    _clearPlaybackCache();
+    final expiresAt = _account!['expires_at'] as int;
+    if (DateTime.now().millisecondsSinceEpoch >= expiresAt - 60000) {
+      await _refresh();
+    }
+    final uri = Uri.https('api.simkl.com', '/scrobble/$action', {
+      'client_id': config.simklClientId,
+      'app-name': 'coveplayer',
+      'app-version': _appVersion,
+    });
+    final body = jsonEncode({
+      ...media,
+      'progress': double.parse(progress.clamp(0, 100).toStringAsFixed(2)),
+    });
+    Future<http.Response> send() => _request(
+      () => _client.post(
+        uri,
+        headers: {
+          'Authorization': 'Bearer ${_account!['access_token']}',
+          'Content-Type': 'application/json',
+          'User-Agent': 'CovePlayer/$_appVersion',
+        },
+        body: body,
+      ),
+    );
+    var response = await send();
+    if (response.statusCode == 401) {
+      await _refresh();
+      response = await send();
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SimklException('Simkl 同步失败（HTTP ${response.statusCode}）');
+    }
+    Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw const SimklException('Simkl 返回了无法识别的同步结果');
+    }
+    final result = decoded is Map ? decoded['action'] : null;
+    final accepted = switch (action) {
+      'start' => result == 'start',
+      'pause' => result == 'pause',
+      'stop' => result == 'pause' || result == 'scrobble',
+      _ => false,
+    };
+    if (!accepted) {
+      throw const SimklException('Simkl 未确认播放记录');
+    }
+    if (syncError != null) {
+      syncError = null;
+      _notify();
+    }
   }
 
   Future<SimklPlaybackRecord?> playbackProgress(
@@ -453,7 +472,9 @@ class SimklService extends ChangeNotifier {
         }
       }
       if (matching == null) return null;
-      final pausedAt = DateTime.tryParse(matching['paused_at']?.toString() ?? '');
+      final pausedAt = DateTime.tryParse(
+        matching['paused_at']?.toString() ?? '',
+      );
       final progress = matching['progress'];
       if (progress is! num ||
           !progress.isFinite ||
@@ -462,7 +483,10 @@ class SimklService extends ChangeNotifier {
         throw const SimklException('Simkl 暂停记录的进度不明确');
       }
       if (movie != null) {
-        return SimklPlaybackRecord(progress: progress.toDouble(), pausedAt: pausedAt);
+        return SimklPlaybackRecord(
+          progress: progress.toDouble(),
+          pausedAt: pausedAt,
+        );
       }
 
       final episode = matching['episode'];

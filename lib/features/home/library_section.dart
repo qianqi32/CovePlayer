@@ -92,16 +92,27 @@ class _LibrarySectionsState extends State<LibrarySections> {
     final server = widget.server;
     final controller = _libraries;
     try {
-      final items = await _repository.libraries(server, abortTrigger: abortTrigger);
-      if (mounted && controller == _libraries && widget.publishWindowsLibraries) {
+      final items = await _repository.libraries(
+        server,
+        abortTrigger: abortTrigger,
+      );
+      if (mounted &&
+          controller == _libraries &&
+          widget.publishWindowsLibraries) {
         WindowsLibrariesLoaded(server, items, true).dispatch(context);
       }
       return items;
     } catch (error) {
-      if (mounted && controller == _libraries && widget.publishWindowsLibraries) {
-        final expired = error is MediaServerException && error.statusCode == 401;
-        WindowsLibrariesLoaded(server, controller.data, expired ? false : null)
-            .dispatch(context);
+      if (mounted &&
+          controller == _libraries &&
+          widget.publishWindowsLibraries) {
+        final expired =
+            error is MediaServerException && error.statusCode == 401;
+        WindowsLibrariesLoaded(
+          server,
+          controller.data,
+          expired ? false : null,
+        ).dispatch(context);
       }
       rethrow;
     }
@@ -521,15 +532,22 @@ class _LibraryRailState extends State<_LibraryRail> {
 
   Future<MediaItemPage> _fetch([Future<void>? abortTrigger]) {
     if (widget.library.isLiveTvLibrary) {
-      return widget.repository.liveChannels(widget.server, abortTrigger: abortTrigger);
+      return widget.repository.liveChannels(
+        widget.server,
+        abortTrigger: abortTrigger,
+      );
     }
     if (widget.library.isMusicLibrary) {
       return widget.repository.musicAlbums(
-        widget.server, widget.library.id, abortTrigger: abortTrigger,
+        widget.server,
+        widget.library.id,
+        abortTrigger: abortTrigger,
       );
     }
     return widget.repository.items(
-      widget.server, widget.library.id, abortTrigger: abortTrigger,
+      widget.server,
+      widget.library.id,
+      abortTrigger: abortTrigger,
     );
   }
 
@@ -584,41 +602,50 @@ class _LibraryRailState extends State<_LibraryRail> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-if(!fluentWindows)Padding(
-            padding: EdgeInsets.fromLTRB(
-              widget.horizontalPadding,
-              fluentWindows ? 20 : 22,
-              widget.horizontalPadding,
-              fluentWindows ? 10 : 10,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.library.title,
-style: Theme.of(context).textTheme.titleLarge,
+          if (!fluentWindows)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                widget.horizontalPadding,
+                fluentWindows ? 20 : 22,
+                widget.horizontalPadding,
+                fluentWindows ? 10 : 10,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.library.title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
-                ),
-                if (_items.refreshError != null)
-                  CoveIconButton(
-                    onPressed: _items.refresh,
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: context.l10n.text('刷新'),
+                  if (_items.refreshError != null)
+                    CoveIconButton(
+                      onPressed: _items.refresh,
+                      icon: const Icon(Icons.refresh_rounded),
+                      tooltip: context.l10n.text('刷新'),
+                    ),
+                  CoveButton(
+                    tone: CoveButtonTone.text,
+                    onPressed: () => _openLibraryRoute(
+                      context,
+                      widget.server,
+                      widget.library,
+                    ),
+                    child: Text(context.l10n.text('更多')),
                   ),
-                CoveButton(
-                  tone: CoveButtonTone.text,
-                  onPressed: () =>
-                      _openLibraryRoute(context, widget.server, widget.library),
-                  child: Text(context.l10n.text('更多')),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           MediaRail(
-title: fluentWindows?widget.library.title:'',onViewAll:fluentWindows?()=>_openLibraryRoute(context,widget.server,widget.library):null,onRefresh:_items.refreshError==null?null:_items.refresh,
+            title: fluentWindows ? widget.library.title : '',
+            onViewAll: fluentWindows
+                ? () =>
+                      _openLibraryRoute(context, widget.server, widget.library)
+                : null,
+            onRefresh: _items.refreshError == null ? null : _items.refresh,
             server: widget.server,
             items: items,
-showHeader:fluentWindows,
+            showHeader: fluentWindows,
             horizontalPadding: widget.horizontalPadding,
             landscape: widget.landscape,
             onOpen: (item) => Navigator.of(context).pushNamed(

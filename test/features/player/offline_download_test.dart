@@ -80,9 +80,13 @@ void main() {
     test(
       'management page exposes pause, resume, retry, and removal actions',
       () {
-        final page = ['page', 'content'].map((part) =>
-            File('lib/features/player/offline_downloads_$part.dart')
-                .readAsStringSync()).join('\n');
+        final page = ['page', 'content']
+            .map(
+              (part) =>
+                  File('lib/features/player/offline_downloads_$part.dart')
+                      .readAsStringSync(),
+            )
+            .join('\n');
         final detail = File('lib/features/library/media_detail_page.dart')
             .readAsStringSync();
 

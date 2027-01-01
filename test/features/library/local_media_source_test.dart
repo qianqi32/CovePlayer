@@ -14,48 +14,36 @@ void main() {
   setUp(() async {
     root = await Directory.systemTemp.createTemp('cove-local-media-source-');
     cacheRoot = await Directory.systemTemp.createTemp('cove-local-subtitles-');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie.mp4',
-    ).writeAsString('not a real movie');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie.poster.jpg',
-    ).writeAsString('poster');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie.backdrop.png',
-    ).writeAsString('backdrop');
-    await File(
-      '${root.path}${Platform.pathSeparator}ignored.txt',
-    ).writeAsString('not media');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie.zh-CN.srt',
-    ).writeAsString('subtitle');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie.mp4.forced.ass',
-    ).writeAsString('subtitle');
-    await File(
-      '${root.path}${Platform.pathSeparator}Movie 2.srt',
-    ).writeAsString('unrelated subtitle');
+    await File('${root.path}${Platform.pathSeparator}Movie.mp4')
+        .writeAsString('not a real movie');
+    await File('${root.path}${Platform.pathSeparator}Movie.poster.jpg')
+        .writeAsString('poster');
+    await File('${root.path}${Platform.pathSeparator}Movie.backdrop.png')
+        .writeAsString('backdrop');
+    await File('${root.path}${Platform.pathSeparator}ignored.txt')
+        .writeAsString('not media');
+    await File('${root.path}${Platform.pathSeparator}Movie.zh-CN.srt')
+        .writeAsString('subtitle');
+    await File('${root.path}${Platform.pathSeparator}Movie.mp4.forced.ass')
+        .writeAsString('subtitle');
+    await File('${root.path}${Platform.pathSeparator}Movie 2.srt')
+        .writeAsString('unrelated subtitle');
 
     final season = Directory('${root.path}${Platform.pathSeparator}Season');
     await season.create();
-    await File(
-      '${season.path}${Platform.pathSeparator}Episode 02.mkv',
-    ).writeAsString('not a real episode');
-    await File(
-      '${season.path}${Platform.pathSeparator}Episode 01.mkv',
-    ).writeAsString('not a real episode');
-    await File(
-      '${season.path}${Platform.pathSeparator}backdrop.webp',
-    ).writeAsString('season backdrop');
+    await File('${season.path}${Platform.pathSeparator}Episode 02.mkv')
+        .writeAsString('not a real episode');
+    await File('${season.path}${Platform.pathSeparator}Episode 01.mkv')
+        .writeAsString('not a real episode');
+    await File('${season.path}${Platform.pathSeparator}backdrop.webp')
+        .writeAsString('season backdrop');
 
-    await File(
-      '${season.path}${Platform.pathSeparator}Episode 02.poster.jpg',
-    ).writeAsString('poster');
+    await File('${season.path}${Platform.pathSeparator}Episode 02.poster.jpg')
+        .writeAsString('poster');
     final audio = Directory('${root.path}${Platform.pathSeparator}Audio');
     await audio.create();
-    await File(
-      '${audio.path}${Platform.pathSeparator}Track.mp3',
-    ).writeAsString('not a real track');
+    await File('${audio.path}${Platform.pathSeparator}Track.mp3')
+        .writeAsString('not a real track');
 
     source = LocalMediaSource(
       root: root,

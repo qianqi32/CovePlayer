@@ -59,8 +59,8 @@ class _LocalMediaPlayerPageState extends State<LocalMediaPlayerPage> {
       if (_disposed) {
         throw StateError('The local media page was disposed.');
       }
-      final queue = widget.queue ??
-          await widget.source.queueFor(widget.resource.ref);
+      final queue =
+          widget.queue ?? await widget.source.queueFor(widget.resource.ref);
       if (_disposed) {
         throw StateError('The local media page was disposed.');
       }

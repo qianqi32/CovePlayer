@@ -13,26 +13,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('CoveWindowsFluentTokens exposes layered surfaces and rounded radii', () {
-    expect(CoveWindowsFluentTokens.sectionRadius, 20);
-    expect(CoveWindowsFluentTokens.controlRadius, 999);
-    expect(CoveWindowsFluentTokens.cardRadius, 14);
+  test(
+    'CoveWindowsFluentTokens exposes layered surfaces and rounded radii',
+    () {
+      expect(CoveWindowsFluentTokens.sectionRadius, 20);
+      expect(CoveWindowsFluentTokens.controlRadius, 999);
+      expect(CoveWindowsFluentTokens.cardRadius, 14);
 
-    for (final brightness in Brightness.values) {
-      final page = CoveWindowsFluentTokens.pageBackground(brightness);
-      final pane = CoveWindowsFluentTokens.paneBackground(brightness);
-      final surface = CoveWindowsFluentTokens.contentSurface(brightness);
-      final secondary =
-          CoveWindowsFluentTokens.contentSurfaceSecondary(brightness);
-      expect(page, isNot(pane));
-      expect(pane, isNot(surface));
-      expect(surface, isNot(secondary));
-      expect(
-        CoveWindowsFluentTokens.subtleBorder(brightness).a,
-        lessThan(0.2),
-      );
-    }
-  });
+      for (final brightness in Brightness.values) {
+        final page = CoveWindowsFluentTokens.pageBackground(brightness);
+        final pane = CoveWindowsFluentTokens.paneBackground(brightness);
+        final surface = CoveWindowsFluentTokens.contentSurface(brightness);
+        final secondary = CoveWindowsFluentTokens.contentSurfaceSecondary(
+          brightness,
+        );
+        expect(page, isNot(pane));
+        expect(pane, isNot(surface));
+        expect(surface, isNot(secondary));
+        expect(
+          CoveWindowsFluentTokens.subtleBorder(brightness).a,
+          lessThan(0.2),
+        );
+      }
+    },
+  );
 
   testWidgets(
     'Windows landscape resume card isolates quick-play from card detail tap',
@@ -128,11 +132,12 @@ void main() {
 
   test('Phase 1 contracts keep Win32 Mica Alt, workspace chrome, and settings locate', () {
     final win32 = File('windows/runner/win32_window.cpp').readAsStringSync();
-    final navWin = File('lib/app/cove_navigation_windows.dart').readAsStringSync();
-    final settingsSupport = File(
-      'lib/features/home/home_settings_support.dart',
-    ).readAsStringSync();
-    final settings = File('lib/features/home/home_settings.dart').readAsStringSync();
+    final navWin = File('lib/app/cove_navigation_windows.dart')
+        .readAsStringSync();
+    final settingsSupport = File('lib/features/home/home_settings_support.dart')
+        .readAsStringSync();
+    final settings = File('lib/features/home/home_settings.dart')
+        .readAsStringSync();
 
     expect(win32, contains('DWMWA_SYSTEMBACKDROP_TYPE'));
     expect(win32, contains('DWMSBT_TABBEDWINDOW'));

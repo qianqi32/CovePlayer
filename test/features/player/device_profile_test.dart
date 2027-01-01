@@ -145,18 +145,24 @@ void main() {
         });
         expect((video['VideoCodec'] as String).split(','), contains('h264'));
         expect((video['AudioCodec'] as String).split(','), contains('aac'));
-        expect(capabilities.subtitleProfiles, containsAll([
-          {'Format': 'srt', 'Method': 'External'},
-          {'Format': 'vtt', 'Method': 'External'},
-          {'Format': 'ass', 'Method': 'External'},
-        ]));
+        expect(
+          capabilities.subtitleProfiles,
+          containsAll([
+            {'Format': 'srt', 'Method': 'External'},
+            {'Format': 'vtt', 'Method': 'External'},
+            {'Format': 'ass', 'Method': 'External'},
+          ]),
+        );
         if (runtime == PlaybackRuntime.androidMpv) {
           final containers = (video['Container'] as String).split(',');
           expect(containers, containsAll(['mpegts', 'm2ts']));
-          expect(capabilities.subtitleProfiles, containsAll([
-            {'Format': 'pgssub', 'Method': 'Embed'},
-            {'Format': 'vobsub', 'Method': 'Embed'},
-          ]));
+          expect(
+            capabilities.subtitleProfiles,
+            containsAll([
+              {'Format': 'pgssub', 'Method': 'Embed'},
+              {'Format': 'vobsub', 'Method': 'Embed'},
+            ]),
+          );
         }
       }
     });

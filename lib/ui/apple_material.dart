@@ -268,7 +268,8 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
   final _contentKey = GlobalKey();
   bool _moving = false;
 
-  bool get _inTransition => _entrance?.isAnimating == true || _cover?.isAnimating == true;
+  bool get _inTransition =>
+      _entrance?.isAnimating == true || _cover?.isAnimating == true;
 
   void _routeStatus(AnimationStatus status) {
     final moving = _inTransition;
@@ -301,7 +302,8 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
     String role,
     double pixelRatio,
     Size screenSize,
-  })? _diagnosticState;
+  })?
+  _diagnosticState;
   int _postflightAttempts = 0;
 
   bool get _supported =>
@@ -352,7 +354,11 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
 
   void _publishPath() {
     final diagnostic = _diagnosticState;
-    if (!mounted || _moving || diagnostic == null || diagnostic.role != widget.role) return;
+    if (!mounted ||
+        _moving ||
+        diagnostic == null ||
+        diagnostic.role != widget.role)
+      return;
     final path = diagnostic.path;
     final root = context.findRenderObject();
     final rect = root is RenderBox && root.attached && root.hasSize
@@ -361,7 +367,8 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
             Offset.zero & root.size,
           )
         : null;
-    final premiumNode = path == AppleMaterialPath.opticalCompositor &&
+    final premiumNode =
+        path == AppleMaterialPath.opticalCompositor &&
         root != null &&
         _containsPremiumNode(root);
     AppleMaterialDiagnostics.publish(
@@ -424,7 +431,9 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
         : optical
         ? 'prism_shared_capture'
         : requestedLiquid
-        ? (prism.LiquidGlass.shaderFailed ? 'shader_load_failed' : 'capture_unavailable')
+        ? (prism.LiquidGlass.shaderFailed
+              ? 'shader_load_failed'
+              : 'capture_unavailable')
         : 'frosted_preference';
     // 共用角色的浮层不发布单实例快照，动画位移也不触发材质复查。
     final transient =
@@ -473,10 +482,11 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
       final style = widget.role == 'cupertino-menu'
           ? prism.LiquidGlassStyle.menu(scheme)
           : prism.LiquidGlassStyle.regular(scheme);
-      final tint = widget.opticalTint ?? (widget.brightness != null &&
-              widget.brightness != scheme.brightness
-          ? widget.fillColor.withValues(alpha: .28)
-          : null);
+      final tint =
+          widget.opticalTint ??
+          (widget.brightness != null && widget.brightness != scheme.brightness
+              ? widget.fillColor.withValues(alpha: .28)
+              : null);
       surface = prism.LiquidGlass(
         style: tint == null ? style : style.copyWith(tint: tint),
         borderRadius: widget.borderRadius,

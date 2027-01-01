@@ -30,8 +30,9 @@ extension _PlayerPageOtherSources on _PlayerPageState {
   }
 
   List<Server> get _otherPlaybackServers => externalSearchScope(
-    (widget.sessionController?.servers ?? const <Server>[])
-        .where((server) => server.id != _activeServer.id),
+    (widget.sessionController?.servers ?? const <Server>[]).where(
+      (server) => server.id != _activeServer.id,
+    ),
     widget.preferences.playerUiPreferences,
   );
 
@@ -69,20 +70,27 @@ extension _PlayerPageOtherSources on _PlayerPageState {
         ),
       ),
     );
-    if (selected == null || !mounted || _isLeaving || run != _playbackRuns.run) return;
+    if (selected == null || !mounted || _isLeaving || run != _playbackRuns.run)
+      return;
     if (selected.entry.server.id == _activeServer.id &&
         selected.entry.item.id == _target.itemId) {
       await _selectPlaybackMediaSource(selected.source);
       return;
     }
     final destination = selected.entry.item;
-    final position = await _versionPosition(selected.source.runtimeTicks ?? destination.runtimeTicks);
+    final position = await _versionPosition(
+      selected.source.runtimeTicks ?? destination.runtimeTicks,
+    );
     if (position == null || !mounted || run != _playbackRuns.run) return;
     var queue = [destination];
     if (destination.type == 'Episode') {
       try {
-        final episodes = await _repository.episodeQueue(selected.entry.server,destination);
-        if (episodes.any((episode) => episode.id == destination.id)) queue = episodes;
+        final episodes = await _repository.episodeQueue(
+          selected.entry.server,
+          destination,
+        );
+        if (episodes.any((episode) => episode.id == destination.id))
+          queue = episodes;
       } on Object {
         if (!mounted || run != _playbackRuns.run) return;
         showCoveFeedback(context, context.l10n.text('无法加载分集列表，仅播放当前集'));
@@ -327,7 +335,10 @@ class _PlayerOtherSourceRowCard extends StatelessWidget {
     final source = choice.source;
     final range = _playerDynamicRangeBadgeLabel(source.videoRange);
     if (_isCupertinoAndroidPlayer(context)) {
-      return _buildCupertinoCard(context, showBadges ? source.specificationLabels : const []);
+      return _buildCupertinoCard(
+        context,
+        showBadges ? source.specificationLabels : const [],
+      );
     }
     return DecoratedBox(
       position: DecorationPosition.foreground,
@@ -644,7 +655,9 @@ String? _playerDynamicRangeBadgeLabel(String? videoRange) {
   final value = videoRange?.trim();
   if (value == null || value.isEmpty) return null;
   final normalized = value.toLowerCase();
-  if (normalized == 'dv' || normalized.contains('dovi') || normalized.contains('dolby')) {
+  if (normalized == 'dv' ||
+      normalized.contains('dovi') ||
+      normalized.contains('dolby')) {
     return 'DV';
   }
   if (normalized.contains('hdr10+') || normalized.contains('hdr10plus')) {

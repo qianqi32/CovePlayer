@@ -84,7 +84,9 @@ extension AppPreferencesAppearance on AppPreferences {
     final previous = AppPreferences._opaqueArgb(original);
     final next = AppPreferences._opaqueArgb(value);
     if (!_accentColors.contains(previous)) return;
-    _accentColors = {for (final color in _accentColors) color == previous ? next : color}.toList();
+    _accentColors = {
+      for (final color in _accentColors) color == previous ? next : color,
+    }.toList();
     _accentColor = next;
     notifyListeners();
     await _writeAccentPreferences();
@@ -94,14 +96,20 @@ extension AppPreferencesAppearance on AppPreferences {
     if (_playerFollowAccent == value) return;
     _playerFollowAccent = value;
     notifyListeners();
-    await _storage.write(key: AppPreferences._playerFollowAccentKey, value: value.toString());
+    await _storage.write(
+      key: AppPreferences._playerFollowAccentKey,
+      value: value.toString(),
+    );
   }
 
   Future<void> setThemeColorStyle(CoveColorStyle value) async {
     if (_themeColorStyle == value) return;
     _themeColorStyle = value;
     notifyListeners();
-    await _storage.write(key: AppPreferences._themeColorStyleKey, value: value.name);
+    await _storage.write(
+      key: AppPreferences._themeColorStyleKey,
+      value: value.name,
+    );
   }
 
   Future<void> addAccentColor(Color value) async {
@@ -214,10 +222,13 @@ extension AppPreferencesAppearance on AppPreferences {
   ) async {
     final previous = _cupertinoHomePages;
     if (previous.isNotEmpty) return;
-    final stored = await _storage.read(key: AppPreferences._cupertinoHomePagesKey);
+    final stored = await _storage.read(
+      key: AppPreferences._cupertinoHomePagesKey,
+    );
     if (stored != null || !identical(previous, _cupertinoHomePages)) return;
     final pages = CupertinoHomePageConfiguration.listFromJson([page.toJson()]);
-    if (pages == null) throw const FormatException('Invalid Cupertino home page.');
+    if (pages == null)
+      throw const FormatException('Invalid Cupertino home page.');
     await _storage.write(
       key: AppPreferences._cupertinoHomePagesKey,
       value: jsonEncode([pages.single.toJson()]),
@@ -313,7 +324,9 @@ extension AppPreferencesAppearance on AppPreferences {
     final valid = serverIds.toSet();
     final ids = playerUiPreferences.retainedSearchServers(valid);
     if (!listEquals(ids, playerUiPreferences.externalSearchServerIds)) {
-      await setPlayerUiPreferences(playerUiPreferences.copyWith(externalSearchServerIds: ids));
+      await setPlayerUiPreferences(
+        playerUiPreferences.copyWith(externalSearchServerIds: ids),
+      );
     }
     final pages = availableHomePages(valid);
     if (!listEquals(pages, cupertinoHomePages)) {

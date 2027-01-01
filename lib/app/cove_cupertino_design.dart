@@ -921,11 +921,14 @@ class CovePinnedHeader extends StatelessWidget {
         Expanded(
           child: ShaderMask(
             blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
-            ).createShader(Rect.fromLTWH(bounds.left, bounds.top, bounds.width, 12.0)),
+            shaderCallback: (bounds) =>
+                const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+                ).createShader(
+                  Rect.fromLTWH(bounds.left, bounds.top, bounds.width, 12.0),
+                ),
             child: child,
           ),
         ),

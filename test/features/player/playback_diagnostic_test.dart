@@ -9,8 +9,7 @@ void main() {
       category: 'network',
       failureStage: 'source-open',
       occurredAt: DateTime.utc(2026, 8, 4, 12),
-      message:
-          'tcp failed for https://media.example.com/Videos/1?api_key=secret&token=again; X-Emby-Token: header-secret',
+      message: 'tcp failed for https://media.example.com/Videos/1?api_key=secret&token=again; X-Emby-Token: header-secret',
     );
 
     expect(diagnostic.message, contains('tcp failed for <redacted>'));
@@ -37,8 +36,7 @@ void main() {
       engine: 'MPV',
       playMethod: 'DirectStream',
       category: 'Authorization: Basic c2VjcmV0',
-      message:
-          'Authorization: Basic c2VjcmV0; Bearer session-secret; "token": "json-secret"',
+      message: 'Authorization: Basic c2VjcmV0; Bearer session-secret; "token": "json-secret"',
     );
 
     expect(diagnostic.message, contains('Authorization=<redacted>'));
@@ -54,8 +52,7 @@ void main() {
       engine: 'Media3',
       playMethod: 'DirectPlay',
       category: 'decoder',
-      message:
-          'Could not open Private Film on https://emby.example.com because token=session-secret',
+      message: 'Could not open Private Film on https://emby.example.com because token=session-secret',
       sensitiveValues: const [
         'Private Film',
         'https://emby.example.com',

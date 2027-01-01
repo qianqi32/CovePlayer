@@ -12,7 +12,9 @@ typedef _Request = (SendPort, String, String, SubtitleChineseConversion);
 void _convert(_Request request) {
   try {
     final converted = convertChineseSubtitleDocument(
-      request.$2, codec: request.$3, direction: request.$4,
+      request.$2,
+      codec: request.$3,
+      direction: request.$4,
     );
     final cues = parseSubtitleCues(converted, codec: request.$3);
     if (cues.isEmpty) throw const FormatException('字幕无法完整解析或字幕条数过多');
@@ -32,7 +34,9 @@ Future<AutomaticSubtitleResult> convertAutomaticSubtitle({
 }) async {
   final port = ReceivePort();
   final result = Completer<AutomaticSubtitleResult>();
-  unawaited(result.future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
+  unawaited(
+    result.future.then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+  );
   Isolate? isolate;
   var canceled = false;
   final subscription = port.listen((message) {
@@ -60,11 +64,13 @@ Future<AutomaticSubtitleResult> convertAutomaticSubtitle({
   });
   try {
     isolate = await Isolate.spawn<_Request>(
-      _convert, (port.sendPort, document, codec, direction),
+      _convert,
+      (port.sendPort, document, codec, direction),
       onError: port.sendPort,
       onExit: port.sendPort,
     );
-    if (canceled || result.isCompleted) isolate.kill(priority: Isolate.immediate);
+    if (canceled || result.isCompleted)
+      isolate.kill(priority: Isolate.immediate);
     return await result.future;
   } finally {
     timer.cancel();

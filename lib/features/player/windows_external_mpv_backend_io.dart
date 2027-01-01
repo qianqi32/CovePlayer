@@ -360,10 +360,14 @@ class _WindowsMpvIpc {
   }
 }
 
-typedef _GetNamedPipeServerProcessIdNative =
-    Int32 Function(Pointer<Void>, Pointer<Uint32>);
-typedef _GetNamedPipeServerProcessIdDart =
-    int Function(Pointer<Void>, Pointer<Uint32>);
+typedef _GetNamedPipeServerProcessIdNative = Int32 Function(
+  Pointer<Void>,
+  Pointer<Uint32>,
+);
+typedef _GetNamedPipeServerProcessIdDart = int Function(
+  Pointer<Void>,
+  Pointer<Uint32>,
+);
 
 Future<void> _mpvIpcWorker(List<Object?> arguments) async {
   final parent = arguments[0]! as SendPort;

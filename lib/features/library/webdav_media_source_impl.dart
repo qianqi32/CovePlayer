@@ -301,7 +301,9 @@ class WebDavMediaSource
       final audioResult = await _proxyAudioTracks(sidecars.audio, leasedUris);
       _ensureActive(generation);
       Uri? danmakuUri = sidecars.danmakuUri;
-      if (danmakuUri != null && _proxy.isSupported && danmakuUri.scheme != 'file') {
+      if (danmakuUri != null &&
+          _proxy.isSupported &&
+          danmakuUri.scheme != 'file') {
         try {
           danmakuUri = await _proxy.urlFor(danmakuUri);
           leasedUris.add(danmakuUri);
@@ -320,10 +322,9 @@ class WebDavMediaSource
         externalAudioTracks: audioResult.tracks,
         externalAudioFailures: audioResult.failures,
         danmakuUri: danmakuUri,
-        danmakuHeaders:
-            danmakuUri != null && !_proxy.isSupported
-                ? _transport.playbackHeaders
-                : const {},
+        danmakuHeaders: danmakuUri != null && !_proxy.isSupported
+            ? _transport.playbackHeaders
+            : const {},
         lease: lease,
       );
     } catch (_) {

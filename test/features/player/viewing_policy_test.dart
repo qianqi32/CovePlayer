@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:cove_player/core/network/origin_traffic_gate.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/player/viewing_policy.dart';
@@ -12,8 +13,16 @@ void main() {
     var api = 0;
     var images = 0;
     final pending = [
-      for (var i = 0; i < 5; i++) gate.run(uri, () { api++; return release.future; }),
-      for (var i = 0; i < 8; i++) gate.run(uri, () { images++; return release.future; }, image: true),
+      for (var i = 0; i < 5; i++)
+        gate.run(uri, () {
+          api++;
+          return release.future;
+        }),
+      for (var i = 0; i < 8; i++)
+        gate.run(uri, () {
+          images++;
+          return release.future;
+        }, image: true),
     ];
     await Future<void>.delayed(const Duration(milliseconds: 240));
     expect(api, 3);
@@ -27,10 +36,19 @@ void main() {
     gate.response(uri, 503, null);
     expect(gate.remaining(uri.origin), Duration.zero);
     gate.response(uri, 429, '1');
-    expect(gate.remaining(uri.resolve('/img').origin).inMilliseconds, inInclusiveRange(4500,5000));
+    expect(
+      gate.remaining(uri.resolve('/img').origin).inMilliseconds,
+      inInclusiveRange(4500, 5000),
+    );
     gate.response(uri, 503, '500');
-    expect(gate.remaining(uri.origin).inSeconds, inInclusiveRange(119,120));
-    expect(parseRetryAfter('Wed, 21 Oct 2015 07:28:00 GMT', DateTime.utc(2015,10,21,7,27)), const Duration(minutes: 1));
+    expect(gate.remaining(uri.origin).inSeconds, inInclusiveRange(119, 120));
+    expect(
+      parseRetryAfter(
+        'Wed, 21 Oct 2015 07:28:00 GMT',
+        DateTime.utc(2015, 10, 21, 7, 27),
+      ),
+      const Duration(minutes: 1),
+    );
   });
   testWidgets('进退只在上方两角取消', (tester) async {
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
@@ -40,7 +58,11 @@ void main() {
   });
   test('母语关闭，外语优先母语，手动语言可持久化', () {
     TrackLanguagePreference? choice(String audio) => foreignSubtitleLanguage(
-      preferred: TrackLanguagePreference.system, locale: 'zh', audio: audio, label: '');
+      preferred: TrackLanguagePreference.system,
+      locale: 'zh',
+      audio: audio,
+      label: '',
+    );
     expect(choice('zho'), TrackLanguagePreference.system);
     expect(choice('eng'), TrackLanguagePreference.chinese);
     expect(choice('und'), isNull);

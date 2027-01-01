@@ -3,6 +3,7 @@ import 'package:cove_player/features/player/playback_target.dart';
 import 'package:cove_player/features/servers/server.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+
 import 'dart:io';
 
 const _server = Server(
@@ -17,9 +18,8 @@ const _server = Server(
 
 void main() {
   test('trickplay cache keys isolate server identity and route', () {
-    final source = File(
-      'lib/features/player/jellyfin_trickplay.dart',
-    ).readAsStringSync();
+    final source = File('lib/features/player/jellyfin_trickplay.dart')
+        .readAsStringSync();
 
     expect(source, contains("Uri.encodeComponent(previewServer.id)"));
     expect(source, contains("Uri.encodeComponent(previewServer.url)"));

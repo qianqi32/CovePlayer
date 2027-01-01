@@ -11,9 +11,12 @@ extension _PlayerPageView on _PlayerPageState {
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final touchGesturesEnabled =
         (_isAndroid || _isWindows) && _canUseTouchGestures;
-    final starting = _isAndroid &&
-        !_primaryFirstFrameRendered && !_isCurrentQueueItemAudio &&
-        _playbackRetry == null && !_playbackRuns.failed;
+    final starting =
+        _isAndroid &&
+        !_primaryFirstFrameRendered &&
+        !_isCurrentQueueItemAudio &&
+        _playbackRetry == null &&
+        !_playbackRuns.failed;
     final skipSegment = _activeSkippableSegment;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final playbackRun = _playbackRuns.run;
@@ -43,7 +46,8 @@ extension _PlayerPageView on _PlayerPageState {
               child: Listener(
                 onPointerDown: _onPlayerPointerDown,
                 onPointerMove: (event) {
-                  if (_seekSliderStart != null && _playerTouchPointers.contains(event.pointer)) {
+                  if (_seekSliderStart != null &&
+                      _playerTouchPointers.contains(event.pointer)) {
                     _updateSeekCancellation(event.localPosition);
                   }
                 },
@@ -54,56 +58,117 @@ extension _PlayerPageView on _PlayerPageState {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (!_networkReady && !kIsWeb && (_isAndroid || _isWindows) &&
-                          _isServerPlayback && !_usesMdk && !_target.isLive)
+                      if (!_networkReady &&
+                          !kIsWeb &&
+                          (_isAndroid || _isWindows) &&
+                          _isServerPlayback &&
+                          !_usesMdk &&
+                          !_target.isLive)
                         const SizedBox.shrink()
                       else if (_usesMpv)
                         ClipRect(
                           child: Transform.scale(
                             scale: _videoZoom,
                             child: MpvVideo(
-                              key: ValueKey((playbackRun, useMpvTlsRelay, directRetry)),
+                              key: ValueKey((
+                                playbackRun,
+                                useMpvTlsRelay,
+                                directRetry,
+                              )),
                               useTlsRelay: useMpvTlsRelay,
-                              onRangeStartupFailure: () => _retryMpvDirect(playbackRun),
-                              rangeWorkers: directRetry || kIsWeb || _target.isLive || _target.sourceMimeType != null ||
+                              onRangeStartupFailure: () =>
+                                  _retryMpvDirect(playbackRun),
+                              rangeWorkers:
+                                  directRetry ||
+                                      kIsWeb ||
+                                      _target.isLive ||
+                                      _target.sourceMimeType != null ||
                                       _target.playMethod == 'Transcode' ||
-                                      (_isServerPlayback && !_target.supportsParallelRead)
-                                  ? 0 : widget.preferences.playerUiPreferences.rangeWorkers,
+                                      (_isServerPlayback &&
+                                          !_target.supportsParallelRead)
+                                  ? 0
+                                  : widget
+                                        .preferences
+                                        .playerUiPreferences
+                                        .rangeWorkers,
                               initialVideoWidth: _target.videoWidth,
                               initialVideoHeight: _target.videoHeight,
-                              startupSpeedProfile: widget.preferences.startupSpeedProfile,
-                              simpleStream: !_isBlurayIso && _target.simpleStartupStream,
+                              startupSpeedProfile:
+                                  widget.preferences.startupSpeedProfile,
+                              simpleStream:
+                                  !_isBlurayIso && _target.simpleStartupStream,
                               remoteDirect: _target.isRemoteDirectSource,
-                              skipDurationProbe: _target.isRemoteTransportStream &&
+                              skipDurationProbe:
+                                  _target.isRemoteTransportStream &&
                                   _knownPlaybackDuration() > Duration.zero,
                               isBlurayIso: _isBlurayIso,
                               onDiscChapters: (positions) {
-                                if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
+                                if (!mounted ||
+                                    _isLeaving ||
+                                    playbackRun != _playbackRuns.run)
+                                  return;
                                 _updatePlayerState(() {
-                                  _target = _target.copyWith(chapters: [
-                                    for (final entry in positions.indexed)
-                                      MediaChapter(name: '章节 ${entry.$1 + 1}', position: entry.$2),
-                                  ]);
+                                  _target = _target.copyWith(
+                                    chapters: [
+                                      for (final entry in positions.indexed)
+                                        MediaChapter(
+                                          name: '章节 ${entry.$1 + 1}',
+                                          position: entry.$2,
+                                        ),
+                                    ],
+                                  );
                                 });
                               },
-                              streamingCacheScope: !directRetry && !kIsWeb && _isServerPlayback &&
-                                      !_target.isLive && _target.sourceMimeType == null &&
+                              streamingCacheScope:
+                                  !directRetry &&
+                                      !kIsWeb &&
+                                      _isServerPlayback &&
+                                      !_target.isLive &&
+                                      _target.sourceMimeType == null &&
                                       (_target.playMethod == 'DirectPlay' ||
-                                          (_target.playMethod == 'DirectStream' &&
+                                          (_target.playMethod ==
+                                                  'DirectStream' &&
                                               !_target.isRemoteDirectSource &&
-                                              _source.url.queryParameters.entries.any((entry) =>
-                                                  entry.key.toLowerCase() == 'static' &&
-                                                  entry.value.toLowerCase() == 'true'))) &&
+                                              _source
+                                                  .url
+                                                  .queryParameters
+                                                  .entries
+                                                  .any(
+                                                    (entry) =>
+                                                        entry.key
+                                                                .toLowerCase() ==
+                                                            'static' &&
+                                                        entry.value
+                                                                .toLowerCase() ==
+                                                            'true',
+                                                  ))) &&
                                       _target.mediaSourceId.isNotEmpty &&
-                                      const {'http', 'https'}.contains(_source.url.scheme) &&
-                                      !_source.url.path.toLowerCase().endsWith('.m3u8') &&
-                                      !_source.url.path.toLowerCase().endsWith('.mpd')
-                                  ? playbackCacheScope(_activeServer, _target.itemId, _target.mediaSourceId)
+                                      const {
+                                        'http',
+                                        'https',
+                                      }.contains(_source.url.scheme) &&
+                                      !_source.url.path.toLowerCase().endsWith(
+                                        '.m3u8',
+                                      ) &&
+                                      !_source.url.path.toLowerCase().endsWith(
+                                        '.mpd',
+                                      )
+                                  ? playbackCacheScope(
+                                      _activeServer,
+                                      _target.itemId,
+                                      _target.mediaSourceId,
+                                    )
                                   : null,
-                              streamingCacheLimit: _diskCacheBytes(_preferences.mpvStreamingCacheSize),
+                              streamingCacheLimit: _diskCacheBytes(
+                                _preferences.mpvStreamingCacheSize,
+                              ),
                               onPreloadReuse: () {
-                                if (!mounted || _isLeaving || playbackRun != _playbackRuns.run) return;
-                                _inspectorSnapshot = _inspectorSnapshot.copyWith(preloadRangeReused: true);
+                                if (!mounted ||
+                                    _isLeaving ||
+                                    playbackRun != _playbackRuns.run)
+                                  return;
+                                _inspectorSnapshot = _inspectorSnapshot
+                                    .copyWith(preloadRangeReused: true);
                                 _playbackStatisticsRefresh.value++;
                               },
                               source: _source,
@@ -112,8 +177,15 @@ extension _PlayerPageView on _PlayerPageState {
                               anime4kMode: _preferences.anime4kMode,
                               customConfiguration:
                                   _preferences.mpvCustomConfiguration,
-                              smoothMotion: widget.preferences.playerUiPreferences.mpvSmoothMotionEnabled &&
-                                  !widget.preferences.playerUiPreferences.forceHighestRefreshRate &&
+                              smoothMotion:
+                                  widget
+                                      .preferences
+                                      .playerUiPreferences
+                                      .mpvSmoothMotionEnabled &&
+                                  !widget
+                                      .preferences
+                                      .playerUiPreferences
+                                      .forceHighestRefreshRate &&
                                   View.of(context).display.refreshRate <= 60.5,
                               gpuNextEnabled: _preferences.mpvGpuNextEnabled,
                               hdrSubtitleBrightnessEnabled:
@@ -139,16 +211,25 @@ extension _PlayerPageView on _PlayerPageState {
                               dolbyVisionFixEnabled: _requestDvCorrection,
                               dolbyVisionMode: _dvMode,
                               reconnect: widget.preferences.mpvReconnectEnabled,
-                              hdr: _inspectorUsesSourceVideoMetadata && _target.hasHdrVideo,
+                              hdr:
+                                  _inspectorUsesSourceVideoMetadata &&
+                                  _target.hasHdrVideo,
                               stretchImageSubtitlesEnabled:
                                   _preferences.mpvStretchImageSubtitlesEnabled,
                               bufferPreset: _preferences.mpvBufferPreset,
-                              decoderPreference: playbackRun == _mpvSoftwareRetryRun &&
-                                      _currentDecoder == DecoderPreference.automatic
+                              decoderPreference:
+                                  playbackRun == _mpvSoftwareRetryRun &&
+                                      _currentDecoder ==
+                                          DecoderPreference.automatic
                                   ? DecoderPreference.preferSoftware
                                   : _currentDecoder,
-                              bufferTimeLimit: _cellular?BufferTimeLimit.seconds10:_preferences.mpvBufferTimeLimit,
-                              bufferByteLimit: MpvBufferPolicy.networkLimit(_preferences.mpvBufferByteLimit,_mobileMb),
+                              bufferTimeLimit: _cellular
+                                  ? BufferTimeLimit.seconds10
+                                  : _preferences.mpvBufferTimeLimit,
+                              bufferByteLimit: MpvBufferPolicy.networkLimit(
+                                _preferences.mpvBufferByteLimit,
+                                _mobileMb,
+                              ),
                               audioOutputMode: _preferences.audioOutputMode,
                               musicReplayGainMode: _isCurrentQueueItemAudio
                                   ? widget.preferences.musicReplayGainMode
@@ -354,8 +435,7 @@ extension _PlayerPageView on _PlayerPageState {
                               sourceMimeType: _target.isRemoteTransportStream
                                   ? 'video/mp2t'
                                   : _target.sourceMimeType,
-                              streamingCacheScopeKey:
-                                  _isServerPlayback
+                              streamingCacheScopeKey: _isServerPlayback
                                   ? playbackCacheScope(
                                       _activeServer,
                                       _target.itemId,
@@ -365,24 +445,37 @@ extension _PlayerPageView on _PlayerPageState {
                               sessionId: _media3SessionId,
                               engine: _engine,
                               bufferPreset: _preferences.exoBufferPreset,
-                              startupSpeedProfile: widget.preferences.startupSpeedProfile,
+                              startupSpeedProfile:
+                                  widget.preferences.startupSpeedProfile,
                               startupBufferSeconds:
                                   _preferences.exoStartupBufferSeconds,
                               hlsPrefetchEnabled:
                                   _preferences.exoHlsPrefetchEnabled,
-                              videoDecoderPreference:
-                                  _currentDecoder,
+                              videoDecoderPreference: _currentDecoder,
                               audioDecoderPreference:
                                   _preferences.exoAudioDecoderPreference,
                               mediaSessionEnabled:
                                   _preferences.mediaSessionEnabled,
-                              normalizeMovies: widget.preferences.playerUiPreferences.normalizeMovies,
-                              boostDialogue: widget.preferences.playerUiPreferences.boostDialogue,
+                              normalizeMovies: widget
+                                  .preferences
+                                  .playerUiPreferences
+                                  .normalizeMovies,
+                              boostDialogue: widget
+                                  .preferences
+                                  .playerUiPreferences
+                                  .boostDialogue,
                               exoLibassEnabled: _preferences.exoLibassEnabled,
-                              exoHdrMode: widget.preferences.playerUiPreferences.exoHdrMode,
-                              exoInterpolation: widget.preferences.playerUiPreferences.exoInterpolation,
-                              streamingCacheSizeBytes:
-                                  _diskCacheBytes(_preferences.exoStreamingCacheSize),
+                              exoHdrMode: widget
+                                  .preferences
+                                  .playerUiPreferences
+                                  .exoHdrMode,
+                              exoInterpolation: widget
+                                  .preferences
+                                  .playerUiPreferences
+                                  .exoInterpolation,
+                              streamingCacheSizeBytes: _diskCacheBytes(
+                                _preferences.exoStreamingCacheSize,
+                              ),
                               clearCacheAfterPlayback:
                                   _preferences.exoClearCacheAfterPlayback,
                               bufferTimeLimit: _preferences.exoBufferTimeLimit,
@@ -422,14 +515,16 @@ extension _PlayerPageView on _PlayerPageState {
                                   _preferredSubtitleStreamIndex,
                               initialSubtitleDisabled:
                                   _subtitleSelectionDisabled,
-                              reportContext: _privatePlayback || !_isServerPlayback
+                              reportContext:
+                                  _privatePlayback || !_isServerPlayback
                                   ? null
                                   : {
                                       'serverUrl':
                                           _target.reportServerUrl.isEmpty
                                           ? _activeServer.url
                                           : _target.reportServerUrl,
-                                      'isPlex': _activeServer.kind == ServerKind.plex,
+                                      'isPlex':
+                                          _activeServer.kind == ServerKind.plex,
                                       'isEmby':
                                           _activeServer.kind == ServerKind.emby,
                                       'token': _activeServer.token,
@@ -462,16 +557,16 @@ extension _PlayerPageView on _PlayerPageState {
                                 alignment: Alignment(
                                   0,
                                   (SubtitleLayoutPolicy.resolveSecondaryPosition(
-                                            requestedSecondaryPos:
-                                                _secondarySubtitlePosition,
-                                            primaryBottomPadding:
-                                                _subtitleBottomPadding,
-                                            primaryScale: _subtitleScale,
-                                            secondaryScale:
-                                                _secondarySubtitleScale,
-                                          ) /
-                                          50 -
-                                      1)
+                                                requestedSecondaryPos:
+                                                    _secondarySubtitlePosition,
+                                                primaryBottomPadding:
+                                                    _subtitleBottomPadding,
+                                                primaryScale: _subtitleScale,
+                                                secondaryScale:
+                                                    _secondarySubtitleScale,
+                                              ) /
+                                              50 -
+                                          1)
                                       .clamp(-1.0, 1.0),
                                 ),
                                 child: Text(
@@ -733,9 +828,12 @@ extension _PlayerPageView on _PlayerPageState {
                             onTap: _isAndroid && touchGesturesEnabled
                                 ? null
                                 : _toggleVideoControls,
-                            onTapUp: _isAndroid && touchGesturesEnabled ? _onVideoTapUp : null,
+                            onTapUp: _isAndroid && touchGesturesEnabled
+                                ? _onVideoTapUp
+                                : null,
                             onDoubleTapDown:
-                                _isAndroid || !touchGesturesEnabled ||
+                                _isAndroid ||
+                                    !touchGesturesEnabled ||
                                     (!_preferences.centerDoubleTapEnabled &&
                                         !_preferences.sideDoubleTapSeekEnabled)
                                 ? null
@@ -788,14 +886,22 @@ extension _PlayerPageView on _PlayerPageState {
                           child: _playbackStatisticsOverlay,
                         ),
                       if (starting)
-                        const IgnorePointer(child: ColoredBox(color: Colors.black)),
+                        const IgnorePointer(
+                          child: ColoredBox(color: Colors.black),
+                        ),
                       if (_buffering || starting)
-                        PlayerBufferingIndicator(status: _deviceStatus, isStartup: starting),
+                        PlayerBufferingIndicator(
+                          status: _deviceStatus,
+                          isStartup: starting,
+                        ),
                       if (starting)
                         SafeArea(
                           child: Align(
                             alignment: AlignmentDirectional.topStart,
-                            child: BackButton(color: Colors.white, onPressed: _leavePlayer),
+                            child: BackButton(
+                              color: Colors.white,
+                              onPressed: _leavePlayer,
+                            ),
                           ),
                         ),
                       if (_loadingDanmakuFromApi)
@@ -871,16 +977,42 @@ extension _PlayerPageView on _PlayerPageState {
                             onPressed: () => _skipSegment(skipSegment),
                           ),
                         ),
-                      if (!starting && !_isInPictureInPicture && (!_showControls || _controlsLocked) &&
+                      if (!starting &&
+                          !_isInPictureInPicture &&
+                          (!_showControls || _controlsLocked) &&
                           widget.preferences.playerUiPreferences.playerBadges &&
-                          !widget.preferences.playerUiPreferences.badgesFollowControls)
-                        Positioned(left: 16, top: 12, right: 64,
-                          child: SafeArea(child: IgnorePointer(child: Align(alignment: Alignment.topLeft,
-                            child: MediaBadgeStrip(
-                              source: _target.mediaSources.where((item) => item.id == _target.mediaSourceId).firstOrNull ??
-                                  (_target.mediaSources.length == 1 ? _target.mediaSources.single : null),
-                              snapshot: _inspectorSnapshot, height: 17, onDark: true,
-                            ))))),
+                          !widget
+                              .preferences
+                              .playerUiPreferences
+                              .badgesFollowControls)
+                        Positioned(
+                          left: 16,
+                          top: 12,
+                          right: 64,
+                          child: SafeArea(
+                            child: IgnorePointer(
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: MediaBadgeStrip(
+                                  source:
+                                      _target.mediaSources
+                                          .where(
+                                            (item) =>
+                                                item.id ==
+                                                _target.mediaSourceId,
+                                          )
+                                          .firstOrNull ??
+                                      (_target.mediaSources.length == 1
+                                          ? _target.mediaSources.single
+                                          : null),
+                                  snapshot: _inspectorSnapshot,
+                                  height: 17,
+                                  onDark: true,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_controlsLocked)
                         _UnlockControlsButton(
                           visible: _showControls,
@@ -909,8 +1041,10 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                           ),
                         ),
-                      if (_skipUndo case final undo? when
-                          undo.run == playbackRun && !_isInPictureInPicture && !_controlsLocked)
+                      if (_skipUndo case final undo?
+                          when undo.run == playbackRun &&
+                              !_isInPictureInPicture &&
+                              !_controlsLocked)
                         Positioned(
                           right: 24,
                           bottom: (_showControls ? 128 : 24) + bottomInset,
@@ -975,27 +1109,42 @@ extension _PlayerPageView on _PlayerPageState {
                                               primary: false,
                                               onPressed: _showPlaybackRoutes,
                                             ),
-                                          if (_isServerPlayback && _currentItem != null &&
-                                              (_target.mediaSources.length > 1 ||
-                                                  _otherPlaybackServers.isNotEmpty))
+                                          if (_isServerPlayback &&
+                                              _currentItem != null &&
+                                              (_target.mediaSources.length >
+                                                      1 ||
+                                                  _otherPlaybackServers
+                                                      .isNotEmpty))
                                             _PlayerGlassPillButton(
                                               label: context.l10n.text('切换版本'),
                                               primary: false,
-                                              onPressed: _showOtherPlaybackSources,
+                                              onPressed:
+                                                  _showOtherPlaybackSources,
                                             ),
-                                          if (_runtime == PlaybackRuntime.androidMedia3 &&
-                                              _playbackRetry?.decoderFailure == true &&
-                                              _currentDecoder != DecoderPreference.preferSoftware)
+                                          if (_runtime ==
+                                                  PlaybackRuntime
+                                                      .androidMedia3 &&
+                                              _playbackRetry?.decoderFailure ==
+                                                  true &&
+                                              _currentDecoder !=
+                                                  DecoderPreference
+                                                      .preferSoftware)
                                             _PlayerGlassPillButton(
-                                              label: context.l10n.text('尝试软件解码'),
+                                              label: context.l10n.text(
+                                                '尝试软件解码',
+                                              ),
                                               primary: false,
-                                              onPressed: () => _changeDecoder(DecoderPreference.preferSoftware),
+                                              onPressed: () => _changeDecoder(
+                                                DecoderPreference
+                                                    .preferSoftware,
+                                              ),
                                             ),
                                           if (_supportsInSessionEngineSwitch)
                                             _PlayerGlassPillButton(
                                               label: context.l10n.text('切换内核'),
                                               primary: false,
-                                              onPressed: () => _togglePlaybackEngine(),
+                                              onPressed: () =>
+                                                  _togglePlaybackEngine(),
                                             ),
                                           if (_previousPlaybackSource != null &&
                                               _playbackRuns.failed)
@@ -1024,9 +1173,8 @@ extension _PlayerPageView on _PlayerPageState {
         ),
       ),
     );
-    final darkBase = ThemeData.dark(useMaterial3: true).copyWith(
-      colorScheme: playerColorScheme(widget.preferences),
-    );
+    final darkBase = ThemeData.dark(useMaterial3: true)
+        .copyWith(colorScheme: playerColorScheme(widget.preferences));
     if (_isCupertinoAndroidPlayer(context)) {
       return Theme(
         data: darkBase,
@@ -1047,7 +1195,9 @@ extension _PlayerPageView on _PlayerPageState {
     }
     return Theme(
       data: darkBase,
-      child: _isWindows ? CoveWindowsFluentTheme(child: playerBody) : playerBody,
+      child: _isWindows
+          ? CoveWindowsFluentTheme(child: playerBody)
+          : playerBody,
     );
   }
 }

@@ -56,21 +56,14 @@ void main() {
     expect(card, contains('onSecondaryTapDown:'));
     expect(card, contains('CoveMenuButton('));
     expect(card, contains('? (details) => showMenu(details.localPosition)'));
-    expect(
-      card,
-      contains(
-        'onLongPress: null',
-      ),
-    );
+    expect(card, contains('onLongPress: null'));
   });
 
   test(
     'desktop-only commands use secondary click instead of business long press',
     () {
       final mediaRail = source('lib/features/home/media_rail.dart');
-      final appearance = source(
-        'lib/features/home/theme_palette.dart',
-      );
+      final appearance = source('lib/features/home/theme_palette.dart');
       final servers = source('lib/features/servers/servers_page.dart');
       final fluent = source('lib/app/cove_fluent.dart');
       final player = source('lib/features/player/player_page.dart');
@@ -90,7 +83,10 @@ void main() {
       expect(fluent, contains('onSecondaryTapDown:'));
       expect(fluent, contains('isWindowsDesktop'));
       expect(player, contains('onLongPressStart: !touchGesturesEnabled'));
-      expect(player, contains('(_isAndroid || _isWindows) && _canUseTouchGestures'));
+      expect(
+        player,
+        contains('(_isAndroid || _isWindows) && _canUseTouchGestures'),
+      );
     },
   );
 }

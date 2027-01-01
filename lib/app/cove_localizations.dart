@@ -111,16 +111,11 @@ class CoveLocalizations {
         'Playback changed; the original subtitle search failed: {error}',
     '播放状态已变化；原字幕请求失败：{error}':
         'Playback changed; the original subtitle request failed: {error}',
-    '播放状态已变化，请检查原媒体的字幕下载结果':
-        'Playback changed. Please check the subtitle download for the original media.',
-    '服务器已接受字幕下载请求，后续刷新已取消，请先检查字幕列表':
-        'The server accepted the subtitle download request, but the refresh was canceled. Please check the subtitle list first.',
-    '字幕请求已取消，服务器可能已接收，请先检查字幕列表':
-        'The subtitle request was canceled. The server may have received it; please check the subtitle list first.',
-    '原媒体的字幕下载请求已被服务器接受，后续刷新已取消，请检查原媒体的字幕列表':
-        'The server accepted the subtitle download request for the original media, but the refresh was canceled. Please check its subtitle list.',
-    '原媒体的字幕请求已取消，服务器可能已接收，请检查原媒体的字幕列表':
-        'The subtitle request for the original media was canceled. The server may have received it; please check its subtitle list.',
+    '播放状态已变化，请检查原媒体的字幕下载结果': 'Playback changed. Please check the subtitle download for the original media.',
+    '服务器已接受字幕下载请求，后续刷新已取消，请先检查字幕列表': 'The server accepted the subtitle download request, but the refresh was canceled. Please check the subtitle list first.',
+    '字幕请求已取消，服务器可能已接收，请先检查字幕列表': 'The subtitle request was canceled. The server may have received it; please check the subtitle list first.',
+    '原媒体的字幕下载请求已被服务器接受，后续刷新已取消，请检查原媒体的字幕列表': 'The server accepted the subtitle download request for the original media, but the refresh was canceled. Please check its subtitle list.',
+    '原媒体的字幕请求已取消，服务器可能已接收，请检查原媒体的字幕列表': 'The subtitle request for the original media was canceled. The server may have received it; please check its subtitle list.',
     '显示名称（可选）': 'Display name (optional)',
     '显示密码': 'Show password',
     '隐藏密码': 'Hide password',
@@ -192,8 +187,10 @@ class CoveLocalizations {
     '正式版': 'Stable',
     '尝鲜版': 'Preview',
     '仅接收正式版更新提醒。': 'Get notified about stable releases only.',
-    '接收正式版和 Alpha、Beta 预发布提醒。': 'Get notified about stable, alpha and beta releases.',
-    '按所选渠道检查更新，下载和安装由你决定。': 'Check the selected channel. You decide when to download and install.',
+    '接收正式版和 Alpha、Beta 预发布提醒。':
+        'Get notified about stable, alpha and beta releases.',
+    '按所选渠道检查更新，下载和安装由你决定。':
+        'Check the selected channel. You decide when to download and install.',
     '更新渠道保存失败': 'Could not save the update channel',
     '发现尝鲜版 {version}': 'Preview {version} is available',
     '发现新版本 {version}': 'New version {version} is available',
@@ -335,56 +332,53 @@ class CoveLocalizations {
     '全选': 'Select all',
     '反选': 'Invert selection',
     '重置为默认': 'Reset to default',
-    '清除当前媒体字幕覆盖，保留全局阴影与字体':
-        'Clear subtitle overrides for this media while keeping the global shadow and font',
+    '清除当前媒体字幕覆盖，保留全局阴影与字体': 'Clear subtitle overrides for this media while keeping the global shadow and font',
     '服务器报告其他转码原因': 'The server reported another transcoding reason',
     '选择弹幕来源': 'Choose a danmaku source',
     '记住本季弹幕匹配？': 'Remember this season’s danmaku mapping?',
-    '来源：{provider}，作品：{work}。本季弹幕集号为媒体集号加 {offset}。仅在账户、季、版本和作品均一致且候选唯一时应用；版本依据媒体信息判断，不能保证识别所有不同剪辑，请仅在本季版本一致时启用。保存会替换该来源的旧季规则。使用来源地址取弹幕可能不执行服务端按标题设置的时移。':
-        'Source: {provider}, work: {work}. This season’s danmaku episode number is the media episode number plus {offset}. It is applied only when account, season, version and work match and the candidate is unique. Version matching uses media metadata and cannot identify every different edit; enable only for a consistent season. Saving replaces this source’s earlier season rule. Loading by source URL may not apply server-side title-based time offsets.',
+    '来源：{provider}，作品：{work}。本季弹幕集号为媒体集号加 {offset}。仅在账户、季、版本和作品均一致且候选唯一时应用；版本依据媒体信息判断，不能保证识别所有不同剪辑，请仅在本季版本一致时启用。保存会替换该来源的旧季规则。使用来源地址取弹幕可能不执行服务端按标题设置的时移。': 'Source: {provider}, work: {work}. This season’s danmaku episode number is the media episode number plus {offset}. It is applied only when account, season, version and work match and the candidate is unique. Version matching uses media metadata and cannot identify every different edit; enable only for a consistent season. Saving replaces this source’s earlier season rule. Loading by source URL may not apply server-side title-based time offsets.',
     '仅此集': 'This episode only',
     '记住本季': 'Remember season',
     '清除本季弹幕偏移': 'Clear season danmaku offset',
     '清除本季弹幕偏移？': 'Clear this season’s danmaku offset?',
-    '仅清除本季所有来源的偏移规则，不删除已确认的单集选择或弹幕文件。':
-        'Clear season offset rules for all sources without deleting confirmed episode choices or danmaku files.',
+    '仅清除本季所有来源的偏移规则，不删除已确认的单集选择或弹幕文件。': 'Clear season offset rules for all sources without deleting confirmed episode choices or danmaku files.',
     '本季弹幕偏移已清除': 'Season danmaku offsets cleared',
     '本季没有已保存的弹幕偏移': 'No saved offset for this season',
-    '当前媒体缺少可管理的季信息': 'This media lacks season information needed to manage offsets',
+    '当前媒体缺少可管理的季信息':
+        'This media lacks season information needed to manage offsets',
     '无法保存弹幕季级规则': 'Could not save the season danmaku rule',
     '无法更新弹幕缓存状态，请重试': 'Could not update the danmaku cache state; try again',
     '切换版本后请重新载入服务器弹幕': 'Reload server danmaku after changing media versions',
-    '已记住的弹幕来源不可用或不唯一，请重新匹配':
-        'The remembered danmaku source is unavailable or ambiguous; match again',
+    '已记住的弹幕来源不可用或不唯一，请重新匹配': 'The remembered danmaku source is unavailable or ambiguous; match again',
     '本季弹幕来源存在冲突，请重新匹配': 'Season danmaku sources conflict; match again',
     '本季弹幕来源不可用或不唯一，请重新匹配':
         'The season danmaku source is unavailable or ambiguous; match again',
-    '弹幕匹配存在冲突或版本不明，请手动确认':
-        'The danmaku match conflicts or the version is unknown; confirm manually',
+    '弹幕匹配存在冲突或版本不明，请手动确认': 'The danmaku match conflicts or the version is unknown; confirm manually',
     '当前弹幕端点不支持季级匹配': 'This danmaku endpoint does not support season matching',
     '当前弹幕端点不支持按作品地址读取': 'This endpoint cannot load danmaku by source URL',
     '弹幕匹配存在冲突，请手动确认': 'Conflicting danmaku matches require manual confirmation',
-    '特别篇或合并集不能自动匹配该弹幕来源':
-        'Specials or combined episodes cannot be matched automatically with this source',
+    '特别篇或合并集不能自动匹配该弹幕来源': 'Specials or combined episodes cannot be matched automatically with this source',
     '自动字幕简繁转换': 'Automatic Simplified/Traditional conversion',
-    '{label} · {direction}（自动 {number}）': '{label} · {direction} (automatic {number})',
+    '{label} · {direction}（自动 {number}）':
+        '{label} · {direction} (automatic {number})',
     '简体': 'Simplified',
     '繁体': 'Traditional',
     '自动字幕转换不可用，请检查当前字幕': 'Automatic subtitle conversion is unavailable; check the current subtitle',
-    '自动字幕缓存已满，请结束当前播放后重试': 'Automatic subtitle cache is full; end playback and try again',
-    '原字幕轨道已不可用，请手动重新选择': 'The original subtitle track is unavailable; select it again manually',
-    '仅转换可读取的 UTF-8 文本字幕；图片和烧录字幕不支持。':
-        'Only readable UTF-8 text subtitles can be converted; image and burned-in subtitles are unsupported.',
+    '自动字幕缓存已满，请结束当前播放后重试':
+        'Automatic subtitle cache is full; end playback and try again',
+    '原字幕轨道已不可用，请手动重新选择':
+        'The original subtitle track is unavailable; select it again manually',
+    '仅转换可读取的 UTF-8 文本字幕；图片和烧录字幕不支持。': 'Only readable UTF-8 text subtitles can be converted; image and burned-in subtitles are unsupported.',
     '字幕简繁转换': 'Convert Simplified/Traditional Chinese',
     '已保存的字幕': 'Saved subtitles',
     '没有已保存的字幕': 'No saved subtitles',
     '无法读取已保存的字幕': 'Could not read saved subtitles',
     '选择要转换的字幕': 'Choose a subtitle to convert',
-    '仅支持可读取的 UTF-8 SRT、VTT、ASS 和 SSA；原文件不变，样式显示取决于播放器。':
-        'Only readable UTF-8 SRT, VTT, ASS and SSA files are supported. The original is unchanged; style display depends on the player.',
+    '仅支持可读取的 UTF-8 SRT、VTT、ASS 和 SSA；原文件不变，样式显示取决于播放器。': 'Only readable UTF-8 SRT, VTT, ASS and SSA files are supported. The original is unchanged; style display depends on the player.',
     '转换为简体': 'Convert to Simplified Chinese',
     '转换为繁体': 'Convert to Traditional Chinese',
-    '字幕已转换并保存，可从已保存的字幕中加载': 'Subtitle converted and saved; load it from Saved subtitles',
+    '字幕已转换并保存，可从已保存的字幕中加载':
+        'Subtitle converted and saved; load it from Saved subtitles',
     '字幕简繁转换失败': 'Could not convert the subtitle',
     '字幕过长，无法安全转换': 'The subtitle is too long to convert safely',
     '字幕单段过长，无法安全转换': 'A subtitle text segment is too long to convert safely',
@@ -403,23 +397,26 @@ class CoveLocalizations {
     '添加到列表以选择副字幕': 'Add to the list for secondary selection',
     '字幕已添加，请在副字幕中选择': 'Subtitle added; select it in secondary subtitles',
     '当前为烧录字幕，请先关闭烧录后再加载主字幕': 'Burned-in subtitles are active; disable them before loading a primary subtitle',
-    '当前播放读取预读范围缓存': 'Current playback read cached data within the preloaded range',
+    '当前播放读取预读范围缓存':
+        'Current playback read cached data within the preloaded range',
     '已观察到缓存读取': 'Cache read observed',
     '整轨翻译并保存': 'Translate and save full subtitle',
     '已保存的 AI 字幕': 'Saved AI subtitles',
     '请先关闭滚动翻译': 'Turn off rolling translation first',
-    '请先在设置中配置 AI 字幕翻译服务': 'Configure an AI subtitle translation service in settings first',
+    '请先在设置中配置 AI 字幕翻译服务':
+        'Configure an AI subtitle translation service in settings first',
     '当前没有可读取的文本字幕': 'No readable text subtitle is available',
     '选择要翻译的字幕': 'Choose a subtitle to translate',
     '请先配置有效的 AI 翻译服务': 'Configure a valid AI translation service first',
-    '将向 {host} 发送 {count} 条字幕（{unique} 条不同文本），使用模型 {model} 翻译为 {language}。字幕内容会交给该服务商，可能产生费用；取消后已发送的请求仍可能计费。结果另存为 SRT，原字幕不会修改，ASS 等格式的样式将不保留。':
-        'Send {count} cues ({unique} distinct texts) to {host} using model {model} for translation into {language}. The provider receives the subtitle text and may charge for requests, including those sent before cancellation. The result is saved separately as SRT; the original is not changed, and styles from ASS and similar formats are not retained.',
+    '将向 {host} 发送 {count} 条字幕（{unique} 条不同文本），使用模型 {model} 翻译为 {language}。字幕内容会交给该服务商，可能产生费用；取消后已发送的请求仍可能计费。结果另存为 SRT，原字幕不会修改，ASS 等格式的样式将不保留。': 'Send {count} cues ({unique} distinct texts) to {host} using model {model} for translation into {language}. The provider receives the subtitle text and may charge for requests, including those sent before cancellation. The result is saved separately as SRT; the original is not changed, and styles from ASS and similar formats are not retained.',
     '开始翻译': 'Start translation',
     '正在整轨翻译': 'Translating full subtitle',
     '已处理 {done} / {total} 条字幕': 'Processed {done} / {total} cues',
     '翻译字幕已保存并交给播放器加载': 'Translated subtitle saved and sent to the player',
-    '翻译字幕已保存，但未能交给播放器加载': 'Translated subtitle saved, but could not be sent to the player',
-    '翻译字幕已保存，可从已保存的字幕中加载': 'Translated subtitle saved; load it from Saved subtitles',
+    '翻译字幕已保存，但未能交给播放器加载':
+        'Translated subtitle saved, but could not be sent to the player',
+    '翻译字幕已保存，可从已保存的字幕中加载':
+        'Translated subtitle saved; load it from Saved subtitles',
     '整轨字幕翻译失败': 'Could not translate the full subtitle',
     '没有已保存的 AI 字幕': 'No saved AI subtitles',
     '请选择与当前媒体对应的字幕': 'Choose the subtitle that matches the current media',
@@ -428,13 +425,15 @@ class CoveLocalizations {
     '当前字幕不是可翻译的文本格式': 'This subtitle is not a translatable text format',
     '字幕包含图形绘制，无法完整翻译': 'Drawing subtitles cannot be translated completely',
     '字幕格式无法完整解析': 'The subtitle format cannot be parsed completely',
-    '字幕无法完整解析或字幕条数过多': 'The subtitle cannot be parsed completely or contains too many cues',
+    '字幕无法完整解析或字幕条数过多':
+        'The subtitle cannot be parsed completely or contains too many cues',
     '字幕翻译已取消': 'Subtitle translation canceled',
     '字幕文件过大': 'Subtitle file is too large',
     '无法读取当前字幕来源': 'Could not read this subtitle source',
     '字幕地址重定向次数过多': 'Too many subtitle redirects',
     '翻译后的字幕文件过大': 'The translated subtitle is too large',
-    '翻译结果无法完整保存为字幕': 'The translation could not be saved as a complete subtitle',
+    '翻译结果无法完整保存为字幕':
+        'The translation could not be saved as a complete subtitle',
     '完成': 'Done',
     '请选择至少一个媒体来源': 'Choose at least one media source',
     '所选来源不支持演员搜索': 'The selected sources do not support cast search',
@@ -522,9 +521,12 @@ class CoveLocalizations {
     '更多': 'More',
     '重试': 'Retry',
     'TMDB 未配置，请在设置中填写 API 凭据': 'Add TMDB API credentials in Settings.',
-    'TMDB 鉴权失败，请检查 API 凭据': 'TMDB authentication failed. Check your API credentials.',
-    '无法连接 TMDB，请检查网络或代理': 'Could not connect to TMDB. Check your network or proxy.',
-    'TMDB 请求超时，请检查网络后重试': 'The TMDB request timed out. Check your network and try again.',
+    'TMDB 鉴权失败，请检查 API 凭据':
+        'TMDB authentication failed. Check your API credentials.',
+    '无法连接 TMDB，请检查网络或代理':
+        'Could not connect to TMDB. Check your network or proxy.',
+    'TMDB 请求超时，请检查网络后重试':
+        'The TMDB request timed out. Check your network and try again.',
     'TMDB 内容暂时无法加载': 'Could not load TMDB content.',
     '内容来源': 'Content source',
     '搜索媒体': 'Search media',
@@ -1007,11 +1009,9 @@ class CoveLocalizations {
     '将当前时间设为片头结束': 'Set the current time as the intro end',
     '起点 {time} · 等待标记结束': 'Start {time} · mark the end next',
     '未设置起点时从 00:00 开始': 'Starts at 00:00 if no start is set',
-    '片头 {start}–{end} · 长按清除':
-        'Intro {start}–{end} · long-press to clear',
+    '片头 {start}–{end} · 长按清除': 'Intro {start}–{end} · long-press to clear',
     '取消片头起点': 'Cancel intro start',
-    '放弃待完成的起点，保留已保存的片头标记':
-        'Discard the pending start and keep the saved intro',
+    '放弃待完成的起点，保留已保存的片头标记': 'Discard the pending start and keep the saved intro',
     '片头起点已标记，请在结束处标记片头结束':
         'Intro start marked. Mark the end at the desired position.',
     '片头结束必须晚于起点': 'The intro end must be after its start.',
@@ -1429,7 +1429,8 @@ extension CoveLocalizationsContext on BuildContext {
       const CoveLocalizations(Locale('zh'));
 }
 
-class PrismLocalizationsDelegate extends LocalizationsDelegate<prism.UiLocalizations> {
+class PrismLocalizationsDelegate
+    extends LocalizationsDelegate<prism.UiLocalizations> {
   const PrismLocalizationsDelegate();
 
   @override

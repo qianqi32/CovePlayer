@@ -380,10 +380,12 @@ class _EpisodeContextTile extends StatelessWidget {
                               cacheManager: CoveImageCacheManager.instance,
                               fit: BoxFit.cover,
                               placeholder: (_, _) => ColoredBox(
-                                color: theme.colorScheme.surfaceContainerHighest,
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
                               ),
                               errorWidget: (_, _, _) => ColoredBox(
-                                color: theme.colorScheme.surfaceContainerHighest,
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
                                 child: const Icon(Icons.movie_outlined),
                               ),
                             ),
@@ -447,8 +449,7 @@ class _DetailFocusable extends StatefulWidget {
 class _DetailFocusableState extends State<_DetailFocusable> {
   var _focused = false;
 
-  bool get _usesDirectionalFocus =>
-      isWindowsDesktop;
+  bool get _usesDirectionalFocus => isWindowsDesktop;
 
   void _handleFocusChange(bool focused) {
     if (_focused == focused) return;

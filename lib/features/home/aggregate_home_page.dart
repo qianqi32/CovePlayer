@@ -28,10 +28,17 @@ import '../servers/server_kind_icon.dart';
 import 'trakt_calendar_page.dart';
 import 'watch_calendar.dart';
 part 'desktop_aggregate_page.dart';
+
 class AggregateHomePage extends StatefulWidget {
-const AggregateHomePage({super.key, required this.sessionController, this.preferences,this.onServer,this.onSync});
-final ValueChanged<Server>? onServer;
-final VoidCallback? onSync;
+  const AggregateHomePage({
+    super.key,
+    required this.sessionController,
+    this.preferences,
+    this.onServer,
+    this.onSync,
+  });
+  final ValueChanged<Server>? onServer;
+  final VoidCallback? onSync;
 
   final SessionController sessionController;
   final AppPreferences? preferences;
@@ -41,10 +48,12 @@ final VoidCallback? onSync;
 }
 
 class _AggregateHomePageState extends State<AggregateHomePage> {
-  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
+  late final _repository = MediaServerRepository(
+    activityPreferences: widget.preferences,
+  );
   late _AggregateRequests _requests;
   final _completedRows = <String, List<MediaItem>>{};
-  final _resumeRows = <String,List<MediaItem>>{};
+  final _resumeRows = <String, List<MediaItem>>{};
   final _resumeFailures = <String>{};
   bool _opening = false;
 
@@ -52,28 +61,40 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
     final request = _requests.resumeFor(server);
     bool current() => mounted && _requests.resumeByServer[server.id] == request;
     if (_visibleServers.length > 1) {
-      _repository.recentCompletions(server, abortTrigger: _requestAbort?.future).then((items) {
-        if (current()) setState(() => _completedRows[server.id] = items);
-      }, onError: (Object _) {
-        if (current()) setState(() => _completedRows.remove(server.id));
-      });
+      _repository
+          .recentCompletions(server, abortTrigger: _requestAbort?.future)
+          .then(
+            (items) {
+              if (current()) setState(() => _completedRows[server.id] = items);
+            },
+            onError: (Object _) {
+              if (current()) setState(() => _completedRows.remove(server.id));
+            },
+          );
     }
-    request.then((items) {
-      if (!current()) return;
-      setState(() {
-        _resumeRows[server.id] = items;
-        _resumeFailures.remove(server.id);
-      });
-    }, onError: (Object error) {
-      if (current()) setState(() => _resumeFailures.add(server.id));
-    });
+    request.then(
+      (items) {
+        if (!current()) return;
+        setState(() {
+          _resumeRows[server.id] = items;
+          _resumeFailures.remove(server.id);
+        });
+      },
+      onError: (Object error) {
+        if (current()) setState(() => _resumeFailures.add(server.id));
+      },
+    );
   }
 
   Future<void> _resume(ResumeSource source) async {
-    if (_opening || !_visibleServers.any(MediaChange(source.server,libraryChanged: false).matches)) return;
+    if (_opening ||
+        !_visibleServers.any(
+          MediaChange(source.server, libraryChanged: false).matches,
+        ))
+      return;
     final preferences = widget.preferences;
     if (preferences == null) {
-      _open(source.server,source.item, autoplay:true);
+      _open(source.server, source.item, autoplay: true);
       return;
     }
     _opening = true;
@@ -92,19 +113,25 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
   }
 
   Future<void> _chooseSource(List<ResumeSource> group) async {
-    final source = await showCoveChoiceDialog<ResumeSource>(context,
-      title: context.l10n.text('选择播放来源'), value: group.first,
-      choices:[for(final source in group) CoveChoiceOption(value: source,label: source.server.label)],
+    final source = await showCoveChoiceDialog<ResumeSource>(
+      context,
+      title: context.l10n.text('选择播放来源'),
+      value: group.first,
+      choices: [
+        for (final source in group)
+          CoveChoiceOption(value: source, label: source.server.label),
+      ],
     );
     if (mounted && source != null) await _resume(source);
   }
+
   late final StreamSubscription<MediaChange> _changes;
   Completer<void>? _requestAbort;
   var _section = _AggregateSection.continueWatching;
-String? _selectedServerId;
-int _desktopTab=0;
-bool _mixed=false;
-void _updateDesktop(VoidCallback change)=>setState(change);
+  String? _selectedServerId;
+  int _desktopTab = 0;
+  bool _mixed = false;
+  void _updateDesktop(VoidCallback change) => setState(change);
 
   @override
   void initState() {
@@ -194,7 +221,12 @@ void _updateDesktop(VoidCallback change)=>setState(change);
       final brightness = Theme.of(context).brightness;
       final accent = Theme.of(context).colorScheme.primary;
       return Padding(
-        padding: EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 10),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          12,
+          horizontalPadding,
+          10,
+        ),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Container(
@@ -221,7 +253,9 @@ void _updateDesktop(VoidCallback change)=>setState(change);
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
-                          key: ValueKey('windows-aggregate-tab-${tab.value.name}'),
+                          key: ValueKey(
+                            'windows-aggregate-tab-${tab.value.name}',
+                          ),
                           onTap: () => setState(() => _section = tab.value),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
@@ -252,9 +286,9 @@ void _updateDesktop(VoidCallback change)=>setState(change);
                                       ? (brightness == Brightness.dark
                                             ? Colors.white
                                             : accent)
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -266,12 +300,12 @@ void _updateDesktop(VoidCallback change)=>setState(change);
                                             ? FontWeight.w600
                                             : FontWeight.w500,
                                         color: _section == tab.value
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                            : Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
                                       ),
                                 ),
                               ],
@@ -353,14 +387,20 @@ void _updateDesktop(VoidCallback change)=>setState(change);
       button: true,
       label: context.l10n.format('打开 {server}', {'server': server.displayName}),
       child: InkWell(
-onTap:()=>widget.onServer!=null?widget.onServer!(server):Navigator.of(context).pushNamed(AppRoutes.serverHome,arguments:server),
+        onTap: () => widget.onServer != null
+            ? widget.onServer!(server)
+            : Navigator.of(context)
+                  .pushNamed(AppRoutes.serverHome, arguments: server),
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-if(isWindowsDesktop)...[ServerKindIcon(server.kind,size:25),const SizedBox(width:10)],
+              if (isWindowsDesktop) ...[
+                ServerKindIcon(server.kind, size: 25),
+                const SizedBox(width: 10),
+              ],
               Text(
                 server.displayName,
                 maxLines: 1,
@@ -390,46 +430,73 @@ if(isWindowsDesktop)...[ServerKindIcon(server.kind,size:25),const SizedBox(width
     double horizontalPadding = 20,
     bool compactFailure = false,
   }) {
-    final groups = groupResume([
-      for (final server in servers)
-        for (final item in _resumeRows[server.id] ?? const <MediaItem>[]) (server:server,item:item),
-    ], completed: [
-      for (final server in servers)
-        for (final item in _completedRows[server.id] ?? const <MediaItem>[]) (server: server, item: item),
-    ]);
-    final byItem = {for(final group in groups) group.first.item:group};
+    final groups = groupResume(
+      [
+        for (final server in servers)
+          for (final item in _resumeRows[server.id] ?? const <MediaItem>[])
+            (server: server, item: item),
+      ],
+      completed: [
+        for (final server in servers)
+          for (final item in _completedRows[server.id] ?? const <MediaItem>[])
+            (server: server, item: item),
+      ],
+    );
+    final byItem = {for (final group in groups) group.first.item: group};
     return [
       for (final server in servers) ...[
         if (_resumeFailures.contains(server.id))
-          TextButton.icon(icon: const Icon(Icons.refresh),label: Text('${server.displayName} · ${context.l10n.text('重试')}'),
+          TextButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: Text('${server.displayName} · ${context.l10n.text('重试')}'),
             onPressed: () => setState(() {
               _resumeFailures.remove(server.id);
-              _requests.retryResume(server,_repository);
+              _requests.retryResume(server, _repository);
               _observeResume(server);
-            })),
+            }),
+          ),
         if (groups.any((group) => group.first.server.id == server.id)) ...[
-          _serverHeading(context,server,horizontalPadding:horizontalPadding),
+          _serverHeading(context, server, horizontalPadding: horizontalPadding),
           MediaRail(
-            key:ValueKey(server.id),title:'',server:server,
-            items:[for(final group in groups) if(group.first.server.id == server.id) group.first.item],
+            key: ValueKey(server.id),
+            title: '',
+            server: server,
+            items: [
+              for (final group in groups)
+                if (group.first.server.id == server.id) group.first.item,
+            ],
             onOpen: (item) => isWindowsDesktop
                 ? _resume((server: server, item: item))
                 : _open(server, item),
-            onQuickPlay:(item) => _resume((server:server,item:item)),
-            onDetails:(item) => _open(server,item),
-            onSources:(item) => byItem[item]!.length > 1 ? () => _chooseSource(byItem[item]!) : null,
-            onLongPress:isWindowsDesktop ? null : (item) => _open(server,item),
-            showHeader:false,showProgress:true,showMediaType:false,
-            showRemainingTime:false,centerText:true,landscape:true,
-            landscapeCardWidthScale:isWindowsDesktop ? 1.55 : 1.3,
-            horizontalPadding:horizontalPadding,
+            onQuickPlay: (item) => _resume((server: server, item: item)),
+            onDetails: (item) => _open(server, item),
+            onSources: (item) => byItem[item]!.length > 1
+                ? () => _chooseSource(byItem[item]!)
+                : null,
+            onLongPress: isWindowsDesktop
+                ? null
+                : (item) => _open(server, item),
+            showHeader: false,
+            showProgress: true,
+            showMediaType: false,
+            showRemainingTime: false,
+            centerText: true,
+            landscape: true,
+            landscapeCardWidthScale: isWindowsDesktop ? 1.55 : 1.3,
+            horizontalPadding: horizontalPadding,
           ),
         ],
       ],
-      if (servers.any((s) => !_resumeRows.containsKey(s.id) && !_resumeFailures.contains(s.id)))
-        const Center(child:CircularProgressIndicator.adaptive())
+      if (servers.any(
+        (s) =>
+            !_resumeRows.containsKey(s.id) && !_resumeFailures.contains(s.id),
+      ))
+        const Center(child: CircularProgressIndicator.adaptive())
       else if (groups.isEmpty && _resumeFailures.isEmpty)
-        MediaContentState(icon:Icons.history,message:context.l10n.text('暂无内容')),
+        MediaContentState(
+          icon: Icons.history,
+          message: context.l10n.text('暂无内容'),
+        ),
     ];
   }
 
@@ -515,7 +582,8 @@ if(isWindowsDesktop)...[ServerKindIcon(server.kind,size:25),const SizedBox(width
             onRetry: widget.sessionController.restore,
           );
         }
-if(fluentWindows && widget.preferences!=null)return _desktopAggregate(allServers,widget.preferences!);
+        if (fluentWindows && widget.preferences != null)
+          return _desktopAggregate(allServers, widget.preferences!);
         if (servers.isEmpty) {
           return MediaContentState(
             icon: Icons.dashboard_outlined,
@@ -626,13 +694,16 @@ if(fluentWindows && widget.preferences!=null)return _desktopAggregate(allServers
                       CoveMenuAction(
                         label: server.displayName,
                         selected: server.id == _selectedServerId,
-                        onPressed: () => setState(() => _selectedServerId = server.id),
+                        onPressed: () =>
+                            setState(() => _selectedServerId = server.id),
                       ),
                   ],
                   builder: (context, open, _) => CoveButton(
                     onPressed: open,
                     icon: const Icon(Icons.dns_outlined, size: 16),
-                    child: Text(selectedServer?.displayName ?? context.l10n.text('全部服务器')),
+                    child: Text(
+                      selectedServer?.displayName ?? context.l10n.text('全部服务器'),
+                    ),
                   ),
                 ),
               if (fluentWindows) refreshAction,
@@ -654,8 +725,9 @@ if(fluentWindows && widget.preferences!=null)return _desktopAggregate(allServers
                         ? null
                         : Theme.of(context).colorScheme.primary,
                   ),
-                  onSelected: (id) =>
-                      setState(() => _selectedServerId = id.isEmpty ? null : id),
+                  onSelected: (id) => setState(
+                    () => _selectedServerId = id.isEmpty ? null : id,
+                  ),
                   itemBuilder: (context) => [
                     CheckedPopupMenuItem(
                       value: '',

@@ -60,8 +60,10 @@ extension _RecentPlayback on MediaServerRepository {
         source['RequiresOpening'] != true &&
         source['LiveStreamId'] == null &&
         (bitrate == null || bitrate is num && bitrate <= limit) &&
-        (source['SupportsDirectPlay'] == true || source['SupportsDirectStream'] == true) &&
-        direct is String && direct.isNotEmpty &&
+        (source['SupportsDirectPlay'] == true ||
+            source['SupportsDirectStream'] == true) &&
+        direct is String &&
+        direct.isNotEmpty &&
         !direct.toLowerCase().contains('playsessionid=');
   }
 

@@ -97,8 +97,11 @@ extension _PlayerPageSubtitleAdjustments on _PlayerPageState {
 
   Future<void> _loadAudioRoute() async {
     try {
-      final route = await _PlayerPageState._actions.invokeMethod<String>('audioRoute');
-      if (mounted && route != null && _routeDelay.route == null) _activateAudioRoute(route);
+      final route = await _PlayerPageState._actions.invokeMethod<String>(
+        'audioRoute',
+      );
+      if (mounted && route != null && _routeDelay.route == null)
+        _activateAudioRoute(route);
     } on PlatformException {
       if (mounted) showCoveFeedback(context, '无法读取音频设备');
     } on MissingPluginException {
@@ -121,31 +124,46 @@ extension _PlayerPageSubtitleAdjustments on _PlayerPageState {
     final playbackRun = _playbackRuns.run;
     final itemId = _target.itemId;
     final route = _routeDelay.route;
-    final value = route == null && _usesMpv ? milliseconds.clamp(-10000, 10000) : milliseconds.clamp(-2000, 2000);
-    bool currentRun() => mounted && !_isLeaving && playbackRun == _playbackRuns.run &&
-        generation == _audioDelayChangeGeneration && route == _routeDelay.route;
+    final value = route == null && _usesMpv
+        ? milliseconds.clamp(-10000, 10000)
+        : milliseconds.clamp(-2000, 2000);
+    bool currentRun() =>
+        mounted &&
+        !_isLeaving &&
+        playbackRun == _playbackRuns.run &&
+        generation == _audioDelayChangeGeneration &&
+        route == _routeDelay.route;
     _audioDelayChange = _audioDelayChange.then((_) async {
       if (!currentRun()) return;
       try {
         if (_usesMpv) {
           await _mpvController.setAudioDelay(value);
-        } else if (await Media3Video.control.invokeMethod<bool>('setAudioDelay', {
-          'sessionId': _media3SessionId, 'milliseconds': value,
-        }) != true) {
+        } else if (await Media3Video.control.invokeMethod<bool>(
+              'setAudioDelay',
+              {'sessionId': _media3SessionId, 'milliseconds': value},
+            ) !=
+            true) {
           throw StateError('播放会话已切换');
         }
         if (!remember || !currentRun()) return;
         final preferences = widget.preferences;
         if (route != null) {
-          await preferences.setPlayerUiPreferences(_routeDelay.updated(preferences.playerUiPreferences, value));
+          await preferences.setPlayerUiPreferences(
+            _routeDelay.updated(preferences.playerUiPreferences, value),
+          );
           if (mounted && currentRun() && route.startsWith('bluetooth:')) {
             showCoveFeedback(context, '已保存至当前蓝牙设备');
           }
           return;
         }
-        final current = preferences.mediaDisplayPreference(_activeServer.id, itemId);
+        final current = preferences.mediaDisplayPreference(
+          _activeServer.id,
+          itemId,
+        );
         await preferences.setMediaDisplayPreference(
-          _activeServer.id, itemId, current.copyWith(audioDelayMilliseconds: value),
+          _activeServer.id,
+          itemId,
+          current.copyWith(audioDelayMilliseconds: value),
         );
       } on Object {
         if (mounted &&

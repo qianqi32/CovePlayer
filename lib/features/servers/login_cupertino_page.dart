@@ -76,7 +76,9 @@ extension _LoginCupertinoPage on _LoginPageState {
                                   vertical: 6,
                                 ),
                                 color: accent,
-                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary,
                                 borderRadius: BorderRadius.circular(999),
                                 onPressed: _busy ? null : _submitCupertino,
                                 child: _submitting
@@ -358,5 +360,4 @@ extension _LoginCupertinoPage on _LoginPageState {
       ),
     );
   }
-
 }

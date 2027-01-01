@@ -2,8 +2,9 @@ part of 'media_server_repository.dart';
 
 extension MediaServerRepositoryMetadata on MediaServerRepository {
   Future<bool?> downloadCapability(Server server) {
-    if(server.kind == ServerKind.plex) return Future.value(server.allowDownloads==true);
-    if(server.kind == ServerKind.fnos) return Future.value(false);
+    if (server.kind == ServerKind.plex)
+      return Future.value(server.allowDownloads == true);
+    if (server.kind == ServerKind.fnos) return Future.value(false);
     final key = [
       server.id,
       server.url,
@@ -292,7 +293,7 @@ extension MediaServerRepositoryMetadata on MediaServerRepository {
 
   /// Searches people indexed by the authenticated media server.
   Future<List<MediaPerson>> searchPeople(Server server, String term) async {
-    if(server.kind==ServerKind.plex)return const [];
+    if (server.kind == ServerKind.plex) return const [];
     final normalizedTerm = term.trim();
     if (normalizedTerm.isEmpty) return const [];
     final response = await _getWithEmbyBase(server, '/Persons', {

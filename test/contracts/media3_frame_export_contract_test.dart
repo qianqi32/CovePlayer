@@ -100,7 +100,12 @@ void main() {
     expect(mainActivity, contains('finishFrameExport("failed")'));
     expect(
       mainActivity,
-      matches(RegExp(r'override fun onDestroy\(\) \{.*?cancelFrameExport\(\).*?super.onDestroy', dotAll: true)),
+      matches(
+        RegExp(
+          r'override fun onDestroy\(\) \{.*?cancelFrameExport\(\).*?super.onDestroy',
+          dotAll: true,
+        ),
+      ),
     );
     expect(mainActivity, contains('val result = activeFrameExportResult'));
     expect(mainActivity, contains('activeFrameExportResult = null'));
@@ -138,29 +143,32 @@ void main() {
     },
   );
 
-  test(
-    'MPV 与 Windows 截图直接保存并显示预览',
-    () {
-      final playerPage = readPlayerLibrary();
-      final mpvVideo = _projectFile('lib/player/mpv_video.dart');
+  test('MPV 与 Windows 截图直接保存并显示预览', () {
+    final playerPage = readPlayerLibrary();
+    final mpvVideo = _projectFile('lib/player/mpv_video.dart');
 
-      expect(playerPage, contains('await _exportNativeFrame()'));
-      final preview = _projectFile('lib/features/player/frame_preview.dart');
-      expect(playerPage, contains('await saveDesktopFrame('));
-      expect(playerPage, contains('showFramePreview('));
-      expect(preview, contains('XFile.fromData('));
-      expect(preview, contains("mimeType: 'image/png'"));
-      expect(playerPage, contains('_usesNativeVideo && (_isWindows || _isAndroid)'));
-      expect(playerPage, contains('await _nativeController.screenshot()'));
-      expect(playerPage, contains('!_source.offlineOnly'));
-      expect(mpvVideo, contains("screenshot(format: 'image/png')"));
-    },
-  );
+    expect(playerPage, contains('await _exportNativeFrame()'));
+    final preview = _projectFile('lib/features/player/frame_preview.dart');
+    expect(playerPage, contains('await saveDesktopFrame('));
+    expect(playerPage, contains('showFramePreview('));
+    expect(preview, contains('XFile.fromData('));
+    expect(preview, contains("mimeType: 'image/png'"));
+    expect(
+      playerPage,
+      contains('_usesNativeVideo && (_isWindows || _isAndroid)'),
+    );
+    expect(playerPage, contains('await _nativeController.screenshot()'));
+    expect(playerPage, contains('!_source.offlineOnly'));
+    expect(mpvVideo, contains("screenshot(format: 'image/png')"));
+  });
 }
 
 String _frameExportSources() {
   const root = 'android/app/src/main/kotlin/com/coveplayer/app';
-  return [_projectFile('$root/MainActivity.kt'), _projectFile('$root/Media3Playback.kt')].join('\n');
+  return [
+    _projectFile('$root/MainActivity.kt'),
+    _projectFile('$root/Media3Playback.kt'),
+  ].join('\n');
 }
 
 String _projectFile(String relativePath) {

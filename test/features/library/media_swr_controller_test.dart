@@ -20,7 +20,11 @@ void main() {
     var attempts = 0;
     final response = Completer<List<String>>();
     final controller = _controller(
-      _FakeSnapshotStore(cached: {'items': ['old']}),
+      _FakeSnapshotStore(
+        cached: {
+          'items': ['old'],
+        },
+      ),
       () async {
         if (++attempts == 1) throw StateError('offline');
         return response.future;

@@ -135,7 +135,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('episode-context-strip-current')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('episode-context-strip-current')),
+      findsOneWidget,
+    );
     final previous = find.byKey(const ValueKey('episode-previous'));
     final jump = find.byKey(const ValueKey('episode-quick-jump'));
     final next = find.byKey(const ValueKey('episode-next'));
@@ -191,10 +194,8 @@ Widget _detailHarness({
   required MediaServerRepository repository,
   required ValueChanged<ServerMediaItemArguments> onDetailRoute,
 }) => MaterialApp(
-  builder: (context, child) => CoveDesignSystemScope(
-    style: CoveInterfaceStyle.material3,
-    child: child!,
-  ),
+  builder: (context, child) =>
+      CoveDesignSystemScope(style: CoveInterfaceStyle.material3, child: child!),
   onGenerateRoute: (settings) {
     if (settings.name == AppRoutes.detail) {
       onDetailRoute(settings.arguments! as ServerMediaItemArguments);
@@ -262,15 +263,24 @@ http.Response _seasonRequests(http.Request request) =>
 http.Response _episodeRequests(http.Request request) =>
     switch (request.url.path) {
       '/Items' when request.url.queryParameters['Ids'] == 'series-1' =>
-        _jsonResponse({'Items': [
-          {'Id': 'series-1', 'Name': 'Example show', 'Type': 'Series', 'IsFolder': true},
-        ]}),
+        _jsonResponse({
+          'Items': [
+            {
+              'Id': 'series-1',
+              'Name': 'Example show',
+              'Type': 'Series',
+              'IsFolder': true,
+            },
+          ],
+        }),
       '/Shows/series-1/Seasons' => _jsonResponse({'Items': []}),
       '/Items' => _jsonResponse({
         'Items': [
           {
             'Id': request.url.queryParameters['Ids'],
-            'Name': request.url.queryParameters['Ids'] == 'episode-2' ? 'Second' : 'First',
+            'Name': request.url.queryParameters['Ids'] == 'episode-2'
+                ? 'Second'
+                : 'First',
             'Type': 'Episode',
             'IsFolder': false,
             'Overview': 'Episode overview',
@@ -278,7 +288,9 @@ http.Response _episodeRequests(http.Request request) =>
             'SeasonId': 'season-1',
             'SeriesName': 'Example show',
             'ParentIndexNumber': 1,
-            'IndexNumber': request.url.queryParameters['Ids'] == 'episode-2' ? 2 : 1,
+            'IndexNumber': request.url.queryParameters['Ids'] == 'episode-2'
+                ? 2
+                : 1,
             'MediaSources': [
               {
                 'Id': 'source-1',
@@ -293,7 +305,8 @@ http.Response _episodeRequests(http.Request request) =>
           },
         ],
       }),
-      '/Items/episode-1/PlaybackInfo' || '/Items/episode-2/PlaybackInfo' => _jsonResponse({
+      '/Items/episode-1/PlaybackInfo' ||
+      '/Items/episode-2/PlaybackInfo' => _jsonResponse({
         'MediaSources': [
           {
             'Id': 'source-1',
@@ -335,10 +348,12 @@ http.Response _episodeRequests(http.Request request) =>
 
 void _mockOfflineDownloads() {
   MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-  addTearDown(() => MediaSnapshotStore.configure(
-    enabled: true,
-    maximumAge: const Duration(days: 30),
-  ));
+  addTearDown(
+    () => MediaSnapshotStore.configure(
+      enabled: true,
+      maximumAge: const Duration(days: 30),
+    ),
+  );
   const downloads = MethodChannel('cove_player/offline_downloads');
   const events = MethodChannel('cove_player/offline_download_events');
   final messenger =

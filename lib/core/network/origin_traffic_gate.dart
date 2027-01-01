@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'cove_http_client.dart';
+
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
@@ -67,28 +69,40 @@ class OriginTrafficGate {
   void response(Uri uri, int status, String? retryAfter) {
     final key = uri.origin;
     if (status != 429 && !(status == 503 && retryAfter != null)) {
-      if (status < 400 && remaining(key) == Duration.zero) _failures.remove(key);
+      if (status < 400 && remaining(key) == Duration.zero)
+        _failures.remove(key);
       return;
     }
     final now = DateTime.now();
     final exponent = _failures[key] ?? 0;
     _failures[key] = min(exponent + 1, 5);
-    final delay = parseRetryAfter(retryAfter, now) ??
+    final delay =
+        parseRetryAfter(retryAfter, now) ??
         Duration(milliseconds: (5000 << exponent) + Random().nextInt(1000));
-    final end = now.add(Duration(milliseconds: delay.inMilliseconds.clamp(5000, 120000)));
+    final end = now.add(
+      Duration(milliseconds: delay.inMilliseconds.clamp(5000, 120000)),
+    );
     if (_cooldowns[key]?.isAfter(end) != true) _cooldowns[key] = end;
     onCooldown?.call(key);
   }
 
-  Future<T> run<T>(Uri uri, Future<T> Function() request, {
-    bool image = false, bool playback = false, bool background = false, Future<void>? abort,
+  Future<T> run<T>(
+    Uri uri,
+    Future<T> Function() request, {
+    bool image = false,
+    bool playback = false,
+    bool background = false,
+    Future<void>? abort,
   }) async {
     if (background || image) {
       while (remaining(uri.origin) > Duration.zero) {
         final delay = Future<void>.delayed(remaining(uri.origin));
         if (abort == null) {
           await delay;
-        } else if (await Future.any([delay.then((_) => false), abort.then((_) => true)])) {
+        } else if (await Future.any([
+          delay.then((_) => false),
+          abort.then((_) => true),
+        ])) {
           throw http.RequestAbortedException(uri);
         }
       }
@@ -99,21 +113,31 @@ class OriginTrafficGate {
     final waiting = playback ? queue.priority : queue.normal;
     waiting.add(ticket);
     abort?.then((_) {
-      if (waiting.remove(ticket)) ticket.completeError(http.RequestAbortedException(uri));
+      if (waiting.remove(ticket))
+        ticket.completeError(http.RequestAbortedException(uri));
     });
     queue.pump();
     await ticket.future;
     if ((background || image) && remaining(uri.origin) > Duration.zero) {
       queue.active--;
       queue.pump();
-      return run(uri, request, image: image, background: background, abort: abort);
+      return run(
+        uri,
+        request,
+        image: image,
+        background: background,
+        abort: abort,
+      );
     }
     try {
       return await request();
     } finally {
       queue.active--;
       queue.pump();
-      if (queue.active == 0 && !queue.scheduled && queue.next.isBefore(DateTime.now())) _queues.remove(key);
+      if (queue.active == 0 &&
+          !queue.scheduled &&
+          queue.next.isBefore(DateTime.now()))
+        _queues.remove(key);
     }
   }
 }
@@ -128,7 +152,8 @@ class _OriginQueue {
   var next = DateTime.fromMillisecondsSinceEpoch(0);
 
   void pump() {
-    while (active < (image ? 6 : 3) && (normal.isNotEmpty || priority.isNotEmpty)) {
+    while (active < (image ? 6 : 3) &&
+        (normal.isNotEmpty || priority.isNotEmpty)) {
       final delay = next.difference(DateTime.now());
       if (priority.isEmpty && delay > Duration.zero) {
         if (!scheduled) {
@@ -155,10 +180,19 @@ class OriginImageClient extends http.BaseClient {
     final gate = OriginTrafficGate.instance;
     return gate.run(request.url, () async {
       final response = await _client.send(request);
-      gate.response(request.url, response.statusCode, response.headers['retry-after']);
+      gate.response(
+        request.url,
+        response.statusCode,
+        response.headers['retry-after'],
+      );
       final bytes = await response.stream.toBytes();
-      return http.StreamedResponse(Stream.value(bytes), response.statusCode,
-          contentLength: bytes.length, headers: response.headers, request: request);
+      return http.StreamedResponse(
+        Stream.value(bytes),
+        response.statusCode,
+        contentLength: bytes.length,
+        headers: response.headers,
+        request: request,
+      );
     }, image: true);
   }
 

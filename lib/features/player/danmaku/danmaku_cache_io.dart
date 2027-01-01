@@ -43,14 +43,24 @@ class DanmakuCacheStore {
 
   Future<void> _serialize(String key, Future<void> Function() action) {
     final previous = _pendingWrites[key] ?? Future<void>.value();
-    final ready = previous.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    final ready = previous.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     final operation = ready.then((_) => action());
     _pendingWrites[key] = operation;
-    unawaited(operation.then<void>((_) {
-      if (identical(_pendingWrites[key], operation)) _pendingWrites.remove(key);
-    }, onError: (Object _, StackTrace _) {
-      if (identical(_pendingWrites[key], operation)) _pendingWrites.remove(key);
-    }));
+    unawaited(
+      operation.then<void>(
+        (_) {
+          if (identical(_pendingWrites[key], operation))
+            _pendingWrites.remove(key);
+        },
+        onError: (Object _, StackTrace _) {
+          if (identical(_pendingWrites[key], operation))
+            _pendingWrites.remove(key);
+        },
+      ),
+    );
     return operation;
   }
 
@@ -61,7 +71,8 @@ class DanmakuCacheStore {
     String? scopeToken,
   }) async {
     if (!_allowsDiskCache(endpointUrl)) return null;
-    final pending = _pendingWrites[_operationKey(serverId, mediaId, endpointUrl)];
+    final pending =
+        _pendingWrites[_operationKey(serverId, mediaId, endpointUrl)];
     if (pending != null) {
       try {
         await pending;
@@ -166,7 +177,8 @@ class DanmakuCacheStore {
     'fontSize': comment.fontSize,
     'count': comment.count,
     if (comment.gradient case final gradient?) 'gradient': gradient.toJson(),
-    if (comment.strokeGradient case final stroke?) 'strokeGradient': stroke.toJson(),
+    if (comment.strokeGradient case final stroke?)
+      'strokeGradient': stroke.toJson(),
   };
 
   DanmakuComment? _commentFromJson(Map<dynamic, dynamic> value) {

@@ -112,77 +112,87 @@ class _CupertinoOtherPlaybackSourceTile extends StatelessWidget {
         pressedOpacity: .68,
         onPressed: onTap,
         child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _OtherSourceServerIcon(server: entry.server, size: 24),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        entry.server.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CoveCupertinoTypography.body(
-                          context,
-                        ).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _OtherSourceServerIcon(server: entry.server, size: 24),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      entry.server.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CoveCupertinoTypography.body(context)
+                          .copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
-                    if (isHighestBitrate) ...[
-                      const SizedBox(width: 8),
-                      _CupertinoSourceBadge(
-                        label: context.l10n.text('最高码率'),
-                        color: bestColor,
-                        backgroundColor: bestBackgroundColor,
-                      ),
-                    ],
-                    if (isSelected) ...[
-                      const SizedBox(width: 8),
-                      const CoveCupertinoSelectionBadge(size: 19),
-                    ],
-                  ],
-                ),
-                if (showBadges && source != null) ...[
-                  const SizedBox(height: 6),
-                  MediaBadgeStrip(
-                    source: source,
-                    wrap: true,
-                    height: 19,
-                    fallback: Wrap(spacing: 5, runSpacing: 4, children: [
-                      for (final label in source.specificationLabels)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(label, style: CoveCupertinoTypography.metadata(context)),
-                        ),
-                    ]),
                   ),
+                  if (isHighestBitrate) ...[
+                    const SizedBox(width: 8),
+                    _CupertinoSourceBadge(
+                      label: context.l10n.text('最高码率'),
+                      color: bestColor,
+                      backgroundColor: bestBackgroundColor,
+                    ),
+                  ],
+                  if (isSelected) ...[
+                    const SizedBox(width: 8),
+                    const CoveCupertinoSelectionBadge(size: 19),
+                  ],
                 ],
-                if (metrics.isNotEmpty) ...[
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 12,
+              ),
+              if (showBadges && source != null) ...[
+                const SizedBox(height: 6),
+                MediaBadgeStrip(
+                  source: source,
+                  wrap: true,
+                  height: 19,
+                  fallback: Wrap(
+                    spacing: 5,
                     runSpacing: 4,
                     children: [
-                      for (final metric in metrics)
-                        _CupertinoSourceMetric(icon: metric.$1, label: metric.$2),
+                      for (final label in source.specificationLabels)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cupertino.CupertinoColors.tertiarySystemFill
+                                .resolveFrom(context),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            label,
+                            style: CoveCupertinoTypography.metadata(context),
+                          ),
+                        ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 6),
-                Text(
-                  sourceLabel,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: CoveCupertinoTypography.metadata(context),
                 ),
               ],
-            ),
+              if (metrics.isNotEmpty) ...[
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    for (final metric in metrics)
+                      _CupertinoSourceMetric(icon: metric.$1, label: metric.$2),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                sourceLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: CoveCupertinoTypography.metadata(context),
+              ),
+            ],
+          ),
         ),
       ),
     );

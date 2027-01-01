@@ -298,10 +298,12 @@ http.Response _boxSetRequests(http.Request request) {
 
 void _mockOfflineDownloads() {
   MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-  addTearDown(() => MediaSnapshotStore.configure(
-    enabled: true,
-    maximumAge: const Duration(days: 30),
-  ));
+  addTearDown(
+    () => MediaSnapshotStore.configure(
+      enabled: true,
+      maximumAge: const Duration(days: 30),
+    ),
+  );
   const downloads = MethodChannel('cove_player/offline_downloads');
   const events = MethodChannel('cove_player/offline_download_events');
   final messenger =

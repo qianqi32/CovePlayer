@@ -119,7 +119,10 @@ void main() {
     expect(activity, contains('http?.clearAllRequestProperties()'));
     expect(activity, contains('dataSpec.uri.toString() == primaryUrl'));
     expect(activity, contains('followSslRedirects(true)'));
-    expect(activity, contains('TrustedCertificates.configure(OkHttpClient.Builder())'));
+    expect(
+      activity,
+      contains('TrustedCertificates.configure(OkHttpClient.Builder())'),
+    );
     expect(activity, isNot(contains('insecureHttpClient()')));
     expect(activity, contains('safe.removeHeader(it)'));
     expect(offlineManager, contains('CoveMediaHttp2.factory(context)'));

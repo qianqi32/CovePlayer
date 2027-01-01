@@ -13,7 +13,8 @@ class StreamRecoveryBudget {
 
   bool progress(Duration position) {
     final baseline = _baseline;
-    if (baseline == null || position - baseline < const Duration(seconds: 30)) return false;
+    if (baseline == null || position - baseline < const Duration(seconds: 30))
+      return false;
     reset();
     return true;
   }
@@ -32,17 +33,28 @@ class MpvStreamRecovery {
 
   void recordLog(String prefix, String message) {
     if (!prefix.startsWith('ffmpeg')) return;
-    if (RegExp('connection reset|broken pipe|read error|read interrupted|input/output error|stream ends prematurely|connection timed out|error in the pull function', caseSensitive: false).hasMatch(message)) {
+    if (RegExp(
+      'connection reset|broken pipe|read error|read interrupted|input/output error|stream ends prematurely|connection timed out|error in the pull function',
+      caseSensitive: false,
+    ).hasMatch(message)) {
       _transportError = true;
     }
   }
 
-  bool shouldRecover({required Duration position, required Duration duration, required bool remoteStream}) {
+  bool shouldRecover({
+    required Duration position,
+    required Duration duration,
+    required bool remoteStream,
+  }) {
     final container = format?.toLowerCase();
-    return remoteStream && _transportError && (fileSize ?? 0) > 0 &&
-        container != null && container.isNotEmpty &&
+    return remoteStream &&
+        _transportError &&
+        (fileSize ?? 0) > 0 &&
+        container != null &&
+        container.isNotEmpty &&
         !{'null', 'hls', 'dash', 'image2', 'playlist'}.contains(container) &&
-        position > Duration.zero && duration - position > const Duration(seconds: 5) &&
+        position > Duration.zero &&
+        duration - position > const Duration(seconds: 5) &&
         position.inMilliseconds < duration.inMilliseconds * .97;
   }
 

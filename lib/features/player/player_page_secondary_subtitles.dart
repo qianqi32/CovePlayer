@@ -26,7 +26,9 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
     required bool remember,
   }) async {
     _nextAutomaticSubtitleGeneration(true);
-    _automaticSubtitleAttempts.removeWhere((value) => value.contains('|secondary|'));
+    _automaticSubtitleAttempts.removeWhere(
+      (value) => value.contains('|secondary|'),
+    );
     _automaticSubtitleOriginalSecondary = track;
     final generation = ++_nonMpvSecondarySelectionGeneration;
     final playbackRun = _playbackRuns.run;
@@ -53,8 +55,11 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
       ),
       _ => null,
     };
-    final indexedSubtitles = !_usesMdk && track.id?.startsWith('sidecar-') == true
-        ? _source.externalSubtitles.where((entry) => !entry.isVobSubSidecar).toList()
+    final indexedSubtitles =
+        !_usesMdk && track.id?.startsWith('sidecar-') == true
+        ? _source.externalSubtitles
+              .where((entry) => !entry.isVobSubSidecar)
+              .toList()
         : _source.externalSubtitles;
     final local =
         externalIndex != null &&
@@ -66,14 +71,25 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
         : track.id == null && localTracks.length == 1
         ? localTracks.single
         : null;
-    final embedded = _isAndroid &&
+    final embedded =
+        _isAndroid &&
         externalIndex == null &&
         stream?.isExternal == false &&
         _target.playMethod != 'Transcode' &&
-        (_usesMdk ? int.tryParse(track.id ?? '') != null : track.groupIndex != null);
-    if (embedded && delivery != null && _supportsIndependentSecondarySubtitle(delivery.codec, url: delivery.url)) {
+        (_usesMdk
+            ? int.tryParse(track.id ?? '') != null
+            : track.groupIndex != null);
+    if (embedded &&
+        delivery != null &&
+        _supportsIndependentSecondarySubtitle(
+          delivery.codec,
+          url: delivery.url,
+        )) {
       final handled = await _openEmbeddedSecondarySubtitle(
-        track, stream, generation, playbackRun,
+        track,
+        stream,
+        generation,
+        playbackRun,
         remember: remember,
         allowTextFallback: isTextSubtitleCodec(delivery.codec),
       );
@@ -104,9 +120,13 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
         return;
       }
       if (widget.preferences.subtitleChineseConversion !=
-          SubtitleChineseConversionPreference.off && mounted) {
-        showCoveFeedback(context, context.l10n.text('自动字幕转换不可用，请检查当前字幕'),
-            severity: CoveFeedbackSeverity.warning);
+              SubtitleChineseConversionPreference.off &&
+          mounted) {
+        showCoveFeedback(
+          context,
+          context.l10n.text('自动字幕转换不可用，请检查当前字幕'),
+          severity: CoveFeedbackSeverity.warning,
+        );
       }
       await _openEmbeddedSecondarySubtitle(
         track,
@@ -118,11 +138,17 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
       return;
     }
     try {
-      final fromServer = _isServerPlayback &&
-          _target.subtitleDeliveryUrls.values.any((entry) => entry.url == subtitle.url);
-      final subtitleHeaders = fromServer ? _target.headers : _source.requestHeaders;
+      final fromServer =
+          _isServerPlayback &&
+          _target.subtitleDeliveryUrls.values.any(
+            (entry) => entry.url == subtitle.url,
+          );
+      final subtitleHeaders = fromServer
+          ? _target.headers
+          : _source.requestHeaders;
       final mediaUri = fromServer
-          ? Uri.parse(_serverForTarget(_target).url) : _source.url;
+          ? Uri.parse(_serverForTarget(_target).url)
+          : _source.url;
       late final SecondarySubtitleContent content;
       if (subtitle.isVobSubSidecar) {
         final vobSubTracks = await listSecondaryVobSubTracks(
@@ -147,10 +173,7 @@ extension _PlayerPageSecondarySubtitles on _PlayerPageState {
                 value: vobSubTracks.first,
                 choices: [
                   for (final option in vobSubTracks)
-                    CoveChoiceOption(
-                      value: option,
-                      label: option.label,
-                    ),
+                    CoveChoiceOption(value: option, label: option.label),
                 ],
               );
         if (vobSubTrack == null ||

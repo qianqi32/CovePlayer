@@ -1,6 +1,7 @@
 import 'dart:io';
 
-String readPlayerLibrary() => readDartLibrary('lib/features/player/player_page.dart');
+String readPlayerLibrary() =>
+    readDartLibrary('lib/features/player/player_page.dart');
 
 String readDartLibrary(String path) {
   final entry = File(path);

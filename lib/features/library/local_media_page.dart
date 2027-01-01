@@ -624,8 +624,12 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
       if (source != null && canScrape(source))
         CoveIconButton(
           tooltip: '加入媒体库',
-          onPressed: () => addScrapedLibrary(context, widget.preferences,
-              source, folder: _parent),
+          onPressed: () => addScrapedLibrary(
+            context,
+            widget.preferences,
+            source,
+            folder: _parent,
+          ),
           icon: const Icon(Icons.create_new_folder_outlined),
         ),
       if (!isWindowsDesktop)
@@ -801,8 +805,13 @@ class _LocalMediaPageState extends State<LocalMediaPage> {
                   resource: item,
                   onTap: () => _openResource(item),
                   onAddLibrary: item.isContainer && canScrape(source)
-                      ? () => addScrapedLibrary(context, widget.preferences,
-                          source, folder: item.ref, name: item.title)
+                      ? () => addScrapedLibrary(
+                          context,
+                          widget.preferences,
+                          source,
+                          folder: item.ref,
+                          name: item.title,
+                        )
                       : null,
                   onToggleFavorite: () => _toggleFavorite(item),
                   onTogglePlayed: source is MediaPlayedStateSource
@@ -844,7 +853,9 @@ class _LocalMediaEmpty extends StatelessWidget {
           Icon(
             Icons.folder_open_rounded,
             size: 56,
-            color: CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino
+            color:
+                CoveDesignSystemScope.of(context) ==
+                    CoveInterfaceStyle.cupertino
                 ? CupertinoColors.tertiaryLabel.resolveFrom(context)
                 : Theme.of(context).colorScheme.primary,
           ),

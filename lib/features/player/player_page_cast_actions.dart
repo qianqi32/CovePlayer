@@ -18,10 +18,7 @@ extension _PlayerPageCastActions on _PlayerPageState {
     try {
       if (requestId == null &&
           _subtitleTracksForPicker.any((track) => track.secondarySelected)) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('投屏仅传输主字幕，副字幕已自动隐藏'),
-        );
+        showCoveFeedback(context, context.l10n.text('投屏仅传输主字幕，副字幕已自动隐藏'));
       }
       if (!mounted ||
           _isLeaving ||

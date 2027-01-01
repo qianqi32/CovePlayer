@@ -419,9 +419,12 @@ class MusicSoundPreferences {
             (balance is! int || balance < -100 || balance > 100)) ||
         (preampDb != null &&
             (preampDb is! int || preampDb < -12 || preampDb > 12)) ||
-        const ['loudness','compression','crossfeed','deesser'].any(
-          (key) => value[key] != null && value[key] is! bool,
-        ) ||
+        const [
+          'loudness',
+          'compression',
+          'crossfeed',
+          'deesser',
+        ].any((key) => value[key] != null && value[key] is! bool) ||
         (skipSilence != null && skipSilence is! bool)) {
       return null;
     }

@@ -61,7 +61,10 @@ void main() {
       expect(playerView, contains('CoveWindowsFluentTheme(child: playerBody)'));
       expect(coveDesignSystem, contains('showCoveDesktopPopoverMenu'));
       expect(coveFluent, contains('showCoveDesktopPopoverMenu'));
-      expect(File('lib/app/desktop/popover_menu.dart').readAsStringSync(),contains('InheritedTheme.capture'));
+      expect(
+        File('lib/app/desktop/popover_menu.dart').readAsStringSync(),
+        contains('InheritedTheme.capture'),
+      );
       expect(playerSurfaces, contains('inheritedTheme'));
       expect(playerActions, contains('ThemeData.dark(useMaterial3: true)'));
     },

@@ -1,5 +1,6 @@
 import '../../core/update/apk_update_downloader.dart';
 import '../../core/update/update_sheet.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,8 +42,9 @@ class _AboutPageState extends State<AboutPage> {
   var _version = CoveAppVersion.fallback;
   var _checkForUpdatesOnStartup = false;
   var _checkingForUpdates = false;
-  var _localChannel=UpdateChannel.stable;
-  UpdateChannel get _channel=>widget.preferences?.updateChannel??_localChannel;
+  var _localChannel = UpdateChannel.stable;
+  UpdateChannel get _channel =>
+      widget.preferences?.updateChannel ?? _localChannel;
   WindowsOpenMediaAssociationStatus? _associationStatus;
   var _associationBusy = false;
 
@@ -83,8 +85,14 @@ class _AboutPageState extends State<AboutPage> {
                 title: context.l10n.text('更新渠道'),
                 value: _channel,
                 choices: [
-                  CoveSettingsChoice(value: UpdateChannel.stable, label: context.l10n.text('正式版')),
-                  CoveSettingsChoice(value: UpdateChannel.preview, label: context.l10n.text('尝鲜版')),
+                  CoveSettingsChoice(
+                    value: UpdateChannel.stable,
+                    label: context.l10n.text('正式版'),
+                  ),
+                  CoveSettingsChoice(
+                    value: UpdateChannel.preview,
+                    label: context.l10n.text('尝鲜版'),
+                  ),
                 ],
                 onSelected: _setChannel,
               ),
@@ -143,8 +151,13 @@ class _AboutPageState extends State<AboutPage> {
                 CoveSettingsTile(
                   icon: Icons.network_check,
                   title: '连接诊断',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => NetworkDiagnosticsPage(sessionController: widget.sessionController!))),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => NetworkDiagnosticsPage(
+                        sessionController: widget.sessionController!,
+                      ),
+                    ),
+                  ),
                 ),
                 CoveSettingsTile(
                   icon: Icons.article_outlined,
@@ -159,17 +172,28 @@ class _AboutPageState extends State<AboutPage> {
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-            child: Row(children: [
-              SvgPicture.asset('assets/images/ratings/tmdb.svg',
-                key: const ValueKey('about-tmdb-logo'),
-                height: 29, width: 29 * 512 / 372, fit: BoxFit.contain),
-              const SizedBox(width: 12),
-              Expanded(child: Text(
-                'This product uses the TMDB API but is not endorsed or certified by TMDB.',
-                textAlign: TextAlign.left,
-                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              )),
-            ]),
+            child: Row(
+              children: [
+                SvgPicture.asset(
+                  'assets/images/ratings/tmdb.svg',
+                  key: const ValueKey('about-tmdb-logo'),
+                  height: 29,
+                  width: 29 * 512 / 372,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -246,8 +270,7 @@ class _AboutPageState extends State<AboutPage> {
     ReleaseUpdateCheck result;
     try {
       final currentVersion = await CoveAppVersion.loadReleaseVersion();
-      final checker = widget.updateChecker ??
-          await updateCheckerFor(channel);
+      final checker = widget.updateChecker ?? await updateCheckerFor(channel);
       result = await checker.check(currentVersion: currentVersion);
     } on Object {
       result = const ReleaseUpdateCheck.unavailable();
@@ -262,7 +285,7 @@ class _AboutPageState extends State<AboutPage> {
           showCoveFeedback(context, context.l10n.text('暂时无法检查更新'));
           return;
         }
-        await showUpdateSheet(context,result,widget.preferences);
+        await showUpdateSheet(context, result, widget.preferences);
       case ReleaseUpdateStatus.upToDate:
         showCoveFeedback(context, context.l10n.text('当前渠道暂无新版本'));
       case ReleaseUpdateStatus.invalidCurrentVersion:
@@ -284,20 +307,31 @@ class _AboutPageState extends State<AboutPage> {
 }
 
 Future<void> _showPlayLink(BuildContext context) async {
-  const example = 'coveplayer://play?url=https%3A%2F%2Fexample.com%2Fmovie.mp4&position=90';
-  await showCoveDialog<void>(context, builder: (dialog) => CoveDialog(
-    title: const Text('Android 外部调用'),
-    content: const SingleChildScrollView(child: SelectableText(
-      'coveplayer://play?url=…\ncoveplayer://x-callback-url/play?url=…\n\n'
-      '参数值需 URL 编码。url 必填，视频与 sub 字幕仅支持 HTTP(S)。\n'
-      'title 标题（最多 160 字）\nposition 起点（90 秒写 90 或 90000ms）\n'
-      'headers 为 JSON 对象，支持 User-Agent、Referer、Origin、Accept、Accept-Language、Cache-Control。',
-    )),
-    actions: [CoveDialogAction(label: '复制示例链接', onPressed: () async {
-      await Clipboard.setData(const ClipboardData(text: example));
-      if (dialog.mounted) Navigator.pop(dialog);
-    })],
-  ));
+  const example =
+      'coveplayer://play?url=https%3A%2F%2Fexample.com%2Fmovie.mp4&position=90';
+  await showCoveDialog<void>(
+    context,
+    builder: (dialog) => CoveDialog(
+      title: const Text('Android 外部调用'),
+      content: const SingleChildScrollView(
+        child: SelectableText(
+          'coveplayer://play?url=…\ncoveplayer://x-callback-url/play?url=…\n\n'
+          '参数值需 URL 编码。url 必填，视频与 sub 字幕仅支持 HTTP(S)。\n'
+          'title 标题（最多 160 字）\nposition 起点（90 秒写 90 或 90000ms）\n'
+          'headers 为 JSON 对象，支持 User-Agent、Referer、Origin、Accept、Accept-Language、Cache-Control。',
+        ),
+      ),
+      actions: [
+        CoveDialogAction(
+          label: '复制示例链接',
+          onPressed: () async {
+            await Clipboard.setData(const ClipboardData(text: example));
+            if (dialog.mounted) Navigator.pop(dialog);
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 class _AboutBrandHeader extends StatelessWidget {

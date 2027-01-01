@@ -126,7 +126,11 @@ class _DockIconPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round;
       canvas.drawCircle(const Offset(10.8, 10.8), 6.6, paint);
       paint.strokeWidth = 2.7;
-      canvas.drawLine(const Offset(15.8, 15.8), const Offset(20.2, 20.2), paint);
+      canvas.drawLine(
+        const Offset(15.8, 15.8),
+        const Offset(20.2, 20.2),
+        paint,
+      );
     } else {
       canvas.drawPath(_shapes[destination], paint);
     }

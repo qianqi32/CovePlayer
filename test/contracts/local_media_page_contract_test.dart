@@ -6,7 +6,9 @@ import 'player_library_source.dart';
 
 void main() {
   test('local media page watches the selected directory and cleans up', () {
-    final source = readDartLibrary('lib/features/library/local_media_page.dart');
+    final source = readDartLibrary(
+      'lib/features/library/local_media_page.dart',
+    );
 
     expect(source, contains('.watch(recursive: true)'));
     expect(source, contains('_rootChanges?.cancel()'));
@@ -47,8 +49,14 @@ void main() {
       'android/app/src/main/kotlin/com/coveplayer/app/DocumentTreeBrowser.kt',
     ).readAsStringSync();
 
-    expect(source, contains('MethodChannel(CovePlatformChannels.documentTree)'));
-    expect(activity, contains('MethodChannel(messenger, CovePlatformChannels.documentTree)'));
+    expect(
+      source,
+      contains('MethodChannel(CovePlatformChannels.documentTree)'),
+    );
+    expect(
+      activity,
+      contains('MethodChannel(messenger, CovePlatformChannels.documentTree)'),
+    );
     expect(source, contains('uri: Uri.parse(resource.resourceId)'));
     expect(source, contains('final Map<String, String?> _parents'));
     expect(activity, contains('Intent.ACTION_OPEN_DOCUMENT_TREE'));
@@ -65,7 +73,11 @@ void main() {
     expect(source, contains('_localProgressCheckpoint?.cancel()'));
     expect(
       source,
-      matches(RegExp(r'if [(]_isLocalPlayback [|][|] _source.offlineOnly[)] [{]\s*unawaited[(]_recordLocalProgress[(][)][)]')),
+      matches(
+        RegExp(
+          r'if [(]_isLocalPlayback [|][|] _source.offlineOnly[)] [{]\s*unawaited[(]_recordLocalProgress[(][)][)]',
+        ),
+      ),
     );
     expect(source, contains('with WidgetsBindingObserver'));
     expect(
@@ -106,8 +118,12 @@ void main() {
     'local media is added from the library source picker and reuses PlayerPage',
     () {
       final home = readDartLibrary('lib/features/home/home_page.dart');
-      final localPage = readDartLibrary('lib/features/library/local_media_page.dart');
-      final localPlayer = readDartLibrary('lib/features/library/local_media_player_page.dart');
+      final localPage = readDartLibrary(
+        'lib/features/library/local_media_page.dart',
+      );
+      final localPlayer = readDartLibrary(
+        'lib/features/library/local_media_player_page.dart',
+      );
 
       expect(home, contains('_showAddMediaSource'));
       expect(home, contains('_MediaSourceType.localMedia'));
@@ -128,9 +144,8 @@ void main() {
   test('remote media is restored from secure storage and uses MediaSource', () {
     final home = readDartLibrary('lib/features/home/home_page.dart');
     final page = readDartLibrary('lib/features/library/remote_media_page.dart');
-    final connection = File(
-      'lib/features/library/remote_media_connection.dart',
-    ).readAsStringSync();
+    final connection = File('lib/features/library/remote_media_connection.dart')
+        .readAsStringSync();
 
     expect(home, contains('_MediaSourceType.remoteMedia'));
     expect(home, contains('_RemoteMediaSourceCard'));

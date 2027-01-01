@@ -35,7 +35,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     var selected = 0;
     var serverSection = 'home';
-    const destinations=[CoveNavigationDestination(icon:Icons.home,selectedIcon:Icons.home,label:'首页'),CoveNavigationDestination(icon:Icons.history,selectedIcon:Icons.history,label:'聚合视界'),
+    const destinations = [
+      CoveNavigationDestination(
+        icon: Icons.home,
+        selectedIcon: Icons.home,
+        label: '首页',
+      ),
+      CoveNavigationDestination(
+        icon: Icons.history,
+        selectedIcon: Icons.history,
+        label: '聚合视界',
+      ),
       CoveNavigationDestination(
         icon: Icons.video_library_outlined,
         selectedIcon: Icons.video_library,
@@ -104,15 +114,23 @@ void main() {
       ),
     );
 
-    expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('windows-navigation-pane-toggle')),
+      findsNothing,
+    );
     expect(find.text('Desktop content'), findsOneWidget);
     expect(find.byType(CoveMenuButton), findsOneWidget);
     expect(find.byType(CoveDesktopSwitch), findsOneWidget);
-for(int index=0;index<4;index++){
- await tester.tap(find.byKey(ValueKey('windows-dock-$index')));await tester.pump();expect(selected,index);
- }
- await tester.tap(find.byKey(const ValueKey('windows-active-server-pill')));await tester.pumpAndSettle();
- await tester.tap(find.text('管理资源库'));await tester.pumpAndSettle();expect(selected,2);
+    for (int index = 0; index < 4; index++) {
+      await tester.tap(find.byKey(ValueKey('windows-dock-$index')));
+      await tester.pump();
+      expect(selected, index);
+    }
+    await tester.tap(find.byKey(const ValueKey('windows-active-server-pill')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('管理资源库'));
+    await tester.pumpAndSettle();
+    expect(selected, 2);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -150,20 +168,40 @@ for(int index=0;index<4;index++){
       ),
     );
 
-    for(final query in ['blue harbor','night train','keyboard query']){
-      if(query=='keyboard query'){
+    for (final query in ['blue harbor', 'night train', 'keyboard query']) {
+      if (query == 'keyboard query') {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      }else{await tester.tap(find.byKey(const ValueKey('windows-title-bar-command-trigger')));}
+      } else {
+        await tester.tap(
+          find.byKey(const ValueKey('windows-title-bar-command-trigger')),
+        );
+      }
       await tester.pumpAndSettle();
-      final search=find.byKey(const ValueKey('windows-command-palette-input'));
-      expect(tester.widget<EditableText>(find.descendant(of:search,matching:find.byType(EditableText))).focusNode.hasFocus,isTrue);
-      await tester.enterText(search,query);
+      final search = find.byKey(
+        const ValueKey('windows-command-palette-input'),
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: search, matching: find.byType(EditableText)),
+            )
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(search, query);
       await tester.pump();
-      if(query=='night train'){await tester.tap(find.byKey(const ValueKey('windows-command-search-media-query')));}else{await tester.sendKeyEvent(LogicalKeyboardKey.enter);}
+      if (query == 'night train') {
+        await tester.tap(
+          find.byKey(const ValueKey('windows-command-search-media-query')),
+        );
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      }
       await tester.pumpAndSettle();
-      expect(submitted,query);
+      expect(submitted, query);
     }
     debugDefaultTargetPlatformOverride = null;
   });
@@ -243,7 +281,12 @@ for(int index=0;index<4;index++){
 
     expect(find.byType(CoveDesktopPanel), findsOneWidget);
     expect(find.byType(CoveDesktopPill), findsNWidgets(2));
-    expect(tester.widgetList<CoveDesktopPill>(find.byType(CoveDesktopPill)).where((pill)=>pill.selected),hasLength(1));
+    expect(
+      tester
+          .widgetList<CoveDesktopPill>(find.byType(CoveDesktopPill))
+          .where((pill) => pill.selected),
+      hasLength(1),
+    );
 
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
@@ -254,7 +297,6 @@ for(int index=0;index<4;index++){
   testWidgets('iOS confirmation dialog uses Cupertino alert actions', (
     tester,
   ) async {
-
     var confirmed = false;
 
     await tester.pumpWidget(
@@ -348,7 +390,13 @@ for(int index=0;index<4;index++){
 
     expect(find.byType(CoveDesktopDialog), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.descendant(of:find.byType(CoveDesktopDialog),matching:find.byType(FilledButton)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CoveDesktopDialog),
+        matching: find.byType(FilledButton),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();
@@ -359,7 +407,6 @@ for(int index=0;index<4;index++){
   testWidgets('iOS adapts shared AlertDialogs to Cupertino alerts', (
     tester,
   ) async {
-
     var accepted = false;
 
     await tester.pumpWidget(
@@ -419,7 +466,6 @@ for(int index=0;index<4;index++){
   testWidgets('iOS choice dialogs use a Cupertino action sheet', (
     tester,
   ) async {
-
     String? selected;
 
     await tester.pumpWidget(
@@ -457,7 +503,10 @@ for(int index=0;index<4;index++){
 
     await tester.tap(find.text('open iOS choices'));
     await tester.pumpAndSettle();
-    expect(ModalRoute.of(tester.element(find.text('Dark'))), isA<prism.SnapSheetRoute>());
+    expect(
+      ModalRoute.of(tester.element(find.text('Dark'))),
+      isA<prism.SnapSheetRoute>(),
+    );
 
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
@@ -467,7 +516,6 @@ for(int index=0;index<4;index++){
   testWidgets('iOS adaptive sheets use a shared Cupertino surface', (
     tester,
   ) async {
-
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => CoveDesignSystemScope(
@@ -501,7 +549,10 @@ for(int index=0;index<4;index++){
     await tester.tap(find.text('open iOS panel'));
     await tester.pumpAndSettle();
 
-    expect(ModalRoute.of(tester.element(find.text('iOS panel'))), isA<prism.SnapSheetRoute>());
+    expect(
+      ModalRoute.of(tester.element(find.text('iOS panel'))),
+      isA<prism.SnapSheetRoute>(),
+    );
     expect(find.text('iOS panel'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -589,18 +640,16 @@ for(int index=0;index<4;index++){
       tester.getTopLeft(find.byType(CoveDesktopToast)).dy,
       greaterThanOrEqualTo(48),
     );
-    final toast=tester.getRect(find.byType(CoveDesktopToast));
-    expect(toast.center.dx,400);
-    expect(toast.width,lessThanOrEqualTo(380));
+    final toast = tester.getRect(find.byType(CoveDesktopToast));
+    expect(toast.center.dx, 400);
+    expect(toast.width, lessThanOrEqualTo(380));
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump(const Duration(milliseconds: 180));
     expect(find.byType(CoveDesktopToast), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('Windows secondary click uses a Prism popover', (
-    tester,
-  ) async {
+  testWidgets('Windows secondary click uses a Prism popover', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     var selected = false;
@@ -942,9 +991,8 @@ for(int index=0;index<4;index++){
         ),
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(2.2)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2.2)),
             child: const Scaffold(
               bottomNavigationBar: CoveNavigationBar(
                 selectedIndex: 0,
@@ -1270,13 +1318,21 @@ for(int index=0;index<4;index++){
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
-          child: const Scaffold(body: SearchPage(server: _searchServer, embedded: true, active: false)),
+          child: const Scaffold(
+            body: SearchPage(
+              server: _searchServer,
+              embedded: true,
+              active: false,
+            ),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    final searchField = tester.widget<EditableText>(find.byType(EditableText).first);
+    final searchField = tester.widget<EditableText>(
+      find.byType(EditableText).first,
+    );
     expect(searchField.autofocus, isFalse);
     expect(
       FocusManager.instance.primaryFocus?.context?.widget,
@@ -1298,7 +1354,9 @@ for(int index=0;index<4;index++){
         home: AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(AppPreferences()),
           imageQuality: ImageQuality.standard,
-          child: const Scaffold(body: SearchPage(server: _searchServer, embedded: true)),
+          child: const Scaffold(
+            body: SearchPage(server: _searchServer, embedded: true),
+          ),
         ),
       ),
     );
@@ -1520,7 +1578,10 @@ for(int index=0;index<4;index++){
     await tester.tap(find.text('打开语言'));
     await tester.pumpAndSettle();
 
-    expect(ModalRoute.of(tester.element(find.text('五'))), isA<prism.SnapSheetRoute>());
+    expect(
+      ModalRoute.of(tester.element(find.text('五'))),
+      isA<prism.SnapSheetRoute>(),
+    );
     expect(find.byType(Dialog), findsNothing);
 
     await tester.ensureVisible(find.text('五'));
@@ -1543,8 +1604,13 @@ for(int index=0;index<4;index++){
                 onPressed: () async {
                   result = await showCoveDialog<String>(
                     context,
-                    builder: (_) =>
-                        const Dialog(child: SizedBox(width: 240, height: 160, child: Text('模态内容'))),
+                    builder: (_) => const Dialog(
+                      child: SizedBox(
+                        width: 240,
+                        height: 160,
+                        child: Text('模态内容'),
+                      ),
+                    ),
                   );
                 },
                 child: const Text('打开模态'),
@@ -1578,9 +1644,8 @@ for(int index=0;index<4;index++){
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(1.3)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.3)),
           child: child!,
         ),
         home: Builder(

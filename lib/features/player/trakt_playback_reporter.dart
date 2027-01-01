@@ -63,10 +63,14 @@ class TraktPlaybackReporter {
         : null;
     final tvdbId = int.tryParse(item.tvdbId ?? '');
     final hasEpisodeId = tmdbId != null || imdbId != null || tvdbId != null;
-    final services = _services.where(
-      (service) => service.connected && service.playbackSyncEnabled &&
-          historyRecorded?.call(service) != true,
-    ).toList();
+    final services = _services
+        .where(
+          (service) =>
+              service.connected &&
+              service.playbackSyncEnabled &&
+              historyRecorded?.call(service) != true,
+        )
+        .toList();
     if (services.isEmpty) return;
     final server = currentServer?.call();
     final showIdRequest = item.type == 'Episode' && !hasEpisodeId
@@ -103,10 +107,16 @@ class TraktPlaybackReporter {
             if (!hasEpisodeId && !hasShowId) {
               throw StateError('剧集缺少 TMDB / IMDB / TVDB ID');
             }
-            final mapping = showIds?.tmdbId == null || server == null ? null :
-                await EpisodeMapping(server, showIds!.tmdbId.toString()).source(item);
+            final mapping = showIds?.tmdbId == null || server == null
+                ? null
+                : await EpisodeMapping(
+                    server,
+                    showIds!.tmdbId.toString(),
+                  ).source(item);
             if (revision != service.accountRevision ||
-                (showIds?.tmdbId != null && server != null && mapping == null)) {
+                (showIds?.tmdbId != null &&
+                    server != null &&
+                    mapping == null)) {
               return;
             }
             await service.scrobblePlayback(
@@ -124,7 +134,8 @@ class TraktPlaybackReporter {
             );
           }
         } on Object catch (error) {
-          if (revision == service.accountRevision) service.reportSyncError(error);
+          if (revision == service.accountRevision)
+            service.reportSyncError(error);
         }
       }();
     }

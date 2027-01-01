@@ -90,7 +90,10 @@ class DanmuApiRequest {
     return stem.contains(normTitle) || normTitle.contains(stem);
   }
 
-  factory DanmuApiRequest.fromMediaItem(MediaItem item,{bool withYear=true}) => DanmuApiRequest(
+  factory DanmuApiRequest.fromMediaItem(
+    MediaItem item, {
+    bool withYear = true,
+  }) => DanmuApiRequest(
     title: item.seriesName?.trim().isNotEmpty == true
         ? item.seriesName!.trim()
         : item.name,
@@ -100,7 +103,7 @@ class DanmuApiRequest {
     episode:
         item.indexNumber ??
         (item.type == 'Episode' ? item.numbering.episode : null),
-    year: withYear?item.year:null,
+    year: withYear ? item.year : null,
     mediaType: item.type,
     durationSeconds: item.runtimeTicks == null
         ? null
@@ -731,7 +734,10 @@ class DanmuApiClient {
   ) async {
     if ((request.year ?? 0) > 0) {
       final exact = await _searchEpisodeCandidatesOnce(
-        endpoint, request, includeEpisode: true, withYear: true,
+        endpoint,
+        request,
+        includeEpisode: true,
+        withYear: true,
       );
       if (exact.isNotEmpty) return exact;
     }

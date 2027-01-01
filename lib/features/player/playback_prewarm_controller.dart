@@ -99,7 +99,8 @@ class PlaybackPrewarmController {
         onTimeout: () {},
       );
       if ((_abort != null && !identical(owner, _abort)) ||
-          server != _server || key != _key) {
+          server != _server ||
+          key != _key) {
         return null;
       }
     }

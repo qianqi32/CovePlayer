@@ -27,19 +27,27 @@ class MpvNetworkPolicy {
 
   static String userAgentFor(Map<String, String> _) => defaultUserAgent;
 
-  static String? reconnectOptions(Uri source, String current, {
+  static String? reconnectOptions(
+    Uri source,
+    String current, {
     required bool enabled,
     bool skipDurationProbe = false,
   }) {
     if (!const {'http', 'https'}.contains(source.scheme)) return null;
-    final keys = current.split(',').map((part) => part.split('=').first.trim()).toSet();
+    final keys = current
+        .split(',')
+        .map((part) => part.split('=').first.trim())
+        .toSet();
     final additions = [
       if (!keys.contains('multiple_requests')) 'multiple_requests=1',
       if (enabled && !keys.contains('reconnect')) 'reconnect=1',
-      if (enabled && !keys.contains('reconnect_streamed')) 'reconnect_streamed=1',
-      if (enabled && !keys.contains('reconnect_delay_max')) 'reconnect_delay_max=5',
+      if (enabled && !keys.contains('reconnect_streamed'))
+        'reconnect_streamed=1',
+      if (enabled && !keys.contains('reconnect_delay_max'))
+        'reconnect_delay_max=5',
       // 服务端已给出 TS 时长时，避免 FFmpeg 为估算总时长到文件尾部另开请求。
-      if (skipDurationProbe && !keys.contains('skip_estimate_duration_from_pts'))
+      if (skipDurationProbe &&
+          !keys.contains('skip_estimate_duration_from_pts'))
         'skip_estimate_duration_from_pts=1',
     ];
     if (additions.isEmpty) return null;
@@ -104,10 +112,9 @@ class MpvNetworkPolicy {
   }
 
   static bool isSubtitleError(String error) {
-    final normalized = error.replaceAllMapped(
-      _url,
-      (match) => Uri.tryParse(match[0]!)?.path ?? '',
-    ).toLowerCase();
+    final normalized = error
+        .replaceAllMapped(_url, (match) => Uri.tryParse(match[0]!)?.path ?? '')
+        .toLowerCase();
     if (normalized.contains('subtitle') ||
         normalized.contains('sub-add') ||
         normalized.contains('libass') ||

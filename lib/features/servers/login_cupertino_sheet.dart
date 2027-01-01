@@ -269,7 +269,9 @@ extension _LoginCupertinoSheet on _LoginPageState {
                           onPressed: _busy ? null : _submit,
                           child: _submitting
                               ? CupertinoActivityIndicator(
-                                  color: Theme.of(context).colorScheme.onSurface,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
                                 )
                               : Text(text.text(_editing ? '保存' : '连接')),
                         ),
@@ -284,5 +286,4 @@ extension _LoginCupertinoSheet on _LoginPageState {
       ),
     );
   }
-
 }

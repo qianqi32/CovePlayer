@@ -136,7 +136,9 @@ extension _PlayerPageControlVisibility on _PlayerPageState {
   }
 
   void _onDesktopPointerSignal(PointerSignalEvent event) {
-    if (_windowsSideDrawerOpen || _openControlPanels > 0 || _openSidePanels > 0) {
+    if (_windowsSideDrawerOpen ||
+        _openControlPanels > 0 ||
+        _openSidePanels > 0) {
       return;
     }
     if (!_isWindows || _controlsLocked || !_canSeek) return;

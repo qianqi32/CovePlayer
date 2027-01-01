@@ -115,7 +115,10 @@ void main() {
       AppPaletteStyle.tonalSpot,
       AppColorSpec.spec2025,
     );
-    expect(updated.colorScheme.secondary, isNot(standard.colorScheme.secondary));
+    expect(
+      updated.colorScheme.secondary,
+      isNot(standard.colorScheme.secondary),
+    );
   });
 
   test('无动态配色时主题使用固定种子色并启用 Material 3', () {
@@ -539,15 +542,13 @@ not enough fields
 
   test('WebDAV 备份默认不包含登录会话', () {
     final service = WebDavBackupService();
-    final backup =
-        jsonDecode(
-              service.buildBackup(
-                preferences: AppPreferences(),
-                servers: [server],
-                includeLoginSessions: false,
-              ),
-            )
-            as Map<String, dynamic>;
+    final backup = jsonDecode(
+      service.buildBackup(
+        preferences: AppPreferences(),
+        servers: [server],
+        includeLoginSessions: false,
+      ),
+    ) as Map<String, dynamic>;
 
     expect(backup['schemaVersion'], WebDavBackupService.schemaVersion);
     expect(backup['includesLoginSessions'], isFalse);
@@ -557,15 +558,13 @@ not enough fields
 
   test('WebDAV 备份仅在显式选择时导出登录会话', () {
     final service = WebDavBackupService();
-    final backup =
-        jsonDecode(
-              service.buildBackup(
-                preferences: AppPreferences(),
-                servers: [server],
-                includeLoginSessions: true,
-              ),
-            )
-            as Map<String, dynamic>;
+    final backup = jsonDecode(
+      service.buildBackup(
+        preferences: AppPreferences(),
+        servers: [server],
+        includeLoginSessions: true,
+      ),
+    ) as Map<String, dynamic>;
 
     expect(service.serversFromBackup(backup).single.token, 'token');
     service.dispose();
@@ -1404,10 +1403,12 @@ not enough fields
 
   testWidgets('详情页 Hero 承载辅助操作，正文只保留主播放入口', (tester) async {
     MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-    addTearDown(() => MediaSnapshotStore.configure(
-      enabled: true,
-      maximumAge: const Duration(days: 30),
-    ));
+    addTearDown(
+      () => MediaSnapshotStore.configure(
+        enabled: true,
+        maximumAge: const Duration(days: 30),
+      ),
+    );
     const downloadChannel = MethodChannel('cove_player/offline_downloads');
     const downloadEvents = MethodChannel('cove_player/offline_download_events');
     final messenger =
@@ -1533,10 +1534,12 @@ not enough fields
 
   testWidgets('详情页续播显示断点进度，正文提供播放扩展菜单', (tester) async {
     MediaSnapshotStore.configure(enabled: false, maximumAge: null);
-    addTearDown(() => MediaSnapshotStore.configure(
-      enabled: true,
-      maximumAge: const Duration(days: 30),
-    ));
+    addTearDown(
+      () => MediaSnapshotStore.configure(
+        enabled: true,
+        maximumAge: const Duration(days: 30),
+      ),
+    );
     const downloadChannel = MethodChannel('cove_player/offline_downloads');
     const downloadEvents = MethodChannel('cove_player/offline_download_events');
     final messenger =
@@ -1635,10 +1638,7 @@ not enough fields
     );
     expect(find.byKey(const ValueKey('hero-restart-action')), findsNothing);
     final progress = tester.widget<FractionallySizedBox>(
-      find.descendant(
-        of: actions,
-        matching: find.byType(FractionallySizedBox),
-      ),
+      find.descendant(of: actions, matching: find.byType(FractionallySizedBox)),
     );
     expect(progress.widthFactor, .5);
     expect(find.text('· 6:00'), findsOneWidget);
@@ -1713,8 +1713,14 @@ not enough fields
     await tester.pump();
     await tester.pump();
     expect(find.text('当前渠道暂无新版本'), findsWidgets);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('about-tmdb-logo')), 160);
-    expect(find.textContaining('not endorsed or certified by TMDB'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('about-tmdb-logo')),
+      160,
+    );
+    expect(
+      find.textContaining('not endorsed or certified by TMDB'),
+      findsOneWidget,
+    );
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('开源致谢页列出可跳转的项目仓库', (tester) async {

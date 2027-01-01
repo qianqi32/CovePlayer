@@ -122,14 +122,21 @@ extension _CatalogQueries on MediaServerRepository {
     final season = reference.numbering.season;
     final number = reference.numbering.episode;
     if (season == null || number == null) return const [];
-    final mapped = seriesTmdbId == null ? null : await EpisodeMapping(server, seriesTmdbId).target(season, number);
+    final mapped = seriesTmdbId == null
+        ? null
+        : await EpisodeMapping(server, seriesTmdbId).target(season, number);
     if (mapped != null) {
       final detail = await _detailJson(server, mapped);
       final item = _mediaItem(server, detail.json);
-      if (item.id != mapped || item.type != 'Episode' || !item.isPlayable || item.seriesId == null) return const [];
+      if (item.id != mapped ||
+          item.type != 'Episode' ||
+          !item.isPlayable ||
+          item.seriesId == null)
+        return const [];
       final parent = await _detailJson(server, item.seriesId!);
       if (_mediaItem(server, parent.json).tmdbId != seriesTmdbId ||
-          compareIds(reference.providerIds, item.providerIds) == IdentityAgreement.conflict) {
+          compareIds(reference.providerIds, item.providerIds) ==
+              IdentityAgreement.conflict) {
         return const [];
       }
       final source = await _otherPlaybackSource(server, item, detail.json);
@@ -146,18 +153,23 @@ extension _CatalogQueries on MediaServerRepository {
       final candidates = _itemJsonValues(seriesResponse)
           .map((json) => (json: json, item: _mediaItem(server, json)))
           .where(
-            (candidate) => (requireSeriesTmdbMatch ||
-                (seriesTmdbId != null && candidate.item.tmdbId != null))
+            (candidate) =>
+                (requireSeriesTmdbMatch ||
+                    (seriesTmdbId != null && candidate.item.tmdbId != null))
                 ? candidate.item.tmdbId == seriesTmdbId
                 : _sameTitle(candidate.item.name, term),
           )
           .toList();
       if (candidates.length != 1) continue;
       final series = candidates.single;
-      if (compareIds(reference.seriesProviderIds, series.item.providerIds) == IdentityAgreement.conflict) continue;
+      if (compareIds(reference.seriesProviderIds, series.item.providerIds) ==
+          IdentityAgreement.conflict)
+        continue;
 
-      final episodeResponse = await _catalog(server,abortTrigger).episodes(series.item.id,
-        season:requireSeriesTmdbMatch ? '$season':null);
+      final episodeResponse = await _catalog(server, abortTrigger).episodes(
+        series.item.id,
+        season: requireSeriesTmdbMatch ? '$season' : null,
+      );
       final episodeCount =
           series.item.recursiveItemCount ??
           (episodeResponse['TotalRecordCount'] as num?)?.toInt();
@@ -167,12 +179,15 @@ extension _CatalogQueries on MediaServerRepository {
         if (item.type != 'Episode' ||
             item.isMissing ||
             item.isVirtual ||
-            compareIds(reference.providerIds,item.providerIds) == IdentityAgreement.conflict ||
+            compareIds(reference.providerIds, item.providerIds) ==
+                IdentityAgreement.conflict ||
             item.numbering.extra ||
             (item.numbering.special && season != 0) ||
-            (compareIds(reference.providerIds, item.providerIds) != IdentityAgreement.same &&
-              (item.numbering.season != season || item.numbering.episode != number ||
-               item.numbering.end != reference.numbering.end))) {
+            (compareIds(reference.providerIds, item.providerIds) !=
+                    IdentityAgreement.same &&
+                (item.numbering.season != season ||
+                    item.numbering.episode != number ||
+                    item.numbering.end != reference.numbering.end))) {
           continue;
         }
         final match = await _otherPlaybackSource(
@@ -246,7 +261,8 @@ extension _CatalogQueries on MediaServerRepository {
   ) {
     if (reference.type != candidate.type) return false;
     final agreement = compareIds(reference.providerIds, candidate.providerIds);
-    if (agreement != IdentityAgreement.insufficient) return agreement == IdentityAgreement.same;
+    if (agreement != IdentityAgreement.insufficient)
+      return agreement == IdentityAgreement.same;
     if (reference.year != null &&
         candidate.year != null &&
         reference.year != candidate.year) {

@@ -35,294 +35,269 @@ void main() {
   });
 
   group('Phase 1A: range probe cache, multi-route fallback, external URL & defaults', () {
-    test(
-      'range probe caches per server/host across episodes, disables redirect following, and accepts 302',
-      () async {
-        final client = _RangeProbeClient();
+    test('range probe caches per server/host across episodes, disables redirect following, and accepts 302', () async {
+      final client = _RangeProbeClient();
+      final repository = MediaServerRepository(client: client);
+      addTearDown(repository.dispose);
+
+      final first = await repository.playbackTarget(
+        _embyServer,
+        'episode-1',
+        runtime: PlaybackRuntime.androidMedia3,
+        probeStreamPrefix: true,
+      );
+      final second = await repository.playbackTarget(
+        _embyServer,
+        'episode-2',
+        runtime: PlaybackRuntime.androidMedia3,
+        probeStreamPrefix: true,
+      );
+
+      expect(first.source.path, '/emby/Videos/episode-1/stream.mp4');
+      expect(second.source.path, '/emby/Videos/episode-2/stream.mp4');
+      // Only the first episode triggers the root + /emby range probe round.
+      expect(client.rangeRequests, hasLength(2));
+      expect(
+        client.rangeRequests.every(
+          (request) => request.followRedirects == false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('写入失败或 503 不重放播放上报', () async {
+      for (final primaryFailure in ['client_exception', '503']) {
+        final client = _PostFailoverClient(primaryFailure: primaryFailure);
         final repository = MediaServerRepository(client: client);
         addTearDown(repository.dispose);
 
-        final first = await repository.playbackTarget(
-          _embyServer,
-          'episode-1',
-          runtime: PlaybackRuntime.androidMedia3,
-          probeStreamPrefix: true,
+        final target = PlaybackTarget(
+          itemId: 'movie-1',
+          mediaSourceId: 'source-1',
+          playSessionId: 'play-1',
+          playMethod: 'DirectStream',
+          source: Uri.parse(
+            'https://primary.example.com/Videos/movie-1/stream.mp4',
+          ),
+          headers: const {'X-Emby-Token': 'token-1'},
+          mediaHeaders: const {'X-Emby-Token': 'token-1'},
+          audioStreams: const [],
+          subtitleStreams: const [],
+          externalSubtitles: const [],
+          resumePosition: Duration.zero,
         );
-        final second = await repository.playbackTarget(
-          _embyServer,
-          'episode-2',
-          runtime: PlaybackRuntime.androidMedia3,
-          probeStreamPrefix: true,
-        );
 
-        expect(first.source.path, '/emby/Videos/episode-1/stream.mp4');
-        expect(second.source.path, '/emby/Videos/episode-2/stream.mp4');
-        // Only the first episode triggers the root + /emby range probe round.
-        expect(client.rangeRequests, hasLength(2));
-        expect(
-          client.rangeRequests.every((request) => request.followRedirects == false),
-          isTrue,
-        );
-      },
-    );
-
-    test(
-      '写入失败或 503 不重放播放上报',
-      () async {
-        for (final primaryFailure in ['client_exception', '503']) {
-          final client = _PostFailoverClient(primaryFailure: primaryFailure);
-          final repository = MediaServerRepository(client: client);
-          addTearDown(repository.dispose);
-
-          final target = PlaybackTarget(
-            itemId: 'movie-1',
-            mediaSourceId: 'source-1',
-            playSessionId: 'play-1',
-            playMethod: 'DirectStream',
-            source: Uri.parse('https://primary.example.com/Videos/movie-1/stream.mp4'),
-            headers: const {'X-Emby-Token': 'token-1'},
-            mediaHeaders: const {'X-Emby-Token': 'token-1'},
-            audioStreams: const [],
-            subtitleStreams: const [],
-            externalSubtitles: const [],
-            resumePosition: Duration.zero,
-          );
-
-          await expectLater(repository.reportStart(_embyServer, target, Duration.zero),
-              throwsA(isA<MediaServerException>()));
-
-          expect(
-            client.hosts,
-            equals(['primary.example.com']),
-          );
-        }
-      },
-    );
-
-    test(
-      '_get fails over to verified backup route in detail() on transport failure',
-      () async {
-        final client = _GetDetailFailoverClient();
-        final repository = MediaServerRepository(client: client);
-        addTearDown(repository.dispose);
-
-        final detail = await repository.detail(_embyServer, 'movie-1');
-
-        expect(detail.id, 'movie-1');
-        expect(
-          client.hosts,
-          containsAllInOrder(['primary.example.com', 'backup.example.com']),
-        );
-      },
-    );
-
-    test(
-      '探针全失败后下一次读取仍可连接原线路',
-      () async {
-        final fixedNow = DateTime(2026, 12, 8, 12);
-        final client = _AllCooledDownRecoveryClient();
-        final repository = MediaServerRepository(
-          client: client,
-          now: () => fixedNow,
-          routeFailureCooldown: const Duration(minutes: 5),
-        );
-        addTearDown(repository.dispose);
-
-        // 主请求失败，两个地址各探测根路径与 /emby。
         await expectLater(
-          repository.search(_embyServer, 'frieren'),
+          repository.reportStart(_embyServer, target, Duration.zero),
           throwsA(isA<MediaServerException>()),
         );
-        expect(client.attempts, equals(5));
 
-        client.recovered = true;
-        final items = await repository.search(_embyServer, 'frieren');
-        expect(items.single.id, 'movie-1');
-        expect(client.attempts, equals(6));
-      },
-    );
+        expect(client.hosts, equals(['primary.example.com']));
+      }
+    });
 
-    test(
-      'ExternalPlaybackPolicy permits server routes and safe external STRM URLs',
-      () {
-        final serverWithRoutes = _embyServer.copyWith(
-          url: 'https://primary.example.com/emby',
-        );
+    test('_get fails over to verified backup route in detail() on transport failure', () async {
+      final client = _GetDetailFailoverClient();
+      final repository = MediaServerRepository(client: client);
+      addTearDown(repository.dispose);
 
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('https://primary.example.com/emby/Videos/1/stream.mp4?ApiKey=k'),
-          ),
-          isTrue,
-        );
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('https://backup.example.com/Videos/1/stream.mp4'),
-          ),
-          isTrue,
-        );
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('https://cdn.example-strm.com/media/video.mkv?sign=abc'),
-          ),
-          isTrue,
-        );
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('http://192.168.1.50:8080/live/stream.ts'),
-          ),
-          isTrue,
-        );
+      final detail = await repository.detail(_embyServer, 'movie-1');
 
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('file:///tmp/secret.mp4'),
-          ),
-          isFalse,
-        );
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('https://user:pass@cdn.example.com/video.mp4'),
-          ),
-          isFalse,
-        );
-        expect(
-          ExternalPlaybackPolicy.isSafeServerMediaUrl(
-            serverWithRoutes,
-            Uri.parse('https://cdn.example.com/video.mp4#frag'),
-          ),
-          isFalse,
-        );
-      },
-    );
+      expect(detail.id, 'movie-1');
+      expect(
+        client.hosts,
+        containsAllInOrder(['primary.example.com', 'backup.example.com']),
+      );
+    });
 
-    test(
-      'AppPreferences defaults mobile bitrate to 120 Mbps and segment skip policies to showButton',
-      () {
-        final snapshot = AppPreferences().playbackPreferences();
-        expect(snapshot.mobileMaxBitrateMbps, 120);
-        expect(snapshot.introSkipPolicy, SegmentSkipPolicy.showButton);
-        expect(snapshot.outroSkipPolicy, SegmentSkipPolicy.showButton);
-      },
-    );
+    test('探针全失败后下一次读取仍可连接原线路', () async {
+      final fixedNow = DateTime(2026, 12, 8, 12);
+      final client = _AllCooledDownRecoveryClient();
+      final repository = MediaServerRepository(
+        client: client,
+        now: () => fixedNow,
+        routeFailureCooldown: const Duration(minutes: 5),
+      );
+      addTearDown(repository.dispose);
+
+      // 主请求失败，两个地址各探测根路径与 /emby。
+      await expectLater(
+        repository.search(_embyServer, 'frieren'),
+        throwsA(isA<MediaServerException>()),
+      );
+      expect(client.attempts, equals(5));
+
+      client.recovered = true;
+      final items = await repository.search(_embyServer, 'frieren');
+      expect(items.single.id, 'movie-1');
+      expect(client.attempts, equals(6));
+    });
+
+    test('ExternalPlaybackPolicy permits server routes and safe external STRM URLs', () {
+      final serverWithRoutes = _embyServer.copyWith(
+        url: 'https://primary.example.com/emby',
+      );
+
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse(
+            'https://primary.example.com/emby/Videos/1/stream.mp4?ApiKey=k',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('https://backup.example.com/Videos/1/stream.mp4'),
+        ),
+        isTrue,
+      );
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('https://cdn.example-strm.com/media/video.mkv?sign=abc'),
+        ),
+        isTrue,
+      );
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('http://192.168.1.50:8080/live/stream.ts'),
+        ),
+        isTrue,
+      );
+
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('file:///tmp/secret.mp4'),
+        ),
+        isFalse,
+      );
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('https://user:pass@cdn.example.com/video.mp4'),
+        ),
+        isFalse,
+      );
+      expect(
+        ExternalPlaybackPolicy.isSafeServerMediaUrl(
+          serverWithRoutes,
+          Uri.parse('https://cdn.example.com/video.mp4#frag'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('AppPreferences defaults mobile bitrate to 120 Mbps and segment skip policies to showButton', () {
+      final snapshot = AppPreferences().playbackPreferences();
+      expect(snapshot.mobileMaxBitrateMbps, 120);
+      expect(snapshot.introSkipPolicy, SegmentSkipPolicy.showButton);
+      expect(snapshot.outroSkipPolicy, SegmentSkipPolicy.showButton);
+    });
   });
 
   group('Phase 1B: tolerant source and track fingerprints', () {
-    test(
-      'PlaybackSourceFingerprint tolerates container and bitDepth variance and rewards release identity',
-      () {
-        const saved = PlaybackSourceFingerprint(
-          label: '[ANi] Frieren - 01 [1080P][Baha][WEB-DL]',
-          container: 'mkv',
-          videoCodec: 'hevc',
-          width: 1920,
-          height: 1080,
-          bitDepth: 10,
-        );
-        const nextEpMinorVariance = PlaybackSourceFingerprint(
-          label: '[ANi] Frieren - 02 [1080P][Baha][WEB-DL]',
-          container: 'mp4',
-          videoCodec: 'h265',
-          width: 1920,
-          height: 1080,
-          bitDepth: 8,
-        );
-        const otherReleaseGroup = PlaybackSourceFingerprint(
-          label: '[OtherGroup] Frieren - 02 [1080P]',
-          container: 'mp4',
-          videoCodec: 'h265',
-          width: 1920,
-          height: 1080,
-          bitDepth: 8,
-        );
+    test('PlaybackSourceFingerprint tolerates container and bitDepth variance and rewards release identity', () {
+      const saved = PlaybackSourceFingerprint(
+        label: '[ANi] Frieren - 01 [1080P][Baha][WEB-DL]',
+        container: 'mkv',
+        videoCodec: 'hevc',
+        width: 1920,
+        height: 1080,
+        bitDepth: 10,
+      );
+      const nextEpMinorVariance = PlaybackSourceFingerprint(
+        label: '[ANi] Frieren - 02 [1080P][Baha][WEB-DL]',
+        container: 'mp4',
+        videoCodec: 'h265',
+        width: 1920,
+        height: 1080,
+        bitDepth: 8,
+      );
+      const otherReleaseGroup = PlaybackSourceFingerprint(
+        label: '[OtherGroup] Frieren - 02 [1080P]',
+        container: 'mp4',
+        videoCodec: 'h265',
+        width: 1920,
+        height: 1080,
+        bitDepth: 8,
+      );
 
-        final sameReleaseScore = saved.matchScore(nextEpMinorVariance);
-        final otherReleaseScore = saved.matchScore(otherReleaseGroup);
-        expect(sameReleaseScore, greaterThan(0));
-        expect(sameReleaseScore, greaterThan(otherReleaseScore));
-      },
-    );
+      final sameReleaseScore = saved.matchScore(nextEpMinorVariance);
+      final otherReleaseScore = saved.matchScore(otherReleaseGroup);
+      expect(sameReleaseScore, greaterThan(0));
+      expect(sameReleaseScore, greaterThan(otherReleaseScore));
+    });
 
-    test(
-      'PlaybackTrackFingerprint distinguishes zh-Hans/zh-Hant, softly penalizes isExternal/isForced, and keeps wrong language -1',
-      () {
-        const savedHans = PlaybackTrackFingerprint(
-          type: 'subtitle',
-          label: '简体中文 ASS',
-          language: 'zh-Hans',
-          codec: 'ass',
-          isExternal: false,
-          isForced: false,
-        );
-        const candidateHansExternal = PlaybackTrackFingerprint(
-          type: 'subtitle',
-          label: '简中外挂',
-          language: 'chi',
-          codec: 'ass',
-          isExternal: true,
-          isForced: false,
-        );
-        const candidateHant = PlaybackTrackFingerprint(
-          type: 'subtitle',
-          label: '繁體中文 ASS',
-          language: 'zh-Hant',
-          codec: 'ass',
-          isExternal: false,
-          isForced: false,
-        );
-        const candidateEnglish = PlaybackTrackFingerprint(
-          type: 'subtitle',
-          label: 'English',
-          language: 'eng',
-          codec: 'ass',
-        );
+    test('PlaybackTrackFingerprint distinguishes zh-Hans/zh-Hant, softly penalizes isExternal/isForced, and keeps wrong language -1', () {
+      const savedHans = PlaybackTrackFingerprint(
+        type: 'subtitle',
+        label: '简体中文 ASS',
+        language: 'zh-Hans',
+        codec: 'ass',
+        isExternal: false,
+        isForced: false,
+      );
+      const candidateHansExternal = PlaybackTrackFingerprint(
+        type: 'subtitle',
+        label: '简中外挂',
+        language: 'chi',
+        codec: 'ass',
+        isExternal: true,
+        isForced: false,
+      );
+      const candidateHant = PlaybackTrackFingerprint(
+        type: 'subtitle',
+        label: '繁體中文 ASS',
+        language: 'zh-Hant',
+        codec: 'ass',
+        isExternal: false,
+        isForced: false,
+      );
+      const candidateEnglish = PlaybackTrackFingerprint(
+        type: 'subtitle',
+        label: 'English',
+        language: 'eng',
+        codec: 'ass',
+      );
 
-        final hansScore = savedHans.matchScore(candidateHansExternal);
-        final hantScore = savedHans.matchScore(candidateHant);
-        expect(hansScore, greaterThan(0));
-        expect(hantScore, greaterThan(0));
-        expect(hansScore, greaterThan(hantScore));
-        expect(savedHans.matchScore(candidateEnglish), -1);
-      },
-    );
+      final hansScore = savedHans.matchScore(candidateHansExternal);
+      final hantScore = savedHans.matchScore(candidateHant);
+      expect(hansScore, greaterThan(0));
+      expect(hantScore, greaterThan(0));
+      expect(hansScore, greaterThan(hantScore));
+      expect(savedHans.matchScore(candidateEnglish), -1);
+    });
   });
 
   group('Phase 1C: Emby chapters Fields=Chapters & fallback', () {
-    test(
-      'Emby chapters queries /Items with Fields=Chapters first and preserves MarkerType',
-      () async {
-        final client = _EmbyChaptersClient();
-        final repository = MediaServerRepository(client: client);
-        addTearDown(repository.dispose);
+    test('Emby chapters queries /Items with Fields=Chapters first and preserves MarkerType', () async {
+      final client = _EmbyChaptersClient();
+      final repository = MediaServerRepository(client: client);
+      addTearDown(repository.dispose);
 
-        final chapters = await repository.chapters(_embyServer, 'episode-1');
+      final chapters = await repository.chapters(_embyServer, 'episode-1');
 
-        expect(client.paths, ['/Items']);
-        expect(chapters, hasLength(2));
-        expect(chapters[0].markerType, 'introstart');
-        expect(chapters[1].markerType, 'creditsstart');
-      },
-    );
+      expect(client.paths, ['/Items']);
+      expect(chapters, hasLength(2));
+      expect(chapters[0].markerType, 'introstart');
+      expect(chapters[1].markerType, 'creditsstart');
+    });
 
-    test(
-      'Emby chapters falls back to /Items/id/Chapters when /Items returns empty',
-      () async {
-        final client = _EmbyChaptersFallbackClient();
-        final repository = MediaServerRepository(client: client);
-        addTearDown(repository.dispose);
+    test('Emby chapters falls back to /Items/id/Chapters when /Items returns empty', () async {
+      final client = _EmbyChaptersFallbackClient();
+      final repository = MediaServerRepository(client: client);
+      addTearDown(repository.dispose);
 
-        final chapters = await repository.chapters(_embyServer, 'episode-1');
+      final chapters = await repository.chapters(_embyServer, 'episode-1');
 
-        expect(client.paths, ['/Items', '/Items/episode-1/Chapters']);
-        expect(chapters.single.name, 'Fallback Opening');
-      },
-    );
+      expect(client.paths, ['/Items', '/Items/episode-1/Chapters']);
+      expect(chapters.single.name, 'Fallback Opening');
+    });
   });
 
   group('Phase 1D: non-blocking Simkl resume & 30s tolerance', () {
@@ -427,7 +402,9 @@ void main() {
         expect(r3?.preserveRemoteProgress, isTrue);
 
         // 4. Simkl error -> silent preserveRemote!
-        final simklError = _FakeSimklService(error: const SimklException('offline'));
+        final simklError = _FakeSimklService(
+          error: const SimklException('offline'),
+        );
         final r4 = await resolveSimklPlayback(
           context: rootContext,
           simkl: simklError,
@@ -461,7 +438,8 @@ class _RangeProbeClient extends http.BaseClient {
       }
       return http.StreamedResponse(Stream.value(const <int>[]), 404);
     }
-    if (request.method == 'POST' && request.url.path.endsWith('/PlaybackInfo')) {
+    if (request.method == 'POST' &&
+        request.url.path.endsWith('/PlaybackInfo')) {
       final parts = request.url.pathSegments;
       final itemId = parts[parts.length - 2];
       return http.StreamedResponse(
@@ -521,7 +499,10 @@ class _GetDetailFailoverClient extends http.BaseClient {
     }
     if (request.url.path.endsWith('/System/Info/Public')) {
       expect(request.headers.containsKey('X-Emby-Token'), isFalse);
-      return http.StreamedResponse(Stream.value(utf8.encode('{"Id":"instance"}')), 200);
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('{"Id":"instance"}')),
+        200,
+      );
     }
     if (request.url.path == '/Items') {
       return http.StreamedResponse(

@@ -349,8 +349,11 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
 
     _sourceSubscription = _repository
         .searchOtherPlaybackSources(
-          externalSearchScope(widget.session.servers,
-            widget.preferences?.playerUiPreferences ?? const PlayerUiPreferences()),
+          externalSearchScope(
+            widget.session.servers,
+            widget.preferences?.playerUiPreferences ??
+                const PlayerUiPreferences(),
+          ),
           reference: MediaItem(
             id: item.isMovie
                 ? 'tmdb:${item.id}'
@@ -390,7 +393,8 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         );
   }
 
-  bool get _posterHero => widget.preferences?.playerUiPreferences.detailHeroImageStyle ==
+  bool get _posterHero =>
+      widget.preferences?.playerUiPreferences.detailHeroImageStyle ==
       DetailHeroImageStyle.poster;
 
   List<String> get _heroImagePaths {
@@ -527,12 +531,19 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
       children: [
         ?_primaryPlayButton(context),
         ...cupertinoDetailSummary(overview: overview),
-        MediaExternalRatings(item: MediaItem(
-          id: widget.item.id.toString(), name: widget.item.title,
-          type: widget.item.isMovie ? 'Movie' : 'Series',
-          isFolder: !widget.item.isMovie, rating: rating?.toDouble(),
-          providerIds: {'Tmdb': widget.item.id.toString(), 'Imdb': ?_detail?.imdbId},
-        )),
+        MediaExternalRatings(
+          item: MediaItem(
+            id: widget.item.id.toString(),
+            name: widget.item.title,
+            type: widget.item.isMovie ? 'Movie' : 'Series',
+            isFolder: !widget.item.isMovie,
+            rating: rating?.toDouble(),
+            providerIds: {
+              'Tmdb': widget.item.id.toString(),
+              'Imdb': ?_detail?.imdbId,
+            },
+          ),
+        ),
         if (_detailLoading && _detail == null)
           const CoveCupertinoStatus(message: '正在加载详细资料')
         else if (_detailFailure)
@@ -621,10 +632,16 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
         });
         final image = Image(image: provider, fit: BoxFit.cover);
         if (!_posterHero) return image;
-        return ClipRect(child: ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12, tileMode: ui.TileMode.clamp),
-          child: image,
-        ));
+        return ClipRect(
+          child: ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: 12,
+              sigmaY: 12,
+              tileMode: ui.TileMode.clamp,
+            ),
+            child: image,
+          ),
+        );
       },
     );
   }
@@ -661,7 +678,12 @@ class _CupertinoPublicDetailState extends State<CupertinoPublicDetail> {
           await chooseCupertinoPlaybackSource(
             context,
             result,
-            serverPriority: widget.preferences?.playerUiPreferences.externalSearchServerIds ?? const [],
+            serverPriority:
+                widget
+                    .preferences
+                    ?.playerUiPreferences
+                    .externalSearchServerIds ??
+                const [],
             showBadges:
                 widget.preferences?.playerUiPreferences.resourceBadges ?? true,
           );

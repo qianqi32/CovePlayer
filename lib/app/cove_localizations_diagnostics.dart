@@ -31,7 +31,8 @@ const _diagnosticsEnglish = <String, String>{
   '卡顿诊断': 'Playback diagnostics',
   '缓冲耗尽，请检查网络或线路': 'Buffer depleted. Check the connection or route.',
   '解码持续掉帧，可切换解码模式': 'Decoder dropping frames. Try another decoder.',
-  '视频输出持续掉帧，可切换内核或版本': 'Video output dropping frames. Try another engine or version.',
+  '视频输出持续掉帧，可切换内核或版本':
+      'Video output dropping frames. Try another engine or version.',
   '解码偏好保存失败': 'Could not save decoder preference',
   '诊断中心': 'Diagnostics center',
   '运行日志': 'Runtime logs',

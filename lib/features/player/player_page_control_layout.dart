@@ -535,9 +535,16 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
                                     ),
                                     if (seekThumbnailPositionMs != null)
                                       Padding(
-                                        padding: const EdgeInsets.only(bottom: 5),
+                                        padding: const EdgeInsets.only(
+                                          bottom: 5,
+                                        ),
                                         child: _GesturePill(
-                                          text: clock(Duration(milliseconds: seekThumbnailPositionMs!)),
+                                          text: clock(
+                                            Duration(
+                                              milliseconds:
+                                                  seekThumbnailPositionMs!,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                   ],

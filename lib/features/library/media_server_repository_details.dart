@@ -71,11 +71,19 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
     final capabilityFuture = downloadCapability(detailServer);
     final type = json['Type'] as String?;
     final staticSources = json['MediaSources'];
-    final hasVersions = _isPlayableType(type) && detailServer.kind == ServerKind.emby &&
-        staticSources is List && staticSources.isNotEmpty &&
-        staticSources.every((entry) => entry is Map &&
-            entry['Id'] is String && (entry['Id'] as String).isNotEmpty);
-    final playbackInfoFuture = detailServer.kind != ServerKind.plex && _isPlayableType(type)
+    final hasVersions =
+        _isPlayableType(type) &&
+        detailServer.kind == ServerKind.emby &&
+        staticSources is List &&
+        staticSources.isNotEmpty &&
+        staticSources.every(
+          (entry) =>
+              entry is Map &&
+              entry['Id'] is String &&
+              (entry['Id'] as String).isNotEmpty,
+        );
+    final playbackInfoFuture =
+        detailServer.kind != ServerKind.plex && _isPlayableType(type)
         ? _optionalPlaybackInfoJson(
             detailServer,
             itemId,
@@ -207,15 +215,17 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
   }) async {
     final json = server.kind == ServerKind.plex
         ? await _catalog(server, abortTrigger).detail(itemId)
-        : _decode(await _browserItems(
-            server,
-            {
-              'Fields': 'UserData,RunTimeTicks,SeriesId,SeasonId,SeriesName,IndexNumber,ParentIndexNumber,ProviderIds',
-              'EnableUserData': 'true',
-            },
-            suffix: '/${Uri.encodeComponent(itemId)}',
-            abortTrigger: abortTrigger,
-          ));
+        : _decode(
+            await _browserItems(
+              server,
+              {
+                'Fields': 'UserData,RunTimeTicks,SeriesId,SeasonId,SeriesName,IndexNumber,ParentIndexNumber,ProviderIds',
+                'EnableUserData': 'true',
+              },
+              suffix: '/${Uri.encodeComponent(itemId)}',
+              abortTrigger: abortTrigger,
+            ),
+          );
     if (json['Id']?.toString() != itemId) {
       throw const MediaServerException('服务器返回了错误的媒体详情');
     }
@@ -271,7 +281,10 @@ extension MediaServerRepositoryDetails on MediaServerRepository {
 
   Future<_LoadedDetail> _detailJson(Server server, String itemId) async {
     if (server.kind == ServerKind.plex || server.kind == ServerKind.fnos) {
-      return _LoadedDetail(json:await _userScopedDetail(server,itemId),server:server);
+      return _LoadedDetail(
+        json: await _userScopedDetail(server, itemId),
+        server: server,
+      );
     }
     // Emya's compatible API is mounted below /emby. Its common /Items route
     // can follow a redirect into an incompatible response, so always use its

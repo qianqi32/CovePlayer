@@ -145,8 +145,14 @@ class _MusicCacheSettingsPageState extends State<MusicCacheSettingsPage> {
               description: context.l10n.text('超过上限时删除最早保存的完整歌曲'),
               value: widget.preferences.musicCacheSize,
               choices: const [
-                CoveSettingsChoice(value: MusicCacheSize.mb256, label: '256 MB'),
-                CoveSettingsChoice(value: MusicCacheSize.mb512, label: '512 MB'),
+                CoveSettingsChoice(
+                  value: MusicCacheSize.mb256,
+                  label: '256 MB',
+                ),
+                CoveSettingsChoice(
+                  value: MusicCacheSize.mb512,
+                  label: '512 MB',
+                ),
                 CoveSettingsChoice(value: MusicCacheSize.gb1, label: '1 GB'),
                 CoveSettingsChoice(value: MusicCacheSize.gb2, label: '2 GB'),
               ],

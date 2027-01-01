@@ -148,7 +148,9 @@ class DanmuApiEndpoint {
     ];
     for (final suffix in knownApiSuffixes) {
       final suffixIndex = lowerCasePath.lastIndexOf(suffix);
-      if (suffixIndex >= 0 && (lowerCasePath.endsWith(suffix) || lowerCasePath.startsWith('$suffix/',suffixIndex))) {
+      if (suffixIndex >= 0 &&
+          (lowerCasePath.endsWith(suffix) ||
+              lowerCasePath.startsWith('$suffix/', suffixIndex))) {
         return path.substring(0, suffixIndex);
       }
     }

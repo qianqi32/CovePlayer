@@ -17,112 +17,235 @@ void main() {
   const home = 'lib/features/home';
   test('双端订阅、分项偏好与 Android 专属入口', () {
     for (final page in ['cupertino_body', 'fluent']) {
-      requires('lib/features/library/media_detail_$page.dart', ['SubscriptionButton.forDetail']);
+      requires('lib/features/library/media_detail_$page.dart', [
+        'SubscriptionButton.forDetail',
+      ]);
     }
-    requires('$home/home_settings_search.dart', ['订阅 Webhook', '字幕场景预设', '跨服找源范围', '详情页背景图源', '快进灵敏度']);
-    requires('lib/features/player/player_page_windows_tabs.dart', ['SubtitleStylePreviewCard']);
-    requires('lib/features/player/player_page_control_subtitles.dart', ['SubtitleStylePreviewCard']);
-    requires('lib/features/player/player_page_commands.dart', ['effectivePolicy']);
+    requires('$home/home_settings_search.dart', [
+      '订阅 Webhook',
+      '字幕场景预设',
+      '跨服找源范围',
+      '详情页背景图源',
+      '快进灵敏度',
+    ]);
+    requires('lib/features/player/player_page_windows_tabs.dart', [
+      'SubtitleStylePreviewCard',
+    ]);
+    requires('lib/features/player/player_page_control_subtitles.dart', [
+      'SubtitleStylePreviewCard',
+    ]);
+    requires('lib/features/player/player_page_commands.dart', [
+      'effectivePolicy',
+    ]);
     requires('lib/app/app.dart', ['maxParallelDownloads']);
-    requires('android/app/src/main/AndroidManifest.xml', ['android:host="play"', 'android:host="oauth"', 'android:host="x-callback-url"']);
+    requires('android/app/src/main/AndroidManifest.xml', [
+      'android:host="play"',
+      'android:host="oauth"',
+      'android:host="x-callback-url"',
+    ]);
   });
   test('两端共享字幕策略与截图预览', () {
     requires('$home/home_settings_tracks.dart', ['foreignSubtitlesOnly']);
-    requires('lib/features/player/player_page_track_defaults.dart', ['foreignSubtitleLanguage(']);
-    requires('lib/features/player/frame_preview.dart', ['frameAction', 'launchUrl', 'Duration(seconds: 5)']);
-    requires('lib/core/cache/cove_image_cache_config_io.dart', ['OriginImageClient()']);
+    requires('lib/features/player/player_page_track_defaults.dart', [
+      'foreignSubtitleLanguage(',
+    ]);
+    requires('lib/features/player/frame_preview.dart', [
+      'frameAction',
+      'launchUrl',
+      'Duration(seconds: 5)',
+    ]);
+    requires('lib/core/cache/cove_image_cache_config_io.dart', [
+      'OriginImageClient()',
+    ]);
   });
   const player = 'lib/features/player';
   test('MPV 并发加速设置进入实际中继', () {
-    requires('lib/features/home/home_settings_player_directory.dart', ['rangeWorkers']);
-    requires('lib/player/mpv_video_state.dart', ['ParallelRangeProxy(', 'widget.rangeWorkers']);
-    requires('lib/player/mpv_tls_relay.dart', ['parallelProxy?.open', 'AbortableRequest']);
+    requires('lib/features/home/home_settings_player_directory.dart', [
+      'rangeWorkers',
+    ]);
+    requires('lib/player/mpv_video_state.dart', [
+      'ParallelRangeProxy(',
+      'widget.rangeWorkers',
+    ]);
+    requires('lib/player/mpv_tls_relay.dart', [
+      'parallelProxy?.open',
+      'AbortableRequest',
+    ]);
   });
   test('MDBList 连接和两端详情共用评分栏', () {
-    requires('lib/features/home/tmdb_settings_page.dart', ['MdblistSettings()']);
+    requires('lib/features/home/tmdb_settings_page.dart', [
+      'MdblistSettings()',
+    ]);
     for (final page in ['cupertino_body', 'fluent']) {
-      requires('lib/features/library/media_detail_$page.dart', ['MediaExternalRatings(']);
+      requires('lib/features/library/media_detail_$page.dart', [
+        'MediaExternalRatings(',
+      ]);
     }
-    requires('lib/features/home/media_rail_cards.dart', ['MediaExternalRatings(']);
+    requires('lib/features/home/media_rail_cards.dart', [
+      'MediaExternalRatings(',
+    ]);
   });
   test('只读请求先验证线路身份', () {
-    requires('lib/features/library/media_server_repository_requests.dart', ['failover.read(', 'publicServerId(url)']);
+    requires('lib/features/library/media_server_repository_requests.dart', [
+      'failover.read(',
+      'publicServerId(url)',
+    ]);
     requires('lib/features/servers/server_authenticator.dart', ['instanceId:']);
   });
   test('批量迁移须先预览再登录', () {
-    requires('lib/features/home/home_server_actions.dart', ['ServerBatchImporter.decode', 'ServerImportPreview(', 'importBatch(drafts)']);
+    requires('lib/features/home/home_server_actions.dart', [
+      'ServerBatchImporter.decode',
+      'ServerImportPreview(',
+      'importBatch(drafts)',
+    ]);
   });
   test('追剧订阅使用原生空间预算并保护播放项', () {
-    requires('$player/series_downloads.dart',['AutoDownloadPlanner.checkSpace','OfflineDownloads.storageStatus()', 'removeSubscription(', '_playing(source']);
-    requires('$player/offline_downloads_content.dart',['showSeriesSubscriptions']);
+    requires('$player/series_downloads.dart', [
+      'AutoDownloadPlanner.checkSpace',
+      'OfflineDownloads.storageStatus()',
+      'removeSubscription(',
+      '_playing(source',
+    ]);
+    requires('$player/offline_downloads_content.dart', [
+      'showSeriesSubscriptions',
+    ]);
   });
   test('拍子校准与路由记忆', () {
-    requires('$player/player_page_control_subtitles.dart', ['BeatCalibration(']);
+    requires('$player/player_page_control_subtitles.dart', [
+      'BeatCalibration(',
+    ]);
     requires('$player/player_page_windows_tabs.dart', ['BeatCalibration(']);
-    requires('lib/core/storage/player_ui_preferences.dart', ['audioRouteDelays']);
+    requires('lib/core/storage/player_ui_preferences.dart', [
+      'audioRouteDelays',
+    ]);
   });
   test('MPV 平滑插帧和证书管理共用桌面与移动入口', () {
-    requires('lib/features/home/home_settings_search.dart', ["id: 'mpv-smooth'", "id: 'trusted-certificates'"]);
-    requires('lib/player/mpv_native_options_io.dart', ['applySmoothMotion(', 'musicSoundFilters(preferences)']);
-    requires('lib/core/storage/player_ui_decode.dart', ["readBool('mpvSmoothMotionEnabled', false)"]);
+    requires('lib/features/home/home_settings_search.dart', [
+      "id: 'mpv-smooth'",
+      "id: 'trusted-certificates'",
+    ]);
+    requires('lib/player/mpv_native_options_io.dart', [
+      'applySmoothMotion(',
+      'musicSoundFilters(preferences)',
+    ]);
+    requires('lib/core/storage/player_ui_decode.dart', [
+      "readBool('mpvSmoothMotionEnabled', false)",
+    ]);
   });
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 
   test('MPV 主流中断走双端恢复，Android 内存事件转发至 MPV', () {
-    requires('$android/MainActivity.kt', ['invokeMethod("memoryPressure", level)']);
+    requires('$android/MainActivity.kt', [
+      'invokeMethod("memoryPressure", level)',
+    ]);
     requires('$player/player_page.dart', ['_mpvController.onMemoryPressure']);
-    requires('$player/player_page_completion_recovery.dart', ['end.transportInterrupted', '_recoveryBudget.available']);
-    requires('lib/player/mpv_video_opening.dart', ['start503Watchdog', '_player.stop()']);
+    requires('$player/player_page_completion_recovery.dart', [
+      'end.transportInterrupted',
+      '_recoveryBudget.available',
+    ]);
+    requires('lib/player/mpv_video_opening.dart', [
+      'start503Watchdog',
+      '_player.stop()',
+    ]);
   });
 
   test('Media3 手势结束、滑块结束、取消和销毁都复位拖拽模式', () {
     final gestures = source('$player/player_page_interactions.dart');
-    for (final name in ['_onGestureSeekEnd', '_onSliderSeekEnd', '_cancelTransientPlayerInteractions']) {
+    for (final name in [
+      '_onGestureSeekEnd',
+      '_onSliderSeekEnd',
+      '_cancelTransientPlayerInteractions',
+    ]) {
       final start = gestures.indexOf(' $name(');
       expect(start, greaterThanOrEqualTo(0));
-      expect(gestures.substring(start, gestures.indexOf('\n  }', start)),
-          contains("'setScrubbingMode', {'enabled': false}"));
+      expect(
+        gestures.substring(start, gestures.indexOf('\n  }', start)),
+        contains("'setScrubbingMode', {'enabled': false}"),
+      );
     }
-    requires('$player/player_page.dart', ["'setScrubbingMode', {'enabled': false}"]);
-    requires('$android/Media3Playback.kt', ['setScrubbingModeEnabled(enabled)', 'Media3MkvFonts.schedule(']);
-    requires('$android/MainActivity.kt', ['postDelayed(delayedDisplayReset, 400L)']);
+    requires('$player/player_page.dart', [
+      "'setScrubbingMode', {'enabled': false}",
+    ]);
+    requires('$android/Media3Playback.kt', [
+      'setScrubbingModeEnabled(enabled)',
+      'Media3MkvFonts.schedule(',
+    ]);
+    requires('$android/MainActivity.kt', [
+      'postDelayed(delayedDisplayReset, 400L)',
+    ]);
   });
 
   test('双端共享起播与预加载分组，内核接收策略', () {
-    requires('$home/home_settings_cupertino_player.dart', ['_startupSection()']);
-    requires('$home/home_settings_player_directory.dart', ['_startupSection()', '起播与预加载',
-      'setStartupSpeedProfile', 'setDetailPrewarmEnabled', 'setDetailHeadPrefetchEnabled',
-      'setNextPreloadWifiOnly', 'setMpvPreloadNextEpisode', 'setExoPreloadNextEpisode']);
-    requires('$player/player_page_view.dart',['startupSpeedProfile:', 'simpleStartupStream']);
-    requires('$android/Media3Playback.kt',['startupBuffers(', 'memoryBoundBytes(']);
+    requires('$home/home_settings_cupertino_player.dart', [
+      '_startupSection()',
+    ]);
+    requires('$home/home_settings_player_directory.dart', [
+      '_startupSection()',
+      '起播与预加载',
+      'setStartupSpeedProfile',
+      'setDetailPrewarmEnabled',
+      'setDetailHeadPrefetchEnabled',
+      'setNextPreloadWifiOnly',
+      'setMpvPreloadNextEpisode',
+      'setExoPreloadNextEpisode',
+    ]);
+    requires('$player/player_page_view.dart', [
+      'startupSpeedProfile:',
+      'simpleStartupStream',
+    ]);
+    requires('$android/Media3Playback.kt', [
+      'startupBuffers(',
+      'memoryBoundBytes(',
+    ]);
   });
 
   test('双端网络恢复后重试媒体快照', () {
     requires('lib/app/app.dart', [
-      'onConnectivityChanged', 'MediaSwrController.retryFailedRefreshes()',
+      'onConnectivityChanged',
+      'MediaSwrController.retryFailedRefreshes()',
     ]);
   });
 
   test('本地和 NAS 海报墙在两端共用分页查询和播放队列', () {
     const scraped = 'lib/features/scraped_library';
     requires('$scraped/scraped_library_pages.dart', [
-      'ScrapedWallController(', 'if (isWindowsDesktop) return _desktopWall()',
-      'CupertinoSearchTextField(', 'wall.loadMore()',
-      '重试扫描', '重新关联', 'await store.relink(current, connection)',
+      'ScrapedWallController(',
+      'if (isWindowsDesktop) return _desktopWall()',
+      'CupertinoSearchTextField(',
+      'wall.loadMore()',
+      '重试扫描',
+      '重新关联',
+      'await store.relink(current, connection)',
     ]);
     requires('$scraped/scraped_wall_windows.dart', [
-      'SliverGrid.builder(', 'wall.works[index]', 'ScrapedWorkDetailPage(',
+      'SliverGrid.builder(',
+      'wall.works[index]',
+      'ScrapedWorkDetailPage(',
     ]);
     requires('$scraped/scraped_work_detail_page.dart', [
-      'LocalMediaPlayerPage(', 'MediaQueue(', 'playSelected', '_desktopDetail(',
+      'LocalMediaPlayerPage(',
+      'MediaQueue(',
+      'playSelected',
+      '_desktopDetail(',
     ]);
   });
 
   test('文件服务、命令面板、搜索和详情共用业务入口', () {
-    requires('$home/desktop_resources_page.dart',['ServerLibrarySummaryController(', 'EmbyDomainRoutesRepository(', 'DesktopBackupAction.exportLocal','DesktopBackupAction.importLocal']);
-requires('$home/desktop_aggregate_page.dart',['继续播放','聚合收藏','追剧日历','按时间混排','TraktCalendarView(']);
-requires('$home/home_page.dart', [
+    requires('$home/desktop_resources_page.dart', [
+      'ServerLibrarySummaryController(',
+      'EmbyDomainRoutesRepository(',
+      'DesktopBackupAction.exportLocal',
+      'DesktopBackupAction.importLocal',
+    ]);
+    requires('$home/desktop_aggregate_page.dart', [
+      '继续播放',
+      '聚合收藏',
+      '追剧日历',
+      '按时间混排',
+      'TraktCalendarView(',
+    ]);
+    requires('$home/home_page.dart', [
       'mediaSourceDestinations: mediaSources',
       'for (final source in mediaSources)',
       '_WindowsMediaWorkspace.scraped => ScrapedLibraryPage(',
@@ -257,9 +380,7 @@ requires('$home/home_page.dart', [
       'showSeekBackwardButton',
       'onToggleWindowsSideDrawer(index)',
     ]);
-    requires('$player/player_page_dialogs.dart', [
-      'EpisodePanelStyle.bottom',
-    ]);
+    requires('$player/player_page_dialogs.dart', ['EpisodePanelStyle.bottom']);
     requires('$player/player_page_completion_recovery.dart', [
       'playerUiPreferences.volumeGainDb',
     ]);

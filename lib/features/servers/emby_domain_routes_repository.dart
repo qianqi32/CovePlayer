@@ -90,15 +90,19 @@ class EmbyDomainRoutesRepository {
         if (response.statusCode != 200) return false;
         final data = jsonDecode(response.body);
         final container = data is Map ? data['MediaContainer'] : null;
-        final machine = container is Map ? container['machineIdentifier'] : null;
-        return machine is String && server.id == 'plex:$machine:${server.userId}';
+        final machine = container is Map
+            ? container['machineIdentifier']
+            : null;
+        return machine is String &&
+            server.id == 'plex:$machine:${server.userId}';
       } on Exception {
         return false;
       }
     }
     if (server.kind != ServerKind.emby) return false;
     if (_sameUrl(route.url, server.originUrl)) return true;
-    final expected = server.instanceId ?? await publicServerId(server.originUrl);
+    final expected =
+        server.instanceId ?? await publicServerId(server.originUrl);
     if (expected == null) return false;
     final candidate = await publicServerId(route.url);
     return candidate != null && candidate == expected;
@@ -110,13 +114,11 @@ class EmbyDomainRoutesRepository {
   /// the server identity.
   Future<EmbyRouteProbe> probe(Server server, EmbyDomainRoute route) async {
     final stopwatch = Stopwatch()..start();
-    final verified = normalizeRouteUrl(route.url) != null &&
+    final verified =
+        normalizeRouteUrl(route.url) != null &&
         await canActivate(server, route);
     stopwatch.stop();
-    return EmbyRouteProbe._(
-      duration: stopwatch.elapsed,
-      isVerified: verified,
-    );
+    return EmbyRouteProbe._(duration: stopwatch.elapsed, isVerified: verified);
   }
 
   /// Builds a safe manual candidate from the route editor's separate fields.

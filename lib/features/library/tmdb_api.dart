@@ -124,15 +124,17 @@ class TmdbClient {
       throw const TmdbApiException(null, 'TMDB 页码无效');
     }
     final mediaType = category == TmdbDiscoveryCategory.series ? 'tv' : 'movie';
-    final path = weeklyTrend ? '/3/trending/$mediaType/week' : switch (category) {
-      TmdbDiscoveryCategory.trending => '/3/trending/all/week',
-      TmdbDiscoveryCategory.movies =>
-        topRated ? '/3/movie/top_rated' : '/3/movie/popular',
-      TmdbDiscoveryCategory.nowPlaying => '/3/movie/now_playing',
-      TmdbDiscoveryCategory.series =>
-        topRated ? '/3/tv/top_rated' : '/3/tv/popular',
-      TmdbDiscoveryCategory.animation => '/3/discover/tv',
-    };
+    final path = weeklyTrend
+        ? '/3/trending/$mediaType/week'
+        : switch (category) {
+            TmdbDiscoveryCategory.trending => '/3/trending/all/week',
+            TmdbDiscoveryCategory.movies =>
+              topRated ? '/3/movie/top_rated' : '/3/movie/popular',
+            TmdbDiscoveryCategory.nowPlaying => '/3/movie/now_playing',
+            TmdbDiscoveryCategory.series =>
+              topRated ? '/3/tv/top_rated' : '/3/tv/popular',
+            TmdbDiscoveryCategory.animation => '/3/discover/tv',
+          };
     final isDiscover =
         category == TmdbDiscoveryCategory.animation ||
         decade != null ||
@@ -430,10 +432,17 @@ class TmdbClient {
     Map<String, String> headers = const {},
   }) {
     final endpoint = path.replaceFirst(RegExp(r'^/?(3/)?'), '');
-    if (!RegExp(r'^(movie|tv|search|discover|trending|genre|person|collection|find|list|watch|configuration)(/[a-zA-Z0-9_-]+)*$').hasMatch(endpoint)) {
+    if (!RegExp(
+      r'^(movie|tv|search|discover|trending|genre|person|collection|find|list|watch|configuration)(/[a-zA-Z0-9_-]+)*$',
+    ).hasMatch(endpoint)) {
       throw const FormatException('组件不支持此 TMDB 接口');
     }
-    return _get('/3/$endpoint', query: query, usePersistentCache: usePersistentCache, headers: headers);
+    return _get(
+      '/3/$endpoint',
+      query: query,
+      usePersistentCache: usePersistentCache,
+      headers: headers,
+    );
   }
 
   Future<Map<String, dynamic>> _get(
@@ -620,8 +629,11 @@ class TmdbLocalizedText {
 
 String animationAirDate(int weekday, {DateTime? now}) {
   final today = now ?? DateTime.now().toUtc().add(const Duration(hours: 8));
-  return DateTime.utc(today.year, today.month, today.day + weekday - today.weekday)
-      .toIso8601String().split('T').first;
+  return DateTime.utc(
+    today.year,
+    today.month,
+    today.day + weekday - today.weekday,
+  ).toIso8601String().split('T').first;
 }
 
 enum TmdbDiscoveryCategory { trending, movies, series, animation, nowPlaying }

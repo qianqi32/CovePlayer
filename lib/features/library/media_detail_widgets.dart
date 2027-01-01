@@ -41,8 +41,6 @@ bool _isMaterialLandscapeDetailLayout(BuildContext context) {
       size.width >= _materialLandscapeDetailMinWidth;
 }
 
-
-
 class _DetailWatchHistory extends StatefulWidget {
   const _DetailWatchHistory({required this.item, required this.preferences});
 

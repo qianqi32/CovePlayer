@@ -26,14 +26,17 @@ void main() {
       expect(detailBody, contains('detail.isPlayable &&'));
       expect(seasons, contains('widget.onOpen!(season)'));
       expect(seasons, contains('episode.seasonId == season.id'));
-      expect(
-        episodeGrid,
-        contains('onOpen(episodes[index])'),
-      );
+      expect(episodeGrid, contains('onOpen(episodes[index])'));
       expect(episodes, contains('onPlay!(episode)'));
       expect(episodes, contains('onOpen(episode, playbackQueue: episodes)'));
-      expect(detailBody, contains('detail.isBoxSet && detail.children.isNotEmpty'));
-      expect(detailBody, contains('detail.isSeason && detail.children.isNotEmpty'));
+      expect(
+        detailBody,
+        contains('detail.isBoxSet && detail.children.isNotEmpty'),
+      );
+      expect(
+        detailBody,
+        contains('detail.isSeason && detail.children.isNotEmpty'),
+      );
     },
   );
 
@@ -53,7 +56,12 @@ void main() {
       expect(detailContent, contains('season-episode-layout-toggle'));
       expect(detailContent, contains('FloatingActionButton('));
       expect(detailContent, contains('PositionedDirectional('));
-      expect(episodes, contains('_SeasonEpisodeGrid(episodes: episodes, onOpen: _openEpisode)'));
+      expect(
+        episodes,
+        contains(
+          '_SeasonEpisodeGrid(episodes: episodes, onOpen: _openEpisode)',
+        ),
+      );
       expect(episodeGrid, contains('onOpen(episodes[index])'));
       expect(gridTile, contains('Semantics('));
       expect(heroAction, isNot(contains('backgroundColor')));
@@ -76,10 +84,7 @@ void main() {
       expect(source, contains('playback-source-choice'));
       expect(source, contains('playback-audio-choice'));
       expect(source, contains('playback-subtitle-choice'));
-      expect(
-        source,
-        contains('_playbackQueueFor(detail, detail)'),
-      );
+      expect(source, contains('_playbackQueueFor(detail, detail)'));
     },
   );
 
@@ -98,7 +103,10 @@ void main() {
     );
     final windowsMetadata = _classBody(source, '_WindowsResourcesState');
 
-    expect(hero, contains('logoDetail.logoImageTag?.trim().isNotEmpty == true'));
+    expect(
+      hero,
+      contains('logoDetail.logoImageTag?.trim().isNotEmpty == true'),
+    );
     expect(hero, contains('MediaImageRequest.logo('));
     expect(hero, contains('detail.imageBaseUrl'));
     expect(dropdown, contains('CoveMenuButton('));
@@ -109,10 +117,7 @@ void main() {
     expect(configuration, contains('source.selectableAudioTracks'));
     expect(configuration, contains('source.selectableSubtitleTracks'));
     expect(configuration, contains('for (final option in audioTracks)'));
-    expect(
-      configuration,
-      contains('for (final option in subtitleTracks)'),
-    );
+    expect(configuration, contains('for (final option in subtitleTracks)'));
     expect(dropdown, isNot(contains('showCoveChoiceDialog')));
     expect(dropdownRow, contains('CoveInterfaceStyle.fluent'));
     expect(dropdownRow, contains('CoveButton('));
@@ -132,7 +137,9 @@ void main() {
 }
 
 String _classBody(String source, String name) {
-  final declaration = RegExp('(?:class|extension)\\s+${RegExp.escape(name)}\\b');
+  final declaration = RegExp(
+    '(?:class|extension)\\s+${RegExp.escape(name)}\\b',
+  );
   final match = declaration.firstMatch(source);
   if (match == null) {
     throw StateError('Could not find class $name.');

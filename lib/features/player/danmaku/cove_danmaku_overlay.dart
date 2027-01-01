@@ -303,7 +303,10 @@ class _CoveDanmakuOverlayState extends State<CoveDanmakuOverlay> {
       angle: gradient.angle,
       stops: [
         for (final stop in gradient.stops)
-          canvas_danmaku.DanmakuGradientStop(position: stop.position, color: stop.color),
+          canvas_danmaku.DanmakuGradientStop(
+            position: stop.position,
+            color: stop.color,
+          ),
       ],
     );
   }

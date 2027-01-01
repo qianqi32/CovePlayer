@@ -347,10 +347,7 @@ class LocalMediaSource
   Future<void> _persistStates([String? updatedId]) async {
     final store = _stateStore;
     if (store == null) return;
-    final snapshot = {
-      ?updatedId: _states[updatedId]!,
-      ..._states,
-    };
+    final snapshot = {?updatedId: _states[updatedId]!, ..._states};
     _states
       ..clear()
       ..addAll(snapshot);

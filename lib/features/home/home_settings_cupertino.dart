@@ -299,7 +299,9 @@ extension _CupertinoSettings on _SettingsTabState {
             subtitle: _moviePilotStatus,
           ),
           destination(
-            '订阅 Webhook', CupertinoIcons.link, const Color(0xFF657389),
+            '订阅 Webhook',
+            CupertinoIcons.link,
+            const Color(0xFF657389),
             () => _openWebhooks(context),
           ),
           destination(

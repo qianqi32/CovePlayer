@@ -122,13 +122,15 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playNext() => _switchTo(_nextQueueIndex);
 
   bool get _nextPreloadAvailable {
-    if (kIsWeb || _usesMdk || _privatePlayback || !_preloadNetworkAllowed) return false;
+    if (kIsWeb || _usesMdk || _privatePlayback || !_preloadNetworkAllowed)
+      return false;
     final settings = widget.preferences;
     if (_usesMpv) {
       return settings.mpvPreloadNextEpisode &&
           settings.mpvStreamingCacheSize != StreamingCacheSize.off;
     }
-    return _isAndroid && settings.exoPreloadNextEpisode &&
+    return _isAndroid &&
+        settings.exoPreloadNextEpisode &&
         settings.exoStreamingCacheSize != StreamingCacheSize.off &&
         !settings.exoClearCacheAfterPlayback;
   }
@@ -171,7 +173,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       return;
     }
     final sessionId = _media3SessionId;
-    if (_privatePlayback || _nextPreloadSession == sessionId || !_canSpendPreloadBudget) return;
+    if (_privatePlayback ||
+        _nextPreloadSession == sessionId ||
+        !_canSpendPreloadBudget)
+      return;
     if (!_usesMdk &&
         _nextPreloadAvailable &&
         _isServerPlayback &&
@@ -224,8 +229,12 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       _recordNextPreload('skipped', reason: 'audio');
       return;
     }
-    if (!PlaybackPreloadGate.acquire(_activeServer.id,this,_cancelNextPreload)) {
-      _recordNextPreload('skipped',reason:'busy_or_cooling');
+    if (!PlaybackPreloadGate.acquire(
+      _activeServer.id,
+      this,
+      _cancelNextPreload,
+    )) {
+      _recordNextPreload('skipped', reason: 'busy_or_cooling');
       return;
     }
     _nextPreloadAttemptId = generation;
@@ -353,7 +362,10 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           'mediasourceid',
           'deviceid',
           'tag',
-          'token','playsessionid','x-emby-token','x-emby-device-id',
+          'token',
+          'playsessionid',
+          'x-emby-token',
+          'x-emby-device-id',
           'api_key',
           'apikey',
         }.contains(key),
@@ -385,7 +397,8 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           MpvNetworkPolicy.requestHeadersFor(
             target.mediaHeaders.isEmpty ? target.headers : target.mediaHeaders,
           ),
-          onStatus: (code) => PlaybackPreloadGate.status(_activeServer.id,code),
+          onStatus: (code) =>
+              PlaybackPreloadGate.status(_activeServer.id, code),
           cache: MpvOnlineCache(
             playbackCacheScope(_activeServer, next.id, target.mediaSourceId),
             _diskCacheBytes(_preferences.mpvStreamingCacheSize),
@@ -460,17 +473,24 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
 
   void _prefetchEpisodeDanmaku() {
     final target = _preparedEpisode?.target;
-    if (target == null || _privatePlayback || !_sessionDanmakuEnabled || !_canLoadEmbyDanmaku ||
-        !_canSpendPreloadBudget || PlaybackPreloadGate.cooling(_activeServer.id)) {
+    if (target == null ||
+        _privatePlayback ||
+        !_sessionDanmakuEnabled ||
+        !_canLoadEmbyDanmaku ||
+        !_canSpendPreloadBudget ||
+        PlaybackPreloadGate.cooling(_activeServer.id)) {
       return;
     }
-    if (widget.preferences.playerUiPreferences.danmakuSourcesFor(target.mediaDuration ?? Duration.zero).contains('server')) {
-      unawaited(_repository.prefetchDanmaku(_activeServer,target.itemId));
+    if (widget.preferences.playerUiPreferences
+        .danmakuSourcesFor(target.mediaDuration ?? Duration.zero)
+        .contains('server')) {
+      unawaited(_repository.prefetchDanmaku(_activeServer, target.itemId));
     }
   }
 
   void _recordNextPreload(String status, {String? reason, int? bytes}) {
-    if (!const {'resolving','started'}.contains(status)) PlaybackPreloadGate.release(this);
+    if (!const {'resolving', 'started'}.contains(status))
+      PlaybackPreloadGate.release(this);
     if (status == 'completed') _prefetchEpisodeDanmaku();
     if (status == 'skipped' || status == 'failed' || status == 'canceled') {
       _nextPreloadAttemptId = null;
@@ -743,34 +763,39 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       var requested = sameItem
           ? _sessionOptions
           : _sessionOptions.forEpisode(switchingServer: switchingServer);
-      Future<PlaybackTarget> resolveSwitchTarget() =>
-          startup.negotiate(() => _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
-            return requested.negotiate(
-              _repository,
-              targetServer,
-              item.id,
-              abortTrigger: replacement.abortTrigger,
-              subtitleStreamIndex: sameItem
-                  ? (_subtitleSelectionDisabled ? -1 : _preferredSubtitleStreamIndex)
-                  : null,
-              preloadOnly: directOnly,
-              preferences: _preferences,
-              runtime: _runtime,
-              mediaSourceId: mediaSourceId,
-              startPosition: startPosition ?? simklPlayback?.position,
-              mediaSourceFingerprint: savedSelection.sourceDefault == true
-                  ? null
-                  : savedSelection.source,
-            );
-          }));
+      Future<PlaybackTarget> resolveSwitchTarget() => startup.negotiate(
+        () => _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
+          return requested.negotiate(
+            _repository,
+            targetServer,
+            item.id,
+            abortTrigger: replacement.abortTrigger,
+            subtitleStreamIndex: sameItem
+                ? (_subtitleSelectionDisabled
+                      ? -1
+                      : _preferredSubtitleStreamIndex)
+                : null,
+            preloadOnly: directOnly,
+            preferences: _preferences,
+            runtime: _runtime,
+            mediaSourceId: mediaSourceId,
+            startPosition: startPosition ?? simklPlayback?.position,
+            mediaSourceFingerprint: savedSelection.sourceDefault == true
+                ? null
+                : savedSelection.source,
+          );
+        }),
+      );
       late PlaybackTarget target;
       try {
         final version = savedSelection.sourceDefault == true
             ? null
             : savedSelection.source?.toJson().toString();
-        final limit = requested.maxBitrateMbps ?? (_wifi
-            ? _preferences.wifiMaxBitrateMbps
-            : _preferences.mobileMaxBitrateMbps);
+        final limit =
+            requested.maxBitrateMbps ??
+            (_wifi
+                ? _preferences.wifiMaxBitrateMbps
+                : _preferences.mobileMaxBitrateMbps);
         if (prepared != null &&
             prepared.target.itemId == item.id &&
             prepared.runtime == _runtime &&
@@ -778,7 +803,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
             prepared.version == version &&
             DateTime.now().isBefore(prepared.expires)) {
           startup.negotiationMs = 0;
-          target = prepared.target.copyWith(resumePosition: startPosition ?? simklPlayback?.position);
+          target = prepared.target.copyWith(
+            resumePosition: startPosition ?? simklPlayback?.position,
+          );
         } else {
           target = await resolveSwitchTarget();
         }

@@ -257,17 +257,12 @@ class _CoveChoiceContent<T> extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 10),
                               ] else if (option.icon != null) ...[
-                                Icon(
-                                  option.icon,
-                                  size: 20,
-                                  color: foreground,
-                                ),
+                                Icon(option.icon, size: 20, color: foreground),
                                 const SizedBox(width: 10),
                               ],
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       option.label,
@@ -393,9 +388,13 @@ class _CoveCupertinoChoiceContentState<T>
                       option.label,
                       style: useAndroidStyle
                           ? CoveCupertinoTypography.settingsTitle(context)
-                          : CoveTextStyle.body.of(context).copyWith(
-                              color: CoveCupertinoColors.primaryText(context),
-                            ),
+                          : CoveTextStyle.body
+                                .of(context)
+                                .copyWith(
+                                  color: CoveCupertinoColors.primaryText(
+                                    context,
+                                  ),
+                                ),
                     ),
                     if (useAndroidStyle && option.description != null) ...[
                       const SizedBox(height: 2),
@@ -437,9 +436,7 @@ class _CoveCupertinoChoiceContentState<T>
                   const SizedBox(height: 4),
                   Text(
                     widget.subtitle!,
-                    style: CoveCupertinoTypography.settingsDescription(
-                      context,
-                    ),
+                    style: CoveCupertinoTypography.settingsDescription(context),
                   ),
                 ],
               ],
@@ -552,54 +549,56 @@ class _CoveFluentChoiceContent<T> extends StatelessWidget {
             showDragHandle: showDragHandle,
           ),
         Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              children: [
-                for (final option in choices)
-CoveDesktopPill(selected:value==option.value,onPressed:()=>Navigator.of(context).pop(option.value),child:Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Row(
-                        children: [
-                          if (option.swatch != null) ...[
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: option.swatch,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ] else if (option.icon != null) ...[
-                            Icon(option.icon, size: 18),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(option.label),
-                                if (option.description != null) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    option.description!,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                ],
-                              ],
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            children: [
+              for (final option in choices)
+                CoveDesktopPill(
+                  selected: value == option.value,
+                  onPressed: () => Navigator.of(context).pop(option.value),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        if (option.swatch != null) ...[
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: option.swatch,
+                              shape: BoxShape.circle,
                             ),
                           ),
-if(value==option.value)const Icon(Icons.check_rounded,size:16),
+                          const SizedBox(width: 8),
+                        ] else if (option.icon != null) ...[
+                          Icon(option.icon, size: 18),
+                          const SizedBox(width: 8),
                         ],
-                      ),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(option.label),
+                              if (option.description != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  option.description!,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (value == option.value)
+                          const Icon(Icons.check_rounded, size: 16),
+                      ],
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
+          ),
         ),
       ],
     ),

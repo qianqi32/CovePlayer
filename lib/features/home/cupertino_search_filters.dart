@@ -104,11 +104,13 @@ class CoveCupertinoSearchScopeSelector extends StatelessWidget {
                 },
                 child: Text(
                   scope.value,
-                  style: CoveTextStyle.footnote.of(context).copyWith(
-                    color: scope.key == selected
-                        ? CoveCupertinoColors.primaryText(context)
-                        : CoveCupertinoColors.secondaryText(context),
-                  ),
+                  style: CoveTextStyle.footnote
+                      .of(context)
+                      .copyWith(
+                        color: scope.key == selected
+                            ? CoveCupertinoColors.primaryText(context)
+                            : CoveCupertinoColors.secondaryText(context),
+                      ),
                 ),
               ),
             ),
@@ -137,7 +139,8 @@ enum CoveCupertinoSearchMediaType {
 
 /// The common choices stay visible; additional real server types live in the
 /// adjacent picker rather than pretending to be the selected "all" segment.
-class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget {
+class CoveCupertinoSearchTypeSelector<T extends Object>
+    extends StatelessWidget {
   const CoveCupertinoSearchTypeSelector({
     super.key,
     required this.value,
@@ -172,7 +175,9 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: ShapeDecoration(
           color: selected ? ink.withValues(alpha: .14) : surface,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -185,11 +190,7 @@ class CoveCupertinoSearchTypeSelector<T extends Object> extends StatelessWidget 
             ),
             if (trailingIcon != null) ...[
               const SizedBox(width: 4),
-              Icon(
-                trailingIcon,
-                size: 12,
-                color: selected ? ink : secondary,
-              ),
+              Icon(trailingIcon, size: 12, color: selected ? ink : secondary),
             ],
           ],
         ),

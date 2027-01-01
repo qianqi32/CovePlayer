@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'trusted_certificates_page.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -404,13 +405,21 @@ class _LoginPageState extends State<LoginPage> {
       }
       if (mounted) Navigator.of(context).pop();
     } on ServerAuthenticationException catch (error) {
-if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
+      if (mounted &&
+          retry &&
+          await reviewRejectedServer(context, _serverUrl())) {
         again = true;
-      } else if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text(error.message));}
+      } else if (mounted && _quickCancel?.isCompleted != true) {
+        _showError(context.l10n.text(error.message));
+      }
     } on Object {
-if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
+      if (mounted &&
+          retry &&
+          await reviewRejectedServer(context, _serverUrl())) {
         again = true;
-      } else if (mounted && _quickCancel?.isCompleted != true){_showError(context.l10n.text('网络异常，无法连接服务器'));}
+      } else if (mounted && _quickCancel?.isCompleted != true) {
+        _showError(context.l10n.text('网络异常，无法连接服务器'));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -503,7 +512,9 @@ if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
       _showFeedback(context.l10n.text('连接成功'), CoveFeedbackSeverity.success);
     } on ServerAuthenticationException catch (error) {
       if (!mounted) return;
-      if (retry && await reviewRejectedServer(context, _serverUrl()) && mounted) {
+      if (retry &&
+          await reviewRejectedServer(context, _serverUrl()) &&
+          mounted) {
         return _testConnection(retry: false);
       }
       if (!mounted) return;
@@ -515,7 +526,10 @@ if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
       };
       _showError(context.l10n.text(message));
     } on Object {
-      if (mounted && retry && await reviewRejectedServer(context, _serverUrl()) && mounted) {
+      if (mounted &&
+          retry &&
+          await reviewRejectedServer(context, _serverUrl()) &&
+          mounted) {
         return _testConnection(retry: false);
       }
       if (mounted) _showError(context.l10n.text('无法连接服务器，请检查地址和网络'));
@@ -608,7 +622,7 @@ if (mounted && retry && await reviewRejectedServer(context, _serverUrl())) {
 
   @override
   Widget build(BuildContext context) {
-if (_kind == ServerKind.plex && widget.windowsDialog) {
+    if (_kind == ServerKind.plex && widget.windowsDialog) {
       return _desktopDialog(
         title: '连接 Plex',
         body: PlexLogin(
@@ -617,7 +631,8 @@ if (_kind == ServerKind.plex && widget.windowsDialog) {
           page: false,
           dialog: false,
         ),
-);}
+      );
+    }
     if (_kind == ServerKind.plex) {
       return PlexLogin(
         session: widget.sessionController,

@@ -344,8 +344,11 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           });
         }
         if (!_isStartingPlayback && !_isResolvingPlayback) {
-          _schedulePrewarm(ModalRoute.isCurrentOf(context) == false || snapshot.hasError
-              ? null : _inlinePlaybackDetail ?? detail);
+          _schedulePrewarm(
+            ModalRoute.isCurrentOf(context) == false || snapshot.hasError
+                ? null
+                : _inlinePlaybackDetail ?? detail,
+          );
         }
         return _DetailContent(
           tmdb: _tmdbClient,

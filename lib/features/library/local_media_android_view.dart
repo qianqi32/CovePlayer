@@ -22,12 +22,18 @@ extension _AndroidLocalBrowser on _LocalMediaPageState {
           icon: Icons.wifi_rounded,
           onPressed: () => openWifiTransfer(context, widget.preferences),
         ),
-        if (source != null && (source.mediaStoreView == null || _parent != null))
+        if (source != null &&
+            (source.mediaStoreView == null || _parent != null))
           CoveMenuAction(
             label: '加入媒体库',
             icon: Icons.create_new_folder_outlined,
-            onPressed: () => addScrapedLibrary(context, widget.preferences,
-                source, folder: _parent, name: _folderTitles[_parent]),
+            onPressed: () => addScrapedLibrary(
+              context,
+              widget.preferences,
+              source,
+              folder: _parent,
+              name: _folderTitles[_parent],
+            ),
           ),
         CoveMenuAction(
           label: l10n.text('打开视频文件'),
@@ -425,8 +431,13 @@ extension _AndroidLocalBrowser on _LocalMediaPageState {
           ? () => _toggleSelection(item)
           : null,
       onAddLibrary: item.isContainer && androidSource != null
-          ? () => addScrapedLibrary(context, widget.preferences, androidSource,
-              folder: item.ref, name: item.title)
+          ? () => addScrapedLibrary(
+              context,
+              widget.preferences,
+              androidSource,
+              folder: item.ref,
+              name: item.title,
+            )
           : null,
       onExclude: folder == null
           ? null

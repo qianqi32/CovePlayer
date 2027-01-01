@@ -15,6 +15,7 @@ import 'video_quality_selector.dart';
 import '../../player/playback_channels.dart';
 
 import 'dart:async';
+
 import '../../core/network/playback_preload_gate.dart';
 
 import 'watch_room.dart';
@@ -824,7 +825,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     DateTime expires,
     PlaybackRuntime runtime,
     String? version,
-  })? _preparedEpisode;
+  })?
+  _preparedEpisode;
   String? _nextPreloadSession;
   int? _nextPreloadAttemptId;
   MpvTlsRelay? _mpvPreloadRelay;
@@ -1141,8 +1143,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ? _mediaDisplayPreference.disabledDanmakuTrackIds
       : const {};
 
-  int get _audioDelayMilliseconds =>
-      _routeDelay.read(widget.preferences.playerUiPreferences, _mediaDisplayPreference.audioDelayMilliseconds ?? 0);
+  int get _audioDelayMilliseconds => _routeDelay.read(
+    widget.preferences.playerUiPreferences,
+    _mediaDisplayPreference.audioDelayMilliseconds ?? 0,
+  );
 
   int get _subtitleDelayMilliseconds =>
       _mediaDisplayPreference.subtitleDelayMilliseconds ??
@@ -1442,7 +1446,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     setState(() => _deviceStatus = value);
     if (_nextPreloadAttemptId != null && !_canSpendPreloadBudget) {
       _cancelNextPreload(reason: 'resource_pressure');
-    } else if (_nextPreloadSession == null && _playing && _nextPreloadAvailable) {
+    } else if (_nextPreloadSession == null &&
+        _playing &&
+        _nextPreloadAvailable) {
       unawaited(_preloadNextEpisode());
     }
   }
@@ -1516,7 +1522,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _queue = widget.queue;
     _externalAudioFailures = _source.externalAudioFailures;
     _target = widget.target;
-    SeriesDownloads.shared.watchPlayer(this, (s, id) => _activeServer.id == s.id && _activeServer.userId == s.userId && _target.itemId == id);
+    SeriesDownloads.shared.watchPlayer(
+      this,
+      (s, id) =>
+          _activeServer.id == s.id &&
+          _activeServer.userId == s.userId &&
+          _target.itemId == id,
+    );
     if (_isAndroid) {
       _actionOwner = _media3OwnerId;
       _actions.setMethodCallHandler((call) async {
@@ -1526,9 +1538,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             _activateAudioRoute(call.arguments as String);
           case 'framePreview':
             final data = call.arguments as Map;
-            showFramePreview(context, data['preview'] as Uint8List, Uri.parse(data['uri'] as String));
+            showFramePreview(
+              context,
+              data['preview'] as Uint8List,
+              Uri.parse(data['uri'] as String),
+            );
           case 'memoryPressure':
-            if (_usesMpv) _mpvController.onMemoryPressure?.call(call.arguments as int);
+            if (_usesMpv)
+              _mpvController.onMemoryPressure?.call(call.arguments as int);
           case 'toggle':
             _togglePlayback();
           case 'forward':
@@ -1544,7 +1561,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_target.mediaSourceId.isNotEmpty) {
       _attemptedMediaSourceIds.add(_target.mediaSourceId);
     }
-    _sessionOptions = PlaybackSessionOptions(maxBitrateMbps: widget.initialMaxStreamingBitrateMbps);
+    _sessionOptions = PlaybackSessionOptions(
+      maxBitrateMbps: widget.initialMaxStreamingBitrateMbps,
+    );
     final localPlayback = widget.localSession?.playback;
     if (localPlayback != null) _ownedPlaybackPlans.add(localPlayback);
     _loadPlaybackMetadata(_target);
@@ -1796,7 +1815,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     SeriesDownloads.shared.forgetPlayer(this);
-    if (!_usesNativeVideo) unawaited(Media3Video.control.invokeMethod<void>('setScrubbingMode', {'enabled': false}));
+    if (!_usesNativeVideo)
+      unawaited(
+        Media3Video.control.invokeMethod<void>('setScrubbingMode', {
+          'enabled': false,
+        }),
+      );
     unawaited(_connections?.cancel());
     if (_actionOwner == _media3OwnerId) {
       _actions.setMethodCallHandler(null);

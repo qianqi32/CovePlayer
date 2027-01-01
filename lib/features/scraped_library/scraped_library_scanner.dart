@@ -91,7 +91,8 @@ class ScrapedLibraryScanner extends ChangeNotifier {
     try {
       final library = await store.library(config.id);
       if (library == null) throw StateError('媒体库已移除');
-      if (library.connectionId != config.connectionId || library.rootPath != config.rootPath) {
+      if (library.connectionId != config.connectionId ||
+          library.rootPath != config.rootPath) {
         throw StateError('媒体库来源已更改，请重新扫描');
       }
       source = await ScrapedSource.open(config);
@@ -149,8 +150,10 @@ class ScrapedLibraryScanner extends ChangeNotifier {
             continue;
           }
           final previousWork = works[previous?.workId];
-          final match = previous?.manual == true &&
-                  previousWork != null && previousWork.tmdbId == null
+          final match =
+              previous?.manual == true &&
+                  previousWork != null &&
+                  previousWork.tmdbId == null
               ? _retainManualMatch(video, previous!, previousWork)
               : await _matchVideo(
                   video,

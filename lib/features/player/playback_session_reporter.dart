@@ -18,8 +18,9 @@ class PlaybackSessionSnapshot {
 }
 
 /// Sends one lifecycle report without coupling the reporter to transport code.
-typedef PlaybackSessionReport =
-    FutureOr<void> Function(PlaybackSessionSnapshot snapshot);
+typedef PlaybackSessionReport = FutureOr<void> Function(
+  PlaybackSessionSnapshot snapshot,
+);
 
 /// A cancellable periodic trigger used by [PlaybackSessionReporter].
 abstract interface class PlaybackSessionTimer {
@@ -27,11 +28,10 @@ abstract interface class PlaybackSessionTimer {
 }
 
 /// Creates the periodic trigger used for progress reports.
-typedef PlaybackSessionTimerFactory =
-    PlaybackSessionTimer Function(
-      Duration interval,
-      Future<void> Function() onTick,
-    );
+typedef PlaybackSessionTimerFactory = PlaybackSessionTimer Function(
+  Duration interval,
+  Future<void> Function() onTick,
+);
 
 /// Coordinates one server playback session.
 ///

@@ -369,7 +369,8 @@ extension AppPreferencesBackup on AppPreferences {
         : null;
     if (backupAccentColors != null) {
       _accentColors = AppPreferences._upgradePalette(
-        backupAccentColors, hasAccentColor ? backupAccentColor : _accentColor,
+        backupAccentColors,
+        hasAccentColor ? backupAccentColor : _accentColor,
       );
     }
     if (hasAccentColor) {
@@ -450,8 +451,14 @@ extension AppPreferencesBackup on AppPreferences {
         _motionPreferenceFor(motionPreference) ?? _motionPreference;
     _pageTransition = _pageTransitionFor(pageTransition) ?? _pageTransition;
     _amoledDarkMode = value['amoledDarkMode'] as bool? ?? _amoledDarkMode;
-    _playerFollowAccent = value['playerFollowAccent'] as bool? ?? _playerFollowAccent;
-    _themeColorStyle = AppPreferences._enumFor(value['themeColorStyle'] as String?, CoveColorStyle.values) ?? _themeColorStyle;
+    _playerFollowAccent =
+        value['playerFollowAccent'] as bool? ?? _playerFollowAccent;
+    _themeColorStyle =
+        AppPreferences._enumFor(
+          value['themeColorStyle'] as String?,
+          CoveColorStyle.values,
+        ) ??
+        _themeColorStyle;
     _fontScale = _fontScaleFor(value['fontScale'] as String?) ?? _fontScale;
     _rememberLibraryTab =
         value['rememberLibraryTab'] as bool? ?? _rememberLibraryTab;
@@ -573,10 +580,18 @@ extension AppPreferencesBackup on AppPreferences {
         value['autoPictureInPicture'] as bool? ?? _autoPictureInPicture;
     _mediaSessionEnabled =
         value['mediaSessionEnabled'] as bool? ?? _mediaSessionEnabled;
-    _startupSpeedProfile = StartupSpeedProfile.values.where((v) => v.name == value['startupSpeedProfile']).firstOrNull ?? _startupSpeedProfile;
-    _detailPrewarmEnabled = value['detailPrewarmEnabled'] as bool? ?? _detailPrewarmEnabled;
-    _detailHeadPrefetchEnabled = value['detailHeadPrefetchEnabled'] as bool? ?? _detailHeadPrefetchEnabled;
-    _nextPreloadWifiOnly = value['nextPreloadWifiOnly'] as bool? ?? _nextPreloadWifiOnly;
+    _startupSpeedProfile =
+        StartupSpeedProfile.values
+            .where((v) => v.name == value['startupSpeedProfile'])
+            .firstOrNull ??
+        _startupSpeedProfile;
+    _detailPrewarmEnabled =
+        value['detailPrewarmEnabled'] as bool? ?? _detailPrewarmEnabled;
+    _detailHeadPrefetchEnabled =
+        value['detailHeadPrefetchEnabled'] as bool? ??
+        _detailHeadPrefetchEnabled;
+    _nextPreloadWifiOnly =
+        value['nextPreloadWifiOnly'] as bool? ?? _nextPreloadWifiOnly;
     _mpvPreloadNextEpisode =
         value['mpvPreloadNextEpisode'] as bool? ?? _mpvPreloadNextEpisode;
     _mpvStreamingCacheSize =

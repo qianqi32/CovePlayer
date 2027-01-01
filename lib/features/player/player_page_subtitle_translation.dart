@@ -158,7 +158,10 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
         : await showCoveChoiceDialog<PlayerSubtitle>(
             context,
             title: context.l10n.text('选择要翻译的字幕'),
-            value: candidates.where((entry) => entry.selectedByDefault).firstOrNull ??
+            value:
+                candidates
+                    .where((entry) => entry.selectedByDefault)
+                    .firstOrNull ??
                 candidates.first,
             choices: [
               for (final subtitle in candidates)
@@ -212,12 +215,17 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
     Route<dynamic>? dialogRoute;
     ValueNotifier<({int processed, int total})>? progress;
     try {
-      final fromServer = _isServerPlayback &&
-          _target.subtitleDeliveryUrls.values.any((entry) => entry.url == selected.url);
+      final fromServer =
+          _isServerPlayback &&
+          _target.subtitleDeliveryUrls.values.any(
+            (entry) => entry.url == selected.url,
+          );
       final cues = await source.loadCompleteCues(
         selected,
         headers: fromServer ? _target.headers : _source.requestHeaders,
-        mediaUri: fromServer ? Uri.parse(_serverForTarget(_target).url) : _source.url,
+        mediaUri: fromServer
+            ? Uri.parse(_serverForTarget(_target).url)
+            : _source.url,
         abortTrigger: abort.future,
       );
       if (!mounted || !ownsOperation()) return;
@@ -260,11 +268,17 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   LinearProgressIndicator(
-                    value: value.total == 0 ? null : value.processed / value.total,
+                    value: value.total == 0
+                        ? null
+                        : value.processed / value.total,
                   ),
                   const SizedBox(height: 12),
-                  Text(dialogContext.l10n.format('已处理 {done} / {total} 条字幕',
-                      {'done': value.processed, 'total': value.total})),
+                  Text(
+                    dialogContext.l10n.format('已处理 {done} / {total} 条字幕', {
+                      'done': value.processed,
+                      'total': value.total,
+                    }),
+                  ),
                 ],
               ),
               actions: [
@@ -280,35 +294,51 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
           );
         },
       );
-      unawaited(dialog.then<void>((_) {
-        if (!abort.isCompleted) abort.complete();
-      }));
+      unawaited(
+        dialog.then<void>((_) {
+          if (!abort.isCompleted) abort.complete();
+        }),
+      );
       await Future.any<void>([ready.future, dialog.then<void>((_) {})]);
       if (!ready.isCompleted || !ownsOperation()) return;
       final translated = <MediaSubtitleCue>[];
-      final cacheTrack = _privatePlayback ? null : AiSubtitleTranslator.trackKey(cues);
-      for (var start = 0; start < cues.length; start += AiSubtitleTranslator.maximumCues) {
+      final cacheTrack = _privatePlayback
+          ? null
+          : AiSubtitleTranslator.trackKey(cues);
+      for (
+        var start = 0;
+        start < cues.length;
+        start += AiSubtitleTranslator.maximumCues
+      ) {
         if (!ownsOperation()) return;
-        final part = cues.skip(start).take(AiSubtitleTranslator.maximumCues).toList();
-        translated.addAll(await translator.translate(
-          cues: part,
-          cacheTrack: cacheTrack,
-          apiBaseUrl: api,
-          apiKey: apiKey,
-          model: model,
-          targetLanguage: language,
-          bilingual: bilingual,
-          batchSize: batchSize,
-          customPrompt: prompt,
-          isCurrent: ownsOperation,
-          abortTrigger: abort.future,
-          onUsage: _recordAiUsage,
-          onProgress: (done, _) {
-            if (ownsOperation()) {
-              activeProgress.value = (processed: start + done, total: cues.length);
-            }
-          },
-        ));
+        final part = cues
+            .skip(start)
+            .take(AiSubtitleTranslator.maximumCues)
+            .toList();
+        translated.addAll(
+          await translator.translate(
+            cues: part,
+            cacheTrack: cacheTrack,
+            apiBaseUrl: api,
+            apiKey: apiKey,
+            model: model,
+            targetLanguage: language,
+            bilingual: bilingual,
+            batchSize: batchSize,
+            customPrompt: prompt,
+            isCurrent: ownsOperation,
+            abortTrigger: abort.future,
+            onUsage: _recordAiUsage,
+            onProgress: (done, _) {
+              if (ownsOperation()) {
+                activeProgress.value = (
+                  processed: start + done,
+                  total: cues.length,
+                );
+              }
+            },
+          ),
+        );
       }
       if (!ownsOperation() || translated.length != cues.length) return;
       final savedSubtitle = await source.saveTranslatedSubtitle(
@@ -325,13 +355,19 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
       );
     } on AiSubtitleException catch (error) {
       if (mounted && ownsOperation()) {
-        showCoveFeedback(context, context.l10n.text(error.message),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text(error.message),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } on Object {
       if (mounted && ownsOperation()) {
-        showCoveFeedback(context, context.l10n.text('整轨字幕翻译失败'),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text('整轨字幕翻译失败'),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       final route = dialogRoute;
@@ -371,30 +407,47 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
         : await showCoveChoiceDialog<PlayerSubtitle>(
             context,
             title: context.l10n.text('选择要转换的字幕'),
-            value: candidates.where((entry) => entry.selectedByDefault).firstOrNull ??
+            value:
+                candidates
+                    .where((entry) => entry.selectedByDefault)
+                    .firstOrNull ??
                 candidates.first,
-            choices: [for (final subtitle in candidates)
-              CoveChoiceOption(value: subtitle, label: subtitle.label)],
+            choices: [
+              for (final subtitle in candidates)
+                CoveChoiceOption(value: subtitle, label: subtitle.label),
+            ],
           );
-    if (selected == null || !mounted || _isLeaving ||
-        _subtitleOperationInProgress || initialGeneration != _subtitleOperationGeneration ||
+    if (selected == null ||
+        !mounted ||
+        _isLeaving ||
+        _subtitleOperationInProgress ||
+        initialGeneration != _subtitleOperationGeneration ||
         !_playbackRuns.isCurrent(playback)) {
       return;
     }
     final direction = await showCoveChoiceDialog<SubtitleChineseConversion>(
       context,
       title: context.l10n.text('字幕简繁转换'),
-      subtitle: context.l10n.text('仅支持可读取的 UTF-8 SRT、VTT、ASS 和 SSA；原文件不变，样式显示取决于播放器。'),
+      subtitle: context.l10n.text(
+        '仅支持可读取的 UTF-8 SRT、VTT、ASS 和 SSA；原文件不变，样式显示取决于播放器。',
+      ),
       value: null,
       choices: [
-        CoveChoiceOption(value: SubtitleChineseConversion.simplified,
-          label: context.l10n.text('转换为简体')),
-        CoveChoiceOption(value: SubtitleChineseConversion.traditional,
-          label: context.l10n.text('转换为繁体')),
+        CoveChoiceOption(
+          value: SubtitleChineseConversion.simplified,
+          label: context.l10n.text('转换为简体'),
+        ),
+        CoveChoiceOption(
+          value: SubtitleChineseConversion.traditional,
+          label: context.l10n.text('转换为繁体'),
+        ),
       ],
     );
-    if (direction == null || !mounted || _isLeaving ||
-        _subtitleOperationInProgress || initialGeneration != _subtitleOperationGeneration ||
+    if (direction == null ||
+        !mounted ||
+        _isLeaving ||
+        _subtitleOperationInProgress ||
+        initialGeneration != _subtitleOperationGeneration ||
         !_playbackRuns.isCurrent(playback)) {
       return;
     }
@@ -402,25 +455,41 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
     final abort = Completer<void>();
     final source = AiSubtitleSource();
     _wholeSubtitleAbort = abort;
-    bool ownsOperation() => mounted && !_isLeaving && !abort.isCompleted &&
-        generation == _subtitleOperationGeneration && _playbackRuns.isCurrent(playback);
+    bool ownsOperation() =>
+        mounted &&
+        !_isLeaving &&
+        !abort.isCompleted &&
+        generation == _subtitleOperationGeneration &&
+        _playbackRuns.isCurrent(playback);
     _wholeSubtitleStillCurrent = ownsOperation;
     _updatePlayerState(() => _subtitleOperationInProgress = true);
     try {
-      final fromServer = _isServerPlayback &&
-          _target.subtitleDeliveryUrls.values.any((entry) => entry.url == selected.url);
+      final fromServer =
+          _isServerPlayback &&
+          _target.subtitleDeliveryUrls.values.any(
+            (entry) => entry.url == selected.url,
+          );
       final document = await source.readTextDocument(
         selected,
         headers: fromServer ? _target.headers : _source.requestHeaders,
-        mediaUri: fromServer ? Uri.parse(_serverForTarget(_target).url) : _source.url,
+        mediaUri: fromServer
+            ? Uri.parse(_serverForTarget(_target).url)
+            : _source.url,
         abortTrigger: abort.future,
       );
       if (!ownsOperation()) return;
       final converted = await Future.any<String>([
-        compute(convertChineseSubtitleTask, (document, selected.codec!, direction))
-            .timeout(const Duration(seconds: 30),
-                onTimeout: () => throw const AiSubtitleException('字幕转换超时')),
-        abort.future.then<String>((_) => throw const AiSubtitleException('字幕转换已取消')),
+        compute(convertChineseSubtitleTask, (
+          document,
+          selected.codec!,
+          direction,
+        )).timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => throw const AiSubtitleException('字幕转换超时'),
+        ),
+        abort.future.then<String>(
+          (_) => throw const AiSubtitleException('字幕转换已取消'),
+        ),
       ]);
       if (!ownsOperation()) return;
       final savedSubtitle = await source.saveConvertedSubtitle(
@@ -438,18 +507,27 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
       );
     } on AiSubtitleException catch (error) {
       if (mounted && ownsOperation()) {
-        showCoveFeedback(context, context.l10n.text(error.message),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text(error.message),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } on FormatException catch (error) {
       if (mounted && ownsOperation()) {
-        showCoveFeedback(context, context.l10n.text(error.message),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text(error.message),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } on Object {
       if (mounted && ownsOperation()) {
-        showCoveFeedback(context, context.l10n.text('字幕简繁转换失败'),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text('字幕简繁转换失败'),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       source.dispose();
@@ -469,9 +547,14 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
     final initialGeneration = _subtitleOperationGeneration;
     final source = AiSubtitleSource();
     try {
-      final lists = await Future.wait([source.savedSubtitles(), source.convertedSubtitles()]);
+      final lists = await Future.wait([
+        source.savedSubtitles(),
+        source.convertedSubtitles(),
+      ]);
       final subtitles = lists.expand((entries) => entries).toList();
-      if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playback) ||
+      if (!mounted ||
+          _isLeaving ||
+          !_playbackRuns.isCurrent(playback) ||
           initialGeneration != _subtitleOperationGeneration) {
         return;
       }
@@ -484,10 +567,14 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
         title: context.l10n.text('已保存的字幕'),
         subtitle: context.l10n.text('请选择与当前媒体对应的字幕'),
         value: null,
-        choices: [for (final subtitle in subtitles)
-          CoveChoiceOption(value: subtitle, label: subtitle.label)],
+        choices: [
+          for (final subtitle in subtitles)
+            CoveChoiceOption(value: subtitle, label: subtitle.label),
+        ],
       );
-      if (selected == null || !mounted || _isLeaving ||
+      if (selected == null ||
+          !mounted ||
+          _isLeaving ||
           _subtitleOperationInProgress ||
           initialGeneration != _subtitleOperationGeneration ||
           !_playbackRuns.isCurrent(playback)) {
@@ -499,19 +586,33 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
         value: null,
         choices: [
           CoveChoiceOption(value: true, label: context.l10n.text('加载为主字幕')),
-          CoveChoiceOption(value: false, label: context.l10n.text('添加到列表以选择副字幕')),
+          CoveChoiceOption(
+            value: false,
+            label: context.l10n.text('添加到列表以选择副字幕'),
+          ),
         ],
       );
-      if (selectPrimary == null || !mounted || _isLeaving ||
-          _subtitleOperationInProgress || initialGeneration != _subtitleOperationGeneration ||
+      if (selectPrimary == null ||
+          !mounted ||
+          _isLeaving ||
+          _subtitleOperationInProgress ||
+          initialGeneration != _subtitleOperationGeneration ||
           !_playbackRuns.isCurrent(playback)) {
         return;
       }
-      if (selectPrimary && _isServerPlayback &&
-          _target.burnedSubtitleStreamIndex(_preferredSubtitleStreamIndex, _subtitleMode,
-              subtitlesDisabled: _subtitleSelectionDisabled) != null) {
-        showCoveFeedback(context, context.l10n.text('当前为烧录字幕，请先关闭烧录后再加载主字幕'),
-            severity: CoveFeedbackSeverity.warning);
+      if (selectPrimary &&
+          _isServerPlayback &&
+          _target.burnedSubtitleStreamIndex(
+                _preferredSubtitleStreamIndex,
+                _subtitleMode,
+                subtitlesDisabled: _subtitleSelectionDisabled,
+              ) !=
+              null) {
+        showCoveFeedback(
+          context,
+          context.l10n.text('当前为烧录字幕，请先关闭烧录后再加载主字幕'),
+          severity: CoveFeedbackSeverity.warning,
+        );
         return;
       }
       if (selectPrimary && _aiTranslationSession != null) _stopAiTranslation();
@@ -522,8 +623,11 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
       );
     } on Object {
       if (mounted && !_isLeaving && _playbackRuns.isCurrent(playback)) {
-        showCoveFeedback(context, context.l10n.text('无法读取已保存的字幕'),
-            severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          context.l10n.text('无法读取已保存的字幕'),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       source.dispose();
@@ -782,7 +886,9 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
     'ssa',
   }.contains(codec?.trim().toLowerCase());
 
-  List<PlayerSubtitle> _readableTranslationCandidates({bool includeGenerated = false}) {
+  List<PlayerSubtitle> _readableTranslationCandidates({
+    bool includeGenerated = false,
+  }) {
     final candidates = <String, PlayerSubtitle>{};
     for (final subtitle in _source.externalSubtitles) {
       if (_isAiReadableSubtitle(subtitle.codec) &&
@@ -801,9 +907,12 @@ extension _PlayerPageSubtitleTranslation on _PlayerPageState {
           delivery.url.toString(),
           () => PlayerSubtitle(
             url: delivery.url,
-            label: '${stream.isExternal ? '外挂' : '内嵌'} #${stream.index} · ${stream.label}',
+            label:
+                '${stream.isExternal ? '外挂' : '内嵌'} #${stream.index} · ${stream.label}',
             codec: delivery.codec ?? stream.codec,
-            selectedByDefault: stream.index == _preferredSubtitleStreamIndex || stream.isDefault,
+            selectedByDefault:
+                stream.index == _preferredSubtitleStreamIndex ||
+                stream.isDefault,
           ),
         );
       }

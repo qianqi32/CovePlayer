@@ -29,13 +29,10 @@ const _downloadsEnglish = <String, String>{
   '已暂停': 'Paused',
   '已完成': 'Completed',
   '下载失败': 'Download failed',
-  '登录凭据已失效，请重新登录后重试下载':
-      'Sign-in credentials have expired. Sign in again, then retry the download.',
+  '登录凭据已失效，请重新登录后重试下载': 'Sign-in credentials have expired. Sign in again, then retry the download.',
   '当前账户无权下载此媒体': 'This account cannot download this media.',
-  '媒体地址已失效，请返回详情页重新发起下载':
-      'The media address has expired. Start the download again from the details page.',
-  '网络连接中断，请检查网络后重试下载':
-      'The network connection was interrupted. Check the network and retry the download.',
+  '媒体地址已失效，请返回详情页重新发起下载': 'The media address has expired. Start the download again from the details page.',
+  '网络连接中断，请检查网络后重试下载': 'The network connection was interrupted. Check the network and retry the download.',
   '服务器暂时无法下载，请稍后重试':
       'The server cannot download this right now. Try again later.',
   '下载失败，请重试': 'Download failed. Please retry.',

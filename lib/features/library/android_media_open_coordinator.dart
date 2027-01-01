@@ -82,11 +82,17 @@ class AndroidMediaOpenCoordinator extends NavigatorObserver {
           );
           if (request == null || _pendingChanged || !_initialized) continue;
           final link = request['playLink'];
-          await _open(link is String ? ExternalPlayLink.parse(link).toRequest() : request);
+          await _open(
+            link is String ? ExternalPlayLink.parse(link).toRequest() : request,
+          );
         } on FormatException {
           final context = navigator?.context;
           if (context != null && context.mounted) {
-            showCoveFeedback(context, '外部播放链接或参数无效', severity: CoveFeedbackSeverity.error);
+            showCoveFeedback(
+              context,
+              '外部播放链接或参数无效',
+              severity: CoveFeedbackSeverity.error,
+            );
           }
         } on PlatformException catch (error) {
           if (!_initialized || _pendingChanged) continue;

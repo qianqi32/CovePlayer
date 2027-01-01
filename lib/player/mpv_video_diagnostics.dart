@@ -37,7 +37,8 @@ extension _MpvDiagnostics on _MpvVideoState {
         _streamRecovery.cancelWatchdog();
         widget.onFirstFrame();
         final native = _player.platform;
-        if (!_readingDecodeStats && native is NativePlayer) unawaited(_sampleDecodeStats(native));
+        if (!_readingDecodeStats && native is NativePlayer)
+          unawaited(_sampleDecodeStats(native));
       }
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_rendered',
@@ -119,7 +120,7 @@ extension _MpvDiagnostics on _MpvVideoState {
         _streamRecovery.cancelWatchdog();
         widget.onFirstFrame();
       }
-      await _renderStats(values,read);
+      await _renderStats(values, read);
       if (!_disposed) _emitSnapshot();
     } finally {
       _readingDecodeStats = false;
@@ -169,7 +170,8 @@ extension _MpvDiagnostics on _MpvVideoState {
     if (_disposed) return;
     if (profile != null && profile > 0 && profile <= 15) _dvProfile = profile;
     if (defaultTargetPlatform == TargetPlatform.android &&
-        _dvProfile != null && _enhancementStatus != null &&
+        _dvProfile != null &&
+        _enhancementStatus != null &&
         event == 'mpv_first_frame_rendered') {
       final passes = await property('vo-passes', osd: true);
       if (_disposed) return;
@@ -179,7 +181,8 @@ extension _MpvDiagnostics on _MpvVideoState {
         ('gpu-next', 'mediacodec-copy') => 'gpu-next 硬件拷贝解码',
         _ => '未确认预期渲染路径',
       };
-      _enhancementStatus = '$pathStatus · ${reshape ? '观察到重映射阶段' : 'RPU 生效未确认'}';
+      _enhancementStatus =
+          '$pathStatus · ${reshape ? '观察到重映射阶段' : 'RPU 生效未确认'}';
     }
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // P7 也可能是 MEL。只报告实际渲染阶段或内核明确返回的失败。

@@ -107,12 +107,8 @@ class _ServerLibraryConfigurationPageState
     MediaItem library,
     int index,
   ) {
-    final visible = !_server.hiddenLibraryIds.contains(
-      library.id,
-    );
-    final visibilityLabel = context.l10n.text(
-      visible ? '隐藏媒体库' : '显示媒体库',
-    );
+    final visible = !_server.hiddenLibraryIds.contains(library.id);
+    final visibilityLabel = context.l10n.text(visible ? '隐藏媒体库' : '显示媒体库');
     return Padding(
       key: ValueKey(library.id),
       padding: const EdgeInsets.only(bottom: 8),
@@ -122,12 +118,9 @@ class _ServerLibraryConfigurationPageState
           child: Row(
             children: [
               Icon(
-                visible
-                    ? CupertinoIcons.eye
-                    : CupertinoIcons.eye_slash,
+                visible ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
                 size: 20,
-                color: CupertinoColors.secondaryLabel
-                    .resolveFrom(context),
+                color: CupertinoColors.secondaryLabel.resolveFrom(context),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -135,9 +128,7 @@ class _ServerLibraryConfigurationPageState
                   library.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: CoveCupertinoTypography.body(
-                    context,
-                  ),
+                  style: CoveCupertinoTypography.body(context),
                 ),
               ),
               Semantics(
@@ -146,15 +137,11 @@ class _ServerLibraryConfigurationPageState
                 child: CupertinoButton(
                   minimumSize: const Size.square(44),
                   padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      _toggleVisibility(library),
+                  onPressed: () => _toggleVisibility(library),
                   child: Icon(
-                    visible
-                        ? CupertinoIcons.eye
-                        : CupertinoIcons.eye_slash,
+                    visible ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
                     size: 20,
-                    color: CupertinoColors.secondaryLabel
-                        .resolveFrom(context),
+                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
                   ),
                 ),
               ),
@@ -167,8 +154,7 @@ class _ServerLibraryConfigurationPageState
                     child: Icon(
                       CupertinoIcons.line_horizontal_3,
                       size: 20,
-                      color: CupertinoColors.tertiaryLabel
-                          .resolveFrom(context),
+                      color: CupertinoColors.tertiaryLabel.resolveFrom(context),
                     ),
                   ),
                 ),
@@ -195,7 +181,8 @@ class _ServerLibraryConfigurationPageState
                   horizontal: CoveCupertinoTokens.pageHorizontalInset,
                 ),
                 child: SizedBox(
-                  height: CoveCupertinoTokens.navigationBarHeight +
+                  height:
+                      CoveCupertinoTokens.navigationBarHeight +
                       CoveCupertinoTokens.pageTopInset,
                   child: Row(
                     children: [
@@ -210,7 +197,9 @@ class _ServerLibraryConfigurationPageState
                           context.l10n.text('媒体库'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: CoveCupertinoTypography.navigationTitle(context),
+                          style: CoveCupertinoTypography.navigationTitle(
+                            context,
+                          ),
                         ),
                       ),
                     ],
@@ -242,8 +231,11 @@ class _ServerLibraryConfigurationPageState
                         itemCount: libraries.length,
                         buildDefaultDragHandles: false,
                         onReorderItem: _reorder,
-                        itemBuilder: (context, index) =>
-                            _cupertinoLibraryTile(context, libraries[index], index),
+                        itemBuilder: (context, index) => _cupertinoLibraryTile(
+                          context,
+                          libraries[index],
+                          index,
+                        ),
                       ),
               ),
             ],

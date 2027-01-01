@@ -32,11 +32,9 @@ const _playerEnglish = <String, String>{
   'AI 插帧（实验）': 'AI frame interpolation (experimental)',
   '仅硬件解码时不可用，请先调整视频解码策略':
       'Change the hardware-only decoder setting to enable interpolation.',
-  '使用 FFmpeg 软解，仅限 1080p、30 帧以内的 SDR 点播。过热或推理过慢时暂停插帧':
-      'Uses FFmpeg software decoding for SDR on demand up to 1080p at 30 fps. Pauses when hot or too slow.',
+  '使用 FFmpeg 软解，仅限 1080p、30 帧以内的 SDR 点播。过热或推理过慢时暂停插帧': 'Uses FFmpeg software decoding for SDR on demand up to 1080p at 30 fps. Pauses when hot or too slow.',
   '导入或替换 RIFE 模型': 'Import or replace a RIFE model',
-  '请选择可信的单文件 ONNX 模型（FP32、RGB、NCHW，最大 64 MiB），仅保存在本机':
-      'Choose a trusted single-file ONNX model (FP32, RGB, NCHW, up to 64 MiB). Stored on device only.',
+  '请选择可信的单文件 ONNX 模型（FP32、RGB、NCHW，最大 64 MiB），仅保存在本机': 'Choose a trusted single-file ONNX model (FP32, RGB, NCHW, up to 64 MiB). Stored on device only.',
   '插帧模型已导入（{size}）': 'Interpolation model imported ({size})',
   '动态尺寸': 'Dynamic size',
   '请先完成当前的文件选择': 'Finish selecting the current file first',
@@ -62,8 +60,7 @@ const _playerEnglish = <String, String>{
   '推理超时，已停用': 'Disabled after exceeding frame budget',
   '保留原始 HDR': 'Keep original HDR',
   '所有兼容的 HDR 片源': 'All compatible HDR sources',
-  '仅支持兼容的 HEVC 10 位片源和 P8 设备，失败时恢复原始 HDR':
-      'Requires compatible 10-bit HEVC and a P8 device. Reverts to original HDR on failure.',
+  '仅支持兼容的 HEVC 10 位片源和 P8 设备，失败时恢复原始 HDR': 'Requires compatible 10-bit HEVC and a P8 device. Reverts to original HDR on failure.',
   '选择的内核': 'Preferred engine',
   '当前内核': 'Current engine',
   '内核状态': 'Engine status',
@@ -97,16 +94,13 @@ const _playerEnglish = <String, String>{
   '已预读': 'Prefetched',
   '已跳过': 'Skipped',
   '当前设备不支持此音效': 'This sound effect is unavailable on this device.',
-  '音效设置失败，之前的音效可能仍在生效':
-      'Could not apply the sound effect; the previous effect may still be active.',
-  'MPV 未能应用以下设置：{settings}':
-      'MPV could not apply these settings: {settings}',
+  '音效设置失败，之前的音效可能仍在生效': 'Could not apply the sound effect; the previous effect may still be active.',
+  'MPV 未能应用以下设置：{settings}': 'MPV could not apply these settings: {settings}',
   '自定义 mpv 配置有 {count} 行未应用':
       '{count} custom MPV configuration lines could not be applied.',
   'MPV 无法启用证书校验，已停止播放':
       'MPV could not enable certificate verification. Playback was stopped.',
-  'MPV 无法启用证书校验，已请求停止播放':
-      'MPV could not enable certificate verification. Playback stop was requested.',
+  'MPV 无法启用证书校验，已请求停止播放': 'MPV could not enable certificate verification. Playback stop was requested.',
   'MPV 无法启用证书校验，请退出播放器':
       'MPV could not enable certificate verification. Exit the player.',
   'MPV 无法使用配置的视频代理': 'MPV could not use the configured video proxy.',
@@ -136,7 +130,8 @@ const _playerEnglish = <String, String>{
   '已存歌曲': 'Saved songs',
   '无法读取歌曲缓存': 'Could not read saved songs.',
   '清空已存歌曲': 'Clear saved songs',
-  '将删除边听边存的歌曲，不影响手动离线下载。': 'Remove songs saved while listening without affecting manual downloads.',
+  '将删除边听边存的歌曲，不影响手动离线下载。':
+      'Remove songs saved while listening without affecting manual downloads.',
   '已清空歌曲缓存': 'Saved songs cleared.',
   '清空歌曲缓存失败': 'Could not clear saved songs.',
   '无法更新音乐缓存设置': 'Could not update the music cache settings.',

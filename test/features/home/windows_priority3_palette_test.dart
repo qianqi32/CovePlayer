@@ -216,7 +216,9 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
-        final filter = find.byKey(const ValueKey('windows-library-filter-pill'));
+        final filter = find.byKey(
+          const ValueKey('windows-library-filter-pill'),
+        );
         await tester.tap(filter);
         await tester.pumpAndSettle();
         final unwatched = find.byKey(

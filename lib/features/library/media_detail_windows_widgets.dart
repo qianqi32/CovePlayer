@@ -332,9 +332,11 @@ class _WindowsDetailRatingChip extends StatelessWidget {
         child: inner,
       );
     }
-    return InkWell(onTap: onTap,child: DecoratedBox(
+    return InkWell(
+      onTap: onTap,
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color:  Colors.transparent,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(
             CoveWindowsFluentTokens.controlRadius,
           ),

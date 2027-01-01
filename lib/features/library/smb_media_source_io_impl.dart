@@ -144,7 +144,10 @@ class SmbMediaSource
 
   Future<List<SmbEntry>> _listEntries(String directory) {
     final normalized = _ownedPathRaw(directory);
-    return _directoryCache.getOrLoad(normalized, () => _backend.list(normalized));
+    return _directoryCache.getOrLoad(
+      normalized,
+      () => _backend.list(normalized),
+    );
   }
 
   Future<List<MediaResource>> _listResources(String directory) async {
@@ -241,9 +244,9 @@ class SmbMediaSource
     if (!current.isPlayable) {
       throw const MediaSourceException('Only playable files have a queue.');
     }
-    final items = (await _listResources(
-      _parentPath(resource.resourceId),
-    )).where((entry) => entry.isPlayable).toList();
+    final items = (await _listResources(_parentPath(resource.resourceId)))
+        .where((entry) => entry.isPlayable)
+        .toList();
     _sort(items);
     final index = items.indexWhere((entry) => entry.ref == resource);
     if (index < 0) {

@@ -292,7 +292,12 @@ class _ColorEditorState extends State<_ColorEditor> {
           final y = (point.dy / box.maxHeight).clamp(0.0, 1.0);
           update(
             spectrum
-                ? HSVColor.fromAHSV(1, x * 359.99, 1 - y, blackSpectrum ? 1 : hsv.value)
+                ? HSVColor.fromAHSV(
+                    1,
+                    x * 359.99,
+                    1 - y,
+                    blackSpectrum ? 1 : hsv.value,
+                  )
                 : _Palette.grid(
                     (x * 12).floor().clamp(0, 11),
                     (y * 10).floor().clamp(0, 9),
@@ -306,7 +311,12 @@ class _ColorEditorState extends State<_ColorEditor> {
             behavior: HitTestBehavior.opaque,
             onPanDown: (d) => pick(d.localPosition),
             onPanUpdate: (d) => pick(d.localPosition),
-            child: CustomPaint(painter: _Palette(blackSpectrum ? hsv.withValue(1) : hsv, spectrum)),
+            child: CustomPaint(
+              painter: _Palette(
+                blackSpectrum ? hsv.withValue(1) : hsv,
+                spectrum,
+              ),
+            ),
           ),
         );
       },

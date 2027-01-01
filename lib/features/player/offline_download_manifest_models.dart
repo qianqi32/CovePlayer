@@ -21,7 +21,8 @@ class OfflineDownloadManifestEntry {
 
   String? get _versionSummary {
     final detail = item;
-    if (detail is! MediaDetail || detail.mediaVersions.length != 1) return version;
+    if (detail is! MediaDetail || detail.mediaVersions.length != 1)
+      return version;
     final source = detail.mediaVersions.single;
     return [
       source.versionMenuLabel.title,
@@ -36,7 +37,9 @@ class OfflineDownloadManifestEntry {
     'serverId': serverId,
     'userId': userId,
     'item': item.toItemSnapshotJson(),
-    'originalTitle': ?(item is MediaDetail ? (item as MediaDetail).originalTitle : originalTitle),
+    'originalTitle': ?(item is MediaDetail
+        ? (item as MediaDetail).originalTitle
+        : originalTitle),
     'version': ?_versionSummary,
     'subscription': ?subscription,
   };
@@ -59,8 +62,11 @@ class OfflineDownloadManifestEntry {
       downloadId: downloadId,
       serverId: serverId,
       userId: userId,
-      item: MediaItem.fromSnapshotJson(Map<String, dynamic>.from(item['item'] as Map? ?? item)),
-      originalTitle: (json['originalTitle'] ?? item['originalTitle']) as String?,
+      item: MediaItem.fromSnapshotJson(
+        Map<String, dynamic>.from(item['item'] as Map? ?? item),
+      ),
+      originalTitle:
+          (json['originalTitle'] ?? item['originalTitle']) as String?,
       version: json['version'] as String?,
       subscription: json['subscription'] as String?,
     );

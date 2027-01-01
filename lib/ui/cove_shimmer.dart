@@ -52,7 +52,11 @@ class _CoveShimmerState extends State<CoveShimmer>
           shaderCallback: (bounds) => LinearGradient(
             begin: Alignment(x - .65, -.1),
             end: Alignment(x + .65, .1),
-            colors: const [Colors.transparent, Colors.white24, Colors.transparent],
+            colors: const [
+              Colors.transparent,
+              Colors.white24,
+              Colors.transparent,
+            ],
           ).createShader(bounds),
           child: child,
         );

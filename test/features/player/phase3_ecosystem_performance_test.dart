@@ -36,7 +36,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Uint8List _buildTestBif(List<({int timestampUnits, List<int> frameBytes})> entries, {int multiplierMs = 10000}) {
+Uint8List _buildTestBif(
+  List<({int timestampUnits, List<int> frameBytes})> entries, {
+  int multiplierMs = 10000,
+}) {
   const headerSize = 64;
   final tableSize = (entries.length + 1) * 8;
   var totalBytes = headerSize + tableSize;
@@ -58,7 +61,11 @@ Uint8List _buildTestBif(List<({int timestampUnits, List<int> frameBytes})> entri
     final pos = headerSize + i * 8;
     data.setUint32(pos, entries[i].timestampUnits, Endian.little);
     data.setUint32(pos + 4, offset, Endian.little);
-    buffer.setRange(offset, offset + entries[i].frameBytes.length, entries[i].frameBytes);
+    buffer.setRange(
+      offset,
+      offset + entries[i].frameBytes.length,
+      entries[i].frameBytes,
+    );
     offset += entries[i].frameBytes.length;
   }
   final sentinelPos = headerSize + entries.length * 8;
@@ -77,7 +84,11 @@ class _FakeCloud115Api implements Cloud115Api {
 
   final List<(String path, Map<String, String> query)> getCalls = [];
   final List<String> downloadCalls = [];
-  late Future<Map<String, dynamic>> Function(String path, Map<String, String> query) onGet;
+  late Future<Map<String, dynamic>> Function(
+    String path,
+    Map<String, String> query,
+  )
+  onGet;
   late Future<Map<String, dynamic>> Function(String pickCode) onDownload;
 
   @override
@@ -180,15 +191,24 @@ void main() {
       addTearDown(source.dispose);
 
       final playback = await source.resolvePlayback(
-        MediaResourceRef(sourceId: source.descriptor.id, resourceId: '/Movies/Movie.mkv'),
+        MediaResourceRef(
+          sourceId: source.descriptor.id,
+          resourceId: '/Movies/Movie.mkv',
+        ),
       );
 
-      expect(playback.uri.toString(), 'https://cdn.example.com/Movies/Movie.mkv');
+      expect(
+        playback.uri.toString(),
+        'https://cdn.example.com/Movies/Movie.mkv',
+      );
       expect(playback.headers['Referer'], 'https://alist.example.com/');
       expect(playback.headers['User-Agent'], 'CustomAlistUA/2.0');
       expect(playback.externalSubtitles.map((s) => s.label), ['zh-CN']);
       expect(playback.externalAudioTracks.map((a) => a.label), ['ja']);
-      expect(playback.danmakuUri?.toString(), 'https://cdn.example.com/Movies/Movie.xml');
+      expect(
+        playback.danmakuUri?.toString(),
+        'https://cdn.example.com/Movies/Movie.xml',
+      );
       expect(getPaths, isNot(contains('/Movies/Movie 2.srt')));
     });
 
@@ -211,8 +231,22 @@ void main() {
             return {
               'count': 5,
               'data': [
-                {'fid': '101', 'pid': '10', 'fn': 'Show.E01.mp4', 'fc': '1', 'pc': 'pc101', 'play_long': 1200},
-                {'fid': '102', 'pid': '10', 'fn': 'Show.E01.srt', 'fc': '1', 'pc': 'pc102', 'play_long': 0},
+                {
+                  'fid': '101',
+                  'pid': '10',
+                  'fn': 'Show.E01.mp4',
+                  'fc': '1',
+                  'pc': 'pc101',
+                  'play_long': 1200,
+                },
+                {
+                  'fid': '102',
+                  'pid': '10',
+                  'fn': 'Show.E01.srt',
+                  'fc': '1',
+                  'pc': 'pc102',
+                  'play_long': 0,
+                },
               ],
             };
           }
@@ -220,10 +254,38 @@ void main() {
           return {
             'count': 5,
             'data': [
-              {'fid': '101', 'pid': '10', 'fn': 'Show.E01.mp4', 'fc': '1', 'pc': 'pc101', 'play_long': 1200},
-              {'fid': '103', 'pid': '10', 'fn': 'Show.E01.flac', 'fc': '1', 'pc': 'pc103', 'play_long': 0},
-              {'fid': '104', 'pid': '10', 'fn': 'Show.E01.xml', 'fc': '1', 'pc': 'pc104', 'play_long': 0},
-              {'fid': '105', 'pid': '10', 'fn': 'Show.E02.mp4', 'fc': '1', 'pc': 'pc105', 'play_long': 1200},
+              {
+                'fid': '101',
+                'pid': '10',
+                'fn': 'Show.E01.mp4',
+                'fc': '1',
+                'pc': 'pc101',
+                'play_long': 1200,
+              },
+              {
+                'fid': '103',
+                'pid': '10',
+                'fn': 'Show.E01.flac',
+                'fc': '1',
+                'pc': 'pc103',
+                'play_long': 0,
+              },
+              {
+                'fid': '104',
+                'pid': '10',
+                'fn': 'Show.E01.xml',
+                'fc': '1',
+                'pc': 'pc104',
+                'play_long': 0,
+              },
+              {
+                'fid': '105',
+                'pid': '10',
+                'fn': 'Show.E02.mp4',
+                'fc': '1',
+                'pc': 'pc105',
+                'play_long': 1200,
+              },
             ],
           };
         }
@@ -255,18 +317,34 @@ void main() {
 
       final page = await source.browse(
         MediaBrowseRequest(
-          parent: MediaResourceRef(sourceId: source.descriptor.id, resourceId: '10'),
+          parent: MediaResourceRef(
+            sourceId: source.descriptor.id,
+            resourceId: '10',
+          ),
         ),
       );
-      expect(page.items.map((item) => item.ref.resourceId).toList(), ['101', '103', '105']);
+      expect(page.items.map((item) => item.ref.resourceId).toList(), [
+        '101',
+        '103',
+        '105',
+      ]);
 
       final playback = await source.resolvePlayback(
         MediaResourceRef(sourceId: source.descriptor.id, resourceId: '101'),
       );
       expect(playback.uri.toString(), 'https://cdn115.example.com/pc101');
-      expect(playback.externalSubtitles.single.uri.toString(), 'https://cdn115.example.com/pc102');
-      expect(playback.externalAudioTracks.single.uri.toString(), 'https://cdn115.example.com/pc103');
-      expect(playback.danmakuUri?.toString(), 'https://cdn115.example.com/pc104');
+      expect(
+        playback.externalSubtitles.single.uri.toString(),
+        'https://cdn115.example.com/pc102',
+      );
+      expect(
+        playback.externalAudioTracks.single.uri.toString(),
+        'https://cdn115.example.com/pc103',
+      );
+      expect(
+        playback.danmakuUri?.toString(),
+        'https://cdn115.example.com/pc104',
+      );
     });
 
     test('HttpDanmakuProvider fetches and parses XML comments', () async {
@@ -275,7 +353,9 @@ void main() {
         client: MockClient((request) async {
           expect(request.headers['User-Agent'], contains('CovePlayer'));
           return http.Response.bytes(
-            utf8.encode('<i><d p="12.5,1,25,16777215,0,0,0,0">Cloud Danmaku</d></i>'),
+            utf8.encode(
+              '<i><d p="12.5,1,25,16777215,0,0,0,0">Cloud Danmaku</d></i>',
+            ),
             200,
           );
         }),
@@ -310,10 +390,13 @@ void main() {
       expect(listCalls, 1);
 
       clock = clock.add(const Duration(seconds: 31));
-      expect(await cache.getOrLoad('/dir', () async {
-        listCalls++;
-        return [4];
-      }), [4]);
+      expect(
+        await cache.getOrLoad('/dir', () async {
+          listCalls++;
+          return [4];
+        }),
+        [4],
+      );
       expect(listCalls, 2);
 
       var propfindCount = 0;
@@ -338,8 +421,10 @@ void main() {
         return http.Response('ok', 200);
       });
       final proxy = WebDavRangeProxy(
-        stat: (_) async => const WebDavProxyFile(name: 'x', size: 1, isDirectory: false),
-        openRead: (_, {start, endExclusive}) async => const Stream<List<int>>.empty(),
+        stat: (_) async =>
+            const WebDavProxyFile(name: 'x', size: 1, isDirectory: false),
+        openRead: (_, {start, endExclusive}) async =>
+            const Stream<List<int>>.empty(),
       );
       final webdav = WebDavMediaSource(
         connection: RemoteMediaConnection(
@@ -355,7 +440,9 @@ void main() {
           client: client,
         ),
         proxy: proxy,
-        subtitleTextCache: LocalSubtitleTextCache(cacheDirectory: () async => tempDir),
+        subtitleTextCache: LocalSubtitleTextCache(
+          cacheDirectory: () async => tempDir,
+        ),
       );
       addTearDown(() async {
         webdav.dispose();
@@ -363,30 +450,54 @@ void main() {
       });
 
       final page = await webdav.browse(const MediaBrowseRequest());
-      final poster = await webdav.imageFor(page.items.single.ref, kind: MediaImageKind.primary);
-      expect(poster?.uri.toString(), 'https://dav.example.com/media/poster.jpg');
+      final poster = await webdav.imageFor(
+        page.items.single.ref,
+        kind: MediaImageKind.primary,
+      );
+      expect(
+        poster?.uri.toString(),
+        'https://dav.example.com/media/poster.jpg',
+      );
       expect(propfindCount, 1);
     });
   });
 
   group('Phase 3B: Jellyfin Trickplay nested format & Emby .bif previews', () {
-    test('TrickplayInfo.fromJson parses flat and nested mediaSourceId maps', () {
-      final flat = TrickplayInfo.fromJson({
-        '320': {'Height': 180, 'TileWidth': 10, 'TileHeight': 10, 'Interval': 10000},
-      });
-      expect(flat?.width, 320);
+    test(
+      'TrickplayInfo.fromJson parses flat and nested mediaSourceId maps',
+      () {
+        final flat = TrickplayInfo.fromJson({
+          '320': {
+            'Height': 180,
+            'TileWidth': 10,
+            'TileHeight': 10,
+            'Interval': 10000,
+          },
+        });
+        expect(flat?.width, 320);
 
-      final nested = TrickplayInfo.fromJson({
-        'source-b': {
-          '640': {'Height': 360, 'TileWidth': 5, 'TileHeight': 5, 'Interval': 5000},
-        },
-        'source-a': {
-          '320': {'Height': 180, 'TileWidth': 10, 'TileHeight': 10, 'Interval': 10000},
-        },
-      }, mediaSourceId: 'source-a');
-      expect(nested?.width, 320);
-      expect(nested?.tileWidth, 10);
-    });
+        final nested = TrickplayInfo.fromJson({
+          'source-b': {
+            '640': {
+              'Height': 360,
+              'TileWidth': 5,
+              'TileHeight': 5,
+              'Interval': 5000,
+            },
+          },
+          'source-a': {
+            '320': {
+              'Height': 180,
+              'TileWidth': 10,
+              'TileHeight': 10,
+              'Interval': 10000,
+            },
+          },
+        }, mediaSourceId: 'source-a');
+        expect(nested?.width, 320);
+        expect(nested?.tileWidth, 10);
+      },
+    );
 
     test('EmbyBifIndex & EmbyBifThumbnailLoader parse .bif, preserve subpath, and negative cache misses', () async {
       final bifBytes = _buildTestBif([
@@ -407,7 +518,10 @@ void main() {
             return http.Response('missing', 404);
           }
           if (request.url.path == '/emby/Items/item-1/ThumbnailSet') {
-            return http.Response(jsonEncode({'BifUrl': '/Videos/item-1/custom.bif'}), 200);
+            return http.Response(
+              jsonEncode({'BifUrl': '/Videos/item-1/custom.bif'}),
+              200,
+            );
           }
           if (request.url.path == '/emby/Videos/item-1/custom.bif') {
             return http.Response.bytes(bifBytes, 200);
@@ -447,14 +561,22 @@ void main() {
       final missingTarget = target1.copyWith(itemId: 'item-missing');
       final beforeCount = requests.length;
       expect(
-        await loader.load(server: embyServer, target: missingTarget, position: Duration.zero),
+        await loader.load(
+          server: embyServer,
+          target: missingTarget,
+          position: Duration.zero,
+        ),
         isNull,
       );
       final afterFirstMiss = requests.length;
       expect(afterFirstMiss, greaterThan(beforeCount));
       // Second lookup hits negative cache without extra network requests.
       expect(
-        await loader.load(server: embyServer, target: missingTarget, position: Duration.zero),
+        await loader.load(
+          server: embyServer,
+          target: missingTarget,
+          position: Duration.zero,
+        ),
         isNull,
       );
       expect(requests.length, afterFirstMiss);
@@ -477,7 +599,12 @@ void main() {
                     ],
                     'Trickplay': {
                       'ms-1': {
-                        '320': {'Height': 180, 'TileWidth': 10, 'TileHeight': 10, 'Interval': 10000},
+                        '320': {
+                          'Height': 180,
+                          'TileWidth': 10,
+                          'TileHeight': 10,
+                          'Interval': 10000,
+                        },
                       },
                     },
                   },
@@ -506,119 +633,147 @@ void main() {
       final meta = await repo.playbackMetadata(jellyfin, 'item-jf');
       expect(itemsUri?.queryParameters['Fields'], 'Chapters,Trickplay');
       expect(meta.chapters, hasLength(1));
-      final trickplay = TrickplayInfo.fromJson(meta.trickplayJson, mediaSourceId: 'ms-1');
+      final trickplay = TrickplayInfo.fromJson(
+        meta.trickplayJson,
+        mediaSourceId: 'ms-1',
+      );
       expect(trickplay?.width, 320);
     });
   });
 
   group('Phase 3C: Desktop Multi-Server Search, Mobile All, & Trakt', () {
     test('CupertinoSearchPage includes Episode under All media type', () {
-      final source = File('lib/features/home/cupertino_search_page.dart').readAsStringSync();
-      expect(source, contains("CoveCupertinoSearchMediaType.all => 'Movie,Series,Episode'"));
+      final source = File('lib/features/home/cupertino_search_page.dart')
+          .readAsStringSync();
+      expect(
+        source,
+        contains("CoveCupertinoSearchMediaType.all => 'Movie,Series,Episode'"),
+      );
     });
 
-    testWidgets('SearchPage multi-server toggle searches all servers and merges results', (tester) async {
-      const serverA = Server(
-        id: 'srv-a',
-        kind: ServerKind.emby,
-        url: 'https://a.example.com',
-        token: 'ta',
-        userId: 'ua',
-        userName: 'A',
-        deviceId: 'da',
-        serverName: 'Server A',
-      );
-      const serverB = Server(
-        id: 'srv-b',
-        kind: ServerKind.jellyfin,
-        url: 'https://b.example.com',
-        token: 'tb',
-        userId: 'ub',
-        userName: 'B',
-        deviceId: 'db',
-        serverName: 'Server B',
-      );
-      final queriedHosts = <String>[];
-      final repo = MediaServerRepository(
-        sessionCache: ServerSessionCache(),
-        client: MockClient((request) async {
-          queriedHosts.add(request.url.host);
-          if (request.url.host == 'a.example.com') {
-            return http.Response(
-              jsonEncode({
-                'Items': [
-                  {'Id': 'a-1', 'Name': 'Matrix A', 'Type': 'Movie', 'IsFolder': false},
-                ],
-              }),
-              200,
-            );
-          }
-          if (request.url.host == 'b.example.com') {
-            return http.Response(
-              jsonEncode({
-                'Items': [
-                  {'Id': 'b-1', 'Name': 'Matrix B', 'Type': 'Movie', 'IsFolder': false},
-                ],
-              }),
-              200,
-            );
-          }
-          return http.Response('err', 500);
-        }),
-      );
-      addTearDown(repo.dispose);
-      final prefs = AppPreferences();
+    testWidgets(
+      'SearchPage multi-server toggle searches all servers and merges results',
+      (tester) async {
+        const serverA = Server(
+          id: 'srv-a',
+          kind: ServerKind.emby,
+          url: 'https://a.example.com',
+          token: 'ta',
+          userId: 'ua',
+          userName: 'A',
+          deviceId: 'da',
+          serverName: 'Server A',
+        );
+        const serverB = Server(
+          id: 'srv-b',
+          kind: ServerKind.jellyfin,
+          url: 'https://b.example.com',
+          token: 'tb',
+          userId: 'ub',
+          userName: 'B',
+          deviceId: 'db',
+          serverName: 'Server B',
+        );
+        final queriedHosts = <String>[];
+        final repo = MediaServerRepository(
+          sessionCache: ServerSessionCache(),
+          client: MockClient((request) async {
+            queriedHosts.add(request.url.host);
+            if (request.url.host == 'a.example.com') {
+              return http.Response(
+                jsonEncode({
+                  'Items': [
+                    {
+                      'Id': 'a-1',
+                      'Name': 'Matrix A',
+                      'Type': 'Movie',
+                      'IsFolder': false,
+                    },
+                  ],
+                }),
+                200,
+              );
+            }
+            if (request.url.host == 'b.example.com') {
+              return http.Response(
+                jsonEncode({
+                  'Items': [
+                    {
+                      'Id': 'b-1',
+                      'Name': 'Matrix B',
+                      'Type': 'Movie',
+                      'IsFolder': false,
+                    },
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response('err', 500);
+          }),
+        );
+        addTearDown(repo.dispose);
+        final prefs = AppPreferences();
 
-      await tester.pumpWidget(
-        CoveDesignSystemScope(
-          style: CoveInterfaceStyle.fluent,
-          child: AppDisplayLayoutScope(
-            media: MediaBrowseLayout.fromPreferences(prefs),
-            imageQuality: ImageQuality.standard,
-            child: MaterialApp(
-              theme: ThemeData.light(useMaterial3: true),
-              localizationsDelegates: const [
-                CoveLocalizations.delegate,
-                fluent.FluentLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: const [Locale('zh', 'CN')],
-              home: Material(
-                type: MaterialType.transparency,
-                child: SearchPage(
-                  server: serverA,
-                  servers: const [serverA, serverB],
-                  initialQuery: 'Matrix',
-                  repository: repo,
+        await tester.pumpWidget(
+          CoveDesignSystemScope(
+            style: CoveInterfaceStyle.fluent,
+            child: AppDisplayLayoutScope(
+              media: MediaBrowseLayout.fromPreferences(prefs),
+              imageQuality: ImageQuality.standard,
+              child: MaterialApp(
+                theme: ThemeData.light(useMaterial3: true),
+                localizationsDelegates: const [
+                  CoveLocalizations.delegate,
+                  fluent.FluentLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('zh', 'CN')],
+                home: Material(
+                  type: MaterialType.transparency,
+                  child: SearchPage(
+                    server: serverA,
+                    servers: const [serverA, serverB],
+                    initialQuery: 'Matrix',
+                    repository: repo,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Matrix A'), findsOneWidget);
-      expect(find.text('Matrix B'), findsNothing);
+        expect(find.text('Matrix A'), findsOneWidget);
+        expect(find.text('Matrix B'), findsNothing);
 
-      expect(find.byKey(const ValueKey('desktop-search-scope-current')), findsOneWidget);
-      await tester.tap(find.textContaining('全部服务器'));
-      await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('desktop-search-scope-current')),
+          findsOneWidget,
+        );
+        await tester.tap(find.textContaining('全部服务器'));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('desktop-search-scope-all')), findsOneWidget);
-      expect(find.text('Matrix A'), findsOneWidget);
-      expect(find.text('Matrix B'), findsOneWidget);
-      expect(queriedHosts, containsAll(['a.example.com', 'b.example.com']));
-    });
+        expect(
+          find.byKey(const ValueKey('desktop-search-scope-all')),
+          findsOneWidget,
+        );
+        expect(find.text('Matrix A'), findsOneWidget);
+        expect(find.text('Matrix B'), findsOneWidget);
+        expect(queriedHosts, containsAll(['a.example.com', 'b.example.com']));
+      },
+    );
 
     test('DuckLog 日历复用分集状态，单剧 404 保留其他播出条目', () async {
       FlutterSecureStorage.setMockInitialValues({
         'ducklog_account': jsonEncode({
           'access_token': 'example',
           'refresh_token': 'example',
-          'expires_at': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+          'expires_at': DateTime.now()
+              .add(const Duration(hours: 2))
+              .toIso8601String(),
         }),
       });
       const config = CoveAppConfig(ducklogClientId: 'example');
@@ -630,19 +785,40 @@ void main() {
         client: MockClient((request) async {
           final path = request.url.path;
           if (path.startsWith('/calendars/')) {
-            return http.Response(jsonEncode([
-              for (final id in [1, 2]) {
-                'first_aired': day.toIso8601String(),
-                'show': {'ids': {'trakt': id}, 'title': 'Show $id'},
-                'episode': {'season': 1, 'number': 1},
-              },
-            ]), 200);
+            return http.Response(
+              jsonEncode([
+                for (final id in [1, 2])
+                  {
+                    'first_aired': day.toIso8601String(),
+                    'show': {
+                      'ids': {'trakt': id},
+                      'title': 'Show $id',
+                    },
+                    'episode': {'season': 1, 'number': 1},
+                  },
+              ]),
+              200,
+            );
           }
           if (path == '/sync/watched/shows') {
-            return http.Response(jsonEncode([{
-              'show': {'ids': {'trakt': 1}},
-              'seasons': [{'number': 1, 'episodes': [{'number': 1, 'plays': 1}]}],
-            }]), 200);
+            return http.Response(
+              jsonEncode([
+                {
+                  'show': {
+                    'ids': {'trakt': 1},
+                  },
+                  'seasons': [
+                    {
+                      'number': 1,
+                      'episodes': [
+                        {'number': 1, 'plays': 1},
+                      ],
+                    },
+                  ],
+                },
+              ]),
+              200,
+            );
           }
           details.add(path);
           return http.Response('', 404);
@@ -650,7 +826,11 @@ void main() {
       );
       addTearDown(service.dispose);
       await service.load();
-      final entries = await service.calendarEntries(day, mine: true, watchedDate: day);
+      final entries = await service.calendarEntries(
+        day,
+        mine: true,
+        watchedDate: day,
+      );
       expect(entries, hasLength(2));
       expect(details, ['/shows/2/progress/watched']);
       expect(entries.first.progress?.watchedEpisodes, contains('1:1'));
@@ -661,7 +841,9 @@ void main() {
         'trakt_account': jsonEncode({
           'access_token': 'tok-1',
           'refresh_token': 'ref-1',
-          'expires_at': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+          'expires_at': DateTime.now()
+              .add(const Duration(hours: 2))
+              .toIso8601String(),
         }),
         'trakt_playback_sync_enabled': 'true',
       });
@@ -680,7 +862,8 @@ void main() {
 
       final reporter = TraktPlaybackReporter(
         trakt: trakt,
-        resolveShowIds: (_) async => (tmdbId: null, imdbId: 'tt9999999', tvdbId: 54321),
+        resolveShowIds: (_) async =>
+            (tmdbId: null, imdbId: 'tt9999999', tvdbId: 54321),
       );
 
       const episode = MediaItem(
@@ -708,7 +891,10 @@ void main() {
 
       expect(requests, hasLength(2));
       expect(requests.first.path, '/scrobble/start');
-      expect(requests.first.body['show']['ids'], {'imdb': 'tt9999999', 'tvdb': 54321});
+      expect(requests.first.body['show']['ids'], {
+        'imdb': 'tt9999999',
+        'tvdb': 54321,
+      });
       expect(requests.first.body['episode'], {'season': 1, 'number': 2});
       expect(requests.last.path, '/scrobble/stop');
       expect(requests.last.body['progress'], closeTo(80.0, 0.1));

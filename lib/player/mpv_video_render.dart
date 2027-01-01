@@ -29,7 +29,17 @@ extension _MpvRender on _MpvVideoState {
     _beforeDv = {
       'gpu-api': 'auto',
       'hdr-compute-peak': 'auto',
-      for (final key in ['vd-lavc-dr', 'hwdec', 'vd-lavc-o', 'dither', 'vo', 'tone-mapping', 'target-colorspace-hint', 'video-sync', 'interpolation'])
+      for (final key in [
+        'vd-lavc-dr',
+        'hwdec',
+        'vd-lavc-o',
+        'dither',
+        'vo',
+        'tone-mapping',
+        'target-colorspace-hint',
+        'video-sync',
+        'interpolation',
+      ])
         key: await native.getProperty(key),
     };
     try {
@@ -59,7 +69,11 @@ extension _MpvRender on _MpvVideoState {
     );
     await native.setProperty('vd-lavc-dr', plan.vdLavcDr, throwOnError: true);
     await native.setProperty('tone-mapping', 'spline', throwOnError: true);
-    await native.setProperty('target-colorspace-hint', 'yes', throwOnError: true);
+    await native.setProperty(
+      'target-colorspace-hint',
+      'yes',
+      throwOnError: true,
+    );
     if (widget.smoothMotion) {
       await native.setProperty('interpolation', 'no', throwOnError: true);
       await native.setProperty('video-sync', 'audio', throwOnError: true);
@@ -67,7 +81,10 @@ extension _MpvRender on _MpvVideoState {
   }
 
   void _finishDv(bool success) {
-    if (!_dvHardwareActive || _dvProfile == null || (success && !_dvHardwarePending)) return;
+    if (!_dvHardwareActive ||
+        _dvProfile == null ||
+        (success && !_dvHardwarePending))
+      return;
     if (!success) _dvHardwareActive = false;
     _dvHardwarePending = false;
     MpvDvCache.local.record(_dvProfile!, success);
@@ -78,7 +95,8 @@ extension _MpvRender on _MpvVideoState {
     List<String?> values,
     Future<String?> Function(String) read,
   ) async {
-    if (!_reportedFirstFrame || defaultTargetPlatform != TargetPlatform.android) {
+    if (!_reportedFirstFrame ||
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     if (values[0] != null) _finishDv(values[0] != 'no');

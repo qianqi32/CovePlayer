@@ -70,12 +70,18 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
         backgroundColor: background,
         // A parent scaffold may already have consumed the keyboard inset.
         resizeToAvoidBottomInset: true,
-        child: _buildFrame(context, MediaQuery.viewInsetsOf(context).bottom > 0),
+        child: _buildFrame(
+          context,
+          MediaQuery.viewInsetsOf(context).bottom > 0,
+        ),
       ),
     );
   }
 
-  Widget _buildFrame(BuildContext context, bool keyboardVisible) => material.Material(
+  Widget _buildFrame(
+    BuildContext context,
+    bool keyboardVisible,
+  ) => material.Material(
     color: backgroundColor ?? CoveCupertinoColors.background(context),
     child: DefaultTextStyle(
       style: material.Theme.of(context).textTheme.bodyMedium!
@@ -90,7 +96,9 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                 final compact = constraints.maxHeight < 320;
                 final veryCompact = constraints.maxHeight < 150;
                 final pad = CoveCupertinoLayout.isAndroidPad(context);
-                final inset = pad ? CoveCupertinoLayout.pageHorizontalInset(context) : CoveCupertinoTokens.compactPageInset;
+                final inset = pad
+                    ? CoveCupertinoLayout.pageHorizontalInset(context)
+                    : CoveCupertinoTokens.compactPageInset;
                 Widget toolbar() => Padding(
                   padding: EdgeInsets.fromLTRB(
                     inset,
@@ -106,13 +114,23 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                       children: [
                         ?leading,
                         if (inlineTitle)
-                          Expanded(child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(context.l10n.text(title), maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CoveCupertinoTypography.rootTitle(context)),
-                          ))
-                        else if (controls == null) const Spacer(),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                context.l10n.text(title),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CoveCupertinoTypography.rootTitle(
+                                  context,
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (controls == null)
+                          const Spacer(),
                         if (controls != null) ...[
                           Expanded(
                             child: Align(
@@ -122,7 +140,11 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                         ],
-                        for (var index = 0; index < topActions.length; index++) ...[
+                        for (
+                          var index = 0;
+                          index < topActions.length;
+                          index++
+                        ) ...[
                           if (index > 0) const SizedBox(width: 6),
                           topActions[index],
                         ],
@@ -131,23 +153,23 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                   ),
                 );
                 Widget searchBar() => Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    inset,
-                    8,
-                    inset,
-                    10,
+                  padding: EdgeInsets.fromLTRB(inset, 8, inset, 10),
+                  child: Align(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: pad ? 820 : double.infinity,
+                      ),
+                      child: CoveCupertinoSearchBar(
+                        searching: searching,
+                        controller: controller,
+                        placeholder: placeholder,
+                        autofocus: autofocus,
+                        focusNode: focusNode,
+                        onChanged: onChanged,
+                        onSubmitted: onSubmitted,
+                      ),
+                    ),
                   ),
-                  child: Align(child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: pad ? 820 : double.infinity),
-                    child: CoveCupertinoSearchBar(
-                    searching: searching,
-                    controller: controller,
-                    placeholder: placeholder,
-                    autofocus: autofocus,
-                    focusNode: focusNode,
-                    onChanged: onChanged,
-                    onSubmitted: onSubmitted,
-                  ))),
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,8 +184,10 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                         ),
                         alignment: Alignment.bottomLeft,
                         curve: Curves.easeOutCubic,
-                        child: searchBarAtTop &&
-                                (keyboardVisible || controller.text.trim().isNotEmpty)
+                        child:
+                            searchBarAtTop &&
+                                (keyboardVisible ||
+                                    controller.text.trim().isNotEmpty)
                             ? const SizedBox.shrink()
                             : Padding(
                                 padding: const EdgeInsets.fromLTRB(
@@ -174,7 +198,9 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                                 ),
                                 child: Text(
                                   context.l10n.text(title),
-                                  style: CoveCupertinoTypography.rootTitle(context),
+                                  style: CoveCupertinoTypography.rootTitle(
+                                    context,
+                                  ),
                                 ),
                               ),
                       ),
@@ -200,8 +226,7 @@ class CoveCupertinoSearchFrame extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 if (veryCompact) toolbar(),
-                                if (searchBarAtTop && compact)
-                                  ?beforeSearchBar,
+                                if (searchBarAtTop && compact) ?beforeSearchBar,
                                 SizedBox(
                                   height: minimumBodyHeight,
                                   child: child,
@@ -250,12 +275,12 @@ class CoveCupertinoSearchBar extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(1000)),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(1000),
+        ),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: 44,
-        ),
+        constraints: BoxConstraints(minHeight: 44),
         child: ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
           builder: (context, value, _) => CupertinoTextField(
@@ -267,12 +292,14 @@ class CoveCupertinoSearchBar extends StatelessWidget {
             onChanged: onChanged,
             onSubmitted: onSubmitted,
             placeholder: context.l10n.text(placeholder),
-            placeholderStyle: CoveTextStyle.callout.of(context).copyWith(
-              color: CupertinoColors.placeholderText.resolveFrom(context),
-            ),
-            style: CoveTextStyle.callout.of(context).copyWith(
-              color: CoveCupertinoColors.primaryText(context),
-            ),
+            placeholderStyle: CoveTextStyle.callout
+                .of(context)
+                .copyWith(
+                  color: CupertinoColors.placeholderText.resolveFrom(context),
+                ),
+            style: CoveTextStyle.callout
+                .of(context)
+                .copyWith(color: CoveCupertinoColors.primaryText(context)),
             decoration: null,
             padding: const EdgeInsets.symmetric(vertical: 10),
             prefix: SizedBox(
@@ -289,7 +316,9 @@ class CoveCupertinoSearchBar extends StatelessWidget {
                     Icon(
                       CupertinoIcons.search,
                       size: 20,
-                      color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                      color: CupertinoColors.secondaryLabel.resolveFrom(
+                        context,
+                      ),
                     ),
                 ],
               ),
@@ -311,7 +340,9 @@ class CoveCupertinoSearchBar extends StatelessWidget {
                       child: Icon(
                         CupertinoIcons.xmark_circle_fill,
                         size: 18,
-                        color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                        color: CupertinoColors.secondaryLabel.resolveFrom(
+                          context,
+                        ),
                       ),
                     ),
                   ),
@@ -415,16 +446,20 @@ class CoveCupertinoSearchHistoryList extends StatelessWidget {
                 child: CupertinoButton(
                   minimumSize: const Size(0, 36),
                   padding: const EdgeInsets.symmetric(horizontal: 13),
-                  color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+                  color: CupertinoColors.tertiarySystemFill.resolveFrom(
+                    context,
+                  ),
                   borderRadius: BorderRadius.circular(18),
                   onPressed: () => onSelected(term),
                   child: Text(
                     term,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.footnote.of(context).copyWith(
-                      color: CoveCupertinoColors.primaryText(context),
-                    ),
+                    style: CoveTextStyle.footnote
+                        .of(context)
+                        .copyWith(
+                          color: CoveCupertinoColors.primaryText(context),
+                        ),
                   ),
                 ),
               ),
@@ -579,7 +614,8 @@ class CoveCupertinoSearchSectionHeader extends StatelessWidget {
                 count == null ? title : '$title · $count',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.subheadline.of(context, emphasized: true)
+                style: CoveTextStyle.subheadline
+                    .of(context, emphasized: true)
                     .copyWith(color: CoveCupertinoColors.primaryText(context)),
               ),
               if (subtitle != null) ...[
@@ -610,7 +646,8 @@ class CoveCupertinoSearchSectionHeader extends StatelessWidget {
                   children: [
                     Text(
                       context.l10n.text(actionLabel),
-                      style: CoveTextStyle.caption1.of(context, emphasized: true)
+                      style: CoveTextStyle.caption1
+                          .of(context, emphasized: true)
                           .copyWith(
                             color: CoveCupertinoColors.secondaryText(context),
                           ),
@@ -619,7 +656,9 @@ class CoveCupertinoSearchSectionHeader extends StatelessWidget {
                     Icon(
                       CupertinoIcons.chevron_forward,
                       size: 12,
-                      color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                      color: CupertinoColors.secondaryLabel.resolveFrom(
+                        context,
+                      ),
                     ),
                   ],
                 ),
@@ -675,7 +714,8 @@ class CoveCupertinoServerIcon extends StatelessWidget {
     );
   }
 
-  Widget _fallback() => ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
+  Widget _fallback() =>
+      ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
 }
 
 class CoveCupertinoSearchMediaCard extends StatelessWidget {
@@ -742,7 +782,8 @@ class CoveCupertinoSearchMediaCard extends StatelessWidget {
                 item.title,
                 maxLines: maxTitleLines,
                 overflow: TextOverflow.ellipsis,
-                style: CoveTextStyle.subheadline.of(context, emphasized: true)
+                style: CoveTextStyle.subheadline
+                    .of(context, emphasized: true)
                     .copyWith(color: CoveCupertinoColors.primaryText(context)),
               ),
               if (metadata.isNotEmpty) ...[
@@ -751,9 +792,11 @@ class CoveCupertinoSearchMediaCard extends StatelessWidget {
                   metadata,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: CoveTextStyle.caption1.of(context).copyWith(
-                    color: CoveCupertinoColors.secondaryText(context),
-                  ),
+                  style: CoveTextStyle.caption1
+                      .of(context)
+                      .copyWith(
+                        color: CoveCupertinoColors.secondaryText(context),
+                      ),
                 ),
               ],
             ],
@@ -831,7 +874,8 @@ class CoveCupertinoSearchMediaRow extends StatelessWidget {
       final imageWidth = (constraints.maxWidth * .36)
           .clamp(72.0, thumbnailWidth)
           .toDouble();
-      return CovePressable(scale: .985,
+      return CovePressable(
+        scale: .985,
         child: CupertinoButton(
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(vertical: 9),
@@ -889,9 +933,11 @@ class CoveCupertinoSearchMediaRow extends StatelessWidget {
                         metadata,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: CoveTextStyle.caption1.of(context).copyWith(
-                          color: CoveCupertinoColors.secondaryText(context),
-                        ),
+                        style: CoveTextStyle.caption1
+                            .of(context)
+                            .copyWith(
+                              color: CoveCupertinoColors.secondaryText(context),
+                            ),
                       ),
                     ],
                     if (rating != null) ...[

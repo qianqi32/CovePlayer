@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 enum ServerKind {
-  emby('Emby'), jellyfin('Jellyfin'), plex('Plex'), fnos('飞牛影视');
+  emby('Emby'),
+  jellyfin('Jellyfin'),
+  plex('Plex'),
+  fnos('飞牛影视');
 
   const ServerKind(this.label);
   final String label;
@@ -108,8 +111,7 @@ class Server {
     return hostName;
   }
 
-  String get label =>
-      '${kind.label} · $displayName';
+  String get label => '${kind.label} · $displayName';
 
   Server copyWith({
     String? url,

@@ -103,22 +103,24 @@ void main() {
           final playbackInfo = File(
             'test/fixtures/playback_info_direct_play.json',
           ).readAsStringSync();
-          final trickplayJpeg = File(
-            'assets/images/cove_logo.jpg',
-          ).readAsBytesSync();
-          final items = flavor.path(flavor.kind == ServerKind.jellyfin
-              ? '/Items'
-              : '/Users/user-1/Items');
-          final views = flavor.path(flavor.kind == ServerKind.jellyfin
-              ? '/UserViews'
-              : '/Users/user-1/Views');
+          final trickplayJpeg = File('assets/images/cove_logo.jpg')
+              .readAsBytesSync();
+          final items = flavor.path(
+            flavor.kind == ServerKind.jellyfin
+                ? '/Items'
+                : '/Users/user-1/Items',
+          );
+          final views = flavor.path(
+            flavor.kind == ServerKind.jellyfin
+                ? '/UserViews'
+                : '/Users/user-1/Views',
+          );
           final client = MockClient((request) async {
             requests.add(request);
             expect(request.headers['X-Emby-Token'], 'token');
             expect(request.headers['Authorization'], contains('Token="token"'));
             final path = request.url.path;
-            if (request.method == 'GET' &&
-                path == views) {
+            if (request.method == 'GET' && path == views) {
               return _itemsResponse([
                 {
                   'Id': 'library-1',
@@ -141,8 +143,7 @@ void main() {
                 request.url.queryParameters['SearchTerm'] == 'Movie') {
               return _itemsResponse([_movieJson]);
             }
-            if (request.method == 'GET' &&
-                path == '$items/movie-1') {
+            if (request.method == 'GET' && path == '$items/movie-1') {
               return _jsonResponse(_folderDetailJson);
             }
             if (request.method == 'GET' && path == flavor.path('/Items')) {

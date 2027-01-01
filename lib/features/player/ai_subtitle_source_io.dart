@@ -33,7 +33,8 @@ List<MediaSubtitleCue> _parseCompleteSubtitle((List<int>, String) input) {
   final text = LocalSubtitleTextCache().decodeText(bytes);
   final lines = text.split('\n');
   final isAss = codec == 'ass' || codec == 'ssa';
-  if (isAss && RegExp(r'\{[^{}]*\\p[1-9]\d*', caseSensitive: false).hasMatch(text)) {
+  if (isAss &&
+      RegExp(r'\{[^{}]*\\p[1-9]\d*', caseSensitive: false).hasMatch(text)) {
     throw const AiSubtitleException('字幕包含图形绘制，无法完整翻译');
   }
   var eventCount = 0;
@@ -47,15 +48,22 @@ List<MediaSubtitleCue> _parseCompleteSubtitle((List<int>, String) input) {
         inEvents = lower == '[events]';
         if (inEvents) hasFormat = false;
       } else if (inEvents && lower.startsWith('format:')) {
-        final fields = lower.substring(7).split(',').map((value) => value.trim()).toList();
-        if (fields.isEmpty || fields.last != 'text' ||
+        final fields = lower
+            .substring(7)
+            .split(',')
+            .map((value) => value.trim())
+            .toList();
+        if (fields.isEmpty ||
+            fields.last != 'text' ||
             fields.where((value) => value == 'text').length != 1 ||
-            !fields.contains('start') || !fields.contains('end')) {
+            !fields.contains('start') ||
+            !fields.contains('end')) {
           throw const AiSubtitleException('字幕格式无法完整解析');
         }
         hasFormat = true;
       } else if (lower.startsWith('dialogue:')) {
-        if (!inEvents || !hasFormat) throw const AiSubtitleException('字幕格式无法完整解析');
+        if (!inEvents || !hasFormat)
+          throw const AiSubtitleException('字幕格式无法完整解析');
         eventCount++;
       }
     } else if (line.contains('-->')) {
@@ -67,7 +75,8 @@ List<MediaSubtitleCue> _parseCompleteSubtitle((List<int>, String) input) {
     codec: codec,
     maximumCues: SubtitlePlaybackPolicy.maximumTimelineCues + 1,
   );
-  if (cues.isEmpty || cues.length > SubtitlePlaybackPolicy.maximumTimelineCues ||
+  if (cues.isEmpty ||
+      cues.length > SubtitlePlaybackPolicy.maximumTimelineCues ||
       eventCount != cues.length) {
     throw const AiSubtitleException('字幕无法完整解析或字幕条数过多');
   }
@@ -85,8 +94,10 @@ String _encodeSrtInBackground(List<MediaSubtitleCue> cues) {
 
 class AiSubtitleSource {
   AiSubtitleSource()
-      : _serverClient = CoveNetworkSecurity.createClient(),
-        _externalClient = CoveNetworkSecurity.createClient(allowInvalidCertificates: false);
+    : _serverClient = CoveNetworkSecurity.createClient(),
+      _externalClient = CoveNetworkSecurity.createClient(
+        allowInvalidCertificates: false,
+      );
 
   final http.Client _serverClient;
   final http.Client _externalClient;
@@ -155,11 +166,24 @@ class AiSubtitleSource {
     Future<void>? abortTrigger,
   }) async {
     final codec = subtitle.codec?.trim().toLowerCase();
-    if (!const {'srt', 'subrip', 'vtt', 'webvtt', 'ass', 'ssa'}.contains(codec)) {
+    if (!const {
+      'srt',
+      'subrip',
+      'vtt',
+      'webvtt',
+      'ass',
+      'ssa',
+    }.contains(codec)) {
       throw const AiSubtitleException('当前字幕格式不支持简繁转换');
     }
-    final bytes = await _readBytes(subtitle.url, headers, mediaUri, abortTrigger: abortTrigger);
-    if (bytes.isEmpty || bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
+    final bytes = await _readBytes(
+      subtitle.url,
+      headers,
+      mediaUri,
+      abortTrigger: abortTrigger,
+    );
+    if (bytes.isEmpty ||
+        bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
       throw const AiSubtitleException('字幕文件为空或过大');
     }
     try {
@@ -169,30 +193,37 @@ class AiSubtitleSource {
     }
   }
 
-  Future<List<int>> _readLocalSubtitle(File file, Future<void>? abortTrigger) async {
+  Future<List<int>> _readLocalSubtitle(
+    File file,
+    Future<void>? abortTrigger,
+  ) async {
     final stat = await file.stat();
-    if (stat.type != FileSystemEntityType.file || stat.size <= 0 ||
+    if (stat.type != FileSystemEntityType.file ||
+        stat.size <= 0 ||
         stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
       throw const AiSubtitleException('字幕文件为空或过大');
     }
     final result = Completer<List<int>>();
     final bytes = <int>[];
     late final StreamSubscription<List<int>> subscription;
-    subscription = file.openRead(0, SubtitlePlaybackPolicy.maximumSubtitleBytes + 1).listen(
-      (chunk) {
-        bytes.addAll(chunk);
-        if (bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes && !result.isCompleted) {
-          unawaited(subscription.cancel());
-          result.completeError(const AiSubtitleException('字幕文件过大'));
-        }
-      },
-      onError: (Object error, StackTrace stack) {
-        if (!result.isCompleted) result.completeError(error, stack);
-      },
-      onDone: () {
-        if (!result.isCompleted) result.complete(bytes);
-      },
-    );
+    subscription = file
+        .openRead(0, SubtitlePlaybackPolicy.maximumSubtitleBytes + 1)
+        .listen(
+          (chunk) {
+            bytes.addAll(chunk);
+            if (bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes &&
+                !result.isCompleted) {
+              unawaited(subscription.cancel());
+              result.completeError(const AiSubtitleException('字幕文件过大'));
+            }
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!result.isCompleted) result.completeError(error, stack);
+          },
+          onDone: () {
+            if (!result.isCompleted) result.complete(bytes);
+          },
+        );
     abortTrigger?.then<void>((_) {
       if (!result.isCompleted) {
         unawaited(subscription.cancel());
@@ -219,11 +250,15 @@ class AiSubtitleSource {
     Future<void>? abortTrigger,
   }) async {
     if (source.scheme == 'file') {
-      return _waitForSubtitleTask(_readLocalSubtitle(File.fromUri(source), abortTrigger), abortTrigger);
+      return _waitForSubtitleTask(
+        _readLocalSubtitle(File.fromUri(source), abortTrigger),
+        abortTrigger,
+      );
     }
     if (source.scheme == 'content') {
       const channel = MethodChannel(CovePlatformChannels.secondarySubtitleData);
-      final requestId = 'ai-${DateTime.now().microsecondsSinceEpoch}-${++_contentReadSequence}';
+      final requestId =
+          'ai-${DateTime.now().microsecondsSinceEpoch}-${++_contentReadSequence}';
       var completed = false;
       try {
         final bytes = await _waitForSubtitleTask(
@@ -239,9 +274,13 @@ class AiSubtitleSource {
         return bytes;
       } finally {
         if (!completed) {
-          unawaited(channel.invokeMethod<bool>('cancelContentRead', {
-            'requestId': requestId,
-          }).then<void>((_) {}, onError: (Object _) {}));
+          unawaited(
+            channel
+                .invokeMethod<bool>('cancelContentRead', {
+                  'requestId': requestId,
+                })
+                .then<void>((_) {}, onError: (Object _) {}),
+          );
         }
       }
     }
@@ -250,13 +289,19 @@ class AiSubtitleSource {
     }
     var current = source;
     for (var redirect = 0; redirect < 3; redirect++) {
-      final request = http.AbortableRequest('GET', current, abortTrigger: abortTrigger)
-        ..followRedirects = false;
-      final sameOrigin = current.scheme == mediaUri.scheme &&
-          current.host == mediaUri.host && current.port == mediaUri.port;
+      final request = http.AbortableRequest(
+        'GET',
+        current,
+        abortTrigger: abortTrigger,
+      )..followRedirects = false;
+      final sameOrigin =
+          current.scheme == mediaUri.scheme &&
+          current.host == mediaUri.host &&
+          current.port == mediaUri.port;
       if (sameOrigin) request.headers.addAll(headers);
       final response = await (sameOrigin ? _serverClient : _externalClient)
-          .send(request).timeout(const Duration(seconds: 20));
+          .send(request)
+          .timeout(const Duration(seconds: 20));
       if (response.isRedirect && response.headers['location'] != null) {
         final next = current.resolve(response.headers['location']!);
         await response.stream.listen((_) {}).cancel();
@@ -272,7 +317,9 @@ class AiSubtitleSource {
         throw AiSubtitleException('字幕下载失败：HTTP ${response.statusCode}');
       }
       final bytes = <int>[];
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 20))) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 20),
+      )) {
         bytes.addAll(chunk);
         if (bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
           throw const AiSubtitleException('字幕文件过大');
@@ -288,8 +335,13 @@ class AiSubtitleSource {
     final expectedTexts = <String>[];
     for (var index = 0; index < cues.length; index++) {
       final cue = cues[index];
-      final text = cue.text.replaceAll('\r', '').trim().split('\n')
-          .map((line) => line.trimRight()).join('\n').trim();
+      final text = cue.text
+          .replaceAll('\r', '')
+          .trim()
+          .split('\n')
+          .map((line) => line.trimRight())
+          .join('\n')
+          .trim();
       expectedTexts.add(text);
       final escaped = text
           .replaceAll('&', '&amp;')
@@ -304,7 +356,8 @@ class AiSubtitleSource {
         ..writeln();
     }
     final output = buffer.toString();
-    if (utf8.encode(output).length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
+    if (utf8.encode(output).length >
+        SubtitlePlaybackPolicy.maximumSubtitleBytes) {
       throw const AiSubtitleException('翻译后的字幕文件过大');
     }
     final parsed = parseSubtitleCues(
@@ -314,9 +367,11 @@ class AiSubtitleSource {
     );
     if (parsed.length != cues.length ||
         List.generate(cues.length, (index) => index).any(
-          (index) => parsed[index].start != cues[index].start ||
+          (index) =>
+              parsed[index].start != cues[index].start ||
               parsed[index].end != cues[index].end ||
-              parsed[index].text.replaceAll('\u200b', '') != expectedTexts[index],
+              parsed[index].text.replaceAll('\u200b', '') !=
+                  expectedTexts[index],
         )) {
       throw const AiSubtitleException('翻译结果无法完整保存为字幕');
     }
@@ -334,11 +389,17 @@ class AiSubtitleSource {
     );
     if (!isCurrent()) throw const AiSubtitleException('字幕翻译已取消');
     final support = await AppDataDirectory.shared.applicationSupportDirectory();
-    final directory = Directory('${support.path}${Platform.pathSeparator}translated_subtitles');
+    final directory = Directory(
+      '${support.path}${Platform.pathSeparator}translated_subtitles',
+    );
     await directory.create(recursive: true);
     final destination = await directory.createTemp('cove-ai-');
-    final partial = File('${destination.path}${Platform.pathSeparator}subtitle.part');
-    final saved = File('${destination.path}${Platform.pathSeparator}subtitle.srt');
+    final partial = File(
+      '${destination.path}${Platform.pathSeparator}subtitle.part',
+    );
+    final saved = File(
+      '${destination.path}${Platform.pathSeparator}subtitle.srt',
+    );
     try {
       await partial.create(exclusive: true);
       if (!isCurrent()) throw const AiSubtitleException('字幕翻译已取消');
@@ -348,7 +409,8 @@ class AiSubtitleSource {
       if (!isCurrent()) throw const AiSubtitleException('字幕翻译已取消');
       return PlayerSubtitle(
         url: saved.uri,
-        label: 'AI 翻译 · ${DateTime.now().toLocal().toString().substring(0, 16)}',
+        label:
+            'AI 翻译 · ${DateTime.now().toLocal().toString().substring(0, 16)}',
         codec: 'srt',
         selectedByDefault: true,
         cues: cues,
@@ -385,17 +447,24 @@ class AiSubtitleSource {
       throw const AiSubtitleException('当前字幕格式不支持简繁转换');
     }
     final bytes = utf8.encode(content);
-    if (bytes.isEmpty || bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
+    if (bytes.isEmpty ||
+        bytes.length > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
       throw const AiSubtitleException('字幕文件为空或过大');
     }
     if (!isCurrent()) throw const AiSubtitleException('字幕转换已取消');
     final support = await AppDataDirectory.shared.applicationSupportDirectory();
-    final directory = Directory('${support.path}${Platform.pathSeparator}converted_subtitles');
+    final directory = Directory(
+      '${support.path}${Platform.pathSeparator}converted_subtitles',
+    );
     await directory.create(recursive: true);
     final destination = await directory.createTemp('cove-chinese-');
     final base = simplified ? 'simplified' : 'traditional';
-    final partial = File('${destination.path}${Platform.pathSeparator}$base.part');
-    final saved = File('${destination.path}${Platform.pathSeparator}$base.$extension');
+    final partial = File(
+      '${destination.path}${Platform.pathSeparator}$base.part',
+    );
+    final saved = File(
+      '${destination.path}${Platform.pathSeparator}$base.$extension',
+    );
     try {
       await partial.create(exclusive: true);
       if (!isCurrent()) throw const AiSubtitleException('字幕转换已取消');
@@ -405,7 +474,8 @@ class AiSubtitleSource {
       if (!isCurrent()) throw const AiSubtitleException('字幕转换已取消');
       return PlayerSubtitle(
         url: saved.uri,
-        label: '${simplified ? '简体转换' : '繁体转换'} · ${DateTime.now().toLocal().toString().substring(0, 19)}',
+        label:
+            '${simplified ? '简体转换' : '繁体转换'} · ${DateTime.now().toLocal().toString().substring(0, 19)}',
         codec: extension,
       );
     } on Object {
@@ -427,23 +497,36 @@ class AiSubtitleSource {
 
   Future<List<PlayerSubtitle>> convertedSubtitles() async {
     final support = await AppDataDirectory.shared.applicationSupportDirectory();
-    final directory = Directory('${support.path}${Platform.pathSeparator}converted_subtitles');
+    final directory = Directory(
+      '${support.path}${Platform.pathSeparator}converted_subtitles',
+    );
     if (!await directory.exists()) return const [];
-    final files = <({File file, DateTime modified, String codec, bool simplified})>[];
+    final files =
+        <({File file, DateTime modified, String codec, bool simplified})>[];
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! Directory ||
-          !entity.uri.pathSegments.where((segment) => segment.isNotEmpty).last.startsWith('cove-chinese-')) {
+          !entity.uri.pathSegments
+              .where((segment) => segment.isNotEmpty)
+              .last
+              .startsWith('cove-chinese-')) {
         continue;
       }
       await for (final candidate in entity.list(followLinks: false)) {
         if (candidate is! File) continue;
         final name = candidate.uri.pathSegments.last;
-        final match = RegExp(r'^(simplified|traditional)\.(srt|vtt|ass|ssa)$').firstMatch(name);
+        final match = RegExp(r'^(simplified|traditional)\.(srt|vtt|ass|ssa)$')
+            .firstMatch(name);
         if (match == null) continue;
         final stat = await candidate.stat();
-        if (stat.size <= 0 || stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes) continue;
-        files.add((file: candidate, modified: stat.modified, codec: match.group(2)!,
-          simplified: match.group(1) == 'simplified'));
+        if (stat.size <= 0 ||
+            stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes)
+          continue;
+        files.add((
+          file: candidate,
+          modified: stat.modified,
+          codec: match.group(2)!,
+          simplified: match.group(1) == 'simplified',
+        ));
       }
     }
     files.sort((a, b) => b.modified.compareTo(a.modified));
@@ -451,7 +534,8 @@ class AiSubtitleSource {
       for (final entry in files.take(100))
         PlayerSubtitle(
           url: entry.file.uri,
-          label: '${entry.simplified ? '简体转换' : '繁体转换'} · ${entry.modified.toLocal().toString().substring(0, 19)}',
+          label:
+              '${entry.simplified ? '简体转换' : '繁体转换'} · ${entry.modified.toLocal().toString().substring(0, 19)}',
           codec: entry.codec,
         ),
     ]);
@@ -459,12 +543,17 @@ class AiSubtitleSource {
 
   Future<List<PlayerSubtitle>> savedSubtitles() async {
     final support = await AppDataDirectory.shared.applicationSupportDirectory();
-    final directory = Directory('${support.path}${Platform.pathSeparator}translated_subtitles');
+    final directory = Directory(
+      '${support.path}${Platform.pathSeparator}translated_subtitles',
+    );
     if (!await directory.exists()) return const [];
     final files = <({File file, DateTime modified})>[];
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! Directory ||
-          !entity.uri.pathSegments.where((segment) => segment.isNotEmpty).last.startsWith('cove-ai-')) {
+          !entity.uri.pathSegments
+              .where((segment) => segment.isNotEmpty)
+              .last
+              .startsWith('cove-ai-')) {
         continue;
       }
       final file = File('${entity.path}${Platform.pathSeparator}subtitle.srt');
@@ -473,7 +562,9 @@ class AiSubtitleSource {
         continue;
       }
       final stat = await file.stat();
-      if (stat.size <= 0 || stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes) continue;
+      if (stat.size <= 0 ||
+          stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes)
+        continue;
       files.add((file: file, modified: stat.modified));
     }
     files.sort((a, b) => b.modified.compareTo(a.modified));
@@ -481,7 +572,8 @@ class AiSubtitleSource {
       for (final entry in files.take(100))
         PlayerSubtitle(
           url: entry.file.uri,
-          label: 'AI 翻译 · ${entry.modified.toLocal().toString().substring(0, 16)}',
+          label:
+              'AI 翻译 · ${entry.modified.toLocal().toString().substring(0, 16)}',
           codec: 'srt',
         ),
     ]);

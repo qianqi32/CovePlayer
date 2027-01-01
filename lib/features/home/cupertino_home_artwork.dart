@@ -16,9 +16,11 @@ class CupertinoArtworkPlaceholder extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .12),
+              Theme.of(context).colorScheme.onSurfaceVariant
+                  .withValues(alpha: .12),
               highlight,
-              Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .06),
+              Theme.of(context).colorScheme.onSurfaceVariant
+                  .withValues(alpha: .06),
             ],
           ),
         ),
@@ -120,7 +122,9 @@ class CoveCupertinoMediaImage extends StatelessWidget {
                 },
                 placeholder: (_, _) => const CupertinoArtworkPlaceholder(),
                 errorWidget: (_, _, _) => CupertinoArtworkPlaceholder(
-                  icon: item.isFolder ? CupertinoIcons.folder_fill : CupertinoIcons.photo,
+                  icon: item.isFolder
+                      ? CupertinoIcons.folder_fill
+                      : CupertinoIcons.photo,
                 ),
               ),
               if (!landscape && unplayedCount != null && unplayedCount > 0)
@@ -192,7 +196,9 @@ class CoveResumeTime extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
                       color: const Color(0xA6000000),
-                      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -285,7 +291,9 @@ class _CupertinoPosterBadge extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: const Color(0x8A000000),
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

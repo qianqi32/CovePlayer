@@ -44,11 +44,21 @@ double coveNestedCorner(double innerCorner, double inset) =>
 
 abstract final class CoveRadius {
   static const BorderRadius none = BorderRadius.zero;
-  static const BorderRadius xs = BorderRadius.all(Radius.circular(CoveCorner.xs));
-  static const BorderRadius sm = BorderRadius.all(Radius.circular(CoveCorner.sm));
-  static const BorderRadius md = BorderRadius.all(Radius.circular(CoveCorner.md));
-  static const BorderRadius lg = BorderRadius.all(Radius.circular(CoveCorner.lg));
-  static const BorderRadius xl = BorderRadius.all(Radius.circular(CoveCorner.xl));
+  static const BorderRadius xs = BorderRadius.all(
+    Radius.circular(CoveCorner.xs),
+  );
+  static const BorderRadius sm = BorderRadius.all(
+    Radius.circular(CoveCorner.sm),
+  );
+  static const BorderRadius md = BorderRadius.all(
+    Radius.circular(CoveCorner.md),
+  );
+  static const BorderRadius lg = BorderRadius.all(
+    Radius.circular(CoveCorner.lg),
+  );
+  static const BorderRadius xl = BorderRadius.all(
+    Radius.circular(CoveCorner.xl),
+  );
   static const BorderRadius xxl = BorderRadius.all(
     Radius.circular(CoveCorner.xxl),
   );
@@ -60,7 +70,10 @@ abstract final class CoveRadius {
   static BorderRadius top(double corner) =>
       BorderRadius.vertical(top: Radius.circular(corner));
   static BorderRadius vertical({double top = 0, double bottom = 0}) =>
-      BorderRadius.vertical(top: Radius.circular(top), bottom: Radius.circular(bottom));
+      BorderRadius.vertical(
+        top: Radius.circular(top),
+        bottom: Radius.circular(bottom),
+      );
 }
 
 abstract final class CoveShape {

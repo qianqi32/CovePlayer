@@ -163,35 +163,32 @@ void main() {
     },
   );
 
-  test(
-    'last server home startup preference persists locally, on startup, and in backup',
-    () async {
-      final preferences = AppPreferences();
+  test('last server home startup preference persists locally, on startup, and in backup', () async {
+    final preferences = AppPreferences();
 
-      expect(preferences.autoOpenLastLibraryOnStartup, isFalse);
-      await preferences.setAutoOpenLastLibraryOnStartup(true);
+    expect(preferences.autoOpenLastLibraryOnStartup, isFalse);
+    await preferences.setAutoOpenLastLibraryOnStartup(true);
 
-      expect(storageData['auto_open_last_library_on_startup'], 'true');
-      expect(
-        preferences.toBackupJson(),
-        containsPair('autoOpenLastLibraryOnStartup', isTrue),
-      );
+    expect(storageData['auto_open_last_library_on_startup'], 'true');
+    expect(
+      preferences.toBackupJson(),
+      containsPair('autoOpenLastLibraryOnStartup', isTrue),
+    );
 
-      final restored = AppPreferences();
-      await restored.restoreBackupJson(preferences.toBackupJson());
-      expect(restored.autoOpenLastLibraryOnStartup, isTrue);
+    final restored = AppPreferences();
+    await restored.restoreBackupJson(preferences.toBackupJson());
+    expect(restored.autoOpenLastLibraryOnStartup, isTrue);
 
-      final startupRestored = AppPreferences();
-      await startupRestored.restore();
-      expect(startupRestored.autoOpenLastLibraryOnStartup, isTrue);
+    final startupRestored = AppPreferences();
+    await startupRestored.restore();
+    expect(startupRestored.autoOpenLastLibraryOnStartup, isTrue);
 
-      final legacyBackup = Map<String, dynamic>.from(preferences.toBackupJson())
-        ..remove('autoOpenLastLibraryOnStartup');
-      final legacyRestored = AppPreferences();
-      await legacyRestored.restoreBackupJson(legacyBackup);
-      expect(legacyRestored.autoOpenLastLibraryOnStartup, isFalse);
-    },
-  );
+    final legacyBackup = Map<String, dynamic>.from(preferences.toBackupJson())
+      ..remove('autoOpenLastLibraryOnStartup');
+    final legacyRestored = AppPreferences();
+    await legacyRestored.restoreBackupJson(legacyBackup);
+    expect(legacyRestored.autoOpenLastLibraryOnStartup, isFalse);
+  });
 
   test(
     'interface locale persists and validates through backup restore',
@@ -325,41 +322,38 @@ void main() {
     },
   );
 
-  test(
-    'subtitle presentation preferences persist through backup and startup restore',
-    () async {
-      final preferences = AppPreferences();
+  test('subtitle presentation preferences persist through backup and startup restore', () async {
+    final preferences = AppPreferences();
 
-      await preferences.setSubtitleScale(1.4);
-      await preferences.setSubtitleBottomPadding(.21);
-      await preferences.setSubtitleColor(0xFFFFFF00);
-      await preferences.setSubtitleOpacity(.65);
-      await preferences.setSubtitleOutlineSize(4.5);
-      await preferences.setSubtitleShadowOffset(2.25);
+    await preferences.setSubtitleScale(1.4);
+    await preferences.setSubtitleBottomPadding(.21);
+    await preferences.setSubtitleColor(0xFFFFFF00);
+    await preferences.setSubtitleOpacity(.65);
+    await preferences.setSubtitleOutlineSize(4.5);
+    await preferences.setSubtitleShadowOffset(2.25);
 
-      expect(storageData['subtitle_color'], '4294967040');
-      expect(preferences.toBackupJson()['subtitleColor'], 0xFFFFFF00);
-      expect(preferences.toBackupJson()['subtitleOpacity'], .65);
-      expect(preferences.toBackupJson()['subtitleOutlineSize'], 4.5);
-      expect(preferences.toBackupJson()['subtitleShadowOffset'], 2.25);
+    expect(storageData['subtitle_color'], '4294967040');
+    expect(preferences.toBackupJson()['subtitleColor'], 0xFFFFFF00);
+    expect(preferences.toBackupJson()['subtitleOpacity'], .65);
+    expect(preferences.toBackupJson()['subtitleOutlineSize'], 4.5);
+    expect(preferences.toBackupJson()['subtitleShadowOffset'], 2.25);
 
-      final restored = AppPreferences();
-      await restored.restoreBackupJson(preferences.toBackupJson());
-      expect(restored.subtitleScale, 1.4);
-      expect(restored.subtitleBottomPadding, .21);
-      expect(restored.subtitleColor, 0xFFFFFF00);
-      expect(restored.subtitleOpacity, .65);
-      expect(restored.subtitleOutlineSize, 4.5);
-      expect(restored.subtitleShadowOffset, 2.25);
+    final restored = AppPreferences();
+    await restored.restoreBackupJson(preferences.toBackupJson());
+    expect(restored.subtitleScale, 1.4);
+    expect(restored.subtitleBottomPadding, .21);
+    expect(restored.subtitleColor, 0xFFFFFF00);
+    expect(restored.subtitleOpacity, .65);
+    expect(restored.subtitleOutlineSize, 4.5);
+    expect(restored.subtitleShadowOffset, 2.25);
 
-      final startupRestored = AppPreferences();
-      await startupRestored.restore();
-      expect(startupRestored.subtitleColor, 0xFFFFFF00);
-      expect(startupRestored.subtitleOpacity, .65);
-      expect(startupRestored.subtitleOutlineSize, 4.5);
-      expect(startupRestored.subtitleShadowOffset, 2.25);
-    },
-  );
+    final startupRestored = AppPreferences();
+    await startupRestored.restore();
+    expect(startupRestored.subtitleColor, 0xFFFFFF00);
+    expect(startupRestored.subtitleOpacity, .65);
+    expect(startupRestored.subtitleOutlineSize, 4.5);
+    expect(startupRestored.subtitleShadowOffset, 2.25);
+  });
 
   test(
     'Cupertino appearance preferences persist and round-trip through backup',
@@ -672,9 +666,7 @@ void main() {
     expect(find.text('湖蓝绿'), findsNothing);
   });
 
-  testWidgets('mobile appearance has no legacy theme selector', (
-    tester,
-  ) async {
+  testWidgets('mobile appearance has no legacy theme selector', (tester) async {
     final preferences = AppPreferences();
     await tester.pumpWidget(
       MaterialApp(
@@ -754,7 +746,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('windows-dock-3')));
     await tester.pump(const Duration(milliseconds: 150));
 
-    bool selected(Finder category) => tester.widget<Semantics>(find.descendant(of: category, matching: find.byType(Semantics)).first).properties.selected == true;
+    bool selected(Finder category) =>
+        tester
+            .widget<Semantics>(
+              find
+                  .descendant(of: category, matching: find.byType(Semantics))
+                  .first,
+            )
+            .properties
+            .selected ==
+        true;
     expect(
       find.byKey(const ValueKey('windows-settings-search')),
       findsOneWidget,
@@ -799,10 +800,7 @@ void main() {
     );
     await tester.tap(appearanceCategory);
     await tester.pumpAndSettle();
-    expect(
-      selected(appearanceCategory),
-      isTrue,
-    );
+    expect(selected(appearanceCategory), isTrue);
 
     await tester.tap(aboutCategory);
     await tester.pumpAndSettle();
@@ -884,7 +882,10 @@ void main() {
           home: AppDisplayLayoutScope(
             media: MediaBrowseLayout.fromPreferences(preferences),
             imageQuality: preferences.imageQuality,
-            child: HomePage(sessionController: session, preferences: preferences),
+            child: HomePage(
+              sessionController: session,
+              preferences: preferences,
+            ),
           ),
         ),
       );
@@ -931,7 +932,10 @@ void main() {
           home: AppDisplayLayoutScope(
             media: MediaBrowseLayout.fromPreferences(preferences),
             imageQuality: preferences.imageQuality,
-            child: HomePage(sessionController: session, preferences: preferences),
+            child: HomePage(
+              sessionController: session,
+              preferences: preferences,
+            ),
           ),
         ),
       );
@@ -1033,7 +1037,10 @@ void main() {
           home: AppDisplayLayoutScope(
             media: MediaBrowseLayout.fromPreferences(preferences),
             imageQuality: preferences.imageQuality,
-            child: HomePage(sessionController: session, preferences: preferences),
+            child: HomePage(
+              sessionController: session,
+              preferences: preferences,
+            ),
           ),
         ),
       );
@@ -1042,8 +1049,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final aboutTile = find.byWidgetPredicate(
-        (widget) =>
-            widget is CoveSettingsTile && widget.title == '关于',
+        (widget) => widget is CoveSettingsTile && widget.title == '关于',
       );
       final scrollable = Scrollable.of(aboutTile.evaluate().single);
       scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
@@ -1079,7 +1085,10 @@ void main() {
           home: AppDisplayLayoutScope(
             media: MediaBrowseLayout.fromPreferences(preferences),
             imageQuality: preferences.imageQuality,
-            child: HomePage(sessionController: session, preferences: preferences),
+            child: HomePage(
+              sessionController: session,
+              preferences: preferences,
+            ),
           ),
         ),
       );

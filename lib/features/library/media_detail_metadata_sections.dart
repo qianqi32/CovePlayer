@@ -71,9 +71,8 @@ class _DetailInformation extends StatelessWidget {
     final itemSummary = groupMediaSources
         ? [
             if (detail.dateCreated case final createdAt?)
-              MaterialLocalizations.of(
-                context,
-              ).formatCompactDate(createdAt.toLocal()),
+              MaterialLocalizations.of(context)
+                  .formatCompactDate(createdAt.toLocal()),
             ?_mediaDurationLabel(detail),
           ]
         : const <String>[];

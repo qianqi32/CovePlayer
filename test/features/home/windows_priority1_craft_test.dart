@@ -53,17 +53,21 @@ class _FakeHttpClient extends http.BaseClient {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('lib/ uses unified Material rounded icons without FluentIcons/WindowsIcons', () {
-    final legacyMatches = <String>[];
-    for (final entity in Directory('lib').listSync(recursive: true)) {
-      if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      final content = entity.readAsStringSync();
-      if (content.contains('FluentIcons.') || content.contains('WindowsIcons.')) {
-        legacyMatches.add(entity.path);
+  test(
+    'lib/ uses unified Material rounded icons without FluentIcons/WindowsIcons',
+    () {
+      final legacyMatches = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final content = entity.readAsStringSync();
+        if (content.contains('FluentIcons.') ||
+            content.contains('WindowsIcons.')) {
+          legacyMatches.add(entity.path);
+        }
       }
-    }
-    expect(legacyMatches, isEmpty);
-  });
+      expect(legacyMatches, isEmpty);
+    },
+  );
 
   testWidgets(
     'Windows portrait MediaPosterCard hides rating badge at rest and reveals it on hover',

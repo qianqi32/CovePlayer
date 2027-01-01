@@ -34,7 +34,8 @@ class ServerAuthenticator {
     required String username,
     required String password,
   }) async {
-    if (kind == ServerKind.plex) throw const ServerAuthenticationException('请使用 Plex 授权登录');
+    if (kind == ServerKind.plex)
+      throw const ServerAuthenticationException('请使用 Plex 授权登录');
     var url = _normalizeUrl(serverUrl);
     final deviceId = _newDeviceId();
     var response = await _post(
@@ -135,7 +136,10 @@ class ServerAuthenticator {
     final request = _authenticationBody(response.body);
     final code = request['Code'];
     final secret = request['Secret'];
-    if (code is! String || code.isEmpty || secret is! String || secret.isEmpty) {
+    if (code is! String ||
+        code.isEmpty ||
+        secret is! String ||
+        secret.isEmpty) {
       throw const ServerAuthenticationException('服务器返回的快速连接信息无效');
     }
     final elapsed = Stopwatch()..start();
@@ -146,11 +150,13 @@ class ServerAuthenticator {
         cancel.future,
         Future<void>.delayed(const Duration(seconds: 3)),
       ]);
-      if (cancel.isCompleted || elapsed.elapsed >= const Duration(minutes: 10)) {
+      if (cancel.isCompleted ||
+          elapsed.elapsed >= const Duration(minutes: 10)) {
         break;
       }
       final state = await _get(
-        Uri.parse('$url/QuickConnect/Connect').replace(queryParameters: {'secret': secret}),
+        Uri.parse('$url/QuickConnect/Connect')
+            .replace(queryParameters: {'secret': secret}),
         headers: headers,
         abortTrigger: cancel.future,
       );
@@ -166,7 +172,11 @@ class ServerAuthenticator {
       );
       check(result);
       return _authenticatedServer(
-        result, ServerKind.jellyfin, url, deviceId, abortTrigger: cancel.future,
+        result,
+        ServerKind.jellyfin,
+        url,
+        deviceId,
+        abortTrigger: cancel.future,
       );
     }
     if (cancel.isCompleted) throw http.RequestAbortedException();
@@ -197,7 +207,10 @@ class ServerAuthenticator {
     );
     final serverName = serverInfo?['ServerName'] as String?;
     final productName = (serverInfo?['ProductName'] as String?)?.toLowerCase();
-    final detectedKind = kind == ServerKind.fnos || productName?.contains('fnos') == true || productName?.contains('飞牛') == true
+    final detectedKind =
+        kind == ServerKind.fnos ||
+            productName?.contains('fnos') == true ||
+            productName?.contains('飞牛') == true
         ? ServerKind.fnos
         : productName?.contains('jellyfin') == true
         ? ServerKind.jellyfin
@@ -206,7 +219,9 @@ class ServerAuthenticator {
         : kind;
 
     return Server(
-      id: detectedKind == ServerKind.fnos ? 'fnos:$url::$userId' : '$url::$userId',
+      id: detectedKind == ServerKind.fnos
+          ? 'fnos:$url::$userId'
+          : '$url::$userId',
       kind: detectedKind,
       url: url,
       token: token,

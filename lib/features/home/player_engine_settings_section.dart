@@ -42,8 +42,20 @@ class _EngineSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (isWindowsDesktop)
-Align(alignment:Alignment.centerLeft,child:CoveDesktopSegments(options:{for(final entry in labels.entries)if(entry.key!=PlayerEnginePreference.exoPlayer) entry.key:entry.value},selected:engine,onChanged:onSelected))
-else CupertinoSlidingSegmentedControl<PlayerEnginePreference>(
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: CoveDesktopSegments(
+                    options: {
+                      for (final entry in labels.entries)
+                        if (entry.key != PlayerEnginePreference.exoPlayer)
+                          entry.key: entry.value,
+                    },
+                    selected: engine,
+                    onChanged: onSelected,
+                  ),
+                )
+              else
+                CupertinoSlidingSegmentedControl<PlayerEnginePreference>(
                   groupValue: engine,
                   children: {
                     for (final e in labels.entries)

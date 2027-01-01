@@ -333,7 +333,9 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Widget _buildCupertinoPage(List<ServerIconEntry> localIcons) {
-    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length
+        ? _packs[_selectedTab - 1]
+        : null;
     final background = CoveCupertinoColors.background(context);
     final titleStyle = CoveCupertinoTypography.navigationTitle(context);
     return CupertinoPageScaffold(
@@ -435,7 +437,9 @@ class _ServerIconPageState extends State<ServerIconPage> {
   }
 
   Widget _buildCupertinoSheet(List<ServerIconEntry> localIcons) {
-    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length
+        ? _packs[_selectedTab - 1]
+        : null;
     return DefaultTextStyle(
       style: CupertinoTheme.of(context).textTheme.textStyle
           .copyWith(decoration: TextDecoration.none),
@@ -534,7 +538,9 @@ class _ServerIconPageState extends State<ServerIconPage> {
         Expanded(child: tabs),
       ],
     );
-    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length ? _packs[_selectedTab - 1] : null;
+    final selectedPack = _selectedTab > 0 && _selectedTab <= _packs.length
+        ? _packs[_selectedTab - 1]
+        : null;
     if (isWindowsDesktop) {
       final height = (MediaQuery.sizeOf(context).height - 190)
           .clamp(340.0, 560.0)
@@ -975,7 +981,10 @@ class _CupertinoIconGrid extends StatelessWidget {
                           Positioned.fill(
                             child: ClipRSuperellipse(
                               borderRadius: BorderRadius.circular(16),
-                              child: _IconImage(url: icon.url, fit: BoxFit.cover),
+                              child: _IconImage(
+                                url: icon.url,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                           if (selected)

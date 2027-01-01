@@ -5,8 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('远程文件提前结束需要传输错误及文件信息', () {
     final recovery = MpvStreamRecovery();
-    bool recover([int seconds = 20, bool remote = true]) => recovery.shouldRecover(
-      position: Duration(seconds: seconds), duration: const Duration(seconds: 300), remoteStream: remote);
+    bool recover([int seconds = 20, bool remote = true]) =>
+        recovery.shouldRecover(
+          position: Duration(seconds: seconds),
+          duration: const Duration(seconds: 300),
+          remoteStream: remote,
+        );
     recovery.recordLog('ffmpeg', 'read interrupted');
     expect(recover(), isFalse);
     recovery.fileSize = 10000;
@@ -47,8 +51,13 @@ void main() {
 
   test('先收缩后向缓存，重压时保留 32 MiB，再恢复', () {
     const mib = 1024 * 1024;
-    const plan = MpvBufferPlan(maxBytes: 64 * mib, maxBackBytes: 16 * mib, readAheadSeconds: 60);
-    Iterable<int> limits(int level) => plan.memoryCommands(level).map((c) => int.parse(c.last));
+    const plan = MpvBufferPlan(
+      maxBytes: 64 * mib,
+      maxBackBytes: 16 * mib,
+      readAheadSeconds: 60,
+    );
+    Iterable<int> limits(int level) =>
+        plan.memoryCommands(level).map((c) => int.parse(c.last));
     expect(limits(1), [4 * mib, 64 * mib]);
     expect(limits(2), [0, 32 * mib]);
     expect(limits(0), [16 * mib, 64 * mib]);

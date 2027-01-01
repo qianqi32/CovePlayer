@@ -19,7 +19,10 @@ void main() {
     final channels = _projectFile(
       'android/app/src/main/kotlin/com/coveplayer/app/CovePlatformChannels.kt',
     );
-    expect(channels, contains('media3Control = "${CovePlatformChannels.media3Control}"'));
+    expect(
+      channels,
+      contains('media3Control = "${CovePlatformChannels.media3Control}"'),
+    );
     expect(
       media3Video,
       contains('MethodChannel(CovePlatformChannels.media3Control)'),
@@ -34,9 +37,7 @@ void main() {
 
     expect(
       mainActivity,
-      contains(
-        'MethodChannel(messenger, CovePlatformChannels.media3Control)',
-      ),
+      contains('MethodChannel(messenger, CovePlatformChannels.media3Control)'),
     );
     expect(mainActivity, contains('"thumbnail" ->'));
     expect(mainActivity, contains('media3Player.thumbnail('));

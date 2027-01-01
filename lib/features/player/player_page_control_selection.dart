@@ -69,9 +69,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
             child: Text(
               context.l10n.text('暂无节目资料'),
               style: appleTouch
-                  ? CoveTextStyle.footnote.of(context).copyWith(
-                      color: Colors.white54,
-                    )
+                  ? CoveTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: Colors.white54)
                   : const TextStyle(color: Colors.white54),
             ),
           ),
@@ -143,9 +143,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                           child: Text(
                             field.key,
                             style: appleTouch
-                                ? CoveTextStyle.subheadline.of(context).copyWith(
-                                    color: Colors.white60,
-                                  )
+                                ? CoveTextStyle.subheadline
+                                      .of(context)
+                                      .copyWith(color: Colors.white60)
                                 : const TextStyle(color: Colors.white60),
                           ),
                         ),
@@ -153,9 +153,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                           child: Text(
                             field.value,
                             style: appleTouch
-                                ? CoveTextStyle.subheadline.of(context).copyWith(
-                                    color: Colors.white,
-                                  )
+                                ? CoveTextStyle.subheadline
+                                      .of(context)
+                                      .copyWith(color: Colors.white)
                                 : const TextStyle(color: Colors.white),
                           ),
                         ),
@@ -171,10 +171,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
             child: Text(
               item.overview!,
               style: appleTouch
-                  ? CoveTextStyle.subheadline.of(context).copyWith(
-                      color: Colors.white70,
-                      height: 1.45,
-                    )
+                  ? CoveTextStyle.subheadline
+                        .of(context)
+                        .copyWith(color: Colors.white70, height: 1.45)
                   : const TextStyle(color: Colors.white70, height: 1.45),
             ),
           ),
@@ -186,9 +185,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
               child: Text(
                 context.l10n.text('暂无节目简介'),
                 style: appleTouch
-                    ? CoveTextStyle.footnote.of(context).copyWith(
-                        color: Colors.white54,
-                      )
+                    ? CoveTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: Colors.white54)
                     : const TextStyle(color: Colors.white54),
               ),
             ),
@@ -229,7 +228,9 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
             final phoneCupertino =
                 _isCupertinoAndroidPlayer(context) &&
                 !CoveCupertinoLayout.isTablet(context);
-            final audios = includeAudio ? currentAudioTracks() : const <_Track>[];
+            final audios = includeAudio
+                ? currentAudioTracks()
+                : const <_Track>[];
             return _PlayerOverlayPanel(
               title: title,
               subtitle: tracks.isEmpty
@@ -251,7 +252,10 @@ extension _PlayerControlLayerSelection on _PlayerControlLayer {
                   _PlayerOverlayPanelAction(
                     icon: CupertinoIcons.speaker_2,
                     label: text.text('音轨'),
-                    detail: audios.where((track) => track.selected).firstOrNull?.label,
+                    detail: audios
+                        .where((track) => track.selected)
+                        .firstOrNull
+                        ?.label,
                     onTap: () => _showTrackPicker(
                       context,
                       icon: CupertinoIcons.speaker_2,

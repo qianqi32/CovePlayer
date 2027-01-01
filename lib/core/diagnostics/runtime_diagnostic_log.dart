@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'crash_report.dart';
-import '../../player/mpv_log_rotation_stub.dart' if (dart.library.io) '../../player/mpv_log_rotation.dart';
+import '../../player/mpv_log_rotation_stub.dart'
+    if (dart.library.io) '../../player/mpv_log_rotation.dart';
 
 enum RuntimeDiagnosticLevel { info, warning, error }
 
@@ -114,8 +115,13 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
       final value = entry.value;
       if (value == null) continue;
       final raw = event == 'mpv_native_log' && key == 'message'
-          ? '$value'.replaceAll(RegExp(r'(?:cookie|authorization|token|api[_-]?key)\s*[:=][^\r\n]*',
-              caseSensitive: false), '<redacted>')
+          ? '$value'.replaceAll(
+              RegExp(
+                r'(?:cookie|authorization|token|api[_-]?key)\s*[:=][^\r\n]*',
+                caseSensitive: false,
+              ),
+              '<redacted>',
+            )
           : '$value';
       final safeValue = CrashSanitizer.redact(
         raw,
@@ -135,16 +141,22 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
     if (_events.isNotEmpty && _sameEvent(_events.last, item)) return;
     if (_events.length >= maximumEvents) {
       final infoIndex = _events.indexWhere(
-        (value) => value.level == RuntimeDiagnosticLevel.info &&
+        (value) =>
+            value.level == RuntimeDiagnosticLevel.info &&
             value.event != 'apple_frame_window',
       );
       _events.removeAt(infoIndex >= 0 ? infoIndex : 0);
     }
     _events.add(item);
     if (enhancedLogging && writingMpvLogs && event.startsWith('mpv_')) {
-      recordMpvLog(item.toPlainText(), () => record(
-        level: RuntimeDiagnosticLevel.error, category: RuntimeDiagnosticCategory.playback,
-        event: 'diagnostic_file_write_failed'));
+      recordMpvLog(
+        item.toPlainText(),
+        () => record(
+          level: RuntimeDiagnosticLevel.error,
+          category: RuntimeDiagnosticCategory.playback,
+          event: 'diagnostic_file_write_failed',
+        ),
+      );
     }
     notifyListeners();
   }

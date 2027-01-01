@@ -14,18 +14,19 @@ void main() {
       mediaSourceLocked: true,
       audioStreamIndex: 1,
       subtitleStreamIndex: 2,
-      negotiate: ({
-        required String? mediaSourceId,
-        required int? audioStreamIndex,
-        required int? subtitleStreamIndex,
-      }) async {
-        calls.add((
-          id: mediaSourceId,
-          audio: audioStreamIndex,
-          subtitle: subtitleStreamIndex,
-        ));
-        return 'ok';
-      },
+      negotiate:
+          ({
+            required String? mediaSourceId,
+            required int? audioStreamIndex,
+            required int? subtitleStreamIndex,
+          }) async {
+            calls.add((
+              id: mediaSourceId,
+              audio: audioStreamIndex,
+              subtitle: subtitleStreamIndex,
+            ));
+            return 'ok';
+          },
     );
 
     expect(result, 'ok');
@@ -39,21 +40,25 @@ void main() {
       mediaSourceLocked: true,
       audioStreamIndex: 1,
       subtitleStreamIndex: 2,
-      negotiate: ({
-        required String? mediaSourceId,
-        required int? audioStreamIndex,
-        required int? subtitleStreamIndex,
-      }) async {
-        calls.add((
-          id: mediaSourceId,
-          audio: audioStreamIndex,
-          subtitle: subtitleStreamIndex,
-        ));
-        if (calls.length == 1) {
-          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
-        }
-        return 'kept-source';
-      },
+      negotiate:
+          ({
+            required String? mediaSourceId,
+            required int? audioStreamIndex,
+            required int? subtitleStreamIndex,
+          }) async {
+            calls.add((
+              id: mediaSourceId,
+              audio: audioStreamIndex,
+              subtitle: subtitleStreamIndex,
+            ));
+            if (calls.length == 1) {
+              throw const PlaybackSourceException(
+                '所选版本当前不可播放，请重新选择',
+                retryWithoutTracks: true,
+              );
+            }
+            return 'kept-source';
+          },
     );
 
     expect(result, 'kept-source');
@@ -71,18 +76,22 @@ void main() {
         mediaSourceLocked: true,
         audioStreamIndex: 1,
         subtitleStreamIndex: 2,
-        negotiate: ({
-          required String? mediaSourceId,
-          required int? audioStreamIndex,
-          required int? subtitleStreamIndex,
-        }) async {
-          calls.add((
-            id: mediaSourceId,
-            audio: audioStreamIndex,
-            subtitle: subtitleStreamIndex,
-          ));
-          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
-        },
+        negotiate:
+            ({
+              required String? mediaSourceId,
+              required int? audioStreamIndex,
+              required int? subtitleStreamIndex,
+            }) async {
+              calls.add((
+                id: mediaSourceId,
+                audio: audioStreamIndex,
+                subtitle: subtitleStreamIndex,
+              ));
+              throw const PlaybackSourceException(
+                '所选版本当前不可播放，请重新选择',
+                retryWithoutTracks: true,
+              );
+            },
       ),
       throwsA(isA<PlaybackException>()),
     );
@@ -100,21 +109,25 @@ void main() {
       mediaSourceLocked: false,
       audioStreamIndex: 1,
       subtitleStreamIndex: 2,
-      negotiate: ({
-        required String? mediaSourceId,
-        required int? audioStreamIndex,
-        required int? subtitleStreamIndex,
-      }) async {
-        calls.add((
-          id: mediaSourceId,
-          audio: audioStreamIndex,
-          subtitle: subtitleStreamIndex,
-        ));
-        if (calls.length < 3) {
-          throw const PlaybackSourceException('所选版本当前不可播放，请重新选择', retryWithoutTracks: true);
-        }
-        return 'fallback-source';
-      },
+      negotiate:
+          ({
+            required String? mediaSourceId,
+            required int? audioStreamIndex,
+            required int? subtitleStreamIndex,
+          }) async {
+            calls.add((
+              id: mediaSourceId,
+              audio: audioStreamIndex,
+              subtitle: subtitleStreamIndex,
+            ));
+            if (calls.length < 3) {
+              throw const PlaybackSourceException(
+                '所选版本当前不可播放，请重新选择',
+                retryWithoutTracks: true,
+              );
+            }
+            return 'fallback-source';
+          },
     );
 
     expect(result, 'fallback-source');
@@ -126,13 +139,18 @@ void main() {
   });
 
   test('Media3 假就绪 8 秒无首帧检测在重入 buffering 时重新挂载主启动超时', () {
-    final source = File(
-      'lib/features/player/player_page_startup.dart',
-    ).readAsStringSync();
+    final source = File('lib/features/player/player_page_startup.dart')
+        .readAsStringSync();
     final start = source.indexOf('void _armMedia3ReadyNoFrameTimeout()');
     expect(start, greaterThanOrEqualTo(0));
-    final block = source.substring(start, source.indexOf('void _handlePrimaryFirstFrameTimeout()'));
+    final block = source.substring(
+      start,
+      source.indexOf('void _handlePrimaryFirstFrameTimeout()'),
+    );
     expect(block, contains('if (_buffering)'));
-    expect(block, contains('_armPrimaryMediaStartupTimeout(retryDelay: Duration.zero)'));
+    expect(
+      block,
+      contains('_armPrimaryMediaStartupTimeout(retryDelay: Duration.zero)'),
+    );
   });
 }

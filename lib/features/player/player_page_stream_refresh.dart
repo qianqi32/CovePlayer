@@ -2,20 +2,36 @@ part of 'player_page.dart';
 
 extension _PlayerPageStreamRefresh on _PlayerPageState {
   bool _requiresUserAction(String? category) => const {
-    'authentication', 'forbidden', 'server_busy', 'security',
+    'authentication',
+    'forbidden',
+    'server_busy',
+    'security',
   }.contains(category);
 
-  bool _tryRebuildCurrentEngine(String? category, {bool retrySoftware = false}) {
-    if (!_isServerPlayback || !_supportsInSessionEngineSwitch ||
-        _target.isLive || _source.offlineOnly || _isBlurayIso ||
-        _playbackRuns.retryRun != null || _pendingDecoder != null ||
-        _isLeaving || _refreshingStream || _switchingItem ||
-        _switchingEngine || !_acceptsPlaybackEvents) {
+  bool _tryRebuildCurrentEngine(
+    String? category, {
+    bool retrySoftware = false,
+  }) {
+    if (!_isServerPlayback ||
+        !_supportsInSessionEngineSwitch ||
+        _target.isLive ||
+        _source.offlineOnly ||
+        _isBlurayIso ||
+        _playbackRuns.retryRun != null ||
+        _pendingDecoder != null ||
+        _isLeaving ||
+        _refreshingStream ||
+        _switchingItem ||
+        _switchingEngine ||
+        !_acceptsPlaybackEvents) {
       return false;
     }
     final recoverable = const {
-      'network', 'server_unavailable', 'stream_expired',
-      'first_frame_timeout', 'decoder_resources_reclaimed',
+      'network',
+      'server_unavailable',
+      'stream_expired',
+      'first_frame_timeout',
+      'decoder_resources_reclaimed',
     }.contains(category);
     if (!recoverable && (category != 'unknown' || _primaryFirstFrameRendered)) {
       return false;
@@ -29,12 +45,14 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
       event: 'playback_same_engine_retry',
       fields: {'engine': _engineLabel, 'category': category},
     );
-    unawaited(_refreshPlaybackTarget(
-      rebuildCurrentEngine: true,
-      retrySoftware: retrySoftware,
-      retryReason: retrySoftware ? '硬解未输出首帧，本次改用软解' : '重新连接',
-      showRetryFeedback: retrySoftware,
-    ));
+    unawaited(
+      _refreshPlaybackTarget(
+        rebuildCurrentEngine: true,
+        retrySoftware: retrySoftware,
+        retryReason: retrySoftware ? '硬解未输出首帧，本次改用软解' : '重新连接',
+        showRetryFeedback: retrySoftware,
+      ),
+    );
     return true;
   }
 
@@ -77,14 +95,20 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
     _refreshingRun = replacement;
     final itemId = _target.itemId;
     final selectingMediaSource = mediaSourceIdOverride != null;
-    final keepPaused = _pauseOnFrameRun == _playbackRuns.run ||
-        (_acceptsPlaybackEvents && !_playing && !_buffering &&
+    final keepPaused =
+        _pauseOnFrameRun == _playbackRuns.run ||
+        (_acceptsPlaybackEvents &&
+            !_playing &&
+            !_buffering &&
             (!fromBeginning || selectingMediaSource));
     final requestedSource = _target.mediaSources
         .where((s) => s.id == mediaSourceIdOverride)
         .firstOrNull;
     final mediaSourceId =
-        rebuildCurrentEngine || selectingMediaSource || _mediaSourceLocked || routeUrl != null
+        rebuildCurrentEngine ||
+            selectingMediaSource ||
+            _mediaSourceLocked ||
+            routeUrl != null
         ? mediaSourceIdOverride ?? _target.mediaSourceId
         : '';
     final selectedAudioStream = _preferredMediaStream(
@@ -164,32 +188,38 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
           required int? audioStreamIndex,
           required int? subtitleStreamIndex,
         }) => requested.negotiate(
-            _repository,
-            _activeServer,
-            itemId,
-            abortTrigger: replacement.abortTrigger,
-            preferences: _preferences,
-            runtime: _runtime,
-            allowRecentPlayback: !rebuildCurrentEngine,
-            probeStreamPrefix: !_primaryFirstFrameRendered &&
-                (rebuildCurrentEngine || _startupTimeoutRetryUsed),
-            mediaSourceId: mediaSourceId,
-            mediaSourceFingerprint: _mediaSourceLocked
-                ? _preferredSourceFingerprint
-                : null,
-            audioStreamIndex: audioStreamIndex,
-            subtitleStreamIndex: subtitleStreamIndex,
-            startPosition: resumePosition,
-            failedRedirect: forceServerFallback &&
-                    (_target.playMethod == 'DirectStream' || _isEmyaRedirectSource(_target.source))
-                ? _target.source : null,
-            enableDirectPlay:
-                rebuildCurrentEngine ||
-                (!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode),
-            forceTranscode: forceTranscode,
-            excludedVideoCodecs: _playbackRuns.failedVideoCodecs,
-            excludedAudioCodecs: _playbackRuns.failedAudioCodecs,
-          );
+          _repository,
+          _activeServer,
+          itemId,
+          abortTrigger: replacement.abortTrigger,
+          preferences: _preferences,
+          runtime: _runtime,
+          allowRecentPlayback: !rebuildCurrentEngine,
+          probeStreamPrefix:
+              !_primaryFirstFrameRendered &&
+              (rebuildCurrentEngine || _startupTimeoutRetryUsed),
+          mediaSourceId: mediaSourceId,
+          mediaSourceFingerprint: _mediaSourceLocked
+              ? _preferredSourceFingerprint
+              : null,
+          audioStreamIndex: audioStreamIndex,
+          subtitleStreamIndex: subtitleStreamIndex,
+          startPosition: resumePosition,
+          failedRedirect:
+              forceServerFallback &&
+                  (_target.playMethod == 'DirectStream' ||
+                      _isEmyaRedirectSource(_target.source))
+              ? _target.source
+              : null,
+          enableDirectPlay:
+              rebuildCurrentEngine ||
+              (!forceServerFallback &&
+                  !_remoteDirectFallbackAttempted &&
+                  !forceTranscode),
+          forceTranscode: forceTranscode,
+          excludedVideoCodecs: _playbackRuns.failedVideoCodecs,
+          excludedAudioCodecs: _playbackRuns.failedAudioCodecs,
+        );
         if (!rebuildCurrentEngine) {
           return negotiate(
             mediaSourceId: mediaSourceId.isEmpty ? null : mediaSourceId,
@@ -206,6 +236,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
           negotiate: negotiate,
         );
       }
+
       late PlaybackTarget target;
       try {
         target = await resolveRefreshedTarget();
@@ -406,9 +437,11 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
     } on MediaServerException catch (error) {
       if (!_ownsPlaybackReplacement(replacement)) return false;
       final status = error.statusCode;
-      if (rebuildCurrentEngine && stoppedBeforeNegotiation &&
+      if (rebuildCurrentEngine &&
+          stoppedBeforeNegotiation &&
           error.retryAfter == null &&
-          (error.isTransportFailure || (status != null && status >= 500 && status < 600))) {
+          (error.isTransportFailure ||
+              (status != null && status >= 500 && status < 600))) {
         _refreshingRun = null;
         if (_tryEngineFallback('negotiation')) return true;
       }
@@ -444,7 +477,9 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
       return false;
     } on PlaybackException catch (error) {
       if (!_ownsPlaybackReplacement(replacement)) return false;
-      if (rebuildCurrentEngine && stoppedBeforeNegotiation && error is PlaybackSourceException) {
+      if (rebuildCurrentEngine &&
+          stoppedBeforeNegotiation &&
+          error is PlaybackSourceException) {
         _refreshingRun = null;
         if (_tryEngineFallback('negotiation')) return true;
       }

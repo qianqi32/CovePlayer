@@ -1,4 +1,5 @@
 import '../../app/cove_motion.dart';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../app/cove_cupertino_scope.dart';
@@ -14,7 +15,8 @@ void openCupertinoSearch(
   ValueNotifier<CoveCupertinoArtwork>? artwork,
 }) {
   Navigator.of(context).push(
-    coveCupertinoPageRoute<void>(context,
+    coveCupertinoPageRoute<void>(
+      context,
       builder: (_) => CoveCupertinoGeneralScope(
         preferences: preferences,
         notifier: artwork,

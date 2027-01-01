@@ -362,13 +362,19 @@ Future<void> showListPlaza(
                           in filtered)
                         Builder(
                           builder: (context) {
-                            final tv = group == '剧集' || query == CupertinoHomeTmdbQuery.animation;
+                            final tv =
+                                group == '剧集' ||
+                                query == CupertinoHomeTmdbQuery.animation;
                             final topRatedSeries =
                                 group == '剧集' &&
                                 query == CupertinoHomeTmdbQuery.topRated;
                             final id =
                                 'tmdb_${query.name}${filter ?? (topRatedSeries ? "_tv" : "")}';
-                            final wide = group == '合集' || group == '剧集' || group == '平台' || group == '年代';
+                            final wide =
+                                group == '合集' ||
+                                group == '剧集' ||
+                                group == '平台' ||
+                                group == '年代';
                             final added = page.components.any(
                               (item) => item.id == id,
                             );
@@ -456,7 +462,9 @@ Future<void> showListPlaza(
                                                     dataSource: CupertinoHomeDataSourceConfiguration.tmdb(
                                                       query,
                                                       filterId: filter,
-                                                      watchRegion: group == '平台' ? 'US' : 'CN',
+                                                      watchRegion: group == '平台'
+                                                          ? 'US'
+                                                          : 'CN',
                                                       tmdbMediaType: tv
                                                           ? CupertinoHomeTmdbMediaType
                                                                 .series

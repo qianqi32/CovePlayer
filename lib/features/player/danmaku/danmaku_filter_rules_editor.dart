@@ -265,7 +265,9 @@ class _DanmakuFilterRulesDialogState extends State<_DanmakuFilterRulesDialog> {
                                             ? '正则表达式'
                                             : '文本包含',
                                       ),
-                                      style: CoveCupertinoTypography.body(context),
+                                      style: CoveCupertinoTypography.body(
+                                        context,
+                                      ),
                                     ),
                                     Text(
                                       rule.pattern,

@@ -86,7 +86,8 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
 
   Future<void> _toggleFavorite() async {
     if (_isUpdatingFavorite) return;
-    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) CoveHaptics.light();
+    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino)
+      CoveHaptics.light();
     final nextValue = !_isFavorite;
     _updateState(() => _isUpdatingFavorite = true);
     try {
@@ -102,14 +103,24 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
   void _syncWeTrakr(Iterable<MediaItem> items, bool played) {
     final prefs = widget.preferences;
     if (prefs.privatePlayback || !prefs.wetrakr.playbackSyncEnabled) return;
-    final records = [for (final item in items)
-      if (weTrakrMedia(item, parent: item.seriesId == _activeItem.id ? _activeItem : null) case final Map media) media];
-    unawaited(prefs.wetrakr.history(records, played, incognito: prefs.privatePlayback));
+    final records = [
+      for (final item in items)
+        if (weTrakrMedia(
+              item,
+              parent: item.seriesId == _activeItem.id ? _activeItem : null,
+            )
+            case final Map media)
+          media,
+    ];
+    unawaited(
+      prefs.wetrakr.history(records, played, incognito: prefs.privatePlayback),
+    );
   }
 
   Future<void> _setPlayed(bool played) async {
     if (_isUpdatingPlayed) return;
-    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) CoveHaptics.light();
+    if (CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino)
+      CoveHaptics.light();
     final previous = _playedOverride;
     _updateState(() {
       _isUpdatingPlayed = true;
@@ -182,7 +193,10 @@ extension _MediaDetailMediaActions on _MediaDetailPageState {
     }
 
     await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
-    _syncWeTrakr(episodes.where((item) => !failedIds.contains(item.id)), played);
+    _syncWeTrakr(
+      episodes.where((item) => !failedIds.contains(item.id)),
+      played,
+    );
     return (
       succeeded: succeeded,
       failed: failedIds.length,

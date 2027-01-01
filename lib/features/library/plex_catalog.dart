@@ -156,11 +156,7 @@ class _Plex implements _MediaCatalog {
   }) async {
     final hubs = await request(
       '/hubs/search',
-      query: {
-        'query': term,
-        'limit': '${start + limit}',
-        'includeGuids': '1',
-      },
+      query: {'query': term, 'limit': '${start + limit}', 'includeGuids': '1'},
     );
     final results = <String, _Row>{};
     for (final hub in _rows(hubs['Hub'])) {

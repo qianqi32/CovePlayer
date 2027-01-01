@@ -79,7 +79,7 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                 child: Builder(
                   builder: (context) {
                     final fluentTheme = fluent.FluentTheme.of(context);
-return CoveDesktopDialog(
+                    return CoveDesktopDialog(
                       title: Text(context.l10n.text('播放内核')),
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -89,7 +89,7 @@ return CoveDesktopDialog(
                             PlayerEnginePreference.mdk,
                             PlayerEnginePreference.mpv,
                           ])
-ListTile(
+                            ListTile(
                               title: Text(choiceLabel(choice)),
                               subtitle: Text(
                                 choice == PlayerEnginePreference.mdk
@@ -105,7 +105,7 @@ ListTile(
                               trailing: choice == _engine
                                   ? const Icon(Icons.check_rounded, size: 16)
                                   : null,
-onTap: () =>
+                              onTap: () =>
                                   Navigator.of(dialogContext).pop(choice),
                             ),
                         ],
@@ -150,8 +150,12 @@ onTap: () =>
     String reason = 'manual',
     DecoderPreference? decoder,
   }) async {
-    final keepPaused = _pauseOnFrameRun == _playbackRuns.run ||
-        (_acceptsPlaybackEvents && _primaryFirstFrameRendered && !_playing && !_buffering);
+    final keepPaused =
+        _pauseOnFrameRun == _playbackRuns.run ||
+        (_acceptsPlaybackEvents &&
+            _primaryFirstFrameRendered &&
+            !_playing &&
+            !_buffering);
     if (_isBlurayIso && targetEngine != PlayerEnginePreference.mpv) {
       if (mounted) showCoveFeedback(context, '蓝光 ISO 需要使用 MPV 播放');
       return;
@@ -205,7 +209,8 @@ onTap: () =>
     try {
       if (!_ownsPlaybackReplacement(replacement)) return;
       // 同核重建在请求新地址前已经停止旧实例，协商失败后无需重复上报停止。
-      final stopped = _playbackRuns.retryRun == replacement.run ||
+      final stopped =
+          _playbackRuns.retryRun == replacement.run ||
           await _endCurrentPlaybackForReplacement(
             replacement,
             position,
@@ -222,7 +227,8 @@ onTap: () =>
               audioStreamIndex: selectedAudioStream?.index,
               subtitleStreamIndex: _subtitleSelectionDisabled
                   ? -1
-                  : selectedSubtitleStream?.index ?? _preferredSubtitleStreamIndex,
+                  : selectedSubtitleStream?.index ??
+                        _preferredSubtitleStreamIndex,
               negotiate:
                   ({
                     required String? mediaSourceId,
@@ -250,7 +256,8 @@ onTap: () =>
       _playbackRuns.resetDecoderFailures();
       _detectedP5Run = reason == 'dv_p5' ? _playbackRuns.run : null;
       _pendingDecoder = decoder;
-      if (reason == 'decoder' && targetEngine == PlayerEnginePreference.mpv &&
+      if (reason == 'decoder' &&
+          targetEngine == PlayerEnginePreference.mpv &&
           _runtime == PlaybackRuntime.androidMedia3) {
         _mpvSoftwareRetryRun = _playbackRuns.run;
       }

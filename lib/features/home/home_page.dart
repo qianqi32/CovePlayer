@@ -9,8 +9,10 @@ import '../subscriptions/subscription_webhook_settings_page.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'dart:async';
+
 import '../servers/trusted_certificates_page.dart';
 import 'device_capability_page.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -541,19 +543,21 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     void search(String query) {
-      final currentServerScope = mediaCategory == CoveWindowsMediaCategory.online &&
-          server != null && selectedTab == 0;
+      final currentServerScope =
+          mediaCategory == CoveWindowsMediaCategory.online &&
+          server != null &&
+          selectedTab == 0;
       _contentNavigator(context).push(
         covePageRoute<void>(
           preferences: widget.preferences,
           builder: (_) => AggregateSearchPage(
-                  session:widget.sessionController,
-                  initialServerId:currentServerScope?server.id:null,
-                  preferences: widget.preferences,
-                  servers: widget.sessionController.servers,
-                  initialQuery: query,
-                  searchHistoryEnabled: widget.preferences.searchHistoryEnabled,
-                ),
+            session: widget.sessionController,
+            initialServerId: currentServerScope ? server.id : null,
+            preferences: widget.preferences,
+            servers: widget.sessionController.servers,
+            initialQuery: query,
+            searchHistoryEnabled: widget.preferences.searchHistoryEnabled,
+          ),
         ),
       );
     }
@@ -570,13 +574,18 @@ class _HomePageState extends State<HomePage> {
     final mediaSources = [
       for (final (workspace, label, icon) in [
         (_WindowsMediaWorkspace.scraped, '刮削海报墙', Icons.movie_filter_outlined),
-        (_WindowsMediaWorkspace.widgets, 'Forward 组件中心', Icons.widgets_outlined),
+        (
+          _WindowsMediaWorkspace.widgets,
+          'Forward 组件中心',
+          Icons.widgets_outlined,
+        ),
       ])
         CoveWindowsMediaSourceDestination(
           id: workspace.name,
           label: label,
           icon: icon,
-          selected: mediaCategory == CoveWindowsMediaCategory.files &&
+          selected:
+              mediaCategory == CoveWindowsMediaCategory.files &&
               mediaWorkspace == workspace,
           onSelected: () => _selectWindowsMediaWorkspace(workspace),
         ),
@@ -601,9 +610,16 @@ class _HomePageState extends State<HomePage> {
     ];
     return CoveWindowsNavigationView(
       preferences: widget.preferences,
-      onRefresh: server == null ? null : () => MediaChange(server,libraryChanged:true).publish(),
-selectedIndex:mediaCategory==CoveWindowsMediaCategory.files?2:selectedTab,
-onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestination:destinations.last,
+      onRefresh: server == null
+          ? null
+          : () => MediaChange(server, libraryChanged: true).publish(),
+      selectedIndex: mediaCategory == CoveWindowsMediaCategory.files
+          ? 2
+          : selectedTab,
+      onSelected: _selectTab,
+      destinations: destinations,
+      title: 'CovePlayer',
+      footerDestination: destinations.last,
       canNavigateBack: _windowsCanPop,
       onNavigateBack: () {
         final nav = _windowsContentNavigatorKey.currentState;
@@ -732,10 +748,14 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
           CoveWindowsCommandAction(
             id: 'setting-${entry.id}',
             label: context.l10n.text(entry.title),
-            subtitle: _windowsSettingsSearchPath(context.l10n, entry.destination),
+            subtitle: _windowsSettingsSearchPath(
+              context.l10n,
+              entry.destination,
+            ),
             keywords: entry.keywords,
             icon: _settingsDestinationIcon(entry.destination),
-            onSelected: () => _openWindowsSetting(destinations.length - 1, entry),
+            onSelected: () =>
+                _openWindowsSetting(destinations.length - 1, entry),
           ),
         for (final source in mediaSources)
           CoveWindowsCommandAction(
@@ -897,7 +917,8 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
                   onServer: _openServer,
                   onSync: () => _contentNavigator(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => SyncSettingsPage(preferences: widget.preferences),
+                      builder: (_) =>
+                          SyncSettingsPage(preferences: widget.preferences),
                     ),
                   ),
                   preferences: widget.preferences,
@@ -1012,7 +1033,11 @@ onSelected:_selectTab,destinations:destinations,title:'CovePlayer',footerDestina
                   selectedIcon: Icons.travel_explore,
                   label: context.l10n.text('聚合视界'),
                 ),
-CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'资源库'),
+                CoveNavigationDestination(
+                  icon: Icons.storage,
+                  selectedIcon: Icons.storage,
+                  label: '资源库',
+                ),
                 CoveNavigationDestination(
                   icon: Icons.settings_outlined,
                   selectedIcon: Icons.settings,
@@ -1062,7 +1087,9 @@ CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'�
                 _windowsMediaCategory == CoveWindowsMediaCategory.files
             ? switch (_windowsMediaWorkspace) {
                 _WindowsMediaWorkspace.scraped => ScrapedLibraryPage(
-                  null, widget.preferences, showLibraries: true,
+                  null,
+                  widget.preferences,
+                  showLibraries: true,
                 ),
                 _WindowsMediaWorkspace.widgets => ForwardWidgetCenter(
                   preferences: widget.preferences,

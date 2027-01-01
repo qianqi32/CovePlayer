@@ -200,36 +200,32 @@ void main() {
     );
   });
 
-  test(
-    'Android exposes the aggregate storage snapshot through the download channel',
-    () {
-      final activity = File(
-        'android/app/src/main/kotlin/com/coveplayer/app/MainActivity.kt',
-      ).readAsStringSync();
-      final manager = File(
-        'android/app/src/main/kotlin/com/coveplayer/app/OfflineDownloadManager.kt',
-      ).readAsStringSync();
+  test('Android exposes the aggregate storage snapshot through the download channel', () {
+    final activity = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/MainActivity.kt',
+    ).readAsStringSync();
+    final manager = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/OfflineDownloadManager.kt',
+    ).readAsStringSync();
 
-      expect(
-        activity,
-        contains(
-          '"storageStatus" -> result.success(offlineDownloads.storageStatus())',
-        ),
-      );
-      expect(manager, contains('fun storageStatus(): Map<String, Long>'));
-      expect(manager, contains('"availableBytes" to availableStorageBytes()'));
-      expect(manager, contains('"storageReserveBytes" to storageReserveBytes'));
-      expect(
-        manager,
-        contains('"pendingReservedBytes" to pendingReservedBytes()'),
-      );
-    },
-  );
+    expect(
+      activity,
+      contains(
+        '"storageStatus" -> result.success(offlineDownloads.storageStatus())',
+      ),
+    );
+    expect(manager, contains('fun storageStatus(): Map<String, Long>'));
+    expect(manager, contains('"availableBytes" to availableStorageBytes()'));
+    expect(manager, contains('"storageReserveBytes" to storageReserveBytes'));
+    expect(
+      manager,
+      contains('"pendingReservedBytes" to pendingReservedBytes()'),
+    );
+  });
 
   test('episode playback uses its own completed download cache key', () {
-    final playback = File(
-      'lib/features/library/media_detail_negotiation.dart',
-    ).readAsStringSync();
+    final playback = File('lib/features/library/media_detail_negotiation.dart')
+        .readAsStringSync();
     final detailPage = File('lib/features/library/media_detail_page.dart')
         .readAsStringSync();
     final downloads = File(

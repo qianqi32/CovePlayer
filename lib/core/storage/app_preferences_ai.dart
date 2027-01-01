@@ -82,9 +82,11 @@ extension AppPreferencesAi on AppPreferences {
     validateAiSubtitleBackupJson(value);
     final url = _endpoint((value['translationUrl'] as String).trim());
     final model = (value['translationModel'] as String).trim();
-    final existing = _aiProfiles.where(
-      (profile) => _endpoint(profile.url) == url && profile.model == model,
-    ).firstOrNull;
+    final existing = _aiProfiles
+        .where(
+          (profile) => _endpoint(profile.url) == url && profile.model == model,
+        )
+        .firstOrNull;
     if (existing != null) {
       final key = (value['translationKey'] as String).trim();
       await _saveProfiles(

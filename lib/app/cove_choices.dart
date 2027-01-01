@@ -202,7 +202,9 @@ class CoveSegmentedControl<T extends Object> extends material.StatelessWidget {
                 heightFactor: 1,
                 child: material.DecoratedBox(
                   decoration: material.ShapeDecoration(
-                    color: material.Theme.of(context).colorScheme.primaryContainer
+                    color: material.Theme.of(context)
+                        .colorScheme
+                        .primaryContainer
                         .withValues(alpha: onChanged == null ? .6 : 1),
                     shape: material.RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(16),

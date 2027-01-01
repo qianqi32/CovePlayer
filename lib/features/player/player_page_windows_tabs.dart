@@ -200,7 +200,10 @@ class _SubtitleDrawerTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
+        SubtitleStylePreviewCard(
+          preferences: preferences,
+          onScale: onSetSubtitleScale,
+        ),
         Wrap(
           children: [
             TextButton(
@@ -450,9 +453,7 @@ class _QueueDrawerTab extends StatelessWidget {
         final active = index == queueIndex;
         final scheme = Theme.of(context).colorScheme;
         return Material(
-          color: active
-              ? scheme.primaryContainer
-              : Colors.transparent,
+          color: active ? scheme.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -468,7 +469,9 @@ class _QueueDrawerTab extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: active ? scheme.onPrimaryContainer : Colors.white54,
+                        color: active
+                            ? scheme.onPrimaryContainer
+                            : Colors.white54,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -481,7 +484,9 @@ class _QueueDrawerTab extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        color: active ? scheme.onPrimaryContainer : Colors.white70,
+                        color: active
+                            ? scheme.onPrimaryContainer
+                            : Colors.white70,
                       ),
                     ),
                   ),

@@ -22,7 +22,8 @@ class ServerRouteFailover {
     try {
       return await request(origin);
     } catch (error) {
-      if (!transportFailure(error) || generation != (_generation[session] ?? 0)) {
+      if (!transportFailure(error) ||
+          generation != (_generation[session] ?? 0)) {
         rethrow;
       }
       final next = await _pending.putIfAbsent(session, () async {

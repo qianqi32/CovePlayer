@@ -78,16 +78,30 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       rejectedConfigurationLines: customConfig.rejectedLines,
     );
   }
-  if (applyCustomConfiguration && !customConfig.options.any((option) => option.name.startsWith('gpu-shader-cache'))) {
+  if (applyCustomConfiguration &&
+      !customConfig.options.any(
+        (option) => option.name.startsWith('gpu-shader-cache'),
+      )) {
     try {
       final root = await AppDataDirectory.shared.root();
       final shaders = Directory('${root.cacheDirectory.path}/mpv-shaders');
       await shaders.create(recursive: true);
-      await _applyOptionalCommand(nativePlayer, ['set', 'gpu-shader-cache-dir', shaders.path]);
-      await _applyOptionalCommand(nativePlayer, const ['set', 'gpu-shader-cache', 'yes']);
+      await _applyOptionalCommand(nativePlayer, [
+        'set',
+        'gpu-shader-cache-dir',
+        shaders.path,
+      ]);
+      await _applyOptionalCommand(nativePlayer, const [
+        'set',
+        'gpu-shader-cache',
+        'yes',
+      ]);
     } on FileSystemException {
-      RuntimeDiagnosticLog.instance.record(level: RuntimeDiagnosticLevel.warning,
-        category: RuntimeDiagnosticCategory.playback, event: 'shader_cache_unavailable');
+      RuntimeDiagnosticLog.instance.record(
+        level: RuntimeDiagnosticLevel.warning,
+        category: RuntimeDiagnosticCategory.playback,
+        event: 'shader_cache_unavailable',
+      );
     }
   }
   if (Platform.isAndroid && !ignoreInvalidCertificates) {
@@ -104,7 +118,11 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       rejectedConfigurationLines.add('${option.name} 被当前 mpv 构建拒绝，已跳过');
     }
   }
-  await applySmoothMotion(nativePlayer, smoothMotion, rejectedConfigurationLines);
+  await applySmoothMotion(
+    nativePlayer,
+    smoothMotion,
+    rejectedConfigurationLines,
+  );
   if (Platform.isAndroid) {
     await nativePlayer.command(const ['set', 'cache-on-disk', 'no']);
   }
@@ -176,7 +194,11 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       'hdr-compute-peak': 'no',
     }.entries) {
       try {
-        await nativePlayer.command(['set', option.key, option.value], throwOnError: true);
+        await nativePlayer.command([
+          'set',
+          option.key,
+          option.value,
+        ], throwOnError: true);
       } on Object catch (error) {
         if (!optionIssues.contains(MpvNativeOptionIssue.dolbyVision)) {
           optionIssues.add(MpvNativeOptionIssue.dolbyVision);
@@ -185,7 +207,10 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
           level: RuntimeDiagnosticLevel.warning,
           category: RuntimeDiagnosticCategory.playback,
           event: 'mpv_dv_option_rejected',
-          fields: {'option': option.key, 'error_type': error.runtimeType.toString()},
+          fields: {
+            'option': option.key,
+            'error_type': error.runtimeType.toString(),
+          },
         );
       }
     }
@@ -245,7 +270,10 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     await _applyOptionalCommand(nativePlayer, command);
   }
   if (applyCustomConfiguration) {
-    final options = MpvBufferPolicy.startupOptions(startupSpeedProfile, simpleStream: simpleStream);
+    final options = MpvBufferPolicy.startupOptions(
+      startupSpeedProfile,
+      simpleStream: simpleStream,
+    );
     options.addAll(const {
       'vd-queue-enable': 'yes',
       'vd-queue-max-samples': '12',
@@ -255,22 +283,34 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     });
     for (final entry in options.entries) {
       if (!customConfig.options.any((option) => option.name == entry.key)) {
-        await _applyOptionalCommand(nativePlayer, ['set', entry.key, entry.value]);
+        await _applyOptionalCommand(nativePlayer, [
+          'set',
+          entry.key,
+          entry.value,
+        ]);
       }
     }
-    if (Platform.isAndroid && decoderPreference != DecoderPreference.preferSoftware &&
+    if (Platform.isAndroid &&
+        decoderPreference != DecoderPreference.preferSoftware &&
         !customConfig.options.any((option) => option.name == 'vd-lavc-o')) {
-      await _applyOptionalCommand(nativePlayer, const ['set', 'vd-lavc-o', 'ndk_codec=0,async=1']);
+      await _applyOptionalCommand(nativePlayer, const [
+        'set',
+        'vd-lavc-o',
+        'ndk_codec=0,async=1',
+      ]);
     }
   }
   final requestedHwdec = Platform.isAndroid && nativePlayer.useAndroidGpuNext
       ? await nativePlayer.getProperty('hwdec')
-      : !Platform.isAndroid && dolbyVisionFixEnabled &&
-          decoderPreference != DecoderPreference.hardwareCopy
+      : !Platform.isAndroid &&
+            dolbyVisionFixEnabled &&
+            decoderPreference != DecoderPreference.hardwareCopy
       ? 'no'
       : switch (decoderPreference) {
-          DecoderPreference.automatic => Platform.isAndroid ? 'mediacodec-copy' : 'auto-safe',
-          DecoderPreference.preferHardware => Platform.isAndroid ? 'mediacodec-copy' : 'auto',
+          DecoderPreference.automatic =>
+            Platform.isAndroid ? 'mediacodec-copy' : 'auto-safe',
+          DecoderPreference.preferHardware =>
+            Platform.isAndroid ? 'mediacodec-copy' : 'auto',
           DecoderPreference.hardwareCopy =>
             Platform.isAndroid ? 'mediacodec-copy' : 'auto-copy',
           DecoderPreference.preferSoftware => 'no',
@@ -363,6 +403,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       optionIssues: List.unmodifiable(optionIssues),
     );
   }
+
   if (deferPresentation == null) return presentation();
   deferPresentation(presentation);
   return MpvNativeOptionsResult(
@@ -388,7 +429,7 @@ Future<bool> applyMpvMusicSound(
       '@cove_music_sound',
     ], throwOnError: true);
   }
-  final filters=musicSoundFilters(preferences);
+  final filters = musicSoundFilters(preferences);
   if (filters.isEmpty) return false;
   await nativePlayer.command([
     'af',
@@ -532,16 +573,23 @@ Future<void> applyMpvNetworkRequestOptions(
 }) async {
   final nativePlayer = player.platform;
   if (nativePlayer is! NativePlayer) return;
-  if (hdr) await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
-  if (source != null &&
-      const {'http', 'https'}.contains(source.scheme)) {
+  if (hdr)
+    await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
+  if (source != null && const {'http', 'https'}.contains(source.scheme)) {
     try {
       final current = await nativePlayer.getProperty('demuxer-lavf-o');
       final options = MpvNetworkPolicy.reconnectOptions(
-        source, current, enabled: reconnect, skipDurationProbe: skipDurationProbe,
+        source,
+        current,
+        enabled: reconnect,
+        skipDurationProbe: skipDurationProbe,
       );
       if (options != null) {
-        await nativePlayer.command(['set', 'demuxer-lavf-o', options], throwOnError: true);
+        await nativePlayer.command([
+          'set',
+          'demuxer-lavf-o',
+          options,
+        ], throwOnError: true);
       }
     } on Object catch (error) {
       RuntimeDiagnosticLog.instance.record(

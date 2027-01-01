@@ -344,7 +344,9 @@ class _RemoteMediaPageState extends State<RemoteMediaPage> {
     return CovePageScaffold(
       title: context.l10n.text('远程媒体'),
       body: body,
-      onPrimaryAction: isWindowsDesktop && _connections.isEmpty ? null : _chooseProtocol,
+      onPrimaryAction: isWindowsDesktop && _connections.isEmpty
+          ? null
+          : _chooseProtocol,
       primaryActionIcon: Icons.add_rounded,
       primaryActionTooltip: context.l10n.text('添加远程媒体'),
     );

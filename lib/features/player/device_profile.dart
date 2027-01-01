@@ -87,12 +87,14 @@ class PlaybackRuntimeResolver {
         requestedPreference: preference,
         fallbackApplied: preference == PlaybackKernelPreference.media3,
       ),
-      PlaybackPlatform.linux || PlaybackPlatform.ios => PlaybackRuntimeResolution(
+      PlaybackPlatform.linux ||
+      PlaybackPlatform.ios => PlaybackRuntimeResolution(
         runtime: platform == PlaybackPlatform.linux
             ? PlaybackRuntime.linuxMpv
             : PlaybackRuntime.iosMpv,
         requestedPreference: preference,
-        fallbackApplied: preference == PlaybackKernelPreference.media3 ||
+        fallbackApplied:
+            preference == PlaybackKernelPreference.media3 ||
             preference == PlaybackKernelPreference.mdk,
       ),
       PlaybackPlatform.other => throw UnsupportedPlaybackRuntime(platform),

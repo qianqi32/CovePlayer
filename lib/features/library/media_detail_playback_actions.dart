@@ -135,7 +135,7 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
         _showError('此剧集没有可播放的单集');
         return;
       }
-      final selection = _selection(detail,item);
+      final selection = _selection(detail, item);
       await _startPlayback(
         detail,
         item,
@@ -210,7 +210,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
           longList: true,
           barrierLabel: context.l10n.text('关闭其他播放源'),
           builder: (context) => _OtherPlaybackSourceSheet(
-            serverPriority: widget.preferences.playerUiPreferences.externalSearchServerIds,
+            serverPriority:
+                widget.preferences.playerUiPreferences.externalSearchServerIds,
             showBadges: widget.preferences.playerUiPreferences.resourceBadges,
             useCupertinoStyle:
                 CoveDesignSystemScope.of(this.context) ==
@@ -308,12 +309,13 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     );
   }
 
-  List<Server> _otherSourceServers({bool downloads = false}) => externalSearchScope(
-    widget.sessionController?.servers ?? const <Server>[],
-    widget.preferences.playerUiPreferences,
-    current: _server,
-    downloads: downloads,
-  );
+  List<Server> _otherSourceServers({bool downloads = false}) =>
+      externalSearchScope(
+        widget.sessionController?.servers ?? const <Server>[],
+        widget.preferences.playerUiPreferences,
+        current: _server,
+        downloads: downloads,
+      );
 
   Set<String> _otherSourceTerms(MediaDetail detail, MediaItem item) =>
       item.type == 'Episode'
@@ -420,7 +422,8 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
           savedMaxBitrateMbps: savedMaxBitrateMbps,
         )),
       );
-      if (!mounted || generation != _detailGeneration ||
+      if (!mounted ||
+          generation != _detailGeneration ||
           ModalRoute.isCurrentOf(context) == false) {
         return;
       }
@@ -468,12 +471,18 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
           _recordServerPlayback(targetServer);
         },
       );
-      if (opened && mounted && targetServer.id == _server.id && item.id == _activeItem.id) {
+      if (opened &&
+          mounted &&
+          targetServer.id == _server.id &&
+          item.id == _activeItem.id) {
         if (_activeItem.externalProgress) {
           try {
             final items = await _repository.resumeItems(_server);
             if (!mounted || _activeItem.id != item.id) return;
-            _activeItem = items.where((entry) => entry.id == item.id).firstOrNull ?? _baseDetail ?? detail;
+            _activeItem =
+                items.where((entry) => entry.id == item.id).firstOrNull ??
+                _baseDetail ??
+                detail;
           } on Object {
             if (mounted) _showError('无法刷新外部续播位置');
             return;
@@ -564,8 +573,11 @@ extension _MediaDetailPlaybackActions on _MediaDetailPageState {
     if (widget.preferences.privatePlayback) return;
     if (item.seasonId?.isNotEmpty == true) {
       await widget.preferences.updatePlaybackSelection(
-        targetServer.id, targetServer.userId, PlaybackSelectionScope.season,
-        preference, scopeId: item.seasonId,
+        targetServer.id,
+        targetServer.userId,
+        PlaybackSelectionScope.season,
+        preference,
+        scopeId: item.seasonId,
       );
     }
     await widget.preferences.updatePlaybackSelection(
@@ -619,9 +631,7 @@ PlaybackMediaSource? _sourceForFingerprint(
   PlaybackMediaSource? result;
   var score = 0;
   for (final source in sources) {
-    final candidateScore = fingerprint.matchScore(
-      source.selectionFingerprint,
-    );
+    final candidateScore = fingerprint.matchScore(source.selectionFingerprint);
     if (candidateScore > score) {
       result = source;
       score = candidateScore;
@@ -706,9 +716,11 @@ class _ServerPlayerPageState extends State<_ServerPlayerPage> {
       if (!mounted || widget.abort.isCompleted) return;
       CoveDiscLaunchTransition.whenOrientationReady(context, () {
         if (widget.abort.isCompleted) return;
-        unawaited(_orientation.setDefaultOrientation(
-          widget.preferences.playbackPreferences().defaultOrientation,
-        ));
+        unawaited(
+          _orientation.setDefaultOrientation(
+            widget.preferences.playbackPreferences().defaultOrientation,
+          ),
+        );
         unawaited(_orientation.enter());
       }, onExit: _orientation.dispose);
     });
@@ -858,26 +870,27 @@ Future<void> startServerMediaPlayback(
     final cached = warmed;
     warmed = null;
     return _prepareServerPlayback(
-        playerContext,
-        warmed: cached,
-        startup: PlaybackStartup(started),
-        resumeFromList: resumeFromList,
-        abort: abort,
-        repository: repository,
-        preferences: preferences,
-        targetServer: targetServer,
-        item: item,
-        queue: queue,
-        series: series,
-        fromBeginning: fromBeginning,
-        mediaSourceId: mediaSourceId,
-        audioStreamIndex: audioStreamIndex,
-        subtitleStreamIndex: subtitleStreamIndex,
-        secondarySubtitleStreamIndex: secondarySubtitleStreamIndex,
-        subtitleSelectionDisabled: subtitleSelectionDisabled,
-        savedMaxBitrateMbps: savedMaxBitrateMbps,
-      );
+      playerContext,
+      warmed: cached,
+      startup: PlaybackStartup(started),
+      resumeFromList: resumeFromList,
+      abort: abort,
+      repository: repository,
+      preferences: preferences,
+      targetServer: targetServer,
+      item: item,
+      queue: queue,
+      series: series,
+      fromBeginning: fromBeginning,
+      mediaSourceId: mediaSourceId,
+      audioStreamIndex: audioStreamIndex,
+      subtitleStreamIndex: subtitleStreamIndex,
+      secondarySubtitleStreamIndex: secondarySubtitleStreamIndex,
+      subtitleSelectionDisabled: subtitleSelectionDisabled,
+      savedMaxBitrateMbps: savedMaxBitrateMbps,
+    );
   }
+
   var online = false;
   try {
     final discLaunch = CoveMotion.spatial(context)
@@ -888,12 +901,16 @@ Future<void> startServerMediaPlayback(
             item: item,
           )
         : null;
-    if (discLaunch != null || resumeFromList || defaultTargetPlatform == TargetPlatform.android) {
+    if (discLaunch != null ||
+        resumeFromList ||
+        defaultTargetPlatform == TargetPlatform.android) {
       await Navigator.of(context, rootNavigator: true).push(
         CovePlayerRoute<void>(
           settings: const RouteSettings(name: AppRoutes.player),
           discLaunch: discLaunch,
-          immediate: discLaunch == null && defaultTargetPlatform == TargetPlatform.android,
+          immediate:
+              discLaunch == null &&
+              defaultTargetPlatform == TargetPlatform.android,
           preference: preferences.motionPreference,
           builder: (_) => _ServerPlayerPage(
             preferences: preferences,

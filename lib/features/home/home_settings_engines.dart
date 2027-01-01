@@ -1,11 +1,18 @@
 part of 'home_page.dart';
 
 Future<void> _showConfigSummary(BuildContext context, String source) =>
-    showCoveDialog<void>(context, builder: (ctx) => CoveDialog(
-      title: const Text('mpv.conf 配置分类'),
-      content: SingleChildScrollView(child: Text(MpvCustomConfiguration.parse(source).summary)),
-      actions: [CoveDialogAction(label: '知道了', onPressed: () => Navigator.pop(ctx))],
-    ));
+    showCoveDialog<void>(
+      context,
+      builder: (ctx) => CoveDialog(
+        title: const Text('mpv.conf 配置分类'),
+        content: SingleChildScrollView(
+          child: Text(MpvCustomConfiguration.parse(source).summary),
+        ),
+        actions: [
+          CoveDialogAction(label: '知道了', onPressed: () => Navigator.pop(ctx)),
+        ],
+      ),
+    );
 
 extension _HomeSettingsEngines on _SettingsTabState {
   Widget _cacheUsageTile(BuildContext context, {required bool mpv}) =>
@@ -64,7 +71,10 @@ extension _HomeSettingsEngines on _SettingsTabState {
         subtitle: '使用显示同步与帧混合，高刷新率、HDR 和音乐播放时停用',
         value: preferences.playerUiPreferences.mpvSmoothMotionEnabled,
         onChanged: (value) => preferences.setPlayerUiPreferences(
-          preferences.playerUiPreferences.copyWith(mpvSmoothMotionEnabled: value)),
+          preferences.playerUiPreferences.copyWith(
+            mpvSmoothMotionEnabled: value,
+          ),
+        ),
       ),
       CoveSettingsChoiceTile<StreamingCacheSize>(
         icon: Icons.sd_storage_outlined,
@@ -76,10 +86,22 @@ extension _HomeSettingsEngines on _SettingsTabState {
             label: isWindowsDesktop ? '自动 · 仅 Wi-Fi 2 GB' : '自动 · 仅 Wi-Fi 1 GB',
           ),
           const CoveSettingsChoice(value: StreamingCacheSize.off, label: '关闭'),
-          const CoveSettingsChoice(value: StreamingCacheSize.mb256, label: '256 MB'),
-          const CoveSettingsChoice(value: StreamingCacheSize.mb512, label: '512 MB'),
-          const CoveSettingsChoice(value: StreamingCacheSize.gb1, label: '1 GB'),
-          const CoveSettingsChoice(value: StreamingCacheSize.gb2, label: '2 GB'),
+          const CoveSettingsChoice(
+            value: StreamingCacheSize.mb256,
+            label: '256 MB',
+          ),
+          const CoveSettingsChoice(
+            value: StreamingCacheSize.mb512,
+            label: '512 MB',
+          ),
+          const CoveSettingsChoice(
+            value: StreamingCacheSize.gb1,
+            label: '1 GB',
+          ),
+          const CoveSettingsChoice(
+            value: StreamingCacheSize.gb2,
+            label: '2 GB',
+          ),
         ],
         onSelected: preferences.setMpvStreamingCacheSize,
       ),
@@ -202,7 +224,10 @@ extension _HomeSettingsEngines on _SettingsTabState {
         choices: [
           ..._SettingsTabState._bufferByteLimitChoices,
           if (isWindowsDesktop)
-            const CoveSettingsChoice(value: BufferByteLimit.mib256, label: '256 MiB'),
+            const CoveSettingsChoice(
+              value: BufferByteLimit.mib256,
+              label: '256 MiB',
+            ),
         ],
         onSelected: preferences.setMpvBufferByteLimit,
       ),
@@ -480,7 +505,9 @@ extension _HomeSettingsEngines on _SettingsTabState {
       preferences.setMpvBufferTimeLimit(BufferTimeLimit.seconds60),
       preferences.setMpvBufferByteLimit(BufferByteLimit.mib64),
       preferences.setAnime4kMode(Anime4kMode.off),
-      preferences.setPlayerUiPreferences(preferences.playerUiPreferences.copyWith(mpvSmoothMotionEnabled: false)),
+      preferences.setPlayerUiPreferences(
+        preferences.playerUiPreferences.copyWith(mpvSmoothMotionEnabled: false),
+      ),
       preferences.setSecondarySubtitlePosition(0),
       preferences.setPrimaryAssOverride(SubtitleAssOverride.no),
       preferences.setSecondaryAssOverride(SubtitleAssOverride.strip),

@@ -63,14 +63,14 @@ class CoveCupertinoContentRail extends StatelessWidget {
     final width = CoveCupertinoLayout.isAndroidPad(context) && !hero
         ? (landscape || resume ? 240.0 : 132.0) * scale
         : (hero
-            ? 300.0
-            : resume
-            // Capy 基准：继续观看卡固定 156dp 宽，16:9 图 + 下方标题/元数据。
-            ? 156.0
-            : landscape
-            ? CoveCupertinoTokens.landscapeCardWidth
-            : CoveCupertinoTokens.posterCardWidth) *
-        scale;
+                  ? 300.0
+                  : resume
+                  // Capy 基准：继续观看卡固定 156dp 宽，16:9 图 + 下方标题/元数据。
+                  ? 156.0
+                  : landscape
+                  ? CoveCupertinoTokens.landscapeCardWidth
+                  : CoveCupertinoTokens.posterCardWidth) *
+              scale;
     final imageHeight = hero
         ? 190.0 * scale
         : width /
@@ -123,7 +123,9 @@ class CoveCupertinoContentRail extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: ShapeDecoration(
                                 color: const Color(0xCC000000),
-                                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(4)),
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -151,15 +153,19 @@ class CoveCupertinoContentRail extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: CoveTextStyle.footnote
                           .of(context, emphasized: true)
-                          .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                          .copyWith(
+                            color: CoveCupertinoColors.primaryText(context),
+                          ),
                     ),
                     Text(
                       metadataAt(index),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: CoveTextStyle.caption1.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                      style: CoveTextStyle.caption1
+                          .of(context)
+                          .copyWith(
+                            color: CoveCupertinoColors.secondaryText(context),
+                          ),
                     ),
                   ],
                 ],
@@ -196,14 +202,12 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
         (CoveCupertinoLayout.isAndroidPad(context) ? 135 : 124) * scale +
         (showTitle
             ? 14 +
-                  MediaQuery.textScalerOf(context).scale(
-                        CoveTextStyle.footnote.size,
-                      ) *
+                  MediaQuery.textScalerOf(context)
+                          .scale(CoveTextStyle.footnote.size) *
                       CoveTextStyle.footnote.leading /
                       CoveTextStyle.footnote.size +
-                  MediaQuery.textScalerOf(context).scale(
-                        CoveTextStyle.caption1.size,
-                      ) *
+                  MediaQuery.textScalerOf(context)
+                          .scale(CoveTextStyle.caption1.size) *
                       CoveTextStyle.caption1.leading /
                       CoveTextStyle.caption1.size
             : 0),
@@ -219,8 +223,12 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) * scale,
-              height: (CoveCupertinoLayout.isAndroidPad(context) ? 135 : 124) * scale,
+              width:
+                  (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) *
+                  scale,
+              height:
+                  (CoveCupertinoLayout.isAndroidPad(context) ? 135 : 124) *
+                  scale,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -240,7 +248,9 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: const Color(0xB3000000),
-                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(4)),
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -273,15 +283,18 @@ class CoveCupertinoLibraryRail extends StatelessWidget {
                 Text(
                   '$count 项',
                   maxLines: 1,
-                  style: CoveTextStyle.caption1.of(context).copyWith(
-                    color: CoveCupertinoColors.secondaryText(context),
-                  ),
+                  style: CoveTextStyle.caption1
+                      .of(context)
+                      .copyWith(
+                        color: CoveCupertinoColors.secondaryText(context),
+                      ),
                 ),
             ],
           ],
         );
         return SizedBox(
-          width: (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) * scale,
+          width:
+              (CoveCupertinoLayout.isAndroidPad(context) ? 240 : 188) * scale,
           child: onOpen == null
               ? content
               : AppleScopedCardButton(

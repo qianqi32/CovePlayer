@@ -84,18 +84,26 @@ extension _PlayerDecoder on _PlayerPageState {
       return widget.preferences.mpvDolbyVisionMode;
     }
     return _pendingDecoder == DecoderPreference.hardwareCopy
-        ? MpvDolbyVisionMode.hardware : MpvDolbyVisionMode.software;
+        ? MpvDolbyVisionMode.hardware
+        : MpvDolbyVisionMode.software;
   }
 
-  DecoderPreference get _currentDecoder => _pendingDecoder ??
-      (_requestDvCorrection ? _dvMode.decoder : _usesMpv
-          ? _preferences.mpvDecoderPreference : _preferences.exoVideoDecoderPreference);
+  DecoderPreference get _currentDecoder =>
+      _pendingDecoder ??
+      (_requestDvCorrection
+          ? _dvMode.decoder
+          : _usesMpv
+          ? _preferences.mpvDecoderPreference
+          : _preferences.exoVideoDecoderPreference);
 
   Future<void> _persistDecoder(DecoderPreference value, bool mpv) async {
     try {
       if (mpv && _requestDvCorrection) {
-        await widget.preferences.setMpvDolbyVisionMode(value == DecoderPreference.hardwareCopy
-            ? MpvDolbyVisionMode.hardware : MpvDolbyVisionMode.software);
+        await widget.preferences.setMpvDolbyVisionMode(
+          value == DecoderPreference.hardwareCopy
+              ? MpvDolbyVisionMode.hardware
+              : MpvDolbyVisionMode.software,
+        );
       } else if (mpv) {
         await widget.preferences.setMpvDecoderPreference(value);
       } else {

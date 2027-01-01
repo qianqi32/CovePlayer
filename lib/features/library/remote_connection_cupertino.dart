@@ -1,4 +1,5 @@
 part of 'remote_media_page.dart';
+
 class _CupertinoRemoteConnectionPage extends StatefulWidget {
   const _CupertinoRemoteConnectionPage({
     required this.protocol,
@@ -86,9 +87,7 @@ class _CupertinoRemoteConnectionPageState
       showCoveFeedback(
         context,
         context.l10n.text(
-          _isWebDav
-              ? '请输入有效的 HTTP(S) WebDAV 根地址和名称'
-              : '请输入有效的 SMB 主机、共享根目录和名称',
+          _isWebDav ? '请输入有效的 HTTP(S) WebDAV 根地址和名称' : '请输入有效的 SMB 主机、共享根目录和名称',
         ),
         severity: CoveFeedbackSeverity.error,
       );
@@ -128,16 +127,14 @@ class _CupertinoRemoteConnectionPageState
 
   Widget _divider(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: 16),
-    child: Container(
-      height: .5,
-      color: CoveCupertinoColors.hairline(context),
-    ),
+    child: Container(height: .5, color: CoveCupertinoColors.hairline(context)),
   );
 
   @override
   Widget build(BuildContext context) {
     final text = context.l10n;
-    final title = '${widget.initialValue == null ? '添加' : '编辑'} $_protocolTitle';
+    final title =
+        '${widget.initialValue == null ? '添加' : '编辑'} $_protocolTitle';
     final tint = CupertinoDynamicColor.resolve(_protocolTint, context);
     final accent = CoveCupertinoColors.controlAccent(context);
     return CupertinoPageScaffold(
@@ -175,7 +172,9 @@ class _CupertinoRemoteConnectionPageState
                           ),
                           padding: EdgeInsets.zero,
                           onPressed: () => Navigator.of(context).pop(),
-                          foregroundColor: CoveCupertinoColors.primaryText(context),
+                          foregroundColor: CoveCupertinoColors.primaryText(
+                            context,
+                          ),
                           child: const CoveCupertinoFloatingSurface(
                             shape: BoxShape.circle,
                             child: SizedBox.square(
@@ -274,9 +273,7 @@ class _CupertinoRemoteConnectionPageState
                             if (!_isWebDav) ...[
                               _divider(context),
                               _textRow(
-                                label: text.text(
-                                  '共享目录',
-                                ),
+                                label: text.text('共享目录'),
                                 controller: _root,
                                 placeholder: '/media',
                               ),

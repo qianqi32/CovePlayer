@@ -124,7 +124,10 @@ void main() {
       addTearDown(catalog.dispose);
       final packs = await catalog.load();
       expect(packs, isEmpty);
-      expect(ServerIconCatalog.recommendedPacks.map((p) => p.url).toSet(), hasLength(9));
+      expect(
+        ServerIconCatalog.recommendedPacks.map((p) => p.url).toSet(),
+        hasLength(9),
+      );
       expect(client.requests, isEmpty);
       final url = ServerIconCatalog.recommendedPacks.first.url;
       await catalog.add(

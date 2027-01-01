@@ -99,7 +99,11 @@ class _IconGridTile extends StatelessWidget {
     if (style == CoveInterfaceStyle.fluent) {
       return CoveWindowsFluentTheme(
         child: selected
-            ? CoveDesktopPill(selected:true,onPressed: onPressed, child: _content())
+            ? CoveDesktopPill(
+                selected: true,
+                onPressed: onPressed,
+                child: _content(),
+              )
             : CoveDesktopPill(onPressed: onPressed, child: _content()),
       );
     }

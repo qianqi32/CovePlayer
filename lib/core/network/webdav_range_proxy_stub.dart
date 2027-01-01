@@ -11,12 +11,11 @@ class WebDavProxyFile {
 }
 
 typedef WebDavProxyStat = Future<WebDavProxyFile> Function(Uri resource);
-typedef WebDavProxyOpenRead =
-    Future<Stream<List<int>>> Function(
-      Uri resource, {
-      int? start,
-      int? endExclusive,
-    });
+typedef WebDavProxyOpenRead = Future<Stream<List<int>>> Function(
+  Uri resource, {
+  int? start,
+  int? endExclusive,
+});
 
 /// Browsers cannot host the source-owned loopback Range proxy.
 class WebDavRangeProxy {

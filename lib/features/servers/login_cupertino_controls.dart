@@ -1,4 +1,5 @@
 part of 'login_page.dart';
+
 extension _LoginCupertinoControls on _LoginPageState {
   Widget _cupertinoField({
     required String label,
@@ -116,10 +117,7 @@ extension _LoginCupertinoControls on _LoginPageState {
 
   Widget _insetDivider(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: 16),
-    child: Container(
-      height: .5,
-      color: CoveCupertinoColors.hairline(context),
-    ),
+    child: Container(height: .5, color: CoveCupertinoColors.hairline(context)),
   );
 
   Widget _cupertinoRouteManagement(BuildContext context) => CupertinoButton(

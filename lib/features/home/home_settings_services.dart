@@ -2,11 +2,17 @@ part of 'home_page.dart';
 
 extension _HomeSettingsServices on _SettingsTabState {
   void _openWebhooks(BuildContext context) => Navigator.of(context).push(
-    covePageRoute<void>(preferences: preferences, builder: (_) => const SubscriptionWebhookSettingsPage()),
+    covePageRoute<void>(
+      preferences: preferences,
+      builder: (_) => const SubscriptionWebhookSettingsPage(),
+    ),
   );
   List<Widget> _syncTiles(BuildContext context) => [
-    CoveSettingsTile(title: '订阅 Webhook', icon: Icons.webhook,
-      onTap: () => _openWebhooks(context)),
+    CoveSettingsTile(
+      title: '订阅 Webhook',
+      icon: Icons.webhook,
+      onTap: () => _openWebhooks(context),
+    ),
     CoveSettingsTile(
       title: 'MoviePilot',
       icon: CupertinoIcons.bookmark_fill,
@@ -31,15 +37,15 @@ extension _HomeSettingsServices on _SettingsTabState {
     ),
     if (!isWindowsDesktop)
       CoveSettingsTile(
-      icon: Icons.sync_alt_outlined,
-      title: '同步',
-      onTap: () => Navigator.of(context).push(
-        covePageRoute<void>(
-          preferences: preferences,
-          builder: (_) => SyncSettingsPage(preferences: preferences),
+        icon: Icons.sync_alt_outlined,
+        title: '同步',
+        onTap: () => Navigator.of(context).push(
+          covePageRoute<void>(
+            preferences: preferences,
+            builder: (_) => SyncSettingsPage(preferences: preferences),
+          ),
         ),
       ),
-    ),
   ];
 
   void _openTmdbSettings(BuildContext context) {

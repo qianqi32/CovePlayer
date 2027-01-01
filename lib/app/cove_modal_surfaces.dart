@@ -120,14 +120,21 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
                 ),
           ),
         ),
-        CoveInterfaceStyle.cupertino => CoveCupertinoLayout.usesAndroidStyle(context)
-            ? CoveCupertinoModalSurface(
-                child: Material(type: MaterialType.transparency, child: dialog.child),
-              )
-            : CupertinoPopupSurface(
-                isSurfacePainted: true,
-                child: Material(type: MaterialType.transparency, child: dialog.child),
-              ),
+        CoveInterfaceStyle.cupertino =>
+          CoveCupertinoLayout.usesAndroidStyle(context)
+              ? CoveCupertinoModalSurface(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: dialog.child,
+                  ),
+                )
+              : CupertinoPopupSurface(
+                  isSurfacePainted: true,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: dialog.child,
+                  ),
+                ),
         CoveInterfaceStyle.material3 => child,
       };
     }
@@ -148,30 +155,29 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
               .toList(growable: false),
         ),
       ),
-      CoveInterfaceStyle.cupertino =>
-        CoveCupertinoAlert(
-          title: dialog.title,
-          content: dialog.content,
-          constraints: dialog.constraints,
-          actions: [
-            for (final action in dialog.actions ?? const <Widget>[])
-              if (action is CoveButton)
-                CoveCupertinoAlertAction(
-                  primary: action.tone == CoveButtonTone.filled,
-                  destructive: action.tone == CoveButtonTone.destructive,
-                  onPressed: action.onPressed,
-                  child: action.content,
-                )
-              else if (action is ButtonStyleButton && action.child != null)
-                CoveCupertinoAlertAction(
-                  primary: action is FilledButton,
-                  onPressed: action.onPressed,
-                  child: action.child!,
-                )
-              else
-                action,
-          ],
-        ),
+      CoveInterfaceStyle.cupertino => CoveCupertinoAlert(
+        title: dialog.title,
+        content: dialog.content,
+        constraints: dialog.constraints,
+        actions: [
+          for (final action in dialog.actions ?? const <Widget>[])
+            if (action is CoveButton)
+              CoveCupertinoAlertAction(
+                primary: action.tone == CoveButtonTone.filled,
+                destructive: action.tone == CoveButtonTone.destructive,
+                onPressed: action.onPressed,
+                child: action.content,
+              )
+            else if (action is ButtonStyleButton && action.child != null)
+              CoveCupertinoAlertAction(
+                primary: action is FilledButton,
+                onPressed: action.onPressed,
+                child: action.child!,
+              )
+            else
+              action,
+        ],
+      ),
       CoveInterfaceStyle.material3 => child,
     };
   }
@@ -179,7 +185,8 @@ class CoveAdaptiveDialogContent extends StatelessWidget {
 
 Widget _coveWindowsDialogAction(Widget action) {
   if ((action is FilledButton || action is ElevatedButton) &&
-      action is ButtonStyleButton && action.child != null) {
+      action is ButtonStyleButton &&
+      action.child != null) {
     return FilledButton(
       autofocus: action.autofocus,
       focusNode: action.focusNode,
@@ -273,22 +280,24 @@ class CoveModalHeader extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerRight,
                     heightFactor: 1,
-                    child: cupertinoTrailing ?? Semantics(
-                      button: true,
-                      label: context.l10n.text('关闭'),
-                      child: CupertinoButton(
-                        minimumSize: const Size.square(40),
-                        padding: EdgeInsets.zero,
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Icon(
-                          CupertinoIcons.xmark,
-                          size: 18,
-                          color: CupertinoColors.secondaryLabel.resolveFrom(
-                            context,
+                    child:
+                        cupertinoTrailing ??
+                        Semantics(
+                          button: true,
+                          label: context.l10n.text('关闭'),
+                          child: CupertinoButton(
+                            minimumSize: const Size.square(40),
+                            padding: EdgeInsets.zero,
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: Icon(
+                              CupertinoIcons.xmark,
+                              size: 18,
+                              color: CupertinoColors.secondaryLabel.resolveFrom(
+                                context,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -400,8 +409,11 @@ class CoveModalSheetContent extends StatelessWidget {
               ),
             Flexible(
               child: ListView(
-                controller: scrollController ?? (ModalRoute.of(context) is prism.SnapSheetRoute
-                    ? PrimaryScrollController.maybeOf(context) : null),
+                controller:
+                    scrollController ??
+                    (ModalRoute.of(context) is prism.SnapSheetRoute
+                        ? PrimaryScrollController.maybeOf(context)
+                        : null),
                 shrinkWrap: true,
                 primary: false,
                 physics: scrollController == null
@@ -526,7 +538,7 @@ class _CoveWindowsModalSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CoveWindowsFluentTheme(
-child:CoveDesktopPanel(radius:22,child:child),
+      child: CoveDesktopPanel(radius: 22, child: child),
     );
   }
 }

@@ -167,7 +167,9 @@ class _FeaturedMedia extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                   ),
-                  if (metadata.isNotEmpty || item.rating != null || item.tmdbId != null) ...[
+                  if (metadata.isNotEmpty ||
+                      item.rating != null ||
+                      item.tmdbId != null) ...[
                     const SizedBox(height: 7),
                     DecoratedBox(
                       decoration: ShapeDecoration(

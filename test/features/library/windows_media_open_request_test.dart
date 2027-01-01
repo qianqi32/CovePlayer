@@ -52,9 +52,8 @@ void main() {
   });
 
   test('Windows runner and Dart use the same playable extension whitelist', () {
-    final source = File(
-      'windows/runner/windows_open_request.cpp',
-    ).readAsStringSync();
+    final source = File('windows/runner/windows_open_request.cpp')
+        .readAsStringSync();
     final definition = RegExp(
       r'kPlayableExtensionsCsv\[\]\s*=\s*((?:\s*L"[^"]*"\s*)+);',
       multiLine: true,
@@ -71,9 +70,8 @@ void main() {
   });
 
   test('Windows relay contract keeps IPC and registration user-scoped', () {
-    final source = File(
-      'windows/runner/windows_open_request.cpp',
-    ).readAsStringSync();
+    final source = File('windows/runner/windows_open_request.cpp')
+        .readAsStringSync();
     expect(source, contains('PIPE_REJECT_REMOTE_CLIENTS'));
     expect(source, contains('kMaximumRequestBytes = 32 * 1024'));
     expect(source, contains('D:P(A;;GA;;;SY)(A;;GA;;;'));

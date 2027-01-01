@@ -254,7 +254,8 @@ class PlaybackInspectorSnapshot {
     videoBitDepth: videoBitDepth ?? this.videoBitDepth,
     renderedFrames: renderedFrames ?? this.renderedFrames,
     decoderDrops: decoderDrops ?? this.decoderDrops,
-    videoHardwareAvailable: videoHardwareAvailable ?? this.videoHardwareAvailable,
+    videoHardwareAvailable:
+        videoHardwareAvailable ?? this.videoHardwareAvailable,
     stallReason: stallReason ?? this.stallReason,
     videoDecoder: videoDecoder ?? this.videoDecoder,
     assCorrectionUs: assCorrectionUs ?? this.assCorrectionUs,
@@ -272,8 +273,12 @@ class PlaybackInspectorSnapshot {
     engineStage: engineStage ?? this.engineStage,
     decoderRequest: decoderRequest ?? this.decoderRequest,
     preloadStatus: preloadStatus ?? this.preloadStatus,
-    preloadReason: clearPreloadDetails ? preloadReason : preloadReason ?? this.preloadReason,
-    preloadBytes: clearPreloadDetails ? preloadBytes : preloadBytes ?? this.preloadBytes,
+    preloadReason: clearPreloadDetails
+        ? preloadReason
+        : preloadReason ?? this.preloadReason,
+    preloadBytes: clearPreloadDetails
+        ? preloadBytes
+        : preloadBytes ?? this.preloadBytes,
     preloadNegotiationMs: resetPreloadTiming
         ? null
         : preloadNegotiationMs ?? this.preloadNegotiationMs,
@@ -357,7 +362,8 @@ class PlaybackSessionDiagnosticEvent {
     if (retryAttempt != null) lines.add('attempt=$retryAttempt');
     if (retryDelayMs != null) lines.add('scheduled_delay_ms=$retryDelayMs');
     if (loadCanceled != null) lines.add('load_canceled=$loadCanceled');
-    if (fromEngine != null) lines.add('from=${_safeTechnicalValue(fromEngine)}');
+    if (fromEngine != null)
+      lines.add('from=${_safeTechnicalValue(fromEngine)}');
     if (toEngine != null) lines.add('to=${_safeTechnicalValue(toEngine)}');
     if (reason != null) lines.add('reason=${_safeTechnicalValue(reason)}');
     if (status != null) lines.add('status=${_safeTechnicalValue(status)}');
@@ -594,8 +600,10 @@ class PlaybackSupportBundle {
     'HDR format: ${_safeTechnicalValue(snapshot.videoHdrFormat)}',
     'DV details: ${snapshot.dvDetails ?? PlaybackSupportBundle.unavailable}',
     'HDR capabilities: ${snapshot.displayHdr ?? PlaybackSupportBundle.unavailable}',
-    if (snapshot.mpvDvProfile != null) 'MPV DV profile: ${snapshot.mpvDvProfile}',
-    if (snapshot.enhancementStatus != null) 'MPV EL: ${snapshot.enhancementStatus}',
+    if (snapshot.mpvDvProfile != null)
+      'MPV DV profile: ${snapshot.mpvDvProfile}',
+    if (snapshot.enhancementStatus != null)
+      'MPV EL: ${snapshot.enhancementStatus}',
     if (snapshot.renderTelemetry case final layers?) layers.summary,
     'Render path: ${snapshot.renderPath ?? PlaybackSupportBundle.unavailable}',
     if (snapshot.interpolation != null)
@@ -621,7 +629,8 @@ class PlaybackSupportBundle {
     'Next preload bytes: ${snapshot.preloadBytes ?? unavailable}',
     'Media source takeover: ${_safeTechnicalValue(snapshot.preloadTakeover)}',
     'Next preload negotiation (ms): ${snapshot.preloadNegotiationMs ?? unavailable}',
-    for (final metric in snapshot.startupMetrics.entries) '${metric.key}: ${metric.value}',
+    for (final metric in snapshot.startupMetrics.entries)
+      '${metric.key}: ${metric.value}',
     'Episode switch to first frame (ms): ${snapshot.switchFirstFrameMs ?? unavailable}',
     'Current playback read cached data within the preloaded range: ${snapshot.preloadRangeReused ? 'observed' : unavailable}',
     'Network status: $unavailable',
@@ -984,12 +993,14 @@ bool _isAudioOutput(String value) {
   if (match == null || (match.group(1) == null && match.group(2) == null)) {
     return false;
   }
-  if (match.group(1) != null && int.parse(match.group(1)!) > 768000) return false;
+  if (match.group(1) != null && int.parse(match.group(1)!) > 768000)
+    return false;
   if (match.group(2) != null && int.parse(match.group(2)!) > 64) return false;
-  return value == [
-    if (match.group(1) != null) '${match.group(1)} Hz',
-    if (match.group(2) != null) '${match.group(2)} ch',
-  ].join(' / ');
+  return value ==
+      [
+        if (match.group(1) != null) '${match.group(1)} Hz',
+        if (match.group(2) != null) '${match.group(2)} ch',
+      ].join(' / ');
 }
 
 bool _isKnownCodecOrMimeList(String value) {

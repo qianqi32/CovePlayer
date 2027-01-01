@@ -19,8 +19,7 @@ void main() {
         playMethod: 'DirectPlay',
         category: 'network',
         failureStage: 'source-open',
-        message:
-            'Private Film failed at https://emby.example.com/Videos/1?api_key=secret; Authorization: Bearer header-secret',
+        message: 'Private Film failed at https://emby.example.com/Videos/1?api_key=secret; Authorization: Bearer header-secret',
         sensitiveValues: const [
           'Private Film',
           'https://emby.example.com',
@@ -130,34 +129,31 @@ void main() {
     expect(sanitizePlaybackTechnicalValue('Private Film'), isNull);
   });
 
-  test(
-    'support bundle accepts safe app versions without widening technical values',
-    () {
-      final bundle = PlaybackSessionDiagnostics()
+  test('support bundle accepts safe app versions without widening technical values', () {
+    final bundle = PlaybackSessionDiagnostics()
+        .buildBundle(
+          PlaybackInspectorSnapshot.initial(
+            engine: 'Media3',
+            playMethod: 'DirectPlay',
+          ),
+          appVersion: '0.1.0+7',
+        )
+        .toPlainText();
+
+    expect(bundle, contains('App version: 0.1.0+7'));
+    expect(
+      PlaybackSessionDiagnostics()
           .buildBundle(
             PlaybackInspectorSnapshot.initial(
               engine: 'Media3',
               playMethod: 'DirectPlay',
             ),
-            appVersion: '0.1.0+7',
+            appVersion: 'Private Film https://example.com',
           )
-          .toPlainText();
-
-      expect(bundle, contains('App version: 0.1.0+7'));
-      expect(
-        PlaybackSessionDiagnostics()
-            .buildBundle(
-              PlaybackInspectorSnapshot.initial(
-                engine: 'Media3',
-                playMethod: 'DirectPlay',
-              ),
-              appVersion: 'Private Film https://example.com',
-            )
-            .toPlainText(),
-        contains('App version: Unavailable'),
-      );
-    },
-  );
+          .toPlainText(),
+      contains('App version: Unavailable'),
+    );
+  });
 
   test('technical values reject title and token shaped identifiers', () {
     const unsafeValues = <String>[
@@ -213,9 +209,8 @@ void main() {
 
   test('MPV subtitle delay applies on startup and preference changes', () {
     final mpvVideo = readDartLibrary('lib/player/mpv_video.dart');
-    final mpvOptions = File(
-      'lib/player/mpv_native_options_io.dart',
-    ).readAsStringSync();
+    final mpvOptions = File('lib/player/mpv_native_options_io.dart')
+        .readAsStringSync();
 
     expect(mpvVideo, contains('oldWidget.subtitleDelayMilliseconds'));
     expect(mpvVideo, contains('subtitleStyleChanged || subtitleDelayChanged'));

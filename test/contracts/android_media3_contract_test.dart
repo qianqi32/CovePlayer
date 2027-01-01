@@ -64,10 +64,7 @@ void main() {
     );
     expect(activity, contains('private class OfflineCacheOnlyDataSource'));
     expect(activity, contains('throw OfflineCacheMissException()'));
-    expect(
-      activity,
-      isNot(contains('CacheDataSource.FLAG_BLOCK_ON_CACHE')),
-    );
+    expect(activity, isNot(contains('CacheDataSource.FLAG_BLOCK_ON_CACHE')));
   });
 
   test('Android Media3 isolates remote media headers from subtitles', () {
@@ -136,9 +133,8 @@ void main() {
     () {
       final dartView = File('lib/player/media3_video.dart').readAsStringSync();
       final activity = _media3Sources();
-      final contract = File(
-        'lib/player/platform_channel_contract.dart',
-      ).readAsStringSync();
+      final contract = File('lib/player/platform_channel_contract.dart')
+          .readAsStringSync();
 
       expect(
         dartView,
@@ -187,7 +183,12 @@ void main() {
   test('Android Media3 maps bitmap subtitle codecs explicitly', () {
     final activity = _media3Sources();
 
-    expect(activity, contains('"pgs", "sup", "pgssub", "hdmv_pgs_subtitle" -> "application/pgs"'));
+    expect(
+      activity,
+      contains(
+        '"pgs", "sup", "pgssub", "hdmv_pgs_subtitle" -> "application/pgs"',
+      ),
+    );
     expect(activity, contains('"ass", "ssa" -> "text/x-ssa"'));
     expect(activity, contains('subtitleMimeTypeForUrl(subtitle.url)'));
   });
@@ -206,7 +207,9 @@ void main() {
     expect(activity, contains('renderedVideo && !runtimeRetryUsed'));
     expect(
       activity,
-      contains('"stage" to if (earlyStreamFailure) "after-first-frame" else "decoder"'),
+      contains(
+        '"stage" to if (earlyStreamFailure) "after-first-frame" else "decoder"',
+      ),
     );
     for (final category in [
       'authentication',
@@ -233,7 +236,10 @@ void main() {
   test('Android Media3 waits for connectivity without unbounded loading', () {
     final activity = _media3Sources();
 
-    expect(activity, contains('registerDefaultNetworkCallback(callback, retryHandler)'));
+    expect(
+      activity,
+      contains('registerDefaultNetworkCallback(callback, retryHandler)'),
+    );
     expect(activity, contains('override fun onAvailable(network: Network)'));
     expect(activity, contains('!hasDefaultNetwork(context)'));
     expect(activity, contains('return manager.activeNetwork != null'));
@@ -270,33 +276,30 @@ void main() {
     }
   });
 
-  test(
-    'PlaybackService stops only its active reporter before player release',
-    () {
-      final service = File(
-        'android/app/src/main/kotlin/com/coveplayer/app/PlaybackService.kt',
-      ).readAsStringSync();
+  test('PlaybackService stops only its active reporter before player release', () {
+    final service = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/PlaybackService.kt',
+    ).readAsStringSync();
 
-      expect(service, contains('instance = this'));
-      expect(service, contains('if (instance === this) instance = null'));
-      expect(
-        service,
-        contains('private fun stopPlayback(expectedPlayer: Player?)'),
-      );
-      expect(
-        service,
-        contains(
-          'if (expectedPlayer != null && activePlayer !== expectedPlayer) return',
-        ),
-      );
-      expect(service, contains('reporter?.stop(reportStopped = true)'));
-      expect(service, contains('service?.stopPlayback(player)'));
-      expect(
-        service,
-        contains('if (service == null) context.stopService(intent(context))'),
-      );
-    },
-  );
+    expect(service, contains('instance = this'));
+    expect(service, contains('if (instance === this) instance = null'));
+    expect(
+      service,
+      contains('private fun stopPlayback(expectedPlayer: Player?)'),
+    );
+    expect(
+      service,
+      contains(
+        'if (expectedPlayer != null && activePlayer !== expectedPlayer) return',
+      ),
+    );
+    expect(service, contains('reporter?.stop(reportStopped = true)'));
+    expect(service, contains('service?.stopPlayback(player)'));
+    expect(
+      service,
+      contains('if (service == null) context.stopService(intent(context))'),
+    );
+  });
 
   test(
     'PiP lifecycle is reported through the existing Media3 event session',

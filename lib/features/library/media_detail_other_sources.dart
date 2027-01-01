@@ -6,8 +6,7 @@ chooseCupertinoPlaybackSource(
   OtherPlaybackSourceSearchResult result, {
   required bool showBadges,
   List<String> serverPriority = const [],
-  }
-) async {
+}) async {
   final selection = await showCoveAdaptiveSheet<_OtherPlaybackSourceSelection>(
     context,
     longList: true,
@@ -176,7 +175,8 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
       if (leftSelected != rightSelected) return leftSelected ? -1 : 1;
       final order = widget.serverPriority;
       if (order.isNotEmpty) {
-        final rank = order.indexOf(left.entry.server.id)
+        final rank = order
+            .indexOf(left.entry.server.id)
             .compareTo(order.indexOf(right.entry.server.id));
         if (rank != 0) return rank;
       }
@@ -407,17 +407,17 @@ class _OtherPlaybackSourceSheetState extends State<_OtherPlaybackSourceSheet> {
         cupertinoTrailing: widget.onRefresh == null
             ? null
             : Semantics(
-              button: true,
-              label: context.l10n.text('刷新资源'),
-              child: cupertino.CupertinoButton(
-                minimumSize: const Size.square(40),
-                padding: EdgeInsets.zero,
-                onPressed: _refreshing ? null : _refresh,
-                child: _refreshing
-                    ? const cupertino.CupertinoActivityIndicator(radius: 9)
-                    : const Icon(cupertino.CupertinoIcons.refresh, size: 21),
+                button: true,
+                label: context.l10n.text('刷新资源'),
+                child: cupertino.CupertinoButton(
+                  minimumSize: const Size.square(40),
+                  padding: EdgeInsets.zero,
+                  onPressed: _refreshing ? null : _refresh,
+                  child: _refreshing
+                      ? const cupertino.CupertinoActivityIndicator(radius: 9)
+                      : const Icon(cupertino.CupertinoIcons.refresh, size: 21),
+                ),
               ),
-            ),
       ),
       Flexible(
         child: ListView(

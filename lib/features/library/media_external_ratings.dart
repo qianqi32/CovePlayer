@@ -151,7 +151,8 @@ class _RatingsState extends State<MediaExternalRatings> {
     }
     final badges = ratingBadges(item, values, fallback?.voteAverage);
     if (badges.isEmpty) return const SizedBox.shrink();
-    return widget.builder?.call(badges) ?? CupertinoDetailRatingsRow(badges: badges);
+    return widget.builder?.call(badges) ??
+        CupertinoDetailRatingsRow(badges: badges);
   }
 }
 

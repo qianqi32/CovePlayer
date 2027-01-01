@@ -244,11 +244,16 @@ extension _MediaDetailFluent on _DetailContentState {
                                             .textTheme
                                             .bodyMedium,
                                       ),
-                                      SubscriptionButton.forDetail(contextDetail ?? resolvedDetail),
+                                      SubscriptionButton.forDetail(
+                                        contextDetail ?? resolvedDetail,
+                                      ),
                                       MediaExternalRatings(
                                         tmdb: widget.tmdb,
                                         item: resolvedDetail,
-                                        builder: (badges) => _WindowsDetailRatingsRow(badges: badges),
+                                        builder: (badges) =>
+                                            _WindowsDetailRatingsRow(
+                                              badges: badges,
+                                            ),
                                       ),
                                     ],
                                   ),

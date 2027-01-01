@@ -8,7 +8,9 @@ extension _MediaDetailCastActions on _MediaDetailPageState {
     _updateState(() => _isStartingPlayback = true);
     try {
       final resumePosition =
-          !privatePlayback && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+          !privatePlayback &&
+              !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.windows
           ? await resolveExternalMpvResumePosition(
               context,
               server: _server,

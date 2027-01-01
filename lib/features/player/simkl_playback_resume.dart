@@ -85,10 +85,13 @@ Future<SimklPlaybackSelection?> resolveSimklPlayback({
         final localTime = metadata.lastPlayedAt;
         final remoteTime = record.pausedAt;
         if (localTime != null && remoteTime != null) {
-          position = remoteTime.isAfter(localTime) ? simklPosition : knownServerPosition ?? fallback.position;
+          position = remoteTime.isAfter(localTime)
+              ? simklPosition
+              : knownServerPosition ?? fallback.position;
         } else if (metadata.isPlayed && !metadata.hasResume) {
           position = Duration.zero;
-        } else if (knownServerPosition != null && localTime == null &&
+        } else if (knownServerPosition != null &&
+            localTime == null &&
             knownServerPosition <= Duration.zero) {
           position = simklPosition;
         } else if (knownServerPosition != null &&

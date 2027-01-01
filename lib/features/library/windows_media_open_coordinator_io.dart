@@ -106,10 +106,7 @@ class WindowsMediaOpenCoordinator {
     unawaited(
       navigator.push(
         CovePlayerRoute<void>(
-          discLaunch: CoveDiscLaunchConfig.forResource(
-            preferences,
-            resource,
-          ),
+          discLaunch: CoveDiscLaunchConfig.forResource(preferences, resource),
           settings: const RouteSettings(name: AppRoutes.player),
           preference: preferences.motionPreference,
           builder: (_) => LocalMediaPlayerPage(

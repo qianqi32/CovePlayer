@@ -142,7 +142,8 @@ void main() {
         reportStore: _ThrowingStore(),
         environmentLoader: () async =>
             throw StateError('device info unavailable'),
-        previousExitLoader: () async => PreviousExitInfo(platform: PreviousExitPlatform.android,
+        previousExitLoader: () async => PreviousExitInfo(
+          platform: PreviousExitPlatform.android,
           occurredAt: DateTime.utc(2026, 8, 22, 2),
           kind: PreviousExitKind.anr,
         ),
@@ -202,8 +203,11 @@ void main() {
       settings: MemoryCrashReportSettingsStore(),
       remote: _RemoteSink(),
       reportStore: store,
-      previousExitLoader: () async =>
-          PreviousExitInfo(platform: PreviousExitPlatform.android, occurredAt: occurredAt, kind: PreviousExitKind.crash),
+      previousExitLoader: () async => PreviousExitInfo(
+        platform: PreviousExitPlatform.android,
+        occurredAt: occurredAt,
+        kind: PreviousExitKind.crash,
+      ),
     );
 
     await reporter.initialize(installGlobalHandlers: false);

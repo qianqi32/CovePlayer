@@ -28,7 +28,11 @@ import 'cupertino_home_components.dart';
 import 'carousel_exclusion.dart';
 import 'cupertino_home_page_coordinator.dart';
 import 'cupertino_home_page_management.dart'
-    show CupertinoHomeManagerAction, CupertinoHomeManagerActionType, CupertinoServerPageIcon, CupertinoHomePageIconArtwork;
+    show
+        CupertinoHomeManagerAction,
+        CupertinoHomeManagerActionType,
+        CupertinoServerPageIcon,
+        CupertinoHomePageIconArtwork;
 import 'cupertino_custom_home_page.dart';
 import 'cupertino_library_controller.dart';
 import 'cupertino_public_home.dart';
@@ -90,7 +94,10 @@ class CupertinoHomeShell extends StatefulWidget {
 }
 
 class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
-  late final _data = CupertinoLibraryController(widget.session, preferences: widget.preferences);
+  late final _data = CupertinoLibraryController(
+    widget.session,
+    preferences: widget.preferences,
+  );
   late final _heroController = AppleHomeCarouselController(
     onAdvance: _advanceHero,
   );
@@ -128,7 +135,8 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     final selected = selection?.type == CupertinoHomePageSelectionType.custom
         ? pages.where((page) => page.id == selection?.id).firstOrNull
         : null;
-    return selected ?? (widget.session.servers.isEmpty ? pages.firstOrNull : null);
+    return selected ??
+        (widget.session.servers.isEmpty ? pages.firstOrNull : null);
   }
 
   CupertinoHomePageConfiguration? get _activeSourcePage {
@@ -239,14 +247,20 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
   }
 
   void _syncCarousel() {
-    _heroController.active = _selectedIndex == 0 && TickerMode.valuesOf(context).enabled &&
-        ModalRoute.isCurrentOf(context) != false && CoveMotion.spatial(context);
+    _heroController.active =
+        _selectedIndex == 0 &&
+        TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false &&
+        CoveMotion.spatial(context);
   }
 
   void _advanceHero() {
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
     final items = _appleFeaturedItems();
-    if (_selectedIndex != 0 || items.length < 2 || _heroController.positions.length != 1) {
+    if (_selectedIndex != 0 ||
+        items.length < 2 ||
+        _heroController.positions.length != 1) {
       return;
     }
     final next = (_heroIndex + 1) % items.length;
@@ -489,211 +503,223 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
           color: CoveCupertinoColors.baseBackground(context),
           child: CoveCupertinoGeneralScope(
             preferences: widget.preferences,
-            notifier: widget.preferences.cupertinoBackgroundStyle == CupertinoBackgroundStyle.artwork
+            notifier:
+                widget.preferences.cupertinoBackgroundStyle ==
+                    CupertinoBackgroundStyle.artwork
                 ? _homeArtwork
                 : null,
-            child: Builder(builder: (context) => Stack(
-              fit: StackFit.expand,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(
-                    top:
-                         !CoveCupertinoLayout.isAndroidPad(context) &&
-                            CoveCupertinoLayout.topNavigation(context) &&
-                            _selectedIndex != 0
-                        ? 56
-                        : 0,
-                  ),
-                  child: RepaintBoundary(
-                    child: IndexedStack(
-                    index: _selectedIndex,
-                    children: [
-                      TickerMode(
-                        enabled: _selectedIndex == 0,
-                        child: CoveCupertinoGeneralScope(
-                          preferences: widget.preferences,
-                          notifier: _homeArtwork,
-                          child: AnimatedBuilder(
-                            animation: _data.structureListenable,
-                            builder: (context, _) {
-                              final artworkIdentity = _homeArtworkIdentity;
-                              _scheduleHomeArtworkReset(artworkIdentity);
-                              return KeyedSubtree(
-                                key: ValueKey(_activeHomePageKey),
-                                child: CoveCupertinoArtworkOwner(
-                                  isCurrent: () =>
-                                      mounted &&
-                                      _homeArtworkIdentity ==
-                                          artworkIdentity &&
-                                      (ModalRoute.of(this.context)
-                                              ?.isCurrent ??
-                                          true),
-                                  child:
-                                      NotificationListener<
-                                        ScrollNotification
-                                      >(
-                                        onNotification: _onHomeScroll,
-                                        child:
-                                            NotificationListener<
-                                              AppleHomeDockBackdropNotification
-                                            >(
-                                              onNotification: (notification) {
-                                                _dockBackdrop.value = (
-                                                  _activeHomePageKey,
-                                                  notification.onMedia,
-                                                );
-                                                return true;
-                                              },
-                                              child: _home(context),
-                                            ),
-                                      ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      if (_visitedTabs.contains(1))
-                        TickerMode(
-                          enabled: _selectedIndex == 1,
-                          child: CupertinoWatchingPage(
-                            key: ValueKey(
-                              widget.session.servers
-                                  .map(
-                                    (server) => '${server.id}/${server.userId}',
-                                  )
-                                  .join('|'),
-                            ),
-                            session: widget.session,
-                            trakt: widget.preferences.trakt,
-                            onResume: _resume,
-                            preferences: widget.preferences,
-                          ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      if (_visitedTabs.contains(2))
-                        TickerMode(
-                          enabled: _selectedIndex == 2,
-                          child: CupertinoResourcesPage(
-                            session: widget.session,
-                            preferences: widget.preferences,
-                            onOpen: _openResource,
-                            onAddServer: widget.onAddServer,
-                            onBatchImport: widget.onBatchImport,
-                            onAddLocal: widget.onAddLocal,
-                            onLocal: widget.onLocal,
-                            onRemote: widget.onRemote,
-                            onEditServer: widget.onEditServer,
-                            onChangeServerIcon: widget.onChangeServerIcon,
-                            onShowServerStatistics:
-                                widget.onShowServerStatistics,
-                            onServerRoutes: widget.onServerRoutes,
-                            onChangeServerPassword:
-                                widget.onChangeServerPassword,
-                            onReauthenticate: widget.onReauthenticate,
-                            onNote: widget.onNote,
-                            onFolder: widget.onFolder,
-                            onPrivate: widget.onPrivate,
-                            onDeleteServer: widget.onDeleteServer,
-                          ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      if (_visitedTabs.contains(3))
-                        TickerMode(
-                          enabled: _selectedIndex == 3,
-                          child: widget.settings,
-                        )
-                      else
-                        const SizedBox.shrink(),
-                    ],
-                  ),
-                  ),
-                ),
-                if (!CoveCupertinoLayout.topNavigation(context))
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: MediaQuery.viewPaddingOf(context).bottom + 94,
-                    child: IgnorePointer(
-                      child: ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _dockCollapsed,
-                          _dockBackdrop,
-                          _data.structureListenable,
-                        ]),
-                        builder: (context, _) {
-                          if (_selectedIndex == 0 &&
-                              _dockCollapsed.value &&
-                              widget.preferences.cupertinoBottomBarBehavior !=
-                                  CupertinoBottomBarBehavior.alwaysVisible) {
-                            return const SizedBox.shrink();
-                          }
-                          final color = _selectedIndex == 0 &&
-                                  _dockBackdrop.value == (_activeHomePageKey, true)
-                              ? const Color(0xFF101218)
-                              : CoveCupertinoColors.background(context);
-                          return DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  color.withValues(alpha: 0),
-                                  color.withValues(alpha: .22),
-                                  color.withValues(alpha: .78),
-                                ],
+            child: Builder(
+              builder: (context) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top:
+                          !CoveCupertinoLayout.isAndroidPad(context) &&
+                              CoveCupertinoLayout.topNavigation(context) &&
+                              _selectedIndex != 0
+                          ? 56
+                          : 0,
+                    ),
+                    child: RepaintBoundary(
+                      child: IndexedStack(
+                        index: _selectedIndex,
+                        children: [
+                          TickerMode(
+                            enabled: _selectedIndex == 0,
+                            child: CoveCupertinoGeneralScope(
+                              preferences: widget.preferences,
+                              notifier: _homeArtwork,
+                              child: AnimatedBuilder(
+                                animation: _data.structureListenable,
+                                builder: (context, _) {
+                                  final artworkIdentity = _homeArtworkIdentity;
+                                  _scheduleHomeArtworkReset(artworkIdentity);
+                                  return KeyedSubtree(
+                                    key: ValueKey(_activeHomePageKey),
+                                    child: CoveCupertinoArtworkOwner(
+                                      isCurrent: () =>
+                                          mounted &&
+                                          _homeArtworkIdentity ==
+                                              artworkIdentity &&
+                                          (ModalRoute.of(this.context)
+                                                  ?.isCurrent ??
+                                              true),
+                                      child:
+                                          NotificationListener<
+                                            ScrollNotification
+                                          >(
+                                            onNotification: _onHomeScroll,
+                                            child:
+                                                NotificationListener<
+                                                  AppleHomeDockBackdropNotification
+                                                >(
+                                                  onNotification:
+                                                      (notification) {
+                                                        _dockBackdrop.value = (
+                                                          _activeHomePageKey,
+                                                          notification.onMedia,
+                                                        );
+                                                        return true;
+                                                      },
+                                                  child: _home(context),
+                                                ),
+                                          ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
-                          );
-                        },
+                          ),
+                          if (_visitedTabs.contains(1))
+                            TickerMode(
+                              enabled: _selectedIndex == 1,
+                              child: CupertinoWatchingPage(
+                                key: ValueKey(
+                                  widget.session.servers
+                                      .map(
+                                        (server) =>
+                                            '${server.id}/${server.userId}',
+                                      )
+                                      .join('|'),
+                                ),
+                                session: widget.session,
+                                trakt: widget.preferences.trakt,
+                                onResume: _resume,
+                                preferences: widget.preferences,
+                              ),
+                            )
+                          else
+                            const SizedBox.shrink(),
+                          if (_visitedTabs.contains(2))
+                            TickerMode(
+                              enabled: _selectedIndex == 2,
+                              child: CupertinoResourcesPage(
+                                session: widget.session,
+                                preferences: widget.preferences,
+                                onOpen: _openResource,
+                                onAddServer: widget.onAddServer,
+                                onBatchImport: widget.onBatchImport,
+                                onAddLocal: widget.onAddLocal,
+                                onLocal: widget.onLocal,
+                                onRemote: widget.onRemote,
+                                onEditServer: widget.onEditServer,
+                                onChangeServerIcon: widget.onChangeServerIcon,
+                                onShowServerStatistics:
+                                    widget.onShowServerStatistics,
+                                onServerRoutes: widget.onServerRoutes,
+                                onChangeServerPassword:
+                                    widget.onChangeServerPassword,
+                                onReauthenticate: widget.onReauthenticate,
+                                onNote: widget.onNote,
+                                onFolder: widget.onFolder,
+                                onPrivate: widget.onPrivate,
+                                onDeleteServer: widget.onDeleteServer,
+                              ),
+                            )
+                          else
+                            const SizedBox.shrink(),
+                          if (_visitedTabs.contains(3))
+                            TickerMode(
+                              enabled: _selectedIndex == 3,
+                              child: widget.settings,
+                            )
+                          else
+                            const SizedBox.shrink(),
+                        ],
                       ),
                     ),
                   ),
-                if (CoveCupertinoLayout.topNavigation(context))
-                  ValueListenableBuilder(
-                    valueListenable: _dockBackdrop,
-                    builder: (context, backdrop, _) => CoveCupertinoTabletNavigation(
-                    onMedia: _selectedIndex == 0 && backdrop == (_activeHomePageKey, true),
-                    index: _selectedIndex,
-                    onSearch: _openSearch,
-                    onChanged: (index) {
-                      _selectTab(index);
-                    },
-                  ))
-                else
-                  AnimatedBuilder(
-                    animation: Listenable.merge([
-                      _dockCollapsed,
-                      _dockBackdrop,
-                      _data.structureListenable,
-                    ]),
-                    builder: (context, _) => AppleNavigationDock(
-                      index: _selectedIndex,
-                      onMedia:
-                          _selectedIndex == 0 &&
-                          AppleHomeCanvas.usesPhoneLayout(context) &&
-                          !widget.session.isLoading &&
-                          _dockBackdrop.value == (_activeHomePageKey, true),
-                      collapsed:
-                          _selectedIndex == 0 &&
-                          _dockCollapsed.value &&
-                          widget.preferences.cupertinoBottomBarBehavior ==
-                              CupertinoBottomBarBehavior.collapse,
-                      hidden:
-                          _selectedIndex == 0 &&
-                          _dockCollapsed.value &&
-                          widget.preferences.cupertinoBottomBarBehavior ==
-                              CupertinoBottomBarBehavior.hide,
-                      onExpand: () => _dockCollapsed.value = false,
-                      onSearch: _openSearch,
-                      onChanged: _selectTab,
+                  if (!CoveCupertinoLayout.topNavigation(context))
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: MediaQuery.viewPaddingOf(context).bottom + 94,
+                      child: IgnorePointer(
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _dockCollapsed,
+                            _dockBackdrop,
+                            _data.structureListenable,
+                          ]),
+                          builder: (context, _) {
+                            if (_selectedIndex == 0 &&
+                                _dockCollapsed.value &&
+                                widget.preferences.cupertinoBottomBarBehavior !=
+                                    CupertinoBottomBarBehavior.alwaysVisible) {
+                              return const SizedBox.shrink();
+                            }
+                            final color =
+                                _selectedIndex == 0 &&
+                                    _dockBackdrop.value ==
+                                        (_activeHomePageKey, true)
+                                ? const Color(0xFF101218)
+                                : CoveCupertinoColors.background(context);
+                            return DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    color.withValues(alpha: 0),
+                                    color.withValues(alpha: .22),
+                                    color.withValues(alpha: .78),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                     ),
-                  ),
-              ],
-            )),
+                  if (CoveCupertinoLayout.topNavigation(context))
+                    ValueListenableBuilder(
+                      valueListenable: _dockBackdrop,
+                      builder: (context, backdrop, _) =>
+                          CoveCupertinoTabletNavigation(
+                            onMedia:
+                                _selectedIndex == 0 &&
+                                backdrop == (_activeHomePageKey, true),
+                            index: _selectedIndex,
+                            onSearch: _openSearch,
+                            onChanged: (index) {
+                              _selectTab(index);
+                            },
+                          ),
+                    )
+                  else
+                    AnimatedBuilder(
+                      animation: Listenable.merge([
+                        _dockCollapsed,
+                        _dockBackdrop,
+                        _data.structureListenable,
+                      ]),
+                      builder: (context, _) => AppleNavigationDock(
+                        index: _selectedIndex,
+                        onMedia:
+                            _selectedIndex == 0 &&
+                            AppleHomeCanvas.usesPhoneLayout(context) &&
+                            !widget.session.isLoading &&
+                            _dockBackdrop.value == (_activeHomePageKey, true),
+                        collapsed:
+                            _selectedIndex == 0 &&
+                            _dockCollapsed.value &&
+                            widget.preferences.cupertinoBottomBarBehavior ==
+                                CupertinoBottomBarBehavior.collapse,
+                        hidden:
+                            _selectedIndex == 0 &&
+                            _dockCollapsed.value &&
+                            widget.preferences.cupertinoBottomBarBehavior ==
+                                CupertinoBottomBarBehavior.hide,
+                        onExpand: () => _dockCollapsed.value = false,
+                        onSearch: _openSearch,
+                        onChanged: _selectTab,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -715,8 +741,7 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
         ? null
         : CupertinoServerPageIcon(server: server, size: 28);
     if (!CoveCupertinoLayout.usesAndroidStyle(context) ||
-        (_data.sources.isEmpty &&
-            _availablePages.isEmpty)) {
+        (_data.sources.isEmpty && _availablePages.isEmpty)) {
       return AppleHomeSourceControl(
         label: label,
         onPressed: _showPageManager,
@@ -783,8 +808,10 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     final customPage = _activeCustomPage;
     final noServers = widget.session.servers.isEmpty;
     final tmdb = widget.preferences.tmdbReadAccessToken.trim().isNotEmpty;
-    final hasContent = customPage != null &&
-        (customPage.carouselEnabled || customPage.components.any((c) => !c.hidden));
+    final hasContent =
+        customPage != null &&
+        (customPage.carouselEnabled ||
+            customPage.components.any((c) => !c.hidden));
     if (customPage != null &&
         (!noServers || (hasContent && (tmdb || !usesOnlyTmdb(customPage))))) {
       return _customHome(context, customPage);
@@ -823,17 +850,15 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
     preferences: widget.preferences,
     defaultServerId: _data.server?.id,
     sourcePage: sourcePage,
-    sourceFooter: Column(children: [
-      if (sourcePage) _homeFooter(context),
-      _editPageButton(),
-    ]),
+    sourceFooter: Column(
+      children: [if (sourcePage) _homeFooter(context), _editPageButton()],
+    ),
     sourceControl: _sourcePill(context),
     onOpen: _openFor,
     onResume: _resume,
     onOpenLibrary: (server, library) =>
         _libraryOpener(context, server)(library),
   );
-
 }
 
 void _openLibraryPage(BuildContext context, Server server, MediaItem library) {

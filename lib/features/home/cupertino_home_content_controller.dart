@@ -704,10 +704,13 @@ class CupertinoHomeContentController extends ChangeNotifier {
         page: page,
         region: source.watchRegion,
         weeklyTrend: source.tmdbQuery == CupertinoHomeTmdbQuery.weeklyTrend,
-        animationWeekday: source.tmdbQuery == CupertinoHomeTmdbQuery.animationDay
-            ? int.parse(source.filterId!) : null,
+        animationWeekday:
+            source.tmdbQuery == CupertinoHomeTmdbQuery.animationDay
+            ? int.parse(source.filterId!)
+            : null,
         decade: source.tmdbQuery == CupertinoHomeTmdbQuery.decade
-            ? int.parse(source.filterId!) : null,
+            ? int.parse(source.filterId!)
+            : null,
         topRated: source.tmdbQuery == CupertinoHomeTmdbQuery.topRated,
         genreId: source.tmdbQuery == CupertinoHomeTmdbQuery.genre
             ? source.filterId

@@ -324,7 +324,8 @@ class _CovePlayerAppState extends State<CovePlayerApp>
         networkPolicy: _preferences.offlineDownloadNetworkPolicy,
         storageReserve: _preferences.offlineDownloadStorageReserve,
         storageLimitGb: _preferences.playerUiPreferences.offlineLimitGb,
-        maxParallelDownloads: _preferences.playerUiPreferences.maxParallelDownloads,
+        maxParallelDownloads:
+            _preferences.playerUiPreferences.maxParallelDownloads,
       ).catchError((_) {}),
     );
   }

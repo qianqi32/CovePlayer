@@ -251,7 +251,12 @@ class BlurayIso {
             list.ascii(at + 7, 4) != 'M2TS') {
           break;
         }
-        items.add((name: name, start: begin, ticks: ticks, stc: list.getUint8(at + 13)));
+        items.add((
+          name: name,
+          start: begin,
+          ticks: ticks,
+          stc: list.getUint8(at + 13),
+        ));
         duration += ticks;
         at += 2 + list.getUint16(at);
       }
@@ -276,7 +281,8 @@ class BlurayIso {
     if (selected.isEmpty) throw const FormatException('未找到可播放的蓝光主影片');
     final clips = <DiscClip>[];
     final info = movie.containsKey('CLIPINF')
-        ? await _directory(movie['CLIPINF']) : const <String, _Address>{};
+        ? await _directory(movie['CLIPINF'])
+        : const <String, _Address>{};
     for (final item in selected) {
       final address = info[item.name.replaceFirst('.M2TS', '.CLPI')];
       if (address == null && selected.length > 1) {

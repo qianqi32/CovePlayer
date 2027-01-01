@@ -461,7 +461,11 @@ class CupertinoDetailOverview extends StatelessWidget {
 }
 
 class CupertinoDetailRatingsRow extends StatelessWidget {
-  const CupertinoDetailRatingsRow({super.key, required this.badges, this.textColor});
+  const CupertinoDetailRatingsRow({
+    super.key,
+    required this.badges,
+    this.textColor,
+  });
 
   final List<CupertinoDetailRatingBadge> badges;
   final Color? textColor;

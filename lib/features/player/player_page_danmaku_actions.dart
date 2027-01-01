@@ -77,19 +77,19 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
         final rawEvents = source['danmuEvents'];
         if (rawEvents == null) continue;
         if (rawEvents is! List) throw const FormatException();
-        final sourceKey = (source['source'] is String
-                ? source['source'] as String
-                : '')
-            .trim();
+        final sourceKey =
+            (source['source'] is String ? source['source'] as String : '')
+                .trim();
         final key = sourceKey.isEmpty ? '其他' : sourceKey;
         final number = (occurrences[key] ?? 0) + 1;
         occurrences[key] = number;
         final id =
             '$_embyDanmakuTrackPrefix${Uri.encodeComponent(key)}:$number';
-        final sourceName = (source['sourceName'] is String
-                ? source['sourceName'] as String
-                : '')
-            .trim();
+        final sourceName =
+            (source['sourceName'] is String
+                    ? source['sourceName'] as String
+                    : '')
+                .trim();
         final comments = <DanmakuComment>[];
         for (final event in rawEvents) {
           eventCount++;
@@ -193,9 +193,13 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     final source = _source;
     final ui = widget.preferences.playerUiPreferences;
     for (final kind in ui.danmakuSourcesFor(_duration, manual: manual)) {
-      if (!mounted || _isLeaving || !_sessionDanmakuEnabled ||
-          !_playbackRuns.isCurrent(playback) || !identical(source, _source) ||
-          _target.isLive || _currentItem?.isAudio == true) {
+      if (!mounted ||
+          _isLeaving ||
+          !_sessionDanmakuEnabled ||
+          !_playbackRuns.isCurrent(playback) ||
+          !identical(source, _source) ||
+          _target.isLive ||
+          _currentItem?.isAudio == true) {
         return;
       }
       final generation = _danmakuLoadGeneration;
@@ -203,9 +207,10 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
         case 'local':
           await _loadDanmaku();
         case 'server':
-          if (_canLoadEmbyDanmaku && !_danmakuTracks.any(
-            (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
-          )) {
+          if (_canLoadEmbyDanmaku &&
+              !_danmakuTracks.any(
+                (track) => track.id.startsWith(_embyDanmakuTrackPrefix),
+              )) {
             await _loadEmbyDanmaku(silent: true);
           }
         case 'api':
@@ -220,7 +225,9 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
           }
       }
       if (_danmakuLoadGeneration > generation + 1 ||
-          _danmakuTracks.any((track) => track.enabled && track.commentCount > 0)) {
+          _danmakuTracks.any(
+            (track) => track.enabled && track.commentCount > 0,
+          )) {
         return;
       }
     }
@@ -354,9 +361,12 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
   }
 
   String? _danmakuSeasonVersionTag(MediaItem item) {
-    if (!_isServerPlayback || item.type != 'Episode' ||
-        item.isMissing || item.isVirtual ||
-        (item.indexNumber ?? 0) <= 0 || (item.parentIndexNumber ?? 0) <= 0 ||
+    if (!_isServerPlayback ||
+        item.type != 'Episode' ||
+        item.isMissing ||
+        item.isVirtual ||
+        (item.indexNumber ?? 0) <= 0 ||
+        (item.parentIndexNumber ?? 0) <= 0 ||
         const DanmakuEpisodeMatcher().isComplexMediaEpisode(item) ||
         _target.mediaSourceId.trim().isEmpty ||
         (_target.mediaSources.isNotEmpty &&
@@ -364,19 +374,28 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
       return null;
     }
     final source = _target.mediaSourceFingerprint;
-    if (source == null || source.label?.trim().isNotEmpty != true ||
+    if (source == null ||
+        source.label?.trim().isNotEmpty != true ||
         source.videoCodec?.trim().isNotEmpty != true ||
-        source.width == null || source.height == null) {
+        source.width == null ||
+        source.height == null) {
       return null;
     }
     var label = source.label!;
-    final episodeMarker = RegExp(r'\bs(\d{1,3})e\d{1,4}\b', caseSensitive: false);
+    final episodeMarker = RegExp(
+      r'\bs(\d{1,3})e\d{1,4}\b',
+      caseSensitive: false,
+    );
     final matches = episodeMarker.allMatches(label).toList();
     if (matches.length > 1 ||
-        (matches.length == 1 && int.tryParse(matches.single.group(1)!) != item.parentIndexNumber)) {
+        (matches.length == 1 &&
+            int.tryParse(matches.single.group(1)!) != item.parentIndexNumber)) {
       return null;
     }
-    label = label.replaceAll(episodeMarker, 'season-${item.parentIndexNumber}-episode');
+    label = label.replaceAll(
+      episodeMarker,
+      'season-${item.parentIndexNumber}-episode',
+    );
     return jsonEncode({
       'label': label,
       'container': source.container,
@@ -394,20 +413,28 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
     final seasonId = item?.seasonId?.trim() ?? '';
     final serverId = _activeServer.id;
     final userId = _activeServer.userId;
-    if (!_isServerPlayback || seriesId.isEmpty || seasonId.isEmpty || userId.isEmpty) {
+    if (!_isServerPlayback ||
+        seriesId.isEmpty ||
+        seasonId.isEmpty ||
+        userId.isEmpty) {
       _showDanmakuFeedback(context.l10n.text('当前媒体缺少可管理的季信息'));
       return;
     }
     _danmakuLoadGeneration++;
-    if (_loadingDanmakuFromApi || _danmakuLoadState == _DanmakuLoadState.loading) {
+    if (_loadingDanmakuFromApi ||
+        _danmakuLoadState == _DanmakuLoadState.loading) {
       _updatePlayerState(() {
         _loadingDanmakuFromApi = false;
         _danmakuLoadState = _danmakuCommentCount == 0
-            ? _DanmakuLoadState.idle : _DanmakuLoadState.loaded;
+            ? _DanmakuLoadState.idle
+            : _DanmakuLoadState.loaded;
       });
     }
     final rules = widget.preferences.danmakuSeasonOffsets(
-      serverId: serverId, userId: userId, seriesId: seriesId, seasonId: seasonId,
+      serverId: serverId,
+      userId: userId,
+      seriesId: seriesId,
+      seasonId: seasonId,
     );
     if (rules.isEmpty) {
       _showDanmakuFeedback(context.l10n.text('本季没有已保存的弹幕偏移'));
@@ -419,33 +446,49 @@ extension _PlayerPageDanmakuActions on _PlayerPageState {
       interfaceStyle: _playerModalStyle(context),
       builder: (dialogContext) => CoveDialog(
         title: Text(dialogContext.l10n.text('清除本季弹幕偏移？')),
-        content: Text(dialogContext.l10n.text('仅清除本季所有来源的偏移规则，不删除已确认的单集选择或弹幕文件。')),
+        content: Text(
+          dialogContext.l10n.text('仅清除本季所有来源的偏移规则，不删除已确认的单集选择或弹幕文件。'),
+        ),
         actions: [
-          CoveDialogAction(label: dialogContext.l10n.text('取消'),
-              onPressed: () => Navigator.pop(dialogContext, false)),
-          CoveDialogAction(label: dialogContext.l10n.text('清除'),
-              tone: CoveButtonTone.destructive,
-              onPressed: () => Navigator.pop(dialogContext, true)),
+          CoveDialogAction(
+            label: dialogContext.l10n.text('取消'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+          ),
+          CoveDialogAction(
+            label: dialogContext.l10n.text('清除'),
+            tone: CoveButtonTone.destructive,
+            onPressed: () => Navigator.pop(dialogContext, true),
+          ),
         ],
       ),
     );
-    if (confirmed != true || !mounted || _isLeaving ||
-        !_playbackRuns.isCurrent(playback) || _activeServer.id != serverId ||
-        _activeServer.userId != userId || _currentItem?.id != item?.id) {
+    if (confirmed != true ||
+        !mounted ||
+        _isLeaving ||
+        !_playbackRuns.isCurrent(playback) ||
+        _activeServer.id != serverId ||
+        _activeServer.userId != userId ||
+        _currentItem?.id != item?.id) {
       return;
     }
     try {
       final removed = await widget.preferences.clearDanmakuSeasonOffsets(
-        serverId: serverId, userId: userId, seriesId: seriesId, seasonId: seasonId,
+        serverId: serverId,
+        userId: userId,
+        seriesId: seriesId,
+        seasonId: seasonId,
       );
       if (mounted && !_isLeaving && _playbackRuns.isCurrent(playback)) {
-        _showDanmakuFeedback(context.l10n.text(removed > 0
-            ? '本季弹幕偏移已清除' : '本季没有已保存的弹幕偏移'));
+        _showDanmakuFeedback(
+          context.l10n.text(removed > 0 ? '本季弹幕偏移已清除' : '本季没有已保存的弹幕偏移'),
+        );
       }
     } on Object {
       if (mounted && !_isLeaving) {
-        _showDanmakuFeedback(context.l10n.text('无法保存弹幕季级规则'),
-            severity: CoveFeedbackSeverity.error);
+        _showDanmakuFeedback(
+          context.l10n.text('无法保存弹幕季级规则'),
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     }
   }

@@ -115,7 +115,10 @@ void main() {
     final task = WindowsUpdateDownloader(
       client: MockClient.streaming(
         (_, _) async => http.StreamedResponse(
-          Stream.fromIterable([chunk, [2]]),
+          Stream.fromIterable([
+            chunk,
+            [2],
+          ]),
           200,
         ),
       ),
@@ -261,11 +264,7 @@ void main() {
         }
         return http.Response(
           jsonEncode([
-            {
-              'tag_name': 'v0.1.2-dev.42',
-              'draft': false,
-              'prerelease': true,
-            },
+            {'tag_name': 'v0.1.2-dev.42', 'draft': false, 'prerelease': true},
           ]),
           200,
         );

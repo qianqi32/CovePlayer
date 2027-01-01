@@ -79,7 +79,8 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   late final MediaServerRepository _repository;
   late final bool _ownsRepository;
-  late final _displayPreferencesStore = widget.displayPreferencesStore ?? LibraryDisplayPreferencesStore.shared;
+  late final _displayPreferencesStore =
+      widget.displayPreferencesStore ?? LibraryDisplayPreferencesStore.shared;
   final _scrollController = ScrollController();
   Timer? _savePositionTimer;
   double _lastOffset = 0;
@@ -127,7 +128,9 @@ class _LibraryPageState extends State<LibraryPage> {
     LibraryDisplayPreferences saved;
     try {
       saved = await _displayPreferencesStore.read(
-        serverId, libraryId, userId: widget.server.userId,
+        serverId,
+        libraryId,
+        userId: widget.server.userId,
       );
     } on Object {
       saved = const LibraryDisplayPreferences();
@@ -135,14 +138,19 @@ class _LibraryPageState extends State<LibraryPage> {
     if (!mounted || version != _displayPreferencesVersion) return;
     setState(() {
       if (widget.preferences?.rememberLibraryTab == true) {
-        _view = _LibraryView.values.where((view) => view.name == saved.view)
-            .firstOrNull ?? _LibraryView.programs;
+        _view =
+            _LibraryView.values
+                .where((view) => view.name == saved.view)
+                .firstOrNull ??
+            _LibraryView.programs;
       }
       _type = _libraryTypeFromValue(saved.type) ?? _type;
       _watchState =
           _libraryWatchStateFromValue(saved.watchState) ?? _watchState;
       _sort = _librarySortFromValue(saved.sort) ?? _sort;
-      _reverseSort = saved.reverseSort && CoveCupertinoLayout.usesAndroidStyle(context) &&
+      _reverseSort =
+          saved.reverseSort &&
+          CoveCupertinoLayout.usesAndroidStyle(context) &&
           CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
       _layout = _libraryLayoutFromValue(saved.layout) ?? _layout;
       _cardOrientation =
@@ -154,9 +162,12 @@ class _LibraryPageState extends State<LibraryPage> {
     });
     final request = _requestVersion + 1;
     await _load(reset: true);
-    if (!mounted || request != _requestVersion || _error != null ||
+    if (!mounted ||
+        request != _requestVersion ||
+        _error != null ||
         widget.preferences?.rememberLibraryPosition != true ||
-        saved.view != _view.name || !saved.scrollOffset.isFinite ||
+        saved.view != _view.name ||
+        !saved.scrollOffset.isFinite ||
         saved.scrollOffset <= 0) {
       return;
     }
@@ -164,15 +175,20 @@ class _LibraryPageState extends State<LibraryPage> {
     try {
       while (mounted && _restoringOffset && request == _requestVersion) {
         await WidgetsBinding.instance.endOfFrame;
-        if (!mounted || !_restoringOffset || request != _requestVersion ||
+        if (!mounted ||
+            !_restoringOffset ||
+            request != _requestVersion ||
             !_scrollController.hasClients) {
           return;
         }
         final position = _scrollController.position;
         final count = _page?.items.length ?? 0;
         if (saved.scrollOffset <= position.maxScrollExtent ||
-            count >= (_page?.total ?? 0) || _error != null) {
-          _scrollController.jumpTo(math.min(saved.scrollOffset, position.maxScrollExtent));
+            count >= (_page?.total ?? 0) ||
+            _error != null) {
+          _scrollController.jumpTo(
+            math.min(saved.scrollOffset, position.maxScrollExtent),
+          );
           break;
         }
         await _loadMore();
@@ -193,11 +209,16 @@ class _LibraryPageState extends State<LibraryPage> {
     (previous ?? widget).server.id,
     (previous ?? widget).library.id,
     userId: (previous ?? widget).server.userId,
-    view: (previous ?? widget).preferences?.rememberLibraryTab == true ||
+    view:
+        (previous ?? widget).preferences?.rememberLibraryTab == true ||
             (previous ?? widget).preferences?.rememberLibraryPosition == true
-        ? _view.name : null,
-    scrollOffset: saveOffset && (previous ?? widget).preferences?.rememberLibraryPosition == true
-        ? _lastOffset : 0,
+        ? _view.name
+        : null,
+    scrollOffset:
+        saveOffset &&
+            (previous ?? widget).preferences?.rememberLibraryPosition == true
+        ? _lastOffset
+        : 0,
     type: _type.name,
     watchState: _watchState.name,
     sort: _sort.name,
@@ -273,7 +294,8 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _onScroll() {
     if (!_scrollController.hasClients || _isLoading) return;
-    if (_restoringOffset && _scrollController.position.isScrollingNotifier.value) {
+    if (_restoringOffset &&
+        _scrollController.position.isScrollingNotifier.value) {
       _restoringOffset = false;
     }
     if (_restoringOffset) return;
@@ -318,7 +340,10 @@ class _LibraryPageState extends State<LibraryPage> {
     if (abort != null && !abort.isCompleted) abort.complete();
   }
 
-  Future<void> _load({required bool reset, bool preservePosition = false}) async {
+  Future<void> _load({
+    required bool reset,
+    bool preservePosition = false,
+  }) async {
     // A new filter or sort must supersede an in-flight next page. Otherwise a
     // stale page can be appended after the visible query has already changed.
     if (!reset && (_isLoadingMore || _isLoading)) return;
@@ -331,7 +356,9 @@ class _LibraryPageState extends State<LibraryPage> {
       }
       _cancelActiveRequest();
       _requestAbort = Completer<void>();
-      if (!preservePosition && _scrollController.hasClients && _scrollController.offset > 0) {
+      if (!preservePosition &&
+          _scrollController.hasClients &&
+          _scrollController.offset > 0) {
         _scrollController.jumpTo(0);
       }
     }
@@ -440,7 +467,9 @@ class _LibraryPageState extends State<LibraryPage> {
       });
     } catch (error) {
       if (!mounted || requestVersion != _requestVersion) return;
-      if (isWindowsDesktop && error is MediaServerException && error.statusCode == 401) {
+      if (isWindowsDesktop &&
+          error is MediaServerException &&
+          error.statusCode == 401) {
         widget.session?.reportLibraryAccess(widget.server, authorized: false);
       }
       setState(() => _error = error);
@@ -603,7 +632,13 @@ class _LibraryPageState extends State<LibraryPage> {
       final prefs = widget.preferences;
       final media = weTrakrMedia(item);
       if (prefs != null && media != null && !prefs.privatePlayback) {
-        unawaited(prefs.wetrakr.history([media], played, incognito: prefs.privatePlayback));
+        unawaited(
+          prefs.wetrakr.history(
+            [media],
+            played,
+            incognito: prefs.privatePlayback,
+          ),
+        );
       }
       if (!mounted) return;
       showCoveFeedback(
@@ -656,7 +691,8 @@ class _LibraryPageState extends State<LibraryPage> {
       (_year == null ? 0 : 1);
 
   int get _activeOptionCount =>
-      _activeFilterCount + (_sort == _LibrarySort.name && !_reverseSort ? 0 : 1);
+      _activeFilterCount +
+      (_sort == _LibrarySort.name && !_reverseSort ? 0 : 1);
 
   List<String> _filterLabels(BuildContext context) => [
     if (_type != _LibraryType.all)
@@ -745,10 +781,11 @@ class _LibraryPageState extends State<LibraryPage> {
     super.dispose();
   }
 
-  void _update(VoidCallback change)=>setState(change);
+  void _update(VoidCallback change) => setState(change);
   @override
-  Widget build(BuildContext context)=>_libraryBody(context);
+  Widget build(BuildContext context) => _libraryBody(context);
 }
+
 extension _LibraryBody on _LibraryPageState {
   Widget _libraryBody(BuildContext context) {
     final interfaceStyle = CoveDesignSystemScope.of(context);
@@ -814,254 +851,255 @@ extension _LibraryBody on _LibraryPageState {
           final page = _page;
           final items = page?.items ?? const <MediaItem>[];
           final contentSlivers = <Widget>[
-              if (!usesPlatformPage)
-                SliverAppBar.medium(
-                  title: Text(widget.library.name),
-                  actions: [...actions, const SizedBox(width: 8)],
+            if (!usesPlatformPage)
+              SliverAppBar.medium(
+                title: Text(widget.library.name),
+                actions: [...actions, const SizedBox(width: 8)],
+              ),
+            if (isCupertino) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    CoveCupertinoTokens.pageHorizontalInset,
+                    6,
+                    CoveCupertinoTokens.pageHorizontalInset,
+                    12,
+                  ),
+                  child: _cupertinoViewTabs(context),
                 ),
-              if (isCupertino) ...[
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      CoveCupertinoTokens.pageHorizontalInset,
-                      6,
-                      CoveCupertinoTokens.pageHorizontalInset,
-                      12,
-                    ),
-                    child: _cupertinoViewTabs(context),
+              ),
+            ],
+            if (isCupertino && page != null && _error != null && !_isLoading)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: CoveCupertinoTokens.pageHorizontalInset,
                   ),
-                ),
-              ],
-              if (isCupertino && page != null && _error != null && !_isLoading)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: CoveCupertinoTokens.pageHorizontalInset,
-                    ),
-                    child: CoveCupertinoStatus(
-                      message: _cupertinoLoadFailureMessage(),
-                      onRetry: _reload,
-                    ),
-                  ),
-                ),
-              if (fluentWindows)
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _WindowsLibraryStickyHeaderDelegate(
-                    builder: (context) => _WindowsLibraryStickyToolbar(
-                      title: widget.library.name,
-                      view: _view,
-                      onSelectView: _selectView,
-                      total: page?.total,
-                      isMusicLibrary: widget.library.isMusicLibrary,
-                      type: _type,
-                      onSelectType: (value) {
-                        if (_type == value) return;
-                        _update(() {
-                          _type = value;
-                          _genres = const {};
-                          _studios = const {};
-                          _year = null;
-                          _facets = const MediaLibraryFacets();
-                          _facetsLoaded = false;
-                        });
-                        unawaited(_saveDisplayPreferences());
-                        unawaited(_load(reset: true));
-                      },
-                      watchState: _watchState,
-                      onSelectWatchState: (value) {
-                        if (_watchState == value) return;
-                        _update(() => _watchState = value);
-                        unawaited(_saveDisplayPreferences());
-                        unawaited(_load(reset: true));
-                      },
-                      sort: _sort,
-                      onSelectSort: (value) => unawaited(_selectSort(value)),
-                      activeFilterCount: _activeFilterCount,
-                      activeLabels: _filterLabels(context),
-                      onOpenFilters: _showFilters,
-                      onClearOptions: _clearOptions,
-                      layout: _layout,
-                      onToggleLayout: _toggleLayout,
-                      onOpenSearch: _openSearch,
-                      onRefresh: _reload,
-                      horizontalPadding: horizontalPadding,
-                    ),
-                  ),
-                ),
-              if (!fluentWindows && _activeOptionCount > 0)
-                SliverToBoxAdapter(
-                  child: isCupertino
-                      ? _refinedCupertinoFilterSummary(
-                          context,
-                          _filterLabels(context),
-                        )
-                      : _LibraryFilterSummary(
-                          labels: _filterLabels(context),
-                          onClear: _clearOptions,
-                        ),
-                ),
-              if (isCupertino)
-                _refinedCupertinoBodySliver(context, page, items)
-              else if (_view == _LibraryView.genres &&
-                  page != null &&
-                  _facets.genres.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: MediaContentState(
-                    icon: Icons.category_outlined,
-                    message: context.l10n.text('这个媒体库没有类型信息'),
-                  ),
-                )
-              else if (_view == _LibraryView.genres && page != null)
-                _cupertinoGenresSliver(context)
-              else if (page == null && _isLoading)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: MediaContentState(
-                    icon: Icons.video_library_outlined,
-                    message: context.l10n.text('正在加载媒体库'),
-                    loading: true,
-                  ),
-                )
-              else if ((fluentWindows, _error) case (true, MediaServerException(statusCode: 401)))
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.lock_outline_rounded, size: 30),
-                        const SizedBox(height: 12),
-                        Text(context.l10n.text('登录已过期，请重新登录')),
-                        const SizedBox(height: 16),
-                        CoveButton(
-                          onPressed: () => WindowsLoginRequested(widget.server).dispatch(context),
-                          child: Text(context.l10n.text('重新登录')),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else if (page == null && _error != null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: MediaContentState(
-                    icon: Icons.cloud_off_outlined,
-                    message: switch (_error) {
-                      MediaServerException(:final message) => context.l10n.text(message),
-                      FormatException() => context.l10n.text('服务器返回的数据格式异常'),
-                      _ => context.l10n.text('无法加载媒体库'),
-                    },
+                  child: CoveCupertinoStatus(
+                    message: _cupertinoLoadFailureMessage(),
                     onRetry: _reload,
                   ),
-                )
-              else if (items.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: MediaContentState(
-                    icon: _view == _LibraryView.folders
-                        ? Icons.folder_open_outlined
-                        : _activeFilterCount > 0
-                        ? Icons.filter_alt_off_outlined
-                        : Icons.video_library_outlined,
-                    message: context.l10n.text(
-                      _view == _LibraryView.folders
-                          ? '这个媒体库没有文件夹'
-                          : _activeFilterCount > 0
-                          ? '没有符合筛选条件的内容'
-                          : '这个媒体库还没有内容',
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontalPadding,
-                    fluentWindows ? 4 : 8,
-                    horizontalPadding,
-                    32 + CoveFloatingNavigationInsets.bottomOf(context),
-                  ),
-                  sliver: SliverLayoutBuilder(
-                    builder: (context, constraints) {
-                      final layout = AppDisplayLayoutScope.of(context);
-                      if (_layout == _LibraryLayout.list) {
-                        final itemCount =
-                            items.length + (_isLoadingMore ? 1 : 0);
-                        return SliverList(
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            if (index == items.length) {
-                              return const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 20),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            }
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                bottom: index == items.length - 1 ? 0 : 8,
-                              ),
-                              child: _withContextMenu(
-                                items[index],
-                                MediaListTile(
-                                  server: widget.server,
-                                  item: items[index],
-                                  showProgress: items[index].hasResume,
-                                  onTap: () => _open(items[index]),
-                                ),
-                              ),
-                            );
-                          }, childCount: itemCount),
-                        );
-                      }
-                      final columns = layout.gridColumnsFor(
-                        constraints.crossAxisExtent,
-                      );
-                      final itemWidth =
-                          (constraints.crossAxisExtent -
-                              (columns - 1) * layout.gridCrossAxisSpacing) /
-                          columns;
-                      return SliverGrid.builder(
-                        itemCount: items.length + (_isLoadingMore ? 1 : 0),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          mainAxisSpacing: layout.gridMainAxisSpacing,
-                          crossAxisSpacing: layout.gridCrossAxisSpacing,
-                          childAspectRatio: mediaPosterCardAspectRatioForWidth(
-                            context,
-                            itemWidth,
-                          ),
-                        ),
-                        itemBuilder: (context, index) {
-                          if (index == items.length) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          return _withContextMenu(
-                            items[index],
-                            MediaPosterCard(
-                              server: widget.server,
-                              item: items[index],
-                              showProgress: items[index].hasResume,
-                              showFocus:
-                                  isWindowsDesktop ||
-                                  DeviceLayout.isWideLayout(context),
-                              onTap: () => _open(items[index]),
-                              onQuickPlay: items[index].isPlayable
-                                  ? () => _open(items[index], autoplay: true)
-                                  : null,
-                            ),
-                          );
-                        },
-                      );
+                ),
+              ),
+            if (fluentWindows)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _WindowsLibraryStickyHeaderDelegate(
+                  builder: (context) => _WindowsLibraryStickyToolbar(
+                    title: widget.library.name,
+                    view: _view,
+                    onSelectView: _selectView,
+                    total: page?.total,
+                    isMusicLibrary: widget.library.isMusicLibrary,
+                    type: _type,
+                    onSelectType: (value) {
+                      if (_type == value) return;
+                      _update(() {
+                        _type = value;
+                        _genres = const {};
+                        _studios = const {};
+                        _year = null;
+                        _facets = const MediaLibraryFacets();
+                        _facetsLoaded = false;
+                      });
+                      unawaited(_saveDisplayPreferences());
+                      unawaited(_load(reset: true));
                     },
+                    watchState: _watchState,
+                    onSelectWatchState: (value) {
+                      if (_watchState == value) return;
+                      _update(() => _watchState = value);
+                      unawaited(_saveDisplayPreferences());
+                      unawaited(_load(reset: true));
+                    },
+                    sort: _sort,
+                    onSelectSort: (value) => unawaited(_selectSort(value)),
+                    activeFilterCount: _activeFilterCount,
+                    activeLabels: _filterLabels(context),
+                    onOpenFilters: _showFilters,
+                    onClearOptions: _clearOptions,
+                    layout: _layout,
+                    onToggleLayout: _toggleLayout,
+                    onOpenSearch: _openSearch,
+                    onRefresh: _reload,
+                    horizontalPadding: horizontalPadding,
                   ),
                 ),
+              ),
+            if (!fluentWindows && _activeOptionCount > 0)
+              SliverToBoxAdapter(
+                child: isCupertino
+                    ? _refinedCupertinoFilterSummary(
+                        context,
+                        _filterLabels(context),
+                      )
+                    : _LibraryFilterSummary(
+                        labels: _filterLabels(context),
+                        onClear: _clearOptions,
+                      ),
+              ),
+            if (isCupertino)
+              _refinedCupertinoBodySliver(context, page, items)
+            else if (_view == _LibraryView.genres &&
+                page != null &&
+                _facets.genres.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MediaContentState(
+                  icon: Icons.category_outlined,
+                  message: context.l10n.text('这个媒体库没有类型信息'),
+                ),
+              )
+            else if (_view == _LibraryView.genres && page != null)
+              _cupertinoGenresSliver(context)
+            else if (page == null && _isLoading)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MediaContentState(
+                  icon: Icons.video_library_outlined,
+                  message: context.l10n.text('正在加载媒体库'),
+                  loading: true,
+                ),
+              )
+            else if ((fluentWindows, _error) case (
+              true,
+              MediaServerException(statusCode: 401),
+            ))
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.lock_outline_rounded, size: 30),
+                      const SizedBox(height: 12),
+                      Text(context.l10n.text('登录已过期，请重新登录')),
+                      const SizedBox(height: 16),
+                      CoveButton(
+                        onPressed: () =>
+                            WindowsLoginRequested(widget.server)
+                                .dispatch(context),
+                        child: Text(context.l10n.text('重新登录')),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (page == null && _error != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MediaContentState(
+                  icon: Icons.cloud_off_outlined,
+                  message: switch (_error) {
+                    MediaServerException(:final message) => context.l10n.text(
+                      message,
+                    ),
+                    FormatException() => context.l10n.text('服务器返回的数据格式异常'),
+                    _ => context.l10n.text('无法加载媒体库'),
+                  },
+                  onRetry: _reload,
+                ),
+              )
+            else if (items.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MediaContentState(
+                  icon: _view == _LibraryView.folders
+                      ? Icons.folder_open_outlined
+                      : _activeFilterCount > 0
+                      ? Icons.filter_alt_off_outlined
+                      : Icons.video_library_outlined,
+                  message: context.l10n.text(
+                    _view == _LibraryView.folders
+                        ? '这个媒体库没有文件夹'
+                        : _activeFilterCount > 0
+                        ? '没有符合筛选条件的内容'
+                        : '这个媒体库还没有内容',
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  fluentWindows ? 4 : 8,
+                  horizontalPadding,
+                  32 + CoveFloatingNavigationInsets.bottomOf(context),
+                ),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final layout = AppDisplayLayoutScope.of(context);
+                    if (_layout == _LibraryLayout.list) {
+                      final itemCount = items.length + (_isLoadingMore ? 1 : 0);
+                      return SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          if (index == items.length) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 20),
+                              child: Center(child: CircularProgressIndicator()),
+                            );
+                          }
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: index == items.length - 1 ? 0 : 8,
+                            ),
+                            child: _withContextMenu(
+                              items[index],
+                              MediaListTile(
+                                server: widget.server,
+                                item: items[index],
+                                showProgress: items[index].hasResume,
+                                onTap: () => _open(items[index]),
+                              ),
+                            ),
+                          );
+                        }, childCount: itemCount),
+                      );
+                    }
+                    final columns = layout.gridColumnsFor(
+                      constraints.crossAxisExtent,
+                    );
+                    final itemWidth =
+                        (constraints.crossAxisExtent -
+                            (columns - 1) * layout.gridCrossAxisSpacing) /
+                        columns;
+                    return SliverGrid.builder(
+                      itemCount: items.length + (_isLoadingMore ? 1 : 0),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: layout.gridMainAxisSpacing,
+                        crossAxisSpacing: layout.gridCrossAxisSpacing,
+                        childAspectRatio: mediaPosterCardAspectRatioForWidth(
+                          context,
+                          itemWidth,
+                        ),
+                      ),
+                      itemBuilder: (context, index) {
+                        if (index == items.length) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        return _withContextMenu(
+                          items[index],
+                          MediaPosterCard(
+                            server: widget.server,
+                            item: items[index],
+                            showProgress: items[index].hasResume,
+                            showFocus:
+                                isWindowsDesktop ||
+                                DeviceLayout.isWideLayout(context),
+                            onTap: () => _open(items[index]),
+                            onQuickPlay: items[index].isPlayable
+                                ? () => _open(items[index], autoplay: true)
+                                : null,
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
           ];
           if (isCupertino) {
             return prism.RefreshScrollView(
@@ -1075,7 +1113,9 @@ extension _LibraryBody on _LibraryPageState {
           }
           final scrollView = CustomScrollView(
             controller: _scrollController,
-            physics: fluentWindows ? const ClampingScrollPhysics() : const AlwaysScrollableScrollPhysics(),
+            physics: fluentWindows
+                ? const ClampingScrollPhysics()
+                : const AlwaysScrollableScrollPhysics(),
             slivers: contentSlivers,
           );
           if (fluentWindows) {
@@ -1108,7 +1148,10 @@ extension _LibraryBody on _LibraryPageState {
         child: Builder(
           builder: (context) => Material(
             color: Theme.of(context).colorScheme.surface,
-            child: Padding(padding:const EdgeInsets.fromLTRB(70,64,0,0),child:content),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(70, 64, 0, 0),
+              child: content,
+            ),
           ),
         ),
       );

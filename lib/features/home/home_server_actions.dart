@@ -149,7 +149,21 @@ extension _HomeServerActions on _HomePageState {
           return LoginPage(
             sessionController: widget.sessionController,
             windowsDialog: true,
-initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=='本地文件夹'){unawaited(_addLocalMedia());}else{unawaited(_openRemoteMedia(addProtocol:source=='SMB'?RemoteMediaProtocol.smb:RemoteMediaProtocol.webDav));}},
+            initialKind: kind,
+            preferences: widget.preferences,
+            onFileSource: (source) {
+              if (source == '本地文件夹') {
+                unawaited(_addLocalMedia());
+              } else {
+                unawaited(
+                  _openRemoteMedia(
+                    addProtocol: source == 'SMB'
+                        ? RemoteMediaProtocol.smb
+                        : RemoteMediaProtocol.webDav,
+                  ),
+                );
+              }
+            },
           );
         }
         return Dialog(
@@ -219,7 +233,8 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
           CoveDialogAction(
             label: context.l10n.text('预览导入'),
             tone: CoveButtonTone.filled,
-            onPressed: () => Navigator.pop(context, input.text.isEmpty ? null : input.text),
+            onPressed: () =>
+                Navigator.pop(context, input.text.isEmpty ? null : input.text),
           ),
         ],
       ),
@@ -229,9 +244,11 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
     final List<BatchServerParseResult> parsed;
     if (raw.isEmpty) {
       try {
-        final file = await openFile(acceptedTypeGroups: const [
-          XTypeGroup(label: '播放器备份', extensions: ['json', 'gz', 'zip']),
-        ]);
+        final file = await openFile(
+          acceptedTypeGroups: const [
+            XTypeGroup(label: '播放器备份', extensions: ['json', 'gz', 'zip']),
+          ],
+        );
         if (file == null) return;
         if (await file.length() > ServerBatchImporter.limit) {
           throw const FormatException('备份过大');
@@ -250,7 +267,8 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
       return;
     }
     final drafts = await showCoveDialog<List<BatchServerDraft>>(
-      context, builder: (_) => ServerImportPreview(entries: parsed),
+      context,
+      builder: (_) => ServerImportPreview(entries: parsed),
     );
     if (drafts == null || !mounted) return;
     final results = await widget.sessionController.importBatch(drafts);
@@ -260,7 +278,8 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
       final url = result.draft.danmuUrl;
       if (url.isEmpty) continue;
       final endpoint = DanmuApiEndpoint.tryParse(name: '', baseUrl: url);
-      if (endpoint != null && !endpoints.any((e) => e.baseUrl == endpoint.baseUrl)) {
+      if (endpoint != null &&
+          !endpoints.any((e) => e.baseUrl == endpoint.baseUrl)) {
         endpoints.add(endpoint);
       }
     }
@@ -317,7 +336,8 @@ initialKind:kind,preferences:widget.preferences,onFileSource:(source){if(source=
         if (isWindowsDesktop) {
           return LoginPage(
             sessionController: widget.sessionController,
-windowsDialog:true,preferences:widget.preferences,
+            windowsDialog: true,
+            preferences: widget.preferences,
             initialServer: server,
             reauthenticate: reauthenticate,
             initialSavedPassword: savedPassword,
@@ -681,5 +701,4 @@ windowsDialog:true,preferences:widget.preferences,
       );
     }
   }
-
 }

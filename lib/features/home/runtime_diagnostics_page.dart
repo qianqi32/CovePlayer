@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import '../../player/mpv_log_rotation_stub.dart' if (dart.library.io) '../../player/mpv_log_rotation.dart';
+
+import '../../player/mpv_log_rotation_stub.dart'
+    if (dart.library.io) '../../player/mpv_log_rotation.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../app/cove_design_system.dart';
@@ -103,7 +106,12 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     try {
       await clearMpvLogs();
     } on Object {
-      if (mounted) showCoveFeedback(context, 'MPV 日志清理失败', severity: CoveFeedbackSeverity.error);
+      if (mounted)
+        showCoveFeedback(
+          context,
+          'MPV 日志清理失败',
+          severity: CoveFeedbackSeverity.error,
+        );
       return;
     }
     if (!mounted) return;
@@ -184,12 +192,14 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
               onPressed: () => _setEnhancedLogging(!_log.enhancedLogging),
             ),
             if (!kIsWeb) ...[
-              CoveMenuAction(label: '写入 MPV 脱敏日志（最多 20 MB）',
+              CoveMenuAction(
+                label: '写入 MPV 脱敏日志（最多 20 MB）',
                 selected: writingMpvLogs,
                 onPressed: () => setState(() {
                   writingMpvLogs = !writingMpvLogs;
                   if (writingMpvLogs) _log.enableEnhancedLogging();
-                })),
+                }),
+              ),
               CoveMenuAction(label: '查看 MPV 日志文件', onPressed: _viewMpvLogs),
               CoveMenuAction(label: '仅清理 MPV 日志文件', onPressed: _clearMpvFiles),
             ],
@@ -396,16 +406,21 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
   }
 
   Future<void> _clearMpvFiles() async {
-    if (!await showCoveConfirmationDialog(context, title: '清理 MPV 日志文件？',
-        message: '清理本机的 MPV 日志文件，保留运行日志和崩溃记录。',
-        confirmLabel: '清理', destructive: true)) {
+    if (!await showCoveConfirmationDialog(
+      context,
+      title: '清理 MPV 日志文件？',
+      message: '清理本机的 MPV 日志文件，保留运行日志和崩溃记录。',
+      confirmLabel: '清理',
+      destructive: true,
+    )) {
       return;
     }
     try {
       await clearMpvLogs();
       if (mounted) showCoveFeedback(context, 'MPV 日志文件已清理');
     } on Object {
-      if (mounted) showCoveFeedback(context, '清理失败', severity: CoveFeedbackSeverity.error);
+      if (mounted)
+        showCoveFeedback(context, '清理失败', severity: CoveFeedbackSeverity.error);
     }
   }
 
@@ -413,14 +428,28 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     try {
       final value = await readMpvLogs();
       if (!mounted) return;
-      final lines=value.split('\n');
-      await Navigator.push(context,MaterialPageRoute(builder: (ctx)=>Scaffold(
-        appBar: AppBar(title: const Text('MPV 日志文件')),
-        body: value.isEmpty ? const Center(child: Text('暂无日志文件')) :
-          ListView.builder(itemCount: lines.length,itemBuilder: (_,i)=>SelectableText(lines[i])),
-      )));
+      final lines = value.split('\n');
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (ctx) => Scaffold(
+            appBar: AppBar(title: const Text('MPV 日志文件')),
+            body: value.isEmpty
+                ? const Center(child: Text('暂无日志文件'))
+                : ListView.builder(
+                    itemCount: lines.length,
+                    itemBuilder: (_, i) => SelectableText(lines[i]),
+                  ),
+          ),
+        ),
+      );
     } on Object {
-      if (mounted) showCoveFeedback(context,'读取 MPV 日志失败',severity:CoveFeedbackSeverity.error);
+      if (mounted)
+        showCoveFeedback(
+          context,
+          '读取 MPV 日志失败',
+          severity: CoveFeedbackSeverity.error,
+        );
     }
   }
 
@@ -429,7 +458,12 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     try {
       files = await readMpvLogs();
     } on Object {
-      if (mounted) showCoveFeedback(context,'读取 MPV 日志失败',severity:CoveFeedbackSeverity.error);
+      if (mounted)
+        showCoveFeedback(
+          context,
+          '读取 MPV 日志失败',
+          severity: CoveFeedbackSeverity.error,
+        );
       return;
     }
     if (!mounted) return;

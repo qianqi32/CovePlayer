@@ -119,8 +119,14 @@ extension _BackupWrite on AppPreferences {
         key: AppPreferences._amoledDarkModeKey,
         value: _amoledDarkMode.toString(),
       ),
-      _storage.write(key: AppPreferences._playerFollowAccentKey, value: _playerFollowAccent.toString()),
-      _storage.write(key: AppPreferences._themeColorStyleKey, value: _themeColorStyle.name),
+      _storage.write(
+        key: AppPreferences._playerFollowAccentKey,
+        value: _playerFollowAccent.toString(),
+      ),
+      _storage.write(
+        key: AppPreferences._themeColorStyleKey,
+        value: _themeColorStyle.name,
+      ),
       _storage.write(key: AppPreferences._fontScaleKey, value: _fontScale.name),
       _storage.write(
         key: AppPreferences._rememberLibraryTabKey,
@@ -290,10 +296,22 @@ extension _BackupWrite on AppPreferences {
         key: AppPreferences._mediaSessionEnabledKey,
         value: '$_mediaSessionEnabled',
       ),
-      _storage.write(key: AppPreferences._startupSpeedProfileKey, value: _startupSpeedProfile.name),
-      _storage.write(key: AppPreferences._detailPrewarmEnabledKey, value: '$_detailPrewarmEnabled'),
-      _storage.write(key: AppPreferences._detailHeadPrefetchEnabledKey, value: '$_detailHeadPrefetchEnabled'),
-      _storage.write(key: AppPreferences._nextPreloadWifiOnlyKey, value: '$_nextPreloadWifiOnly'),
+      _storage.write(
+        key: AppPreferences._startupSpeedProfileKey,
+        value: _startupSpeedProfile.name,
+      ),
+      _storage.write(
+        key: AppPreferences._detailPrewarmEnabledKey,
+        value: '$_detailPrewarmEnabled',
+      ),
+      _storage.write(
+        key: AppPreferences._detailHeadPrefetchEnabledKey,
+        value: '$_detailHeadPrefetchEnabled',
+      ),
+      _storage.write(
+        key: AppPreferences._nextPreloadWifiOnlyKey,
+        value: '$_nextPreloadWifiOnly',
+      ),
       _storage.write(
         key: AppPreferences._mpvPreloadNextEpisodeKey,
         value: '$_mpvPreloadNextEpisode',

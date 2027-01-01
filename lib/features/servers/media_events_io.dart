@@ -26,7 +26,9 @@ class MediaEventConnections {
     final servers = {
       if (!_paused)
         for (final server in session.servers)
-          if (server.kind.hasEvents && server.token.isNotEmpty && !session.loginExpired(server))
+          if (server.kind.hasEvents &&
+              server.token.isNotEmpty &&
+              !session.loginExpired(server))
             server.id: server,
     };
     final route = CoveNetworkSecurity.routeFor(CoveNetworkService.mediaServer);
@@ -92,11 +94,7 @@ class _Connection {
         path: jellyfin ? '$path/socket' : '$embyPath/embywebsocket',
         queryParameters: {'deviceId': server.deviceId},
       );
-      final client = await createSocketClient(
-        uri,
-        route,
-        () => true,
-      );
+      final client = await createSocketClient(uri, route, () => true);
       if (_closed) {
         client.close(force: true);
         return;

@@ -41,9 +41,9 @@ class _FixtureScrollPage extends StatelessWidget {
                           Expanded(
                             child: Text(
                               title,
-                              style: fluent.FluentTheme.of(
-                                context,
-                              ).typography.titleLarge,
+                              style: fluent.FluentTheme.of(context)
+                                  .typography
+                                  .titleLarge,
                             ),
                           ),
                           ...actions,

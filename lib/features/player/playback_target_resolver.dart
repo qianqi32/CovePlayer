@@ -307,8 +307,10 @@ class PlaybackResolver {
         livePlaybackPreference: livePlaybackPreference,
       );
       if (selection == null) continue;
-      final candidate = _ResolvedMediaSource(source,selection);
-      if (!automatic || preferTranscode || selection.playMethod != 'Transcode' ||
+      final candidate = _ResolvedMediaSource(source, selection);
+      if (!automatic ||
+          preferTranscode ||
+          selection.playMethod != 'Transcode' ||
           source['IsInfiniteStream'] == true) {
         return candidate;
       }
@@ -412,14 +414,13 @@ class PlaybackResolver {
       '${mediaSource['Container'] ?? ''}',
     ].map(_token).whereType<String>();
     if (declared.any(
-      (value) => const {'hls', 'm3u', 'm3u8', 'mpegurl', 'applehttp'}
-          .contains(value),
+      (value) =>
+          const {'hls', 'm3u', 'm3u8', 'mpegurl', 'applehttp'}.contains(value),
     )) {
       return 'application/x-mpegURL';
     }
     if (declared.any(
-      (value) => const {'dash', 'mpd', 'mpeg-dash'}
-          .contains(value),
+      (value) => const {'dash', 'mpd', 'mpeg-dash'}.contains(value),
     )) {
       return 'application/dash+xml';
     }
@@ -454,16 +455,30 @@ class PlaybackResolver {
     );
   }
 
-  Iterable<ExternalSubtitle> downloadSubtitles(Server server, String itemId, PlaybackMediaSource source) sync* {
+  Iterable<ExternalSubtitle> downloadSubtitles(
+    Server server,
+    String itemId,
+    PlaybackMediaSource source,
+  ) sync* {
     for (final track in source.subtitleTracks) {
       if (!track.isExternal) continue;
       final subtitle = _externalSubtitle(server, itemId, source.id, {
-        'Index': track.index, 'DisplayTitle': track.label, 'Codec': track.codec, 'DeliveryUrl': track.deliveryUrl,
+        'Index': track.index,
+        'DisplayTitle': track.label,
+        'Codec': track.codec,
+        'DeliveryUrl': track.deliveryUrl,
       });
       if (subtitle == null) continue;
       final extension = _subtitleExtension(subtitle.codec);
-      if (extension == null || subtitle.url.origin != Uri.parse(server.url).origin) continue;
-      yield ExternalSubtitle(url: subtitle.url, label: subtitle.label, codec: extension, streamIndex: track.index);
+      if (extension == null ||
+          subtitle.url.origin != Uri.parse(server.url).origin)
+        continue;
+      yield ExternalSubtitle(
+        url: subtitle.url,
+        label: subtitle.label,
+        codec: extension,
+        streamIndex: track.index,
+      );
     }
   }
 
@@ -541,7 +556,7 @@ class PlaybackResolver {
     if (!_isTrustedServerUrl(server, absolute)) {
       return absolute;
     }
-    if(server.kind==ServerKind.plex)return absolute;
+    if (server.kind == ServerKind.plex) return absolute;
     final parameters = absolute.queryParameters;
     if (parameters.containsKey('ApiKey')) return absolute;
     final jellyfin = server.kind == ServerKind.jellyfin;
@@ -552,9 +567,12 @@ class PlaybackResolver {
     final auth = jellyfin ? 'ApiKey=$token' : 'api_key=$token';
     final query = absolute.query;
     if (parameters.containsKey('api_key')) {
-      final parts = query.split('&').where(
-        (part) => Uri.decodeQueryComponent(part.split('=').first) != 'api_key',
-      );
+      final parts = query
+          .split('&')
+          .where(
+            (part) =>
+                Uri.decodeQueryComponent(part.split('=').first) != 'api_key',
+          );
       return absolute.replace(query: [...parts, auth].join('&'));
     }
     return absolute.replace(query: query.isEmpty ? auth : '$query&$auth');
@@ -609,7 +627,9 @@ class PlaybackResolver {
   String _withStreamPrefix(Server server, String path) {
     final prefix = server.streamUrlPrefix;
     final raw = path.trim();
-    final resolved = raw.startsWith('//') ? '${Uri.parse(server.url).scheme}:$raw' : raw;
+    final resolved = raw.startsWith('//')
+        ? '${Uri.parse(server.url).scheme}:$raw'
+        : raw;
     final uri = Uri.tryParse(resolved);
     if (prefix.isEmpty || uri == null) return resolved;
     final normalizedPrefix = '/${prefix.replaceAll(RegExp(r'^/+|/+$'), '')}';
@@ -695,7 +715,8 @@ class PlaybackResolver {
       videoStream['ColorTransfer'],
     ].whereType<String>().map((value) => value.trim().toLowerCase());
     for (final value in values) {
-      if (value.contains('dolby') || value.contains('dovi') ||
+      if (value.contains('dolby') ||
+          value.contains('dovi') ||
           value.startsWith('dv')) {
         return 'Dolby Vision';
       }

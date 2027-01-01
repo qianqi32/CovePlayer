@@ -156,10 +156,12 @@ class _CupertinoResourceCardState extends State<_CupertinoResourceCard> {
                 child: widget.maskedLabel != null
                     ? Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(children: [
-                          Expanded(child: Text(widget.maskedLabel!)),
-                          _moreButton(context),
-                        ]),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(widget.maskedLabel!)),
+                            _moreButton(context),
+                          ],
+                        ),
                       )
                     : widget.grid
                     ? _gridContent(context)

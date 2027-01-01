@@ -540,9 +540,8 @@ class AlistMediaSource
       if (resolved == null) continue;
       Uri? companionUri;
       if (subtitle.companionUri != null) {
-        companionUri = (await _resolveSidecarUri(
-          subtitle.companionUri!.path,
-        ))?.uri;
+        companionUri = (await _resolveSidecarUri(subtitle.companionUri!.path))
+            ?.uri;
       }
       subtitles.add(
         MediaExternalSubtitle(

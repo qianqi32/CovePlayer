@@ -205,7 +205,9 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
     try {
       final isWindowsPath = RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(selected.path);
       final parsed = isWindowsPath ? null : Uri.tryParse(selected.path);
-      final mediaUri = parsed?.hasScheme == true ? parsed! : Uri.file(selected.path);
+      final mediaUri = parsed?.hasScheme == true
+          ? parsed!
+          : Uri.file(selected.path);
       final cues = await recognizer.recognize(
         mediaUri: mediaUri,
         mediaHeaders: const {},
@@ -501,7 +503,9 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
                 trailing: IconButton(
                   tooltip: '删除服务',
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: _checkingService ? null : () => _chooseProfile(i, remove: true),
+                  onPressed: _checkingService
+                      ? null
+                      : () => _chooseProfile(i, remove: true),
                 ),
               ),
             CoveSettingsTile(
@@ -515,14 +519,15 @@ class _AiSubtitleSettingsPageState extends State<AiSubtitleSettingsPage> {
         CoveSettingsSection(
           title: '字幕翻译',
           children: [
-            if (profiles.isEmpty) CoveSettingsTile(
-              icon: Icons.cloud_outlined,
-              title: '翻译服务',
-              description: widget.preferences.isAiSubtitleConfigured
-                  ? '已配置 · ${widget.preferences.aiSubtitleModel}'
-                  : '未配置',
-              onTap: _editService,
-            ),
+            if (profiles.isEmpty)
+              CoveSettingsTile(
+                icon: Icons.cloud_outlined,
+                title: '翻译服务',
+                description: widget.preferences.isAiSubtitleConfigured
+                    ? '已配置 · ${widget.preferences.aiSubtitleModel}'
+                    : '未配置',
+                onTap: _editService,
+              ),
             if (widget.preferences.isAiSubtitleConfigured) ...[
               CoveSettingsTile(
                 icon: Icons.list_alt_outlined,

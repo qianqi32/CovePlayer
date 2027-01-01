@@ -351,10 +351,14 @@ class PlayerUiPreferences {
     rangeWorkers: rangeWorkers ?? this.rangeWorkers,
     autoVersion: autoVersion ?? this.autoVersion,
     autoRoute: autoRoute ?? this.autoRoute,
-    brightnessVolumeSensitivity: brightnessVolumeSensitivity ?? this.brightnessVolumeSensitivity,
-    seekGestureSensitivity: seekGestureSensitivity ?? this.seekGestureSensitivity,
-    externalSearchServerIds: externalSearchServerIds ?? this.externalSearchServerIds,
-    externalSearchMaxServers: externalSearchMaxServers ?? this.externalSearchMaxServers,
+    brightnessVolumeSensitivity:
+        brightnessVolumeSensitivity ?? this.brightnessVolumeSensitivity,
+    seekGestureSensitivity:
+        seekGestureSensitivity ?? this.seekGestureSensitivity,
+    externalSearchServerIds:
+        externalSearchServerIds ?? this.externalSearchServerIds,
+    externalSearchMaxServers:
+        externalSearchMaxServers ?? this.externalSearchMaxServers,
     maxParallelDownloads: maxParallelDownloads ?? this.maxParallelDownloads,
     serverPrivacyMode: serverPrivacyMode ?? this.serverPrivacyMode,
     detailHeroImageStyle: detailHeroImageStyle ?? this.detailHeroImageStyle,
@@ -400,7 +404,8 @@ class PlayerUiPreferences {
     mpvHdrTargetPeakNits: mpvHdrTargetPeakNits ?? this.mpvHdrTargetPeakNits,
     exoHdrMode: exoHdrMode ?? this.exoHdrMode,
     exoInterpolation: exoInterpolation ?? this.exoInterpolation,
-    mpvSmoothMotionEnabled: mpvSmoothMotionEnabled ?? this.mpvSmoothMotionEnabled,
+    mpvSmoothMotionEnabled:
+        mpvSmoothMotionEnabled ?? this.mpvSmoothMotionEnabled,
     videoAudioMode: videoAudioMode ?? this.videoAudioMode,
     danmakuHeatmapStyle: danmakuHeatmapStyle ?? this.danmakuHeatmapStyle,
     danmakuRenderer: danmakuRenderer ?? this.danmakuRenderer,
@@ -530,12 +535,20 @@ class PlayerUiPreferences {
   static PlayerUiPreferences? fromJson(Object? value) {
     if (value is! Map) return null;
     final routes = value['audioRouteDelays'];
-    if (routes != null && (routes is! Map || routes.entries.any((entry) =>
-        entry.key is! String || (entry.key as String).isEmpty || entry.value is! int ||
-        (entry.value as int).abs() > 2000))) {
+    if (routes != null &&
+        (routes is! Map ||
+            routes.entries.any(
+              (entry) =>
+                  entry.key is! String ||
+                  (entry.key as String).isEmpty ||
+                  entry.value is! int ||
+                  (entry.value as int).abs() > 2000,
+            ))) {
       return null;
     }
-    if (value.containsKey('foreignSubtitlesOnly') && value['foreignSubtitlesOnly'] is! bool) return null;
+    if (value.containsKey('foreignSubtitlesOnly') &&
+        value['foreignSubtitlesOnly'] is! bool)
+      return null;
     if (value case {'rewindSeconds': int rewind, 'forwardSeconds': int forward}
         when rewind >= 1 && rewind <= 60 && forward >= 1 && forward <= 60) {
       return _decode(value, rewind, forward);
@@ -619,8 +632,6 @@ class PlayerUiPreferences {
     );
   }
 
-
-
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -685,7 +696,9 @@ class PlayerUiPreferences {
           matchFrameRate == other.matchFrameRate &&
           foreignSubtitlesOnly == other.foreignSubtitlesOnly &&
           audioRouteDelays.length == other.audioRouteDelays.length &&
-          audioRouteDelays.entries.every((entry) => other.audioRouteDelays[entry.key] == entry.value) &&
+          audioRouteDelays.entries.every(
+            (entry) => other.audioRouteDelays[entry.key] == entry.value,
+          ) &&
           normalizeMovies == other.normalizeMovies &&
           boostDialogue == other.boostDialogue &&
           offlineLimitGb == other.offlineLimitGb &&
@@ -764,7 +777,9 @@ class PlayerUiPreferences {
     chapterDisplayMode,
     matchFrameRate,
     foreignSubtitlesOnly,
-    Object.hashAllUnordered(audioRouteDelays.entries.map((e) => Object.hash(e.key, e.value))),
+    Object.hashAllUnordered(
+      audioRouteDelays.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
     normalizeMovies,
     boostDialogue,
     offlineLimitGb,

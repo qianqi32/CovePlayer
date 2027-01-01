@@ -59,15 +59,12 @@ enum CoveTextStyle {
   // 槽位映射经 Material 的 Typography 取家族/字距基础:大字号槽位
   // (headlineLarge 以上)用 display 家族,20dp 以下切换到 text 家族。
   TextStyle? _slotOf(TextTheme theme) => switch (this) {
-    CoveTextStyle.display ||
-    CoveTextStyle.largeTitle => theme.headlineLarge,
+    CoveTextStyle.display || CoveTextStyle.largeTitle => theme.headlineLarge,
     CoveTextStyle.title1 => theme.headlineMedium,
-    CoveTextStyle.pageTitle ||
-    CoveTextStyle.title2 => theme.headlineSmall,
+    CoveTextStyle.pageTitle || CoveTextStyle.title2 => theme.headlineSmall,
     CoveTextStyle.title3 => theme.titleLarge,
     CoveTextStyle.headline => theme.titleMedium,
-    CoveTextStyle.body ||
-    CoveTextStyle.callout => theme.bodyLarge,
+    CoveTextStyle.body || CoveTextStyle.callout => theme.bodyLarge,
     CoveTextStyle.subheadline => theme.bodyMedium,
     CoveTextStyle.footnote => theme.bodySmall,
     CoveTextStyle.caption1 => theme.labelMedium,
@@ -106,16 +103,25 @@ TextTheme coveTextTheme(TextTheme theme) => theme.copyWith(
   bodyLarge: _override(theme.bodyLarge, CoveTextStyle.body),
   bodyMedium: _override(theme.bodyMedium, CoveTextStyle.subheadline),
   bodySmall: _override(theme.bodySmall, CoveTextStyle.footnote),
-  labelLarge: _override(theme.labelLarge, CoveTextStyle.subheadline, emphasized: true),
-  labelMedium: _override(theme.labelMedium, CoveTextStyle.caption1, emphasized: true),
-  labelSmall: _override(theme.labelSmall, CoveTextStyle.caption2, emphasized: true),
+  labelLarge: _override(
+    theme.labelLarge,
+    CoveTextStyle.subheadline,
+    emphasized: true,
+  ),
+  labelMedium: _override(
+    theme.labelMedium,
+    CoveTextStyle.caption1,
+    emphasized: true,
+  ),
+  labelSmall: _override(
+    theme.labelSmall,
+    CoveTextStyle.caption2,
+    emphasized: true,
+  ),
 );
 
 TextStyle? _override(
   TextStyle? base,
   CoveTextStyle style, {
   bool emphasized = false,
-}) =>
-    base == null
-        ? null
-        : style._apply(base, emphasized: emphasized);
+}) => base == null ? null : style._apply(base, emphasized: emphasized);

@@ -1,5 +1,7 @@
 import 'package:prism_ui/segmented_control.dart' as prism;
+
 import 'cove_modal.dart';
+
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -85,8 +87,13 @@ class CoveButton extends material.StatelessWidget {
   @override
   material.Widget build(material.BuildContext context) {
     return switch (CoveDesignSystemScope.of(context)) {
-      CoveInterfaceStyle.fluent => CoveDesktopPill(selected:tone==CoveButtonTone.filled,onPressed:onPressed,padding:padding,child:content),
-CoveInterfaceStyle.cupertino => _buildCupertinoButton(context, content),
+      CoveInterfaceStyle.fluent => CoveDesktopPill(
+        selected: tone == CoveButtonTone.filled,
+        onPressed: onPressed,
+        padding: padding,
+        child: content,
+      ),
+      CoveInterfaceStyle.cupertino => _buildCupertinoButton(context, content),
       CoveInterfaceStyle.material3 => switch (tone) {
         CoveButtonTone.filled => material.FilledButton(
           style: padding == null
@@ -130,52 +137,56 @@ CoveInterfaceStyle.cupertino => _buildCupertinoButton(context, content),
     final dark = material.Theme.of(context).brightness == Brightness.dark;
     final enabled = onPressed != null;
     final fill = CupertinoColors.tertiarySystemFill.resolveFrom(context);
-    final (Color? background, Color disabledBg, Color foreground, FontWeight weight, double minHeight, material.EdgeInsetsGeometry defaultPadding, double pressedOpacity) =
-        switch (tone) {
-          CoveButtonTone.filled => (
-            scheme.primary,
-            scheme.primary.withValues(alpha: 0.14),
-            enabled ? scheme.onPrimary : scheme.primary.withValues(alpha: 0.38),
-            FontWeight.w600,
-            42.0,
-            const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            0.72,
-          ),
-          CoveButtonTone.outlined => (
-            fill,
-            fill.withValues(alpha: 0.5),
-            enabled
-                ? scheme.primary
-                : scheme.primary.withValues(alpha: 0.38),
-            FontWeight.w500,
-            42.0,
-            const material.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            0.68,
-          ),
-          CoveButtonTone.destructive => (
-            scheme.coveDestructive.withValues(alpha: dark ? 0.22 : 0.12),
-            fill,
-            enabled
-                ? scheme.coveDestructive
-                : scheme.coveDestructive.withValues(alpha: 0.4),
-            FontWeight.w600,
-            42.0,
-            const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            0.68,
-          ),
-          CoveButtonTone.text => (
-            null,
-            material.Colors.transparent,
-            enabled
-                ? scheme.primary
-                : scheme.primary.withValues(alpha: 0.38),
-            FontWeight.w500,
-            38.0,
-            const material.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            0.6,
-          ),
-        };
-    return CovePressable(enabled: enabled,
+    final (
+      Color? background,
+      Color disabledBg,
+      Color foreground,
+      FontWeight weight,
+      double minHeight,
+      material.EdgeInsetsGeometry defaultPadding,
+      double pressedOpacity,
+    ) = switch (tone) {
+      CoveButtonTone.filled => (
+        scheme.primary,
+        scheme.primary.withValues(alpha: 0.14),
+        enabled ? scheme.onPrimary : scheme.primary.withValues(alpha: 0.38),
+        FontWeight.w600,
+        42.0,
+        const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        0.72,
+      ),
+      CoveButtonTone.outlined => (
+        fill,
+        fill.withValues(alpha: 0.5),
+        enabled ? scheme.primary : scheme.primary.withValues(alpha: 0.38),
+        FontWeight.w500,
+        42.0,
+        const material.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        0.68,
+      ),
+      CoveButtonTone.destructive => (
+        scheme.coveDestructive.withValues(alpha: dark ? 0.22 : 0.12),
+        fill,
+        enabled
+            ? scheme.coveDestructive
+            : scheme.coveDestructive.withValues(alpha: 0.4),
+        FontWeight.w600,
+        42.0,
+        const material.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        0.68,
+      ),
+      CoveButtonTone.text => (
+        null,
+        material.Colors.transparent,
+        enabled ? scheme.primary : scheme.primary.withValues(alpha: 0.38),
+        FontWeight.w500,
+        38.0,
+        const material.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        0.6,
+      ),
+    };
+    return CovePressable(
+      enabled: enabled,
       child: CupertinoButton(
         minimumSize: Size(0, minHeight),
         padding: padding ?? defaultPadding,
@@ -183,10 +194,12 @@ CoveInterfaceStyle.cupertino => _buildCupertinoButton(context, content),
         color: background,
         disabledColor: disabledBg,
         pressedOpacity: pressedOpacity.clamp(.85, 1.0),
-        onPressed: onPressed == null ? null : () {
-          if (tone == CoveButtonTone.filled) CoveHaptics.light();
-          onPressed!();
-        },
+        onPressed: onPressed == null
+            ? null
+            : () {
+                if (tone == CoveButtonTone.filled) CoveHaptics.light();
+                onPressed!();
+              },
         child: DefaultTextStyle.merge(
           style: TextStyle(color: foreground, fontSize: 15, fontWeight: weight),
           child: IconTheme.merge(
@@ -252,10 +265,16 @@ class CoveTextField extends material.StatelessWidget {
   material.Widget build(material.BuildContext context) {
     final style = CoveDesignSystemScope.of(context);
     final nativeField = switch (style) {
-CoveInterfaceStyle.fluent => CoveDesktopField(child: material.TextField(
+      CoveInterfaceStyle.fluent => CoveDesktopField(
+        child: material.TextField(
           controller: controller,
           focusNode: focusNode,
-decoration: desktopInputDecoration(context,placeholder,prefix,suffix),
+          decoration: desktopInputDecoration(
+            context,
+            placeholder,
+            prefix,
+            suffix,
+          ),
           obscureText: obscureText,
           autocorrect: autocorrect,
           enableSuggestions: enableSuggestions,
@@ -280,9 +299,16 @@ decoration: desktopInputDecoration(context,placeholder,prefix,suffix),
         prefix: prefix,
         suffix: suffix,
         obscureText: obscureText,
-        autocorrect: autocorrect && !obscureText && keyboardType != TextInputType.url,
-        enableSuggestions: enableSuggestions && !obscureText && keyboardType != TextInputType.url,
-        enableIMEPersonalizedLearning: !obscureText && keyboardType != TextInputType.url && enableSuggestions,
+        autocorrect:
+            autocorrect && !obscureText && keyboardType != TextInputType.url,
+        enableSuggestions:
+            enableSuggestions &&
+            !obscureText &&
+            keyboardType != TextInputType.url,
+        enableIMEPersonalizedLearning:
+            !obscureText &&
+            keyboardType != TextInputType.url &&
+            enableSuggestions,
         enabled: enabled,
         autofocus: autofocus,
         minLines: minLines,
@@ -593,8 +619,13 @@ class CoveIconButton extends material.StatelessWidget {
   @override
   material.Widget build(material.BuildContext context) {
     return switch (CoveDesignSystemScope.of(context)) {
-CoveInterfaceStyle.fluent => material.IconButton(tooltip:tooltip,icon:icon,onPressed:onPressed),
-      CoveInterfaceStyle.cupertino => CovePressable(enabled: onPressed != null,
+      CoveInterfaceStyle.fluent => material.IconButton(
+        tooltip: tooltip,
+        icon: icon,
+        onPressed: onPressed,
+      ),
+      CoveInterfaceStyle.cupertino => CovePressable(
+        enabled: onPressed != null,
         child: CupertinoButton(
           padding: EdgeInsets.zero,
           pressedOpacity: .85,
@@ -674,7 +705,6 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
     });
   }
 
-
   void _invoke(CoveMenuAction action, {VoidCallback? close}) {
     if (action.onPressed == null) return;
     close?.call();
@@ -720,9 +750,7 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
         material.MenuItemButton(
           key: action.key,
           onPressed: action.onPressed == null ? null : () => _invoke(action),
-          leadingIcon: action.icon == null
-              ? null
-              : material.Icon(action.icon),
+          leadingIcon: action.icon == null ? null : material.Icon(action.icon),
           trailingIcon: action.selected
               ? const material.Icon(material.Icons.check_rounded)
               : null,
@@ -749,11 +777,32 @@ class _CoveMenuButtonState extends material.State<CoveMenuButton> {
     );
   }
 
-material.Widget _fluent(BuildContext context) => widget.builder(context,({material.Offset? position})async{
-if(_reportedOpen)return;
-setState(()=>_syncOpenState(true));
-try{await showCoveDesktopPopoverMenu(context,[for(final action in widget.actions)CoveWindowsMenuItem(key:action.key,label:action.label,selected:action.selected,icon:action.icon,destructive:action.destructive,separatorBefore:action.separatorBefore,onPressed:action.onPressed)],position:position,width:widget.minimumWidth.clamp(210.0,420.0));}finally{if(mounted)setState(()=>_syncOpenState(false));}
-},_reportedOpen);
+  material.Widget _fluent(BuildContext context) =>
+      widget.builder(context, ({material.Offset? position}) async {
+        if (_reportedOpen) return;
+        setState(() => _syncOpenState(true));
+        try {
+          await showCoveDesktopPopoverMenu(
+            context,
+            [
+              for (final action in widget.actions)
+                CoveWindowsMenuItem(
+                  key: action.key,
+                  label: action.label,
+                  selected: action.selected,
+                  icon: action.icon,
+                  destructive: action.destructive,
+                  separatorBefore: action.separatorBefore,
+                  onPressed: action.onPressed,
+                ),
+            ],
+            position: position,
+            width: widget.minimumWidth.clamp(210.0, 420.0),
+          );
+        } finally {
+          if (mounted) setState(() => _syncOpenState(false));
+        }
+      }, _reportedOpen);
 
   material.Widget _cupertino(BuildContext context) {
     if (widget.actions.length <= 4 ||
@@ -797,10 +846,7 @@ try{await showCoveDesktopPopoverMenu(context,[for(final action in widget.actions
 
       if (widget.cupertinoPressToOpen &&
           CoveCupertinoLayout.usesAndroidStyle(context)) {
-        return CoveCupertinoMenuAnchor(
-          onPointerOpen: open,
-          builder: trigger,
-        );
+        return CoveCupertinoMenuAnchor(onPointerOpen: open, builder: trigger);
       }
       return material.Builder(builder: trigger);
     }
@@ -860,7 +906,7 @@ class CoveCard extends material.StatelessWidget {
       CoveInterfaceStyle.fluent => CoveWindowsFluentTheme(
         child: ClipRSuperellipse(
           borderRadius: CoveWindowsFluentTokens.sectionBorderRadius,
-          child: CoveDesktopSurface(radius:20,child:content),
+          child: CoveDesktopSurface(radius: 20, child: content),
         ),
       ),
       CoveInterfaceStyle.cupertino => material.DecoratedBox(
@@ -915,7 +961,7 @@ class CovePageScaffold extends material.StatelessWidget {
             onPressed: onPrimaryAction,
           ),
       ];
-return CoveDesktopPage(title:title,actions:fluentActions,child:body);
+      return CoveDesktopPage(title: title, actions: fluentActions, child: body);
     }
     if (style == CoveInterfaceStyle.cupertino) {
       final useAndroidStyle = CoveCupertinoLayout.usesAndroidStyle(context);
@@ -1029,34 +1075,35 @@ class CoveDialog extends material.StatelessWidget {
         CoveInterfaceStyle.fluent => material.Padding(
           padding: const material.EdgeInsets.all(CoveDesign.space24),
           child: CoveWindowsFluentTheme(
-child:CoveDesktopDialog(
+            child: CoveDesktopDialog(
               title: title,
               content: content,
               constraints: constraints ?? CoveDesign.compactDialogConstraints,
               actions: [
                 for (final action in actions)
-                  CoveDesktopPill(selected:action.tone==CoveButtonTone.filled,
-                          onPressed: action.onPressed,
-                          child: material.Text(action.label),
-                        ),
+                  CoveDesktopPill(
+                    selected: action.tone == CoveButtonTone.filled,
+                    onPressed: action.onPressed,
+                    child: material.Text(action.label),
+                  ),
               ],
             ),
           ),
         ),
         CoveInterfaceStyle.cupertino => CoveCupertinoAlert(
-            title: title,
-            content: content,
-            constraints: constraints,
-            actions: [
-              for (final action in actions)
-                CoveCupertinoAlertAction(
-                  primary: action.tone == CoveButtonTone.filled,
-                  destructive: action.tone == CoveButtonTone.destructive,
-                  onPressed: action.onPressed,
-                  child: material.Text(action.label),
-                ),
-            ],
-          ),
+          title: title,
+          content: content,
+          constraints: constraints,
+          actions: [
+            for (final action in actions)
+              CoveCupertinoAlertAction(
+                primary: action.tone == CoveButtonTone.filled,
+                destructive: action.tone == CoveButtonTone.destructive,
+                onPressed: action.onPressed,
+                child: material.Text(action.label),
+              ),
+          ],
+        ),
         CoveInterfaceStyle.material3 => material.AlertDialog(
           title: title,
           content: content,

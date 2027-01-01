@@ -16,7 +16,10 @@ class PendingWidgetSection extends StatelessWidget {
   final Future<void> Function(Future<String?> Function()) perform;
 
   Future<void> _confirm(BuildContext context, List<WidgetJson> rows) async {
-    final sources = rows.map((row) => Uri.parse(row['url']).host).toSet().join('\n');
+    final sources = rows
+        .map((row) => Uri.parse(row['url']).host)
+        .toSet()
+        .join('\n');
     final confirmed = await showCoveConfirmationDialog(
       context,
       title: '确认安装同步组件？',

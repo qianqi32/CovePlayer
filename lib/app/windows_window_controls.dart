@@ -337,7 +337,9 @@ abstract final class CoveWindowsWindowControls {
 
   static final sessionMuted = ValueNotifier(false);
   static Future<void> toggleSessionMute() async {
-    sessionMuted.value = (await _channel.invokeMethod<bool>('toggleSessionMute'))!;
+    sessionMuted.value = (await _channel.invokeMethod<bool>(
+      'toggleSessionMute',
+    ))!;
   }
 
   static Future<void> startDrag() => _invoke('startDrag');

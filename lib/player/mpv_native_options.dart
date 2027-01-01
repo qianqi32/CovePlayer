@@ -176,7 +176,11 @@ Future<void> applyMpvNetworkRequestOptions(
   bool hdr = false,
 }) => implementation.applyMpvNetworkRequestOptions(
   skipDurationProbe: skipDurationProbe,
-  player, headers: headers, source: source, reconnect: reconnect, hdr: hdr,
+  player,
+  headers: headers,
+  source: source,
+  reconnect: reconnect,
+  hdr: hdr,
 );
 
 Future<void> runMpvCommand(

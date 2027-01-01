@@ -75,13 +75,15 @@ extension _PlayerPageNativeEvents on _PlayerPageState {
       }
       return;
     }
-    final seekInBuffer = _seekPreview != null &&
+    final seekInBuffer =
+        _seekPreview != null &&
         _seekPreview! >= snapshot.position.inMilliseconds - 12000 &&
         _seekPreview! <= snapshot.bufferedPosition.inMilliseconds;
     final bufferedPosition = snapshot.bufferedPosition < snapshot.position
         ? snapshot.position
         : snapshot.bufferedPosition;
-    final bufferingChanged = _buffering != (seekInBuffer ? false : snapshot.buffering);
+    final bufferingChanged =
+        _buffering != (seekInBuffer ? false : snapshot.buffering);
     _refreshView(() {
       _position = snapshot.position;
       _duration = displayDuration;

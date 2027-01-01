@@ -189,24 +189,30 @@ extension _PlayerPageStartup on _PlayerPageState {
       _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
       return;
     }
-    final retrySoftware = _isAndroid && _usesMpv &&
+    final retrySoftware =
+        _isAndroid &&
+        _usesMpv &&
         _currentDecoder == DecoderPreference.automatic &&
-        !_target.hasHdrVideo && _inspectorSnapshot.videoHardware == true &&
+        !_target.hasHdrVideo &&
+        _inspectorSnapshot.videoHardware == true &&
         _inspectorSnapshot.videoCodec?.toLowerCase() == 'h264';
-    if (_tryRebuildCurrentEngine('first_frame_timeout', retrySoftware: retrySoftware)) {
+    if (_tryRebuildCurrentEngine(
+      'first_frame_timeout',
+      retrySoftware: retrySoftware,
+    )) {
       _startupTimeoutRetryUsed = true;
       return;
     }
-    if (_playbackRuns.retryRun != null && _tryEngineFallback('first_frame_timeout')) return;
+    if (_playbackRuns.retryRun != null &&
+        _tryEngineFallback('first_frame_timeout'))
+      return;
     if (!_startupTimeoutRetryUsed && _playbackRuns.retryRun == null) {
       _startupTimeoutRetryUsed = true;
       if (!_tryEngineFallback('first_frame_timeout')) {
         unawaited(
           _refreshPlaybackTarget(
             retrySoftware: retrySoftware,
-            retryReason: retrySoftware
-                ? '硬解未输出首帧，本次改用软解'
-                : '播放启动超时，未收到首帧',
+            retryReason: retrySoftware ? '硬解未输出首帧，本次改用软解' : '播放启动超时，未收到首帧',
             forceTranscode: false,
           ),
         );
@@ -216,10 +222,7 @@ extension _PlayerPageStartup on _PlayerPageState {
         final replacement = _playbackRuns.beginReplacement();
         unawaited(() async {
           if (await _finishFailedPlaybackReplacement(replacement, _position)) {
-            _showPlaybackError(
-              '加载超时，未收到视频画面',
-              category: 'first_frame_timeout',
-            );
+            _showPlaybackError('加载超时，未收到视频画面', category: 'first_frame_timeout');
             _revealControls();
           }
         }());

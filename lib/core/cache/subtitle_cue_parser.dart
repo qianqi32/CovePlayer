@@ -377,9 +377,8 @@ void _appendCue(List<MediaSubtitleCue> cues, MediaSubtitleCue? cue) {
 
 Duration? _parseTimestamp(String value, {required bool allowMinuteOnly}) {
   final normalized = value.trim();
-  final withHours = RegExp(
-    r'^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})$',
-  ).firstMatch(normalized);
+  final withHours = RegExp(r'^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})$')
+      .firstMatch(normalized);
   if (withHours != null) {
     return _durationFromParts(
       hours: int.tryParse(withHours.group(1)!),
@@ -390,9 +389,8 @@ Duration? _parseTimestamp(String value, {required bool allowMinuteOnly}) {
     );
   }
   if (!allowMinuteOnly) return null;
-  final withoutHours = RegExp(
-    r'^(\d{2,}):(\d{2})[.](\d{1,3})$',
-  ).firstMatch(normalized);
+  final withoutHours = RegExp(r'^(\d{2,}):(\d{2})[.](\d{1,3})$')
+      .firstMatch(normalized);
   if (withoutHours == null) return null;
   return _durationFromParts(
     hours: 0,
@@ -404,9 +402,8 @@ Duration? _parseTimestamp(String value, {required bool allowMinuteOnly}) {
 }
 
 Duration? _parseAssTimestamp(String value) {
-  final match = RegExp(
-    r'^(\d+):(\d{1,2}):(\d{2})[.:](\d{1,2})$',
-  ).firstMatch(value.trim());
+  final match = RegExp(r'^(\d+):(\d{1,2}):(\d{2})[.:](\d{1,2})$')
+      .firstMatch(value.trim());
   if (match == null) return null;
   final fraction = int.tryParse(match.group(4)!);
   final centiseconds = fraction == null
@@ -479,19 +476,27 @@ String _cleanCueText(String value, {bool ass = false}) {
     text = text
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'<[^<>]*>'), '')
-        .replaceAllMapped(RegExp(r'&(amp|lt|gt|nbsp|#(?:x[0-9a-fA-F]+|[0-9]+));'), (match) {
-          const named = {'amp': '&', 'lt': '<', 'gt': '>', 'nbsp': ' '};
-          final entity = match.group(1)!;
-          if (named.containsKey(entity)) return named[entity]!;
-          final token = entity.substring(1);
-          final hex = token.startsWith('x');
-          final value = int.tryParse(hex ? token.substring(1) : token, radix: hex ? 16 : 10);
-          if (value == null || value <= 0 || value > 0x10ffff ||
-              (value >= 0xd800 && value <= 0xdfff)) {
-            return match[0]!;
-          }
-          return String.fromCharCode(value);
-        });
+        .replaceAllMapped(
+          RegExp(r'&(amp|lt|gt|nbsp|#(?:x[0-9a-fA-F]+|[0-9]+));'),
+          (match) {
+            const named = {'amp': '&', 'lt': '<', 'gt': '>', 'nbsp': ' '};
+            final entity = match.group(1)!;
+            if (named.containsKey(entity)) return named[entity]!;
+            final token = entity.substring(1);
+            final hex = token.startsWith('x');
+            final value = int.tryParse(
+              hex ? token.substring(1) : token,
+              radix: hex ? 16 : 10,
+            );
+            if (value == null ||
+                value <= 0 ||
+                value > 0x10ffff ||
+                (value >= 0xd800 && value <= 0xdfff)) {
+              return match[0]!;
+            }
+            return String.fromCharCode(value);
+          },
+        );
   }
   final lines = [for (final line in text.split('\n')) line.trimRight()];
   while (lines.isNotEmpty && lines.first.trim().isEmpty) {

@@ -109,11 +109,13 @@ void main() {
 
     await expectLater(
       request,
-      throwsA(isA<MediaSourceException>().having(
-        (error) => error.message,
-        'message',
-        'The WebDAV request was canceled.',
-      )),
+      throwsA(
+        isA<MediaSourceException>().having(
+          (error) => error.message,
+          'message',
+          'The WebDAV request was canceled.',
+        ),
+      ),
     );
     expect(client.aborted, isTrue);
   });
@@ -375,9 +377,11 @@ void main() {
     expect(responseHeaders, contains('\r\ncontent-range: bytes 2-5/10'));
     expect(responseBody, '2345');
     final maximum = await Socket.connect(playback.uri.host, playback.uri.port);
-    maximum.write('GET $requestTarget HTTP/1.1\r\n'
-        'Host: ${playback.uri.authority}\r\n'
-        'Range: bytes=0-9223372036854775807\r\nConnection: close\r\n\r\n');
+    maximum.write(
+      'GET $requestTarget HTTP/1.1\r\n'
+      'Host: ${playback.uri.authority}\r\n'
+      'Range: bytes=0-9223372036854775807\r\nConnection: close\r\n\r\n',
+    );
     await maximum.flush();
     final full = await latin1.decoder.bind(maximum).join();
     expect(full.toLowerCase(), contains('content-range: bytes 0-9/10'));

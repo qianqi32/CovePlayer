@@ -37,9 +37,12 @@ void main() {
         try {
           await MpvDvCache.local.load(DeviceCapabilities.environment);
         } on Object catch (error) {
-          RuntimeDiagnosticLog.instance.record(level:RuntimeDiagnosticLevel.warning,
-              category:RuntimeDiagnosticCategory.playback,event:'mpv_probe_load_failed',
-              fields:{'type':error.runtimeType});
+          RuntimeDiagnosticLog.instance.record(
+            level: RuntimeDiagnosticLevel.warning,
+            category: RuntimeDiagnosticCategory.playback,
+            event: 'mpv_probe_load_failed',
+            fields: {'type': error.runtimeType},
+          );
         }
       }
       await TrustedCertificateStore.local.initialize();

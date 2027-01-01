@@ -21,7 +21,9 @@ Future<List<SecondaryVobSubTrack>> listSecondaryVobSubTracks(
   required Uri mediaUri,
 }) async {
   final client = CoveNetworkSecurity.createClient();
-  final externalClient = CoveNetworkSecurity.createClient(allowInvalidCertificates: false);
+  final externalClient = CoveNetworkSecurity.createClient(
+    allowInvalidCertificates: false,
+  );
   try {
     final indexBytes = await _readSecondarySubtitleBytes(
       client,
@@ -89,7 +91,9 @@ Future<SecondarySubtitleContent> loadSecondarySubtitleContent(
     throw const FormatException('副字幕格式不支持独立加载');
   }
   final client = CoveNetworkSecurity.createClient();
-  final externalClient = CoveNetworkSecurity.createClient(allowInvalidCertificates: false);
+  final externalClient = CoveNetworkSecurity.createClient(
+    allowInvalidCertificates: false,
+  );
   try {
     Future<Uint8List> readBytes(Uri uri) => _readSecondarySubtitleBytes(
       client,
@@ -212,7 +216,10 @@ Future<Uint8List> _readSecondarySubtitleBytes(
       throw const FormatException('副字幕文件不可用或过大');
     }
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in file.openRead(0, maximumBytes + 1).timeout(const Duration(seconds: 30))) {
+    await for (final chunk
+        in file
+            .openRead(0, maximumBytes + 1)
+            .timeout(const Duration(seconds: 30))) {
       bytes.add(chunk);
       if (bytes.length > maximumBytes) throw const FormatException('副字幕文件过大');
     }
@@ -220,22 +227,27 @@ Future<Uint8List> _readSecondarySubtitleBytes(
   }
   if (uri.scheme == 'content') {
     const channel = MethodChannel(CovePlatformChannels.secondarySubtitleData);
-    final requestId = 'secondary-${DateTime.now().microsecondsSinceEpoch}-${++_secondaryContentReadSequence}';
+    final requestId =
+        'secondary-${DateTime.now().microsecondsSinceEpoch}-${++_secondaryContentReadSequence}';
     var completed = false;
     try {
-      final bytes = await channel.invokeMethod<Uint8List>('readContent', {
-        'requestId': requestId,
-        'uri': uri.toString(),
-        'maximumBytes': maximumBytes,
-      }).timeout(const Duration(seconds: 30));
+      final bytes = await channel
+          .invokeMethod<Uint8List>('readContent', {
+            'requestId': requestId,
+            'uri': uri.toString(),
+            'maximumBytes': maximumBytes,
+          })
+          .timeout(const Duration(seconds: 30));
       completed = true;
       if (bytes == null) throw const FormatException('无法读取副字幕文件');
       return bytes;
     } finally {
       if (!completed) {
-        unawaited(channel.invokeMethod<bool>('cancelContentRead', {
-          'requestId': requestId,
-        }).then<void>((_) {}, onError: (Object _) {}));
+        unawaited(
+          channel
+              .invokeMethod<bool>('cancelContentRead', {'requestId': requestId})
+              .then<void>((_) {}, onError: (Object _) {}),
+        );
       }
     }
   }
@@ -244,12 +256,15 @@ Future<Uint8List> _readSecondarySubtitleBytes(
   }
   var current = uri;
   for (var redirect = 0; redirect < 3; redirect++) {
-    final sameOrigin = current.scheme == mediaUri.scheme &&
-        current.host == mediaUri.host && current.port == mediaUri.port;
+    final sameOrigin =
+        current.scheme == mediaUri.scheme &&
+        current.host == mediaUri.host &&
+        current.port == mediaUri.port;
     final request = http.Request('GET', current)..followRedirects = false;
     if (sameOrigin) request.headers.addAll(headers);
     final response = await (sameOrigin ? client : externalClient)
-        .send(request).timeout(const Duration(seconds: 30));
+        .send(request)
+        .timeout(const Duration(seconds: 30));
     if (response.isRedirect && response.headers['location'] != null) {
       final next = current.resolve(response.headers['location']!);
       await response.stream.listen((_) {}).cancel();
@@ -264,12 +279,15 @@ Future<Uint8List> _readSecondarySubtitleBytes(
       await response.stream.listen((_) {}).cancel();
       throw HttpException('副字幕请求失败 (${response.statusCode})');
     }
-    if (response.contentLength != null && response.contentLength! > maximumBytes) {
+    if (response.contentLength != null &&
+        response.contentLength! > maximumBytes) {
       await response.stream.listen((_) {}).cancel();
       throw const FormatException('副字幕文件过大');
     }
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 30),
+    )) {
       if (bytes.length + chunk.length > maximumBytes) {
         throw const FormatException('副字幕文件过大');
       }

@@ -14,7 +14,10 @@ void main() {
     expect(controls, contains('_showSpeedPicker(context)'));
     expect(controls, contains('_showResizeModePicker(context)'));
     expect(controls, contains('_showPlayerPanel<void>'));
-    expect(playerPage, contains('showCoveAdaptiveSheet<T>(context, builder: builder)'));
+    expect(
+      playerPage,
+      contains('showCoveAdaptiveSheet<T>(context, builder: builder)'),
+    );
     expect(controls, contains('Icons.audiotrack_rounded'));
     expect(controls, contains('Icons.subtitles_outlined'));
     expect(controls, contains('CovePlayerGlyph.rewind'));
@@ -23,35 +26,34 @@ void main() {
     expect(controls, isNot(contains('PopupMenuButton')));
   });
 
-  test(
-    'every asynchronous source replacement is guarded before it mutates playback',
-    () {
-      for (final method in [
-        '_refreshPlaybackTarget',
-        '_switchTo',
-        '_switchPlaybackEngine',
-      ]) {
-        final body = _methodBody(playerPage, method);
-        final abandon = method == '_refreshPlaybackTarget' ? 'return false;' : 'return;';
-        expect(
-          body,
-          contains('final replacement = _playbackRuns.beginReplacement();'),
-          reason: '$method must own a new playback replacement token.',
-        );
-        expect(
-          body,
-          contains('if (!_ownsPlaybackReplacement(replacement)) $abandon'),
-          reason: '$method must abandon stale negotiation results.',
-        );
-        expect(
-          body,
-          contains('if (!_playbackRuns.commit(replacement)) $abandon'),
-          reason:
-              '$method must advance the render session only after a current commit.',
-        );
-      }
-    },
-  );
+  test('every asynchronous source replacement is guarded before it mutates playback', () {
+    for (final method in [
+      '_refreshPlaybackTarget',
+      '_switchTo',
+      '_switchPlaybackEngine',
+    ]) {
+      final body = _methodBody(playerPage, method);
+      final abandon = method == '_refreshPlaybackTarget'
+          ? 'return false;'
+          : 'return;';
+      expect(
+        body,
+        contains('final replacement = _playbackRuns.beginReplacement();'),
+        reason: '$method must own a new playback replacement token.',
+      );
+      expect(
+        body,
+        contains('if (!_ownsPlaybackReplacement(replacement)) $abandon'),
+        reason: '$method must abandon stale negotiation results.',
+      );
+      expect(
+        body,
+        contains('if (!_playbackRuns.commit(replacement)) $abandon'),
+        reason:
+            '$method must advance the render session only after a current commit.',
+      );
+    }
+  });
 
   test('source replacements carry the active track selection', () {
     for (final method in ['_refreshPlaybackTarget', '_switchPlaybackEngine']) {
@@ -92,19 +94,21 @@ void main() {
     expect(fallback, contains("retryReason: 'STRM 直连失败，切换到服务器播放'"));
     expect(
       refresh,
-      contains('!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode'),
+      contains(
+        '!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode',
+      ),
     );
     expect(refresh, contains('forceTranscode:'));
     expect(playerPage, contains('_isEmyaRedirectSource(_target.source)'));
     expect(
       media3Events,
-      contains('if (_fallbackRemoteDirectSource(failureCategory: category)) return;'),
+      contains(
+        'if (_fallbackRemoteDirectSource(failureCategory: category)) return;',
+      ),
     );
     expect(
       _methodBody(playerPage, '_tryAutomaticPrematureEndRecovery'),
-      contains(
-        'if (_isServerPlayback && _fallbackRemoteDirectSource())',
-      ),
+      contains('if (_isServerPlayback && _fallbackRemoteDirectSource())'),
     );
 
     final switchToMpv = _methodBody(playerPage, '_switchPlaybackEngine');
@@ -250,7 +254,10 @@ void main() {
     expect(recovery, contains('_finishNativeError('));
     final prematureEnd = _methodBody(playerPage, '_onPlaybackUnexpectedEnd');
     expect(prematureEnd, contains("event: 'playback_premature_end'"));
-    expect(prematureEnd, contains("_tryAutomaticPrematureEndRecovery(end.position)"));
+    expect(
+      prematureEnd,
+      contains("_tryAutomaticPrematureEndRecovery(end.position)"),
+    );
     expect(prematureEnd, contains('MpvNetworkPolicy.prematureStreamEnd('));
     expect(prematureEnd, contains('_finishNativeError('));
     final finishMpvError = _methodBody(playerPage, '_finishNativeError');
@@ -297,7 +304,10 @@ void main() {
       final mpvError = _methodBody(playerPage, '_finishNativeError');
 
       expect(lifecycle, contains('_cancelTransientPlayerInteractions();'));
-      expect(lifecycle, contains('if (_isLocalPlayback || _source.offlineOnly)'));
+      expect(
+        lifecycle,
+        contains('if (_isLocalPlayback || _source.offlineOnly)'),
+      );
       expect(lifecycle, contains('!_acceptsPlaybackEvents'));
       expect(
         lifecycle,
@@ -333,7 +343,10 @@ void main() {
     expect(controls, contains('_showSpeedPicker(context)'));
     expect(controls, contains('_showResizeModePicker(context)'));
     expect(controls, contains('_showPlayerPanel<void>'));
-    expect(playerPage, contains('showCoveAdaptiveSheet<T>(context, builder: builder)'));
+    expect(
+      playerPage,
+      contains('showCoveAdaptiveSheet<T>(context, builder: builder)'),
+    );
     expect(controls, contains('Icons.audiotrack_rounded'));
     expect(controls, contains('CovePlayerGlyph.rewind'));
     expect(controls, contains('Icons.aspect_ratio_rounded'));
@@ -374,7 +387,10 @@ void main() {
     expect(controls, contains('CovePlayerGlyph.rewind'));
     expect(controls, contains('Icons.play_arrow_rounded'));
     expect(controls, contains('CovePlayerGlyph.forward'));
-    expect(controls, contains('prominent: true,\n      onPressed: onPlayPause'));
+    expect(
+      controls,
+      contains('prominent: true,\n      onPressed: onPlayPause'),
+    );
     expect(controls, contains('onPressed: onRewind'));
     expect(controls, contains('onPressed: onForward'));
   });
@@ -413,7 +429,10 @@ void main() {
     expect(picker, contains('_TrackPickerChoice.none()'));
     expect(picker, contains('_TrackPickerChoice.track(track)'));
     expect(picker, contains('if (choice == null || !context.mounted) return;'));
-    expect(picker, matches(RegExp(r'if \(chosen == null\) \{\s*onSelect\(null\)')));
+    expect(
+      picker,
+      matches(RegExp(r'if \(chosen == null\) \{\s*onSelect\(null\)')),
+    );
     expect(picker, isNot(contains('choice != null || allowNone')));
   });
 
@@ -426,9 +445,16 @@ void main() {
       );
       expect(playerPage, contains('canRequestFocus: widget.onPressed != null'));
       expect(playerPage, contains('if (isCoveActivationKey(event))'));
-      final shortcuts = File('lib/app/cove_activation_shortcuts.dart').readAsStringSync();
-      expect(shortcuts, contains('event.logicalKey == LogicalKeyboardKey.enter'));
-      expect(shortcuts, contains('event.logicalKey == LogicalKeyboardKey.space'));
+      final shortcuts = File('lib/app/cove_activation_shortcuts.dart')
+          .readAsStringSync();
+      expect(
+        shortcuts,
+        contains('event.logicalKey == LogicalKeyboardKey.enter'),
+      );
+      expect(
+        shortcuts,
+        contains('event.logicalKey == LogicalKeyboardKey.space'),
+      );
       expect(playerPage, contains('Colors.transparent'));
     },
   );
@@ -459,7 +485,12 @@ void main() {
 
   test('gesture seek accumulates drag distance and protects the target', () {
     expect(playerPage, contains('_gestureSeekDelta += deltaX'));
-    expect(playerPage, contains('Future<void> _commitSeek(double value, {bool propagateFailure = false})'));
+    expect(
+      playerPage,
+      contains(
+        'Future<void> _commitSeek(double value, {bool propagateFailure = false})',
+      ),
+    );
     expect(
       playerPage,
       contains("DateTime.now().add(const Duration(seconds: 5))"),
@@ -501,7 +532,10 @@ void main() {
         contains('if (locking) _cancelTransientPlayerInteractions()'),
       );
       expect(playerPage, contains('final touchGesturesEnabled ='));
-      expect(playerPage, contains('(_isAndroid || _isWindows) && _canUseTouchGestures'));
+      expect(
+        playerPage,
+        contains('(_isAndroid || _isWindows) && _canUseTouchGestures'),
+      );
     },
   );
 
@@ -566,7 +600,10 @@ void main() {
         _methodBody(playerPage, '_startLongPressSpeed'),
         contains('_applyLongPressSpeed(speed)'),
       );
-      expect(_methodBody(playerPage, '_applyLongPressSpeed'), contains('_dispatchSpeed(speed)'));
+      expect(
+        _methodBody(playerPage, '_applyLongPressSpeed'),
+        contains('_dispatchSpeed(speed)'),
+      );
       expect(
         _methodBody(playerPage, '_stepFrame'),
         contains("_control('frameStep', {'backward': backward})"),
@@ -638,9 +675,9 @@ void main() {
       expect(failure, contains('playerAudioTrackFailureIdentity(failure)'));
       expect(playerPage, contains('playerAudioTrackFailureIdentity(failure)'));
       expect(
-        RegExp(
-          r'_externalAudioFailures = _source\.externalAudioFailures;',
-        ).allMatches(playerPage).length,
+        RegExp(r'_externalAudioFailures = _source\.externalAudioFailures;')
+            .allMatches(playerPage)
+            .length,
         greaterThanOrEqualTo(3),
       );
     },
@@ -675,7 +712,9 @@ void main() {
     expect(
       playerPage,
       matches(
-        RegExp(r'_startDeviceStatusUpdates\(\);[^;]*_restoreControlsAfterPip = false;\s*_showControls = true;\s*_scheduleControlHide\(\);\s*\}\s*_restoreRemoteFocus\(\);'),
+        RegExp(
+          r'_startDeviceStatusUpdates\(\);[^;]*_restoreControlsAfterPip = false;\s*_showControls = true;\s*_scheduleControlHide\(\);\s*\}\s*_restoreRemoteFocus\(\);',
+        ),
       ),
     );
     expect(lifecycle, contains('_stopDeviceStatusUpdates()'));
@@ -749,9 +788,8 @@ String _methodBody(String source, String name) {
 }
 
 String _classBody(String source, String name) {
-  final declaration = RegExp(
-    'class\\s+${RegExp.escape(name)}\\b',
-  ).firstMatch(source);
+  final declaration = RegExp('class\\s+${RegExp.escape(name)}\\b')
+      .firstMatch(source);
   if (declaration == null) {
     throw StateError('Missing PlayerPage class: $name');
   }

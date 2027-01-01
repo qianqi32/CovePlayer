@@ -315,8 +315,7 @@ class CrashReporter extends ChangeNotifier {
     final source = exit.platform == PreviousExitPlatform.windows
         ? CrashReportSource.windowsExitReason
         : CrashReportSource.androidExitReason;
-    final id =
-        '${exit.occurredAt.microsecondsSinceEpoch}-${source.name}';
+    final id = '${exit.occurredAt.microsecondsSinceEpoch}-${source.name}';
     final duplicateUncaught = _reports.any(
       (report) =>
           report.source == CrashReportSource.androidUncaught &&
@@ -330,25 +329,26 @@ class CrashReporter extends ChangeNotifier {
         source: source,
         fatal: true,
         exceptionType: switch (exit.kind) {
-          PreviousExitKind.crash => exit.platform == PreviousExitPlatform.windows
-              ? 'WindowsProcessCrash'
-              : 'AndroidProcessCrash',
-          PreviousExitKind.nativeCrash => exit.platform ==
-                  PreviousExitPlatform.windows
-              ? 'WindowsNativeCrash'
-              : 'AndroidNativeCrash',
+          PreviousExitKind.crash =>
+            exit.platform == PreviousExitPlatform.windows
+                ? 'WindowsProcessCrash'
+                : 'AndroidProcessCrash',
+          PreviousExitKind.nativeCrash =>
+            exit.platform == PreviousExitPlatform.windows
+                ? 'WindowsNativeCrash'
+                : 'AndroidNativeCrash',
           PreviousExitKind.anr => 'AndroidAnr',
         },
         message: switch (exit.kind) {
-          PreviousExitKind.crash => exit.platform == PreviousExitPlatform.windows
-              ? 'Windows recorded an app crash during the previous run.'
-              : 'Android recorded an app crash during the previous run.',
-          PreviousExitKind.nativeCrash => exit.platform ==
-                  PreviousExitPlatform.windows
-              ? 'Windows recorded a native crash during the previous run.'
-              : 'Android recorded a native crash during the previous run.',
-          PreviousExitKind.anr =>
-            'Android recorded an application-not-responding exit during the previous run.',
+          PreviousExitKind.crash =>
+            exit.platform == PreviousExitPlatform.windows
+                ? 'Windows recorded an app crash during the previous run.'
+                : 'Android recorded an app crash during the previous run.',
+          PreviousExitKind.nativeCrash =>
+            exit.platform == PreviousExitPlatform.windows
+                ? 'Windows recorded a native crash during the previous run.'
+                : 'Android recorded a native crash during the previous run.',
+          PreviousExitKind.anr => 'Android recorded an application-not-responding exit during the previous run.',
         },
         stackTrace: '',
         appVersion: _environment.appVersion,
@@ -601,9 +601,9 @@ class SecureCrashReportSettingsStore implements CrashReportSettingsStore {
       _storage.write(key: _remoteConsentKey, value: '$value');
 
   @override
-  Future<DateTime?> readReviewedAt() async => DateTime.tryParse(
-    await _storage.read(key: _reviewedAtKey) ?? '',
-  )?.toUtc();
+  Future<DateTime?> readReviewedAt() async =>
+      DateTime.tryParse(await _storage.read(key: _reviewedAtKey) ?? '')
+          ?.toUtc();
 
   @override
   Future<void> writeReviewedAt(DateTime value) => _storage.write(
@@ -612,9 +612,9 @@ class SecureCrashReportSettingsStore implements CrashReportSettingsStore {
   );
 
   @override
-  Future<DateTime?> readLastAndroidExitAt() async => DateTime.tryParse(
-    await _storage.read(key: _lastAndroidExitAtKey) ?? '',
-  )?.toUtc();
+  Future<DateTime?> readLastAndroidExitAt() async =>
+      DateTime.tryParse(await _storage.read(key: _lastAndroidExitAtKey) ?? '')
+          ?.toUtc();
 
   @override
   Future<void> writeLastAndroidExitAt(DateTime value) => _storage.write(

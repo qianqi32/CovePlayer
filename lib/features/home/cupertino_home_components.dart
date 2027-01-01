@@ -4,7 +4,9 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
+
 import '../../ui/cove_cupertino_icons.dart';
+
 import 'package:flutter/material.dart'
     show
         ColorScheme,
@@ -255,7 +257,8 @@ class CoveCupertinoGlassIconButton extends StatelessWidget {
       dimension: CoveCupertinoTokens.controlSize,
       child: Tooltip(
         message: label,
-        child: CovePressable(enabled: onPressed != null,
+        child: CovePressable(
+          enabled: onPressed != null,
           child: CupertinoButton(
             minimumSize: Size.zero,
             padding: EdgeInsets.zero,
@@ -280,7 +283,8 @@ Future<T?> showCoveCupertinoPicker<T>(
   required T? selected,
   BuildContext? anchorContext,
 }) {
-  final compact = CoveCupertinoLayout.usesAndroidStyle(context) &&
+  final compact =
+      CoveCupertinoLayout.usesAndroidStyle(context) &&
       options.values.every((label) => label.runes.length <= 18);
   if (anchorContext != null && options.length <= (compact ? 8 : 4)) {
     return showCoveCupertinoAnchoredMenu<T>(
@@ -340,9 +344,15 @@ class _TabletSelection extends StatefulWidget {
   State<_TabletSelection> createState() => _TabletSelectionState();
 }
 
-class _TabletSelectionState extends State<_TabletSelection> with SingleTickerProviderStateMixin {
-  late final _position = AnimationController.unbounded(vsync: this, value: widget.index.toDouble());
-  static final _spring = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 220));
+class _TabletSelectionState extends State<_TabletSelection>
+    with SingleTickerProviderStateMixin {
+  late final _position = AnimationController.unbounded(
+    vsync: this,
+    value: widget.index.toDouble(),
+  );
+  static final _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 220),
+  );
 
   @override
   void didUpdateWidget(_TabletSelection oldWidget) {
@@ -350,8 +360,15 @@ class _TabletSelectionState extends State<_TabletSelection> with SingleTickerPro
     if (!CoveMotion.spatial(context)) {
       _position.value = widget.index.toDouble();
     } else if (oldWidget.index != widget.index) {
-      _position.animateWith(SpringSimulation(_spring, _position.value,
-        widget.index.toDouble(), _position.velocity, snapToEnd: true));
+      _position.animateWith(
+        SpringSimulation(
+          _spring,
+          _position.value,
+          widget.index.toDouble(),
+          _position.velocity,
+          snapToEnd: true,
+        ),
+      );
     }
   }
 
@@ -363,9 +380,13 @@ class _TabletSelectionState extends State<_TabletSelection> with SingleTickerPro
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _position, child: widget.child,
+    animation: _position,
+    child: widget.child,
     builder: (_, child) => Align(
-      alignment: AlignmentDirectional(-1 + _position.value.clamp(0.0, 3.0) * 2 / 3, 0),
+      alignment: AlignmentDirectional(
+        -1 + _position.value.clamp(0.0, 3.0) * 2 / 3,
+        0,
+      ),
       child: child,
     ),
   );
@@ -404,57 +425,80 @@ class CoveCupertinoTabletNavigation extends StatelessWidget {
         borderColor: dark ? const Color(0x24FFFFFF) : const Color(0x99FFFFFF),
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Row(children: [
-            Expanded(child: Stack(fit: StackFit.expand, children: [
-              _TabletSelection(
-                index: index,
-                child: FractionallySizedBox(widthFactor: .25, heightFactor: 1,
-                  child: DecoratedBox(decoration: ShapeDecoration(
-                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(20)),
-                    color: ink.withValues(alpha: dark ? .16 : .09),
-                  )),
-                ),
-              ),
-              Row(children: [
-                for (var value = 0; value < 4; value++)
-                  Expanded(child: Semantics(selected: value == index,
-                    child: CupertinoButton(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      minimumSize: const Size(0, 40),
-                      onPressed: () => onChanged(value),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CoveDockIcon(
-                              value,
-                              color: ink,
+          child: Row(
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _TabletSelection(
+                      index: index,
+                      child: FractionallySizedBox(
+                        widthFactor: .25,
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              context.l10n.text(CoveCupertinoIcons.destinations[value]),
-                              style: CoveTextStyle.subheadline.of(context, emphasized: value == index).copyWith(
-                                color: ink,
-                              ),
-                            ),
-                          ],
+                            color: ink.withValues(alpha: dark ? .16 : .09),
+                          ),
                         ),
                       ),
                     ),
-                  )),
-              ]),
-            ])),
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size.square(40),
-              onPressed: onSearch,
-              child: Semantics(
-                label: context.l10n.text('搜索媒体'),
-                child: CoveDockIcon.search(color: ink, size: 23),
+                    Row(
+                      children: [
+                        for (var value = 0; value < 4; value++)
+                          Expanded(
+                            child: Semantics(
+                              selected: value == index,
+                              child: CupertinoButton(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                ),
+                                minimumSize: const Size(0, 40),
+                                onPressed: () => onChanged(value),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CoveDockIcon(value, color: ink),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        context.l10n.text(
+                                          CoveCupertinoIcons
+                                              .destinations[value],
+                                        ),
+                                        style: CoveTextStyle.subheadline
+                                            .of(
+                                              context,
+                                              emphasized: value == index,
+                                            )
+                                            .copyWith(color: ink),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ]),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size.square(40),
+                onPressed: onSearch,
+                child: Semantics(
+                  label: context.l10n.text('搜索媒体'),
+                  child: CoveDockIcon.search(color: ink, size: 23),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -641,7 +685,10 @@ class _CoveCupertinoFloatingTabBarState
                                               child: CoveDockIcon(
                                                 widget.index,
                                                 size: 24,
-                                                color: CoveCupertinoColors.selectionAccent(context),
+                                                color:
+                                                    CoveCupertinoColors.selectionAccent(
+                                                      context,
+                                                    ),
                                               ),
                                             ),
                                           ),
@@ -769,10 +816,9 @@ class _CoveCupertinoFloatingTabBarState
             Text(
               context.l10n.text(item),
               maxLines: 1,
-              style: CoveTextStyle.caption2.of(context, emphasized: activation > .5).copyWith(
-                color: color,
-                letterSpacing: 0,
-              ),
+              style: CoveTextStyle.caption2
+                  .of(context, emphasized: activation > .5)
+                  .copyWith(color: color, letterSpacing: 0),
             ),
           ],
         ),
@@ -828,7 +874,9 @@ class _CoveCupertinoFloatingTabBarState
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: const Color(0x3DFFFFFF),
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
       ),
     );
   }
@@ -861,7 +909,10 @@ class _CoveCupertinoSearchOrb extends StatelessWidget {
           ),
           child: Semantics(
             label: context.l10n.text('搜索媒体'),
-            child: CoveDockIcon.search(size: 23, color: CoveDockIcon.ink(dark: dark)),
+            child: CoveDockIcon.search(
+              size: 23,
+              color: CoveDockIcon.ink(dark: dark),
+            ),
           ),
         ),
       ),
@@ -928,10 +979,8 @@ class CoveCupertinoGroup extends StatelessWidget {
   final double dividerInset;
 
   @override
-  Widget build(BuildContext context) => CoveCupertinoFormSection(
-    indent: dividerInset,
-    children: children,
-  );
+  Widget build(BuildContext context) =>
+      CoveCupertinoFormSection(indent: dividerInset, children: children);
 }
 
 class CoveCupertinoRow extends StatelessWidget {
@@ -952,7 +1001,8 @@ class CoveCupertinoRow extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => CovePressable(scale: .985,
+  Widget build(BuildContext context) => CovePressable(
+    scale: .985,
     child: CupertinoButton(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       onPressed: onTap,
@@ -962,7 +1012,11 @@ class CoveCupertinoRow extends StatelessWidget {
             width: CoveCupertinoTokens.rowIconSize,
             height: CoveCupertinoTokens.rowIconSize,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: Icon(CoveCupertinoIcons.resolve(icon), size: 17, color: CupertinoColors.white),
+            child: Icon(
+              CoveCupertinoIcons.resolve(icon),
+              size: 17,
+              color: CupertinoColors.white,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1050,8 +1104,11 @@ class CoveCupertinoLibrarySectionTitle extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: CoveTextStyle.headline.of(context, emphasized: true)
-                        .copyWith(color: CoveCupertinoColors.primaryText(context)),
+                    style: CoveTextStyle.headline
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: CoveCupertinoColors.primaryText(context),
+                        ),
                   ),
                 ),
                 if (count != null) ...[
@@ -1061,7 +1118,9 @@ class CoveCupertinoLibrarySectionTitle extends StatelessWidget {
                       color: CupertinoColors.tertiarySystemFill.resolveFrom(
                         context,
                       ),
-                      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -1070,9 +1129,12 @@ class CoveCupertinoLibrarySectionTitle extends StatelessWidget {
                       ),
                       child: Text(
                         '$count',
-                        style: CoveTextStyle.caption1.of(context, emphasized: true)
+                        style: CoveTextStyle.caption1
+                            .of(context, emphasized: true)
                             .copyWith(
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: CoveCupertinoColors.secondaryText(context),
                             ),
                       ),

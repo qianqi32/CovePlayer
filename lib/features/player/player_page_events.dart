@@ -46,14 +46,18 @@ extension _PlayerPageEvents on _PlayerPageState {
               !_target.isLive && (event['canSeek'] as bool? ?? false);
           final isPlaying = event['isPlaying'] as bool? ?? false;
           final requestedBuffering = event['isBuffering'] as bool? ?? false;
-          final seekInBuffer = _seekPreview != null &&
+          final seekInBuffer =
+              _seekPreview != null &&
               _seekPreview! >= _position.inMilliseconds - 12000 &&
-              _seekPreview! <= ((event['bufferedPositionMs'] as num?)?.toDouble() ?? 0);
+              _seekPreview! <=
+                  ((event['bufferedPositionMs'] as num?)?.toDouble() ?? 0);
           final isBuffering = seekInBuffer ? false : requestedBuffering;
           if (isPlaying && event['videoFrameRate'] != null) {
             final fps = _eventDouble(event['videoFrameRate']);
             _matchRefreshRate(
-              fps != null && event['interpolationActive'] == true ? fps * 2 : fps,
+              fps != null && event['interpolationActive'] == true
+                  ? fps * 2
+                  : fps,
             );
           }
           final rendered = _eventInt(event['renderedFrames']);
@@ -89,14 +93,17 @@ extension _PlayerPageEvents on _PlayerPageState {
               renderPath: _technicalEventValue(event['renderPath']),
               interpolation: _technicalEventValue(event['interpolation']),
               interpolatedFrames: _eventInt(event['interpolatedFrames']),
-              dvDetails: _technicalEventValue(event['dvPath']) ?? switch (_eventInt(event['dvProfile'])) {
-                final int profile when profile > 0 && profile <= 15 =>
-                  'P$profile (codec)',
-                _ => _technicalEventValue(event['videoHdrFormat']) == null &&
-                        _technicalEventValue(event['videoCodec']) == null
-                    ? _sourceDvDetails
-                    : null,
-              },
+              dvDetails:
+                  _technicalEventValue(event['dvPath']) ??
+                  switch (_eventInt(event['dvProfile'])) {
+                    final int profile when profile > 0 && profile <= 15 =>
+                      'P$profile (codec)',
+                    _ =>
+                      _technicalEventValue(event['videoHdrFormat']) == null &&
+                              _technicalEventValue(event['videoCodec']) == null
+                          ? _sourceDvDetails
+                          : null,
+                  },
               videoColorSpace: _technicalEventValue(event['videoColorSpace']),
               videoColorRange: _technicalEventValue(event['videoColorRange']),
               videoColorTransfer: _technicalEventValue(
@@ -254,7 +261,8 @@ extension _PlayerPageEvents on _PlayerPageState {
             _media3PrimaryMediaOpened = true;
             if (_playing && _isCurrentQueueItemAudio) {
               _markPrimaryFirstFrameRendered();
-            } else if (!_primaryFirstFrameRendered && !_isCurrentQueueItemAudio) {
+            } else if (!_primaryFirstFrameRendered &&
+                !_isCurrentQueueItemAudio) {
               _armMedia3ReadyNoFrameTimeout();
             }
             _loadDuration();
@@ -310,7 +318,11 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
       case 'loadError':
-        if (_isServerPlayback) PlaybackPreloadGate.status(_activeServer.id,_eventInt(event['responseCode']));
+        if (_isServerPlayback)
+          PlaybackPreloadGate.status(
+            _activeServer.id,
+            _eventInt(event['responseCode']),
+          );
         _sessionDiagnostics.recordSourceLoadError(
           category: event['category'] as String?,
           failureStage: event['stage'] as String?,
@@ -438,7 +450,10 @@ extension _PlayerPageEvents on _PlayerPageState {
           'cancel_requested',
         }.contains(event['status'])) {
           PlaybackPreloadGate.release(this);
-          PlaybackPreloadGate.status(_activeServer.id,_eventInt(event['responseCode']));
+          PlaybackPreloadGate.status(
+            _activeServer.id,
+            _eventInt(event['responseCode']),
+          );
           if (event['status'] == 'completed') _prefetchEpisodeDanmaku();
           _nextPreloadAttemptId = null;
         }
@@ -531,7 +546,10 @@ extension _PlayerPageEvents on _PlayerPageState {
           }
         }
       case 'error':
-        if (_refreshingStream || _switchingItem || _switchingEngine || _isLeaving) {
+        if (_refreshingStream ||
+            _switchingItem ||
+            _switchingEngine ||
+            _isLeaving) {
           return;
         }
         final category = event['category'] as String?;
@@ -559,38 +577,47 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
         final blocked = _requiresUserAction(category);
-        if (!blocked && event['dvProfile'] == 5 &&
-            widget.preferences.playbackFallbackEngine == PlaybackFallbackEngine.mpv &&
+        if (!blocked &&
+            event['dvProfile'] == 5 &&
+            widget.preferences.playbackFallbackEngine ==
+                PlaybackFallbackEngine.mpv &&
             _tryEngineFallback('dv_p5')) {
           return;
         }
         if (_tryRebuildCurrentEngine(category)) return;
-        if (!blocked && _playbackRuns.retryRun != null &&
+        if (!blocked &&
+            _playbackRuns.retryRun != null &&
             _tryEngineFallback(category ?? 'startup')) {
           return;
         }
-        if (category == 'stream_expired' && !_refreshedCurrentStream &&
+        if (category == 'stream_expired' &&
+            !_refreshedCurrentStream &&
             _playbackRuns.retryRun == null) {
           _sessionDiagnostics.recordEvent(PlaybackSessionEventKind.retrying);
           unawaited(_refreshPlaybackTarget());
           return;
         }
         // 内核运行时异常不能作为远程直链失效的依据。
-        if (!blocked && event['errorCodeName'] != 'ERROR_CODE_FAILED_RUNTIME_CHECK' &&
+        if (!blocked &&
+            event['errorCodeName'] != 'ERROR_CODE_FAILED_RUNTIME_CHECK' &&
             _fallbackRemoteDirectSource(failureCategory: category)) {
           return;
         }
-        if (!blocked && _playbackRuns.retryRun == null &&
-            (category == 'decoder' || !_primaryMediaOpened ||
+        if (!blocked &&
+            _playbackRuns.retryRun == null &&
+            (category == 'decoder' ||
+                !_primaryMediaOpened ||
                 (category == 'unknown' && _target.isRemoteTransportStream)) &&
             _tryEngineFallback(category ?? 'startup')) {
           return;
         }
         void recover() {
-          if (!blocked && _tryNextMediaSourceFallback(
-            event['message'] as String? ?? 'Media3 未能打开当前媒体源',
-            allowRoute: category == 'network' || category == 'stream_expired',
-          )) {
+          if (!blocked &&
+              _tryNextMediaSourceFallback(
+                event['message'] as String? ?? 'Media3 未能打开当前媒体源',
+                allowRoute:
+                    category == 'network' || category == 'stream_expired',
+              )) {
             return;
           }
           if (mounted) {

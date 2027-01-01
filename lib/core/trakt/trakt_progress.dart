@@ -278,7 +278,8 @@ extension _TraktProgress on TraktService {
     if (!forceRefresh &&
         cached != null &&
         (!requireEpisodes || cached.value.watchedEpisodes != null) &&
-        DateTime.now().difference(cached.createdAt) < TraktService._dataCacheDuration) {
+        DateTime.now().difference(cached.createdAt) <
+            TraktService._dataCacheDuration) {
       return cached.value;
     }
     final revision = accountRevision;
@@ -326,7 +327,8 @@ extension _TraktProgress on TraktService {
     final cached = _progressBatchCache;
     if (!forceRefresh &&
         cached != null &&
-        DateTime.now().difference(cached.createdAt) < TraktService._dataCacheDuration) {
+        DateTime.now().difference(cached.createdAt) <
+            TraktService._dataCacheDuration) {
       return cached.value;
     }
     final uri = Uri.parse(
@@ -366,7 +368,10 @@ extension _TraktProgress on TraktService {
           nextEpisode: null,
           watchedEpisodes: watched,
         );
-        _progressCache[traktId] = _TimedProgressValue(progress[traktId]!, DateTime.now());
+        _progressCache[traktId] = _TimedProgressValue(
+          progress[traktId]!,
+          DateTime.now(),
+        );
         continue;
       }
       final data = json['progress'];

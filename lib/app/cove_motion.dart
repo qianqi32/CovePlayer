@@ -593,13 +593,17 @@ class CovePlayerRoute<T> extends PageRouteBuilder<T> {
              : discLaunch != null && preference != AppMotionPreference.reduced
              ? const Duration(milliseconds: 840)
              : _fadeDuration(preference),
-         reverseTransitionDuration: discLaunch != null && !immediate &&
+         reverseTransitionDuration:
+             discLaunch != null &&
+                 !immediate &&
                  preference != AppMotionPreference.reduced
              ? const Duration(milliseconds: 520)
              : const Duration(milliseconds: 220),
-         pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+         pageBuilder: (context, animation, secondaryAnimation) =>
+             builder(context),
          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-           if (discLaunch != null && !immediate &&
+           if (discLaunch != null &&
+               !immediate &&
                preference != AppMotionPreference.reduced &&
                CoveMotion.spatial(context)) {
              return CoveDiscLaunchTransition(
@@ -619,7 +623,8 @@ class CovePlayerRoute<T> extends PageRouteBuilder<T> {
   @override
   bool didPop(T? result) {
     final progress = controller;
-    if (progress != null && progress.value < CoveDiscLaunchTransition.blackout) {
+    if (progress != null &&
+        progress.value < CoveDiscLaunchTransition.blackout) {
       progress.reverseDuration = const Duration(milliseconds: 220);
     }
     return super.didPop(result);

@@ -18,16 +18,16 @@ void main() {
 
   tearDown(() => service.dispose());
 
-  Map<String, dynamic> exportablePreferences() => {...preferences.toBackupJson()}
-    ..remove('danmuApiEndpoints')
-    ..remove('danmakuMatchMemories')
-    ..remove('danmakuSeasonOffsets');
+  Map<String, dynamic> exportablePreferences() =>
+      {...preferences.toBackupJson()}
+        ..remove('danmuApiEndpoints')
+        ..remove('danmakuMatchMemories')
+        ..remove('danmakuSeasonOffsets');
 
   Map<String, dynamic> localDocument() {
     return jsonDecode(
-          service.buildLocalConfigurationExport(preferences: preferences),
-        )
-        as Map<String, dynamic>;
+      service.buildLocalConfigurationExport(preferences: preferences),
+    ) as Map<String, dynamic>;
   }
 
   test('local export contains preferences but never server sessions', () {

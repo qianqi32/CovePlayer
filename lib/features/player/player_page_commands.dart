@@ -433,8 +433,9 @@ extension _PlayerPageCommands on _PlayerPageState {
     }
     return switch (segment.type) {
       'Intro' => _preferences.introSkipPolicy == SegmentSkipPolicy.showButton,
-      'Outro' => segment.effectivePolicy(_preferences.outroSkipPolicy, _duration) ==
-          SegmentSkipPolicy.showButton,
+      'Outro' =>
+        segment.effectivePolicy(_preferences.outroSkipPolicy, _duration) ==
+            SegmentSkipPolicy.showButton,
       _ => false,
     };
   }).firstOrNull;
@@ -456,8 +457,9 @@ extension _PlayerPageCommands on _PlayerPageState {
       }
       final enabled = switch (segment.type) {
         'Intro' => preferences.introSkipPolicy == SegmentSkipPolicy.automatic,
-        'Outro' => segment.effectivePolicy(preferences.outroSkipPolicy, _duration) ==
-            SegmentSkipPolicy.automatic,
+        'Outro' =>
+          segment.effectivePolicy(preferences.outroSkipPolicy, _duration) ==
+              SegmentSkipPolicy.automatic,
         _ => false,
       };
       return enabled &&

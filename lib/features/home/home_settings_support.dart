@@ -9,8 +9,12 @@ Widget _settingsSectionForPlatform(BuildContext context, Widget section) {
 }
 
 Widget _certificateTile(BuildContext context) => CoveSettingsTile(
-  icon: Icons.security, title: '已信任的自签证书',
-  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TrustedCertificatesPage())),
+  icon: Icons.security,
+  title: '已信任的自签证书',
+  onTap: () => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const TrustedCertificatesPage()),
+  ),
 );
 
 extension _SettingsTabExperiments on _SettingsTabState {
@@ -442,8 +446,7 @@ String _windowsSettingsSearchPath(
   _SettingsDestination destination,
 ) {
   final rootGroup = switch (destination) {
-    _SettingsDestination.appearance ||
-    _SettingsDestination.layout => '外观与布局',
+    _SettingsDestination.appearance || _SettingsDestination.layout => '外观与布局',
     _SettingsDestination.library || _SettingsDestination.data => '媒体库',
     _SettingsDestination.backup || _SettingsDestination.sync => '备份与同步',
     _SettingsDestination.interaction => '交互与快捷键',
@@ -559,9 +562,10 @@ List<_SettingsSearchEntry> _matchingSettings(
   final isCupertino =
       CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
   return [
-    if (isWindowsDesktop) ..._windowsSearchEntries,
-    ..._settingsSearchEntries,
-  ].where(
+        if (isWindowsDesktop) ..._windowsSearchEntries,
+        ..._settingsSearchEntries,
+      ]
+      .where(
         (setting) =>
             (!isWindowsDesktop || setting.supportedOnWindows) &&
             (!setting.androidOnly ||

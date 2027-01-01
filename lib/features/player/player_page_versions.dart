@@ -66,7 +66,10 @@ extension _PlaybackVersionSelection on _PlayerPageState {
 
   Future<void> _resetVersionChoice() async {
     final item = _currentItem;
-    if (item == null || _switchingItem || _refreshingStream || _switchingEngine) {
+    if (item == null ||
+        _switchingItem ||
+        _refreshingStream ||
+        _switchingEngine) {
       return;
     }
     final run = _playbackRuns.run;

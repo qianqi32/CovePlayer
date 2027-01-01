@@ -90,8 +90,15 @@ void main() {
     expect(await change, 'private');
     final broken = WatchRecorder(database: db);
     for (var second = 0; second < 2; second++) {
-      broken.tick('broken', item, second * 1000, 9000, 1, true,
-          DateTime(2026, 1, 2, 12, 0, second));
+      broken.tick(
+        'broken',
+        item,
+        second * 1000,
+        9000,
+        1,
+        true,
+        DateTime(2026, 1, 2, 12, 0, second),
+      );
     }
     broken.flush();
     await broken.pendingWrites;

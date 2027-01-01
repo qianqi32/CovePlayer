@@ -50,9 +50,8 @@ class WindowsExternalMpvConfig {
           value.contains('\r')) {
         throw const FormatException('mpv 参数包含无效字符或长度超过限制');
       }
-      final match = RegExp(
-        r'^--([A-Za-z0-9][A-Za-z0-9_-]*)(?:=.*)?$',
-      ).firstMatch(value);
+      final match = RegExp(r'^--([A-Za-z0-9][A-Za-z0-9_-]*)(?:=.*)?$')
+          .firstMatch(value);
       if (match == null) {
         throw FormatException('mpv 参数必须使用单独一行的 --名称=值 格式：$value');
       }

@@ -18,15 +18,24 @@ extension _RemotePlaybackSources on PlaybackResolver {
   /// Emya exposes remote STRM media through this trusted server endpoint,
   /// which then redirects the media request to its provider. Treat it as a
   /// remote direct source so a first-open failure can request a transcode.
-  bool _canUseServerRedirect(Server server, String? value, {required bool onlyRoute}) {
+  bool _canUseServerRedirect(
+    Server server,
+    String? value, {
+    required bool onlyRoute,
+  }) {
     if (value == null || !_isEmyaRedirectSource(value)) return false;
     final raw = Uri.tryParse(value);
-    if (raw == null || raw.userInfo.isNotEmpty ||
+    if (raw == null ||
+        raw.userInfo.isNotEmpty ||
         (raw.hasAuthority && !_isTrustedServerUrl(server, raw))) {
       return false;
     }
-    final resolved = _authenticatedUrl(server, _withStreamPrefix(server, value));
-    return _isTrustedServerUrl(server, resolved) && (onlyRoute || failedRedirect != resolved);
+    final resolved = _authenticatedUrl(
+      server,
+      _withStreamPrefix(server, value),
+    );
+    return _isTrustedServerUrl(server, resolved) &&
+        (onlyRoute || failedRedirect != resolved);
   }
 
   bool _isEmyaRedirectSource(String? value) {

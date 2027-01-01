@@ -24,13 +24,21 @@ import '../widgets/forward_widget_metadata.dart';
 
 (IconData, Color) _widgetBadgeStyle(String? id) {
   final key = (id ?? '').toLowerCase();
-  if (key.contains('tmdb')) return (CupertinoIcons.film_fill, const Color(0xFF007AFF));
-  if (key.contains('douban')) return (CupertinoIcons.star_fill, const Color(0xFF34C759));
-  if (key.contains('bangumi')) return (CupertinoIcons.sparkles, const Color(0xFFFF2D55));
+  if (key.contains('tmdb'))
+    return (CupertinoIcons.film_fill, const Color(0xFF007AFF));
+  if (key.contains('douban'))
+    return (CupertinoIcons.star_fill, const Color(0xFF34C759));
+  if (key.contains('bangumi'))
+    return (CupertinoIcons.sparkles, const Color(0xFFFF2D55));
   return (CupertinoIcons.square_grid_2x2_fill, const Color(0xFF5856D6));
 }
 
-Widget _widgetBadge(String? id, {double size = 34, double iconSize = 18, double radius = 9}) {
+Widget _widgetBadge(
+  String? id, {
+  double size = 34,
+  double iconSize = 18,
+  double radius = 9,
+}) {
   final (icon, color) = _widgetBadgeStyle(id);
   return Container(
     width: size,
@@ -266,16 +274,26 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
               : _import,
         ),
         children: [
-          if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) ...[
+          if (snapshot.connectionState == ConnectionState.done &&
+              !snapshot.hasError) ...[
             PendingWidgetSection(store: store, busy: busy, perform: _perform),
-            CoveCupertinoFormSection(children: [CupertinoListTile(
-              title: const Text('详情页聚合组件播放资源'),
-              trailing: CoveCupertinoSwitch(value: store.aggregate, label: '详情页聚合组件播放资源',
-                onChanged: busy ? null : (value) => _perform(() async {
-                  await store.setAggregation(value);
-                  return null;
-                })),
-            )]),
+            CoveCupertinoFormSection(
+              children: [
+                CupertinoListTile(
+                  title: const Text('详情页聚合组件播放资源'),
+                  trailing: CoveCupertinoSwitch(
+                    value: store.aggregate,
+                    label: '详情页聚合组件播放资源',
+                    onChanged: busy
+                        ? null
+                        : (value) => _perform(() async {
+                            await store.setAggregation(value);
+                            return null;
+                          }),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
           ],
           if (widget.onManagePages != null || widget.onDiscover != null) ...[
@@ -315,15 +333,12 @@ class _ForwardWidgetCenterState extends State<ForwardWidgetCenter> {
             CoveCupertinoFormSection(
               children: [
                 CupertinoListTile(
-                  leading: _widgetBadge(
-                    null,
-                    size: 32,
-                    iconSize: 17,
-                  ),
+                  leading: _widgetBadge(null, size: 32, iconSize: 17),
                   title: Text(
                     snapshot.hasError
                         ? '读取组件库失败'
-                        : store.runtimeError ?? '${store.failedBuiltins.join('、')} 初始化失败',
+                        : store.runtimeError ??
+                              '${store.failedBuiltins.join('、')} 初始化失败',
                   ),
                   subtitle: const Text('轻点重新加载'),
                   trailing: const CupertinoListTileChevron(),
@@ -519,8 +534,12 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
           CupertinoPageRoute(
             builder: (_) => _ModuleForm(
               meta: meta,
-              globals: Map<String, dynamic>.from(store.enabledEntries
-                  .firstWhere((e) => e['meta']['id'] == meta['id'])['globals'] ?? {}),
+              globals: Map<String, dynamic>.from(
+                store.enabledEntries.firstWhere(
+                      (e) => e['meta']['id'] == meta['id'],
+                    )['globals'] ??
+                    {},
+              ),
               module: module,
               initial: widget.initial,
               preset: preset,
@@ -756,16 +775,21 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
             : null,
         children: [
           if (detail != null) _overview(detail),
-          if (detail != null && objects(detail['meta']['globalParams']).isNotEmpty)
+          if (detail != null &&
+              objects(detail['meta']['globalParams']).isNotEmpty)
             ForwardGlobals(detail),
           if (loading || snapshot.connectionState == ConnectionState.waiting)
             const Padding(
               padding: EdgeInsets.only(bottom: 14),
               child: Center(child: CupertinoActivityIndicator()),
             ),
-          if (snapshot.hasError)
-            const Center(child: Text('读取组件库失败')),
-          for (final entry in detail == null ? store.enabledEntries.where((e) => objects(e['meta']['modules']).any(homeModule)) : [detail]) ...[
+          if (snapshot.hasError) const Center(child: Text('读取组件库失败')),
+          for (final entry
+              in detail == null
+                  ? store.enabledEntries.where(
+                      (e) => objects(e['meta']['modules']).any(homeModule),
+                    )
+                  : [detail]) ...[
             CoveCupertinoFormSection(
               title: detail == null
                   ? entry['meta']['title']
@@ -773,28 +797,34 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
               children: [
                 for (final module in objects(entry['meta']['modules']))
                   if (detail != null || homeModule(module))
-                  CupertinoListTile(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                    CupertinoListTile(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      title: Text(module['title'] ?? module['functionName']),
+                      subtitle: Text(
+                        [
+                          module['type'],
+                          if (module['description'] != null)
+                            module['description'],
+                          '${(module['params'] as List? ?? []).length} 个参数',
+                          '超时 ${module['timeoutSeconds']}s',
+                          '缓存 ${module['cacheDuration'] ?? 300}s',
+                        ].join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: homeModule(module)
+                          ? const CupertinoListTileChevron()
+                          : null,
+                      onTap:
+                          loading ||
+                              !homeModule(module) ||
+                              entry['enabled'] != true
+                          ? null
+                          : () => _select(entry['meta'], module),
                     ),
-                    title: Text(module['title'] ?? module['functionName']),
-                    subtitle: Text(
-                      [
-                        module['type'],
-                        if (module['description'] != null) module['description'],
-                        '${(module['params'] as List? ?? []).length} 个参数',
-                        '超时 ${module['timeoutSeconds']}s',
-                        '缓存 ${module['cacheDuration'] ?? 300}s',
-                      ].join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: homeModule(module) ? const CupertinoListTileChevron() : null,
-                    onTap: loading || !homeModule(module) || entry['enabled'] != true
-                        ? null
-                        : () => _select(entry['meta'], module),
-                  ),
               ],
             ),
             const SizedBox(height: 18),
@@ -804,7 +834,12 @@ class _ForwardModulePickerState extends State<ForwardModulePicker> {
               children: [
                 CupertinoListTile(
                   title: const Text('组件管理'),
-                  leading: _widgetBadge(null, size: 30, iconSize: 16, radius: 8),
+                  leading: _widgetBadge(
+                    null,
+                    size: 30,
+                    iconSize: 16,
+                    radius: 8,
+                  ),
                   trailing: const CupertinoListTileChevron(),
                   onTap: () async {
                     await Navigator.of(context).push(
@@ -877,11 +912,10 @@ class _ModuleFormState extends State<_ModuleForm> {
   late final _pageController = TextEditingController(text: page);
   late final _countController = TextEditingController(text: count);
 
-  TextEditingController _controllerFor(String key) =>
-      _controllers.putIfAbsent(
-        key,
-        () => TextEditingController(text: '${values[key]}'),
-      );
+  TextEditingController _controllerFor(String key) => _controllers.putIfAbsent(
+    key,
+    () => TextEditingController(text: '${values[key]}'),
+  );
 
   @override
   void dispose() {
@@ -906,7 +940,8 @@ class _ModuleFormState extends State<_ModuleForm> {
       return null;
     }
     for (final pair in fields.entries) {
-      if (visibleParameter(pair.value, values) && pair.value['required'] == true &&
+      if (visibleParameter(pair.value, values) &&
+          pair.value['required'] == true &&
           '${values[pair.key]}'.trim().isEmpty) {
         showCoveFeedback(context, '请填写${pair.value['title'] ?? pair.key}');
         return null;
@@ -995,8 +1030,11 @@ class _ModuleFormState extends State<_ModuleForm> {
         .toList();
     final title = '${field['title'] ?? key}';
     if (options.isEmpty) {
-      return ForwardParameterInput(field, _controllerFor(key),
-          (value) => _edit(() => values[key] = value));
+      return ForwardParameterInput(
+        field,
+        _controllerFor(key),
+        (value) => _edit(() => values[key] = value),
+      );
     }
     if (options.length <= 5) {
       final accent = CoveCupertinoColors.selectionAccent(context);
@@ -1005,10 +1043,7 @@ class _ModuleFormState extends State<_ModuleForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: CoveCupertinoTypography.settingsTitle(context),
-            ),
+            Text(title, style: CoveCupertinoTypography.settingsTitle(context)),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -1017,8 +1052,7 @@ class _ModuleFormState extends State<_ModuleForm> {
                 for (final option in options) ...[
                   Builder(
                     builder: (context) {
-                      final selected =
-                          '${values[key]}' == '${option['value']}';
+                      final selected = '${values[key]}' == '${option['value']}';
                       return CupertinoButton(
                         minimumSize: const Size(0, 32),
                         borderRadius: BorderRadius.circular(16),
@@ -1111,7 +1145,9 @@ class _ModuleFormState extends State<_ModuleForm> {
           title: '参数',
           children: [
             for (final pair in fields.entries)
-              if (!widget.globals.containsKey(pair.key) && pair.value['type'] != 'constant' && visibleParameter(pair.value, values))
+              if (!widget.globals.containsKey(pair.key) &&
+                  pair.value['type'] != 'constant' &&
+                  visibleParameter(pair.value, values))
                 _field(pair.key, pair.value),
           ],
         ),

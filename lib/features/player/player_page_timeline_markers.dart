@@ -75,8 +75,13 @@ class _TimelineChapterMarkers extends StatelessWidget {
                             height: current == chapter ? 8 : 6,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: current == chapter ? Colors.white : const Color(0x99000000),
-                              border: Border.all(color: Colors.white70, width: 1.5),
+                              color: current == chapter
+                                  ? Colors.white
+                                  : const Color(0x99000000),
+                              border: Border.all(
+                                color: Colors.white70,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),

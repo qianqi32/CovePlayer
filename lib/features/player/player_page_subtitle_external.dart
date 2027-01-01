@@ -22,7 +22,8 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         title: context.l10n.text('在线字幕来源'),
         value: _isServerPlayback ? 'server' : 'assrt',
         choices: [
-          if (_isServerPlayback) const CoveChoiceOption(value: 'server', label: '媒体服务器'),
+          if (_isServerPlayback)
+            const CoveChoiceOption(value: 'server', label: '媒体服务器'),
           const CoveChoiceOption(value: 'assrt', label: '射手网'),
           const CoveChoiceOption(value: 'open', label: 'OpenSubtitles'),
         ],
@@ -35,7 +36,10 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         return;
       }
       if (source != 'server') {
-        await _showProviderSubtitleSearch(playbackContext, open: source == 'open');
+        await _showProviderSubtitleSearch(
+          playbackContext,
+          open: source == 'open',
+        );
         return;
       }
     }
@@ -120,7 +124,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
       }
       await _downloadAndAttachRemoteSubtitle(selected, playbackContext);
     } on http.RequestAbortedException {
-      if (mounted && !_isLeaving && generation == _subtitleOperationGeneration) {
+      if (mounted &&
+          !_isLeaving &&
+          generation == _subtitleOperationGeneration) {
         final message = _playbackRuns.isCurrent(playbackContext)
             ? '字幕请求已取消，请重试'
             : '播放状态已变化，请重新搜索字幕';
@@ -131,7 +137,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         );
       }
     } on MediaServerException catch (error) {
-      if (mounted && !_isLeaving && generation == _subtitleOperationGeneration) {
+      if (mounted &&
+          !_isLeaving &&
+          generation == _subtitleOperationGeneration) {
         final message = _playbackRuns.isCurrent(playbackContext)
             ? context.l10n.text(error.message)
             : context.l10n.format('播放状态已变化；原字幕搜索失败：{error}', {
@@ -150,7 +158,10 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
     }
   }
 
-  Future<void> _showProviderSubtitleSearch(PlaybackRunToken playbackContext, {required bool open}) async {
+  Future<void> _showProviderSubtitleSearch(
+    PlaybackRunToken playbackContext, {
+    required bool open,
+  }) async {
     final initialGeneration = _subtitleOperationGeneration;
     final provider = open ? 'OpenSubtitles' : '射手网';
     var token = '';
@@ -163,11 +174,16 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
       }
     } on Object {
       if (mounted && !_isLeaving) {
-        showCoveFeedback(context, '无法读取 $provider 配置', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          '无法读取 $provider 配置',
+          severity: CoveFeedbackSeverity.error,
+        );
       }
       return;
     }
-    if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext)) return;
+    if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext))
+      return;
     if (open ? credentials.isEmpty : token.isEmpty) {
       showCoveFeedback(context, '请先在设置的字幕选项中配置 $provider');
       return;
@@ -196,24 +212,35 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
           },
           search: (query, language, byId) => api == null
               ? service.search(token, query)
-              : api.search(query, language,
+              : api.search(
+                  query,
+                  language,
                   imdb: byId ? item?.imdbId : null,
                   tmdb: byId ? item?.tmdbId : null,
-                  season: season, episode: episode),
-          files: (id) async => api == null ? await service.files(token, id) : api.files(id),
+                  season: season,
+                  episode: episode,
+                ),
+          files: (id) async =>
+              api == null ? await service.files(token, id) : api.files(id),
         ),
       );
-      if (file == null || !mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext)) return;
-      final primary = api == null ? true : await showCoveChoiceDialog<bool>(
-        context,
-        title: '下载字幕',
-        subtitle: '下载将使用 OpenSubtitles 额度',
-        value: true,
-        choices: const [
-          CoveChoiceOption(value: true, label: '设为主字幕'),
-          CoveChoiceOption(value: false, label: '加入轨道列表，稍后选择为副字幕'),
-        ],
-      );
+      if (file == null ||
+          !mounted ||
+          _isLeaving ||
+          !_playbackRuns.isCurrent(playbackContext))
+        return;
+      final primary = api == null
+          ? true
+          : await showCoveChoiceDialog<bool>(
+              context,
+              title: '下载字幕',
+              subtitle: '下载将使用 OpenSubtitles 额度',
+              value: true,
+              choices: const [
+                CoveChoiceOption(value: true, label: '设为主字幕'),
+                CoveChoiceOption(value: false, label: '加入轨道列表，稍后选择为副字幕'),
+              ],
+            );
       if (primary == null || !mounted || _isLeaving) return;
       if (_subtitleOperationInProgress ||
           initialGeneration != _subtitleOperationGeneration ||
@@ -239,10 +266,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
           codec: file.codec,
           selectedByDefault: true,
         );
-        final prepared = (await LocalSubtitleTextCache().normalize(
-          [original],
-          bytesLoader: (_) async => bytes,
-        )).first;
+        final prepared = (await LocalSubtitleTextCache().normalize([
+          original,
+        ], bytesLoader: (_) async => bytes)).first;
         if (!ownsOperation()) return;
         if (prepared.uri.scheme != 'file') {
           throw const AssrtSubtitleException('字幕文件无法解码或保存');
@@ -266,11 +292,19 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
       }
     } on AssrtSubtitleException catch (error) {
       if (mounted && !_isLeaving && _playbackRuns.isCurrent(playbackContext)) {
-        showCoveFeedback(context, error.message, severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          error.message,
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } on Object {
       if (mounted && !_isLeaving && _playbackRuns.isCurrent(playbackContext)) {
-        showCoveFeedback(context, '$provider 字幕处理失败，请检查网络和文件格式', severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          '$provider 字幕处理失败，请检查网络和文件格式',
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       api?.dispose();
@@ -292,7 +326,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         .map((subtitle) => subtitle.url.toString())
         .toSet();
     bool ownsDownload() {
-      if (!mounted || _isLeaving || generation != _subtitleOperationGeneration) {
+      if (!mounted ||
+          _isLeaving ||
+          generation != _subtitleOperationGeneration) {
         return false;
       }
       if (!_playbackRuns.isCurrent(playbackContext)) {
@@ -371,7 +407,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         );
       }
     } on http.RequestAbortedException {
-      if (mounted && !_isLeaving && generation == _subtitleOperationGeneration) {
+      if (mounted &&
+          !_isLeaving &&
+          generation == _subtitleOperationGeneration) {
         final message = switch ((
           downloadSubmitted,
           _playbackRuns.isCurrent(playbackContext),
@@ -388,7 +426,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
         );
       }
     } on MediaServerException catch (error) {
-      if (mounted && !_isLeaving && generation == _subtitleOperationGeneration) {
+      if (mounted &&
+          !_isLeaving &&
+          generation == _subtitleOperationGeneration) {
         final message = _playbackRuns.isCurrent(playbackContext)
             ? context.l10n.text(error.message)
             : context.l10n.format('播放状态已变化；原字幕请求失败：{error}', {
@@ -816,16 +856,33 @@ class _AssrtSubtitleSearchSheetState extends State<_AssrtSubtitleSearchSheet> {
       subtitle: selected == null ? '可编辑关键词重新搜索并直接选择字幕文件' : '选择要下载的字幕文件',
       children: [
         if (widget.provider == 'OpenSubtitles' && selected == null)
-          Wrap(children: [
-            for (final entry in const {'zh-cn': '简中', 'zh-tw': '繁中', 'en': '英语', 'ja': '日语', 'ko': '韩语'}.entries)
-              TextButton(
-                onPressed: _loading ? null : () {
-                  setState(() => _language = entry.key);
-                  unawaited(_search());
-                },
-                child: Text(entry.value, style: TextStyle(color: _language == entry.key ? Colors.lightBlueAccent : Colors.white)),
-              ),
-          ]),
+          Wrap(
+            children: [
+              for (final entry in const {
+                'zh-cn': '简中',
+                'zh-tw': '繁中',
+                'en': '英语',
+                'ja': '日语',
+                'ko': '韩语',
+              }.entries)
+                TextButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          setState(() => _language = entry.key);
+                          unawaited(_search());
+                        },
+                  child: Text(
+                    entry.value,
+                    style: TextStyle(
+                      color: _language == entry.key
+                          ? Colors.lightBlueAccent
+                          : Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Row(

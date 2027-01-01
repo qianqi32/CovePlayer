@@ -10,7 +10,9 @@ class FavoritesPage extends StatefulWidget {
 
 class _FavoritesPageState extends State<FavoritesPage> {
   late final StreamSubscription<MediaChange> _changes;
-  late final _repository = MediaServerRepository(activityPreferences: widget.preferences);
+  late final _repository = MediaServerRepository(
+    activityPreferences: widget.preferences,
+  );
   late Future<List<MediaItem>> _items;
   var _type = _FavoritesType.all;
   var _sort = _FavoritesSort.name;
@@ -101,7 +103,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
             icon: Icons.info_outline_rounded,
             onPressed: () => _open(item),
           ),
-          if ((widget.preferences?.syncFavoritesSource ?? 'mediaServer') == 'mediaServer')
+          if ((widget.preferences?.syncFavoritesSource ?? 'mediaServer') ==
+              'mediaServer')
             CoveWindowsMenuItem(
               label: context.l10n.text('取消收藏'),
               icon: Icons.favorite_border_rounded,

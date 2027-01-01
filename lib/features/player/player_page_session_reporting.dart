@@ -8,27 +8,33 @@ extension _PlayerPageSessionReporting on _PlayerPageState {
     );
   }
 
-  Future<void> _recordLocalProgress({bool completed = false, bool explicitSeek = false}) {
+  Future<void> _recordLocalProgress({
+    bool completed = false,
+    bool explicitSeek = false,
+  }) {
     if (_privatePlayback) return Future<void>.value();
     if (_source.offlineOnly) {
       if (!_primaryMediaOpened ||
-          (!explicitSeek && _position <= Duration.zero &&
+          (!explicitSeek &&
+              _position <= Duration.zero &&
               !completed &&
               !_localPlaybackCompleted)) {
         return Future<void>.value();
       }
       if (completed) _localPlaybackCompleted = true;
-      return OfflinePlaybackProgress.shared.record(
-        _activeServer,
-        _target.itemId,
-        _position,
-        completed: _localPlaybackCompleted,
-      ).catchError((Object error) {
-        OfflinePlaybackProgress.logFailure(
-          'offline_progress_write_failed',
-          error,
-        );
-      });
+      return OfflinePlaybackProgress.shared
+          .record(
+            _activeServer,
+            _target.itemId,
+            _position,
+            completed: _localPlaybackCompleted,
+          )
+          .catchError((Object error) {
+            OfflinePlaybackProgress.logFailure(
+              'offline_progress_write_failed',
+              error,
+            );
+          });
     }
     final session = widget.localSession;
     final resource = _localResource;

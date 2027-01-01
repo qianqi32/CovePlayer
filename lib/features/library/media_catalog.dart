@@ -42,22 +42,21 @@ class _BrowserCatalog implements _MediaCatalog {
   }
 
   @override
-  Future<_Row> episodes(
-    String series, {
-    String? seasonId,
-    String? season,
-  }) => repo._episodePages((page) async => repo._decode(
-    await repo._getWithEmbyBase(server, '/Shows/$series/Episodes', {
-      'UserId': server.userId,
-      'seasonid': ?seasonId,
-      'Season': ?season,
-      'Fields': MediaServerRepository._detailFields,
-      'EnableUserData': 'true',
-      'EnableImages': 'true',
-      'IsMissing': 'false',
-      ...page,
-    }, abortTrigger: abort),
-  ));
+  Future<_Row> episodes(String series, {String? seasonId, String? season}) =>
+      repo._episodePages(
+        (page) async => repo._decode(
+          await repo._getWithEmbyBase(server, '/Shows/$series/Episodes', {
+            'UserId': server.userId,
+            'seasonid': ?seasonId,
+            'Season': ?season,
+            'Fields': MediaServerRepository._detailFields,
+            'EnableUserData': 'true',
+            'EnableImages': 'true',
+            'IsMissing': 'false',
+            ...page,
+          }, abortTrigger: abort),
+        ),
+      );
 }
 
 extension _CatalogAccess on MediaServerRepository {
@@ -84,7 +83,8 @@ extension _CatalogAccess on MediaServerRepository {
       if (episodes.length == before) break;
       start += rows.length;
       final total = response['TotalRecordCount'];
-      if (total is int && total > 0 ? start >= total : rows.length < limit) break;
+      if (total is int && total > 0 ? start >= total : rows.length < limit)
+        break;
     }
     return {'Items': episodes, 'TotalRecordCount': episodes.length};
   }

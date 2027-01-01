@@ -148,10 +148,12 @@ extension AppPreferencesSerialization on AppPreferences {
       (_) {},
       onError: (Object _, StackTrace _) {},
     );
-    final operation = ready.then((_) => _storage.write(
-      key: AppPreferences._danmakuMatchMemoriesKey,
-      value: value,
-    ));
+    final operation = ready.then(
+      (_) => _storage.write(
+        key: AppPreferences._danmakuMatchMemoriesKey,
+        value: value,
+      ),
+    );
     _danmakuMatchWriteQueue = operation;
     return operation;
   }
@@ -165,10 +167,12 @@ extension AppPreferencesSerialization on AppPreferences {
       (_) {},
       onError: (Object _, StackTrace _) {},
     );
-    final operation = ready.then((_) => _storage.write(
-      key: AppPreferences._danmakuSeasonOffsetsKey,
-      value: value,
-    ));
+    final operation = ready.then(
+      (_) => _storage.write(
+        key: AppPreferences._danmakuSeasonOffsetsKey,
+        value: value,
+      ),
+    );
     _danmakuSeasonOffsetWriteQueue = operation;
     return operation;
   }
@@ -430,7 +434,8 @@ Map<String, DanmakuMatchMemory>? _danmakuMatchMemoriesFromBackup(
       source: source,
     );
     if (candidateEpisodeUrl != null &&
-        memory.workEpisode?.episodeUrl.toString() != candidateEpisodeUrl.trim()) {
+        memory.workEpisode?.episodeUrl.toString() !=
+            candidateEpisodeUrl.trim()) {
       return null;
     }
     result[key] = memory;
@@ -438,13 +443,19 @@ Map<String, DanmakuMatchMemory>? _danmakuMatchMemoriesFromBackup(
   return Map<String, DanmakuMatchMemory>.unmodifiable(result);
 }
 
-({int revision, List<DanmakuSeasonOffset> rules}) _danmakuSeasonStateFor(String? value) {
-  if (value == null || value.trim().isEmpty) return (revision: 0, rules: const []);
+({int revision, List<DanmakuSeasonOffset> rules}) _danmakuSeasonStateFor(
+  String? value,
+) {
+  if (value == null || value.trim().isEmpty)
+    return (revision: 0, rules: const []);
   try {
     final decoded = jsonDecode(value);
-    if (decoded is Map && decoded['revision'] is int && decoded['revision'] >= 0) {
+    if (decoded is Map &&
+        decoded['revision'] is int &&
+        decoded['revision'] >= 0) {
       final rules = _danmakuSeasonOffsetsFromBackup(decoded['rules']);
-      if (rules != null) return (revision: decoded['revision'] as int, rules: rules);
+      if (rules != null)
+        return (revision: decoded['revision'] as int, rules: rules);
     }
   } on FormatException {
     // Invalid storage is not promoted into an automatic rule.
@@ -460,8 +471,11 @@ List<DanmakuSeasonOffset>? _danmakuSeasonOffsetsFromBackup(Object? value) {
   for (final raw in value) {
     if (raw is! Map) return null;
     bool validText(Object? value, {int maximum = 512}) =>
-        value is String && value.isNotEmpty && value == value.trim() &&
-        value.length <= maximum && !value.contains('\u0000');
+        value is String &&
+        value.isNotEmpty &&
+        value == value.trim() &&
+        value.length <= maximum &&
+        !value.contains('\u0000');
     final serverId = raw['serverId'];
     final userId = raw['userId'];
     final seriesId = raw['seriesId'];
@@ -472,15 +486,28 @@ List<DanmakuSeasonOffset>? _danmakuSeasonOffsetsFromBackup(Object? value) {
     final versionTag = raw['versionTag'];
     final mediaEpisode = raw['mediaEpisode'];
     final providerEpisode = raw['providerEpisode'];
-    if (!validText(serverId) || !validText(userId) || !validText(seriesId) ||
-        !validText(seasonId) || !validText(endpointUrl) ||
-        !validText(anchorEpisodeUrl) || !validText(versionTag, maximum: 2048) ||
-        seasonNumber is! int || seasonNumber <= 0 || seasonNumber > 999 ||
-        mediaEpisode is! int || mediaEpisode <= 0 || mediaEpisode > 9999 ||
-        providerEpisode is! int || providerEpisode <= 0 || providerEpisode > 9999) {
+    if (!validText(serverId) ||
+        !validText(userId) ||
+        !validText(seriesId) ||
+        !validText(seasonId) ||
+        !validText(endpointUrl) ||
+        !validText(anchorEpisodeUrl) ||
+        !validText(versionTag, maximum: 2048) ||
+        seasonNumber is! int ||
+        seasonNumber <= 0 ||
+        seasonNumber > 999 ||
+        mediaEpisode is! int ||
+        mediaEpisode <= 0 ||
+        mediaEpisode > 9999 ||
+        providerEpisode is! int ||
+        providerEpisode <= 0 ||
+        providerEpisode > 9999) {
       return null;
     }
-    final endpoint = DanmuApiEndpoint.tryParse(name: '', baseUrl: endpointUrl as String);
+    final endpoint = DanmuApiEndpoint.tryParse(
+      name: '',
+      baseUrl: endpointUrl as String,
+    );
     if (endpoint == null || endpoint.protocol != DanmuApiProtocol.logVarV2) {
       return null;
     }
@@ -496,7 +523,8 @@ List<DanmakuSeasonOffset>? _danmakuSeasonOffsetsFromBackup(Object? value) {
       mediaEpisode: mediaEpisode,
       providerEpisode: providerEpisode,
     );
-    if (rule.workEpisode?.episodeUrl.toString() != anchorEpisodeUrl) return null;
+    if (rule.workEpisode?.episodeUrl.toString() != anchorEpisodeUrl)
+      return null;
     result.add(rule);
   }
   return List.unmodifiable(result);

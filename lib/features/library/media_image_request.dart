@@ -15,10 +15,20 @@ class MediaImageRequest {
   final Map<String, String> headers;
   final String cacheKey;
 
-  static MediaImageRequest _plex(Server server, String id, String? tag, String type) {
-    final path = tag!=null && tag.startsWith('/') && !tag.startsWith('//') ? tag : '/library/metadata/${Uri.encodeComponent(id)}/$type';
-    return MediaImageRequest(uri:Uri.parse('${server.url}$path'),headers:mediaServerAuthorizationHeaders(server),
-      cacheKey:'plex|${server.id}|$id|$type|$path');
+  static MediaImageRequest _plex(
+    Server server,
+    String id,
+    String? tag,
+    String type,
+  ) {
+    final path = tag != null && tag.startsWith('/') && !tag.startsWith('//')
+        ? tag
+        : '/library/metadata/${Uri.encodeComponent(id)}/$type';
+    return MediaImageRequest(
+      uri: Uri.parse('${server.url}$path'),
+      headers: mediaServerAuthorizationHeaders(server),
+      cacheKey: 'plex|${server.id}|$id|$type|$path',
+    );
   }
 
   static String _baseUrl(Server server, MediaItem item) {
@@ -48,18 +58,16 @@ class MediaImageRequest {
     required MediaImageRole role,
     required ImageQuality quality,
   }) {
-    if(server.kind==ServerKind.plex)return _plex(server,itemId,backdropImageTag,'art');
+    if (server.kind == ServerKind.plex)
+      return _plex(server, itemId, backdropImageTag, 'art');
     final height = imageHeightFor(role, quality);
     final base = imageBaseUrl?.trim().isNotEmpty == true
         ? imageBaseUrl!.trim()
         : server.url;
     return MediaImageRequest(
-      uri: Uri.parse(
-        '$base/Items/$itemId/Images/Backdrop/0',
-      ).replace(queryParameters: {
-        'maxHeight': '$height',
-        'tag': backdropImageTag,
-      }),
+      uri: Uri.parse('$base/Items/$itemId/Images/Backdrop/0').replace(
+        queryParameters: {'maxHeight': '$height', 'tag': backdropImageTag},
+      ),
       headers: mediaServerAuthorizationHeaders(server),
       cacheKey:
           'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(base)}|item:${Uri.encodeComponent(itemId)}|type:Backdrop|tag:${Uri.encodeComponent(backdropImageTag)}|h:$height',
@@ -127,13 +135,17 @@ class MediaImageRequest {
   }) {
     final requests = <MediaImageRequest>[];
     void add(MediaImageRequest request) {
-      if (requests.every((candidate) => candidate.cacheKey != request.cacheKey)) {
+      if (requests.every(
+        (candidate) => candidate.cacheKey != request.cacheKey,
+      )) {
         requests.add(request);
       }
     }
 
     if (item.primaryImageTag?.trim().isNotEmpty == true) {
-      add(primary(server, item, role: MediaImageRole.episode, quality: quality));
+      add(
+        primary(server, item, role: MediaImageRole.episode, quality: quality),
+      );
     }
     if (item.backdropImageTag?.trim().isNotEmpty == true) {
       add(
@@ -192,7 +204,9 @@ class MediaImageRequest {
       );
     }
     if (requests.isEmpty) {
-      add(primary(server, item, role: MediaImageRole.episode, quality: quality));
+      add(
+        primary(server, item, role: MediaImageRole.episode, quality: quality),
+      );
     }
     return requests;
   }
@@ -222,9 +236,8 @@ class MediaImageRequest {
     final tag = item.logoImageTag!;
     final height = imageHeightFor(MediaImageRole.logo, quality);
     return MediaImageRequest(
-      uri: Uri.parse(
-        '${_baseUrl(server, item)}/Items/${item.id}/Images/Logo',
-      ).replace(queryParameters: {'maxHeight': '$height', 'tag': tag}),
+      uri: Uri.parse('${_baseUrl(server, item)}/Items/${item.id}/Images/Logo')
+          .replace(queryParameters: {'maxHeight': '$height', 'tag': tag}),
       headers: mediaServerAuthorizationHeaders(server),
       cacheKey:
           'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(_baseUrl(server, item))}|item:${Uri.encodeComponent(item.id)}|type:Logo|tag:${Uri.encodeComponent(tag)}|h:$height',
@@ -242,7 +255,8 @@ class MediaImageRequest {
     required ImageQuality quality,
     int? maxHeight,
   }) {
-    if(server.kind==ServerKind.plex)return _plex(server,itemId,primaryImageTag,'thumb');
+    if (server.kind == ServerKind.plex)
+      return _plex(server, itemId, primaryImageTag, 'thumb');
     final height = maxHeight ?? imageHeightFor(role, quality);
     if (height <= 0) {
       throw ArgumentError.value(maxHeight, 'maxHeight', 'must be positive');

@@ -12,7 +12,11 @@ class _PlayerRetryCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: const [
-          BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
         ],
       ),
       child: ClipRRect(
@@ -23,7 +27,10 @@ class _PlayerRetryCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xCC1C1C1E),
               borderRadius: radius,
-              border: Border.all(color: Colors.white.withValues(alpha: .12), width: .8),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: .12),
+                width: .8,
+              ),
             ),
             child: child,
           ),
@@ -54,7 +61,8 @@ class _PlayerGlassPillButton extends StatelessWidget {
         ? Colors.white
         : Colors.white.withValues(alpha: 0.14);
     final foreground = primary ? const Color(0xFF111113) : Colors.white;
-    return CovePressable(enabled: onPressed != null,
+    return CovePressable(
+      enabled: onPressed != null,
       child: CupertinoButton(
         minimumSize: const Size(0, 38),
         padding: EdgeInsets.zero,

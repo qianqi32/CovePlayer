@@ -1,4 +1,5 @@
 import '../../app/cove_fluent.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -265,7 +266,8 @@ class _AccountState extends State<WeTrakrAccountPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (Platform.isWindows)
-                    CoveDesktopPill(selected:true,
+                    CoveDesktopPill(
+                      selected: true,
                       onPressed: busy || service.clientId.isEmpty
                           ? null
                           : () => _run(_device),

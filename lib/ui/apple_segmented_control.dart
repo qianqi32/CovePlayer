@@ -94,7 +94,11 @@ class AppleSegmentedControl<T extends Object> extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: CoveTextStyle.footnote
                       .of(context, emphasized: selected)
-                      .copyWith(color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant),
+                      .copyWith(
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
                 ),
               ),
             ),

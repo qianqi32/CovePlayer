@@ -87,10 +87,10 @@ extension _MediaDetailDataActions on _MediaDetailPageState {
         }
       }
       if (!isWindowsDesktop) {
-_ancestors ??= _repository
-          .ancestors(ancestorServer, _activeItem.id)
-          .catchError((_) => const <MediaItem>[]);
-}
+        _ancestors ??= _repository
+            .ancestors(ancestorServer, _activeItem.id)
+            .catchError((_) => const <MediaItem>[]);
+      }
       if (_localExtras == null &&
           (detail.type == 'Movie' ||
               detail.type == 'Series' ||
@@ -397,7 +397,8 @@ _ancestors ??= _repository
       context,
       longList: true,
       builder: (_) => _OtherPlaybackSourceSheet(
-        serverPriority: widget.preferences.playerUiPreferences.externalSearchServerIds,
+        serverPriority:
+            widget.preferences.playerUiPreferences.externalSearchServerIds,
         forDownload: true,
         showBadges: false,
         useCupertinoStyle: true,

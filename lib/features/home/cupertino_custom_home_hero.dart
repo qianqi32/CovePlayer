@@ -228,11 +228,14 @@ extension _CustomHomeHeroArtwork on _CupertinoCustomHomePageState {
     },
   );
 
-  Widget _tmdbHeroMetadata(TmdbDiscoveryItem item, Color background) => AppleHeroMetadata(
-    background: background,
-    year: item.date?.isNotEmpty == true ? item.date!.split('-').first : null,
-    category: item.isMovie ? '电影' : '剧集',
-  );
+  Widget _tmdbHeroMetadata(TmdbDiscoveryItem item, Color background) =>
+      AppleHeroMetadata(
+        background: background,
+        year: item.date?.isNotEmpty == true
+            ? item.date!.split('-').first
+            : null,
+        category: item.isMovie ? '电影' : '剧集',
+      );
 
   Widget _heroPlaceholder(BuildContext context, Widget child) => Padding(
     padding: EdgeInsets.fromLTRB(

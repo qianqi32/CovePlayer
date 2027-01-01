@@ -82,110 +82,135 @@ void main() {
       addTearDown(tester.view.reset);
       try {
         final canPop = ValueNotifier<bool>(true);
-      addTearDown(canPop.dispose);
-      var backPressed = false;
-      var category = CoveWindowsMediaCategory.online;
-      var selectedServerId = 'srv-a';
-      String? searchedQuery;
+        addTearDown(canPop.dispose);
+        var backPressed = false;
+        var category = CoveWindowsMediaCategory.online;
+        var selectedServerId = 'srv-a';
+        String? searchedQuery;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: const [
-            CoveLocalizations.delegate,
-            fluent.FluentLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: CoveLocalizations.supportedLocales,
-          home: StatefulBuilder(
-            builder: (context, setState) => CoveWindowsNavigationView(
-              selectedIndex: 0,
-              onSelected: (_) {},
-              destinations: const [CoveNavigationDestination(icon:Icons.home,selectedIcon:Icons.home,label:'首页'),CoveNavigationDestination(icon:Icons.storage,selectedIcon:Icons.storage,label:'资源库'),
-                CoveNavigationDestination(
-                  icon: Icons.dashboard_outlined,
-                  selectedIcon: Icons.dashboard,
-                  label: '聚合视界',
-                ),
-                CoveNavigationDestination(
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              CoveLocalizations.delegate,
+              fluent.FluentLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: CoveLocalizations.supportedLocales,
+            home: StatefulBuilder(
+              builder: (context, setState) => CoveWindowsNavigationView(
+                selectedIndex: 0,
+                onSelected: (_) {},
+                destinations: const [
+                  CoveNavigationDestination(
+                    icon: Icons.home,
+                    selectedIcon: Icons.home,
+                    label: '首页',
+                  ),
+                  CoveNavigationDestination(
+                    icon: Icons.storage,
+                    selectedIcon: Icons.storage,
+                    label: '资源库',
+                  ),
+                  CoveNavigationDestination(
+                    icon: Icons.dashboard_outlined,
+                    selectedIcon: Icons.dashboard,
+                    label: '聚合视界',
+                  ),
+                  CoveNavigationDestination(
+                    icon: Icons.settings_outlined,
+                    selectedIcon: Icons.settings,
+                    label: '设置',
+                  ),
+                ],
+                footerDestination: const CoveNavigationDestination(
                   icon: Icons.settings_outlined,
                   selectedIcon: Icons.settings,
                   label: '设置',
                 ),
-              ],
-              footerDestination: const CoveNavigationDestination(
-                icon: Icons.settings_outlined,
-                selectedIcon: Icons.settings,
-                label: '设置',
+                canNavigateBack: canPop,
+                onNavigateBack: () => backPressed = true,
+                mediaCategory: category,
+                onMediaCategoryChanged: (next) =>
+                    setState(() => category = next),
+                servers: [
+                  CoveWindowsServerDestination(
+                    id: 'srv-a',
+                    label: 'Cinema Alpha',
+                    subtitle: '在线',
+                    reachable: true,
+                    selected: selectedServerId == 'srv-a',
+                    onSelected: () =>
+                        setState(() => selectedServerId = 'srv-a'),
+                  ),
+                  CoveWindowsServerDestination(
+                    id: 'srv-b',
+                    label: 'Vault Beta',
+                    subtitle: '离线',
+                    reachable: false,
+                    selected: selectedServerId == 'srv-b',
+                    onSelected: () =>
+                        setState(() => selectedServerId = 'srv-b'),
+                  ),
+                ],
+                onSearch: (q) => searchedQuery = q,
+                child: const Center(child: Text('Stage Body')),
               ),
-              canNavigateBack: canPop,
-              onNavigateBack: () => backPressed = true,
-              mediaCategory: category,
-              onMediaCategoryChanged: (next) =>
-                  setState(() => category = next),
-              servers: [
-                CoveWindowsServerDestination(
-                  id: 'srv-a',
-                  label: 'Cinema Alpha',
-                  subtitle: '在线',
-                  reachable: true,
-                  selected: selectedServerId == 'srv-a',
-                  onSelected: () =>
-                      setState(() => selectedServerId = 'srv-a'),
-                ),
-                CoveWindowsServerDestination(
-                  id: 'srv-b',
-                  label: 'Vault Beta',
-                  subtitle: '离线',
-                  reachable: false,
-                  selected: selectedServerId == 'srv-b',
-                  onSelected: () =>
-                      setState(() => selectedServerId = 'srv-b'),
-                ),
-              ],
-              onSearch: (q) => searchedQuery = q,
-              child: const Center(child: Text('Stage Body')),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-expect(find.byKey(const ValueKey('windows-navigation-pane-toggle')),findsNothing);
-expect(find.byKey(const ValueKey('windows-active-server-pill')),findsNothing);
-expect(find.byKey(const ValueKey('windows-dock-3')),findsOneWidget);
-      // Dynamic back button is visible and invokes callback.
-      final backBtn = find.byKey(const ValueKey('windows-title-bar-back'));
-      expect(backBtn, findsOneWidget);
-      await tester.tap(backBtn);
-      await tester.pump();
-canPop.value=false;await tester.pumpAndSettle();
-      expect(backPressed, isTrue);
+        expect(
+          find.byKey(const ValueKey('windows-navigation-pane-toggle')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-active-server-pill')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey('windows-dock-3')), findsOneWidget);
+        // Dynamic back button is visible and invokes callback.
+        final backBtn = find.byKey(const ValueKey('windows-title-bar-back'));
+        expect(backBtn, findsOneWidget);
+        await tester.tap(backBtn);
+        await tester.pump();
+        canPop.value = false;
+        await tester.pumpAndSettle();
+        expect(backPressed, isTrue);
 
-      // Top-bar Active Server switcher pill opens flyout & switches servers.
-      final serverPill = find.byKey(
-        const ValueKey('windows-active-server-pill'),
-      );
-      expect(serverPill, findsOneWidget);
-      expect(find.text('Cinema Alpha'), findsWidgets);
-      await tester.tap(serverPill);
-      await tester.pumpAndSettle();
+        // Top-bar Active Server switcher pill opens flyout & switches servers.
+        final serverPill = find.byKey(
+          const ValueKey('windows-active-server-pill'),
+        );
+        expect(serverPill, findsOneWidget);
+        expect(find.text('Cinema Alpha'), findsWidgets);
+        await tester.tap(serverPill);
+        await tester.pumpAndSettle();
 
-expect(find.byType(CoveDesktopPopoverMenu),findsOneWidget);
-expect(find.text('管理资源库'),findsOneWidget);expect(find.text('添加资源'),findsOneWidget);
-      await tester.tap(find.text('Vault Beta').last);
-      await tester.pumpAndSettle();
-      expect(selectedServerId, 'srv-b');
+        expect(find.byType(CoveDesktopPopoverMenu), findsOneWidget);
+        expect(find.text('管理资源库'), findsOneWidget);
+        expect(find.text('添加资源'), findsOneWidget);
+        await tester.tap(find.text('Vault Beta').last);
+        await tester.pumpAndSettle();
+        expect(selectedServerId, 'srv-b');
 
-      await tester.tap(find.byKey(const ValueKey('windows-title-bar-command-trigger')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('windows-command-palette-input')), 'Interstellar');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('windows-command-search-media-query')));
-      await tester.pumpAndSettle();
-      expect(searchedQuery, 'Interstellar');
-      expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.byKey(const ValueKey('windows-title-bar-command-trigger')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('windows-command-palette-input')),
+          'Interstellar',
+        );
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey('windows-command-search-media-query')),
+        );
+        await tester.pumpAndSettle();
+        expect(searchedQuery, 'Interstellar');
+        expect(tester.takeException(), isNull);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -201,77 +226,80 @@ expect(find.text('管理资源库'),findsOneWidget);expect(find.text('添加资�
       addTearDown(tester.view.reset);
       try {
         final preferences = AppPreferences();
-      final session = SessionController(SessionStore(), ServerAuthenticator());
-      addTearDown(session.dispose);
+        final session = SessionController(
+          SessionStore(),
+          ServerAuthenticator(),
+        );
+        addTearDown(session.dispose);
 
-      await tester.pumpWidget(
-        CoveDesignSystemScope(
-          style: CoveInterfaceStyle.fluent,
-          child: MaterialApp(
-            theme: ThemeData.dark(useMaterial3: true),
-            localizationsDelegates: const [
-              CoveLocalizations.delegate,
-              fluent.FluentLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: CoveLocalizations.supportedLocales,
-            home: WindowsSettingsRoutePage(
-              preferences: preferences,
-              sessionController: session,
+        await tester.pumpWidget(
+          CoveDesignSystemScope(
+            style: CoveInterfaceStyle.fluent,
+            child: MaterialApp(
+              theme: ThemeData.dark(useMaterial3: true),
+              localizationsDelegates: const [
+                CoveLocalizations.delegate,
+                fluent.FluentLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: CoveLocalizations.supportedLocales,
+              home: WindowsSettingsRoutePage(
+                preferences: preferences,
+                sessionController: session,
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(
-        find.byKey(const ValueKey('windows-settings-category-strip')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('windows-settings-category-favorites')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('windows-favorite-theme')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('windows-favorite-engine')),
-        findsOneWidget,
-      );
-      expect(find.text('ExoPlayer'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('windows-settings-category-strip')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-settings-category-favorites')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-favorite-theme')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('windows-favorite-engine')),
+          findsOneWidget,
+        );
+        expect(find.text('ExoPlayer'), findsNothing);
 
-      // Cycle player engine from Favorites home card.
-      final initialEngine = preferences.playerEngine;
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('windows-favorite-engine')),
-          matching: find.byType(TextButton),
-        ),
-      );
-      await tester.pump();
-      expect(preferences.playerEngine, isNot(initialEngine));
+        // Cycle player engine from Favorites home card.
+        final initialEngine = preferences.playerEngine;
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('windows-favorite-engine')),
+            matching: find.byType(TextButton),
+          ),
+        );
+        await tester.pump();
+        expect(preferences.playerEngine, isNot(initialEngine));
 
-      // Switch to Interaction & Shortcuts category -> renders physical keycaps.
-      await tester.tap(
-        find.byKey(const ValueKey('windows-settings-category-interaction')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('windows-settings-shortcuts-keycaps')),
-        findsOneWidget,
-      );
-      expect(find.text('Ctrl'), findsOneWidget);
-      expect(find.text('K'), findsOneWidget);
+        // Switch to Interaction & Shortcuts category -> renders physical keycaps.
+        await tester.tap(
+          find.byKey(const ValueKey('windows-settings-category-interaction')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('windows-settings-shortcuts-keycaps')),
+          findsOneWidget,
+        );
+        expect(find.text('Ctrl'), findsOneWidget);
+        expect(find.text('K'), findsOneWidget);
 
-      // Switch to About & Diagnostics -> renders troubleshoot icon cleanly.
-      await tester.tap(
-        find.byKey(const ValueKey('windows-settings-category-about')),
-      );
-      await tester.pumpAndSettle();
+        // Switch to About & Diagnostics -> renders troubleshoot icon cleanly.
+        await tester.tap(
+          find.byKey(const ValueKey('windows-settings-category-about')),
+        );
+        await tester.pumpAndSettle();
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('windows-settings-content')),
@@ -295,93 +323,98 @@ expect(find.text('管理资源库'),findsOneWidget);expect(find.text('添加资�
       addTearDown(tester.view.reset);
       try {
         final client = _FakeHttpClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'TotalRecordCount': 2,
-            'Items': [
-              {
-                'Id': 'm-1',
-                'Name': 'Blade Runner 2049',
-                'Type': 'Movie',
-                'IsFolder': false,
-                'ProductionYear': 2017,
-              },
-              {
-                'Id': 's-1',
-                'Name': 'Severance',
-                'Type': 'Series',
-                'IsFolder': true,
-                'ProductionYear': 2022,
-              },
-            ],
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
-
-      await tester.pumpWidget(
-        CoveDesignSystemScope(
-          style: CoveInterfaceStyle.fluent,
-          child: AppDisplayLayoutScope(
-            media: MediaBrowseLayout.fromPreferences(AppPreferences()),
-            imageQuality: ImageQuality.standard,
-            child: MaterialApp(
-              theme: ThemeData.dark(useMaterial3: true),
-              localizationsDelegates: const [
-                CoveLocalizations.delegate,
-                fluent.FluentLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+          return http.Response(
+            jsonEncode({
+              'TotalRecordCount': 2,
+              'Items': [
+                {
+                  'Id': 'm-1',
+                  'Name': 'Blade Runner 2049',
+                  'Type': 'Movie',
+                  'IsFolder': false,
+                  'ProductionYear': 2017,
+                },
+                {
+                  'Id': 's-1',
+                  'Name': 'Severance',
+                  'Type': 'Series',
+                  'IsFolder': true,
+                  'ProductionYear': 2022,
+                },
               ],
-              supportedLocales: CoveLocalizations.supportedLocales,
-              home: LibraryPage(
-                server: _testServer,
-                library: const MediaItem(
-                  id: 'lib-1',
-                  name: '精选影视',
-                  type: 'CollectionFolder',
-                  isFolder: true,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final repository = MediaServerRepository(client: client);
+        addTearDown(repository.dispose);
+
+        await tester.pumpWidget(
+          CoveDesignSystemScope(
+            style: CoveInterfaceStyle.fluent,
+            child: AppDisplayLayoutScope(
+              media: MediaBrowseLayout.fromPreferences(AppPreferences()),
+              imageQuality: ImageQuality.standard,
+              child: MaterialApp(
+                theme: ThemeData.dark(useMaterial3: true),
+                localizationsDelegates: const [
+                  CoveLocalizations.delegate,
+                  fluent.FluentLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: CoveLocalizations.supportedLocales,
+                home: LibraryPage(
+                  server: _testServer,
+                  library: const MediaItem(
+                    id: 'lib-1',
+                    name: '精选影视',
+                    type: 'CollectionFolder',
+                    isFolder: true,
+                  ),
+                  repository: repository,
                 ),
-                repository: repository,
               ),
             ),
           ),
-        ),
-      );
-      for (var i = 0; i < 6; i++) {
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
 
-      expect(
-        find.byKey(const ValueKey('windows-library-sticky-bar')),
-        findsOneWidget,
-      );
-      expect(find.text('精选影视'), findsOneWidget);
-      expect(find.byKey(const ValueKey('windows-library-type-movies')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('windows-library-filter-pill')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('windows-library-type-movies')),
-        findsOneWidget,
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('windows-library-type-movies')),
-      );
-      for (var i = 0; i < 6; i++) {
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        expect(
+          find.byKey(const ValueKey('windows-library-sticky-bar')),
+          findsOneWidget,
         );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+        expect(find.text('精选影视'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('windows-library-type-movies')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('windows-library-filter-pill')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('windows-library-type-movies')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('windows-library-type-movies')),
+        );
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
 
         expect(
           client.requests.any((req) => req.contains('IncludeItemTypes=Movie')),
@@ -394,34 +427,35 @@ expect(find.text('管理资源库'),findsOneWidget);expect(find.text('添加资�
     },
   );
 
-  test('Cinema redesign contracts exist across Home, Library, Detail, and Player', () {
-    final homeFeatured = File(
-      'lib/features/home/server_home_featured.dart',
-    ).readAsStringSync();
-    final hoverPreview = File(
-      'lib/features/home/windows_media_hover_preview.dart',
-    ).readAsStringSync();
-    final librarySection = File(
-      'lib/features/home/library_section.dart',
-    ).readAsStringSync();
-    final detailWindows = File(
-      'lib/features/library/media_detail_windows_episodes.dart',
-    ).readAsStringSync();
-    final playerSurfaces = File(
-      'lib/features/player/player_page_control_surfaces.dart',
-    ).readAsStringSync();
+  test(
+    'Cinema redesign contracts exist across Home, Library, Detail, and Player',
+    () {
+      final homeFeatured = File('lib/features/home/server_home_featured.dart')
+          .readAsStringSync();
+      final hoverPreview = File(
+        'lib/features/home/windows_media_hover_preview.dart',
+      ).readAsStringSync();
+      final librarySection = File('lib/features/home/library_section.dart')
+          .readAsStringSync();
+      final detailWindows = File(
+        'lib/features/library/media_detail_windows_episodes.dart',
+      ).readAsStringSync();
+      final playerSurfaces = File(
+        'lib/features/player/player_page_control_surfaces.dart',
+      ).readAsStringSync();
 
-    expect(homeFeatured, contains('windows-spotlight-hero'));
-    expect(homeFeatured, contains('windows-spotlight-dots'));
-    expect(homeFeatured, contains('windows-spotlight-play'));
-    expect(homeFeatured, contains('windows-spotlight-detail'));
-    expect(homeFeatured, contains('windows-spotlight-islands'));
-    expect(hoverPreview, contains('WindowsMediaHoverPreviewTrigger'));
-    expect(librarySection, contains('_WindowsLibraryCoverCard'));
-    expect(detailWindows, contains('_WindowsImmersiveEpisodeGrid'));
-    expect(detailWindows, contains('windows-season-density-toggle'));
-    expect(playerSurfaces, contains('CoveWindowsGlassSurface'));
-  });
+      expect(homeFeatured, contains('windows-spotlight-hero'));
+      expect(homeFeatured, contains('windows-spotlight-dots'));
+      expect(homeFeatured, contains('windows-spotlight-play'));
+      expect(homeFeatured, contains('windows-spotlight-detail'));
+      expect(homeFeatured, contains('windows-spotlight-islands'));
+      expect(hoverPreview, contains('WindowsMediaHoverPreviewTrigger'));
+      expect(librarySection, contains('_WindowsLibraryCoverCard'));
+      expect(detailWindows, contains('_WindowsImmersiveEpisodeGrid'));
+      expect(detailWindows, contains('windows-season-density-toggle'));
+      expect(playerSurfaces, contains('CoveWindowsGlassSurface'));
+    },
+  );
 
   testWidgets(
     'Windows spotlight carousel renders full-width with glass controls and taps to open item',

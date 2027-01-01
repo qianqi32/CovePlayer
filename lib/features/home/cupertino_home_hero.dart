@@ -117,7 +117,9 @@ class CoveCupertinoServerHero extends StatelessWidget {
         DecoratedBox(
           decoration: ShapeDecoration(
             color: labelColor.withValues(alpha: .14),
-            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(4)),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(4),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

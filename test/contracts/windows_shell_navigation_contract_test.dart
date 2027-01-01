@@ -4,46 +4,44 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final navigation = [
-    for(final file in ['islands','sources','sidebar'])File('lib/app/desktop/$file.dart').readAsStringSync(),
+    for (final file in ['islands', 'sources', 'sidebar'])
+      File('lib/app/desktop/$file.dart').readAsStringSync(),
     File('lib/app/cove_navigation.dart').readAsStringSync(),
     File('lib/app/cove_navigation_models.dart').readAsStringSync(),
     File('lib/app/cove_navigation_windows.dart').readAsStringSync(),
   ].join('\n');
   final router = File('lib/app/router.dart').readAsStringSync();
   final home = [
-    File('lib/features/home/home_settings_windows_cards.dart').readAsStringSync(),
+    File('lib/features/home/home_settings_windows_cards.dart')
+        .readAsStringSync(),
     File('lib/features/home/home_page.dart').readAsStringSync(),
     File('lib/features/home/home_settings.dart').readAsStringSync(),
-    File(
-      'lib/features/home/home_settings_windows_workspace.dart',
-    ).readAsStringSync(),
+    File('lib/features/home/home_settings_windows_workspace.dart')
+        .readAsStringSync(),
   ].join('\n');
   final serverHome = [
     File('lib/features/home/server_home_page.dart').readAsStringSync(),
     File('lib/features/home/server_home_featured.dart').readAsStringSync(),
   ].join('\n');
-  final aggregate = File(
-    'lib/features/home/aggregate_home_page.dart',
-  ).readAsStringSync();
+  final aggregate = File('lib/features/home/aggregate_home_page.dart')
+      .readAsStringSync();
   final aggregateSearch = File(
     'lib/features/library/aggregate_search_page.dart',
   ).readAsStringSync();
-  final search = File(
-    'lib/features/library/search_page.dart',
-  ).readAsStringSync();
+  final search = File('lib/features/library/search_page.dart')
+      .readAsStringSync();
   final detail = [
-    File('lib/features/library/media_detail_windows_playback.dart').readAsStringSync(),
+    File('lib/features/library/media_detail_windows_playback.dart')
+        .readAsStringSync(),
     File('lib/features/library/media_detail_layout.dart').readAsStringSync(),
     File('lib/features/library/media_detail_fluent.dart').readAsStringSync(),
     File('lib/features/library/media_detail_page.dart').readAsStringSync(),
     File('lib/features/library/media_detail_widgets.dart').readAsStringSync(),
     File('lib/features/library/media_detail_body.dart').readAsStringSync(),
-    File(
-      'lib/features/library/media_detail_playback_actions.dart',
-    ).readAsStringSync(),
-    File(
-      'lib/features/library/media_detail_windows_widgets.dart',
-    ).readAsStringSync(),
+    File('lib/features/library/media_detail_playback_actions.dart')
+        .readAsStringSync(),
+    File('lib/features/library/media_detail_windows_widgets.dart')
+        .readAsStringSync(),
   ].join('\n');
 
   test('Windows shell keeps a stable content Navigator around the stage', () {
@@ -54,32 +52,32 @@ void main() {
     expect(serverHome, contains('CoveWindowsContentNavigator('));
   });
 
+  test('Windows shell uses the custom cinema navigation view and shared content Navigator', () {
+    expect(home, isNot(contains('WindowsUiStyle')));
+    expect(home, isNot(contains('CoveWindowsImmersiveNavigationView')));
+    expect(home, contains('CoveWindowsNavigationView('));
+    expect(home, contains('CoveWindowsServerSectionDestination('));
+    expect(home, contains("context.l10n.text('聚合视界')"));
+    expect(navigation, contains('serverSectionDestinations'));
+    expect(navigation, contains('section.onSelected'));
+    expect(navigation, contains('windows-active-server-pill'));
+  });
+
   test(
-    'Windows shell uses the custom cinema navigation view and shared content Navigator',
+    'nested settings route uses two-column workspace without second HomePage',
     () {
-      expect(home, isNot(contains('WindowsUiStyle')));
-      expect(home, isNot(contains('CoveWindowsImmersiveNavigationView')));
-      expect(home, contains('CoveWindowsNavigationView('));
-      expect(home, contains('CoveWindowsServerSectionDestination('));
-      expect(home, contains("context.l10n.text('聚合视界')"));
-      expect(navigation, contains('serverSectionDestinations'));
-      expect(navigation, contains('section.onSelected'));
-      expect(navigation, contains('windows-active-server-pill'));
+      expect(router, contains('bool nestedWindows = false'));
+      expect(router, contains('WindowsSettingsRoutePage('));
+      expect(home, contains('class WindowsSettingsRoutePage'));
+      expect(
+        home,
+        contains('final _windowsSettingsScrollController = ScrollController()'),
+      );
+      expect(home, contains("'windows-settings-category-strip'"));
+      expect(home, contains('_scrollToWindowsSettingsGroup'));
+      expect(home, contains('windows-settings-shortcuts-keycaps'));
     },
   );
-
-  test('nested settings route uses two-column workspace without second HomePage', () {
-    expect(router, contains('bool nestedWindows = false'));
-    expect(router, contains('WindowsSettingsRoutePage('));
-    expect(home, contains('class WindowsSettingsRoutePage'));
-    expect(
-      home,
-      contains('final _windowsSettingsScrollController = ScrollController()'),
-    );
-    expect(home, contains("'windows-settings-category-strip'"));
-    expect(home, contains('_scrollToWindowsSettingsGroup'));
-    expect(home, contains('windows-settings-shortcuts-keycaps'));
-  });
 
   test('player routes remain outside the Windows content stack', () {
     expect(detail, contains('Navigator.of(context, rootNavigator: true)'));
@@ -119,7 +117,7 @@ void main() {
     expect(navigation, contains('final ValueChanged<String>? onSearch;'));
     expect(navigation, contains('onSearch: widget.onSearch'));
     expect(navigation, contains('windows-title-bar-command-trigger'));
-    expect(aggregateSearch,contains('_submitted = true'));
+    expect(aggregateSearch, contains('_submitted = true'));
     expect(home, contains('initialQuery: query'));
     expect(serverHome, contains('void _openSearch(String query)'));
     expect(serverHome, contains('initialQuery: _searchQuery'));

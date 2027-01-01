@@ -16,7 +16,10 @@ import 'package:cove_player/core/storage/app_preferences.dart';
 
 Widget _host({required CoveInterfaceStyle style, required Widget child}) =>
     MaterialApp(
-      localizationsDelegates: const [PrismLocalizationsDelegate(), fluent.FluentLocalizations.delegate],
+      localizationsDelegates: const [
+        PrismLocalizationsDelegate(),
+        fluent.FluentLocalizations.delegate,
+      ],
       home: CoveDesignSystemScope(
         style: style,
         child: Scaffold(body: child),
@@ -47,10 +50,14 @@ void main() {
     );
     final icons = tester.widgetList<CoveDockIcon>(find.byType(CoveDockIcon));
     expect(icons.map((icon) => icon.index).toSet(), {0, 1, 2, 3, null});
-    await tester.tap(find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == 2).first);
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == 2).first,
+    );
     await tester.pumpAndSettle();
     expect(selected, 2);
-    await tester.tap(find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == null));
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is CoveDockIcon && w.index == null),
+    );
     expect(searched, isTrue);
   });
 
@@ -76,12 +83,17 @@ void main() {
           alignment: Alignment.topRight,
           child: CoveCupertinoMenuAnchor(
             onPointerOpen: open,
-            builder: (_) => const SizedBox.square(dimension: 48, child: Icon(CupertinoIcons.add)),
+            builder: (_) => const SizedBox.square(
+              dimension: 48,
+              child: Icon(CupertinoIcons.add),
+            ),
           ),
         ),
       ),
     );
-    final press = await tester.startGesture(tester.getCenter(find.byIcon(CupertinoIcons.add)));
+    final press = await tester.startGesture(
+      tester.getCenter(find.byIcon(CupertinoIcons.add)),
+    );
     await tester.pump();
     await tester.pumpAndSettle();
     final last = find.text('资源统计');
@@ -142,7 +154,6 @@ void main() {
   });
 
   testWidgets('Cupertino backend exposes Cupertino controls', (tester) async {
-
     await tester.pumpWidget(
       _host(
         style: CoveInterfaceStyle.cupertino,
@@ -164,7 +175,6 @@ void main() {
   testWidgets('Cupertino settings use native page and controls', (
     tester,
   ) async {
-
     await tester.pumpWidget(
       _host(
         style: CoveInterfaceStyle.cupertino,
@@ -220,7 +230,6 @@ void main() {
   });
 
   testWidgets('segmented controls follow the active backend', (tester) async {
-
     var selected = 'all';
     const items = [
       CoveSegmentedItem(value: 'all', label: '全部'),

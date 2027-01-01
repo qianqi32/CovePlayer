@@ -117,9 +117,7 @@ extension _GestureSections on _SettingsTabState {
             '左侧长按',
             ui.leftLongPressAction,
             press,
-            (v) => ui.copyWith(
-              leftLongPressAction: v,
-            ),
+            (v) => ui.copyWith(leftLongPressAction: v),
           ),
           choice(
             '右侧长按',

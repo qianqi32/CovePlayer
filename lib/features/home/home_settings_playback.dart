@@ -3,9 +3,14 @@ part of 'home_page.dart';
 extension _HomeSettingsPlayback on _SettingsTabState {
   List<Widget> _playbackBehaviorTiles(BuildContext context) => [
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-      CoveSettingsTile(icon: Icons.speed, title: '设备播放能力体检',
-        onTap: () => Navigator.push(context, MaterialPageRoute(
-          builder: (_) => DeviceCapabilityPage(preferences)))),
+      CoveSettingsTile(
+        icon: Icons.speed,
+        title: '设备播放能力体检',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => DeviceCapabilityPage(preferences)),
+        ),
+      ),
     ...externalSearchTiles(context, preferences, sessionController),
     CoveSettingsSwitchTile(
       icon: Icons.album_outlined,
@@ -284,11 +289,19 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         CoveSettingsChoiceTile<PlayerGestureSensitivity>(
           icon: seek ? Icons.swipe : Icons.swipe_vertical,
           title: seek ? '快进灵敏度' : '亮度/音量灵敏度',
-          value: seek ? ui.seekGestureSensitivity : ui.brightnessVolumeSensitivity,
+          value: seek
+              ? ui.seekGestureSensitivity
+              : ui.brightnessVolumeSensitivity,
           choices: const [
             CoveSettingsChoice(value: PlayerGestureSensitivity.low, label: '低'),
-            CoveSettingsChoice(value: PlayerGestureSensitivity.medium, label: '中'),
-            CoveSettingsChoice(value: PlayerGestureSensitivity.high, label: '高'),
+            CoveSettingsChoice(
+              value: PlayerGestureSensitivity.medium,
+              label: '中',
+            ),
+            CoveSettingsChoice(
+              value: PlayerGestureSensitivity.high,
+              label: '高',
+            ),
           ],
           onSelected: (value) => preferences.setPlayerUiPreferences(
             preferences.playerUiPreferences.copyWith(

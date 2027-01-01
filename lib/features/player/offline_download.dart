@@ -187,7 +187,8 @@ class OfflineDownloads {
 
   static bool isMusicCacheId(String id) => id.startsWith('music:');
 
-  static Stream<OfflineDownload> get changes => _changes.where((event) => !event.progressOnly);
+  static Stream<OfflineDownload> get changes =>
+      _changes.where((event) => !event.progressOnly);
   static Stream<OfflineDownload> get taskUpdates => _changes;
 
   static final _admitting = <String>{};
@@ -195,13 +196,18 @@ class OfflineDownloads {
   static Future<String?> integrity(String id) =>
       _channel.invokeMethod<String>('offlineIntegrity', {'id': id});
 
-  static Future<void> removeSubscription(String id, String subscription, bool Function() stillWanted) async {
+  static Future<void> removeSubscription(
+    String id,
+    String subscription,
+    bool Function() stillWanted,
+  ) async {
     if (!_admitting.add(id)) return;
     try {
       final store = OfflineDownloadManifestStore.shared;
       final manifest = await store.read();
       if (manifest.isCorrupted) throw const FormatException('下载清单不可用');
-      if (manifest.entries[id]?.subscription != subscription || !stillWanted()) return;
+      if (manifest.entries[id]?.subscription != subscription || !stillWanted())
+        return;
       await remove(id);
       await store.remove(id);
     } finally {
@@ -230,7 +236,11 @@ class OfflineDownloads {
       try {
         await store.pinArtwork(entry, server);
         final item = entry.item;
-        final version = mediaSource ?? (item is MediaDetail && item.mediaVersions.length == 1 ? item.mediaVersions.single : null);
+        final version =
+            mediaSource ??
+            (item is MediaDetail && item.mediaVersions.length == 1
+                ? item.mediaVersions.single
+                : null);
         if (version != null) {
           await store.pinSubtitles(entry, server, version, headers);
         }
@@ -320,7 +330,8 @@ class OfflineDownloads {
     'networkPolicy': networkPolicy.name,
     'storageReserveBytes': storageReserve.bytes,
     'maxParallelDownloads': ?maxParallelDownloads,
-    if (storageLimitGb != null) 'storageLimitBytes': storageLimitGb * 1024 * 1024 * 1024,
+    if (storageLimitGb != null)
+      'storageLimitBytes': storageLimitGb * 1024 * 1024 * 1024,
   });
 
   static Future<void> configureMusicCache({

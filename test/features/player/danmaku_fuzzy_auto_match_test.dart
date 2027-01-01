@@ -7,47 +7,50 @@ void main() {
   const matcher = DanmakuEpisodeMatcher();
 
   group('DanmuApiRequest clean title synthesis', () {
-    test('falls back to clean series title + SxxExx for dirty strm/episode paths', () {
-      final strm = DanmuApiRequest.fromMediaItem(
-        const MediaItem(
-          id: 'ep-3',
-          name: '第 3 集',
-          type: 'Episode',
-          isFolder: false,
-          seriesName: '绝对权力',
-          parentIndexNumber: 1,
-          indexNumber: 3,
-          path: 'https://emby.example/Media/03.strm',
-        ),
-      );
-      expect(strm.fileName, '绝对权力 S01E03');
+    test(
+      'falls back to clean series title + SxxExx for dirty strm/episode paths',
+      () {
+        final strm = DanmuApiRequest.fromMediaItem(
+          const MediaItem(
+            id: 'ep-3',
+            name: '第 3 集',
+            type: 'Episode',
+            isFolder: false,
+            seriesName: '绝对权力',
+            parentIndexNumber: 1,
+            indexNumber: 3,
+            path: 'https://emby.example/Media/03.strm',
+          ),
+        );
+        expect(strm.fileName, '绝对权力 S01E03');
 
-      final genericMkv = DanmuApiRequest.fromMediaItem(
-        const MediaItem(
-          id: 'ep-4',
-          name: '第 4 集',
-          type: 'Episode',
-          isFolder: false,
-          seriesName: '示例动画',
-          parentIndexNumber: 2,
-          indexNumber: 4,
-          path: '/vol1/series/S02E04.mkv',
-        ),
-      );
-      expect(genericMkv.fileName, '示例动画 S02E04');
+        final genericMkv = DanmuApiRequest.fromMediaItem(
+          const MediaItem(
+            id: 'ep-4',
+            name: '第 4 集',
+            type: 'Episode',
+            isFolder: false,
+            seriesName: '示例动画',
+            parentIndexNumber: 2,
+            indexNumber: 4,
+            path: '/vol1/series/S02E04.mkv',
+          ),
+        );
+        expect(genericMkv.fileName, '示例动画 S02E04');
 
-      final movieWithYear = DanmuApiRequest.fromMediaItem(
-        const MediaItem(
-          id: 'mv-1',
-          name: '沙丘',
-          type: 'Movie',
-          isFolder: false,
-          year: 2021,
-          path: '/movies/1080p.strm',
-        ),
-      );
-      expect(movieWithYear.fileName, '沙丘 2021');
-    });
+        final movieWithYear = DanmuApiRequest.fromMediaItem(
+          const MediaItem(
+            id: 'mv-1',
+            name: '沙丘',
+            type: 'Movie',
+            isFolder: false,
+            year: 2021,
+            path: '/movies/1080p.strm',
+          ),
+        );
+        expect(movieWithYear.fileName, '沙丘 2021');
+      },
+    );
 
     test('preserves informative file name hints when matching title', () {
       final req = DanmuApiRequest.fromMediaItem(
@@ -68,8 +71,10 @@ void main() {
 
   group('DanmakuEpisodeMatcher fuzzy auto selection', () {
     test('normalizes Roman numerals, tags, and declared aliases', () {
-      expect(matcher.normalizeTitle('【动画】斗罗大陆Ⅱ：绝世唐门 (2023) from tencent'),
-          matcher.normalizeTitle('斗罗大陆2：绝世唐门'));
+      expect(
+        matcher.normalizeTitle('【动画】斗罗大陆Ⅱ：绝世唐门 (2023) from tencent'),
+        matcher.normalizeTitle('斗罗大陆2：绝世唐门'),
+      );
       expect(
         matcher.titleSimilarity('剑来', '剑来（别名：Sword of Coming）【2D动漫】'),
         1.0,
@@ -113,10 +118,13 @@ void main() {
           automaticMatch: false,
         ),
       ];
-      expect(matcher.selectBestAutomaticCandidate(
-        request: request,
-        candidates: candidates,
-      ), isNull);
+      expect(
+        matcher.selectBestAutomaticCandidate(
+          request: request,
+          candidates: candidates,
+        ),
+        isNull,
+      );
       final picked = matcher.selectBestAutomaticCandidate(
         request: request,
         candidates: candidates.take(3).toList(),
@@ -125,11 +133,7 @@ void main() {
     });
 
     test('rejects wrong episode numbers and unrelated titles', () {
-      const request = DanmuApiRequest(
-        title: '凡人修仙传',
-        season: 1,
-        episode: 10,
-      );
+      const request = DanmuApiRequest(title: '凡人修仙传', season: 1, episode: 10);
 
       final picked = matcher.selectBestAutomaticCandidate(
         request: request,

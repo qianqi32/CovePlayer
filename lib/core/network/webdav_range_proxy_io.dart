@@ -65,12 +65,11 @@ class _WebDavProxyResponse {
 }
 
 typedef WebDavProxyStat = Future<WebDavProxyFile> Function(Uri resource);
-typedef WebDavProxyOpenRead =
-    Future<Stream<List<int>>> Function(
-      Uri resource, {
-      int? start,
-      int? endExclusive,
-    });
+typedef WebDavProxyOpenRead = Future<Stream<List<int>>> Function(
+  Uri resource, {
+  int? start,
+  int? endExclusive,
+});
 
 class WebDavRangeProxy {
   WebDavRangeProxy({required this.stat, required this.openRead});
@@ -86,9 +85,12 @@ class WebDavRangeProxy {
   var _disposed = false;
 
   static final _origins = <String, Uri>{};
-  static Uri original(Uri url) => url.pathSegments.length == 2 &&
-      url.pathSegments.first == 'webdav' && url.host == '127.0.0.1'
-      ? _origins[url.pathSegments.last] ?? url : url;
+  static Uri original(Uri url) =>
+      url.pathSegments.length == 2 &&
+          url.pathSegments.first == 'webdav' &&
+          url.host == '127.0.0.1'
+      ? _origins[url.pathSegments.last] ?? url
+      : url;
 
   bool get isSupported => true;
 
@@ -197,7 +199,8 @@ class WebDavRangeProxy {
       final requestedRange = request.method == 'GET'
           ? request.headers.value(HttpHeaders.rangeHeader)
           : null;
-      final multipleRanges = requestedRange != null &&
+      final multipleRanges =
+          requestedRange != null &&
           RegExp(
             r'^bytes\s*=\s*\d*-\d*(?:\s*,\s*\d*-\d*)+$',
             caseSensitive: false,
@@ -300,9 +303,7 @@ class WebDavRangeProxy {
         endInclusive < start) {
       return null;
     }
-    final endExclusive = endInclusive >= length - 1
-        ? length
-        : endInclusive + 1;
+    final endExclusive = endInclusive >= length - 1 ? length : endInclusive + 1;
     return (start, endExclusive);
   }
 

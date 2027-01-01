@@ -58,8 +58,10 @@ abstract interface class SleepTimerHandle {
   void cancel();
 }
 
-typedef SleepTimerHandleFactory =
-    SleepTimerHandle Function(Duration duration, VoidCallback onElapsed);
+typedef SleepTimerHandleFactory = SleepTimerHandle Function(
+  Duration duration,
+  VoidCallback onElapsed,
+);
 
 /// Owns one player-session sleep timer.
 ///

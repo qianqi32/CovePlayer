@@ -651,7 +651,9 @@ class TraktService extends ChangeNotifier {
   Future<String?> accountName() async {
     await load();
     if (!connected) return null;
-    final response = await _authorizedRequest(Uri.parse('$_apiBase/users/settings'));
+    final response = await _authorizedRequest(
+      Uri.parse('$_apiBase/users/settings'),
+    );
     _check(response);
     final user = jsonDecode(utf8.decode(response.bodyBytes))['user'];
     return user?['username'] ?? user?['name'];
@@ -1182,8 +1184,9 @@ class TraktService extends ChangeNotifier {
 
   Future<void>? _retry;
 
-  Future<void> retryPending() =>
-      _retry ??= _retryPending().whenComplete(() { _retry = null; });
+  Future<void> retryPending() => _retry ??= _retryPending().whenComplete(() {
+    _retry = null;
+  });
 
   Future<void> _retryPending() async {
     await load();

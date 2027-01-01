@@ -54,11 +54,20 @@ void main() {
     });
 
     test('isBitmapSubtitleCodec distinguishes bitmap vs text formats', () {
-      expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('hdmv_pgs_subtitle'), isTrue);
+      expect(
+        SubtitleLayoutPolicy.isBitmapSubtitleCodec('hdmv_pgs_subtitle'),
+        isTrue,
+      );
       expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('pgs'), isTrue);
-      expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('dvd_subtitle'), isTrue);
+      expect(
+        SubtitleLayoutPolicy.isBitmapSubtitleCodec('dvd_subtitle'),
+        isTrue,
+      );
       expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('vobsub'), isTrue);
-      expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('dvb_subtitle'), isTrue);
+      expect(
+        SubtitleLayoutPolicy.isBitmapSubtitleCodec('dvb_subtitle'),
+        isTrue,
+      );
 
       expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('ass'), isFalse);
       expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec('ssa'), isFalse);
@@ -68,19 +77,22 @@ void main() {
       expect(SubtitleLayoutPolicy.isBitmapSubtitleCodec(''), isFalse);
     });
 
-    test('normalizeOverlaySubtitleText strips ASS tags and normalizes breaks', () {
-      expect(
-        SubtitleLayoutPolicy.normalizeOverlaySubtitleText(
-          r'{\an2\pos(960,1000)}First line\N{\b1}Second line{\b0}  ',
-        ),
-        'First line\nSecond line',
-      );
-      expect(
-        SubtitleLayoutPolicy.normalizeOverlaySubtitleText(
-          '{\\fad(200,200)}   ',
-        ),
-        '',
-      );
-    });
+    test(
+      'normalizeOverlaySubtitleText strips ASS tags and normalizes breaks',
+      () {
+        expect(
+          SubtitleLayoutPolicy.normalizeOverlaySubtitleText(
+            r'{\an2\pos(960,1000)}First line\N{\b1}Second line{\b0}  ',
+          ),
+          'First line\nSecond line',
+        );
+        expect(
+          SubtitleLayoutPolicy.normalizeOverlaySubtitleText(
+            '{\\fad(200,200)}   ',
+          ),
+          '',
+        );
+      },
+    );
   });
 }

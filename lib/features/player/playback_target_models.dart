@@ -165,16 +165,26 @@ class PlaybackTarget {
 
   bool get simpleStartupStream {
     final selected = _selectedSource;
-    if (selected == null || isLive || playMethod != 'DirectPlay' ||
+    if (selected == null ||
+        isLive ||
+        playMethod != 'DirectPlay' ||
         !const {'http', 'https'}.contains(source.scheme) ||
-        !const {'mp4', 'mpegts', 'ts'}.contains(selected.container?.toLowerCase())) {
+        !const {
+          'mp4',
+          'mpegts',
+          'ts',
+        }.contains(selected.container?.toLowerCase())) {
       return false;
     }
-    final videoRange = (selected.videoRangeType ?? selected.videoRange)?.toLowerCase();
-    return videoRange == 'sdr' && selected.dolbyVisionDetails == null &&
+    final videoRange = (selected.videoRangeType ?? selected.videoRange)
+        ?.toLowerCase();
+    return videoRange == 'sdr' &&
+        selected.dolbyVisionDetails == null &&
         (videoHdrFormat == null || videoHdrFormat!.toLowerCase() == 'sdr') &&
-        selected.audioTracks.length == 1 && selected.subtitleTracks.isEmpty &&
-        audioStreams.length <= 1 && subtitleStreams.isEmpty;
+        selected.audioTracks.length == 1 &&
+        selected.subtitleTracks.isEmpty &&
+        audioStreams.length <= 1 &&
+        subtitleStreams.isEmpty;
   }
 
   bool get isRemoteTransportStream {
@@ -182,12 +192,15 @@ class PlaybackTarget {
     final container = _selectedSource?.container?.toLowerCase();
     return const {'mpegts', 'ts', 'mp2t', 'm2ts'}.contains(container);
   }
+
   final Duration resumePosition;
 
   // 直放内封轨交给容器解析，抽取地址仅供独立字幕处理使用。
   ExternalSubtitle? playbackSidecar(int? index) {
     if (index == null) return null;
-    final stream = subtitleStreams.where((entry) => entry.index == index).firstOrNull;
+    final stream = subtitleStreams
+        .where((entry) => entry.index == index)
+        .firstOrNull;
     if (stream == null || (!stream.isExternal && playMethod != 'Transcode')) {
       return null;
     }
@@ -739,7 +752,10 @@ class PlaybackException implements Exception {
 }
 
 class PlaybackSourceException extends PlaybackException {
-  const PlaybackSourceException(super.message, {this.retryWithoutTracks = false});
+  const PlaybackSourceException(
+    super.message, {
+    this.retryWithoutTracks = false,
+  });
 
   final bool retryWithoutTracks;
 }

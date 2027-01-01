@@ -231,7 +231,10 @@ class Cloud115MediaSource
         throw const Cloud115Exception('115 未返回文件提取码');
       }
     }
-    final uri = _validateDownloadUri(await _api.download(file.pickCode), file.id);
+    final uri = _validateDownloadUri(
+      await _api.download(file.pickCode),
+      file.id,
+    );
     if (uri == null) {
       throw const Cloud115Exception('115 未返回有效的播放地址');
     }

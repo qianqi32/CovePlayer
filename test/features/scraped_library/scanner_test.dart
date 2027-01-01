@@ -50,10 +50,17 @@ void main() {
   }
 
   test('编辑仅合并变动项，保留最新统计且不能恢复已删除库', () async {
-    final edited = ScrapedLibraryConfig.fromJson({...config.toJson(), 'name': '新名称'});
-    await store.save(ScrapedLibraryConfig.fromJson({
-      ...config.toJson(), 'recursive': false, 'itemCount': 8,
-    }));
+    final edited = ScrapedLibraryConfig.fromJson({
+      ...config.toJson(),
+      'name': '新名称',
+    });
+    await store.save(
+      ScrapedLibraryConfig.fromJson({
+        ...config.toJson(),
+        'recursive': false,
+        'itemCount': 8,
+      }),
+    );
     final saved = await store.editSettings(config, edited);
     expect(saved.name, '新名称');
     expect(saved.recursive, isFalse);
@@ -70,10 +77,16 @@ void main() {
     final file = (await store.files(config.id)).single;
     await store.apply(
       (await store.library(config.id))!,
-      works: [ScrapedWork.fromJson({...work.toJson(), 'title': '人工标题'})],
-      files: [ScrapedMediaFile.fromJson({
-        ...file.toJson(), 'manual': true, 'metadataStamp': null,
-      })],
+      works: [
+        ScrapedWork.fromJson({...work.toJson(), 'title': '人工标题'}),
+      ],
+      files: [
+        ScrapedMediaFile.fromJson({
+          ...file.toJson(),
+          'manual': true,
+          'metadataStamp': null,
+        }),
+      ],
     );
     await scan();
     expect((await store.works(config.id)).single.title, '人工标题');

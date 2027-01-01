@@ -158,37 +158,43 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
           child: _card(
             icon: ServerKindIcon(s.kind, size: 36),
             title: masked ? '服务器 ${i + 1}' : s.displayName,
-            detail: masked ? s.kind.label :
-                '${s.kind.label} · ${Uri.tryParse(s.url)?.scheme.toUpperCase()} · ${s.includeInAggregation ? "参与聚合" : "独立"}',
-            status: masked ? null : Row(
-              children: [
-                Icon(
-                  Icons.circle,
-                  size: 8,
-                  color: switch (_online(s)) {
-                    true => Colors.green,
-                    false => Colors.redAccent,
-                    null => Colors.grey,
-                  },
-                ),
-                if (s.isPrivate) const Icon(Icons.lock_outline, size: 14),
-                if (s.id == widget.session.activeServer?.id)
-                  const Text(' 当前', style: TextStyle(fontSize: 11)),
-              ],
-            ),
-            stats: masked ? ['隐私展示模式'] : [
-              '电影  ${data?.movies ?? "—"}',
-              '剧集  ${data?.series ?? "—"}',
-              '合集  ${_collections[s.id] ?? "—"}',
-            ],
-            route: masked ? '线路管理' :
-                '${s.routeName}   ${_testing.contains(s.id)
-                    ? "测速中"
-                    : _failed.contains(s.id)
-                    ? "连接失败"
-                    : _latency.containsKey(s.id)
-                    ? "${_latency[s.id]} ms"
-                    : ""}',
+            detail: masked
+                ? s.kind.label
+                : '${s.kind.label} · ${Uri.tryParse(s.url)?.scheme.toUpperCase()} · ${s.includeInAggregation ? "参与聚合" : "独立"}',
+            status: masked
+                ? null
+                : Row(
+                    children: [
+                      Icon(
+                        Icons.circle,
+                        size: 8,
+                        color: switch (_online(s)) {
+                          true => Colors.green,
+                          false => Colors.redAccent,
+                          null => Colors.grey,
+                        },
+                      ),
+                      if (s.isPrivate) const Icon(Icons.lock_outline, size: 14),
+                      if (s.id == widget.session.activeServer?.id)
+                        const Text(' 当前', style: TextStyle(fontSize: 11)),
+                    ],
+                  ),
+            stats: masked
+                ? ['隐私展示模式']
+                : [
+                    '电影  ${data?.movies ?? "—"}',
+                    '剧集  ${data?.series ?? "—"}',
+                    '合集  ${_collections[s.id] ?? "—"}',
+                  ],
+            route: masked
+                ? '线路管理'
+                : '${s.routeName}   ${_testing.contains(s.id)
+                      ? "测速中"
+                      : _failed.contains(s.id)
+                      ? "连接失败"
+                      : _latency.containsKey(s.id)
+                      ? "${_latency[s.id]} ms"
+                      : ""}',
             open: () => widget.onOpen(s),
             manage: (anchor) => showCoveDesktopPopoverMenu(anchor, actions),
             switchRoute: s.kind.hasRoutes
@@ -213,7 +219,9 @@ extension _DesktopResourceCards on _DesktopResourcesPageState {
           icon: const Icon(Icons.cloud_outlined, size: 32),
           title: masked ? '远程文件' : c.name,
           detail: c.protocol.name,
-          stats: masked ? ['远程媒体'] : [c.reauthorizationRequired ? '需重新授权' : '已配置', '远程媒体'],
+          stats: masked
+              ? ['远程媒体']
+              : [c.reauthorizationRequired ? '需重新授权' : '已配置', '远程媒体'],
           route: '浏览文件',
           open: () => openRemoteMediaConnection(
             context,

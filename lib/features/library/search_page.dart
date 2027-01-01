@@ -715,11 +715,7 @@ class _SearchContentState extends State<SearchContent> {
       horizontal: CoveCupertinoTokens.compactPageInset,
     ),
     children: const [
-      CoveCupertinoSearchStatusCard(
-        title: '正在搜索',
-        subtitle: '',
-        loading: true,
-      ),
+      CoveCupertinoSearchStatusCard(title: '正在搜索', subtitle: '', loading: true),
     ],
   );
 }

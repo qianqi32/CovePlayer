@@ -66,57 +66,56 @@ void main() {
     },
   );
 
-  test(
-    'missing URLs allow static playback but explicitly unsupported streams fail',
-    () async {
-      final fixture = await _fixture('playback_info_no_usable_source.json');
+  test('missing URLs allow static playback but explicitly unsupported streams fail', () async {
+    final fixture = await _fixture('playback_info_no_usable_source.json');
 
-      final fallback = resolver.fromPlaybackInfo(_server, 'item-unavailable', fixture);
-      expect(fallback.playMethod, 'DirectPlay');
-      expect(fallback.source.path, startsWith('/Videos/item-unavailable/stream'));
-      final source = (fixture['MediaSources'] as List).single as Map<String, dynamic>;
-      source['DirectStreamUrl'] = '/Videos/item-unavailable/unsupported';
-      expect(
-        () => resolver.fromPlaybackInfo(_server, 'item-unavailable', fixture),
-        throwsA(
-          isA<PlaybackException>().having(
-            (error) => error.message,
-            'message',
-            '当前媒体格式不受支持，服务器也没有提供转码流',
-          ),
+    final fallback = resolver.fromPlaybackInfo(
+      _server,
+      'item-unavailable',
+      fixture,
+    );
+    expect(fallback.playMethod, 'DirectPlay');
+    expect(fallback.source.path, startsWith('/Videos/item-unavailable/stream'));
+    final source =
+        (fixture['MediaSources'] as List).single as Map<String, dynamic>;
+    source['DirectStreamUrl'] = '/Videos/item-unavailable/unsupported';
+    expect(
+      () => resolver.fromPlaybackInfo(_server, 'item-unavailable', fixture),
+      throwsA(
+        isA<PlaybackException>().having(
+          (error) => error.message,
+          'message',
+          '当前媒体格式不受支持，服务器也没有提供转码流',
         ),
-      );
-    },
-  );
+      ),
+    );
+  });
 
-  test(
-    'non-zero byte range fixture is a valid resumable HTTP exchange',
-    () async {
-      final fixture = await _fixture('http_range_non_zero.json');
-      final request = fixture['request']! as Map<String, dynamic>;
-      final response = fixture['response']! as Map<String, dynamic>;
-      final headers = response['headers']! as Map<String, dynamic>;
-      final requested = _range(request['range']! as String);
-      final returned = _contentRange(headers['Content-Range']! as String);
+  test('non-zero byte range fixture is a valid resumable HTTP exchange', () async {
+    final fixture = await _fixture('http_range_non_zero.json');
+    final request = fixture['request']! as Map<String, dynamic>;
+    final response = fixture['response']! as Map<String, dynamic>;
+    final headers = response['headers']! as Map<String, dynamic>;
+    final requested = _range(request['range']! as String);
+    final returned = _contentRange(headers['Content-Range']! as String);
 
-      expect(request['method'], 'GET');
-      expect(requested.start, greaterThan(0));
-      expect(response['status'], 206);
-      expect(headers['Accept-Ranges'], 'bytes');
-      expect(returned.start, requested.start);
-      expect(returned.end, requested.end);
-      expect(
-        int.parse(headers['Content-Length']! as String),
-        returned.end - returned.start + 1,
-      );
+    expect(request['method'], 'GET');
+    expect(requested.start, greaterThan(0));
+    expect(response['status'], 206);
+    expect(headers['Accept-Ranges'], 'bytes');
+    expect(returned.start, requested.start);
+    expect(returned.end, requested.end);
+    expect(
+      int.parse(headers['Content-Length']! as String),
+      returned.end - returned.start + 1,
+    );
 
-      final activity = File(
-        'android/app/src/main/kotlin/com/coveplayer/app/Media3StreamingCache.kt',
-      ).readAsStringSync();
-      expect(activity, contains('return delegate.open(dataSpec)'));
-      expect(activity, isNot(contains('dataSpec.position == 0')));
-    },
-  );
+    final activity = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/Media3StreamingCache.kt',
+    ).readAsStringSync();
+    expect(activity, contains('return delegate.open(dataSpec)'));
+    expect(activity, isNot(contains('dataSpec.position == 0')));
+  });
 
   test(
     'track fixture preserves audio and external subtitle contracts',

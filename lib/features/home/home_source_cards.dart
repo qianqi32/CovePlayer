@@ -695,7 +695,8 @@ class _ResourceServerCardState extends State<_ResourceServerCard> {
   }
 
   Widget _serverStatus(ServerLibrarySummary? summary, ColorScheme scheme) {
-    final isResolved = widget.reachability != null || summary?.isReachable == true;
+    final isResolved =
+        widget.reachability != null || summary?.isReachable == true;
     final isOffline = widget.reachability == false;
     return Icon(
       isResolved ? Icons.circle : Icons.more_horiz,
@@ -1140,7 +1141,8 @@ class _ServerAvatar extends StatelessWidget {
     );
   }
 
-  Widget _defaultServerIcon(Server server) => ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
+  Widget _defaultServerIcon(Server server) =>
+      ServerKindIcon(server.kind, size: size, fit: BoxFit.cover);
 }
 
 String _lastOpenedLabel(BuildContext context, DateTime? value) {

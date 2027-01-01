@@ -82,7 +82,8 @@ abstract final class WindowsExternalMpvArguments {
     ]);
   }
 
-  static String _httpHeaderFields(Map<String, String> headers) => headers.entries
+  static String _httpHeaderFields(Map<String, String> headers) => headers
+      .entries
       .where(
         (entry) =>
             entry.key.trim().isNotEmpty &&

@@ -80,8 +80,11 @@ void main() {
       );
       await tester.tap(sidebarFinder);
       await tester.pumpAndSettle();
-      expect(find.text('A long server name that must remain inside the pane'), findsOneWidget);
-      await tester.tapAt(const Offset(800,400));
+      expect(
+        find.text('A long server name that must remain inside the pane'),
+        findsOneWidget,
+      );
+      await tester.tapAt(const Offset(800, 400));
       await tester.pumpAndSettle();
     }
 

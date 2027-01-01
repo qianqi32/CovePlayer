@@ -19,30 +19,43 @@ class OfflinePlaybackProgress {
   Map<String, _OfflineProgress>? _entries;
   Future<void> _writes = Future.value();
   bool _syncing = false;
-  final _uploads = <String,Future<void>>{};
+  final _uploads = <String, Future<void>>{};
 
-  Future<void> markPlayed(Server server,String itemId,bool played,Future<void> Function() send) async {
-    final key = _key(server,itemId);
-    begin(server,itemId);
+  Future<void> markPlayed(
+    Server server,
+    String itemId,
+    bool played,
+    Future<void> Function() send,
+  ) async {
+    final key = _key(server, itemId);
+    begin(server, itemId);
     try {
-      await _uploads[key]?.catchError((Object error) => logFailure('offline_superseded_upload_failed',error));
+      await _uploads[key]?.catchError(
+        (Object error) => logFailure('offline_superseded_upload_failed', error),
+      );
       final changedAt = DateTime.now().toUtc();
       await send();
-      await _write(key,(entries){
+      await _write(key, (entries) {
         final old = entries[key];
-        if(old == null || old.updatedAt.isAfter(changedAt)) return false;
-        entries[key] = _OfflineProgress(position: Duration.zero,completed: played,updatedAt: changedAt,pending:false);
+        if (old == null || old.updatedAt.isAfter(changedAt)) return false;
+        entries[key] = _OfflineProgress(
+          position: Duration.zero,
+          completed: played,
+          updatedAt: changedAt,
+          pending: false,
+        );
         return true;
       });
     } finally {
-      end(server,itemId);
+      end(server, itemId);
     }
   }
 
   String _key(Server server, String itemId) =>
       jsonEncode([server.id, server.userId, itemId]);
 
-  bool isActive(Server server, String itemId) => _active.containsKey(_key(server, itemId));
+  bool isActive(Server server, String itemId) =>
+      _active.containsKey(_key(server, itemId));
 
   void begin(Server server, String itemId) {
     final key = _key(server, itemId);
@@ -162,14 +175,15 @@ class OfflinePlaybackProgress {
             progress.updatedAt,
           );
           if (!newerServerProgress) {
-            final upload = _uploads[record.key] = repository.reportOfflineProgress(
-              server,
-              itemId,
-              progress.position,
-              playedAt: progress.updatedAt,
-              completed: progress.completed,
-              remoteServerId: state.remoteServerId,
-            );
+            final upload = _uploads[record.key] = repository
+                .reportOfflineProgress(
+                  server,
+                  itemId,
+                  progress.position,
+                  playedAt: progress.updatedAt,
+                  completed: progress.completed,
+                  remoteServerId: state.remoteServerId,
+                );
             try {
               await upload;
             } finally {

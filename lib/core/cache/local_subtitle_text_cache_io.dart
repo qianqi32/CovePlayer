@@ -76,9 +76,9 @@ class LocalSubtitleTextCache {
       if (bytes.isEmpty || bytes.length > maximumSubtitleBytes) {
         throw const FormatException('Subtitle size is invalid.');
       }
-      final text = _decode(
-        bytes,
-      ).replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+      final text = _decode(bytes)
+          .replaceAll('\r\n', '\n')
+          .replaceAll('\r', '\n');
       return MediaExternalSubtitle(
         uri: subtitle.uri,
         label: subtitle.label,

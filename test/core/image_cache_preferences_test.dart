@@ -96,7 +96,10 @@ void main() {
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    await Scrollable.ensureVisible(tester.element(find.text('缓存')), alignment: .4);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('缓存')),
+      alignment: .4,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('缓存'));
     await tester.pumpAndSettle();

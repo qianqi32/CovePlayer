@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
-typedef AdaptiveRangeOpenRead =
-    Future<Stream<List<int>>> Function(int start, int endExclusive);
+typedef AdaptiveRangeOpenRead = Future<Stream<List<int>>> Function(
+  int start,
+  int endExclusive,
+);
 
 abstract interface class RangeReadMetadata {
   int? get resourceLength;
@@ -51,7 +53,10 @@ class AdaptiveRangePrefetch {
       onCancel: () async {
         // async* 等待 moveNext 或只读预取尾段时，直接中断上游。
         session.cancelled = true;
-        await Future.wait([reader.cancel(), if (session.remote != null) session.remote!.cancel()]);
+        await Future.wait([
+          reader.cancel(),
+          if (session.remote != null) session.remote!.cancel(),
+        ]);
       },
     );
     return output.stream;

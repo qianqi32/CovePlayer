@@ -43,7 +43,11 @@ extension _DownloadContent on _OfflineDownloadsPageState {
             child: const Text('完成'),
           ),
         ] else ...[
-          button('追剧自动缓存', Icons.subscriptions_outlined, () => showSeriesSubscriptions(context)),
+          button(
+            '追剧自动缓存',
+            Icons.subscriptions_outlined,
+            () => showSeriesSubscriptions(context),
+          ),
           button(
             '搜索',
             cupertino.CupertinoIcons.search,
@@ -122,7 +126,11 @@ extension _DownloadContent on _OfflineDownloadsPageState {
     ];
   }
 
-  List<Widget> _downloadTiles(_OfflineDownloadsData data,bool ios,List<OfflineDownload> rows){
+  List<Widget> _downloadTiles(
+    _OfflineDownloadsData data,
+    bool ios,
+    List<OfflineDownload> rows,
+  ) {
     final groups = <Object, List<OfflineDownload>>{};
     for (final task in rows) {
       final entry = data.manifest.entries[task.id];
@@ -183,7 +191,12 @@ extension _DownloadContent on _OfflineDownloadsPageState {
     return tiles;
   }
 
-  List<Widget> _downloadSummary(_OfflineDownloadsData data,List<OfflineDownload> pending,List<OfflineDownload> rows,List<Widget> tiles){
+  List<Widget> _downloadSummary(
+    _OfflineDownloadsData data,
+    List<OfflineDownload> pending,
+    List<OfflineDownload> rows,
+    List<Widget> tiles,
+  ) {
     final ids = data.downloads.map((e) => e.id).toSet();
     return [
       Padding(
@@ -232,7 +245,9 @@ extension _DownloadContent on _OfflineDownloadsPageState {
                 _active!
                     ? cupertino.CupertinoIcons.arrow_down_circle
                     : cupertino.CupertinoIcons.tray,
-                color: cupertino.CupertinoColors.tertiaryLabel.resolveFrom(context),
+                color: cupertino.CupertinoColors.tertiaryLabel.resolveFrom(
+                  context,
+                ),
                 size: 52,
               ),
               const SizedBox(height: 12),
@@ -570,6 +585,4 @@ extension _DownloadContent on _OfflineDownloadsPageState {
       Duration(microseconds: (entry?.item.runtimeTicks ?? 0) ~/ 10);
   String _time(Duration value) =>
       value.toString().split('.').first.replaceFirst(RegExp('^0:'), '');
-
-
 }

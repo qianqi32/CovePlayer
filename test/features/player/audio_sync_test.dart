@@ -14,7 +14,13 @@ void main() {
     final updated = store.updated(restored, -80);
     store.route = 'bluetooth:A';
     expect(store.read(updated, 0), 150);
-    expect(PlayerUiPreferences.fromJson({...prefs.toJson(), 'audioRouteDelays': {'speaker': 4000}}), isNull);
+    expect(
+      PlayerUiPreferences.fromJson({
+        ...prefs.toJson(),
+        'audioRouteDelays': {'speaker': 4000},
+      }),
+      isNull,
+    );
   });
   test('两种点击顺序与音频字幕补偿方向', () {
     expect(calibratedDelay(100, 500, 620, subtitle: false), 220);

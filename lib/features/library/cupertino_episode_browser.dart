@@ -28,8 +28,8 @@ class CupertinoEpisodeSkeleton extends StatelessWidget {
 
   static double cardWidth(BuildContext context) =>
       CoveCupertinoLayout.isAndroidPad(context)
-          ? (MediaQuery.sizeOf(context).width / 5.5).clamp(210.0, 230.0)
-          : (MediaQuery.sizeOf(context).width * .48).clamp(164.0, 252.0);
+      ? (MediaQuery.sizeOf(context).width / 5.5).clamp(210.0, 230.0)
+      : (MediaQuery.sizeOf(context).width * .48).clamp(164.0, 252.0);
 
   static double railHeight(BuildContext context) =>
       cardWidth(context) / CoveCupertinoTokens.landscapeAspectRatio +
@@ -38,7 +38,9 @@ class CupertinoEpisodeSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = cardWidth(context);
-    final tint = cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    final tint = cupertino.CupertinoColors.tertiarySystemFill.resolveFrom(
+      context,
+    );
     Widget line(double width) => Container(
       width: width,
       height: 12,
@@ -53,7 +55,10 @@ class CupertinoEpisodeSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (includeHeader)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 19), child: line(84)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 19),
+              child: line(84),
+            ),
           SizedBox(
             height: railHeight(context),
             child: ListView.separated(
@@ -69,7 +74,9 @@ class CupertinoEpisodeSkeleton extends StatelessWidget {
                     AspectRatio(
                       aspectRatio: CoveCupertinoTokens.landscapeAspectRatio,
                       child: ClipRSuperellipse(
-                        borderRadius: BorderRadius.circular(CoveCupertinoTokens.thumbnailRadius),
+                        borderRadius: BorderRadius.circular(
+                          CoveCupertinoTokens.thumbnailRadius,
+                        ),
                         child: const CupertinoArtworkPlaceholder(),
                       ),
                     ),
@@ -138,7 +145,8 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
   double _itemExtent = 212;
 
   int get _effectiveGroupSize =>
-      widget.groupSize ?? cupertinoAdaptiveEpisodeGroupSize(widget.episodeCount);
+      widget.groupSize ??
+      cupertinoAdaptiveEpisodeGroupSize(widget.episodeCount);
 
   int get _groupCount => widget.episodeCount <= 0
       ? 0
@@ -169,11 +177,8 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
         _scrollToInitialTarget(animate: false);
       });
     } else if (selectedChanged) {
-      final nextGroup =
-          (widget.selectedEpisodeIndex! ~/ _effectiveGroupSize).clamp(
-            0,
-            (_groupCount - 1).clamp(0, _groupCount),
-          );
+      final nextGroup = (widget.selectedEpisodeIndex! ~/ _effectiveGroupSize)
+          .clamp(0, (_groupCount - 1).clamp(0, _groupCount));
       if (nextGroup != _visibleGroup) {
         setState(() => _visibleGroup = nextGroup);
         _ensureChipVisible(nextGroup);
@@ -237,10 +242,10 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
         _itemExtent <= 0) {
       return;
     }
-    final approxIndex = ((_listController.offset + _itemExtent * 0.35) /
-            _itemExtent)
-        .floor()
-        .clamp(0, widget.episodeCount - 1);
+    final approxIndex =
+        ((_listController.offset + _itemExtent * 0.35) / _itemExtent)
+            .floor()
+            .clamp(0, widget.episodeCount - 1);
     final group = (approxIndex ~/ _effectiveGroupSize).clamp(
       0,
       _groupCount - 1,
@@ -356,9 +361,13 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
                         decoration: ShapeDecoration(
                           color: index == activeGroup
                               ? Theme.of(context).colorScheme.primary
-                              : primaryText.withValues(alpha: dark ? .09 : .055),
+                              : primaryText.withValues(
+                                  alpha: dark ? .09 : .055,
+                                ),
                           shape: const RoundedSuperellipseBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(1000)),
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(1000),
+                            ),
                           ),
                         ),
                         child: Padding(
@@ -486,7 +495,8 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
                   ),
                   tween: Tween(begin: 0, end: 1),
                   curve: CoveMotion.feedbackCurve,
-                  builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+                  builder: (_, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
                   child: widget.failed
                       ? CoveCupertinoStatus(
                           message: context.l10n.text('暂时无法加载分集'),
@@ -495,14 +505,14 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
                       : widget.episodeCount == 0
                       ? const CoveCupertinoStatus(message: '暂无分集')
                       : ListView.separated(
-                        controller: _listController,
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: widget.episodeCount,
-                        separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) =>
-                            widget.itemBuilder(context, index, episodeWidth),
-                      ),
+                          controller: _listController,
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: widget.episodeCount,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (context, index) =>
+                              widget.itemBuilder(context, index, episodeWidth),
+                        ),
                 ),
         ),
       ],
@@ -518,7 +528,9 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
         selected: widget.selectedSeasonId,
         anchorContext: anchorContext,
       );
-      if (mounted && selected != null && selected != widget.selectedSeasonId &&
+      if (mounted &&
+          selected != null &&
+          selected != widget.selectedSeasonId &&
           widget.seasons.containsKey(selected)) {
         widget.onSelectSeason?.call(selected);
       }
@@ -542,9 +554,7 @@ class _CupertinoEpisodeBrowserState extends State<CupertinoEpisodeBrowser> {
       ),
       fallbackColor: dark ? const Color(0xF416181D) : const Color(0xF4F8F8F6),
       borderColor: dark ? const Color(0x2EFFFFFF) : const Color(0x263C3C43),
-      fitToContent:
-          !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android,
+      fitToContent: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
       builder: (menuContext) => ColoredBox(
         color: dark ? const Color(0x28000000) : const Color(0x22FFFFFF),
         child: SingleChildScrollView(
@@ -696,10 +706,12 @@ class CupertinoSeasonSummary extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   overview!.trim(),
-                  style: CoveTextStyle.subheadline.of(context).copyWith(
-                    height: 1.5,
-                    color: CoveCupertinoColors.primaryText(context),
-                  ),
+                  style: CoveTextStyle.subheadline
+                      .of(context)
+                      .copyWith(
+                        height: 1.5,
+                        color: CoveCupertinoColors.primaryText(context),
+                      ),
                 ),
               ],
               const SizedBox(height: 24),
@@ -804,7 +816,8 @@ class _CupertinoSeasonEpisodesPageState
     _bannerTimer?.cancel();
     setState(() => _isUpdatingWatched = true);
 
-    String formatProgress(int done, int total, bool targetPlayed) => targetPlayed
+    String formatProgress(int done, int total, bool targetPlayed) =>
+        targetPlayed
         ? context.l10n.format('标记为已观看: {done}/{total}', {
             'done': done,
             'total': total,
@@ -858,9 +871,7 @@ class _CupertinoSeasonEpisodesPageState
         child: Material(
           color: const Color(0x00000000),
           child: IconButton(
-            tooltip: context.l10n.text(
-              allWatched ? '标记为未观看' : '标记为已观看',
-            ),
+            tooltip: context.l10n.text(allWatched ? '标记为未观看' : '标记为已观看'),
             padding: EdgeInsets.zero,
             onPressed: _isUpdatingWatched ? null : _handleToggleAllWatched,
             icon: _isUpdatingWatched
@@ -924,7 +935,9 @@ class _CupertinoSeasonEpisodesPageState
                     ),
                     shadows: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: dark ? 0.28 : 0.1),
+                        color: Colors.black.withValues(
+                          alpha: dark ? 0.28 : 0.1,
+                        ),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
                       ),
@@ -980,10 +993,11 @@ class _CupertinoSeasonEpisodesPageState
         dark || (widget.summary != null && !_scrolledPastHero);
     final listenable = widget.watchedRevisionListenable;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (lightStatusIcons
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark)
-          .copyWith(statusBarColor: Colors.transparent),
+      value:
+          (lightStatusIcons
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
       child: CoveCupertinoImmersivePage(
         scrollController: _scrollController,
         backgroundColor: widget.backgroundColor,

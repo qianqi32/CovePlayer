@@ -1,4 +1,5 @@
 import 'package:cove_player/app/cove_fluent.dart';
+
 import 'dart:io';
 
 import 'package:cove_player/main_windows_fixture.dart';
@@ -107,12 +108,17 @@ void main() {
       await tester.pumpWidget(const WindowsUiFixtureApp());
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('windows-active-server-pill')),findsOneWidget);
-      expect(find.text('示例主媒体库'),findsWidgets);
-for(int i=0;i<4;i++){expect(find.byKey(ValueKey('windows-dock-$i')),findsOneWidget);}
-await tester.tap(find.byKey(const ValueKey('windows-dock-1')));
-await tester.pumpAndSettle();
-expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index,2);
+      expect(
+        find.byKey(const ValueKey('windows-active-server-pill')),
+        findsOneWidget,
+      );
+      expect(find.text('示例主媒体库'), findsWidgets);
+      for (int i = 0; i < 4; i++) {
+        expect(find.byKey(ValueKey('windows-dock-$i')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('windows-dock-1')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 2);
       expect(tester.takeException(), isNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -327,11 +333,14 @@ expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index,2);
   });
 
   test('Windows shell fixture scripts validate their startup entry', () {
-    final fixture = [File('lib/main_windows_fixture.dart').readAsStringSync(),for(final part in ['shell','capture','cinema'])File('lib/fixtures/windows/$part.dart').readAsStringSync()].join('\n');
+    final fixture = [
+      File('lib/main_windows_fixture.dart').readAsStringSync(),
+      for (final part in ['shell', 'capture', 'cinema'])
+        File('lib/fixtures/windows/$part.dart').readAsStringSync(),
+    ].join('\n');
     final capture = File('tool/capture_windows_fixture.ps1').readAsStringSync();
-    final interactions = File(
-      'tool/verify_windows_fixture_interactions.ps1',
-    ).readAsStringSync();
+    final interactions = File('tool/verify_windows_fixture_interactions.ps1')
+        .readAsStringSync();
     final matrix = File('tool/verify_windows_ui_matrix.ps1').readAsStringSync();
     expect(fixture, contains('COVE_WINDOWS_FIXTURE_PROBE_PATH'));
     expect(fixture, contains('COVE_WINDOWS_FIXTURE_CAPTURE_REQUEST_PATH'));
@@ -414,9 +423,8 @@ expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index,2);
   test(
     'Windows multi-monitor restore script requires real monitor evidence',
     () {
-      final restore = File(
-        'tool/verify_windows_window_restore.ps1',
-      ).readAsStringSync();
+      final restore = File('tool/verify_windows_window_restore.ps1')
+          .readAsStringSync();
       expect(restore, contains('EnumDisplayMonitors'));
       expect(restore, contains('Expected at least'));
       expect(restore, contains('TargetMonitorIndex'));

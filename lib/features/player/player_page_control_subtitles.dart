@@ -81,12 +81,14 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                         media.secondarySubtitleBold == null &&
                         media.secondarySubtitleColor == null));
             return _PlayerOverlayPanel(
-              title:
-                  defaultTargetPlatform == TargetPlatform.android
+              title: defaultTargetPlatform == TargetPlatform.android
                   ? text.text('音轨与字幕')
                   : text.text('字幕'),
               children: [
-                SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
+                SubtitleStylePreviewCard(
+                  preferences: preferences,
+                  onScale: onSetSubtitleScale,
+                ),
                 if (defaultTargetPlatform == TargetPlatform.android)
                   _PlayerOverlayPanelAction(
                     icon: Icons.audiotrack_rounded,
@@ -462,7 +464,11 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                     onChanged: (value) => onSetSubtitleDelay(value.round()),
                   ),
                 if (supportsSubtitleDelay)
-                  BeatCalibration(subtitleDelayMilliseconds(), onSetSubtitleDelay, subtitle: true),
+                  BeatCalibration(
+                    subtitleDelayMilliseconds(),
+                    onSetSubtitleDelay,
+                    subtitle: true,
+                  ),
               ],
             );
           },
@@ -485,7 +491,10 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
           return _PlayerOverlayPanel(
             title: text.text('字幕设置'),
             children: [
-              SubtitleStylePreviewCard(preferences: preferences, onScale: onSetSubtitleScale),
+              SubtitleStylePreviewCard(
+                preferences: preferences,
+                onScale: onSetSubtitleScale,
+              ),
               _PlayerOverlaySlider(
                 icon: Icons.vertical_align_bottom_outlined,
                 referenceStyle: true,
@@ -519,7 +528,11 @@ extension _PlayerControlLayerSubtitles on _PlayerControlLayer {
                   onChanged: (value) => onSetSubtitleDelay(value.round()),
                 ),
               if (supportsSubtitleDelay)
-                BeatCalibration(subtitleDelayMilliseconds(), onSetSubtitleDelay, subtitle: true),
+                BeatCalibration(
+                  subtitleDelayMilliseconds(),
+                  onSetSubtitleDelay,
+                  subtitle: true,
+                ),
               _PlayerOverlaySlider(
                 icon: Icons.format_size_outlined,
                 referenceStyle: true,

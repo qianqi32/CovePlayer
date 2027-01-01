@@ -86,7 +86,7 @@ class _WindowsUiFixtureShellState extends State<_WindowsUiFixtureShell> {
   Widget build(BuildContext context) {
     _scheduleStartupDialog(context);
     if (_cinemaPreferences case final prefs?) {
-if (!_back.value && _page != 'settings') {
+      if (!_back.value && _page != 'settings') {
         return AppDisplayLayoutScope(
           media: MediaBrowseLayout.fromPreferences(prefs),
           imageQuality: ImageQuality.standard,
@@ -99,7 +99,8 @@ if (!_back.value && _page != 'settings') {
               _ => 0,
             },
           ),
-);}
+        );
+      }
     }
     final destinations = <CoveNavigationDestination>[
       const CoveNavigationDestination(

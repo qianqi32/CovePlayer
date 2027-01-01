@@ -28,10 +28,7 @@ class MediaDetailInfoCard {
 }
 
 class MediaDetailInfoModel {
-  const MediaDetailInfoModel({
-    required this.cards,
-    required this.footerLines,
-  });
+  const MediaDetailInfoModel({required this.cards, required this.footerLines});
 
   final List<MediaDetailInfoCard> cards;
   final List<String> footerLines;
@@ -82,7 +79,9 @@ List<MediaDetailLinkItem> buildMediaDetailLinks(
     }
     final normalizedUri = uri.toString().toLowerCase();
     if (!seenExtraUris.add(normalizedUri)) continue;
-    final label = external.name.trim().isNotEmpty ? external.name.trim() : uri.host;
+    final label = external.name.trim().isNotEmpty
+        ? external.name.trim()
+        : uri.host;
     extraLinks.add(
       MediaDetailLinkItem(
         label: label,
@@ -119,7 +118,9 @@ List<MediaDetailLinkItem> buildMediaDetailLinks(
     'imdb',
     'IMDb',
     matchedExternalByKey['imdb'] ??
-        (imdbId != null ? Uri.tryParse('https://www.imdb.com/title/$imdbId/') : null),
+        (imdbId != null
+            ? Uri.tryParse('https://www.imdb.com/title/$imdbId/')
+            : null),
   );
 
   final tmdbId = mergedProviders['tmdb'];
@@ -150,7 +151,9 @@ List<MediaDetailLinkItem> buildMediaDetailLinks(
   final traktUri =
       matchedExternalByKey['trakt'] ??
       (traktId != null
-          ? Uri.tryParse('https://trakt.tv/${isTv ? 'shows' : 'movies'}/$traktId')
+          ? Uri.tryParse(
+              'https://trakt.tv/${isTv ? 'shows' : 'movies'}/$traktId',
+            )
           : imdbId != null
           ? Uri.tryParse('https://trakt.tv/search/imdb/$imdbId')
           : tmdbId != null
@@ -291,7 +294,9 @@ MediaDetailInfoModel buildMediaDetailInfo(
       );
     }
 
-    final subtitleTracks = source.subtitleTracks.take(12).toList(growable: false);
+    final subtitleTracks = source.subtitleTracks
+        .take(12)
+        .toList(growable: false);
     for (var i = 0; i < subtitleTracks.length; i++) {
       final track = subtitleTracks[i];
       final fields = <(String, String)>[];
@@ -323,20 +328,19 @@ MediaDetailInfoModel buildMediaDetailInfo(
   }
 
   final footerLines = <String>[];
-  final studios = (stageDetail?.studios.isNotEmpty == true
-          ? stageDetail!.studios
-          : playbackDetail.studios)
-      .where((entry) => entry.trim().isNotEmpty)
-      .take(3)
-      .toList(growable: false);
+  final studios =
+      (stageDetail?.studios.isNotEmpty == true
+              ? stageDetail!.studios
+              : playbackDetail.studios)
+          .where((entry) => entry.trim().isNotEmpty)
+          .take(3)
+          .toList(growable: false);
   if (studios.isNotEmpty) {
     footerLines.add(studios.join(' · '));
   }
 
   final fileName =
-      source?.fileName ??
-      mediaFileName(playbackDetail.path) ??
-      source?.label;
+      source?.fileName ?? mediaFileName(playbackDetail.path) ?? source?.label;
   if (fileName != null && fileName.trim().isNotEmpty) {
     footerLines.add(fileName.trim());
   }
@@ -402,14 +406,17 @@ String? _classifyExternalUrl(String name, Uri uri) {
 String _formatFrameRate(double value) {
   final fixed = value.toStringAsFixed(6);
   final trimmed = fixed.replaceFirst(RegExp(r'0+$'), '');
-  return trimmed.endsWith('.') ? trimmed.substring(0, trimmed.length - 1) : trimmed;
+  return trimmed.endsWith('.')
+      ? trimmed.substring(0, trimmed.length - 1)
+      : trimmed;
 }
 
 String? _formatDynamicRange(PlaybackMediaSource source) {
-  final raw = (source.videoRangeType?.trim().isNotEmpty == true
-          ? source.videoRangeType
-          : source.videoRange)
-      ?.trim();
+  final raw =
+      (source.videoRangeType?.trim().isNotEmpty == true
+              ? source.videoRangeType
+              : source.videoRange)
+          ?.trim();
   if (raw == null || raw.isEmpty) return null;
   final normalized = raw.toLowerCase();
   if (normalized.contains('dolby') || normalized.contains('dovi')) {
@@ -430,7 +437,6 @@ String? _formatDynamicRange(PlaybackMediaSource source) {
   return raw;
 }
 
-
 String _formatFileSize(int bytes) {
   const gb = 1024 * 1024 * 1024;
   const mb = 1024 * 1024;
@@ -446,7 +452,9 @@ String _formatFileSize(int bytes) {
 String _formatTotalBitrate(int bitrate) {
   if (bitrate >= 1000000) {
     final megabits = bitrate / 1000000;
-    final formatted = megabits.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+    final formatted = megabits
+        .toStringAsFixed(3)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
     return '$formatted Mbps';
   }
   return '${(bitrate / 1000).round()} kbps';

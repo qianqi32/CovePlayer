@@ -184,7 +184,8 @@ class _AndroidFeaturedCaption extends StatelessWidget {
       if (item.genres.isNotEmpty) item.genres.first,
     ];
 
-    final hasMetadata = metadata.isNotEmpty || item.rating != null || item.tmdbId != null;
+    final hasMetadata =
+        metadata.isNotEmpty || item.rating != null || item.tmdbId != null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

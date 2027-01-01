@@ -16,11 +16,10 @@ class CoveCupertinoSwitch extends StatelessWidget {
   final Color? activeTrackColor;
 
   @override
-  Widget build(BuildContext context) =>
-      prism.Switch(
-        value: value,
-        onChanged: onChanged,
-        semanticLabel: label,
-        activeTrackColor: activeTrackColor ?? Theme.of(context).colorScheme.primary,
-      );
+  Widget build(BuildContext context) => prism.Switch(
+    value: value,
+    onChanged: onChanged,
+    semanticLabel: label,
+    activeTrackColor: activeTrackColor ?? Theme.of(context).colorScheme.primary,
+  );
 }

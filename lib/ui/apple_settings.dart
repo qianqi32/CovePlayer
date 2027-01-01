@@ -33,9 +33,11 @@ class AppleSettingsSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, prism.listHeaderGap),
             child: Text(
               title,
-              style: CoveTextStyle.caption1.of(context).copyWith(
-                color: scheme.onSurfaceVariant.withValues(alpha: .82),
-              ),
+              style: CoveTextStyle.caption1
+                  .of(context)
+                  .copyWith(
+                    color: scheme.onSurfaceVariant.withValues(alpha: .82),
+                  ),
             ),
           ),
           Material(

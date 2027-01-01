@@ -78,7 +78,8 @@ extension _PlayerPageOverlays on _PlayerPageState {
         currentMediaSources: () => _target.mediaSources,
         currentSelectedMediaSourceId: () => _target.mediaSourceId,
         onSelectMediaSource: _selectPlaybackMediaSource,
-        supportsOtherSources: !_isLocalPlayback && _otherPlaybackServers.isNotEmpty,
+        supportsOtherSources:
+            !_isLocalPlayback && _otherPlaybackServers.isNotEmpty,
         onShowOtherSources: () => unawaited(_showOtherPlaybackSources()),
         onShowPlaybackRoutes: _canSelectPlaybackRoute
             ? () => unawaited(_showPlaybackRoutes())
@@ -272,7 +273,9 @@ extension _PlayerPageOverlays on _PlayerPageState {
             _selectTrack('secondarySubtitle', track),
         onFocusChange: _onPlayerControlFocusChange,
         onPanelVisibilityChanged: _onPlayerControlPanelChanged,
-        windowsSideDrawerTab: _windowsSideDrawerOpen ? _windowsSideDrawerTab : null,
+        windowsSideDrawerTab: _windowsSideDrawerOpen
+            ? _windowsSideDrawerTab
+            : null,
         onToggleWindowsSideDrawer: (tab) => _toggleWindowsSideDrawer(tab: tab),
       ),
     ),

@@ -41,11 +41,7 @@ enum CoveSurfaceLevel {
 }
 
 class CoveSurfaceScope extends StatelessWidget {
-  const CoveSurfaceScope({
-    super.key,
-    required this.level,
-    required this.child,
-  });
+  const CoveSurfaceScope({super.key, required this.level, required this.child});
 
   final CoveSurfaceLevel level;
   final Widget child;
@@ -58,11 +54,10 @@ class CoveSurfaceScope extends StatelessWidget {
       maybeOf(context) ?? CoveSurfaceLevel.page;
 
   @override
-  Widget build(BuildContext context) =>
-      prism.SurfaceScope(
-        level: prism.SurfaceLevel.values[level.index],
-        child: _CoveSurfaceLevelScope(level: level, child: child),
-      );
+  Widget build(BuildContext context) => prism.SurfaceScope(
+    level: prism.SurfaceLevel.values[level.index],
+    child: _CoveSurfaceLevelScope(level: level, child: child),
+  );
 }
 
 class _CoveSurfaceLevelScope extends InheritedWidget {

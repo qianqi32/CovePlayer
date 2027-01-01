@@ -165,54 +165,45 @@ void main() {
     );
   });
 
-  test(
-    'Windows runner guards WM_GETOBJECT unless accessibility is active',
-    () {
-      final flutterWindow = runnerFile('flutter_window.cpp');
+  test('Windows runner guards WM_GETOBJECT unless accessibility is active', () {
+    final flutterWindow = runnerFile('flutter_window.cpp');
 
-      expect(
-        flutterWindow,
-        contains('bool ShouldForwardAccessibilityGetObject()'),
-      );
-      expect(flutterWindow, contains('SPI_GETSCREENREADER'));
-      expect(
-        flutterWindow,
-        contains('COVE_ENABLE_WINDOWS_ACCESSIBILITY'),
-      );
-      expect(
-        flutterWindow,
-        contains(
-          'if (message == WM_GETOBJECT && !ShouldForwardAccessibilityGetObject())',
-        ),
-      );
-      expect(
-        flutterWindow,
-        contains('return DefWindowProc(window, message, wparam, lparam);'),
-      );
-    },
-  );
+    expect(
+      flutterWindow,
+      contains('bool ShouldForwardAccessibilityGetObject()'),
+    );
+    expect(flutterWindow, contains('SPI_GETSCREENREADER'));
+    expect(flutterWindow, contains('COVE_ENABLE_WINDOWS_ACCESSIBILITY'));
+    expect(
+      flutterWindow,
+      contains(
+        'if (message == WM_GETOBJECT && !ShouldForwardAccessibilityGetObject())',
+      ),
+    );
+    expect(
+      flutterWindow,
+      contains('return DefWindowProc(window, message, wparam, lparam);'),
+    );
+  });
 
-  test(
-    'Windows runner implements secondary monitor blackout and ITaskbarList3 controls',
-    () {
-      final flutterWindow = runnerFile('flutter_window.cpp');
-      final header = runnerFile('flutter_window.h');
+  test('Windows runner implements secondary monitor blackout and ITaskbarList3 controls', () {
+    final flutterWindow = runnerFile('flutter_window.cpp');
+    final header = runnerFile('flutter_window.h');
 
-      expect(header, contains('struct ITaskbarList3;'));
-      expect(header, contains('SetDimSecondaryDisplays'));
-      expect(header, contains('SetTaskbarPlaybackState'));
-      expect(flutterWindow, contains('EnumDisplayMonitors'));
-      expect(flutterWindow, contains('UpdateSecondaryMonitorBlackout'));
-      expect(flutterWindow, contains('ClearSecondaryMonitorBlackout'));
-      expect(flutterWindow, contains('CLSID_TaskbarList'));
-      expect(flutterWindow, contains('ThumbBarAddButtons'));
-      expect(flutterWindow, contains('ThumbBarUpdateButtons'));
-      expect(flutterWindow, contains('THBN_CLICKED'));
-      expect(flutterWindow, contains('setDimSecondaryDisplays'));
-      expect(flutterWindow, contains('setTaskbarPlaybackState'));
-      expect(header, contains('main_taskbar_buttons_added_'));
-      expect(header, contains('host_taskbar_buttons_added_'));
-      expect(flutterWindow, contains('IsIconic(active)'));
-    },
-  );
+    expect(header, contains('struct ITaskbarList3;'));
+    expect(header, contains('SetDimSecondaryDisplays'));
+    expect(header, contains('SetTaskbarPlaybackState'));
+    expect(flutterWindow, contains('EnumDisplayMonitors'));
+    expect(flutterWindow, contains('UpdateSecondaryMonitorBlackout'));
+    expect(flutterWindow, contains('ClearSecondaryMonitorBlackout'));
+    expect(flutterWindow, contains('CLSID_TaskbarList'));
+    expect(flutterWindow, contains('ThumbBarAddButtons'));
+    expect(flutterWindow, contains('ThumbBarUpdateButtons'));
+    expect(flutterWindow, contains('THBN_CLICKED'));
+    expect(flutterWindow, contains('setDimSecondaryDisplays'));
+    expect(flutterWindow, contains('setTaskbarPlaybackState'));
+    expect(header, contains('main_taskbar_buttons_added_'));
+    expect(header, contains('host_taskbar_buttons_added_'));
+    expect(flutterWindow, contains('IsIconic(active)'));
+  });
 }

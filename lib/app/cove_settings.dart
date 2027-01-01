@@ -44,7 +44,8 @@ class CoveSettingsIconScope extends InheritedWidget {
   final bool hideLeadingIcons;
 
   static bool hideLeadingIconsOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<CoveSettingsIconScope>()
+      context
+          .dependOnInheritedWidgetOfExactType<CoveSettingsIconScope>()
           ?.hideLeadingIcons ??
       false;
 
@@ -75,8 +76,12 @@ class CoveSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final interfaceStyle = CoveDesignSystemScope.of(context);
     if (interfaceStyle == CoveInterfaceStyle.fluent) {
-return CoveDesktopPage(title:title,actions:actions??const [],child:ListView(children:[
-if(subtitle!=null)...[
+      return CoveDesktopPage(
+        title: title,
+        actions: actions ?? const [],
+        child: ListView(
+          children: [
+            if (subtitle != null) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: CoveDesign.space16,
@@ -89,7 +94,9 @@ if(subtitle!=null)...[
               const SizedBox(height: CoveDesign.sectionGap),
             ],
             ...children,
-]));
+          ],
+        ),
+      );
     }
     final bottomInset = CoveFloatingNavigationInsets.bottomOf(context);
     if (interfaceStyle == CoveInterfaceStyle.cupertino) {
@@ -110,7 +117,8 @@ if(subtitle!=null)...[
                       horizontal: CoveCupertinoTokens.pageHorizontalInset,
                     ),
                     child: SizedBox(
-                      height: CoveCupertinoTypography.navigationBarHeight(context) +
+                      height:
+                          CoveCupertinoTypography.navigationBarHeight(context) +
                           CoveCupertinoTokens.pageTopInset,
                       child: Stack(
                         alignment: Alignment.center,
@@ -136,10 +144,13 @@ if(subtitle!=null)...[
                                   dimension: CoveCupertinoTokens.controlSize,
                                   child: IconButton(
                                     tooltip: context.l10n.text('返回'),
-                                    onPressed: () => Navigator.maybePop(context),
+                                    onPressed: () =>
+                                        Navigator.maybePop(context),
                                     icon: Icon(
                                       CupertinoIcons.back,
-                                      color: CoveCupertinoColors.primaryText(context),
+                                      color: CoveCupertinoColors.primaryText(
+                                        context,
+                                      ),
                                       size: 20,
                                     ),
                                   ),
@@ -170,7 +181,8 @@ if(subtitle!=null)...[
                           if (subtitle != null) ...[
                             Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: CoveCupertinoTokens.pageHorizontalInset,
+                                horizontal:
+                                    CoveCupertinoTokens.pageHorizontalInset,
                               ),
                               child: Text(
                                 subtitle!,
@@ -191,10 +203,11 @@ if(subtitle!=null)...[
         ),
       );
       return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (background.computeLuminance() > .35
-                ? SystemUiOverlayStyle.dark
-                : SystemUiOverlayStyle.light)
-            .copyWith(statusBarColor: Colors.transparent),
+        value:
+            (background.computeLuminance() > .35
+                    ? SystemUiOverlayStyle.dark
+                    : SystemUiOverlayStyle.light)
+                .copyWith(statusBarColor: Colors.transparent),
         child: CoveSettingsIconScope(
           hideLeadingIcons: !showCupertinoLeadingIcons,
           child: page,
@@ -275,7 +288,17 @@ class CoveSettingsSection extends StatelessWidget {
     final rows = Column(
       children: [
         for (var index = 0; index < children.length; index++) ...[
-          if (isWindows)...[children[index],if(index<children.length-1) Divider(height:1,thickness:.5,indent:18,endIndent:18,color:desktopSoftFill(context))] else ...[
+          if (isWindows) ...[
+            children[index],
+            if (index < children.length - 1)
+              Divider(
+                height: 1,
+                thickness: .5,
+                indent: 18,
+                endIndent: 18,
+                color: desktopSoftFill(context),
+              ),
+          ] else ...[
             children[index],
             if (index < children.length - 1)
               Divider(
@@ -304,9 +327,7 @@ class CoveSettingsSection extends StatelessWidget {
         children: [
           if (hasTitle)
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: CoveDesign.space16,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: CoveDesign.space16),
               child: Text(
                 title!,
                 style: isWindows
@@ -324,9 +345,7 @@ class CoveSettingsSection extends StatelessWidget {
           if (hasDescription) ...[
             const SizedBox(height: CoveDesign.space4),
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: CoveDesign.space16,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: CoveDesign.space16),
               child: Text(
                 description!,
                 style: isWindows
@@ -337,10 +356,13 @@ class CoveSettingsSection extends StatelessWidget {
               ),
             ),
           ],
-          if (hasTitle || hasDescription)
-            SizedBox(height: CoveDesign.space8),
+          if (hasTitle || hasDescription) SizedBox(height: CoveDesign.space8),
           if (isWindows)
-            CoveDesktopSurface(radius:20,padding:EdgeInsets.zero,child:rows)
+            CoveDesktopSurface(
+              radius: 20,
+              padding: EdgeInsets.zero,
+              child: rows,
+            )
           else
             Material(
               color: compactMaterial
@@ -398,7 +420,8 @@ class CoveSettingsTile extends StatelessWidget {
     final interfaceStyle = CoveDesignSystemScope.of(context);
     final isWindows = interfaceStyle == CoveInterfaceStyle.fluent;
     final isCupertino = interfaceStyle == CoveInterfaceStyle.cupertino;
-    final useAndroidStyle = isCupertino && CoveCupertinoLayout.usesAndroidStyle(context);
+    final useAndroidStyle =
+        isCupertino && CoveCupertinoLayout.usesAndroidStyle(context);
     final hideLeadingIcons = CoveSettingsIconScope.hideLeadingIconsOf(context);
     final showAndroidIcon = useAndroidStyle && !hideLeadingIcons;
     final showMaterialOrFluentIcon = !isCupertino && !hideLeadingIcons;
@@ -582,9 +605,9 @@ class CoveSettingsTile extends StatelessWidget {
                                     context,
                                   ).copyWith(color: secondary)
                                 : isCupertino
-                                ? CoveTextStyle.caption1.of(context).copyWith(
-                                    color: secondary,
-                                  )
+                                ? CoveTextStyle.caption1
+                                      .of(context)
+                                      .copyWith(color: secondary)
                                 : isWindows
                                 ? fluentTheme!.typography.caption?.copyWith(
                                     color: secondary,
@@ -622,18 +645,30 @@ class CoveSettingsTile extends StatelessWidget {
     );
     if (!active) return row;
     if (isWindows) {
-return Semantics(label:value==null?title:'$title，${context.l10n.text('当前')}$value',child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:row));
-}
+      return Semantics(
+        label: value == null
+            ? title
+            : '$title，${context.l10n.text('当前')}$value',
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: row,
+        ),
+      );
+    }
     if (isCupertino) {
       return Semantics(
         button: toggled == null,
-        label: value == null ? title : '$title，${context.l10n.text('当前')}$value',
+        label: value == null
+            ? title
+            : '$title，${context.l10n.text('当前')}$value',
         toggled: toggled,
         enabled: enabled,
         onTap: toggled == null ? null : onTap,
         child: Material(
           color: Colors.transparent,
-          child: CovePressable(scale: .985,
+          child: CovePressable(
+            scale: .985,
             child: InkWell(
               onTap: onTap,
               autofocus: autofocus,
@@ -706,7 +741,9 @@ class CoveSettingsSliderTile extends StatelessWidget {
                         : CoveTextStyle.subheadline
                               .of(context, emphasized: true)
                               .copyWith(
-                                color: CupertinoColors.label.resolveFrom(context),
+                                color: CupertinoColors.label.resolveFrom(
+                                  context,
+                                ),
                               ),
                   ),
                 ),
@@ -725,9 +762,11 @@ class CoveSettingsSliderTile extends StatelessWidget {
                 description!,
                 style: CoveCupertinoLayout.usesAndroidStyle(context)
                     ? CoveCupertinoTypography.settingsDescription(context)
-                    : CoveTextStyle.caption1.of(context).copyWith(
-                        color: CoveCupertinoColors.secondaryText(context),
-                      ),
+                    : CoveTextStyle.caption1
+                          .of(context)
+                          .copyWith(
+                            color: CoveCupertinoColors.secondaryText(context),
+                          ),
               ),
             ],
             const SizedBox(height: 6),
@@ -890,12 +929,16 @@ class CoveSettingsSwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final handler = enabled ? onChanged : null;
-    final effectiveOnChanged = handler == null ? null : (bool next) {
-      if (next != value && CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino) {
-        CoveHaptics.light();
-      }
-      handler(next);
-    };
+    final effectiveOnChanged = handler == null
+        ? null
+        : (bool next) {
+            if (next != value &&
+                CoveDesignSystemScope.of(context) ==
+                    CoveInterfaceStyle.cupertino) {
+              CoveHaptics.light();
+            }
+            handler(next);
+          };
     final interfaceStyle = CoveDesignSystemScope.of(context);
     final isWindows = interfaceStyle == CoveInterfaceStyle.fluent;
     final isCupertino = interfaceStyle == CoveInterfaceStyle.cupertino;
@@ -907,7 +950,8 @@ class CoveSettingsSwitchTile extends StatelessWidget {
       description: description ?? subtitle,
       enabled: effectiveOnChanged != null,
       requiresRestart: requiresRestart,
-      onTap: isWindows ||
+      onTap:
+          isWindows ||
               (isCupertino && !useAndroidStyle) ||
               effectiveOnChanged == null
           ? null
@@ -979,7 +1023,8 @@ class _CoveSettingsValue extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
-              style: isCupertino && CoveCupertinoLayout.usesAndroidStyle(context)
+              style:
+                  isCupertino && CoveCupertinoLayout.usesAndroidStyle(context)
                   ? CoveCupertinoTypography.settingsValue(context)
                         .copyWith(color: color)
                   : isCupertino

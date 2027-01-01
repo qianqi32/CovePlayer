@@ -16,7 +16,10 @@ void main() {
       expect(source, contains('WindowsPlayerChrome('));
       expect(source, contains('windowedChrome'));
       expect(source, contains('PointerScrollEvent'));
-      expect(source, contains("delta > 0 ? -ui.rewindSeconds : ui.forwardSeconds"));
+      expect(
+        source,
+        contains("delta > 0 ? -ui.rewindSeconds : ui.forwardSeconds"),
+      );
     },
   );
 
@@ -43,7 +46,10 @@ void main() {
   test(
     'Windows keeps touch-only gestures disabled while pointer controls remain',
     () {
-      expect(source, contains('!_isTouchGestureInput && !_isWindowsMouseGesture'));
+      expect(
+        source,
+        contains('!_isTouchGestureInput && !_isWindowsMouseGesture'),
+      );
       expect(source, contains('supportsWindowFullscreen: _isWindows'));
       expect(source, contains('_desktopContextMenu'));
     },
@@ -52,12 +58,10 @@ void main() {
   test(
     'player fixture captures native fullscreen and window chrome states',
     () {
-      final controls = File(
-        'lib/app/windows_window_controls.dart',
-      ).readAsStringSync();
-      final script = File(
-        'tool/capture_windows_player_fixture.ps1',
-      ).readAsStringSync();
+      final controls = File('lib/app/windows_window_controls.dart')
+          .readAsStringSync();
+      final script = File('tool/capture_windows_player_fixture.ps1')
+          .readAsStringSync();
 
       expect(script, contains('ExecutablePath'));
       expect(controls, contains('fullscreenChanged'));
@@ -144,9 +148,8 @@ void main() {
   );
 
   test('player fixture writes a startup probe for script entry validation', () {
-    final fixture = File(
-      'lib/main_windows_player_fixture.dart',
-    ).readAsStringSync();
+    final fixture = File('lib/main_windows_player_fixture.dart')
+        .readAsStringSync();
     expect(fixture, contains('COVE_PLAYER_FIXTURE_PROBE_PATH'));
     expect(fixture, contains('CovePlayer Windows Player Fixture'));
   });

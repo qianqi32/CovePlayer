@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
+
 import 'dart:async';
+
 import '../../app/cove_motion.dart';
 import '../player/wetrakr_playback_reporter.dart';
 
@@ -22,13 +24,15 @@ Future<PlaybackMediaSource?> showPlaybackVersionMenu(
   for (final source in sources) {
     if (source.id.isEmpty) continue;
     final label = source.versionLabel(multiline: true);
-    items.add(CoveCupertinoAnchoredMenuItem(
-      value: source,
-      label: label.title,
-      detail: label.detail,
-      selected: source.id == selectedId,
-      useCircleCheckmark: true,
-    ));
+    items.add(
+      CoveCupertinoAnchoredMenuItem(
+        value: source,
+        label: label.title,
+        detail: label.detail,
+        selected: source.id == selectedId,
+        useCircleCheckmark: true,
+      ),
+    );
   }
   return showCoveCupertinoAnchoredMenu(
     anchor,
@@ -84,7 +88,8 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
   @override
   void didUpdateWidget(CupertinoMediaMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.server.id != widget.server.id || oldWidget.item != widget.item) {
+    if (oldWidget.server.id != widget.server.id ||
+        oldWidget.item != widget.item) {
       _favorite = null;
       _played = null;
     }
@@ -114,15 +119,18 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
           icon: CupertinoIcons.info_circle,
           label: strings.text('查看详情'),
         ),
-        if (server.kind.hasFavorites) CoveCupertinoAnchoredMenuItem(
-          value: _MediaAction.favorite,
-          separatorBefore: true,
-          icon: favorite ? CupertinoIcons.heart_slash : CupertinoIcons.heart,
-          label: strings.text(favorite ? '取消收藏' : '收藏'),
-        ),
+        if (server.kind.hasFavorites)
+          CoveCupertinoAnchoredMenuItem(
+            value: _MediaAction.favorite,
+            separatorBefore: true,
+            icon: favorite ? CupertinoIcons.heart_slash : CupertinoIcons.heart,
+            label: strings.text(favorite ? '取消收藏' : '收藏'),
+          ),
         CoveCupertinoAnchoredMenuItem(
           value: _MediaAction.played,
-          icon: played ? CupertinoIcons.arrow_counterclockwise : CupertinoIcons.check_mark_circled,
+          icon: played
+              ? CupertinoIcons.arrow_counterclockwise
+              : CupertinoIcons.check_mark_circled,
           label: strings.text(played ? '标记为未看' : '标记为已看'),
         ),
         if (widget.resume && !item.externalProgress)
@@ -135,7 +143,9 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
           ),
       ],
     );
-    if (!mounted || action == null || widget.item.id != item.id ||
+    if (!mounted ||
+        action == null ||
+        widget.item.id != item.id ||
         widget.server.id != server.id) {
       return;
     }
@@ -147,7 +157,11 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
       } else {
         Navigator.of(context).pushNamed(
           AppRoutes.detail,
-          arguments: ServerMediaItemArguments(server: server, item: item, autoplay: play),
+          arguments: ServerMediaItemArguments(
+            server: server,
+            item: item,
+            autoplay: play,
+          ),
         );
       }
       return;
@@ -170,20 +184,32 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
         case _MediaAction.favorite:
           await repository.setFavorite(server, item.id, !favorite);
           message = favorite ? '已取消收藏' : '已收藏';
-          if (mounted && widget.item.id == item.id && widget.server.id == server.id) {
+          if (mounted &&
+              widget.item.id == item.id &&
+              widget.server.id == server.id) {
             _favorite = !favorite;
           }
         case _MediaAction.played:
           final prefs = CoveCupertinoGeneralScope.maybeOf(context);
           await repository.setPlayed(server, item.id, !played);
-          if (prefs != null && !prefs.privatePlayback && prefs.wetrakr.playbackSyncEnabled) {
+          if (prefs != null &&
+              !prefs.privatePlayback &&
+              prefs.wetrakr.playbackSyncEnabled) {
             final media = weTrakrMedia(item);
             if (media != null) {
-              unawaited(prefs.wetrakr.history([media], !played, incognito: prefs.privatePlayback));
+              unawaited(
+                prefs.wetrakr.history(
+                  [media],
+                  !played,
+                  incognito: prefs.privatePlayback,
+                ),
+              );
             }
           }
           message = played ? '已标为未看' : '已标为已看';
-          if (mounted && widget.item.id == item.id && widget.server.id == server.id) {
+          if (mounted &&
+              widget.item.id == item.id &&
+              widget.server.id == server.id) {
             _played = !played;
           }
         case _MediaAction.remove:
@@ -196,7 +222,11 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
       refresh?.call();
     } on MediaServerException catch (error) {
       if (mounted) {
-        showCoveFeedback(context, error.message, severity: CoveFeedbackSeverity.error);
+        showCoveFeedback(
+          context,
+          error.message,
+          severity: CoveFeedbackSeverity.error,
+        );
       }
     } finally {
       repository.dispose();
@@ -206,7 +236,8 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = CoveCupertinoLayout.usesAndroidStyle(context) &&
+    final enabled =
+        CoveCupertinoLayout.usesAndroidStyle(context) &&
         widget.item.type != 'Folder';
     final callback = enabled ? _show : widget.onOtherPlatformLongPress;
     if (callback == null) return widget.child;

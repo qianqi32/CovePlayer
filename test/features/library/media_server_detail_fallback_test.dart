@@ -135,29 +135,26 @@ void main() {
     ]);
   });
 
-  test(
-    'Emya root sessions retry search and favorites after an HTML shell response',
-    () async {
-      final client = _RootEmyaHtmlGeneralFallbackClient();
-      final repository = MediaServerRepository(client: client);
-      addTearDown(repository.dispose);
-      final rootServer = _server.copyWith(url: 'https://emya.example.com');
+  test('Emya root sessions retry search and favorites after an HTML shell response', () async {
+    final client = _RootEmyaHtmlGeneralFallbackClient();
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
+    final rootServer = _server.copyWith(url: 'https://emya.example.com');
 
-      final search = await repository.search(rootServer, 'movie');
-      await repository.setFavorite(rootServer, 'movie-1', true);
+    final search = await repository.search(rootServer, 'movie');
+    await repository.setFavorite(rootServer, 'movie-1', true);
 
-      expect(search.single.id, 'movie-1');
-      expect(search.single.imageBaseUrl, 'https://emya.example.com/emby');
-      expect(
-        client.requests.map((request) => request.url.path),
-        containsAllInOrder([
-          '/Users/user-1/Items',
-          '/emby/Users/user-1/Items',
-          '/emby/Users/user-1/FavoriteItems/movie-1',
-        ]),
-      );
-    },
-  );
+    expect(search.single.id, 'movie-1');
+    expect(search.single.imageBaseUrl, 'https://emya.example.com/emby');
+    expect(
+      client.requests.map((request) => request.url.path),
+      containsAllInOrder([
+        '/Users/user-1/Items',
+        '/emby/Users/user-1/Items',
+        '/emby/Users/user-1/FavoriteItems/movie-1',
+      ]),
+    );
+  });
 
   test(
     'Emya root sessions detect an HTML shell even without a content type',
