@@ -8,6 +8,7 @@ import 'viewing_policy.dart';
 import 'audio_route_delay_store.dart';
 import 'beat_calibration.dart';
 import 'engine_switch_negotiation.dart';
+import 'playback_session_options.dart';
 import 'frame_preview.dart';
 import 'watch_stats.dart';
 import 'video_quality_selector.dart';
@@ -761,7 +762,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late PlaybackTarget _target;
   ({int run, int? audio, int? subtitle})? _negotiatedTracks;
   late Server _activeServer;
-  String? _playbackRouteUrl;
+  late PlaybackSessionOptions _sessionOptions;
   int _playbackMetadataGeneration = 0;
   MediaItem? _currentItem;
   bool _hasSeasonMarkers = false;
@@ -867,8 +868,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   DateTime? _lastEmbeddedSecondarySync;
   _Track? _nonMpvSecondaryTrack;
   int _nonMpvSecondarySelectionGeneration = 0;
-  int? _sessionMaxStreamingBitrateMbps;
-  PlaybackSubtitleMode _subtitleMode = PlaybackSubtitleMode.automatic;
+  int? get _sessionMaxStreamingBitrateMbps => _sessionOptions.maxBitrateMbps;
+  PlaybackSubtitleMode get _subtitleMode => _sessionOptions.subtitleMode;
+  String? get _playbackRouteUrl => _sessionOptions.routeUrl;
   late bool _subtitleSelectionDisabled;
   final Set<String> _skippedSegmentIds = {};
   static const _undoSeconds = 5;
@@ -1546,7 +1548,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_target.mediaSourceId.isNotEmpty) {
       _attemptedMediaSourceIds.add(_target.mediaSourceId);
     }
-    _sessionMaxStreamingBitrateMbps = widget.initialMaxStreamingBitrateMbps;
+    _sessionOptions = PlaybackSessionOptions(maxBitrateMbps: widget.initialMaxStreamingBitrateMbps);
     final localPlayback = widget.localSession?.playback;
     if (localPlayback != null) _ownedPlaybackPlans.add(localPlayback);
     _loadPlaybackMetadata(_target);
@@ -1575,10 +1577,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             seasonId: _currentItem!.seasonId,
           );
     _localSavedSelection = _isLocalPlayback ? savedSelection : null;
-    _sessionMaxStreamingBitrateMbps ??=
-        savedSelection.maxStreamingBitrateMbps == 0
-        ? null
-        : savedSelection.maxStreamingBitrateMbps;
+    if (_sessionMaxStreamingBitrateMbps == null &&
+        (savedSelection.maxStreamingBitrateMbps ?? 0) > 0) {
+      _sessionOptions = PlaybackSessionOptions(
+        maxBitrateMbps: savedSelection.maxStreamingBitrateMbps,
+      );
+    }
     _preferredSourceFingerprint = savedSelection.sourceDefault == true
         ? null
         : savedSelection.source;

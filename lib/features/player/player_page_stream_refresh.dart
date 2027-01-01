@@ -127,10 +127,13 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
         : !_primaryFirstFrameRendered && _position == Duration.zero
         ? _target.resumePosition
         : _position;
-    final requestedSubtitleMode = subtitleMode ?? _subtitleMode;
-    var requestedMaxBitrate = useNetworkBitrateLimit
-        ? null
-        : maxStreamingBitrateMbps ?? _sessionMaxStreamingBitrateMbps;
+    var requested = PlaybackSessionOptions(
+      subtitleMode: subtitleMode ?? _subtitleMode,
+      routeUrl: routeUrl ?? _playbackRouteUrl,
+      maxBitrateMbps: useNetworkBitrateLimit
+          ? null
+          : maxStreamingBitrateMbps ?? _sessionMaxStreamingBitrateMbps,
+    );
     var stoppedBeforeNegotiation = false;
     var currentPlaybackStopRequested = false;
     if (mounted) {
@@ -156,17 +159,17 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
           return false;
         }
       }
-      Future<PlaybackTarget> resolveRefreshedTarget(int? maxBitrateMbps) {
+      Future<PlaybackTarget> resolveRefreshedTarget() {
         Future<PlaybackTarget> negotiate({
           required String? mediaSourceId,
           required int? audioStreamIndex,
           required int? subtitleStreamIndex,
-        }) => _repository.playbackTarget(
+        }) => requested.negotiate(
+            _repository,
             _activeServer,
             itemId,
             preferences: _preferences,
             runtime: _runtime,
-            routeUrl: routeUrl ?? _playbackRouteUrl,
             allowRecentPlayback: !rebuildCurrentEngine,
             probeStreamPrefix: !_primaryFirstFrameRendered &&
                 (rebuildCurrentEngine || _startupTimeoutRetryUsed),
@@ -177,17 +180,13 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
             startPosition: resumePosition,
-            maxStreamingBitrateMbps: maxBitrateMbps,
-            subtitleMode: requestedSubtitleMode,
             failedRedirect: forceServerFallback &&
                     (_target.playMethod == 'DirectStream' || _isEmyaRedirectSource(_target.source))
                 ? _target.source : null,
             enableDirectPlay:
                 rebuildCurrentEngine ||
                 (!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode),
-            forceTranscode:
-                forceTranscode ||
-                requestedSubtitleMode == PlaybackSubtitleMode.burn,
+            forceTranscode: forceTranscode,
             excludedVideoCodecs: _failedVideoCodecs,
             excludedAudioCodecs: _failedAudioCodecs,
           );
@@ -209,7 +208,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
       }
       late PlaybackTarget target;
       try {
-        target = await resolveRefreshedTarget(requestedMaxBitrate);
+        target = await resolveRefreshedTarget();
       } on PlaybackBitrateLimitException catch (error) {
         if (!mounted || !_ownsPlaybackReplacement(replacement)) return false;
         final confirmed = await _confirmOriginalBitrate(error);
@@ -221,8 +220,8 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
           _refreshView(() => _buffering = previouslyBuffering);
           return false;
         }
-        requestedMaxBitrate = (error.sourceBitrate / 1000000).ceil() + 1;
-        target = await resolveRefreshedTarget(requestedMaxBitrate);
+        requested = requested.allowOriginal(error);
+        target = await resolveRefreshedTarget();
       }
       if (!_ownsPlaybackReplacement(replacement)) return false;
       if ((routeUrl != null || selectingMediaSource) && !fromBeginning) {
@@ -260,9 +259,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
       if (_aiTranslationSession?.active == true) {
         _aiTranslationSession!.playbackRun = _playbackRuns.run;
       }
-      _sessionMaxStreamingBitrateMbps = requestedMaxBitrate;
-      _playbackRouteUrl = routeUrl ?? _playbackRouteUrl;
-      _subtitleMode = requestedSubtitleMode;
+      _sessionOptions = requested;
       _preferredSourceFingerprint = _mediaSourceLocked || selectingMediaSource
           ? target.mediaSourceFingerprint ?? _preferredSourceFingerprint
           : null;
@@ -332,7 +329,7 @@ extension _PlayerPageStreamRefresh on _PlayerPageState {
                   _preferredSecondarySubtitleStreamIndex,
               burnedSubtitleStreamIndex: target.burnedSubtitleStreamIndex(
                 _preferredSubtitleStreamIndex,
-                requestedSubtitleMode,
+                requested.subtitleMode,
                 subtitlesDisabled: _subtitleSelectionDisabled,
               ),
               subtitlesDisabled: _subtitleSelectionDisabled,

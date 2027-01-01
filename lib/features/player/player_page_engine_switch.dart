@@ -231,16 +231,18 @@ onTap: () =>
               autoVersion: widget.preferences.playerUiPreferences.autoVersion,
               isCurrent: () => _ownsPlaybackReplacement(replacement),
               audioStreamIndex: selectedAudioStream?.index,
-              subtitleStreamIndex: selectedSubtitleStream?.index,
+              subtitleStreamIndex: _subtitleSelectionDisabled
+                  ? -1
+                  : selectedSubtitleStream?.index ?? _preferredSubtitleStreamIndex,
               negotiate:
                   ({
                     required String? mediaSourceId,
                     required int? audioStreamIndex,
                     required int? subtitleStreamIndex,
-                  }) => _repository.playbackTarget(
+                  }) => _sessionOptions.negotiate(
+                    _repository,
                     _activeServer,
                     itemId,
-                    routeUrl: _playbackRouteUrl,
                     preferences: _preferences,
                     runtime: runtime,
                     allowRecentPlayback: _sameEngineRetryRun == null,

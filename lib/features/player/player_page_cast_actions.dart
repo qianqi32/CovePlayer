@@ -54,10 +54,10 @@ extension _PlayerPageCastActions on _PlayerPageState {
           );
 
       try {
-        final target = await _repository.playbackTarget(
+        final target = await _sessionOptions.negotiate(
+          _repository,
           _activeServer,
           item.id,
-          routeUrl: _playbackRouteUrl,
           preferences: _preferences,
           runtime: PlaybackRuntime.androidCast,
           mediaSourceId: _target.mediaSourceId,
@@ -69,7 +69,6 @@ extension _PlayerPageCastActions on _PlayerPageState {
               ? null
               : _selectedStreamIndex(_subtitleTracks, _target.subtitleStreams),
           startPosition: _position,
-          subtitleMode: _subtitleMode,
           forceTranscode: forceTranscode,
         );
         if (!mounted ||

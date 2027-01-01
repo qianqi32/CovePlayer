@@ -242,14 +242,13 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     _recordNextPreload('resolving');
     final negotiation = Stopwatch()..start();
     try {
-      final target = await _repository.playbackTarget(
+      final target = await _sessionOptions.forEpisode().negotiate(
+        _repository,
         _activeServer,
         next.id,
-        routeUrl: _playbackRouteUrl,
         preferences: _preferences,
         runtime: _runtime,
         preloadOnly: true,
-        maxStreamingBitrateMbps: _sessionMaxStreamingBitrateMbps,
         abortTrigger: abort.future,
         mediaSourceFingerprint: savedSelection.sourceDefault == true
             ? null
@@ -738,19 +737,24 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           return;
         }
       }
-      int? bitrateOverrideMbps = _sessionMaxStreamingBitrateMbps;
-      Future<PlaybackTarget> resolveSwitchTarget(int? maxBitrateMbps) =>
+      final sameItem = !switchingServer && item.id == _target.itemId;
+      var requested = sameItem
+          ? _sessionOptions
+          : _sessionOptions.forEpisode(switchingServer: switchingServer);
+      Future<PlaybackTarget> resolveSwitchTarget() =>
           startup.negotiate(() => _resolveEpisodeTarget(preferPreloadedFile, (directOnly) {
-            return _repository.playbackTarget(
+            return requested.negotiate(
+              _repository,
               targetServer,
               item.id,
-              routeUrl: switchingServer ? null : _playbackRouteUrl,
+              subtitleStreamIndex: sameItem
+                  ? (_subtitleSelectionDisabled ? -1 : _preferredSubtitleStreamIndex)
+                  : null,
               preloadOnly: directOnly,
               preferences: _preferences,
               runtime: _runtime,
               mediaSourceId: mediaSourceId,
               startPosition: startPosition ?? simklPlayback?.position,
-              maxStreamingBitrateMbps: maxBitrateMbps,
               mediaSourceFingerprint: savedSelection.sourceDefault == true
                   ? null
                   : savedSelection.source,
@@ -761,7 +765,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
         final version = savedSelection.sourceDefault == true
             ? null
             : savedSelection.source?.toJson().toString();
-        final limit = bitrateOverrideMbps ?? (_wifi
+        final limit = requested.maxBitrateMbps ?? (_wifi
             ? _preferences.wifiMaxBitrateMbps
             : _preferences.mobileMaxBitrateMbps);
         if (prepared != null &&
@@ -773,14 +777,14 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
           startup.negotiationMs = 0;
           target = prepared.target.copyWith(resumePosition: startPosition ?? simklPlayback?.position);
         } else {
-          target = await resolveSwitchTarget(bitrateOverrideMbps);
+          target = await resolveSwitchTarget();
         }
       } on PlaybackBitrateLimitException catch (error) {
         if (!mounted || !_ownsPlaybackReplacement(replacement)) return;
         final ok = await _confirmOriginalBitrate(error);
         if (!ok || !mounted || !_ownsPlaybackReplacement(replacement)) return;
-        bitrateOverrideMbps = (error.sourceBitrate / 1000000).ceil() + 1;
-        target = await resolveSwitchTarget(bitrateOverrideMbps);
+        requested = requested.allowOriginal(error);
+        target = await resolveSwitchTarget();
       }
       if (!_ownsPlaybackReplacement(replacement)) return;
       final preferredSourceFingerprint = mediaSourceId != null
@@ -879,14 +883,13 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
       }
       _simklPlayback = simklPlayback;
       _activeServer = targetServer;
-      if (switchingServer) _playbackRouteUrl = null;
+      _sessionOptions = requested;
       final displayPreference = widget.preferences.mediaDisplayPreference(
         targetServer.id,
         item.id,
       );
       _preferredSourceFingerprint = preferredSourceFingerprint;
       _mediaSourceLocked = mediaSourceLocked;
-      _sessionMaxStreamingBitrateMbps = bitrateOverrideMbps;
       _triedAlternateRoute = false;
       _attemptedMediaSourceIds
         ..clear()
@@ -952,7 +955,7 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
                   _preferredSecondarySubtitleStreamIndex,
               burnedSubtitleStreamIndex: target.burnedSubtitleStreamIndex(
                 _preferredSubtitleStreamIndex,
-                PlaybackSubtitleMode.automatic,
+                _subtitleMode,
                 subtitlesDisabled: _subtitleSelectionDisabled,
               ),
               subtitlesDisabled: _subtitleSelectionDisabled,
