@@ -657,71 +657,16 @@ internal class Media3Player : EventChannel.StreamHandler {
     }
 
     fun prepare(
-        context: Context,
-        sessionId: String,
-        url: String,
-        itemId: String,
-        title: String,
-        subtitle: String?,
-        artworkUri: String?,
-        reportContext: PlaybackReportContext?,
-        headers: Map<String, String>,
-        mediaHeaders: Map<String, String>,
-        ignoreInvalidCertificates: Boolean,
-        mediaProxyRoute: CoveMediaProxyRoute,
-        subtitles: List<ExternalSubtitle>,
-        subtitlePolicy: NativeSubtitlePlaybackPolicy,
+        config: Media3PlaybackConfig,
         startPositionMs: Long,
-        bufferPreset: String,
-        startupSpeedProfile: String,
-        startupBufferSeconds: Int,
-        hlsPrefetchEnabled: Boolean,
-        videoDecoderPreference: String,
-        audioDecoderPreference: String,
-        mediaSessionEnabled: Boolean,
-        normalizeMovies: Boolean,
-        boostDialogue: Boolean,
-        exoLibassEnabled: Boolean,
-        streamingCacheSizeBytes: Long,
-        clearCacheAfterPlayback: Boolean,
-        bufferTimeLimitSeconds: Int,
-        bufferByteLimit: Int,
-        audioOutputMode: String,
-        musicSoundEnabled: Boolean,
-        isMusic: Boolean,
-        musicBandGains: List<Int>,
-        musicBassBoost: Int,
-        musicSpatialAudio: Boolean,
-        musicChannelMode: String,
-        musicBalance: Int,
-        musicPreampDb: Int,
-        musicSkipSilence: Boolean,
-        subtitleDelayMilliseconds: Long,
-        offlineCacheKey: String?,
-        streamingCacheScopeKey: String?,
-        offlineOnly: Boolean,
-        initialSpeed: Double,
-        initialResizeMode: String,
-        initialSeekMode: String,
-        initialAudioStreamIndex: Int?,
-        initialSubtitleStreamIndex: Int?,
-        initialSubtitleDisabled: Boolean,
-        isLive: Boolean = false,
-        sourceMimeType: String? = null,
-        videoProcessing: Map<*, *>? = null,
-        onExtensionFailure: ((Long) -> Unit)? = null,
-    ): ExoPlayer {
+        onExtensionFailure: ((Long) -> Unit)?,
+    ): ExoPlayer = with(config) {
         val previousPreload = completedPreload
         completedPreload = null
         val candidate = pendingSource
         val previousSession = activeSession?.id ?: previousPreload?.session
         pendingSource = null
         release()
-        val hlsSource = isHlsSource(url, sourceMimeType)
-        val dashSource = isDashSource(url, sourceMimeType)
-        val adaptiveSource = hlsSource || dashSource
-        val remoteTs = sourceMimeType == MimeTypes.VIDEO_MP2T && !adaptiveSource &&
-            !isLive && !offlineOnly && offlineCacheKey == null
         val tsCompatibility = remoteTs && onExtensionFailure == null
         Log.i(
             TAG,
@@ -729,14 +674,89 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "startPositionMs=$startPositionMs offlineOnly=$offlineOnly headers=${mediaHeaders.keys.joinToString(",")}",
         )
         val session = PlayerSession(sessionId, ++sessionGeneration)
-        this.itemId = itemId
-        this.offlineOnly = offlineOnly
-        this.reportContext = reportContext
-        this.mediaSessionEnabled = mediaSessionEnabled
-        this.musicIsMusic = isMusic
-        this.musicAudioOutputMode = audioOutputMode
-        this.streamingCacheMaximumBytes = streamingCacheSizeBytes.coerceAtLeast(0L)
-        this.clearCacheAfterPlayback = clearCacheAfterPlayback
+        initializeSession()
+        val inputs = createPlaybackInputs(session, previousPreload, tsCompatibility)
+        val preloadedRange = inputs.preloadedRange
+        val exoLibassEnabled = onExtensionFailure != null && config.exoLibassEnabled
+        // 预载只保留显示能力的判断结果，播放接管时重新核对外接屏与当前显示模式。
+        val currentPath = DvPlaybackPath(context).apply {
+            allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
+        }
+        val mismatch = when {
+            candidate == null -> null
+            preloadedRange == null -> "cache_key_changed"
+            candidate.session != previousSession || candidate.session != preloadedRange.session ||
+                candidate.attempt != preloadedRange.attempt -> "session_changed"
+            onExtensionFailure == null -> "extension_fallback"
+            candidate.dvPath.allowConversion != currentPath.allowConversion ||
+                currentPath.allowConversion && candidate.dvPath.mode != currentPath.mode -> "video_policy_changed"
+            clearCacheAfterPlayback -> "cache_cleared_after_playback"
+            else -> candidate.mismatch(url, startPositionMs, subtitlePolicy, exoLibassEnabled, sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
+        }
+        val preparedSource = if (mismatch == null) {
+            runCatching { candidate?.take { onHlsSubtitleOffset(session.generation, it) } }.getOrNull()
+        } else null
+        if (preparedSource == null) candidate?.release() else playingSource = candidate
+        val takeover = when {
+            preparedSource != null -> "source_taken"
+            previousPreload != null -> mismatch ?: "source_unavailable"
+            else -> null
+        }
+        preloadPolicy = if (onExtensionFailure != null) subtitlePolicy else null
+        val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
+        libass = ass
+        val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
+        val path = playingSource?.dvPath ?: currentPath
+        path.updateFrameBudget(context)
+        path.preferSoftware = videoDecoderPreference == "preferSoftware"
+        if (path.allowConversion && !isMusic) {
+            path.hdrMode = (videoProcessing?.get("hdrMode") as? String)
+                ?.takeIf { it in setOf("hdr10Plus", "hdr10", "hlg", "all") } ?: "original"
+        }
+        if (videoProcessing?.get("interpolate") == true && !isMusic && onExtensionFailure != null) {
+            val blocked = when {
+                videoDecoderPreference == "hardwareOnly" -> "hardware only"
+                isLive -> "live"
+                adaptiveSource || remoteTs -> "stream type"
+                else -> null
+            }
+            path.interpolation = FrameInterpolation(context, blocked, path.frameBudgetBytes).apply {
+                normalSpeed = desiredSpeed == 1f
+                pip = pictureInPicture
+            }
+        }
+        if (onExtensionFailure != null) dvPath = path
+        val extractors = when {
+            tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
+            onExtensionFailure != null -> playbackExtractors(path, subtitleParserFactory, ass)
+            else -> streamingExtractors()
+        }
+        val mediaSourceFactory = DefaultMediaSourceFactory(inputs.subtitleDataSourceFactory, extractors)
+            .setSubtitleParserFactory(subtitleParserFactory)
+        val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
+        val player = createPlayer(
+            session, path, ass, mediaSourceFactory, excludedDecoders, onExtensionFailure != null,
+        )
+        attachPlaybackListener(
+            player, session, path, ass, inputs.startupResponses, preparedSource != null, takeover,
+            startPositionMs, tsCompatibility, excludedDecoders, onExtensionFailure,
+        )
+        attachAnalytics(player, session)
+        openSource(
+            player, session, inputs, mediaSourceFactory, subtitleParserFactory, preparedSource, takeover, startPositionMs,
+        )
+        player
+    }
+
+    private fun Media3PlaybackConfig.initializeSession() {
+        this@Media3Player.itemId = itemId
+        this@Media3Player.offlineOnly = offlineOnly
+        this@Media3Player.reportContext = reportContext
+        this@Media3Player.mediaSessionEnabled = mediaSessionEnabled
+        this@Media3Player.musicIsMusic = isMusic
+        this@Media3Player.musicAudioOutputMode = audioOutputMode
+        this@Media3Player.streamingCacheMaximumBytes = streamingCacheSizeBytes.coerceAtLeast(0L)
+        this@Media3Player.clearCacheAfterPlayback = clearCacheAfterPlayback
         subtitleTypeface = coveSubtitleTypeface(
             context,
             subtitlePolicy.fallbackFontAsset,
@@ -781,6 +801,20 @@ internal class Media3Player : EventChannel.StreamHandler {
         audioDecoderName = null
         droppedVideoFrames = 0L
         appContext = context.applicationContext
+    }
+
+    private class PlaybackInputs(
+        val startupResponses: AtomicInteger,
+        val upstreamFactory: DataSource.Factory,
+        val subtitleDataSourceFactory: DataSource.Factory,
+        val preloadedRange: PreloadedRange?,
+    )
+
+    private fun Media3PlaybackConfig.createPlaybackInputs(
+        session: PlayerSession,
+        previousPreload: PreloadedRange?,
+        tsCompatibility: Boolean,
+    ): PlaybackInputs {
         val startupResponses = AtomicInteger(0)
         val upstreamFactory = DefaultDataSource.Factory(
             context,
@@ -867,62 +901,18 @@ internal class Media3Player : EventChannel.StreamHandler {
             dataSourceFactory,
             subtitlePolicy.maximumSubtitleBytes,
         )
-        // 预载只保留显示能力的判断结果，播放接管时重新核对外接屏与当前显示模式。
-        val currentPath = DvPlaybackPath(context).apply {
-            allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
-        }
-        val mismatch = when {
-            candidate == null -> null
-            preloadedRange == null -> "cache_key_changed"
-            candidate.session != previousSession || candidate.session != preloadedRange.session ||
-                candidate.attempt != preloadedRange.attempt -> "session_changed"
-            onExtensionFailure == null -> "extension_fallback"
-            candidate.dvPath.allowConversion != currentPath.allowConversion ||
-                currentPath.allowConversion && candidate.dvPath.mode != currentPath.mode -> "video_policy_changed"
-            clearCacheAfterPlayback -> "cache_cleared_after_playback"
-            else -> candidate.mismatch(url, startPositionMs, subtitlePolicy, exoLibassEnabled, sourceMimeType, mediaHeaders, ignoreInvalidCertificates, mediaProxyRoute)
-        }
-        val preparedSource = if (mismatch == null) {
-            runCatching { candidate?.take { onHlsSubtitleOffset(session.generation, it) } }.getOrNull()
-        } else null
-        if (preparedSource == null) candidate?.release() else playingSource = candidate
-        val takeover = when {
-            preparedSource != null -> "source_taken"
-            previousPreload != null -> mismatch ?: "source_unavailable"
-            else -> null
-        }
-        preloadPolicy = if (onExtensionFailure != null) subtitlePolicy else null
-        val ass = playingSource?.transferAss() ?: if (exoLibassEnabled) Media3Libass(context, subtitlePolicy) else null
-        libass = ass
-        val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
-        val path = playingSource?.dvPath ?: currentPath
-        path.preferSoftware = videoDecoderPreference == "preferSoftware"
-        if (path.allowConversion && !isMusic) {
-            path.hdrMode = (videoProcessing?.get("hdrMode") as? String)
-                ?.takeIf { it in setOf("hdr10Plus", "hdr10", "hlg", "all") } ?: "original"
-        }
-        if (videoProcessing?.get("interpolate") == true && !isMusic && onExtensionFailure != null) {
-            val blocked = when {
-                videoDecoderPreference == "hardwareOnly" -> "hardware only"
-                isLive -> "live"
-                adaptiveSource || remoteTs -> "stream type"
-                else -> null
-            }
-            path.interpolation = FrameInterpolation(context, blocked).apply {
-                normalSpeed = desiredSpeed == 1f
-                pip = pictureInPicture
-            }
-        }
-        if (onExtensionFailure != null) dvPath = path
-        val extractors = when {
-            tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
-            onExtensionFailure != null -> playbackExtractors(path, subtitleParserFactory, ass)
-            else -> streamingExtractors()
-        }
-        val mediaSourceFactory = DefaultMediaSourceFactory(subtitleDataSourceFactory, extractors)
-            .setSubtitleParserFactory(subtitleParserFactory)
-        val excludedDecoders = ConcurrentHashMap.newKeySet<String>()
-        val defaultRenderers = if (onExtensionFailure == null)
+        return PlaybackInputs(startupResponses, upstreamFactory, subtitleDataSourceFactory, preloadedRange)
+    }
+
+    private fun Media3PlaybackConfig.createPlayer(
+        session: PlayerSession,
+        path: DvPlaybackPath,
+        ass: Media3Libass?,
+        mediaSourceFactory: DefaultMediaSourceFactory,
+        excludedDecoders: Set<String>,
+        extensions: Boolean,
+    ): ExoPlayer {
+        val defaultRenderers = if (!extensions)
             DefaultRenderersFactory(context)
                 .setEnableDecoderFallback(videoDecoderPreference != "hardwareOnly")
                 .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
@@ -989,10 +979,25 @@ internal class Media3Player : EventChannel.StreamHandler {
             .build()
         setSpeed(desiredSpeed.toDouble())
         setSeekMode(desiredSeekMode)
-        val normalize = normalizeMovies && !isMusic
         if (normalize) normalization.attach(player.audioSessionId, 2)
+        return player
+    }
+
+    private fun Media3PlaybackConfig.attachPlaybackListener(
+        player: ExoPlayer,
+        session: PlayerSession,
+        path: DvPlaybackPath,
+        ass: Media3Libass?,
+        startupResponses: AtomicInteger,
+        tookSource: Boolean,
+        takeover: String?,
+        startPositionMs: Long,
+        tsCompatibility: Boolean,
+        excludedDecoders: MutableSet<String>,
+        onExtensionFailure: ((Long) -> Unit)?,
+    ) {
         player.addListener(object : Player.Listener {
-            private var retryPreparedSource = preparedSource != null
+            private var retryPreparedSource = tookSource
             private var renderedVideo = false
             private var firstFrameAtMs: Long? = null
             private var runtimeRetryUsed = false
@@ -1006,7 +1011,8 @@ internal class Media3Player : EventChannel.StreamHandler {
             override fun onRenderedFirstFrame() {
                 startupResponses.set(4)
                 if (!isCurrentSession(player, session)) return
-                if (!renderedVideo && ass != null && isRemoteMkv(url, sourceMimeType) && !offlineOnly) {
+                if (!renderedVideo && mkvFontTask == null && ass != null && !offlineOnly &&
+                    isRemoteMkv(url, sourceMimeType)) {
                     val cancellation = AtomicBoolean(false)
                     mkvFontCancellation = cancellation
                     mkvFontTask = Media3MkvFonts.schedule(
@@ -1140,17 +1146,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                     scheduleRetry(player, session)
                     return
                 }
-                val failed = (error as? ExoPlaybackException)?.rendererFormat
-                val invalidRpu = generateSequence<Throwable>(error) { it.cause }
-                    .filterIsInstance<DoviConvertingTrackOutput.InvalidDvRpu>().firstOrNull()
-                val videoError = failed != null && failed.drmInitData == null &&
-                    error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                        PlaybackException.ERROR_CODE_DECODING_FAILED,
-                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-                        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES)
-                if (videoError && failed?.codecs?.let {
-                        it.startsWith("dvhe.05", true) || it.startsWith("dvh1.05", true)
-                    } == true && !offlineOnly) {
+                val fallback = path.decoderFallback(
+                    context, error, offlineOnly, dvPath === path, videoDecoderPreference,
+                )
+                if (fallback == VideoFallback.PROFILE_5) {
                     if (!rejectedProfile5) {
                         rejectedProfile5 = true
                         emit(player, session, mapOf("type" to "error", "category" to "decoder",
@@ -1159,47 +1158,10 @@ internal class Media3Player : EventChannel.StreamHandler {
                     }
                     return
                 }
-                val nativeP7 = videoError && failed?.codecs?.let {
-                    it.startsWith("dvhe.07", true) || it.startsWith("dvh1.07", true)
-                } == true
-                val convertedFailure = invalidRpu != null || (videoError && path.conversion(failed) != null)
-                val next = when {
-                    dvPath !== path || !path.allowConversion -> null
-                    path.mode == DvConversionMode.DISABLED && nativeP7 && invalidRpu != null ->
-                        DvConversionMode.HEVC_STRIP
-                    path.mode == DvConversionMode.DISABLED && nativeP7 -> DoviBridge.getDv7FallbackMode(context)
-                    path.mode == DvConversionMode.DV81 && convertedFailure -> DvConversionMode.HEVC_STRIP
-                    else -> null
-                }
-                val originalHdr = dvPath === path && path.synthesizing && !path.synthesisFailed &&
-                    (error as? ExoPlaybackException)?.rendererName == "MediaCodecVideoRenderer"
-                val softwareRetry = videoError && dvPath === path && next == null &&
-                    videoDecoderPreference != "hardwareOnly" && !path.softwareFailed &&
-                    !path.forceSoftware && failed != null && CoveFfmpegVideoRenderer.codec(failed) != null
-                if (next != null || softwareRetry || originalHdr) {
+                if (fallback != null) {
                     // 同一播放器重建媒体源，保留音轨、字幕覆盖、暂停状态和播放位置。
                     val position = player.currentPosition.coerceAtLeast(0)
-                    val stage = if (originalHdr) {
-                        path.synthesisFailed = true
-                        path.synthesizing = false
-                        if (path.synthesisStatus?.startsWith("Original HDR") != true) {
-                            path.synthesisStatus = "Original HDR / decoder"
-                        }
-                        "original-hdr"
-                    } else if (next != null) {
-                        path.retryConversion(next)
-                        "dv-${next.name}"
-                    } else {
-                        if ((error as? ExoPlaybackException)?.rendererName == "CoveFfmpegVideoRenderer") {
-                            path.softwareFailed = true
-                            path.interpolation?.decoderFailed()
-                            "mediacodec"
-                        } else {
-                            path.forceSoftware = true
-                            "ffmpeg-video"
-                        }
-                    }
-                    path.fallbackReason = invalidRpu?.message ?: error.errorCodeName
+                    val stage = fallback.stage
                     retryPreparedSource = false
                     renderedVideo = false
                     firstFrameAtMs = null
@@ -1317,6 +1279,9 @@ internal class Media3Player : EventChannel.StreamHandler {
                 }
             }
         })
+    }
+
+    private fun Media3PlaybackConfig.attachAnalytics(player: ExoPlayer, session: PlayerSession) {
         fun loadResourceKind(info: LoadEventInfo, data: MediaLoadData): String? {
             val requestedUri = info.dataSpec.uri
             if (requestedUri.toString() == url) return "primary"
@@ -1494,6 +1459,19 @@ internal class Media3Player : EventChannel.StreamHandler {
                 emitPlaybackSnapshot(player, session)
             }
         })
+    }
+
+    private fun Media3PlaybackConfig.openSource(
+        player: ExoPlayer,
+        session: PlayerSession,
+        inputs: PlaybackInputs,
+        mediaSourceFactory: DefaultMediaSourceFactory,
+        subtitleParserFactory: SubtitleParser.Factory,
+        preparedSource: MediaSource?,
+        takeover: String?,
+        startPositionMs: Long,
+    ) {
+        val subtitleDataSourceFactory = inputs.subtitleDataSourceFactory
         val mediaItem = MediaItem.Builder()
             .setUri(url)
             .apply {
@@ -1521,7 +1499,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 localSubtitleFactory = SubtitleSizeLimitDataSourceFactory(
                     FileDataSource.Factory(), subtitlePolicy.maximumSubtitleBytes,
                 ),
-                manifestFactory = if (offlineOnly) subtitleDataSourceFactory else upstreamFactory,
+                manifestFactory = if (offlineOnly) subtitleDataSourceFactory else inputs.upstreamFactory,
             )
         }
         val initialSource = if (preparedSource == null) {
@@ -1552,7 +1530,6 @@ internal class Media3Player : EventChannel.StreamHandler {
                 reportContext?.let { PlaybackService.start(appContext, player, it) }
             }
         }
-        return player
     }
 
     @Suppress("DEPRECATION")
@@ -3099,36 +3076,6 @@ internal class Media3Player : EventChannel.StreamHandler {
         val mime = mimeType?.lowercase().orEmpty()
         return mime.contains("matroska") || mime.contains("mkv") ||
             Uri.parse(url).path.orEmpty().endsWith(".mkv", ignoreCase = true)
-    }
-
-    private fun isHlsSource(url: String, mimeType: String?): Boolean {
-        val normalizedMime = mimeType?.trim()?.lowercase()
-        if (normalizedMime == "application/x-mpegurl" ||
-            normalizedMime == "application/vnd.apple.mpegurl" ||
-            normalizedMime == "audio/mpegurl") {
-            return true
-        }
-        val uri = Uri.parse(url)
-        val path = uri.path.orEmpty()
-        if (path.endsWith(".m3u8", ignoreCase = true) ||
-            path.endsWith(".m3u", ignoreCase = true)) return true
-        return uri.queryParameterNames.any { name ->
-            val value = uri.getQueryParameter(name)?.lowercase().orEmpty()
-            name.equals("format", ignoreCase = true) &&
-                value in setOf("hls", "m3u8", "mpegurl")
-        }
-    }
-
-    private fun isDashSource(url: String, mimeType: String?): Boolean {
-        val normalizedMime = mimeType?.trim()?.lowercase()
-        if (normalizedMime == "application/dash+xml") return true
-        val uri = Uri.parse(url)
-        if (uri.path.orEmpty().endsWith(".mpd", ignoreCase = true)) return true
-        return uri.queryParameterNames.any { name ->
-            val value = uri.getQueryParameter(name)?.lowercase().orEmpty()
-            name.equals("format", ignoreCase = true) &&
-                value in setOf("dash", "mpd", "mpeg-dash")
-        }
     }
 
     private data class PlayerError(

@@ -208,41 +208,6 @@ internal class Media3Libass(
     }
 }
 
-@UnstableApi
-internal class DvPlaybackPath(context: Context) {
-    @Volatile var mode = DoviBridge.getConversionMode(context)
-    private val convertedTracks = mutableMapOf<String?, DoviConvertingTrackOutput>()
-
-    @Synchronized fun recordConversion(sourceMode: DvConversionMode, track: DoviConvertingTrackOutput) {
-        if (sourceMode == mode) convertedTracks[track.convertedFormat?.id] = track
-    }
-
-    @Synchronized fun conversion(format: Format?): DoviConvertingTrackOutput? {
-        if (format == null) return null
-        val track = convertedTracks[format.id] ?: return null
-        val converted = track.convertedFormat ?: return null
-        return track.takeIf { converted.codecs == format.codecs && converted.sampleMimeType == format.sampleMimeType }
-    }
-
-    @Synchronized fun retryConversion(next: DvConversionMode) {
-        mode = next
-        convertedTracks.clear()
-    }
-
-    @Volatile var dynamicHdr: String? = null
-    var allowConversion = true
-    var hdrMode = "original"
-    @Volatile var synthesizing = false
-    @Volatile var synthesisFailed = false
-    @Volatile var synthesisStatus: String? = null
-    @Volatile var vividStatus: String? = null
-    var preferSoftware = false
-    var interpolation: FrameInterpolation? = null
-    @Volatile var forceSoftware = false
-    @Volatile var softwareFailed = false
-    var fallbackReason: String? = null
-}
-
 internal fun playbackExtractors(path: DvPlaybackPath, parser: SubtitleParser.Factory, ass: Media3Libass?): ExtractorsFactory {
     val defaults = streamingExtractors().setSubtitleParserFactory(parser)
     return ExtractorsFactory {

@@ -172,7 +172,9 @@ internal class CoveHdrVideoRenderer(
             throw createRendererException(IllegalArgumentException("DV synthesis: $reason"), requireDv,
                 PlaybackException.ERROR_CODE_DECODING_FAILED)
         }
-        if (!sei.picture || sei.hasRpu) reject("NAL")
+        // 前缀 SEI 扫描在首个图像 NAL 处停止。帧尾也可能有 RPU，仅允许向确认无 RPU 的帧写入。
+        if (!sei.picture || sei.hasRpu ||
+            DoviBridge.checkKeyframeRpu(data, data.position(), data.limit()) != -1) reject("NAL")
         if (sei.type == "HDR Vivid") reject("CUVA")
         if (key) { lastPeak = null; lastAverage = null }
         if (sei.type == "HDR10+") {

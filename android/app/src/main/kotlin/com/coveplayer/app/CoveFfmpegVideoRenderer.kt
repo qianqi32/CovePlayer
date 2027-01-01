@@ -53,13 +53,24 @@ internal class CoveFfmpegVideoRenderer(
     private val path: DvPlaybackPath,
 ) : DecoderVideoRenderer(joiningMs, handler, listener, 50) {
     companion object {
-        fun codec(format: Format): String? {
+        // 普通播放双缓冲，插帧需同时持有待显示帧、源帧和中间帧。
+        const val OUTPUTS = 2
+        const val INTERPOLATED_OUTPUTS = 3
+
+        fun fitsFrames(width: Int, height: Int, count: Int, budgetBytes: Int): Boolean =
+            width in 1..4096 && height in 1..4096 && width.toLong() * height <= 4096 * 2160 &&
+                width.toLong() * height * 4 * count <= budgetBytes
+
+        fun codec(format: Format, budgetBytes: Int): String? {
             if (format.drmInitData != null || format.cryptoType != C.CRYPTO_TYPE_NONE ||
-                format.rotationDegrees != 0 || format.colorInfo?.colorSpace == C.COLOR_SPACE_BT2020 ||
+                format.rotationDegrees != 0 || format.pixelWidthHeightRatio != 1f ||
+                format.colorInfo?.colorSpace == C.COLOR_SPACE_BT2020 ||
                 format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 ||
                 format.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG ||
                 MimeTypes.isDolbyVisionCodec(format.codecs, null) || format.width > 4096 ||
-                format.height > 4096 || format.width.toLong() * format.height > 4096 * 2160) return null
+                format.height > 4096) return null
+            if (format.width > 0 && format.height > 0 &&
+                !fitsFrames(format.width, format.height, OUTPUTS, budgetBytes)) return null
             val name = when (format.sampleMimeType) {
                 MimeTypes.VIDEO_H264 -> "h264"
                 MimeTypes.VIDEO_H265 -> "hevc"
@@ -80,7 +91,7 @@ internal class CoveFfmpegVideoRenderer(
     override fun supportsFormat(format: Format): Int {
         if (!MimeTypes.isVideo(format.sampleMimeType)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
         val support = when {
-            path.softwareFailed || codec(format) == null -> C.FORMAT_UNSUPPORTED_SUBTYPE
+            path.softwareFailed || codec(format, path.frameBudgetBytes) == null -> C.FORMAT_UNSUPPORTED_SUBTYPE
             path.preferSoftware || path.forceSoftware || path.interpolation?.eligible(format) == true -> C.FORMAT_HANDLED
             // 系统可处理的轨道优先交给 MediaCodec，缺少系统解码器时允许选择软解。
             else -> C.FORMAT_EXCEEDS_CAPABILITIES
@@ -89,10 +100,10 @@ internal class CoveFfmpegVideoRenderer(
     }
 
     override fun createDecoder(format: Format, cryptoConfig: CryptoConfig?): FfmpegVideoDecoder {
-        val name = codec(format) ?: throw DecoderException("Unsupported FFmpeg video format")
+        val name = codec(format, path.frameBudgetBytes) ?: throw DecoderException("Unsupported FFmpeg video format")
         if (cryptoConfig != null) throw DecoderException("Encrypted FFmpeg input")
         val interpolation = path.interpolation?.takeIf { it.eligible(format) }
-        return FfmpegVideoDecoder(name, format, interpolation?.Session()) { synthetic = it }
+        return FfmpegVideoDecoder(name, format, path.frameBudgetBytes, interpolation?.Session()) { synthetic = it }
     }
 
     // 插帧没有对应的压缩包，不能递减 Media3 的待处理输入包数量。
@@ -121,6 +132,7 @@ internal class CoveFfmpegVideoRenderer(
 internal class FfmpegVideoDecoder(
     private val codec: String,
     private val format: Format,
+    private val frameBudgetBytes: Int,
     private val interpolation: FrameInterpolation.Session?,
     private val outputKind: (Boolean) -> Unit,
 ) :
@@ -128,8 +140,10 @@ internal class FfmpegVideoDecoder(
     private class Input(val buffer: DecoderInputBuffer, val generation: Long)
     private val inputs = ArrayBlockingQueue<DecoderInputBuffer>(6)
     private val queued = ArrayBlockingQueue<Input>(6)
-    private val outputs = ArrayBlockingQueue<VideoDecoderOutputBuffer>(3)
-    private val ready = ArrayBlockingQueue<VideoDecoderOutputBuffer>(3)
+    private val outputCount = if (interpolation == null) CoveFfmpegVideoRenderer.OUTPUTS
+        else CoveFfmpegVideoRenderer.INTERPOLATED_OUTPUTS
+    private val outputs = ArrayBlockingQueue<VideoDecoderOutputBuffer>(outputCount)
+    private val ready = ArrayBlockingQueue<VideoDecoderOutputBuffer>(outputCount)
     private var held: DecoderInputBuffer? = null
     @Volatile private var startUs = Long.MIN_VALUE
     @Volatile private var generation = 0L
@@ -244,11 +258,19 @@ internal class FfmpegVideoDecoder(
                 }
                 val width = info[1].toInt()
                 val height = info[2].toInt()
+                // 容器可能不声明尺寸，解码后也可能切换分辨率。
+                if (!CoveFfmpegVideoRenderer.fitsFrames(width, height, outputCount, frameBudgetBytes)) {
+                    throw DecoderException("FFmpeg frame exceeds memory budget: $width x $height")
+                }
                 output.init(info[0], C.VIDEO_OUTPUT_MODE_SURFACE_YUV, null)
                 output.initForPrivateFrame(width, height)
                 output.format = format
                 val size = width * height * 4
-                val pixels = output.data?.takeIf { it.capacity() >= size } ?: ByteBuffer.allocateDirect(size)
+                val pixels = output.data?.takeIf { it.capacity() >= size } ?: try {
+                    ByteBuffer.allocateDirect(size)
+                } catch (failure: OutOfMemoryError) {
+                    throw DecoderException("FFmpeg frame allocation failed", failure)
+                }
                 output.data = pixels
                 val space = when (format.colorInfo?.colorSpace) {
                     C.COLOR_SPACE_BT601 -> 5

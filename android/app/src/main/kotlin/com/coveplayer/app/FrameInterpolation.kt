@@ -11,7 +11,9 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 @UnstableApi
-internal class FrameInterpolation(context: Context, blocked: String?) {
+internal class FrameInterpolation(context: Context, blocked: String?, private val frameBudgetBytes: Int) {
+    // 插帧的历史帧独立于解码输出池。
+    private val frameCount = CoveFfmpegVideoRenderer.INTERPOLATED_OUTPUTS + 1
     private val modelFile = RifeModel.file(context)
     private val power = context.getSystemService(PowerManager::class.java)
     private val memory = context.getSystemService(ActivityManager::class.java)
@@ -29,8 +31,24 @@ internal class FrameInterpolation(context: Context, blocked: String?) {
         private set
     val available get() = disabled == null
 
-    fun eligible(format: Format): Boolean = available && format.width in 1..1920 &&
-        format.height in 1..1080 && format.frameRate <= 30.1f && format.pixelWidthHeightRatio == 1f
+    fun eligible(format: Format): Boolean {
+        if (!available || format.width !in 1..1920 || format.height !in 1..1080 ||
+            format.frameRate > 30.1f || format.pixelWidthHeightRatio != 1f) return false
+        val reason = blockedReason(format.width, format.height)
+        if (reason != null) status = reason
+        return reason == null
+    }
+
+    private fun blockedReason(width: Int, height: Int): String? = when {
+        live -> "live"
+        pip -> "PiP"
+        !normalSpeed -> "speed"
+        width !in 1..1920 || height !in 1..1080 -> "resolution"
+        Build.VERSION.SDK_INT >= 29 && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> "thermal"
+        power.isPowerSaveMode -> "power saver"
+        !CoveFfmpegVideoRenderer.fitsFrames(width, height, frameCount, frameBudgetBytes) -> "low memory"
+        else -> null
+    }
 
     private var lastDisplayedMs = 0L
     fun displayed() {
@@ -56,27 +74,34 @@ internal class FrameInterpolation(context: Context, blocked: String?) {
 
         fun reset() { pts = Long.MIN_VALUE }
 
-        private fun configure(engine: RifeModel) {
+        private fun stopForMemory() {
+            status = "low memory"
+            stopped = true
+            close()
+        }
+
+        private fun configure(engine: RifeModel): Boolean {
             val bound = when (tier) { 2 -> 512; 1 -> 320; else -> 192 }
             val scale = minOf(1.0, bound.toDouble() / maxOf(w, h))
             fun dimension(n: Int) = (n * scale / 32).roundToInt().coerceAtLeast(2) * 32
-            engine.configure(dimension(w), dimension(h))
+            val remaining = frameBudgetBytes - w.toLong() * h * 4 * frameCount
+            if (!engine.configure(dimension(w), dimension(h), remaining)) {
+                stopForMemory()
+                return false
+            }
             samples = 0
             p95 = 0
             status = "profiling"
+            return true
         }
 
         fun process(handle: Long, source: VideoDecoderOutputBuffer,
             acquire: () -> VideoDecoderOutputBuffer, publish: (VideoDecoderOutputBuffer) -> Unit) {
             if (stopped) return
-            val reason = when {
-                live -> "live"
-                pip -> "PiP"
-                !normalSpeed -> "speed"
-                source.width !in 1..1920 || source.height !in 1..1080 -> "resolution"
-                Build.VERSION.SDK_INT >= 29 && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> "thermal"
-                power.isPowerSaveMode -> "power saver"
-                else -> null
+            val reason = blockedReason(source.width, source.height)
+            if (reason == "low memory") {
+                stopForMemory()
+                return
             }
             if (reason != null) {
                 status = reason
@@ -91,14 +116,14 @@ internal class FrameInterpolation(context: Context, blocked: String?) {
                     h = source.height
                     reset()
                     previous = ByteBuffer.allocateDirect(w * h * 4)
-                    model?.let { configure(it) }
+                    model?.let { if (!configure(it)) return }
                 }
                 val last = checkNotNull(previous)
                 val duration = source.timeUs - pts
                 if (pts != Long.MIN_VALUE && duration in 33000L..85000L) {
                     val engine = model ?: RifeModel.open(modelFile).also {
                         model = it
-                        configure(it)
+                        if (!configure(it)) return
                     }
                     val frame = acquire()
                     middle = frame
@@ -122,7 +147,7 @@ internal class FrameInterpolation(context: Context, blocked: String?) {
                         if (p95 > budgetUs) {
                             if (engine.dynamic && tier > 0) {
                                 tier--
-                                configure(engine)
+                                if (!configure(engine)) return
                             } else {
                                 status = "budget / p95=${p95 / 1000}ms"
                                 stopped = true
@@ -144,6 +169,8 @@ internal class FrameInterpolation(context: Context, blocked: String?) {
                 last.put(pixels.duplicate().apply { position(0); limit(w * h * 4) })
                 last.flip()
                 pts = source.timeUs
+            } catch (_: OutOfMemoryError) {
+                stopForMemory()
             } catch (error: Exception) {
                 android.util.Log.w("CoveVideo", "RIFE stopped: ${error.javaClass.simpleName}")
                 status = "inference failed"

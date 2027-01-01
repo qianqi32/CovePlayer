@@ -62,7 +62,7 @@ internal class RifeModel private constructor(private val session: OrtSession) : 
             }
             try {
                 return RifeModel(session)
-            } catch (failure: Exception) {
+            } catch (failure: Throwable) {
                 session.close()
                 throw failure
             }
@@ -114,10 +114,12 @@ internal class RifeModel private constructor(private val session: OrtSession) : 
         }
     }
 
-    fun configure(targetWidth: Int, targetHeight: Int) {
+    fun configure(targetWidth: Int, targetHeight: Int, remainingBytes: Long): Boolean {
         clearTensors()
         width = if (dynamic) targetWidth else fixedWidth
         height = if (dynamic) targetHeight else fixedHeight
+        // 至多七个输入平面、三个输出平面和一份原生 RGBA 暂存。
+        if (width.toLong() * height * 11 * 4 > remainingBytes) return false
         fun tensor(name: String, shape: LongArray, table: MutableMap<String, OnnxTensor>, halfFrom: Int? = null): ByteBuffer {
             val count = shape.fold(1) { n, size -> n * size.toInt() }
             val data = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
@@ -141,6 +143,7 @@ internal class RifeModel private constructor(private val session: OrtSession) : 
             tensor(name, actual, feeds, 0)
         }
         rgb = tensor(output.key, imageShape(3), results)
+        return true
     }
 
     fun midpoint(handle: Long, previous: ByteBuffer, current: ByteBuffer, dest: ByteBuffer, w: Int, h: Int) {
