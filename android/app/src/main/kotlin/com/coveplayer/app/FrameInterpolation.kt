@@ -14,6 +14,7 @@ import kotlin.math.roundToInt
 internal class FrameInterpolation(context: Context, blocked: String?, private val frameBudgetBytes: Int) {
     // 插帧的历史帧独立于解码输出池。
     private val frameCount = CoveFfmpegVideoRenderer.INTERPOLATED_OUTPUTS + 1
+    private val appContext = context.applicationContext
     private val modelFile = RifeModel.file(context)
     private val power = context.getSystemService(PowerManager::class.java)
     private val memory = context.getSystemService(ActivityManager::class.java)
@@ -67,6 +68,7 @@ internal class FrameInterpolation(context: Context, blocked: String?, private va
         private var w = 0
         private var h = 0
         private var stopped = false
+        private val modelVersion = modelFile.lastModified()
         private val latencies = LongArray(20)
         private var samples = 0
         private var tier = if (Runtime.getRuntime().availableProcessors() >= 8) 2 else 1
@@ -143,6 +145,9 @@ internal class FrameInterpolation(context: Context, blocked: String?, private va
                     latencies[samples++] = elapsedUs
                     if (samples == latencies.size || elapsedUs > budgetUs * 3) {
                         p95 = latencies.copyOf(samples).sortedArray()[(samples * 95 - 1) / 100]
+                        if (samples == latencies.size || p95 > budgetUs) {
+                            PlaybackCapabilities.sample(appContext, modelVersion, engine.width, engine.height, p95, budgetUs)
+                        }
                         samples = 0
                         if (p95 > budgetUs) {
                             if (engine.dynamic && tier > 0) {

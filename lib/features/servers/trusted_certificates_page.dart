@@ -60,9 +60,10 @@ Future<bool> reviewCertificate(
     }
     return true;
   } on Object {
-    if (context.mounted)
+    if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('未能保存证书信任记录')));
+    }
     return false;
   }
 }

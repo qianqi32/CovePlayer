@@ -101,8 +101,9 @@ class TrustedCertificateStore extends ChangeNotifier {
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
       _channel.setMethodCallHandler((call) async {
-        if (call.method == 'rejected')
+        if (call.method == 'rejected') {
           report(TrustedServerCertificate.fromJson(call.arguments as Map));
+        }
       });
       await _sync(_records);
     }

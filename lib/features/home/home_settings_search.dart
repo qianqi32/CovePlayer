@@ -795,6 +795,13 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     keywords: ['subtitle', 'delay', 'mpv', '字幕', '延迟'],
   ),
   _SettingsSearchEntry(
+    id: 'device-capabilities',
+    destination: _SettingsDestination.player,
+    title: '设备播放能力体检',
+    keywords: ['硬解', 'Vulkan', 'RIFE', '推荐设置'],
+    supportedOnWindows: false,
+  ),
+  _SettingsSearchEntry(
     id: 'player-engine',
     destination: _SettingsDestination.player,
     title: '播放内核',

@@ -782,6 +782,7 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                     }
                     "mediaCodecs" -> result.success(deviceMediaCodecs())
+                    "playbackCapabilities" -> result.success(PlaybackCapabilities.inspect(this))
                     "displayHdrTypes" -> {
                         val types = window.decorView.display?.let(DoviBridge::getDisplayHdrTypes)
                         result.success(types?.asList()?.mapNotNull { type ->

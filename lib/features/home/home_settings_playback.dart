@@ -2,6 +2,10 @@ part of 'home_page.dart';
 
 extension _HomeSettingsPlayback on _SettingsTabState {
   List<Widget> _playbackBehaviorTiles(BuildContext context) => [
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+      CoveSettingsTile(icon: Icons.speed, title: '设备播放能力体检',
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => DeviceCapabilityPage(preferences)))),
     ...externalSearchTiles(context, preferences, sessionController),
     CoveSettingsSwitchTile(
       icon: Icons.album_outlined,

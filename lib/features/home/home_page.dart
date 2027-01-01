@@ -10,6 +10,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'dart:async';
 import '../servers/trusted_certificates_page.dart';
+import 'device_capability_page.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 

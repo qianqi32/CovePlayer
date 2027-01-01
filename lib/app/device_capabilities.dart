@@ -56,6 +56,11 @@ abstract final class DeviceCapabilities {
     }
   }
 
+  static Future<Map<String, dynamic>> inspectPlayback() async {
+    await initialize();
+    return (await _channel.invokeMapMethod<String, dynamic>('playbackCapabilities'))!;
+  }
+
   static Future<void> setHighestRefreshRate(bool enabled) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await _channel.invokeMethod<void>('setHighestRefreshRate', {

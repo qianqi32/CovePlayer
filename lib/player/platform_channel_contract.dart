@@ -38,6 +38,7 @@ abstract final class CovePlatformChannels {
   static const deviceCapabilitiesMethods = <String>{
     'memoryInfo',
     'mediaCodecs',
+    'playbackCapabilities',
     'displayHdrTypes',
     'setPlaybackFrameRate',
     'setHighestRefreshRate',

@@ -147,8 +147,9 @@ class _CoveProxyClient extends http.BaseClient {
           'host',
           'content-length',
           'transfer-encoding',
-        }.contains(name))
+        }.contains(name)) {
           continue;
+        }
         if (toGet && name.startsWith('content-')) continue;
         if (!sameOrigin &&
             !const {

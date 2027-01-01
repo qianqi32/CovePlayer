@@ -25,8 +25,9 @@ extension _MpvRender on _MpvVideoState {
     };
     try {
       await native.setProperty('gpu-api', plan.gpuApi, throwOnError: true);
-      if (await native.getProperty('gpu-api') != plan.gpuApi)
+      if (await native.getProperty('gpu-api') != plan.gpuApi) {
         throw StateError('gpu-api');
+      }
       MpvDvCache.local.vulkan = true;
     } on Object {
       MpvDvCache.local.vulkan = false;
@@ -36,8 +37,9 @@ extension _MpvRender on _MpvVideoState {
         event: 'mpv_dv_vulkan_fallback_opengl',
       );
       await native.setProperty('gpu-api', 'opengl', throwOnError: true);
-      if (await native.getProperty('gpu-api') != 'opengl')
+      if (await native.getProperty('gpu-api') != 'opengl') {
         throw StateError('OpenGL unavailable');
+      }
     } finally {
       unawaited(MpvDvCache.local.save());
     }
@@ -60,8 +62,9 @@ extension _MpvRender on _MpvVideoState {
     List<String?> values,
     Future<String?> Function(String) read,
   ) async {
-    if (!_reportedFirstFrame || defaultTargetPlatform != TargetPlatform.android)
+    if (!_reportedFirstFrame || defaultTargetPlatform != TargetPlatform.android) {
       return;
+    }
     if (values[0] != null) _finishDv(values[0] != 'no');
     final extra = await Future.wait(
       [
