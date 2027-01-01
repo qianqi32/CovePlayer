@@ -57,8 +57,12 @@ void main() {
   test(
     'Windows player enforces dark cinema theme regardless of host app theme',
     () {
-      expect(playerView, contains('ThemeData.dark(useMaterial3: true)'));
-      expect(playerView, contains('CoveWindowsFluentTheme(child: playerBody)'));
+      expect(playerView, contains('_themedPlayer(context, playerBody)'));
+      expect(playerSurfaces, contains('ThemeData.dark(useMaterial3: true)'));
+      expect(
+        playerSurfaces,
+        contains('CoveWindowsFluentTheme(child: playerBody)'),
+      );
       expect(coveDesignSystem, contains('showCoveDesktopPopoverMenu'));
       expect(coveFluent, contains('showCoveDesktopPopoverMenu'));
       expect(

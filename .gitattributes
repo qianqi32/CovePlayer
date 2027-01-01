@@ -1,0 +1,7 @@
+# 保留已打包的 Anime4K 着色器原始换行，确保各平台资源内容一致。
+assets/shaders/Anime4K_AutoDownscalePre_*.glsl text eol=crlf
+assets/shaders/Anime4K_Restore_CNN_*.glsl text eol=crlf
+assets/shaders/Anime4K_Upscale_CNN_*.glsl text eol=crlf
+assets/shaders/Anime4K_Upscale_Denoise_CNN_*.glsl text eol=crlf
+assets/shaders/Anime4K_Clamp_Highlights.glsl text eol=lf
+assets/shaders/adaptive-sharpen.glsl text eol=lf
