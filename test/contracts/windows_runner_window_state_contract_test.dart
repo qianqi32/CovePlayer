@@ -165,25 +165,22 @@ void main() {
     );
   });
 
-  test('Windows runner guards WM_GETOBJECT unless accessibility is active', () {
-    final flutterWindow = runnerFile('flutter_window.cpp');
-
-    expect(
-      flutterWindow,
-      contains('bool ShouldForwardAccessibilityGetObject()'),
-    );
-    expect(flutterWindow, contains('SPI_GETSCREENREADER'));
-    expect(flutterWindow, contains('COVE_ENABLE_WINDOWS_ACCESSIBILITY'));
-    expect(
-      flutterWindow,
-      contains(
-        'if (message == WM_GETOBJECT && !ShouldForwardAccessibilityGetObject())',
-      ),
-    );
-    expect(
-      flutterWindow,
-      contains('return DefWindowProc(window, message, wparam, lparam);'),
-    );
+  test('Windows 两个窗口都将无障碍消息交给 Flutter 和系统处理', () {
+    final source = runnerFile('flutter_window.cpp');
+    expect(source, isNot(contains('WM_GETOBJECT')));
+    expect(source, isNot(contains('COVE_ENABLE_WINDOWS_ACCESSIBILITY')));
+    for (final handle in ['window', 'hwnd']) {
+      expect(
+        source,
+        contains('HandleTopLevelWindowProc($handle, message, wparam,'),
+      );
+      expect(
+        source,
+        contains(
+          'Win32Window::MessageHandler($handle, message, wparam, lparam)',
+        ),
+      );
+    }
   });
 
   test('Windows runner implements secondary monitor blackout and ITaskbarList3 controls', () {
