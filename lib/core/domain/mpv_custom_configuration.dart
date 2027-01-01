@@ -15,6 +15,11 @@ class MpvCustomConfiguration {
   final List<String> rejectedLines;
 
   static const _ownedByPlayer = <String>{
+    'video-sync',
+    'interpolation',
+    'tscale',
+    'vd-lavc-dr',
+    'vd-lavc-o',
     'vo',
     'gpu-api',
     'gpu-context',
@@ -34,20 +39,9 @@ class MpvCustomConfiguration {
     'secondary-sid',
     'user-agent',
     'referrer',
-    'http-header-fields',
     'http-proxy',
     'tls-verify',
     'tls-ca-file',
-    'config',
-    'config-dir',
-    'load-config',
-    'load-config-file',
-    'include',
-    'input-conf',
-    'script',
-    'scripts',
-    'glsl-shader',
-    'glsl-shaders',
     'keep-open',
     'idle',
     'sub-border-style',
@@ -87,25 +81,27 @@ class MpvCustomConfiguration {
   };
 
   static const pictureControls = {
-    'brightness': '亮度', 'contrast': '对比度', 'saturation': '饱和度',
-    'gamma': '伽马', 'hue': '色相',
+    'brightness': '亮度',
+    'contrast': '对比度',
+    'saturation': '饱和度',
+    'gamma': '伽马',
+    'hue': '色相',
   };
 
-  static const _allowed = <String>{
-    'deband',
-    'deband-iterations',
-    'deband-threshold',
-    'deband-range',
-    'deband-grain',
-    'scale',
-    'cscale',
-    'dscale',
-    'sigmoid-upscaling',
-    'correct-downscaling',
-    'linear-downscaling',
-    'video-sync',
-    'framedrop',
-  };
+  static final _forbidden = RegExp(
+    r'^(config|load-config|include|input|log-file|scripts?|load-scripts|glsl-shaders?|'
+    r'http-header-fields|tls|stream-record|stream-dump|dumpfile|screenshot|write-filename-in-watch-later-config|'
+    r'watch-later|save-position-on-quit|sub-files?|audio-files?|external-files?|playlist|'
+    r'demuxer-lavf-o|o|output|ytdl|profile|apply-profile|vf|af|lavfi-complex|'
+    r'options|user-data|cache-dir|gpu-shader-cache-dir|icc-profile|msg-log-level)(-|$)',
+  );
+
+  String get summary => [
+    if (options.isNotEmpty)
+      '下次播放交给 MPV 应用（以当前内核支持为准）\n${options.map((e) => e.name).join("、")}',
+    ...rejectedLines,
+    if (options.isEmpty && rejectedLines.isEmpty) '使用应用默认配置',
+  ].join('\n');
 
   static MpvCustomConfiguration parse(String source) {
     final options = <String, String>{};
@@ -120,10 +116,13 @@ class MpvCustomConfiguration {
         continue;
       }
       final rawName = trimmed.substring(0, separator).trim();
-      final name = rawName.startsWith('--')
-          ? rawName.substring(2)
-          : rawName;
+      final name = rawName.startsWith('--') ? rawName.substring(2) : rawName;
       final value = trimmed.substring(separator + 1).trim();
+      if (!RegExp(r'^[a-z0-9][a-z0-9-]*$').hasMatch(name) ||
+          _forbidden.hasMatch(name.replaceFirst(RegExp('^no-'), ''))) {
+        rejectedLines.add('第 $lineNumber 行的 $name 因安全策略禁止，已跳过');
+        continue;
+      }
       if (_ownedByPlayer.contains(name)) {
         rejectedLines.add('第 $lineNumber 行的 $name 由播放器管理，已跳过');
         continue;
@@ -134,9 +133,6 @@ class MpvCustomConfiguration {
           rejectedLines.add('第 $lineNumber 行的 $name 需要 -100 到 100 的整数，已跳过');
           continue;
         }
-      } else if (!_allowed.contains(name)) {
-        rejectedLines.add('第 $lineNumber 行的 $name 不受支持，已跳过');
-        continue;
       }
       if (value.isNotEmpty &&
           (value.length > 1024 ||

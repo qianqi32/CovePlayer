@@ -19,6 +19,9 @@
 | 拍子校准 | 音频与字幕延迟面板，MPV / Media3 按音频设备记忆。Media3 蓝牙和倍速切 PCM | 播放器字幕抽屉，MPV 音频与字幕拍子校准。Android 音频路由及 Media3 专属处理豁免 |
 | 源站流量与播放辅助 | API 和海报独立排队、字幕设置 → 仅外语自动开启字幕，触控上角取消进退。Android 10 起截图保存到相册并可打开、分享 | 相同请求队列及字幕策略，截图保存至下载目录并可打开、定位。触控取消仅适用于移动手势 |
 | MPV 网络恢复 | 断流重连、首帧前 503 超时、解码队列，Android 低内存通知分级收缩缓存 | 共用 MPV 网络恢复和解码策略，系统内存回调仅 Android 提供 |
+| MPV 画质体检 | 播放设置 → 设备播放能力体检。Android MediaCodec、DoviBridge、MPV 参数回读和 RIFE 耗时用于推荐，硬解探测可重置 | Windows 保持现有输出。MediaCodec、Android GPU 及 Exo 模型记录仅适用于 Android，回读参数不证明屏幕实际进入 HDR |
+| 自签证书 | 安全设置逐台核对或撤销本机证书，覆盖 API、图片、WebDAV、Exo 及其离线下载 | 共用本机证书页面和 Dart 网络策略。MPV 直连仍受独立验证开关控制，信任表不随 WebDAV 同步 |
+| MPV 设置与音乐 | MPV Smooth、配置分类、音乐场景与进阶滤镜。运行日志页可主动开启 MPV 脱敏文件记录，保留最近 10 份、总计最多 20 MB | 同步覆盖内置 MPV。进阶滤镜依赖当前 FFmpeg 构建，外部播放器不受应用内滤镜控制 |
 | Media3 杜比与 HDR | Android Exo 对非加密 MP4、MKV 的 P7 按能力选择原生、P8.1 转换或 HEVC 基础层，解码或 RPU 转换失败时有限回退。P5 可按兜底偏好切换 MPV 软件重映射。播放信息显示解码前识别的 HDR10+ / HDR Vivid、转换路径及 AudioTrack 输出。电视设备在兼容配置下请求隧道播放 | MediaCodec、AudioTrack 和隧道播放为 Android 专属，Windows 保持 MPV / MDK 输出。识别元数据不代表显示端已启用对应 HDR 模式 |
 | Exo 合成杜比与 HDR Vivid | 默认保留原始 HDR。对兼容的 10 位 HEVC 点播可在 P8 设备合成 P8.1（HDR10 静态或 HDR10+ 单窗口 MaxRGB）或 P8.4（HLG），关键帧用 libdovi 复核。失败回原片。HDR Vivid 解析 CUVA MaxRGB、统计并原样送解码器 | Android MediaCodec 专属，Windows 保留现有输出。Android 公开显示接口没有统一的 Vivid 能力标志 |
 | Exo 视频软解 | Android 的软件优先模式及系统解码失败时可用内置 FFmpeg 解码非加密、无旋转的 SDR AVC / HEVC / VP8 / VP9 / MPEG-2 / MPEG-4。仅硬解时不注册 | 专属于 Media3，Windows 沿用 MPV / MDK 的解码设置 |

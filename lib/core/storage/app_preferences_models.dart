@@ -296,6 +296,10 @@ class MusicSoundPreferences {
     this.balance = 0,
     this.preampDb = 0,
     this.skipSilence = false,
+    this.loudness = false,
+    this.compression = false,
+    this.crossfeed = false,
+    this.deesser = false,
   });
 
   final bool equalizerEnabled;
@@ -306,6 +310,10 @@ class MusicSoundPreferences {
   final int balance;
   final int preampDb;
   final bool skipSilence;
+  final bool loudness;
+  final bool compression;
+  final bool crossfeed;
+  final bool deesser;
 
   @override
   bool operator ==(Object other) =>
@@ -317,6 +325,10 @@ class MusicSoundPreferences {
       other.balance == balance &&
       other.preampDb == preampDb &&
       other.skipSilence == skipSilence &&
+      other.loudness == loudness &&
+      other.compression == compression &&
+      other.crossfeed == crossfeed &&
+      other.deesser == deesser &&
       other.bandGains.length == bandGains.length &&
       List.generate(
         bandGains.length,
@@ -332,6 +344,10 @@ class MusicSoundPreferences {
     balance,
     preampDb,
     skipSilence,
+    loudness,
+    compression,
+    crossfeed,
+    deesser,
     Object.hashAll(bandGains),
   );
 
@@ -344,6 +360,10 @@ class MusicSoundPreferences {
     int? balance,
     int? preampDb,
     bool? skipSilence,
+    bool? loudness,
+    bool? compression,
+    bool? crossfeed,
+    bool? deesser,
   }) => MusicSoundPreferences(
     equalizerEnabled: equalizerEnabled ?? this.equalizerEnabled,
     bandGains: bandGains ?? this.bandGains,
@@ -353,6 +373,10 @@ class MusicSoundPreferences {
     balance: balance ?? this.balance,
     preampDb: preampDb ?? this.preampDb,
     skipSilence: skipSilence ?? this.skipSilence,
+    loudness: loudness ?? this.loudness,
+    compression: compression ?? this.compression,
+    crossfeed: crossfeed ?? this.crossfeed,
+    deesser: deesser ?? this.deesser,
   );
 
   Map<String, Object> toJson() => {
@@ -364,6 +388,10 @@ class MusicSoundPreferences {
     'balance': balance,
     'preampDb': preampDb,
     'skipSilence': skipSilence,
+    'loudness': loudness,
+    'compression': compression,
+    'crossfeed': crossfeed,
+    'deesser': deesser,
   };
 
   static MusicSoundPreferences? fromJson(Object? value) {
@@ -391,6 +419,9 @@ class MusicSoundPreferences {
             (balance is! int || balance < -100 || balance > 100)) ||
         (preampDb != null &&
             (preampDb is! int || preampDb < -12 || preampDb > 12)) ||
+        const ['loudness','compression','crossfeed','deesser'].any(
+          (key) => value[key] != null && value[key] is! bool,
+        ) ||
         (skipSilence != null && skipSilence is! bool)) {
       return null;
     }
@@ -406,6 +437,10 @@ class MusicSoundPreferences {
       balance: balance as int? ?? 0,
       preampDb: preampDb as int? ?? 0,
       skipSilence: skipSilence as bool? ?? false,
+      loudness: value['loudness'] as bool? ?? false,
+      compression: value['compression'] as bool? ?? false,
+      crossfeed: value['crossfeed'] as bool? ?? false,
+      deesser: value['deesser'] as bool? ?? false,
     );
   }
 }

@@ -800,6 +800,7 @@ class MpvVideo extends StatefulWidget {
     required this.speed,
     required this.anime4kMode,
     required this.customConfiguration,
+    this.smoothMotion = false,
     required this.gpuNextEnabled,
     required this.hdrSubtitleBrightnessEnabled,
     required this.hdrSubtitlePeakNits,
@@ -876,6 +877,7 @@ class MpvVideo extends StatefulWidget {
   final double speed;
   final Anime4kMode anime4kMode;
   final String customConfiguration;
+  final bool smoothMotion;
   final bool gpuNextEnabled;
   final bool hdrSubtitleBrightnessEnabled;
   final int hdrSubtitlePeakNits;

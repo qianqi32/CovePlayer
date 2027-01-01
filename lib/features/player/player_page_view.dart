@@ -112,6 +112,9 @@ extension _PlayerPageView on _PlayerPageState {
                               anime4kMode: _preferences.anime4kMode,
                               customConfiguration:
                                   _preferences.mpvCustomConfiguration,
+                              smoothMotion: widget.preferences.playerUiPreferences.mpvSmoothMotionEnabled &&
+                                  !widget.preferences.playerUiPreferences.forceHighestRefreshRate &&
+                                  View.of(context).display.refreshRate <= 60.5,
                               gpuNextEnabled: _preferences.mpvGpuNextEnabled,
                               hdrSubtitleBrightnessEnabled:
                                   _isWindows &&

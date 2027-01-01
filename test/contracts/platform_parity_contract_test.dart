@@ -61,6 +61,11 @@ void main() {
     requires('$player/player_page_windows_tabs.dart', ['BeatCalibration(']);
     requires('lib/core/storage/player_ui_preferences.dart', ['audioRouteDelays']);
   });
+  test('MPV 平滑插帧和证书管理共用桌面与移动入口', () {
+    requires('lib/features/home/home_settings_search.dart', ["id: 'mpv-smooth'", "id: 'trusted-certificates'"]);
+    requires('lib/player/mpv_native_options_io.dart', ['applySmoothMotion(', 'musicSoundFilters(preferences)']);
+    requires('lib/core/storage/player_ui_decode.dart', ["readBool('mpvSmoothMotionEnabled', false)"]);
+  });
   const library = 'lib/features/library';
   const android = 'android/app/src/main/kotlin/com/coveplayer/app';
 

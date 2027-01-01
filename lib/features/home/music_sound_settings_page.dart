@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/cove_localizations.dart';
+import 'music_sound_presets.dart';
 import '../../app/cove_settings.dart';
 import '../../core/storage/app_preferences.dart';
 
@@ -19,6 +20,22 @@ class MusicSoundSettingsPage extends StatelessWidget {
       return CoveSettingsPage(
         title: context.l10n.text('音乐音效'),
         children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final name in [...musicSoundPresets.keys, '自定义'])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: musicPresetName(sound) == name,
+                  onSelected: name == '自定义'
+                      ? null
+                      : (_) => preferences.setMusicSoundPreferences(
+                          musicSoundPresets[name]!,
+                        ),
+                ),
+            ],
+          ),
           CoveSettingsSection(
             children: [
               CoveSettingsSwitchTile(
@@ -60,6 +77,22 @@ class MusicSoundSettingsPage extends StatelessWidget {
                   ),
                 ),
               ],
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final name in [...musicSoundPresets.keys, '自定义'])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: musicPresetName(sound) == name,
+                  onSelected: name == '自定义'
+                      ? null
+                      : (_) => preferences.setMusicSoundPreferences(
+                          musicSoundPresets[name]!,
+                        ),
+                ),
             ],
           ),
           CoveSettingsSection(
@@ -133,6 +166,43 @@ class MusicSoundSettingsPage extends StatelessWidget {
                 value: sound.skipSilence,
                 onChanged: (value) => preferences.setMusicSoundPreferences(
                   sound.copyWith(skipSilence: value),
+                ),
+              ),
+            ],
+          ),
+          ExpansionTile(
+            title: const Text('MPV 进阶音效'),
+            children: [
+              CoveSettingsSwitchTile(
+                icon: Icons.tune,
+                title: '响度标准化',
+                value: sound.loudness,
+                onChanged: (v) => preferences.setMusicSoundPreferences(
+                  sound.copyWith(loudness: v),
+                ),
+              ),
+              CoveSettingsSwitchTile(
+                icon: Icons.tune,
+                title: '夜间动态压缩',
+                value: sound.compression,
+                onChanged: (v) => preferences.setMusicSoundPreferences(
+                  sound.copyWith(compression: v),
+                ),
+              ),
+              CoveSettingsSwitchTile(
+                icon: Icons.tune,
+                title: '耳机声场 Crossfeed',
+                value: sound.crossfeed,
+                onChanged: (v) => preferences.setMusicSoundPreferences(
+                  sound.copyWith(crossfeed: v),
+                ),
+              ),
+              CoveSettingsSwitchTile(
+                icon: Icons.tune,
+                title: '人声齿音抑制',
+                value: sound.deesser,
+                onChanged: (v) => preferences.setMusicSoundPreferences(
+                  sound.copyWith(deesser: v),
                 ),
               ),
             ],

@@ -50,6 +50,7 @@ extension _MpvOptions on _MpvVideoState {
         return;
       }
     }
+    if (!widget.isMusic) return;
     try {
       _musicSoundFilterApplied = await applyMpvMusicSound(
         _player,
@@ -132,6 +133,7 @@ extension _MpvOptions on _MpvVideoState {
           anime4kMode: widget.anime4kMode,
           customConfiguration: widget.customConfiguration,
           gpuNextEnabled: widget.gpuNextEnabled,
+          smoothMotion: widget.smoothMotion && !widget.isMusic && !widget.hdr && !_dvSoftwareRetry,
           hdrSubtitleBrightnessEnabled: widget.hdrSubtitleBrightnessEnabled,
           hdrSubtitlePeakNits: widget.hdrSubtitlePeakNits,
           hdrToneMapping: widget.hdrToneMapping,
@@ -216,6 +218,8 @@ extension _MpvOptions on _MpvVideoState {
                   : widget.controller.activeAnime4kMode ?? widget.anime4kMode,
               customConfiguration: widget.customConfiguration,
               gpuNextEnabled: widget.gpuNextEnabled,
+              smoothMotion: widget.smoothMotion && !widget.isMusic &&
+                  !widget.hdr && !_dvSoftwareRetry && _dvProfile == null,
               hdrSubtitleBrightnessEnabled: widget.hdrSubtitleBrightnessEnabled,
               hdrSubtitlePeakNits: widget.hdrSubtitlePeakNits,
               hdrToneMapping: widget.hdrToneMapping,

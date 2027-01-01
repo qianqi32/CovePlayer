@@ -207,7 +207,7 @@ extension _MpvOpening on _MpvVideoState {
       if (status != null) _handlePlayerError('HTTP error $status');
     }
     if (defaultTargetPlatform == TargetPlatform.android &&
-        !_dvSoftwareRetry && _dvProfile == 7 &&
+        !_dvSoftwareRetry && _dvProfile == 7 && _dvHardwareActive &&
         widget.dolbyVisionMode == MpvDolbyVisionMode.hardware &&
         log.prefix.startsWith('ffmpeg') &&
         (log.text.contains('Dolby Vision RPU conversion failed') ||
@@ -314,6 +314,8 @@ extension _MpvOpening on _MpvVideoState {
       if (_disposed) return;
       await native.setProperty('hwdec', 'no', throwOnError: true);
       if (_disposed) return;
+      await native.setProperty('interpolation', 'no', throwOnError: true);
+      await native.setProperty('video-sync', 'audio', throwOnError: true);
       _enhancementStatus = 'P7 硬件路径失败，已请求软件重映射';
     } on Object {
       if (_disposed) return;
@@ -343,10 +345,14 @@ extension _MpvOpening on _MpvVideoState {
         final supported = codecs.contains('dv$profile');
         final convert = profile == 7 && !supported && codecs.contains('dv8');
         // P5 没有可直接显示的兼容基础层，不能剥离元数据后按普通 HEVC 播放。
-        final plan=resolveMpvDvPlan(dvProfile:profile,mode:widget.dolbyVisionMode,
-          profiles:codecs,history:MpvDvCache.local.state(profile!));
-        final reshape=plan.hwdec=='no';
-        await _beginDv(native,plan);
+        final plan = resolveMpvDvPlan(
+          dvProfile: profile,
+          mode: widget.dolbyVisionMode,
+          profiles: codecs,
+          history: MpvDvCache.local.state(profile!),
+        );
+        final reshape = plan.hwdec == 'no';
+        await _beginDv(native, plan);
         final mode = convert
             ? 'convert'
             : supported
@@ -386,7 +392,7 @@ extension _MpvOpening on _MpvVideoState {
         }
         await native.setProperty('dither', 'fruit', throwOnError: false);
         _dvProfile = profile;
-        _dvHardwarePending=!reshape;
+        _dvHardwareActive = _dvHardwarePending = !reshape;
         _enhancementStatus = reshape
             ? '请求 gpu-next 软件重映射'
             : convert

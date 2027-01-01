@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'crash_report.dart';
+import '../../player/mpv_log_rotation_stub.dart' if (dart.library.io) '../../player/mpv_log_rotation.dart';
 
 enum RuntimeDiagnosticLevel { info, warning, error }
 
@@ -38,7 +39,7 @@ class RuntimeDiagnosticEvent {
 /// Errors, warnings and completed frame reports take priority over routine
 /// information when the buffer fills. Successful network details
 /// are marked verbose and are retained only while the user has enabled the
-/// temporary enhanced logging mode. No event is written to disk automatically.
+/// temporary enhanced logging mode. MPV file recording requires a separate opt-in.
 class RuntimeDiagnosticLog extends ChangeNotifier {
   RuntimeDiagnosticLog({DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -59,6 +60,7 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
     final until = _enhancedUntil;
     if (until == null) return false;
     if (!_clock().isBefore(until)) {
+      writingMpvLogs = false;
       _enhancedUntil = null;
       _enhancedTimer?.cancel();
       _enhancedTimer = null;
@@ -76,6 +78,7 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
     _enhancedUntil = _clock().add(safeDuration);
     _enhancedTimer?.cancel();
     _enhancedTimer = Timer(safeDuration, () {
+      writingMpvLogs = false;
       _enhancedUntil = null;
       _enhancedTimer = null;
       notifyListeners();
@@ -84,6 +87,7 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
   }
 
   void disableEnhancedLogging() {
+    writingMpvLogs = false;
     _enhancedUntil = null;
     _enhancedTimer?.cancel();
     _enhancedTimer = null;
@@ -109,8 +113,12 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
       if (!RegExp(r'^[a-z][a-z0-9_]{0,31}$').hasMatch(key)) continue;
       final value = entry.value;
       if (value == null) continue;
+      final raw = event == 'mpv_native_log' && key == 'message'
+          ? '$value'.replaceAll(RegExp(r'(?:cookie|authorization|token|api[_-]?key)\s*[:=][^\r\n]*',
+              caseSensitive: false), '<redacted>')
+          : '$value';
       final safeValue = CrashSanitizer.redact(
-        '$value',
+        raw,
         maximumLength: 240,
         emptyFallback: '',
       );
@@ -133,6 +141,11 @@ class RuntimeDiagnosticLog extends ChangeNotifier {
       _events.removeAt(infoIndex >= 0 ? infoIndex : 0);
     }
     _events.add(item);
+    if (enhancedLogging && writingMpvLogs && event.startsWith('mpv_')) {
+      recordMpvLog(item.toPlainText(), () => record(
+        level: RuntimeDiagnosticLevel.error, category: RuntimeDiagnosticCategory.playback,
+        event: 'diagnostic_file_write_failed'));
+    }
     notifyListeners();
   }
 

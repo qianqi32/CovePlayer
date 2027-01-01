@@ -94,6 +94,7 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     ),
     exoHdrMode: choice(ExoHdrMode.values, 'exoHdrMode', ExoHdrMode.original),
     exoInterpolation: readBool('exoInterpolation', false),
+    mpvSmoothMotionEnabled: readBool('mpvSmoothMotionEnabled', false),
     mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {
       final int nits
           when const {0, 203, 300, 400, 600, 1000}.contains(nits) =>

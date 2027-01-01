@@ -127,6 +127,7 @@ extension _PlayerPageNativeEvents on _PlayerPageState {
         dvDetails: _sourceDvDetails,
         mpvDvProfile: snapshot.dvProfile,
         enhancementStatus: snapshot.enhancementStatus,
+        renderTelemetry: snapshot.renderTelemetry,
         displayHdr: _inspectorSnapshot.displayHdr,
         renderPath: snapshot.renderPath,
         videoFrameRate: snapshot.videoFrameRate,

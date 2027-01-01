@@ -1,5 +1,12 @@
 part of 'home_page.dart';
 
+Future<void> _showConfigSummary(BuildContext context, String source) =>
+    showCoveDialog<void>(context, builder: (ctx) => CoveDialog(
+      title: const Text('mpv.conf 配置分类'),
+      content: SingleChildScrollView(child: Text(MpvCustomConfiguration.parse(source).summary)),
+      actions: [CoveDialogAction(label: '知道了', onPressed: () => Navigator.pop(ctx))],
+    ));
+
 extension _HomeSettingsEngines on _SettingsTabState {
   Widget _cacheUsageTile(BuildContext context, {required bool mpv}) =>
       CoveSettingsTile(
@@ -51,6 +58,14 @@ extension _HomeSettingsEngines on _SettingsTabState {
 
   List<Widget> _mpvTiles(BuildContext context, {bool grouped = false}) => [
     if (!kIsWeb) ...[
+      CoveSettingsSwitchTile(
+        icon: Icons.motion_photos_on_outlined,
+        title: 'MPV Smooth 平滑插帧',
+        subtitle: '使用显示同步与帧混合，高刷新率、HDR 和音乐播放时停用',
+        value: preferences.playerUiPreferences.mpvSmoothMotionEnabled,
+        onChanged: (value) => preferences.setPlayerUiPreferences(
+          preferences.playerUiPreferences.copyWith(mpvSmoothMotionEnabled: value)),
+      ),
       CoveSettingsChoiceTile<StreamingCacheSize>(
         icon: Icons.sd_storage_outlined,
         title: '在线磁盘缓存上限',
@@ -321,11 +336,7 @@ extension _HomeSettingsEngines on _SettingsTabState {
       final text = utf8.decode(bytes, allowMalformed: false);
       await preferences.setMpvCustomConfiguration(text);
       if (context.mounted) {
-        showCoveFeedback(
-          context,
-          context.l10n.text('mpv.conf 已导入'),
-          severity: CoveFeedbackSeverity.success,
-        );
+        await _showConfigSummary(context, text);
       }
     } on Object catch (error) {
       if (context.mounted) {
@@ -424,7 +435,7 @@ extension _HomeSettingsEngines on _SettingsTabState {
             controller: input,
             minLines: 10,
             maxLines: 18,
-            placeholder: 'deband=yes\nscale=bilinear\n# 仅允许画质与同步参数',
+            placeholder: 'deband=yes\nscale=bilinear\n# 保存后查看配置分类',
           ),
         ),
         actions: [
@@ -444,6 +455,7 @@ extension _HomeSettingsEngines on _SettingsTabState {
     if (value == null) return;
     try {
       await preferences.setMpvCustomConfiguration(value);
+      if (context.mounted) await _showConfigSummary(context, value);
     } on Object catch (error) {
       if (context.mounted) {
         showCoveFeedback(
@@ -468,6 +480,7 @@ extension _HomeSettingsEngines on _SettingsTabState {
       preferences.setMpvBufferTimeLimit(BufferTimeLimit.seconds60),
       preferences.setMpvBufferByteLimit(BufferByteLimit.mib64),
       preferences.setAnime4kMode(Anime4kMode.off),
+      preferences.setPlayerUiPreferences(preferences.playerUiPreferences.copyWith(mpvSmoothMotionEnabled: false)),
       preferences.setSecondarySubtitlePosition(0),
       preferences.setPrimaryAssOverride(SubtitleAssOverride.no),
       preferences.setSecondaryAssOverride(SubtitleAssOverride.strip),

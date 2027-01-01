@@ -1,3 +1,5 @@
+import 'mpv_dv_render_policy.dart';
+
 class PlaybackVideoTrack {
   const PlaybackVideoTrack({
     required this.id,
@@ -58,6 +60,7 @@ class PlaybackVideoSnapshot {
     this.renderPath,
     this.dvProfile,
     this.enhancementStatus,
+    this.renderTelemetry,
     this.audioDecoder,
     this.audioSampleRate,
     this.audioChannels,
@@ -85,6 +88,7 @@ class PlaybackVideoSnapshot {
   final String? renderPath;
   final int? dvProfile;
   final String? enhancementStatus;
+  final MpvRenderTelemetry? renderTelemetry;
   final String? audioDecoder;
   final int? audioSampleRate;
   final int? audioChannels;

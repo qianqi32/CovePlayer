@@ -13,6 +13,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   bool simpleStream = false,
   required Anime4kMode anime4kMode,
   required String customConfiguration,
+  bool smoothMotion = false,
   required bool gpuNextEnabled,
   required bool hdrSubtitleBrightnessEnabled,
   required int hdrSubtitlePeakNits,

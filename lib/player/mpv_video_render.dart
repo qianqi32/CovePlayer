@@ -6,11 +6,20 @@ extension _MpvRender on _MpvVideoState {
     if (previous == null) return;
     native.useAndroidGpuNext = false;
     for (final item in previous.entries) {
-      await native.setProperty(item.key, item.value, throwOnError: true);
+      try {
+        await native.setProperty(item.key, item.value, throwOnError: true);
+      } on Object {
+        RuntimeDiagnosticLog.instance.record(
+          level: RuntimeDiagnosticLevel.warning,
+          category: RuntimeDiagnosticCategory.playback,
+          event: 'mpv_dv_restore_failed',
+          fields: {'option': item.key},
+        );
+      }
     }
     _beforeDv = null;
     _dvSoftwareRetry = false;
-    _dvHardwarePending = false;
+    _dvHardwareActive = _dvHardwarePending = false;
     _dvProfile = null;
     _enhancementStatus = null;
     _telemetry = null;
@@ -20,7 +29,7 @@ extension _MpvRender on _MpvVideoState {
     _beforeDv = {
       'gpu-api': 'auto',
       'hdr-compute-peak': 'auto',
-      for (final key in ['vd-lavc-dr', 'hwdec', 'vd-lavc-o', 'dither', 'vo'])
+      for (final key in ['vd-lavc-dr', 'hwdec', 'vd-lavc-o', 'dither', 'vo', 'tone-mapping', 'target-colorspace-hint', 'video-sync', 'interpolation'])
         key: await native.getProperty(key),
     };
     try {
@@ -49,10 +58,17 @@ extension _MpvRender on _MpvVideoState {
       throwOnError: true,
     );
     await native.setProperty('vd-lavc-dr', plan.vdLavcDr, throwOnError: true);
+    await native.setProperty('tone-mapping', 'spline', throwOnError: true);
+    await native.setProperty('target-colorspace-hint', 'yes', throwOnError: true);
+    if (widget.smoothMotion) {
+      await native.setProperty('interpolation', 'no', throwOnError: true);
+      await native.setProperty('video-sync', 'audio', throwOnError: true);
+    }
   }
 
   void _finishDv(bool success) {
-    if (!_dvHardwarePending || _dvProfile == null) return;
+    if (!_dvHardwareActive || _dvProfile == null || (success && !_dvHardwarePending)) return;
+    if (!success) _dvHardwareActive = false;
     _dvHardwarePending = false;
     MpvDvCache.local.record(_dvProfile!, success);
     unawaited(MpvDvCache.local.save());

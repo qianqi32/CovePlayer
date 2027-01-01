@@ -140,6 +140,7 @@ class _SettingsSearchEntry {
     'auto-open-last-library' ||
     'proxy' ||
     'http2' ||
+    'trusted-certificates' ||
     'ignore-invalid-certificates' => _MobileSettingsPage.general,
     'home-widgets' => _MobileSettingsPage.components,
     'moviepilot' => _MobileSettingsPage.moviePilot,
@@ -182,6 +183,18 @@ class _SettingsSearchEntry {
 }
 
 const _windowsSearchEntries = <_SettingsSearchEntry>[
+  _SettingsSearchEntry(
+    id: 'mpv-smooth',
+    destination: _SettingsDestination.mpv,
+    title: 'MPV Smooth 平滑插帧',
+    keywords: ['smooth', '插帧', '帧混合'],
+  ),
+  _SettingsSearchEntry(
+    id: 'trusted-certificates',
+    destination: _SettingsDestination.experiments,
+    title: '已信任的自签证书',
+    keywords: ['NAS', '指纹', '撤销', 'TLS'],
+  ),
   _SettingsSearchEntry(
     id: 'custom-font',
     destination: _SettingsDestination.appearance,
@@ -434,6 +447,12 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     destination: _SettingsDestination.streaming,
     title: '缓冲及码率',
     keywords: ['network', 'bitrate', 'buffer', '网络', '码率', '蜂窝', '预缓冲'],
+  ),
+  _SettingsSearchEntry(
+    id: 'mpv-smooth',
+    destination: _SettingsDestination.mpv,
+    title: 'MPV Smooth 平滑插帧',
+    keywords: ['smooth', '插帧', '帧混合'],
   ),
   _SettingsSearchEntry(
     id: 'player-mpv',
@@ -799,6 +818,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     destination: _SettingsDestination.player,
     title: '设备播放能力体检',
     keywords: ['硬解', 'Vulkan', 'RIFE', '推荐设置'],
+    androidOnly: true,
     supportedOnWindows: false,
   ),
   _SettingsSearchEntry(
@@ -900,7 +920,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
   _SettingsSearchEntry(
     id: 'ignore-invalid-certificates',
     destination: _SettingsDestination.experiments,
-    title: '忽略 SSL 证书错误',
+    title: 'MPV 忽略 SSL 证书错误',
     keywords: ['ssl', 'tls', 'certificate', 'https', 'webdav', '证书', '安全'],
   ),
   _SettingsSearchEntry(

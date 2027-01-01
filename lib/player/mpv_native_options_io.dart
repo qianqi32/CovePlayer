@@ -10,6 +10,8 @@ import '../core/domain/anime4k_policy.dart';
 import '../core/domain/mpv_custom_configuration.dart';
 import '../core/domain/video_audio_processing.dart';
 import 'mpv_buffer_policy.dart';
+import 'mpv_music_filters.dart';
+import 'mpv_smooth_motion.dart';
 import 'mpv_core_capabilities.dart';
 import 'mpv_native_options_result.dart';
 import 'mpv_network_policy.dart';
@@ -23,6 +25,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
   bool simpleStream = false,
   required Anime4kMode anime4kMode,
   required String customConfiguration,
+  bool smoothMotion = false,
   required bool gpuNextEnabled,
   required bool hdrSubtitleBrightnessEnabled,
   required int hdrSubtitlePeakNits,
@@ -101,6 +104,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       rejectedConfigurationLines.add('${option.name} 被当前 mpv 构建拒绝，已跳过');
     }
   }
+  await applySmoothMotion(nativePlayer, smoothMotion, rejectedConfigurationLines);
   if (Platform.isAndroid) {
     await nativePlayer.command(const ['set', 'cache-on-disk', 'no']);
   }
@@ -165,7 +169,7 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
     'vd-lavc-skiploopfilter',
     fastDecodeEnabled ? 'nonkey' : 'default',
   ]);
-  if (dolbyVisionFixEnabled) {
+  if (dolbyVisionFixEnabled && !Platform.isAndroid) {
     for (final option in const {
       'target-colorspace-hint': 'yes',
       'tone-mapping': 'spline',
@@ -259,7 +263,9 @@ Future<MpvNativeOptionsResult> applyMpvNativeOptions(
       await _applyOptionalCommand(nativePlayer, const ['set', 'vd-lavc-o', 'ndk_codec=0,async=1']);
     }
   }
-  final requestedHwdec = !Platform.isAndroid && dolbyVisionFixEnabled &&
+  final requestedHwdec = Platform.isAndroid && nativePlayer.useAndroidGpuNext
+      ? await nativePlayer.getProperty('hwdec')
+      : !Platform.isAndroid && dolbyVisionFixEnabled &&
           decoderPreference != DecoderPreference.hardwareCopy
       ? 'no'
       : switch (decoderPreference) {
@@ -382,31 +388,7 @@ Future<bool> applyMpvMusicSound(
       '@cove_music_sound',
     ], throwOnError: true);
   }
-  const frequencies = [60, 230, 910, 3600, 14000];
-  final leftGain = preferences.channelMode == MusicChannelMode.right
-      ? 0.0
-      : preferences.balance > 0
-      ? 1 - preferences.balance / 100
-      : 1.0;
-  final rightGain = preferences.channelMode == MusicChannelMode.left
-      ? 0.0
-      : preferences.balance < 0
-      ? 1 + preferences.balance / 100
-      : 1.0;
-  final filters = <String>[
-    if (preferences.preampDb != 0) 'volume=${preferences.preampDb}dB',
-    if (preferences.skipSilence) 'silenceremove=start_periods=1:start_duration=0.3:start_threshold=-50dB:stop_periods=-1:stop_duration=0.3:stop_threshold=-50dB',
-    if (preferences.equalizerEnabled) ...[
-      for (var index = 0; index < frequencies.length; index++)
-        if (preferences.bandGains[index] != 0)
-          'equalizer=f=${frequencies[index]}:t=q:w=1:g=${preferences.bandGains[index]}',
-      if (preferences.bassBoost > 0)
-        'bass=g=${(preferences.bassBoost * 12 / 1000).toStringAsFixed(1)}:f=110',
-    ],
-    if (preferences.channelMode != MusicChannelMode.stereo ||
-        preferences.balance != 0)
-      'pan=stereo|c0=${leftGain.toStringAsFixed(2)}*c0|c1=${rightGain.toStringAsFixed(2)}*c1',
-  ];
+  final filters=musicSoundFilters(preferences);
   if (filters.isEmpty) return false;
   await nativePlayer.command([
     'af',

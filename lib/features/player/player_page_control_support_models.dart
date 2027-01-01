@@ -191,14 +191,20 @@ class _PlaybackStatisticsOverlay extends StatelessWidget {
           MapEntry('MPV Dolby Vision', 'P${snapshot.mpvDvProfile}'),
         if (snapshot.enhancementStatus != null || snapshot.mpvDvProfile == 7 ||
             snapshot.dvDetails?.startsWith('P7') == true)
-          MapEntry(snapshot.enhancementStatus?.contains('屏幕能力') == true ? 'MPV 渲染' : 'Dolby Vision 处理', snapshot.enhancementStatus ??
+          MapEntry('Dolby Vision 处理', snapshot.enhancementStatus ??
               (snapshot.dvDetails?.startsWith('P7 ->') == true ? '已丢弃增强层' : '增强层合成未验证')),
         MapEntry(snapshot.engine == 'MPV' ? 'MPV 渲染路径' : '渲染路径', snapshot.renderPath ?? ''),
         if (snapshot.interpolation case final String state) ...[
           MapEntry(text.text('AI 插帧'), _interpolationDescription(text, state)),
           MapEntry(text.text('已显示插帧'), '${snapshot.interpolatedFrames ?? 0}'),
         ],
-        MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
+        if (snapshot.renderTelemetry case final layers?) ...[
+          MapEntry('MPV 片源', layers.sourceFormat),
+          MapEntry('MPV 解码', layers.decodeState),
+          MapEntry('MPV 渲染', layers.renderState),
+          MapEntry('显示器声明能力', layers.displayState),
+        ] else
+          MapEntry('显示器声明能力', snapshot.displayHdr ?? text.text('未知')),
         MapEntry(text.text('显示端 HDR 输出'), text.text('未知')),
         MapEntry(text.text('色彩空间'), _colorInfo),
       ]);

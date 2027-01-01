@@ -118,7 +118,11 @@ void main() {
   test('remote media headers stay on the primary source, not subtitles', () {
     expect(activity, contains('http?.clearAllRequestProperties()'));
     expect(activity, contains('dataSpec.uri.toString() == primaryUrl'));
-    expect(activity, contains('setAllowCrossProtocolRedirects(true)'));
+    expect(activity, contains('followSslRedirects(true)'));
+    expect(activity, contains('TrustedCertificates.configure(OkHttpClient.Builder())'));
+    expect(activity, isNot(contains('insecureHttpClient()')));
+    expect(activity, contains('safe.removeHeader(it)'));
+    expect(offlineManager, contains('CoveMediaHttp2.factory(context)'));
     expect(activity, contains('setSubtitleConfigurations('));
     expect(activity, isNot(contains('ExternalSubtitle.headers')));
     expect(

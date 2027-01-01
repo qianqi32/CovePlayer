@@ -1,3 +1,4 @@
+import '../../player/mpv_dv_render_policy.dart';
 import 'playback_diagnostic.dart';
 
 /// Non-sensitive runtime values shown by the in-player playback inspector.
@@ -29,6 +30,7 @@ class PlaybackInspectorSnapshot {
     this.interpolatedFrames,
     this.mpvDvProfile,
     this.enhancementStatus,
+    this.renderTelemetry,
     this.videoColorSpace,
     this.videoColorRange,
     this.videoColorTransfer,
@@ -101,6 +103,7 @@ class PlaybackInspectorSnapshot {
   final int? interpolatedFrames;
   final int? mpvDvProfile;
   final String? enhancementStatus;
+  final MpvRenderTelemetry? renderTelemetry;
   final String? videoColorSpace;
   final String? videoColorRange;
   final String? videoColorTransfer;
@@ -240,6 +243,7 @@ class PlaybackInspectorSnapshot {
     interpolatedFrames: interpolatedFrames ?? this.interpolatedFrames,
     mpvDvProfile: mpvDvProfile,
     enhancementStatus: enhancementStatus,
+    renderTelemetry: renderTelemetry,
     videoColorSpace: videoColorSpace ?? this.videoColorSpace,
     videoColorRange: videoColorRange ?? this.videoColorRange,
     videoColorTransfer: videoColorTransfer ?? this.videoColorTransfer,
@@ -592,6 +596,7 @@ class PlaybackSupportBundle {
     'HDR capabilities: ${snapshot.displayHdr ?? PlaybackSupportBundle.unavailable}',
     if (snapshot.mpvDvProfile != null) 'MPV DV profile: ${snapshot.mpvDvProfile}',
     if (snapshot.enhancementStatus != null) 'MPV EL: ${snapshot.enhancementStatus}',
+    if (snapshot.renderTelemetry case final layers?) layers.summary,
     'Render path: ${snapshot.renderPath ?? PlaybackSupportBundle.unavailable}',
     if (snapshot.interpolation != null)
       'Interpolation: ${_safeTechnicalValue(snapshot.interpolation)}, frames=${snapshot.interpolatedFrames ?? 0}',

@@ -74,8 +74,9 @@ class _MpvVideoState extends State<MpvVideo> {
   double? _containerFps;
   String? _enhancementStatus;
   int? _dvProfile;
-  bool _dvHardwarePending=false;
-  Map<String,String>? _beforeDv;
+  bool _dvHardwarePending = false;
+  bool _dvHardwareActive = false;
+  Map<String, String>? _beforeDv;
   MpvRenderTelemetry? _telemetry;
   bool _dvSoftwareRetry = false;
 
@@ -398,6 +399,7 @@ class _MpvVideoState extends State<MpvVideo> {
     final nativeOptionsChanged =
         oldWidget.anime4kMode != widget.anime4kMode ||
         oldWidget.customConfiguration != widget.customConfiguration ||
+        oldWidget.smoothMotion != widget.smoothMotion ||
         oldWidget.gpuNextEnabled != widget.gpuNextEnabled ||
         oldWidget.hdrSubtitleBrightnessEnabled !=
             widget.hdrSubtitleBrightnessEnabled ||

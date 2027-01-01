@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../player/mpv_log_rotation_stub.dart' if (dart.library.io) '../../player/mpv_log_rotation.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/cove_design_system.dart';
@@ -91,10 +93,17 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     if (!await showCoveConfirmationDialog(
       context,
       title: '立即清空日志？',
-      message: '运行日志和本地崩溃记录将被同时删除，无法恢复。',
+      message: '运行日志、MPV 日志文件和本地崩溃记录将被同时删除，无法恢复。',
       confirmLabel: '清空',
       destructive: true,
     )) {
+      return;
+    }
+    if (!mounted) return;
+    try {
+      await clearMpvLogs();
+    } on Object {
+      if (mounted) showCoveFeedback(context, 'MPV 日志清理失败', severity: CoveFeedbackSeverity.error);
       return;
     }
     if (!mounted) return;
@@ -174,6 +183,16 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
               selected: _log.enhancedLogging,
               onPressed: () => _setEnhancedLogging(!_log.enhancedLogging),
             ),
+            if (!kIsWeb) ...[
+              CoveMenuAction(label: '写入 MPV 脱敏日志（最多 20 MB）',
+                selected: writingMpvLogs,
+                onPressed: () => setState(() {
+                  writingMpvLogs = !writingMpvLogs;
+                  if (writingMpvLogs) _log.enableEnhancedLogging();
+                })),
+              CoveMenuAction(label: '查看 MPV 日志文件', onPressed: _viewMpvLogs),
+              CoveMenuAction(label: '仅清理 MPV 日志文件', onPressed: _clearMpvFiles),
+            ],
             if (_reporter.remoteAvailable)
               CoveMenuAction(
                 label: '匿名崩溃上报',
@@ -376,7 +395,44 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     );
   }
 
-  Future<void> _exportSupportBundle() {
+  Future<void> _clearMpvFiles() async {
+    if (!await showCoveConfirmationDialog(context, title: '清理 MPV 日志文件？',
+        message: '清理本机的 MPV 日志文件，保留运行日志和崩溃记录。',
+        confirmLabel: '清理', destructive: true)) {
+      return;
+    }
+    try {
+      await clearMpvLogs();
+      if (mounted) showCoveFeedback(context, 'MPV 日志文件已清理');
+    } on Object {
+      if (mounted) showCoveFeedback(context, '清理失败', severity: CoveFeedbackSeverity.error);
+    }
+  }
+
+  Future<void> _viewMpvLogs() async {
+    try {
+      final value = await readMpvLogs();
+      if (!mounted) return;
+      final lines=value.split('\n');
+      await Navigator.push(context,MaterialPageRoute(builder: (ctx)=>Scaffold(
+        appBar: AppBar(title: const Text('MPV 日志文件')),
+        body: value.isEmpty ? const Center(child: Text('暂无日志文件')) :
+          ListView.builder(itemCount: lines.length,itemBuilder: (_,i)=>SelectableText(lines[i])),
+      )));
+    } on Object {
+      if (mounted) showCoveFeedback(context,'读取 MPV 日志失败',severity:CoveFeedbackSeverity.error);
+    }
+  }
+
+  Future<void> _exportSupportBundle() async {
+    final String files;
+    try {
+      files = await readMpvLogs();
+    } on Object {
+      if (mounted) showCoveFeedback(context,'读取 MPV 日志失败',severity:CoveFeedbackSeverity.error);
+      return;
+    }
+    if (!mounted) return;
     final playback = PlaybackSupportBundle.captureForExport();
     final content = [
       'CovePlayer support bundle',
@@ -388,6 +444,7 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
           'CovePlayer playback support bundle\nNo session recorded.',
       '',
       _reporter.exportPlainText(),
+      if (files.isNotEmpty) files,
     ].join('\n');
     return _exportText(
       fileName:
