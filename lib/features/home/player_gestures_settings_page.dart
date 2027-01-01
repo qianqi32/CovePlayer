@@ -50,13 +50,18 @@ extension _GestureSections on _SettingsTabState {
       CoveSettingsSection(
         title: '手势操作',
         children: [
-          if (!preferences.sideDoubleTapSeekEnabled)
-            CoveSettingsSwitchTile(
-              icon: CupertinoIcons.hand_draw,
-              title: '启用两侧双击定位',
-              value: false,
-              onChanged: preferences.setSideDoubleTapSeekEnabled,
-            ),
+          CoveSettingsSwitchTile(
+            icon: CupertinoIcons.hand_draw,
+            title: '两侧双击快进/快退',
+            subtitle: '关闭后，画面任意位置双击均为暂停或播放',
+            value: preferences.sideDoubleTapSeekEnabled,
+            onChanged: preferences.setSideDoubleTapSeekEnabled,
+          ),
+          _playerToggle(
+            '双指双击开关弹幕',
+            ui.twoFingerDanmaku,
+            (v) => ui.copyWith(twoFingerDanmaku: v),
+          ),
           if (!preferences.longPressSpeedEnabled)
             CoveSettingsSwitchTile(
               icon: CupertinoIcons.speedometer,
@@ -85,19 +90,20 @@ extension _GestureSections on _SettingsTabState {
               value: false,
               onChanged: preferences.setHorizontalSeekGestureEnabled,
             ),
-          for (final left in [true, false])
-            choice(
-              left ? '左侧双击' : '右侧双击',
-              left ? ui.leftDoubleTapAction : ui.rightDoubleTapAction,
-              {
-                DoubleTapAction.seek: left ? '快退' : '快进',
-                DoubleTapAction.toggle: '暂停或播放',
-                DoubleTapAction.off: '关闭',
-              },
-              (v) => left
-                  ? ui.copyWith(leftDoubleTapAction: v)
-                  : ui.copyWith(rightDoubleTapAction: v),
-            ),
+          if (preferences.sideDoubleTapSeekEnabled)
+            for (final left in [true, false])
+              choice(
+                left ? '左侧双击' : '右侧双击',
+                left ? ui.leftDoubleTapAction : ui.rightDoubleTapAction,
+                {
+                  DoubleTapAction.seek: left ? '快退' : '快进',
+                  DoubleTapAction.toggle: '暂停或播放',
+                  DoubleTapAction.off: '无操作（防误触）',
+                },
+                (v) => left
+                    ? ui.copyWith(leftDoubleTapAction: v)
+                    : ui.copyWith(rightDoubleTapAction: v),
+              ),
           _playerToggle(
             '上下滑动调节亮度和音量',
             ui.verticalSwipeBrightnessVolumeEnabled,
@@ -156,12 +162,17 @@ extension _GestureSections on _SettingsTabState {
             '×',
             (v) => ui.copyWith(longPressSlowSpeed: v),
           ),
-          wheel(
+          choice<double>(
             '倍速播放',
-            ui.longPressFastSpeed,
-            const [1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0],
-            '×',
-            (v) => ui.copyWith(longPressFastSpeed: v),
+            ui.longPressAutoSpeed ? 0 : ui.longPressFastSpeed,
+            {
+              for (final option in _longPressSpeedChoices())
+                option.value: option.label,
+            },
+            (v) => ui.copyWith(
+              longPressAutoSpeed: v == 0,
+              longPressFastSpeed: v == 0 ? null : v,
+            ),
           ),
         ],
       ),

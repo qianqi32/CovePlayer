@@ -1,6 +1,68 @@
 part of 'player_page.dart';
 
 extension _PlayerPageSwipes on _PlayerPageState {
+  Widget _zoomReset(BuildContext context) {
+    final visible =
+        _canUseTouchGestures &&
+        !_pinchZoomActive &&
+        PlayerGestureMath.showZoomReset(
+          _videoZoom,
+          controls: _showControls,
+          recent: _zoomHint,
+        );
+    return Positioned(
+      left: MediaQuery.paddingOf(context).left + 20,
+      bottom: MediaQuery.paddingOf(context).bottom + (_showControls ? 132 : 28),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 180),
+          opacity: visible ? 1 : 0,
+          child: GestureDetector(
+            onTap: () {
+              _zoomHintTimer?.cancel();
+              _zoomHint = false;
+              _setVideoZoom(1);
+              _hapticFeedback();
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: _GesturePill(
+                  icon: Icons.zoom_out_map_rounded,
+                  text:
+                      '${_videoZoom.toStringAsFixed(2).replaceFirst(RegExp(r"0$"), "")}× · 还原',
+                  semanticLabel: '还原 100%',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _videoPointerDown(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch || !_canUseTouchGestures) return;
+    _twoFinger.down(event);
+    if (_isInSystemGestureEdge(event.localPosition)) _twoFinger.cancelTap();
+    if (_playerTouchPointers.isNotEmpty &&
+        (_firstVideoTap != null || _seekBurstSeconds != 0)) {
+      _updatePlayerState(_clearVideoTaps);
+    }
+  }
+
+  void _videoPointerUp(PointerUpEvent event) {
+    if (_twoFinger.up(event) &&
+        _canUseTouchGestures &&
+        _hasDanmaku &&
+        widget.preferences.playerUiPreferences.twoFingerDanmaku) {
+      _toggleSessionDanmaku();
+      _hapticFeedback();
+    }
+  }
+
   void _onPinchZoomStart(ScaleStartDetails details) {
     if (!_canUseTouchGestures) return;
     _endLongPressSpeed();
@@ -16,6 +78,7 @@ extension _PlayerPageSwipes on _PlayerPageState {
     if (start == null) return;
     final zoom = (start * details.scale).clamp(.5, 3.0).toDouble();
     if ((zoom - _videoZoom).abs() < .005) return;
+    _twoFinger.cancelTap();
     _updatePlayerState(() {
       _videoZoom = zoom;
       _pinchZoomActive = true;
@@ -28,6 +91,11 @@ extension _PlayerPageSwipes on _PlayerPageState {
     _pinchZoomStart = null;
     _pinchZoomActive = false;
     if (changed) {
+      _zoomHintTimer?.cancel();
+      _updatePlayerState(() => _zoomHint = true);
+      _zoomHintTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) _updatePlayerState(() => _zoomHint = false);
+      });
       final current = widget.preferences.mediaDisplayPreference(
         _activeServer.id,
         _target.itemId,
@@ -51,10 +119,10 @@ extension _PlayerPageSwipes on _PlayerPageState {
     }
     _singlePointerGesture = null;
     _singlePointerMovement = Offset.zero;
-    if (!_isAndroid || details.kind != PointerDeviceKind.touch) {
+    if (details.kind != PointerDeviceKind.touch) {
       _singlePointerStart = details.localFocalPoint;
     }
-    if (_isAndroid && (_firstVideoTap != null || _seekBurstSeconds != 0)) {
+    if (_firstVideoTap != null || _seekBurstSeconds != 0) {
       _updatePlayerState(_clearVideoTaps);
     }
     if (isWindowsMouse) return;
@@ -81,7 +149,7 @@ extension _PlayerPageSwipes on _PlayerPageState {
         _singlePointerMovement += delta;
         final movement = _singlePointerMovement;
         if (movement.dx.abs() < 12 ||
-            movement.dx.abs() < movement.dy.abs() * 1.4 ||
+            PlayerGestureMath.axis(movement) != Axis.horizontal ||
             !_preferences.horizontalSeekGestureEnabled ||
             !widget
                 .preferences
@@ -114,15 +182,11 @@ extension _PlayerPageSwipes on _PlayerPageState {
     var gesture = _singlePointerGesture;
     var delta = details.focalPointDelta;
     if (gesture == null) {
-      _singlePointerMovement += delta;
+      _singlePointerMovement = details.localFocalPoint - _singlePointerStart;
       final movement = _singlePointerMovement;
-      final horizontal = movement.dx.abs() >= movement.dy.abs();
-      final major = horizontal ? movement.dx.abs() : movement.dy.abs();
-      final minor = horizontal ? movement.dy.abs() : movement.dx.abs();
-      if (movement.distance < 8 ||
-          (major < minor * 1.25 && movement.distance < 32)) {
-        return;
-      }
+      final axis = PlayerGestureMath.axis(movement);
+      if (axis == null) return;
+      final horizontal = axis == Axis.horizontal;
       final preferences = _preferences;
       if (horizontal &&
           widget.preferences.playerUiPreferences.horizontalSwipeSeekEnabled &&
@@ -130,7 +194,6 @@ extension _PlayerPageSwipes on _PlayerPageState {
         gesture = _SinglePointerGesture.seek;
         _onGestureSeekStart();
       } else if (!horizontal &&
-          !_isWindows &&
           (preferences.brightnessGestureEnabled ||
               preferences.volumeGestureEnabled ||
               widget.preferences.playerUiPreferences.swipeEpisodes)) {

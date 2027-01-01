@@ -271,6 +271,13 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         value: preferences.centerDoubleTapEnabled,
         onChanged: preferences.setCenterDoubleTapEnabled,
       ),
+      if (isWindowsDesktop && includeMediaOptions)
+        CoveSettingsTile(
+          icon: Icons.touch_app_outlined,
+          title: '触屏手势与操作',
+          subtitle: '触屏分区、双指弹幕和长按倍速。鼠标左键双击切换全屏',
+          onTap: () => _openGestureSettings(context),
+        ),
       CoveSettingsSwitchTile(
         icon: Icons.fast_forward_outlined,
         title: context.l10n.text('两侧双击定位'),
@@ -285,7 +292,7 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         value: preferences.horizontalSeekGestureEnabled,
         onChanged: preferences.setHorizontalSeekGestureEnabled,
       ),
-      for (final seek in [true, if (!isWindowsDesktop) false])
+      for (final seek in [true, false])
         CoveSettingsChoiceTile<PlayerGestureSensitivity>(
           icon: seek ? Icons.swipe : Icons.swipe_vertical,
           title: seek ? '快进灵敏度' : '亮度/音量灵敏度',
@@ -359,7 +366,9 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         CoveSettingsChoiceTile<double>(
           icon: Icons.fast_forward_outlined,
           title: context.l10n.text('长按倍速'),
-          value: preferences.longPressSpeed,
+          value: preferences.playerUiPreferences.longPressAutoSpeed
+              ? 0
+              : preferences.longPressSpeed,
           choices: _longPressSpeedChoices(),
           onSelected: preferences.setLongPressSpeed,
         ),

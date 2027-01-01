@@ -123,7 +123,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
         _preferences.longPressSpeedEnabled) {
       _rightArrowHoldTimer?.cancel();
       _keyboardTempSpeedActive = false;
-      final boostSpeed = _preferences.longPressSpeed;
+      final boostSpeed = PlayerGestureMath.boost(
+        widget.preferences.playerUiPreferences,
+        _speed,
+      );
       _rightArrowHoldTimer = Timer(const Duration(milliseconds: 320), () {
         _rightArrowHoldTimer = null;
         if (!mounted || _isLeaving || _controlsLocked) return;
@@ -205,38 +208,29 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _onVideoTapUp(TapUpDetails details) {
-    if (!_canUseTouchGestures ||
-        _gestureHadMultiplePointers ||
-        _gestureCancelled) {
-      return;
-    }
-    final size = MediaQuery.sizeOf(context);
+    if (!_canUseTouchGestures) return;
+    final mouse = PlayerGestureMath.fullscreen(_isWindows, details.kind);
+    if (!mouse && (_gestureHadMultiplePointers || _gestureCancelled)) return;
     final point = details.localPosition;
-    int sideOf(Offset point) {
-      if (_isInSystemGestureEdge(point)) return 0;
-      if (point.dx < size.width * .35) return -1;
-      if (point.dx > size.width * .65) return 1;
-      return 0;
-    }
-
-    final side = sideOf(point);
-    final center = side == 0 && !_isInSystemGestureEdge(point);
+    final width = MediaQuery.sizeOf(context).width;
+    final sides = !mouse && _preferences.sideDoubleTapSeekEnabled;
+    final side = PlayerGestureMath.sideOf(point.dx, width);
     final ui = widget.preferences.playerUiPreferences;
-    final action = side < 0 ? ui.leftDoubleTapAction : ui.rightDoubleTapAction;
-    final toggleSide = side != 0 && action == DoubleTapAction.toggle;
+    final action = !mouse && _isInSystemGestureEdge(point)
+        ? DoubleTapAction.off
+        : PlayerGestureMath.action(
+            side,
+            ui,
+            sides: sides,
+            center: _preferences.centerDoubleTapEnabled,
+          );
     final canJump =
-        action == DoubleTapAction.seek &&
-        side != 0 &&
-        _preferences.sideDoubleTapSeekEnabled &&
-        _canSeek &&
-        _duration > Duration.zero &&
-        point.dy >= size.height * .15 &&
-        point.dy <= size.height * .85;
+        action == DoubleTapAction.seek && _canSeek && _duration > Duration.zero;
     final first = _firstVideoTap;
     final doubleTap =
         first != null &&
-        (point - first).distance <= kDoubleTapSlop &&
-        sideOf(first) == side;
+        _firstTapMouse == mouse &&
+        PlayerGestureMath.matches(first, point, width, sides: sides);
     final continuing = canJump && _seekBurstSeconds.sign == side;
     _pendingVideoTap?.cancel();
     _firstVideoTap = null;
@@ -262,47 +256,27 @@ extension _PlayerPageInteractions on _PlayerPageState {
       return;
     }
     if (_seekBurstSeconds != 0) _updatePlayerState(_clearVideoTaps);
-    if (!toggleSide &&
-        !canJump &&
-        !(center && _preferences.centerDoubleTapEnabled)) {
+    if (!mouse && !canJump && action != DoubleTapAction.toggle) {
       _toggleVideoControls();
       return;
     }
-    if ((toggleSide || center) && doubleTap) {
-      _togglePlayback();
+    if (doubleTap) {
+      if (mouse) {
+        _toggleWindowsFullscreen();
+      } else {
+        _togglePlayback();
+      }
       return;
     }
     _firstVideoTap = point;
-    _pendingVideoTap = Timer(kDoubleTapTimeout, () {
-      _firstVideoTap = null;
-      if (mounted && _canUseTouchGestures) _toggleVideoControls();
-    });
-  }
-
-  void _onDoubleTapDown(TapDownDetails details, double width) {
-    if (!_canUseTouchGestures ||
-        (!_isTouchGestureInput && !_isWindowsMouseGesture)) {
-      return;
-    }
-    final fraction = width <= 0 ? .5 : details.localPosition.dx / width;
-    if (fraction >= 1 / 3 && fraction <= 2 / 3) {
-      if (_preferences.centerDoubleTapEnabled) _togglePlayback();
-      return;
-    }
-    if (!_preferences.sideDoubleTapSeekEnabled) return;
-    final ui = widget.preferences.playerUiPreferences;
-    final action = fraction < .5
-        ? ui.leftDoubleTapAction
-        : ui.rightDoubleTapAction;
-    if (action == DoubleTapAction.off) return;
-    if (action == DoubleTapAction.toggle) {
-      _togglePlayback();
-      return;
-    }
-    final offset =
-        (fraction < .5 ? ui.seekBackwardSeconds : ui.seekForwardSeconds) * 1000;
-    _hapticFeedback();
-    _seekBy(fraction < .5 ? -offset : offset);
+    _firstTapMouse = mouse;
+    _pendingVideoTap = Timer(
+      mouse ? kDoubleTapTimeout : PlayerGestureMath.tapWait,
+      () {
+        _firstVideoTap = null;
+        if (mounted && _canUseTouchGestures) _toggleVideoControls();
+      },
+    );
   }
 
   void _updateSeekCancellation(Offset point) {
@@ -537,6 +511,10 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _endLongPressSpeed(updateUi: false);
     _stopRemoteSeekRepeat();
     _clearVideoTaps();
+    _twoFinger.reset();
+    _zoomHintTimer?.cancel();
+    _zoomHint = false;
+    _levels.cancel();
     _verticalGestureGeneration++;
     _persistPendingBrightness();
     _systemLevelTimer?.cancel();
@@ -755,103 +733,6 @@ extension _PlayerPageInteractions on _PlayerPageState {
     }
   }
 
-  Future<void> _onVerticalGestureStart(
-    DragStartDetails details,
-    double width,
-  ) async {
-    if (!_canUseTouchGestures) return;
-    _endLongPressSpeed();
-    _hideControlsTimer?.cancel();
-    if (widget.preferences.playerUiPreferences.swipeEpisodes &&
-        _queue.length > 1 &&
-        !_target.isLive &&
-        details.localPosition.dx > width / 3 &&
-        details.localPosition.dx < width * 2 / 3) {
-      _episodeSwipe = true;
-      _verticalGestureDelta = 0;
-      return;
-    }
-    if (!widget
-        .preferences
-        .playerUiPreferences
-        .verticalSwipeBrightnessVolumeEnabled) {
-      return;
-    }
-    final gesture = details.localPosition.dx < width / 2
-        ? _VerticalGesture.brightness
-        : _VerticalGesture.volume;
-    if (gesture == _VerticalGesture.brightness &&
-        !_preferences.brightnessGestureEnabled) {
-      return;
-    }
-    if (gesture == _VerticalGesture.volume &&
-        !_preferences.volumeGestureEnabled) {
-      return;
-    }
-    final generation = ++_verticalGestureGeneration;
-    _verticalGesture = gesture;
-    _verticalGestureStart = null;
-    _verticalGestureDelta = 0;
-    try {
-      final level = await Media3Video.control.invokeMethod<double>(
-        gesture == _VerticalGesture.brightness ? 'brightness' : 'volume',
-      );
-      if (!mounted ||
-          !_canUseTouchGestures ||
-          generation != _verticalGestureGeneration ||
-          _singlePointerGesture != _SinglePointerGesture.vertical) {
-        return;
-      }
-      _updatePlayerState(() {
-        _verticalGestureStart = level ?? .5;
-      });
-      _onVerticalGestureUpdate(0, MediaQuery.sizeOf(context).height);
-    } on PlatformException {
-      // The system-level controls are only available through the Android bridge.
-    }
-  }
-
-  void _onVerticalGestureUpdate(double deltaY, double height) {
-    if (!_canUseTouchGestures) return;
-    if (_episodeSwipe) {
-      _verticalGestureDelta += deltaY;
-      return;
-    }
-    final gesture = _verticalGesture;
-    final start = _verticalGestureStart;
-    if (gesture == null || height <= 0) return;
-    _verticalGestureDelta += PlayerGestureMath.scaled(
-      deltaY,
-      widget.preferences.playerUiPreferences.brightnessVolumeSensitivity,
-    );
-    if (start == null) return;
-    final level = (start - _verticalGestureDelta / (height * .72))
-        .clamp(0.0, 1.0)
-        .toDouble();
-    _updatePlayerState(() => _systemLevel = level);
-    if (gesture == _VerticalGesture.brightness) {
-      _pendingMediaBrightness = level;
-    }
-    Media3Video.control.invokeMethod<double>(
-      gesture == _VerticalGesture.brightness ? 'setBrightness' : 'setVolume',
-      {'value': level},
-    );
-  }
-
-  void _onVerticalGestureEnd() {
-    _episodeSwipe = false;
-    _verticalGestureGeneration++;
-    _persistPendingBrightness();
-    _verticalGesture = null;
-    _verticalGestureStart = null;
-    _verticalGestureDelta = 0;
-    _systemLevelTimer?.cancel();
-    _systemLevelTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) _updatePlayerState(() => _systemLevel = null);
-    });
-    _scheduleControlHide();
-  }
-
   bool get _isWindowsMouseGesture =>
       _isWindows &&
       (_lastPlayerPointerKind == PointerDeviceKind.mouse ||
@@ -875,7 +756,7 @@ extension _PlayerPageInteractions on _PlayerPageState {
     if (action == LongPressAction.off) return;
     final speed = action == LongPressAction.slow
         ? ui.longPressSlowSpeed
-        : ui.longPressFastSpeed;
+        : PlayerGestureMath.boost(ui, _speed);
     _updatePlayerState(() {
       _longPressSpeedActive = true;
       _showLongPressSpeedHint = true;

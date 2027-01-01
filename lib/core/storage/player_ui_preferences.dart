@@ -72,6 +72,8 @@ class PlayerUiPreferences {
     this.discLaunchTransition = true,
     this.resourceBadges = true,
     this.swipeEpisodes = false,
+    this.twoFingerDanmaku = true,
+    this.longPressAutoSpeed = false,
     this.prefetchEpisode = false,
     this.showCenterPlayButton = true,
     this.rewindSeconds = 10,
@@ -183,6 +185,8 @@ class PlayerUiPreferences {
   final bool discLaunchTransition;
   final bool resourceBadges;
   final bool swipeEpisodes;
+  final bool twoFingerDanmaku;
+  final bool longPressAutoSpeed;
   final bool prefetchEpisode;
   final bool showCenterPlayButton;
   bool get showSeekButtons => showSeekBackwardButton || showSeekForwardButton;
@@ -268,6 +272,8 @@ class PlayerUiPreferences {
     bool? discLaunchTransition,
     bool? resourceBadges,
     bool? swipeEpisodes,
+    bool? twoFingerDanmaku,
+    bool? longPressAutoSpeed,
     bool? prefetchEpisode,
     bool? showCenterPlayButton,
     bool? showSeekButtons,
@@ -373,6 +379,8 @@ class PlayerUiPreferences {
     discLaunchTransition: discLaunchTransition ?? this.discLaunchTransition,
     resourceBadges: resourceBadges ?? this.resourceBadges,
     swipeEpisodes: swipeEpisodes ?? this.swipeEpisodes,
+    twoFingerDanmaku: twoFingerDanmaku ?? this.twoFingerDanmaku,
+    longPressAutoSpeed: longPressAutoSpeed ?? this.longPressAutoSpeed,
     prefetchEpisode: prefetchEpisode ?? this.prefetchEpisode,
     showCenterPlayButton: showCenterPlayButton ?? this.showCenterPlayButton,
     rewindSeconds: seekBackwardSeconds ?? rewindSeconds ?? this.rewindSeconds,
@@ -463,6 +471,8 @@ class PlayerUiPreferences {
     'discLaunchTransition': discLaunchTransition,
     'resourceBadges': resourceBadges,
     'swipeEpisodes': swipeEpisodes,
+    'twoFingerDanmaku': twoFingerDanmaku,
+    'longPressAutoSpeed': longPressAutoSpeed,
     'prefetchEpisode': prefetchEpisode,
     'showCenterPlayButton': showCenterPlayButton,
     'showSeekButtons': showSeekButtons,
@@ -565,8 +575,6 @@ class PlayerUiPreferences {
           ? PlaybackFallbackEngine.off
           : PlaybackFallbackEngine.mpv);
   static PlayerUiPreferences _decode(Map value, int rewind, int forward) {
-    T choice<T extends Enum>(List<T> options, String key, T fallback) =>
-        options.where((v) => v.name == value[key]).firstOrNull ?? fallback;
     bool readBool(String key, bool fallback) =>
         value[key] is bool ? value[key] as bool : fallback;
     final base = _decodePlayerUi(value, rewind, forward);
@@ -576,40 +584,6 @@ class PlayerUiPreferences {
           .where((e) => e.name == value['episodePanelStyle'])
           .firstOrNull,
 
-      longPressFastSpeed: switch (value['longPressFastSpeed'] ??
-          value['longPressSpeed']) {
-        final num speed
-            when (speed >= 1.5 && speed <= 4) || speed == 6 || speed == 8 =>
-          speed.toDouble(),
-        _ => 2.0,
-      },
-      rightLongPressAction: choice(
-        LongPressAction.values,
-        'rightLongPressAction',
-        LongPressAction.fast,
-      ),
-      leftLongPressAction: choice(
-        LongPressAction.values,
-        'leftLongPressAction',
-        readBool('leftLongPressSlowEnabled', false)
-            ? LongPressAction.slow
-            : LongPressAction.fast,
-      ),
-      rightDoubleTapAction: choice(
-        DoubleTapAction.values,
-        'rightDoubleTapAction',
-        DoubleTapAction.seek,
-      ),
-      leftDoubleTapAction: choice(
-        DoubleTapAction.values,
-        'leftDoubleTapAction',
-        DoubleTapAction.seek,
-      ),
-      horizontalSwipeSeekEnabled: readBool('horizontalSwipeSeekEnabled', true),
-      verticalSwipeBrightnessVolumeEnabled: readBool(
-        'verticalSwipeBrightnessVolumeEnabled',
-        true,
-      ),
       showLockButton: readBool('showLockButton', true),
       showRotationButton: readBool('showRotationButton', true),
       showQualityVersionButton: readBool('showQualityVersionButton', true),
@@ -682,6 +656,8 @@ class PlayerUiPreferences {
           discLaunchTransition == other.discLaunchTransition &&
           resourceBadges == other.resourceBadges &&
           swipeEpisodes == other.swipeEpisodes &&
+          twoFingerDanmaku == other.twoFingerDanmaku &&
+          longPressAutoSpeed == other.longPressAutoSpeed &&
           prefetchEpisode == other.prefetchEpisode &&
           showCenterPlayButton == other.showCenterPlayButton &&
           rewindSeconds == other.rewindSeconds &&
@@ -764,6 +740,8 @@ class PlayerUiPreferences {
     discLaunchTransition,
     resourceBadges,
     swipeEpisodes,
+    twoFingerDanmaku,
+    longPressAutoSpeed,
     prefetchEpisode,
     showCenterPlayButton,
     rewindSeconds,

@@ -83,6 +83,42 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
         : 'local,server,api',
     discLaunchTransition: readBool('discLaunchTransition', true),
     resourceBadges: readBool('resourceBadges', true),
+    longPressFastSpeed: switch (value['longPressFastSpeed'] ??
+        value['longPressSpeed']) {
+      final num speed
+          when (speed >= 1.5 && speed <= 4) || speed == 6 || speed == 8 =>
+        speed.toDouble(),
+      _ => 2.0,
+    },
+    rightLongPressAction: choice(
+      LongPressAction.values,
+      'rightLongPressAction',
+      LongPressAction.fast,
+    ),
+    leftLongPressAction: choice(
+      LongPressAction.values,
+      'leftLongPressAction',
+      readBool('leftLongPressSlowEnabled', false)
+          ? LongPressAction.slow
+          : LongPressAction.fast,
+    ),
+    rightDoubleTapAction: choice(
+      DoubleTapAction.values,
+      'rightDoubleTapAction',
+      DoubleTapAction.seek,
+    ),
+    leftDoubleTapAction: choice(
+      DoubleTapAction.values,
+      'leftDoubleTapAction',
+      DoubleTapAction.seek,
+    ),
+    horizontalSwipeSeekEnabled: readBool('horizontalSwipeSeekEnabled', true),
+    verticalSwipeBrightnessVolumeEnabled: readBool(
+      'verticalSwipeBrightnessVolumeEnabled',
+      true,
+    ),
+    twoFingerDanmaku: readBool('twoFingerDanmaku', true),
+    longPressAutoSpeed: readBool('longPressAutoSpeed', false),
     swipeEpisodes: readBool('swipeEpisodes', false),
     prefetchEpisode: readBool('prefetchEpisode', false),
     showCenterPlayButton: readBool('showCenterPlayButton', true),

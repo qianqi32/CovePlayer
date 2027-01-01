@@ -28,6 +28,7 @@ extension _SettingsTabChoices on _SettingsTabState {
   ];
 
   List<CoveSettingsChoice<double>> _longPressSpeedChoices() => const [
+    CoveSettingsChoice(value: 0, label: '自动（当前倍速 × 2，上限 4.0×）'),
     CoveSettingsChoice(value: 1.5, label: '1.5x'),
     CoveSettingsChoice(value: 2, label: '2x'),
     CoveSettingsChoice(value: 2.5, label: '2.5x'),

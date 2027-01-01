@@ -601,12 +601,14 @@ extension AppPreferencesPlayback on AppPreferences {
   }
 
   Future<void> setLongPressSpeed(double value) async {
-    if (!AppPreferences._longPressSpeedValues.contains(value) ||
-        _longPressSpeed == value) {
+    if (value != 0 && !AppPreferences._longPressSpeedValues.contains(value)) {
       return;
     }
     await setPlayerUiPreferences(
-      _playerUiPreferences.copyWith(longPressFastSpeed: value),
+      _playerUiPreferences.copyWith(
+        longPressAutoSpeed: value == 0,
+        longPressFastSpeed: value == 0 ? null : value,
+      ),
     );
   }
 

@@ -197,6 +197,7 @@ part 'player_page_timeline.dart';
 part 'player_page_media_adjustments.dart';
 part 'player_page_subtitle_adjustments.dart';
 part 'player_page_swipes.dart';
+part 'player_page_levels.dart';
 
 part 'player_page_startup.dart';
 part 'player_page_watch_progress.dart';
@@ -740,6 +741,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _cancelHorizontalSeek = false;
   Timer? _pendingVideoTap;
   Offset? _firstVideoTap;
+  bool _firstTapMouse = false;
+  final _twoFinger = TwoFingerTaps();
+  Timer? _zoomHintTimer;
+  bool _zoomHint = false;
+  final _levels = _GestureLevels();
   Timer? _seekBurstTimer;
   int _seekBurstSeconds = 0;
   int _seekBurstTargetMs = 0;
@@ -1771,7 +1777,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (_isAndroid && storedBrightness != null) {
         unawaited(
           _control('setBrightness', {'value': storedBrightness}).then((_) {
-            if (mounted) setState(() => _systemLevel = storedBrightness);
+            if (mounted) _levels.brightness = storedBrightness;
           }),
         );
       }

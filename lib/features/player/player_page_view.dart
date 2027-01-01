@@ -725,6 +725,16 @@ extension _PlayerPageView on _PlayerPageState {
                             ),
                           ),
                         ),
+                      if (_isWindows && _levels.brightness != null)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ColoredBox(
+                              color: Colors.black.withValues(
+                                alpha: (1 - _levels.brightness!) * .9,
+                              ),
+                            ),
+                          ),
+                        ),
                       // Keep the top controls readable without painting over
                       // danmaku; the comments are composed after this backdrop.
                       Positioned(
@@ -825,30 +835,18 @@ extension _PlayerPageView on _PlayerPageState {
                       Positioned.fill(
                         child: Listener(
                           onPointerSignal: _onDesktopPointerSignal,
+                          onPointerDown: _videoPointerDown,
+                          onPointerMove: _twoFinger.move,
+                          onPointerUp: _videoPointerUp,
+                          onPointerCancel: (_) => _twoFinger.reset(),
                           child: GestureDetector(
                             behavior: HitTestBehavior.translucent,
-                            onTap: _isAndroid && touchGesturesEnabled
+                            onTap: touchGesturesEnabled
                                 ? null
                                 : _toggleVideoControls,
-                            onTapUp: _isAndroid && touchGesturesEnabled
+                            onTapUp: touchGesturesEnabled
                                 ? _onVideoTapUp
                                 : null,
-                            onDoubleTapDown:
-                                _isAndroid ||
-                                    !touchGesturesEnabled ||
-                                    (!_preferences.centerDoubleTapEnabled &&
-                                        !_preferences.sideDoubleTapSeekEnabled)
-                                ? null
-                                : (details) {
-                                    if (!_isInSystemGestureEdge(
-                                      details.localPosition,
-                                    )) {
-                                      _onDoubleTapDown(
-                                        details,
-                                        MediaQuery.sizeOf(context).width,
-                                      );
-                                    }
-                                  },
                             onLongPressStart: !touchGesturesEnabled
                                 ? null
                                 : _startLongPressSpeed,
@@ -1026,6 +1024,7 @@ extension _PlayerPageView on _PlayerPageState {
                         position: position,
                         maximum: maximum,
                       ),
+                      if (_videoZoom != 1) _zoomReset(context),
                       _gestureFeedback(context),
                       if (_isWindows && _windowsSideDrawerOpen)
                         _desktopDrawer(context),
