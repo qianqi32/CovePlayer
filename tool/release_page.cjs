@@ -3,7 +3,11 @@ const { basename } = require('node:path');
 const [tag, ...paths] = process.argv.slice(2);
 const files = paths.map(file => basename(file));
 const repo = process.env.GITHUB_REPOSITORY;
-const notes = process.env.RELEASE_NOTES?.trim();
+const { existsSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const notesPath = /^v\d+\.\d+\.\d+$/.test(tag) && join(__dirname, 'release_notes', tag + '.md');
+const notes = process.env.RELEASE_NOTES?.trim() ||
+  (notesPath && existsSync(notesPath) ? readFileSync(notesPath, 'utf8').trim() : '');
 const downloads = [];
 
 function add(platform, suffix, label, color, logo) {

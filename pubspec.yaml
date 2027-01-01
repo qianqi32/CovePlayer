@@ -1,7 +1,7 @@
 name: cove_player
 description: "CovePlayer for Emby and Jellyfin."
 publish_to: "none"
-version: 0.1.2-dev.108+4070
+version: 0.1.2+4113
 
 environment:
   sdk: ^3.13.0
