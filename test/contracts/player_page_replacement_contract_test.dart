@@ -66,7 +66,12 @@ void main() {
     expect(queueSwitch, contains('_streamIndexForFingerprint'));
     expect(queueSwitch, contains('mediaSourceFingerprint:'));
     expect(queueSwitch, isNot(contains('audioStreamIndex:')));
-    expect(queueSwitch, isNot(contains('subtitleStreamIndex:')));
+    expect(
+      queueSwitch.replaceAll(RegExp(r'\s+'), ''),
+      contains(
+        'subtitleStreamIndex:sameItem?(_subtitleSelectionDisabled?-1:_preferredSubtitleStreamIndex):null,',
+      ),
+    );
     expect(playerPage, contains('_preferredAudioStreamIndex'));
     expect(playerPage, contains('_preferredSubtitleStreamIndex'));
     expect(playerPage, contains('_preferredSecondarySubtitleStreamIndex'));
@@ -93,7 +98,7 @@ void main() {
     expect(fallback, contains('forceServerFallback: true'));
     expect(fallback, contains("retryReason: 'STRM 直连失败，切换到服务器播放'"));
     expect(
-      refresh,
+      refresh.replaceAll(RegExp(r'\s+'), ' '),
       contains(
         '!forceServerFallback && !_remoteDirectFallbackAttempted && !forceTranscode',
       ),
@@ -102,8 +107,10 @@ void main() {
     expect(playerPage, contains('_isEmyaRedirectSource(_target.source)'));
     expect(
       media3Events,
-      contains(
-        'if (_fallbackRemoteDirectSource(failureCategory: category)) return;',
+      matches(
+        RegExp(
+          r'_fallbackRemoteDirectSource\(failureCategory: category\)\)\s*\{\s*return;',
+        ),
       ),
     );
     expect(
@@ -200,11 +207,13 @@ void main() {
       hasLength(3),
     );
     expect(finishFailure, contains('_endCurrentPlaybackForReplacement('));
-    expect(finishFailure, contains('_terminalPlaybackRun = replacement.run'));
-    expect(finishFailure, contains('_playing = false'));
-    expect(finishFailure, contains('_buffering = false'));
-    expect(finishFailure, contains('isPlaying: false'));
-    expect(finishFailure, contains('isBuffering: false'));
+    expect(finishFailure, contains('_markPlaybackFailed(network: network)'));
+    final markFailed = _methodBody(playerPage, '_markPlaybackFailed');
+    expect(markFailed, contains('_playbackRuns.markFailed(network: network)'));
+    expect(markFailed, contains('_playing = false'));
+    expect(markFailed, contains('_buffering = false'));
+    expect(markFailed, contains('isPlaying: false'));
+    expect(markFailed, contains('isBuffering: false'));
     expect(finishFailure, isNot(contains('_playbackRuns.commit')));
 
     for (final method in [
@@ -233,7 +242,10 @@ void main() {
 
   test('final playback errors expose one bounded recovery action', () {
     final media3Events = _methodBody(playerPage, '_handleEvent');
-    expect(media3Events, contains('_terminalPlaybackRun = _playbackRuns.run'));
+    expect(
+      media3Events,
+      contains("_markPlaybackFailed(network: category == 'network')"),
+    );
     expect(
       media3Events,
       contains('_showPlaybackError(diagnostic.message, category: category)'),
@@ -263,7 +275,11 @@ void main() {
     final finishMpvError = _methodBody(playerPage, '_finishNativeError');
     expect(
       finishMpvError,
-      contains('_finishFailedPlaybackReplacement(replacement, _position)'),
+      matches(
+        RegExp(
+          r'_finishFailedPlaybackReplacement\(\s*replacement,\s*_position,',
+        ),
+      ),
     );
     expect(finishMpvError, contains('category: failure.category'));
     expect(finishMpvError, contains('failureStage: failure.stage'));
@@ -309,10 +325,7 @@ void main() {
         contains('if (_isLocalPlayback || _source.offlineOnly)'),
       );
       expect(lifecycle, contains('!_acceptsPlaybackEvents'));
-      expect(
-        lifecycle,
-        contains('_networkFailurePlaybackRun == _playbackRuns.run'),
-      );
+      expect(lifecycle, contains('_playbackRuns.networkFailed'));
       expect(
         lifecycle,
         contains("_refreshPlaybackTarget(retryReason: '网络恢复')"),
@@ -321,18 +334,9 @@ void main() {
       expect(lifecycle, contains("_control('pause')"));
       expect(
         media3Events,
-        matches(
-          RegExp(r"category == 'network'\s*\?\s*_playbackRuns\.run\s*:\s*null"),
-        ),
+        contains("_markPlaybackFailed(network: category == 'network')"),
       );
-      expect(
-        mpvError,
-        matches(
-          RegExp(
-            r"failure\.category == 'network'\s*\?\s*_playbackRuns\.run\s*:\s*null",
-          ),
-        ),
-      );
+      expect(mpvError, contains("network: failure.category == 'network'"));
     },
   );
 
@@ -484,7 +488,12 @@ void main() {
   );
 
   test('gesture seek accumulates drag distance and protects the target', () {
-    expect(playerPage, contains('_gestureSeekDelta += deltaX'));
+    expect(
+      playerPage.replaceAll(RegExp(r'\s+'), ''),
+      contains(
+        '_gestureSeekDelta+=PlayerGestureMath.scaled(deltaX,widget.preferences.playerUiPreferences.seekGestureSensitivity,',
+      ),
+    );
     expect(
       playerPage,
       contains(
@@ -628,9 +637,15 @@ void main() {
 
   test('danmaku API loading follows the first enabled endpoint priority', () {
     final method = _methodBody(playerPage, '_loadDanmakuFromApi');
-    expect(method, contains('for (final endpoint in endpoints)'));
-    expect(method, contains('break;'));
-    expect(method, contains('} on Object {'));
+    final matcher = playerPage
+        .split('_matchFromEndpoints({')
+        .last
+        .split('throw lastError')
+        .first;
+    expect(matcher, contains('var activeEndpoints = endpoints'));
+    expect(matcher, contains('for (final endpoint in activeEndpoints)'));
+    expect(matcher, contains('return (endpoint: endpoint, comments:'));
+    expect(matcher, contains('} on Object {'));
     expect(method, isNot(contains('showCoveChoiceDialog<DanmuApiEndpoint>')));
   });
 

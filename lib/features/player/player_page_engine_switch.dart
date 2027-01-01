@@ -241,13 +241,15 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
                     abortTrigger: replacement.abortTrigger,
                     preferences: _preferences,
                     runtime: runtime,
-                    allowRecentPlayback: _playbackRuns.retryRun == null,
+                    allowRecentPlayback:
+                        _playbackRuns.retryRun == null &&
+                        !_remoteDirectFallbackAttempted,
                     mediaSourceId: mediaSourceId,
                     mediaSourceFingerprint: _preferredSourceFingerprint,
                     audioStreamIndex: audioStreamIndex,
                     subtitleStreamIndex: subtitleStreamIndex,
                     startPosition: position,
-                    enableDirectPlay: true,
+                    enableDirectPlay: !_remoteDirectFallbackAttempted,
                   ),
             );
       if (!_ownsPlaybackReplacement(replacement)) return;
@@ -347,7 +349,6 @@ extension _PlayerPageEngineSwitch on _PlayerPageState {
         _appliedInitialAudioSelection = false;
         _appliedInitialSubtitleSelection = false;
         _refreshedCurrentStream = false;
-        _remoteDirectFallbackAttempted = false;
         _resetInspectorSnapshot();
         _inspectorSnapshot = _inspectorSnapshot.copyWith(engineReason: reason);
       });
