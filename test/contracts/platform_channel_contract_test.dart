@@ -152,7 +152,11 @@ void main() {
     );
     expect(
       readDartLibrary('lib/player/mpv_video.dart'),
-      contains("['sub-add', sourceKey, 'select', subtitle.label, 'auto']"),
+      matches(
+        RegExp(
+          r"\[\s*'sub-add',\s*sourceKey,\s*'select',\s*subtitle.label,\s*'auto',?\s*\]",
+        ),
+      ),
     );
     expect(
       _projectFile('lib/player/media3_video.dart'),
@@ -431,10 +435,29 @@ void main() {
     },
   );
 
-  test('persisted download requests clear every query parameter', () {
+  test('persisted download requests keep only static version parameters', () {
     expect(
       offlineManager,
-      contains('val sanitizedUri = sourceUri.buildUpon().clearQuery().build()'),
+      contains('val sanitizedUri = sourceUri.buildUpon().clearQuery().apply {'),
+    );
+    final sanitized = offlineManager
+        .split('val sanitizedUri =')
+        .last
+        .split('}.build()')
+        .first;
+    expect(
+      sanitized,
+      contains('sourceUri.getQueryParameter("Static") == "true"'),
+    );
+    expect(
+      sanitized,
+      contains('val version = sourceUri.getQueryParameter("MediaSourceId")'),
+    );
+    expect(
+      RegExp(r'appendQueryParameter\(([^)]+)\)')
+          .allMatches(sanitized)
+          .map((m) => m[1]),
+      ['"Static", "true"', '"MediaSourceId", version'],
     );
     expect(offlineManager, isNot(contains('queryParameterNames')));
     expect(offlineManager, isNot(contains('filterNot { it.equals("api_key"')));

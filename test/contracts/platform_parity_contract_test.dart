@@ -142,7 +142,7 @@ void main() {
     requires('$player/player_page.dart', ['_mpvController.onMemoryPressure']);
     requires('$player/player_page_completion_recovery.dart', [
       'end.transportInterrupted',
-      '_recoveryBudget.available',
+      '_playbackRuns.streamRecovery.available',
     ]);
     requires('lib/player/mpv_video_opening.dart', [
       'start503Watchdog',
@@ -152,6 +152,7 @@ void main() {
 
   test('Media3 手势结束、滑块结束、取消和销毁都复位拖拽模式', () {
     final gestures = source('$player/player_page_interactions.dart');
+    final reset = RegExp(r"'setScrubbingMode',\s*\{\s*'enabled': false,?\s*\}");
     for (final name in [
       '_onGestureSeekEnd',
       '_onSliderSeekEnd',
@@ -161,12 +162,10 @@ void main() {
       expect(start, greaterThanOrEqualTo(0));
       expect(
         gestures.substring(start, gestures.indexOf('\n  }', start)),
-        contains("'setScrubbingMode', {'enabled': false}"),
+        matches(reset),
       );
     }
-    requires('$player/player_page.dart', [
-      "'setScrubbingMode', {'enabled': false}",
-    ]);
+    expect(source('$player/player_page.dart'), matches(reset));
     requires('$android/Media3Playback.kt', [
       'setScrubbingModeEnabled(enabled)',
       'Media3MkvFonts.schedule(',

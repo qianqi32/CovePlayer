@@ -37,7 +37,9 @@ void main() {
     expect(controls, isNot(contains('fallback: _technicalSummaryLabel')));
     expect(controls, contains('_showPlayingBadges ? 21 : 0'));
     expect(
-      File('lib/features/player/player_page_view.dart').readAsStringSync(),
+      File('lib/features/player/player_page_view.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ''),
       contains('!widget.preferences.playerUiPreferences.badgesFollowControls'),
     );
   });

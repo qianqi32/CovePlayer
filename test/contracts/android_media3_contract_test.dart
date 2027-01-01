@@ -6,11 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 String _media3Sources() {
   const base = 'android/app/src/main/kotlin/com/coveplayer/app';
   return [
-    'MainActivity.kt',
-    'Media3PlatformView.kt',
-    'Media3Playback.kt',
-    'Media3DataSources.kt',
-  ].map((name) => File('$base/$name').readAsStringSync()).join('\n');
+        'MainActivity.kt',
+        'Media3PlatformView.kt',
+        'Media3PlaybackConfig.kt',
+        'Media3Playback.kt',
+        'Media3DataSources.kt',
+      ]
+      .map((name) => File('$base/$name').readAsStringSync())
+      .join('\n')
+      .replaceAll('\r\n', '\n');
 }
 
 void main() {
@@ -88,7 +92,7 @@ void main() {
       ),
     );
     expect(activity, contains('dataSpec.uri.toString() == primaryUrl'));
-    expect(activity, contains('setAllowCrossProtocolRedirects(true)'));
+    expect(activity, contains('followSslRedirects(true)'));
     expect(activity, contains('http?.clearAllRequestProperties()'));
     expect(activity, contains('setUserAgent(CoveNetworkPolicy.USER_AGENT)'));
     expect(

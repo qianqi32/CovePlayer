@@ -131,7 +131,10 @@ void main() {
           RegExp(r'_isAndroid\s*&&\s*!_usesMpv\s*&&\s*!_source\.offlineOnly'),
         ),
       );
-      expect(mainActivity, contains('this.offlineOnly = offlineOnly'));
+      expect(
+        mainActivity,
+        contains('this@Media3Player.offlineOnly = offlineOnly'),
+      );
       expect(mainActivity, contains('if (offlineOnly || url.isNullOrBlank())'));
       expect(
         mainActivity,
