@@ -1175,31 +1175,6 @@ extension _PlayerPageView on _PlayerPageState {
         ),
       ),
     );
-    final darkBase = ThemeData.dark(useMaterial3: true)
-        .copyWith(colorScheme: playerColorScheme(widget.preferences));
-    if (_isCupertinoAndroidPlayer(context)) {
-      return Theme(
-        data: darkBase,
-        child: CupertinoTheme(
-          data: CupertinoTheme.of(context).copyWith(
-            brightness: Brightness.dark,
-            primaryColor: darkBase.colorScheme.primary,
-            primaryContrastingColor: darkBase.colorScheme.onPrimary,
-          ),
-          child: AppleMaterialTheme(
-            child: CoveDesignSystemScope(
-              style: CoveInterfaceStyle.cupertino,
-              child: playerBody,
-            ),
-          ),
-        ),
-      );
-    }
-    return Theme(
-      data: darkBase,
-      child: _isWindows
-          ? CoveWindowsFluentTheme(child: playerBody)
-          : playerBody,
-    );
+    return _themedPlayer(context, playerBody);
   }
 }

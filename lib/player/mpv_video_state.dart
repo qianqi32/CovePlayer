@@ -220,6 +220,38 @@ class _MpvVideoState extends State<MpvVideo> {
     }
   }
 
+  MpvTlsRelay _createRelay(
+    Uri mediaUrl,
+    Map<String, String> requestHeaders,
+    bool parallel,
+    MpvOnlineCache? cache,
+  ) {
+    return MpvTlsRelay(
+      mediaUrl,
+      requestHeaders,
+      cache: cache,
+      startup: widget.source.startup,
+      onRangeStartupFailure: () {
+        if (_disposed ||
+            _reportedFirstFrame ||
+            _reportedOpenFailure ||
+            widget.useTlsRelay ||
+            widget.onRangeStartupFailure?.call() != true) {
+          return false;
+        }
+        _reportedOpenFailure = true;
+        return true;
+      },
+      parallelProxy: parallel
+          ? ParallelRangeProxy(
+              firstFrameReady: () => _reportedFirstFrame,
+              concurrency: widget.rangeWorkers,
+              capacity: widget.streamingCacheLimit,
+            )
+          : null,
+    );
+  }
+
   Future<void> _open() async {
     try {
       await _applyOpeningOptions();
@@ -285,30 +317,7 @@ class _MpvVideoState extends State<MpvVideo> {
           return;
         }
       } else if (widget.useTlsRelay || cache != null || parallel) {
-        final relay = MpvTlsRelay(
-          mediaUrl,
-          requestHeaders,
-          cache: cache,
-          startup: widget.source.startup,
-          onRangeStartupFailure: () {
-            if (_disposed ||
-                _reportedFirstFrame ||
-                _reportedOpenFailure ||
-                widget.useTlsRelay ||
-                widget.onRangeStartupFailure?.call() != true) {
-              return false;
-            }
-            _reportedOpenFailure = true;
-            return true;
-          },
-          parallelProxy: parallel
-              ? ParallelRangeProxy(
-                  firstFrameReady: () => _reportedFirstFrame,
-                  concurrency: widget.rangeWorkers,
-                  capacity: widget.streamingCacheLimit,
-                )
-              : null,
-        );
+        final relay = _createRelay(mediaUrl, requestHeaders, parallel, cache);
         _tlsRelay = relay;
         try {
           final opening = relay.open();

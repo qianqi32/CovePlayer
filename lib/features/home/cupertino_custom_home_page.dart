@@ -770,66 +770,6 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     );
   }
 
-  Widget _componentLoadingPlaceholder(
-    BuildContext context,
-    CupertinoHomeComponentConfiguration component,
-  ) {
-    final height = switch (component.view) {
-      CupertinoHomeComponentView.categoryPoster ||
-      CupertinoHomeComponentView.categoryStack ||
-      CupertinoHomeComponentView.poster => 156.0,
-      CupertinoHomeComponentView.categoryLandscape ||
-      CupertinoHomeComponentView.resumeAggregate => 112.0,
-      CupertinoHomeComponentView.hero => 168.0,
-      CupertinoHomeComponentView.sideInfo => 154.0,
-      CupertinoHomeComponentView.topInfo => 292.0,
-      CupertinoHomeComponentView.stack => 126.0,
-      CupertinoHomeComponentView.posterStack => 256.0,
-      CupertinoHomeComponentView.playlist => 300.0,
-      CupertinoHomeComponentView.landscape => 104.0,
-      CupertinoHomeComponentView.libraries =>
-        (component.showTitle ? 174.0 : 124.0) *
-            switch (component.cardSize) {
-              CupertinoHomeCardSize.small => .82,
-              CupertinoHomeCardSize.medium => 1,
-              CupertinoHomeCardSize.large => 1.2,
-            },
-      CupertinoHomeComponentView.statistics => 110.0,
-    };
-    final itemCount = component.view == CupertinoHomeComponentView.sideInfo
-        ? 1
-        : 3;
-    return SizedBox(
-      height: height,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Row(
-            children: [
-              for (var index = 0; index < itemCount; index++) ...[
-                if (index > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: Container(
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: material.Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(
-                        CoveCupertinoTokens.posterRadius,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const material.CircularProgressIndicator.adaptive(strokeWidth: 2),
-        ],
-      ),
-    );
-  }
-
   Future<void> _openTmdb(TmdbDiscoveryItem item, [Rect? origin]) async {
     if (_openingTmdb) return;
     _openingTmdb = true;
@@ -895,3 +835,63 @@ String homeLoadFailureMessage(Object error, {required String fallback}) =>
       TmdbApiException(failure: TmdbFailure.timeout) => 'TMDB 请求超时，请检查网络后重试',
       _ => fallback,
     };
+
+Widget _componentLoadingPlaceholder(
+  BuildContext context,
+  CupertinoHomeComponentConfiguration component,
+) {
+  final height = switch (component.view) {
+    CupertinoHomeComponentView.categoryPoster ||
+    CupertinoHomeComponentView.categoryStack ||
+    CupertinoHomeComponentView.poster => 156.0,
+    CupertinoHomeComponentView.categoryLandscape ||
+    CupertinoHomeComponentView.resumeAggregate => 112.0,
+    CupertinoHomeComponentView.hero => 168.0,
+    CupertinoHomeComponentView.sideInfo => 154.0,
+    CupertinoHomeComponentView.topInfo => 292.0,
+    CupertinoHomeComponentView.stack => 126.0,
+    CupertinoHomeComponentView.posterStack => 256.0,
+    CupertinoHomeComponentView.playlist => 300.0,
+    CupertinoHomeComponentView.landscape => 104.0,
+    CupertinoHomeComponentView.libraries =>
+      (component.showTitle ? 174.0 : 124.0) *
+          switch (component.cardSize) {
+            CupertinoHomeCardSize.small => .82,
+            CupertinoHomeCardSize.medium => 1,
+            CupertinoHomeCardSize.large => 1.2,
+          },
+    CupertinoHomeComponentView.statistics => 110.0,
+  };
+  final itemCount = component.view == CupertinoHomeComponentView.sideInfo
+      ? 1
+      : 3;
+  return SizedBox(
+    height: height,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Row(
+          children: [
+            for (var index = 0; index < itemCount; index++) ...[
+              if (index > 0) const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: material.Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(
+                      CoveCupertinoTokens.posterRadius,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const material.CircularProgressIndicator.adaptive(strokeWidth: 2),
+      ],
+    ),
+  );
+}

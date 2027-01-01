@@ -95,15 +95,15 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
     }
   }
 
-  Future<void> _show() async {
-    if (_busy) return;
-    final item = widget.item;
-    final server = widget.server;
-    final favorite = widget.favorite ?? _favorite ?? item.isFavorite;
-    final played = widget.played ?? _played ?? item.isPlayed;
+  Future<_MediaAction?> _chooseAction(
+    MediaItem item,
+    Server server,
+    bool favorite,
+    bool played,
+  ) {
     final strings = context.l10n;
     CoveHaptics.medium();
-    final action = await showCoveCupertinoAnchoredMenu<_MediaAction>(
+    return showCoveCupertinoAnchoredMenu<_MediaAction>(
       context,
       anchorContext: context,
       barrierLabel: strings.text('关闭媒体操作'),
@@ -143,6 +143,16 @@ class _CupertinoMediaMenuState extends State<CupertinoMediaMenu> {
           ),
       ],
     );
+  }
+
+  Future<void> _show() async {
+    if (_busy) return;
+    final item = widget.item;
+    final server = widget.server;
+    final favorite = widget.favorite ?? _favorite ?? item.isFavorite;
+    final played = widget.played ?? _played ?? item.isPlayed;
+    final strings = context.l10n;
+    final action = await _chooseAction(item, server, favorite, played);
     if (!mounted ||
         action == null ||
         widget.item.id != item.id ||

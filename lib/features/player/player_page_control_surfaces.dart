@@ -1,62 +1,5 @@
 part of 'player_page.dart';
 
-class _PlayerControlSurface extends StatelessWidget {
-  const _PlayerControlSurface({
-    required this.child,
-    required this.platformViewBackdrop,
-    this.radius = 18,
-    this.surfaceColor,
-  });
-
-  final Widget child;
-  final bool platformViewBackdrop;
-  final double radius;
-  final Color? surfaceColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final cupertino =
-        CoveDesignSystemScope.of(context) == CoveInterfaceStyle.cupertino;
-    if (cupertino && !platformViewBackdrop) {
-      return CoveCupertinoMaterialSurface(
-        borderRadius: BorderRadius.circular(radius),
-        fallbackColor: surfaceColor ?? const Color(0xCC202124),
-        borderColor: Colors.white.withValues(alpha: .14),
-        liquid: true,
-        frostedFallback: true,
-        elevated: true,
-        blur: 8,
-        child: child,
-      );
-    }
-    if (isWindowsDesktop) {
-      return CoveWindowsGlassSurface(
-        borderRadius: BorderRadius.circular(radius),
-        color: surfaceColor ?? const Color(0xC810141D),
-        borderColor: Colors.white.withValues(alpha: .14),
-        blur: 18,
-        shadows: const [
-          BoxShadow(
-            color: Color(0x80000000),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
-        child: child,
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surfaceColor ?? const Color(0xCC202124),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: Colors.white.withValues(alpha: .14)),
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18)],
-      ),
-      child: child,
-    );
-  }
-}
-
 class _WindowsPlayerVolumeButton extends StatefulWidget {
   const _WindowsPlayerVolumeButton({
     required this.volume,
@@ -638,6 +581,37 @@ class _WindowsPlayerOsdPill extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+extension _PlayerViewTheme on _PlayerPageState {
+  Widget _themedPlayer(BuildContext context, Widget playerBody) {
+    final darkBase = ThemeData.dark(useMaterial3: true)
+        .copyWith(colorScheme: playerColorScheme(widget.preferences));
+    if (_isCupertinoAndroidPlayer(context)) {
+      return Theme(
+        data: darkBase,
+        child: CupertinoTheme(
+          data: CupertinoTheme.of(context).copyWith(
+            brightness: Brightness.dark,
+            primaryColor: darkBase.colorScheme.primary,
+            primaryContrastingColor: darkBase.colorScheme.onPrimary,
+          ),
+          child: AppleMaterialTheme(
+            child: CoveDesignSystemScope(
+              style: CoveInterfaceStyle.cupertino,
+              child: playerBody,
+            ),
+          ),
+        ),
+      );
+    }
+    return Theme(
+      data: darkBase,
+      child: _isWindows
+          ? CoveWindowsFluentTheme(child: playerBody)
+          : playerBody,
     );
   }
 }
