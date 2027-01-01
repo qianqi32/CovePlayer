@@ -689,6 +689,7 @@ const _maximumTechnicalValueLength = 96;
 const _fixedTechnicalValues = <String>{
   'software (DV)',
   'Tunneling',
+  'FFmpeg / RGBA',
   'HDR Vivid',
   'Dolby TrueHD',
   'E-AC-3 JOC / Atmos',
@@ -925,7 +926,7 @@ final _knownCodecPatterns = <RegExp>[
 ];
 
 final _ffmpegDecoderPattern = RegExp(
-  r'^ffmpeg[0-9A-Za-z._+]*-(vorbis|opus|flac|alac|pcm_mulaw|pcm_alaw|mp3|amrnb|amrwb|aac|ac3|eac3|dca|mlp|truehd)$',
+  r'^ffmpeg[0-9A-Za-z._+]*-(h264|hevc|vp8|vp9|mpeg2video|mpeg4|vorbis|opus|flac|alac|pcm_mulaw|pcm_alaw|mp3|amrnb|amrwb|aac|ac3|eac3|dca|mlp|truehd)$',
 );
 
 final _knownDecoderPatterns = <RegExp>[

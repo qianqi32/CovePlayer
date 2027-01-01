@@ -109,6 +109,7 @@ SOFTWARE.
 
 - Plezy v2.22.0 (GPL-3.0), https://github.com/edde746/plezy. The Kotlin extractor, Dolby Vision, audio and MediaCodec callback code, JNI bridge and parser declarations were adapted for CovePlayer's package, playback lifecycle and Media3 integration.
 - Android libmpv and FFmpeg binaries from https://github.com/edde746/mpv-build/releases/tag/binaries-android, revision 046978adf55a. Retain the upstream build configuration, component licenses and corresponding source when distributing.
+- The Android Media3 video renderer dynamically links those same FFmpeg libraries. Build headers are from https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz (LGPL-2.1-or-later, license included in the header archive), with avconfig.h for little-endian Android.
 - libdovi 2.3.1 from https://github.com/edde746/libdovi-builds/releases/tag/v2.3.1, upstream https://github.com/quietvoid/dovi_tool.
 
 MIT License

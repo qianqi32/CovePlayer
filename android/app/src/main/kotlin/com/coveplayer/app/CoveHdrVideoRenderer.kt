@@ -37,10 +37,10 @@ internal class CoveHdrVideoRenderer(
         val parts = format.codecs?.lowercase()?.split('.')
         val dv = if (format.drmInitData == null && parts?.firstOrNull() in listOf("dvhe", "dvh1"))
             parts?.getOrNull(1)?.toIntOrNull() else null
-        inspectNativeP7 = dv == 7 && path.mode == DvConversionMode.DISABLED && DoviBridge.isAvailable()
+        inspectNativeP7 = dv == 7 && path.allowConversion && path.mode == DvConversionMode.DISABLED && DoviBridge.isAvailable()
         val converted = path.convertedTrack?.convertedFormat
         val convertedP8 = dv == 8 && converted != null && converted.id == format.id
-        requireDv = format.takeIf { dv == 5 || dv == 7 || convertedP8 }
+        requireDv = format.takeIf { dv == 5 || (dv == 7 && path.allowConversion) || convertedP8 }
         if (dv != null && requireDv != null &&
             !DoviBridge.supportsStream(dv, parts?.getOrNull(2)?.toIntOrNull(),
                 format.width, format.height, format.frameRate)) {

@@ -213,6 +213,10 @@ internal class DvPlaybackPath(context: Context) {
     @Volatile var mode = DoviBridge.getConversionMode(context)
     @Volatile var convertedTrack: DoviConvertingTrackOutput? = null
     @Volatile var dynamicHdr: String? = null
+    var allowConversion = true
+    var preferSoftware = false
+    @Volatile var forceSoftware = false
+    @Volatile var softwareFailed = false
     var fallbackReason: String? = null
 }
 

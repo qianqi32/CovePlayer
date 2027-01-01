@@ -66,6 +66,7 @@ android {
     defaultConfig {
         applicationId = "com.coveplayer.app"
         minSdk = 26
+        externalNativeBuild.cmake.arguments.add("-DCOVE_FFMPEG_DIR=${mpvJni.get().asFile.invariantSeparatorsPath}")
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -111,7 +112,9 @@ kotlin {
     }
 }
 
-tasks.named("preBuild").configure { dependsOn(prepareCoveMpv) }
+tasks.configureEach {
+    if (name == "preBuild" || name.startsWith("buildCMake")) dependsOn(prepareCoveMpv)
+}
 
 val libassAndroidArchive by configurations.creating {
     isCanBeConsumed = false
@@ -173,6 +176,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
     implementation("androidx.media3:media3-extractor:1.11.1")
     implementation("io.put:media3-ffmpeg-decoder:1.11.1+1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     add(libassAndroidArchive.name, "io.github.peerless2012:ass-kt:0.6.0-beta01@aar")
     implementation("io.github.peerless2012:ass-media:0.6.0-beta01") {
         exclude(group = "io.github.peerless2012", module = "ass-kt")

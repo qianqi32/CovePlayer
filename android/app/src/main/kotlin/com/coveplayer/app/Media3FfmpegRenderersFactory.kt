@@ -20,9 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import java.util.ArrayList
 
 /**
- * 在系统 MediaCodec 之外提供 Media3 FFmpeg 音频回退。
- *
- * 只手动加入音频扩展，避免该 AAR 内实验性视频渲染器改变 Cove 现有的视频路径。
+ * 音频使用 Media3 FFmpeg 扩展，视频由 Cove 独立接入随 MPV 分发的 libavcodec。
  */
 @UnstableApi
 internal class Media3FfmpegRenderersFactory(
@@ -44,6 +42,10 @@ internal class Media3FfmpegRenderersFactory(
         allowedVideoJoiningTimeMs: Long,
         out: ArrayList<Renderer>,
     ) {
+        // 同分时 Media3 选择第一个渲染器，自动模式下软解仅在系统解码失败后提高优先级。
+        if (enableDecoderFallback) {
+            out.add(CoveFfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, path))
+        }
         out.add(CoveHdrVideoRenderer(context, codecAdapterFactory, mediaCodecSelector,
             allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener, path))
     }

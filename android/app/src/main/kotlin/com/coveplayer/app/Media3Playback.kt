@@ -886,6 +886,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
         val path = playingSource?.dvPath ?: DvPlaybackPath(context)
+        path.allowConversion = !adaptiveSource && sourceMimeType != MimeTypes.VIDEO_MP2T && !isLive
+        path.preferSoftware = videoDecoderPreference == "preferSoftware"
         if (onExtensionFailure != null) dvPath = path
         val extractors = when {
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
@@ -1128,18 +1130,32 @@ internal class Media3Player : EventChannel.StreamHandler {
                 val convertedFailure = invalidRpu != null || (videoError && converted != null &&
                     failed?.codecs == converted.codecs && failed?.id == converted.id)
                 val next = when {
-                    dvPath !== path || adaptiveSource || remoteTs -> null
+                    dvPath !== path || !path.allowConversion -> null
                     path.mode == DvConversionMode.DISABLED && nativeP7 && invalidRpu != null ->
                         DvConversionMode.HEVC_STRIP
                     path.mode == DvConversionMode.DISABLED && nativeP7 -> DoviBridge.getDv7FallbackMode(context)
                     path.mode == DvConversionMode.DV81 && convertedFailure -> DvConversionMode.HEVC_STRIP
                     else -> null
                 }
-                if (next != null) {
-                    // 同一播放器重建解封装器，保留音轨、字幕覆盖、暂停状态和播放位置。
+                val softwareRetry = videoError && dvPath === path && next == null &&
+                    videoDecoderPreference != "hardwareOnly" && !path.softwareFailed &&
+                    !path.forceSoftware && failed != null && CoveFfmpegVideoRenderer.codec(failed) != null
+                if (next != null || softwareRetry) {
+                    // 同一播放器重建媒体源，保留音轨、字幕覆盖、暂停状态和播放位置。
                     val position = player.currentPosition.coerceAtLeast(0)
-                    path.mode = next
-                    path.convertedTrack = null
+                    val stage = if (next != null) {
+                        path.mode = next
+                        path.convertedTrack = null
+                        "dv-${next.name}"
+                    } else {
+                        if ((error as? ExoPlaybackException)?.rendererName == "CoveFfmpegVideoRenderer") {
+                            path.softwareFailed = true
+                            "mediacodec"
+                        } else {
+                            path.forceSoftware = true
+                            "ffmpeg-video"
+                        }
+                    }
                     path.fallbackReason = invalidRpu?.message ?: error.errorCodeName
                     retryPreparedSource = false
                     renderedVideo = false
@@ -1147,7 +1163,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     videoDecoderName = null
                     videoHardware = null
                     emit(player, session, mapOf("type" to "retrying", "category" to "decoder",
-                        "stage" to "dv-${next.name}", "attempt" to 1, "delayMs" to 0))
+                        "stage" to stage, "attempt" to 1, "delayMs" to 0))
                     player.setMediaSource(playbackSourceBuilder!!.invoke(playbackMediaItem!!), position)
                     player.prepare()
                     return
@@ -1384,6 +1400,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 }
                 val selected = codecs?.firstOrNull { it.name == decoderName }
                 videoHardware = when {
+                    decoderName.startsWith("ffmpeg-") -> false
                     selected?.hardwareAccelerated == true -> true
                     selected?.softwareOnly == true -> false
                     else -> null
@@ -2536,6 +2553,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoHdrFormat" to (dvPath?.dynamicHdr ?: hdrFormatLabel(videoFormat)),
                 "renderPath" to listOfNotNull(
                     if (player.isTunnelingEnabled) "Tunneling" else null,
+                    if (videoDecoderName?.startsWith("ffmpeg-") == true) "FFmpeg / RGBA" else null,
                     if (videoFormat?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION)
                         "DV / frames=${counters?.renderedOutputBufferCount ?: 0}" else null,
                 ).joinToString(" / ").ifBlank { null },

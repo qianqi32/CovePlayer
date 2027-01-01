@@ -20,6 +20,7 @@
 | 源站流量与播放辅助 | API 和海报独立排队、字幕设置 → 仅外语自动开启字幕，触控上角取消进退。Android 10 起截图保存到相册并可打开、分享 | 相同请求队列及字幕策略，截图保存至下载目录并可打开、定位。触控取消仅适用于移动手势 |
 | MPV 网络恢复 | 断流重连、首帧前 503 超时、解码队列，Android 低内存通知分级收缩缓存 | 共用 MPV 网络恢复和解码策略，系统内存回调仅 Android 提供 |
 | Media3 杜比与 HDR | Android Exo 对非加密 MP4、MKV 的 P7 按能力选择原生、P8.1 转换或 HEVC 基础层，解码或 RPU 转换失败时有限回退。P5 可按兜底偏好切换 MPV 软件重映射。播放信息显示解码前识别的 HDR10+ / HDR Vivid、转换路径及 AudioTrack 输出。电视设备在兼容配置下请求隧道播放 | MediaCodec、AudioTrack 和隧道播放为 Android 专属，Windows 保持 MPV / MDK 输出。识别元数据不代表显示端已启用对应 HDR 模式 |
+| Exo 视频软解 | Android 的软件优先模式及系统解码失败时可用内置 FFmpeg 解码非加密、无旋转的 SDR AVC / HEVC / VP8 / VP9 / MPEG-2 / MPEG-4。仅硬解时不注册 | 专属于 Media3，Windows 沿用 MPV / MDK 的解码设置 |
 | Android 原生视频输出 | Media3 拖动时启用 scrubbing，首帧后按 Range 读取远程 MKV 字体，退出播放延迟 400ms 恢复刷新率 | Media3 和 Android 窗口显示模式为平台专属，桌面使用 MPV / MDK |
 | 本地与 NAS | 文件夹加入媒体库、分页海报墙、搜索、筛选排序 | 资源库 → Cinema 海报墙，聚合搜索可查媒体库。两端共享分页、季集和版本选择。支持本地、SMB、WebDAV 加库，两端库菜单提供增量扫描、失败重试、同协议 NAS 连接重新关联和匹配管理，详情可播片 |
 | Forward | 组件中心，Android WebView | 资源库 → Forward 组件中心，隐藏 WebView2。两端共享 assets/scripts/forward.js、待安装确认、重试、忽略和详情线路、剧集播放 |
