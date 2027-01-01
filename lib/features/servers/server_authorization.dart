@@ -13,6 +13,16 @@ String mediaBrowserAuthorizationValue({
       'Device="$deviceName", DeviceId="$deviceId", Version="0.1.0"';
 }
 
+Map<String, String> mediaBrowserClientHeaders(
+  String deviceId, {
+  String deviceName = 'Android',
+}) => {
+  'X-Emby-Client': 'CovePlayer',
+  'X-Emby-Device-Name': deviceName,
+  'X-Emby-Device-Id': deviceId,
+  'X-Emby-Client-Version': '0.1.0',
+};
+
 Map<String, String> mediaServerAuthorizationHeaders(
   Server server, {
   String deviceName = 'Android',
@@ -32,10 +42,7 @@ Map<String, String> mediaServerAuthorizationHeaders(
     ),
     'X-Emby-Token': server.token,
     'X-Emby-Authorization': identity,
-    'X-Emby-Client': 'CovePlayer',
-    'X-Emby-Device-Name': deviceName,
-    'X-Emby-Device-Id': server.deviceId,
-    'X-Emby-Client-Version': '0.1.0',
+    ...mediaBrowserClientHeaders(server.deviceId, deviceName: deviceName),
     if (server.kind == ServerKind.jellyfin) 'X-Emby-Language': 'zh-cn',
   });
 }

@@ -724,7 +724,7 @@ extension MediaServerRepositoryRequests on MediaServerRepository {
   }
 
   bool _shouldRetryWithEmbyBase(Server server, http.Response response) =>
-      server.kind == ServerKind.emby &&
+      server.kind.supportsEmbyPrefix &&
       !_usesEmbyBasePath(server) &&
       _isRouteCompatibilityFailure(response);
 

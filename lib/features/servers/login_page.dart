@@ -169,6 +169,23 @@ class _LoginPageState extends State<LoginPage> {
 
   int _defaultPortFor(String scheme) => scheme == 'http' ? 80 : 443;
 
+  String _pastedPort(Uri uri, String input) {
+    if (_kind != ServerKind.fnos || uri.hasPort) return uri.port.toString();
+    // Uri 会将显式的 :80 和 :443 归一化，仍需保留用户的选择。
+    final authority = input
+        .trim()
+        .split('://')
+        .last
+        .split(RegExp(r'[/?#]'))
+        .first;
+    if (RegExp(r':\d+$').hasMatch(authority)) return uri.port.toString();
+    if (RegExp(r'/v/?$', caseSensitive: false).hasMatch(uri.path)) {
+      return uri.port.toString();
+    }
+    final current = _portController.text.trim();
+    return current.isEmpty ? '8005' : current;
+  }
+
   Uri? _parseHostInput(String value) {
     final input = value.trim();
     if (input.isEmpty) return null;
@@ -201,8 +218,7 @@ class _LoginPageState extends State<LoginPage> {
         text: uri.host,
         selection: TextSelection.collapsed(offset: uri.host.length),
       );
-      _portController.text =
-          '${uri.hasPort ? uri.port : _defaultPortFor(uri.scheme)}';
+      _portController.text = _pastedPort(uri, value);
       _pathController.text = uri.path.replaceFirst(RegExp(r'^/+'), '');
     });
     _normalizingHost = false;
@@ -222,7 +238,9 @@ class _LoginPageState extends State<LoginPage> {
   String _serverUrl() {
     final endpoint = _parseHostInput(_hostController.text);
     if (endpoint == null) throw const FormatException('invalid host');
-    final port = endpoint.hasPort
+    final port = _kind == ServerKind.fnos
+        ? int.tryParse(_pastedPort(endpoint, _hostController.text))
+        : endpoint.hasPort
         ? endpoint.port
         : int.tryParse(_portController.text.trim());
     final pastedPath = endpoint.path.replaceAll(RegExp(r'^/+|/+$'), '');
@@ -286,6 +304,16 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   bool get _showQuickConnect => !_editing && _kind == ServerKind.jellyfin;
+
+  Widget _fnosHint() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      context.l10n.text(
+        '仅支持 Emby 兼容服务，默认端口 8005。请按实际映射填写端口和路径。暂不支持飞牛原生登录（5666/5667）或 fnConnect。',
+      ),
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
 
   Widget _quickConnectButton() {
     final waiting = _quickCancel != null;
@@ -510,6 +538,8 @@ class _LoginPageState extends State<LoginPage> {
       );
       if (!mounted) return;
       _showFeedback(context.l10n.text('连接成功'), CoveFeedbackSeverity.success);
+    } on FnosNativeAddressException catch (error) {
+      if (mounted) _showError(context.l10n.text(error.message));
     } on ServerAuthenticationException catch (error) {
       if (!mounted) return;
       if (retry &&
@@ -572,8 +602,7 @@ class _LoginPageState extends State<LoginPage> {
       _scheme = uri.scheme == 'http' ? 'http' : 'https';
       _hostController.text = uri.host;
       _hostInputLength = uri.host.length;
-      _portController.text =
-          '${uri.hasPort ? uri.port : _defaultPortFor(_scheme)}';
+      _portController.text = _pastedPort(uri, normalized);
       _pathController.text = uri.path.replaceAll(RegExp(r'^/+|/+$'), '');
       if (uri.userInfo.isNotEmpty) {
         final parts = uri.userInfo.split(':');
@@ -678,7 +707,9 @@ class _LoginPageState extends State<LoginPage> {
       keyboardType: TextInputType.number,
       enabled: !_busy,
       label: text.text('端口'),
-      placeholder: _scheme == 'https' ? '443' : '80',
+      placeholder: _kind == ServerKind.fnos
+          ? '8005'
+          : '${_defaultPortFor(_scheme)}',
       validator: (value) {
         if (value == null || value.trim().isEmpty) return null;
         final port = int.tryParse(value.trim());
@@ -748,6 +779,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _group([displayNameField]),
+              if (_kind == ServerKind.fnos) _fnosHint(),
               _group([
                 Row(
                   spacing: 6,
@@ -798,6 +830,7 @@ class _LoginPageState extends State<LoginPage> {
             Text(title, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 20),
           ],
+          if (_kind == ServerKind.fnos) _fnosHint(),
           hostField,
           const SizedBox(height: 14),
           Row(

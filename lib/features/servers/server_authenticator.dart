@@ -38,10 +38,11 @@ class ServerAuthenticator {
       throw const ServerAuthenticationException('请使用 Plex 授权登录');
     }
     var url = _normalizeUrl(serverUrl);
+    if (kind == ServerKind.fnos) url = await _fnosBase(Uri.parse(url));
     final deviceId = _newDeviceId();
     var response = await _post(
       Uri.parse('$url/Users/AuthenticateByName'),
-      headers: _loginHeaders(deviceId),
+      headers: _loginHeaders(deviceId, kind),
       body: jsonEncode({'Username': username.trim(), 'Pw': password}),
     );
 
@@ -52,7 +53,7 @@ class ServerAuthenticator {
       url = modernJellyfinUrl;
       response = await _post(
         Uri.parse('$url/Users/AuthenticateByName'),
-        headers: _loginHeaders(deviceId),
+        headers: _loginHeaders(deviceId, kind),
         body: jsonEncode({'Username': username.trim(), 'Pw': password}),
       );
     }
@@ -60,13 +61,13 @@ class ServerAuthenticator {
     // emya places the Emby-compatible API below /emby. Users normally enter
     // the host root, so discover that documented base only after the standard
     // Emby endpoint reports that the route does not exist.
-    if ((kind == ServerKind.emby || kind == ServerKind.fnos) &&
+    if (kind.supportsEmbyPrefix &&
         _shouldTryEmbyPrefix(response) &&
         !url.toLowerCase().endsWith('/emby')) {
       url = '$url/emby';
       response = await _post(
         Uri.parse('$url/Users/AuthenticateByName'),
-        headers: _loginHeaders(deviceId),
+        headers: _loginHeaders(deviceId, kind),
         body: jsonEncode({'Username': username.trim(), 'Pw': password}),
       );
     }
@@ -77,7 +78,7 @@ class ServerAuthenticator {
     if (response.statusCode == 400 || response.statusCode == 422) {
       response = await _post(
         Uri.parse('$url/Users/AuthenticateByName'),
-        headers: _loginHeaders(deviceId),
+        headers: _loginHeaders(deviceId, kind),
         body: jsonEncode({'username': username.trim(), 'pw': password}),
       );
     }
@@ -235,7 +236,57 @@ class ServerAuthenticator {
     );
   }
 
-  Map<String, String> _loginHeaders(String deviceId) {
+  Future<String> _fnosBase(Uri uri) async {
+    if (uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !const {'http', 'https'}.contains(uri.scheme)) {
+      throw const ServerAuthenticationException('请输入有效的服务器地址');
+    }
+    final path = uri.path.toLowerCase();
+    final relay = const [
+      'fnos.net',
+      '5ddd.com',
+    ].any((domain) => uri.host == domain || uri.host.endsWith('.$domain'));
+    if (relay && !path.endsWith('/emby')) {
+      throw const FnosNativeAddressException();
+    }
+    if (uri.port == 8005 && path == '/v') {
+      return uri.origin;
+    }
+    final nativePath = path.endsWith('/v') || path.contains('/v/api/');
+    final nasPort = uri.port == 5666 || uri.port == 5667;
+    if (!nativePath && (!nasPort || path.endsWith('/emby'))) {
+      return uri.toString();
+    }
+
+    // 反代可能复用 NAS 端口。先匿名确认兼容接口，不向原生入口投递密码。
+    for (final suffix in ['', '/emby']) {
+      final base = '$uri$suffix';
+      final response = await _request(
+        method: 'GET',
+        uri: Uri.parse('$base/System/Info/Public'),
+        headers: const {'Accept': 'application/json'},
+        followRedirects: false,
+        timeout: const Duration(seconds: 5),
+      );
+      if (response.statusCode != 200) continue;
+      try {
+        final info = jsonDecode(response.body);
+        if (info is Map<String, dynamic> &&
+            info['Id'] is String &&
+            (info['ServerName'] is String || info['ProductName'] is String)) {
+          return base;
+        }
+      } on FormatException {
+        // NAS 登录页可能以 HTTP 200 返回 HTML，继续检查兼容路径。
+        continue;
+      }
+    }
+    throw const FnosNativeAddressException();
+  }
+
+  Map<String, String> _loginHeaders(String deviceId, [ServerKind? kind]) {
     final authorization = mediaBrowserAuthorizationValue(deviceId: deviceId);
     return {
       'Content-Type': 'application/json',
@@ -243,6 +294,7 @@ class ServerAuthenticator {
       'Authorization': authorization,
       // Keep the legacy header for Emby and Emby-compatible servers.
       'X-Emby-Authorization': authorization,
+      if (kind == ServerKind.fnos) ...mediaBrowserClientHeaders(deviceId),
     };
   }
 
@@ -373,7 +425,7 @@ class ServerAuthenticator {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind != ServerKind.emby || !_isRootUrl(server.url)) return null;
+    if (!server.kind.supportsEmbyPrefix || !_isRootUrl(server.url)) return null;
     try {
       final response = await _get(
         Uri.parse('${server.url}/System/Info/Public'),
@@ -520,7 +572,7 @@ class ServerAuthenticator {
   }
 
   bool _shouldRetryWithEmbyBase(Server server, http.Response response) {
-    if (server.kind != ServerKind.emby || !_isRootUrl(server.url)) {
+    if (!server.kind.supportsEmbyPrefix || !_isRootUrl(server.url)) {
       return false;
     }
     if (response.statusCode == 301 ||
@@ -614,6 +666,7 @@ class ServerAuthenticator {
   );
 
   Future<http.Response> _request({
+    bool followRedirects = true,
     required String method,
     required Uri uri,
     required Map<String, String> headers,
@@ -627,7 +680,8 @@ class ServerAuthenticator {
         method: method,
         uri: uri,
         timeout: timeout ?? requestTimeout,
-        followRedirects: !headers.containsKey('X-Plex-Token'),
+        followRedirects:
+            followRedirects && !headers.containsKey('X-Plex-Token'),
         headers: headers,
         body: body,
         abortTrigger: abortTrigger == null
@@ -714,6 +768,11 @@ class ServerAuthenticationException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class FnosNativeAddressException extends ServerAuthenticationException {
+  const FnosNativeAddressException()
+    : super('未确认 Emby 兼容服务。暂不支持飞牛原生登录或 fnConnect，请填写兼容服务地址和端口。');
 }
 
 class _ServerAuthenticationTransportException

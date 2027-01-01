@@ -24,14 +24,14 @@ class ServerSessionCache {
   }
 
   String? apiBaseFor(Server server) {
-    if (server.kind != ServerKind.emby || !_isRootUrl(server.url)) return null;
+    if (!server.kind.supportsEmbyPrefix || !_isRootUrl(server.url)) return null;
     return _states[_key(server)]?.apiBaseUrl;
   }
 
   int revisionFor(Server server) => _states[_key(server)]?.revision ?? 0;
 
   void rememberApiBase(Server server, String apiBaseUrl) {
-    if (server.kind != ServerKind.emby || !_isRootUrl(server.url)) return;
+    if (!server.kind.supportsEmbyPrefix || !_isRootUrl(server.url)) return;
     final state = _states.putIfAbsent(
       serverKey(server),
       _ServerSessionState.new,

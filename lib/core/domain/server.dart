@@ -8,6 +8,7 @@ enum ServerKind {
 
   const ServerKind(this.label);
   final String label;
+  bool get supportsEmbyPrefix => this == emby || this == fnos;
   bool get hasRoutes => this == emby || this == plex;
   bool get hasEvents => this == emby || this == jellyfin;
   bool get hasFavorites => this == emby || this == jellyfin;

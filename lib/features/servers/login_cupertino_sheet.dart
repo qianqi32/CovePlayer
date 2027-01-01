@@ -92,6 +92,7 @@ extension _LoginCupertinoSheet on _LoginPageState {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_kind == ServerKind.fnos) _fnosHint(),
                           _cupertinoField(
                             label: text.text('服务器地址'),
                             controller: _hostController,
@@ -158,9 +159,9 @@ extension _LoginCupertinoSheet on _LoginPageState {
                                 child: _cupertinoField(
                                   label: text.text('端口'),
                                   controller: _portController,
-                                  placeholder: _scheme == 'https'
-                                      ? '443'
-                                      : '80',
+                                  placeholder: _kind == ServerKind.fnos
+                                      ? '8005'
+                                      : '${_defaultPortFor(_scheme)}',
                                   keyboardType: TextInputType.number,
                                   validator: (value) {
                                     if (value == null || value.trim().isEmpty) {

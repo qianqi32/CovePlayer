@@ -682,8 +682,17 @@ class PlaybackResolver {
         (isFnos ? 'DeviceId' : 'deviceId'): server.deviceId.trim(),
       if (eTag is String && eTag.trim().isNotEmpty) 'Tag': eTag.trim(),
     };
-    final path =
-        '${isFnos ? '/emby/videos' : '/Videos'}/$itemId/stream$extension';
+    var videos = '/Videos';
+    if (isFnos) {
+      final base = _normalizedUrlPath(
+        Uri.parse(server.url).path,
+        trimTrailing: true,
+      );
+      videos = base.toLowerCase().endsWith('/emby')
+          ? '/videos'
+          : '/emby/videos';
+    }
+    final path = '$videos/$itemId/stream$extension';
     return Uri(path: path, queryParameters: queryParameters).toString();
   }
 

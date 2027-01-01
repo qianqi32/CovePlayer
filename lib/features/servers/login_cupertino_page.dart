@@ -136,6 +136,7 @@ extension _LoginCupertinoPage on _LoginPageState {
                             ),
                           ),
                           const SizedBox(height: 18),
+                          if (_kind == ServerKind.fnos) _fnosHint(),
                           CoveCupertinoGroupedSurface(
                             child: Column(
                               children: [
@@ -173,9 +174,9 @@ extension _LoginCupertinoPage on _LoginPageState {
                                   context,
                                   label: text.text('端口'),
                                   controller: _portController,
-                                  placeholder: _scheme == 'https'
-                                      ? '443'
-                                      : '80',
+                                  placeholder: _kind == ServerKind.fnos
+                                      ? '8005'
+                                      : '${_defaultPortFor(_scheme)}',
                                   keyboardType: TextInputType.number,
                                 ),
                                 _insetDivider(context),
