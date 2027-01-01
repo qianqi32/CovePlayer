@@ -69,8 +69,9 @@ Future<AutomaticSubtitleResult> convertAutomaticSubtitle({
       onError: port.sendPort,
       onExit: port.sendPort,
     );
-    if (canceled || result.isCompleted)
+    if (canceled || result.isCompleted) {
       isolate.kill(priority: Isolate.immediate);
+    }
     return await result.future;
   } finally {
     timer.cancel();

@@ -134,8 +134,9 @@ class TraktPlaybackReporter {
             );
           }
         } on Object catch (error) {
-          if (revision == service.accountRevision)
+          if (revision == service.accountRevision) {
             service.reportSyncError(error);
+          }
         }
       }();
     }

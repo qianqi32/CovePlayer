@@ -13,8 +13,9 @@ class StreamRecoveryBudget {
 
   bool progress(Duration position) {
     final baseline = _baseline;
-    if (baseline == null || position - baseline < const Duration(seconds: 30))
+    if (baseline == null || position - baseline < const Duration(seconds: 30)) {
       return false;
+    }
     reset();
     return true;
   }

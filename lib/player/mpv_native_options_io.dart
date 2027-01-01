@@ -573,8 +573,9 @@ Future<void> applyMpvNetworkRequestOptions(
 }) async {
   final nativePlayer = player.platform;
   if (nativePlayer is! NativePlayer) return;
-  if (hdr)
+  if (hdr) {
     await _applyOptionalCommand(nativePlayer, const ['set', 'dither', 'fruit']);
+  }
   if (source != null && const {'http', 'https'}.contains(source.scheme)) {
     try {
       final current = await nativePlayer.getProperty('demuxer-lavf-o');

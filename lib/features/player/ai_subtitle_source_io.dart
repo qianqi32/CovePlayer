@@ -62,8 +62,9 @@ List<MediaSubtitleCue> _parseCompleteSubtitle((List<int>, String) input) {
         }
         hasFormat = true;
       } else if (lower.startsWith('dialogue:')) {
-        if (!inEvents || !hasFormat)
+        if (!inEvents || !hasFormat) {
           throw const AiSubtitleException('字幕格式无法完整解析');
+        }
         eventCount++;
       }
     } else if (line.contains('-->')) {
@@ -519,8 +520,9 @@ class AiSubtitleSource {
         if (match == null) continue;
         final stat = await candidate.stat();
         if (stat.size <= 0 ||
-            stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes)
+            stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
           continue;
+        }
         files.add((
           file: candidate,
           modified: stat.modified,
@@ -563,8 +565,9 @@ class AiSubtitleSource {
       }
       final stat = await file.stat();
       if (stat.size <= 0 ||
-          stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes)
+          stat.size > SubtitlePlaybackPolicy.maximumSubtitleBytes) {
         continue;
+      }
       files.add((file: file, modified: stat.modified));
     }
     files.sort((a, b) => b.modified.compareTo(a.modified));

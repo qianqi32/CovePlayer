@@ -21,8 +21,9 @@ abstract final class PlaybackPreloadGate {
     final gate = OriginTrafficGate.instance;
     final origin = gate.originFor(server);
     if (code == 429 && origin != null) {
-      if (gate.remaining(origin) == Duration.zero)
+      if (gate.remaining(origin) == Duration.zero) {
         gate.response(Uri.parse(origin), 429, null);
+      }
       return;
     }
     _until[server] = (time ?? DateTime.now()).add(const Duration(seconds: 60));

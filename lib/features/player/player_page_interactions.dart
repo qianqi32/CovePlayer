@@ -327,12 +327,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _seekPreview = _gestureSeekStart;
     _seekGestureLabel = _clock(Duration(milliseconds: _seekPreview!.round()));
     _hideControlsTimer?.cancel();
-    if (!_usesNativeVideo)
+    if (!_usesNativeVideo) {
       unawaited(
         Media3Video.control.invokeMethod<void>('setScrubbingMode', {
           'enabled': true,
         }),
       );
+    }
   }
 
   void _onGestureSeekUpdate(double deltaX, double width) {
@@ -523,12 +524,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
   }
 
   void _cancelTransientPlayerInteractions({bool notify = true}) {
-    if (!_usesNativeVideo)
+    if (!_usesNativeVideo) {
       unawaited(
         Media3Video.control.invokeMethod<void>('setScrubbingMode', {
           'enabled': false,
         }),
       );
+    }
     _rightArrowHoldTimer?.cancel();
     _rightArrowHoldTimer = null;
     _keyboardTempSpeedActive = false;
@@ -591,12 +593,13 @@ extension _PlayerPageInteractions on _PlayerPageState {
     _clearVideoTaps();
     _hideControlsTimer?.cancel();
     _cancelNextEpisode();
-    if (!_usesNativeVideo)
+    if (!_usesNativeVideo) {
       unawaited(
         Media3Video.control.invokeMethod<void>('setScrubbingMode', {
           'enabled': true,
         }),
       );
+    }
     _seekSliderStart = _position.inMilliseconds.toDouble();
     _updatePlayerState(() {
       _seekPreview = _seekSliderStart;
@@ -610,10 +613,11 @@ extension _PlayerPageInteractions on _PlayerPageState {
       return;
     }
     _seekSliderStart = null;
-    if (!_usesNativeVideo)
+    if (!_usesNativeVideo) {
       await Media3Video.control.invokeMethod<void>('setScrubbingMode', {
         'enabled': false,
       });
+    }
     await _commitSeek(value);
     _hapticFeedback();
     _revealControls();

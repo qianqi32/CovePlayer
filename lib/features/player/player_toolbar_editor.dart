@@ -262,8 +262,9 @@ class PlayerToolbarEditor extends StatelessWidget {
                                           ),
                                         ),
                                       );
-                                  if (selected != null && context.mounted)
+                                  if (selected != null && context.mounted) {
                                     move(tool, selected);
+                                  }
                                 },
                               );
                             },

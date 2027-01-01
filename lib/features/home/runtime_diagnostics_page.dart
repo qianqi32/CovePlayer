@@ -106,12 +106,13 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     try {
       await clearMpvLogs();
     } on Object {
-      if (mounted)
+      if (mounted) {
         showCoveFeedback(
           context,
           'MPV 日志清理失败',
           severity: CoveFeedbackSeverity.error,
         );
+      }
       return;
     }
     if (!mounted) return;
@@ -419,8 +420,9 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
       await clearMpvLogs();
       if (mounted) showCoveFeedback(context, 'MPV 日志文件已清理');
     } on Object {
-      if (mounted)
+      if (mounted) {
         showCoveFeedback(context, '清理失败', severity: CoveFeedbackSeverity.error);
+      }
     }
   }
 
@@ -444,12 +446,13 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
         ),
       );
     } on Object {
-      if (mounted)
+      if (mounted) {
         showCoveFeedback(
           context,
           '读取 MPV 日志失败',
           severity: CoveFeedbackSeverity.error,
         );
+      }
     }
   }
 
@@ -458,12 +461,13 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
     try {
       files = await readMpvLogs();
     } on Object {
-      if (mounted)
+      if (mounted) {
         showCoveFeedback(
           context,
           '读取 MPV 日志失败',
           severity: CoveFeedbackSeverity.error,
         );
+      }
       return;
     }
     if (!mounted) return;

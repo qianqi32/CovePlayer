@@ -69,8 +69,9 @@ class OriginTrafficGate {
   void response(Uri uri, int status, String? retryAfter) {
     final key = uri.origin;
     if (status != 429 && !(status == 503 && retryAfter != null)) {
-      if (status < 400 && remaining(key) == Duration.zero)
+      if (status < 400 && remaining(key) == Duration.zero) {
         _failures.remove(key);
+      }
       return;
     }
     final now = DateTime.now();
@@ -113,8 +114,9 @@ class OriginTrafficGate {
     final waiting = playback ? queue.priority : queue.normal;
     waiting.add(ticket);
     abort?.then((_) {
-      if (waiting.remove(ticket))
+      if (waiting.remove(ticket)) {
         ticket.completeError(http.RequestAbortedException(uri));
+      }
     });
     queue.pump();
     await ticket.future;
@@ -136,8 +138,9 @@ class OriginTrafficGate {
       queue.pump();
       if (queue.active == 0 &&
           !queue.scheduled &&
-          queue.next.isBefore(DateTime.now()))
+          queue.next.isBefore(DateTime.now())) {
         _queues.remove(key);
+      }
     }
   }
 }

@@ -2,8 +2,9 @@ part of 'media_server_repository.dart';
 
 extension MediaServerRepositoryMetadata on MediaServerRepository {
   Future<bool?> downloadCapability(Server server) {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return Future.value(server.allowDownloads == true);
+    }
     if (server.kind == ServerKind.fnos) return Future.value(false);
     final key = [
       server.id,

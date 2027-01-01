@@ -100,8 +100,9 @@ extension _PlayerPageSubtitleAdjustments on _PlayerPageState {
       final route = await _PlayerPageState._actions.invokeMethod<String>(
         'audioRoute',
       );
-      if (mounted && route != null && _routeDelay.route == null)
+      if (mounted && route != null && _routeDelay.route == null) {
         _activateAudioRoute(route);
+      }
     } on PlatformException {
       if (mounted) showCoveFeedback(context, '无法读取音频设备');
     } on MissingPluginException {

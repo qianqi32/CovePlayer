@@ -206,8 +206,10 @@ class OfflineDownloads {
       final store = OfflineDownloadManifestStore.shared;
       final manifest = await store.read();
       if (manifest.isCorrupted) throw const FormatException('下载清单不可用');
-      if (manifest.entries[id]?.subscription != subscription || !stillWanted())
+      if (manifest.entries[id]?.subscription != subscription ||
+          !stillWanted()) {
         return;
+      }
       await remove(id);
       await store.remove(id);
     } finally {

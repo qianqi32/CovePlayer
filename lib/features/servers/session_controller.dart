@@ -318,8 +318,9 @@ class SessionController extends ChangeNotifier {
         _servers = [..._servers.where((item) => item.id != server.id), server];
         _expiredSessions.remove(server.id);
         _serverReachability[server.id] = true;
-        if (_activeServer == null || _activeServer!.id == server.id)
+        if (_activeServer == null || _activeServer!.id == server.id) {
           _activeServer = server;
+        }
         await _rememberPassword(server, draft.password);
         results.add(BatchServerImportResult(draft: draft));
       } on ServerAuthenticationException catch (error) {

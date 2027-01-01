@@ -137,8 +137,9 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
 
   bool _isAutomaticSubtitleTrack(_Track track) {
     if (_automaticSubtitleBindings[track.label]?.playbackRun ==
-        _playbackRuns.run)
+        _playbackRuns.run) {
       return true;
+    }
     return track.id != null &&
         _automaticSubtitleBindings.values.any(
           (binding) =>
@@ -155,8 +156,9 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       final sidecars = _source.externalSubtitles
           .where((entry) => !entry.isVobSubSidecar)
           .toList();
-      if (index != null && index >= 0 && index < sidecars.length)
+      if (index != null && index >= 0 && index < sidecars.length) {
         return sidecars[index];
+      }
     }
     if (id != null && id.startsWith('external-') && _usesMdk) {
       final index = int.tryParse(id.substring('external-'.length));
@@ -443,8 +445,9 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       final operationGeneration = !secondary
           ? ++_subtitleOperationGeneration
           : null;
-      if (!secondary)
+      if (!secondary) {
         _updatePlayerState(() => _subtitleOperationInProgress = true);
+      }
       try {
         if (secondary && !_usesMpv) {
           final cues = document.cues;
@@ -485,8 +488,9 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
             operationGeneration == _subtitleOperationGeneration) {
           _updatePlayerState(() => _subtitleOperationInProgress = false);
         }
-        if (mounted && !_isLeaving)
+        if (mounted && !_isLeaving) {
           scheduleMicrotask(_observeAutomaticSubtitleTracks);
+        }
       }
       if (!mounted ||
           _isLeaving ||
@@ -498,8 +502,9 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
       if (!secondary && _automaticPrimarySubtitleGeneration == generation) {
         _automaticPrimaryPendingSelection = null;
       }
-      if (pendingBindingLabel != null)
+      if (pendingBindingLabel != null) {
         _automaticSubtitleBindings.remove(pendingBindingLabel);
+      }
       if (mounted && ownsSelection()) {
         showCoveFeedback(
           context,
@@ -556,8 +561,10 @@ extension _PlayerPageSubtitleActions on _PlayerPageState {
   }
 
   void _observeAutomaticSubtitleTracks() {
-    if (_automaticSubtitleCommitting.isNotEmpty || _subtitleOperationInProgress)
+    if (_automaticSubtitleCommitting.isNotEmpty ||
+        _subtitleOperationInProgress) {
       return;
+    }
     _automaticSubtitleBindings.removeWhere(
       (_, binding) => binding.playbackRun != _playbackRuns.run,
     );

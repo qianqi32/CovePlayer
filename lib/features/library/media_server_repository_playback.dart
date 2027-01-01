@@ -360,8 +360,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String playSessionId, {
     bool pinToServerUrl = false,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).stop(playSessionId);
+    }
     final response = await _postWithEmbyBase(
       server,
       '/Videos/ActiveEncodings',
@@ -406,8 +407,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     String? mediaSourceId,
     Duration duration = Duration.zero,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).markers(itemId);
+    }
     final segmentsFuture = mediaSegments(server, itemId);
     final itemFuture =
         _nextChapters.remove((server.id, server.userId, itemId)) ??
@@ -518,8 +520,9 @@ extension MediaServerRepositoryPlayback on MediaServerRepository {
     ]);
     if (canceled) throw http.RequestAbortedException(source);
     if (_disposeAbort.isCompleted ||
-        revision != _sessionCache.revisionFor(server))
+        revision != _sessionCache.revisionFor(server)) {
       return null;
+    }
     if (!rangeResults.first && !rangeResults.last) return null;
     final usePrefix = rangeResults.first ? prefixed : !prefixed;
     final prefix = usePrefix ? '/emby' : '';

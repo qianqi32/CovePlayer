@@ -227,8 +227,9 @@ extension AppPreferencesAppearance on AppPreferences {
     );
     if (stored != null || !identical(previous, _cupertinoHomePages)) return;
     final pages = CupertinoHomePageConfiguration.listFromJson([page.toJson()]);
-    if (pages == null)
+    if (pages == null) {
       throw const FormatException('Invalid Cupertino home page.');
+    }
     await _storage.write(
       key: AppPreferences._cupertinoHomePagesKey,
       value: jsonEncode([pages.single.toJson()]),

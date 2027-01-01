@@ -362,8 +362,9 @@ class PlaybackSessionDiagnosticEvent {
     if (retryAttempt != null) lines.add('attempt=$retryAttempt');
     if (retryDelayMs != null) lines.add('scheduled_delay_ms=$retryDelayMs');
     if (loadCanceled != null) lines.add('load_canceled=$loadCanceled');
-    if (fromEngine != null)
+    if (fromEngine != null) {
       lines.add('from=${_safeTechnicalValue(fromEngine)}');
+    }
     if (toEngine != null) lines.add('to=${_safeTechnicalValue(toEngine)}');
     if (reason != null) lines.add('reason=${_safeTechnicalValue(reason)}');
     if (status != null) lines.add('status=${_safeTechnicalValue(status)}');
@@ -993,8 +994,9 @@ bool _isAudioOutput(String value) {
   if (match == null || (match.group(1) == null && match.group(2) == null)) {
     return false;
   }
-  if (match.group(1) != null && int.parse(match.group(1)!) > 768000)
+  if (match.group(1) != null && int.parse(match.group(1)!) > 768000) {
     return false;
+  }
   if (match.group(2) != null && int.parse(match.group(2)!) > 64) return false;
   return value ==
       [

@@ -26,8 +26,9 @@ TrackLanguagePreference? foreignSubtitleLanguage({
   if (unknown &&
       !TrackLanguagePreference.values.any(
         (p) => matchesTrackLanguage(p, label: label),
-      ))
+      )) {
     return null;
+  }
   return matchesTrackLanguage(
         native,
         language: audio,

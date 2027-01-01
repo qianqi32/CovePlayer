@@ -318,11 +318,12 @@ extension _PlayerPageEvents on _PlayerPageState {
           },
         );
       case 'loadError':
-        if (_isServerPlayback)
+        if (_isServerPlayback) {
           PlaybackPreloadGate.status(
             _activeServer.id,
             _eventInt(event['responseCode']),
           );
+        }
         _sessionDiagnostics.recordSourceLoadError(
           category: event['category'] as String?,
           failureStage: event['stage'] as String?,

@@ -52,10 +52,11 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
   }
 
   Future<List<MediaItem>> _seriesSeasons(Server server, String seriesId) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return (await _Plex(this, server).children(seriesId))
           .where((i) => i.isSeason)
           .toList();
+    }
     try {
       final response = await _getWithEmbyBase(
         server,
@@ -108,8 +109,9 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     required String seasonId,
     required String? seriesId,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).children(seasonId);
+    }
     if (seriesId == null) return _children(server, seasonId);
     try {
       final response = await _showEpisodes(
@@ -153,8 +155,9 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
     Server server,
     String playlistId,
   ) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).children(playlistId, playlist: true);
+    }
     // Do not send sorting parameters here. Playlist order is authored on the
     // server and becomes the queue order once the user starts playback.
     final response = await _getWithEmbyBase(
@@ -170,8 +173,9 @@ extension MediaServerRepositoryHierarchy on MediaServerRepository {
   }
 
   Future<List<MediaItem>> _boxSetItems(Server server, String boxSetId) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).children(boxSetId, collection: true);
+    }
     final response = await _getUserItems(server, {
       'ParentId': boxSetId,
       'Recursive': 'false',

@@ -357,8 +357,9 @@ class _AppleMaterialSurfaceState extends State<AppleMaterialSurface> {
     if (!mounted ||
         _moving ||
         diagnostic == null ||
-        diagnostic.role != widget.role)
+        diagnostic.role != widget.role) {
       return;
+    }
     final path = diagnostic.path;
     final root = context.findRenderObject();
     final rect = root is RenderBox && root.attached && root.hasSize

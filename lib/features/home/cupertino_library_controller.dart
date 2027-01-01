@@ -58,8 +58,9 @@ class CupertinoLibraryController extends ChangeNotifier {
         target.deviceId != server?.deviceId) {
       return null;
     }
-    if (source.filterId != null)
+    if (source.filterId != null) {
       return libraryPages[source.filterId]?.data?.items;
+    }
     final section = switch (source.serverSource) {
       CupertinoHomeComponentSource.featured => CupertinoMediaSection.featured,
       CupertinoHomeComponentSource.libraries => CupertinoMediaSection.libraries,
@@ -185,8 +186,9 @@ class CupertinoLibraryController extends ChangeNotifier {
     if (!_defaultHome &&
         (preferences?.showServerStatistics != true ||
             preferences?.cupertinoHomePageSelection?.type ==
-                CupertinoHomePageSelectionType.custom))
+                CupertinoHomePageSelectionType.custom)) {
       return;
+    }
     if (summary == null) {
       final source = server!;
       summary = ServerLibrarySummaryController(

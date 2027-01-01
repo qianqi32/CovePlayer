@@ -24,12 +24,15 @@ import '../widgets/forward_widget_metadata.dart';
 
 (IconData, Color) _widgetBadgeStyle(String? id) {
   final key = (id ?? '').toLowerCase();
-  if (key.contains('tmdb'))
+  if (key.contains('tmdb')) {
     return (CupertinoIcons.film_fill, const Color(0xFF007AFF));
-  if (key.contains('douban'))
+  }
+  if (key.contains('douban')) {
     return (CupertinoIcons.star_fill, const Color(0xFF34C759));
-  if (key.contains('bangumi'))
+  }
+  if (key.contains('bangumi')) {
     return (CupertinoIcons.sparkles, const Color(0xFFFF2D55));
+  }
   return (CupertinoIcons.square_grid_2x2_fill, const Color(0xFF5856D6));
 }
 

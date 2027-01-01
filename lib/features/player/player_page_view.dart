@@ -105,8 +105,9 @@ extension _PlayerPageView on _PlayerPageState {
                               onDiscChapters: (positions) {
                                 if (!mounted ||
                                     _isLeaving ||
-                                    playbackRun != _playbackRuns.run)
+                                    playbackRun != _playbackRuns.run) {
                                   return;
+                                }
                                 _updatePlayerState(() {
                                   _target = _target.copyWith(
                                     chapters: [
@@ -165,8 +166,9 @@ extension _PlayerPageView on _PlayerPageState {
                               onPreloadReuse: () {
                                 if (!mounted ||
                                     _isLeaving ||
-                                    playbackRun != _playbackRuns.run)
+                                    playbackRun != _playbackRuns.run) {
                                   return;
+                                }
                                 _inspectorSnapshot = _inspectorSnapshot
                                     .copyWith(preloadRangeReused: true);
                                 _playbackStatisticsRefresh.value++;

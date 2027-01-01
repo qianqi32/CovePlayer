@@ -207,8 +207,9 @@ extension _MpvOpening on _MpvVideoState {
           if (_disposed ||
               _reportedFirstFrame ||
               _reportedOpenFailure ||
-              _reportedEnd)
+              _reportedEnd) {
             return;
+          }
           _reportedOpenFailure = true;
           unawaited(_player.stop());
           widget.onError('HTTP error 503：等待首帧超时，请重试');

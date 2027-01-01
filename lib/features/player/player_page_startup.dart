@@ -204,8 +204,9 @@ extension _PlayerPageStartup on _PlayerPageState {
       return;
     }
     if (_playbackRuns.retryRun != null &&
-        _tryEngineFallback('first_frame_timeout'))
+        _tryEngineFallback('first_frame_timeout')) {
       return;
+    }
     if (!_startupTimeoutRetryUsed && _playbackRuns.retryRun == null) {
       _startupTimeoutRetryUsed = true;
       if (!_tryEngineFallback('first_frame_timeout')) {

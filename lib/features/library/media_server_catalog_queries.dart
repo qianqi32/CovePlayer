@@ -131,8 +131,9 @@ extension _CatalogQueries on MediaServerRepository {
       if (item.id != mapped ||
           item.type != 'Episode' ||
           !item.isPlayable ||
-          item.seriesId == null)
+          item.seriesId == null) {
         return const [];
+      }
       final parent = await _detailJson(server, item.seriesId!);
       if (_mediaItem(server, parent.json).tmdbId != seriesTmdbId ||
           compareIds(reference.providerIds, item.providerIds) ==
@@ -163,8 +164,9 @@ extension _CatalogQueries on MediaServerRepository {
       if (candidates.length != 1) continue;
       final series = candidates.single;
       if (compareIds(reference.seriesProviderIds, series.item.providerIds) ==
-          IdentityAgreement.conflict)
+          IdentityAgreement.conflict) {
         continue;
+      }
 
       final episodeResponse = await _catalog(server, abortTrigger).episodes(
         series.item.id,
@@ -261,8 +263,9 @@ extension _CatalogQueries on MediaServerRepository {
   ) {
     if (reference.type != candidate.type) return false;
     final agreement = compareIds(reference.providerIds, candidate.providerIds);
-    if (agreement != IdentityAgreement.insufficient)
+    if (agreement != IdentityAgreement.insufficient) {
       return agreement == IdentityAgreement.same;
+    }
     if (reference.year != null &&
         candidate.year != null &&
         reference.year != candidate.year) {

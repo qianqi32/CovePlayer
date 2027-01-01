@@ -70,8 +70,12 @@ extension _PlayerPageOtherSources on _PlayerPageState {
         ),
       ),
     );
-    if (selected == null || !mounted || _isLeaving || run != _playbackRuns.run)
+    if (selected == null ||
+        !mounted ||
+        _isLeaving ||
+        run != _playbackRuns.run) {
       return;
+    }
     if (selected.entry.server.id == _activeServer.id &&
         selected.entry.item.id == _target.itemId) {
       await _selectPlaybackMediaSource(selected.source);
@@ -89,8 +93,9 @@ extension _PlayerPageOtherSources on _PlayerPageState {
           selected.entry.server,
           destination,
         );
-        if (episodes.any((episode) => episode.id == destination.id))
+        if (episodes.any((episode) => episode.id == destination.id)) {
           queue = episodes;
+        }
       } on Object {
         if (!mounted || run != _playbackRuns.run) return;
         showCoveFeedback(context, context.l10n.text('无法加载分集列表，仅播放当前集'));

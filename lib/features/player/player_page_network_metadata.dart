@@ -7,8 +7,9 @@ extension _PlayerPageNetworkMetadata on _PlayerPageState {
       size.limitBytes(onWifi: _wifi, windows: _isWindows);
 
   bool get _preloadNetworkAllowed {
-    if (_wifi && _deviceStatus.networkType != PlayerNetworkType.cellular)
+    if (_wifi && _deviceStatus.networkType != PlayerNetworkType.cellular) {
       return true;
+    }
     if (!_networkReady || widget.preferences.nextPreloadWifiOnly) return false;
     return _diskCacheBytes(
           _usesMpv

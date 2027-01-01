@@ -34,8 +34,9 @@ class ServerAuthenticator {
     required String username,
     required String password,
   }) async {
-    if (kind == ServerKind.plex)
+    if (kind == ServerKind.plex) {
       throw const ServerAuthenticationException('请使用 Plex 授权登录');
+    }
     var url = _normalizeUrl(serverUrl);
     final deviceId = _newDeviceId();
     var response = await _post(

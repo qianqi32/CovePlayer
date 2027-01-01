@@ -396,10 +396,12 @@ class DanmakuEpisodeMatcher {
 
       if (candidate.automaticMatch) score += 0.16;
 
-      if (tScore < 0.80 && !(candidate.automaticMatch && !hasAnimeTitle))
+      if (tScore < 0.80 && !(candidate.automaticMatch && !hasAnimeTitle)) {
         continue;
-      if (reqEpisode == null && reqYear == null && !candidate.automaticMatch)
+      }
+      if (reqEpisode == null && reqYear == null && !candidate.automaticMatch) {
         continue;
+      }
       if (reqSeason != null && reqSeason > 1 && parsed.season == null) continue;
       if (score > bestScore) {
         runnerUp = bestScore;

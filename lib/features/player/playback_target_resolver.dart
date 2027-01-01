@@ -471,8 +471,9 @@ class PlaybackResolver {
       if (subtitle == null) continue;
       final extension = _subtitleExtension(subtitle.codec);
       if (extension == null ||
-          subtitle.url.origin != Uri.parse(server.url).origin)
+          subtitle.url.origin != Uri.parse(server.url).origin) {
         continue;
+      }
       yield ExternalSubtitle(
         url: subtitle.url,
         label: subtitle.label,

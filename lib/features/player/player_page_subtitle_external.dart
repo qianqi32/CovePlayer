@@ -182,8 +182,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
       }
       return;
     }
-    if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext))
+    if (!mounted || _isLeaving || !_playbackRuns.isCurrent(playbackContext)) {
       return;
+    }
     if (open ? credentials.isEmpty : token.isEmpty) {
       showCoveFeedback(context, '请先在设置的字幕选项中配置 $provider');
       return;
@@ -227,8 +228,9 @@ extension _PlayerPageSubtitleExternal on _PlayerPageState {
       if (file == null ||
           !mounted ||
           _isLeaving ||
-          !_playbackRuns.isCurrent(playbackContext))
+          !_playbackRuns.isCurrent(playbackContext)) {
         return;
+      }
       final primary = api == null
           ? true
           : await showCoveChoiceDialog<bool>(

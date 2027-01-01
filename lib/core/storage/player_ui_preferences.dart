@@ -547,8 +547,9 @@ class PlayerUiPreferences {
       return null;
     }
     if (value.containsKey('foreignSubtitlesOnly') &&
-        value['foreignSubtitlesOnly'] is! bool)
+        value['foreignSubtitlesOnly'] is! bool) {
       return null;
+    }
     if (value case {'rewindSeconds': int rewind, 'forwardSeconds': int forward}
         when rewind >= 1 && rewind <= 60 && forward >= 1 && forward <= 60) {
       return _decode(value, rewind, forward);

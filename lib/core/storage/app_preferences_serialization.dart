@@ -446,16 +446,18 @@ Map<String, DanmakuMatchMemory>? _danmakuMatchMemoriesFromBackup(
 ({int revision, List<DanmakuSeasonOffset> rules}) _danmakuSeasonStateFor(
   String? value,
 ) {
-  if (value == null || value.trim().isEmpty)
+  if (value == null || value.trim().isEmpty) {
     return (revision: 0, rules: const []);
+  }
   try {
     final decoded = jsonDecode(value);
     if (decoded is Map &&
         decoded['revision'] is int &&
         decoded['revision'] >= 0) {
       final rules = _danmakuSeasonOffsetsFromBackup(decoded['rules']);
-      if (rules != null)
+      if (rules != null) {
         return (revision: decoded['revision'] as int, rules: rules);
+      }
     }
   } on FormatException {
     // Invalid storage is not promoted into an automatic rule.
@@ -523,8 +525,9 @@ List<DanmakuSeasonOffset>? _danmakuSeasonOffsetsFromBackup(Object? value) {
       mediaEpisode: mediaEpisode,
       providerEpisode: providerEpisode,
     );
-    if (rule.workEpisode?.episodeUrl.toString() != anchorEpisodeUrl)
+    if (rule.workEpisode?.episodeUrl.toString() != anchorEpisodeUrl) {
       return null;
+    }
     result.add(rule);
   }
   return List.unmodifiable(result);

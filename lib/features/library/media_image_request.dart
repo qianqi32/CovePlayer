@@ -58,8 +58,9 @@ class MediaImageRequest {
     required MediaImageRole role,
     required ImageQuality quality,
   }) {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _plex(server, itemId, backdropImageTag, 'art');
+    }
     final height = imageHeightFor(role, quality);
     final base = imageBaseUrl?.trim().isNotEmpty == true
         ? imageBaseUrl!.trim()
@@ -255,8 +256,9 @@ class MediaImageRequest {
     required ImageQuality quality,
     int? maxHeight,
   }) {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _plex(server, itemId, primaryImageTag, 'thumb');
+    }
     final height = maxHeight ?? imageHeightFor(role, quality);
     if (height <= 0) {
       throw ArgumentError.value(maxHeight, 'maxHeight', 'must be positive');

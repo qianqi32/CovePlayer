@@ -255,8 +255,9 @@ class _CupertinoHomeShellState extends State<CupertinoHomeShell> {
   }
 
   void _advanceHero() {
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
+    }
     final items = _appleFeaturedItems();
     if (_selectedIndex != 0 ||
         items.length < 2 ||

@@ -88,7 +88,8 @@ void showFramePreview(BuildContext context, Uint8List data, Uri uri) {
   timer = Timer.periodic(const Duration(milliseconds: 200), (_) {
     if (!context.mounted ||
         route?.isCurrent == false ||
-        clock.elapsed >= const Duration(seconds: 5))
+        clock.elapsed >= const Duration(seconds: 5)) {
       dismiss();
+    }
   });
 }

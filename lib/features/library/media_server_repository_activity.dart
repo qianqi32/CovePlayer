@@ -136,8 +136,9 @@ extension _MediaServerActivity on MediaServerRepository {
       final batch = await Future.wait(rows.skip(start).take(4).map(resolve));
       for (final item in batch.whereType<MediaItem>()) {
         final old = result[item.id];
-        if (old == null || incomingWins(old, item.lastPlayedAt))
+        if (old == null || incomingWins(old, item.lastPlayedAt)) {
           result[item.id] = item;
+        }
       }
     }
     if (revision != service.accountRevision) {

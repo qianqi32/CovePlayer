@@ -122,8 +122,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   Future<void> _playNext() => _switchTo(_nextQueueIndex);
 
   bool get _nextPreloadAvailable {
-    if (kIsWeb || _usesMdk || _privatePlayback || !_preloadNetworkAllowed)
+    if (kIsWeb || _usesMdk || _privatePlayback || !_preloadNetworkAllowed) {
       return false;
+    }
     final settings = widget.preferences;
     if (_usesMpv) {
       return settings.mpvPreloadNextEpisode &&
@@ -175,8 +176,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
     final sessionId = _media3SessionId;
     if (_privatePlayback ||
         _nextPreloadSession == sessionId ||
-        !_canSpendPreloadBudget)
+        !_canSpendPreloadBudget) {
       return;
+    }
     if (!_usesMdk &&
         _nextPreloadAvailable &&
         _isServerPlayback &&
@@ -489,8 +491,9 @@ extension _PlayerPagePlaybackActions on _PlayerPageState {
   }
 
   void _recordNextPreload(String status, {String? reason, int? bytes}) {
-    if (!const {'resolving', 'started'}.contains(status))
+    if (!const {'resolving', 'started'}.contains(status)) {
       PlaybackPreloadGate.release(this);
+    }
     if (status == 'completed') _prefetchEpisodeDanmaku();
     if (status == 'skipped' || status == 'failed' || status == 'canceled') {
       _nextPreloadAttemptId = null;

@@ -21,8 +21,9 @@ class OfflineDownloadManifestEntry {
 
   String? get _versionSummary {
     final detail = item;
-    if (detail is! MediaDetail || detail.mediaVersions.length != 1)
+    if (detail is! MediaDetail || detail.mediaVersions.length != 1) {
       return version;
+    }
     final source = detail.mediaVersions.single;
     return [
       source.versionMenuLabel.title,

@@ -83,8 +83,9 @@ extension _CatalogAccess on MediaServerRepository {
       if (episodes.length == before) break;
       start += rows.length;
       final total = response['TotalRecordCount'];
-      if (total is int && total > 0 ? start >= total : rows.length < limit)
+      if (total is int && total > 0 ? start >= total : rows.length < limit) {
         break;
+      }
     }
     return {'Items': episodes, 'TotalRecordCount': episodes.length};
   }

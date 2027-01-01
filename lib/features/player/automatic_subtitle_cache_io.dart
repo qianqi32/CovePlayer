@@ -190,14 +190,18 @@ class AutomaticSubtitleCache {
                 const Duration(days: 1)) {
           continue;
         }
-        if (_entries.values.any((entry) => entry.directory.path == entity.path))
+        if (_entries.values.any(
+          (entry) => entry.directory.path == entity.path,
+        )) {
           continue;
+        }
         final lockFile = File(
           '${entity.path}${Platform.pathSeparator}lease.lock',
         );
         if (await FileSystemEntity.type(lockFile.path, followLinks: false) !=
-            FileSystemEntityType.file)
+            FileSystemEntityType.file) {
           continue;
+        }
         RandomAccessFile? lock;
         try {
           lock = await lockFile.open(mode: FileMode.append);

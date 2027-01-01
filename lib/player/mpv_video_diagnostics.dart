@@ -37,8 +37,9 @@ extension _MpvDiagnostics on _MpvVideoState {
         _streamRecovery.cancelWatchdog();
         widget.onFirstFrame();
         final native = _player.platform;
-        if (!_readingDecodeStats && native is NativePlayer)
+        if (!_readingDecodeStats && native is NativePlayer) {
           unawaited(_sampleDecodeStats(native));
+        }
       }
       await _recordWindowsRenderState(
         event: 'mpv_first_frame_rendered',

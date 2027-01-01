@@ -77,14 +77,17 @@ class _WebDavBackupPageState extends State<WebDavBackupPage> {
   void initState() {
     super.initState();
     _load();
-    if (widget.initialAction == DesktopBackupAction.webDav)
+    if (widget.initialAction == DesktopBackupAction.webDav) {
       _mode = _BackupMode.webDav;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.initialAction == DesktopBackupAction.exportLocal)
+      if (widget.initialAction == DesktopBackupAction.exportLocal) {
         _exportLocalPreferences();
-      if (widget.initialAction == DesktopBackupAction.importLocal)
+      }
+      if (widget.initialAction == DesktopBackupAction.importLocal) {
         _restoreLocalPreferencesFromFile();
+      }
     });
   }
 

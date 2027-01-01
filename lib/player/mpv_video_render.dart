@@ -83,8 +83,9 @@ extension _MpvRender on _MpvVideoState {
   void _finishDv(bool success) {
     if (!_dvHardwareActive ||
         _dvProfile == null ||
-        (success && !_dvHardwarePending))
+        (success && !_dvHardwarePending)) {
       return;
+    }
     if (!success) _dvHardwareActive = false;
     _dvHardwarePending = false;
     MpvDvCache.local.record(_dvProfile!, success);

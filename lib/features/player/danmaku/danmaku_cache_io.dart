@@ -52,12 +52,14 @@ class DanmakuCacheStore {
     unawaited(
       operation.then<void>(
         (_) {
-          if (identical(_pendingWrites[key], operation))
+          if (identical(_pendingWrites[key], operation)) {
             _pendingWrites.remove(key);
+          }
         },
         onError: (Object _, StackTrace _) {
-          if (identical(_pendingWrites[key], operation))
+          if (identical(_pendingWrites[key], operation)) {
             _pendingWrites.remove(key);
+          }
         },
       ),
     );

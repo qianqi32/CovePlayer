@@ -136,8 +136,9 @@ class MediaServerRepository {
     } on MediaServerException catch (error) {
       if (homeRequests != null &&
           (error.isTransportFailure ||
-              const {401, 403, 429}.contains(error.statusCode)))
+              const {401, 403, 429}.contains(error.statusCode))) {
         rethrow;
+      }
       if (error.isTransportFailure) {
         return const ServerLibrarySummary(isReachable: false);
       }
@@ -175,8 +176,9 @@ class MediaServerRepository {
     } on MediaServerException catch (error) {
       if (error.isTransportFailure ||
           (homeRequests != null &&
-              const {401, 403, 429}.contains(error.statusCode)))
+              const {401, 403, 429}.contains(error.statusCode))) {
         rethrow;
+      }
     }
     if (server.kind != ServerKind.emby ||
         _usesEmbyBasePath(server) ||
@@ -272,8 +274,9 @@ class MediaServerRepository {
     String includeItemTypes = 'Movie,Series',
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server, abortTrigger).facets(parentId);
+    }
     final response = await _getWithEmbyBase(server, '/Items/Filters', {
       'UserId': server.userId,
       'ParentId': parentId,
@@ -295,8 +298,9 @@ class MediaServerRepository {
     bool favoritesOnly = false,
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server, abortTrigger).channels(startIndex, limit);
+    }
     final response = await _getWithEmbyBase(server, '/LiveTv/Channels', {
       if (favoritesOnly) 'IsFavorite': 'true',
       'UserId': server.userId,
@@ -312,8 +316,9 @@ class MediaServerRepository {
     Server server,
     String channelId,
   ) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).guide(channelId);
+    }
     final now = _now().toUtc();
     final response = await _getWithEmbyBase(server, '/LiveTv/Programs', {
       'UserId': server.userId,
@@ -528,8 +533,9 @@ class MediaServerRepository {
     Server server, {
     Future<void>? abortTrigger,
   }) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server, abortTrigger).continueWatching(resume: false);
+    }
     final response = await _getWithEmbyBase(server, '/Shows/NextUp', {
       'UserId': server.userId,
       'Fields': _resumeFields,
@@ -640,8 +646,9 @@ class MediaServerRepository {
       : _sendPlayed(server, itemId, played);
 
   Future<void> _sendPlayed(Server server, String itemId, bool played) async {
-    if (server.kind == ServerKind.plex)
+    if (server.kind == ServerKind.plex) {
       return _Plex(this, server).played(itemId, played);
+    }
     var response = server.kind == ServerKind.jellyfin
         ? await _postWithEmbyBase(
             server,

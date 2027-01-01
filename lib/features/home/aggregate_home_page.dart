@@ -90,8 +90,9 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
     if (_opening ||
         !_visibleServers.any(
           MediaChange(source.server, libraryChanged: false).matches,
-        ))
+        )) {
       return;
+    }
     final preferences = widget.preferences;
     if (preferences == null) {
       _open(source.server, source.item, autoplay: true);
@@ -582,8 +583,9 @@ class _AggregateHomePageState extends State<AggregateHomePage> {
             onRetry: widget.sessionController.restore,
           );
         }
-        if (fluentWindows && widget.preferences != null)
+        if (fluentWindows && widget.preferences != null) {
           return _desktopAggregate(allServers, widget.preferences!);
+        }
         if (servers.isEmpty) {
           return MediaContentState(
             icon: Icons.dashboard_outlined,

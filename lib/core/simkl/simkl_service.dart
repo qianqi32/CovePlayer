@@ -287,8 +287,9 @@ class SimklService extends ChangeNotifier {
               )) {
             return;
           }
-          if (remote != null && remote.episodeUncertain)
+          if (remote != null && remote.episodeUncertain) {
             throw const SimklException('分集匹配失败');
+          }
           final date = DateTime.parse(row['at'] as String);
           if (remote == null ||
               !remote.sameEpisode ||
