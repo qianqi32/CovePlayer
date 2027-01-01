@@ -92,3 +92,4 @@ app.*.map.json
 !/docs/THIRD_PARTY_NOTICES.md
 !/docs/VERSIONING.md
 !/docs/PLATFORM_PARITY.md
+!/docs/MCP.md

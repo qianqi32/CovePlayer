@@ -1,0 +1,282 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:cove_player/app/mcp_tools.dart';
+import 'package:cove_player/core/storage/app_preferences.dart';
+import 'package:cove_player/core/storage/session_store.dart';
+import 'package:cove_player/features/servers/server_authenticator.dart';
+import 'package:cove_player/features/servers/session_controller.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:cove_player/core/mcp/mcp_models.dart';
+import 'package:cove_player/core/mcp/mcp_jsonrpc.dart';
+import 'package:cove_player/core/mcp/mcp_server_io.dart';
+import 'package:cove_player/core/mcp/mcp_mdns_io.dart';
+import 'package:cove_player/core/mcp/mcp_playback_bridge.dart';
+import 'package:cove_player/player/platform_channel_contract.dart';
+
+void main() {
+  final secret = mcpSecret();
+  final log = <McpAudit>[];
+  bool writable = false;
+  final calls = <String>[];
+  final rpc = McpRpc(
+    version: 'test',
+    platform: 'windows',
+    allowControl: () => writable,
+    audit: log.add,
+    call: (name, args) async {
+      calls.add(name);
+      if (name == 'get_playback_state') {
+        return McpPlaybackBridge.run(name, args);
+      }
+      return <dynamic>[];
+    },
+  );
+  Json message(String method, [Json? params]) => {
+    'jsonrpc': '2.0',
+    'id': 1,
+    'method': method,
+    'params': ?params,
+  };
+  Future<Json> invoke(String method, [Json? params]) async =>
+      (await rpc.handle(message(method, params), '127.0.0.1'))!['result'];
+  test('两代 MCP、十工具、三资源及只读门控', () async {
+    expect((await invoke('initialize'))['protocolVersion'], '2025-03-26');
+    expect(
+      (await invoke('initialize', {
+        'protocolVersion': '2024-11-05',
+      }))['protocolVersion'],
+      '2024-11-05',
+    );
+    expect(
+      await rpc.handle({
+        'jsonrpc': '2.0',
+        'method': 'notifications/initialized',
+      }, '127.0.0.1'),
+      isNull,
+    );
+    expect(await invoke('ping'), isEmpty);
+    final tools = (await invoke('tools/list'))['tools'] as List;
+    expect(tools.length, 10);
+    final args = <Json>[
+      {},
+      {'query': 'movie'},
+      {},
+      {'serverId': 's', 'itemId': 'm'},
+      {},
+      {},
+      {'serverId': 's', 'itemId': 'm'},
+      {'action': 'set_speed', 'speed': 2},
+      {'subtitleIndex': -1},
+      {'serverId': 's', 'itemId': 'm', 'played': true},
+    ];
+    for (final (i, tool) in tools.indexed) {
+      final p = {'name': tool['name'], 'arguments': args[i]};
+      writable = false;
+      final count = calls.length;
+      expect((await invoke('tools/call', p))['isError'], i >= 6);
+      expect(calls.length, count + (i >= 6 ? 0 : 1));
+      writable = true;
+      expect((await invoke('tools/call', p))['isError'], false);
+      expect(calls.last, tool['name']);
+    }
+    for (final args in [
+      {'query': 'film', 'limit': 51},
+      {'query': 'film', 'url': 'https://example.org'},
+    ]) {
+      final result = await rpc.handle(
+        message('tools/call', {'name': 'search_media', 'arguments': args}),
+        '127.0.0.1',
+      );
+      expect(result!['error']['code'], -32602);
+    }
+    final resources = (await invoke('resources/list'))['resources'] as List;
+    expect(resources.length, 3);
+    for (final resource in resources) {
+      final result = await invoke('resources/read', resource);
+      expect(result['contents'][0]['uri'], resource['uri']);
+      expect(jsonEncode(result), isNot(contains(secret)));
+    }
+    expect(log.any((e) => !e.success), isTrue);
+  });
+  test('来源、凭据、发现记录和平台契约', () {
+    for (final ip in ['127.0.0.1', '192.168.1.2', '10.0.0.1', '172.16.0.1']) {
+      expect(privateAddress(ip), isTrue);
+    }
+    for (final ip in [
+      '8.8.8.8',
+      '169.254.1.2',
+      '172.32.0.1',
+      '192.168.1.256',
+      'localhost.example.org',
+    ]) {
+      expect(privateAddress(ip), isFalse);
+    }
+    expect(allowedOrigin('http://localhost:8080'), isTrue);
+    expect(allowedOrigin('https://localhost.example.org'), isFalse);
+    expect(allowedOrigin('https://evil.example@localhost'), isFalse);
+    expect(bearerMatches('Bearer $secret', secret), isTrue);
+    for (final value in [
+      'Cookie: $secret',
+      'https://host/?api_key=$secret',
+      'password=$secret',
+      'Bearer $secret',
+    ]) {
+      expect(mcpText(value), '[redacted]');
+    }
+    final alias = McpPlaybackBridge.serverId('https://server.example::$secret');
+    expect(alias, isNot(contains('server.example')));
+    expect(
+      McpPlaybackBridge.serverId('https://server.example::$secret'),
+      alias,
+    );
+    final record = latin1.decode(
+      mcpAdvertisement('windows', '1.0', '192.168.1.20', 18932),
+    );
+    for (final key in [
+      '_coveplayer-mcp',
+      '_tcp',
+      'path=/mcp',
+      'auth=bearer',
+      'platform=windows',
+    ]) {
+      expect(record, contains(key));
+    }
+    expect(record, isNot(contains(secret)));
+    final native = File(
+      'android/app/src/main/kotlin/com/coveplayer/app/McpForegroundService.kt',
+    ).readAsStringSync();
+    expect(native, contains(CovePlatformChannels.mcp));
+    for (final method in CovePlatformChannels.mcpMethods) {
+      expect(native, contains('"$method"'));
+    }
+    final backup = File('lib/core/storage/app_preferences_backup.dart')
+        .readAsStringSync();
+    expect(backup, isNot(contains('mcpDevice')));
+    final bridge = File('tool/cove_mcp_bridge.mjs').readAsStringSync();
+    for (final key in [
+      'COVE_MCP_TOKEN',
+      'COVE_MCP_URL',
+      'MCP-Session-Id',
+      "redirect: 'error'",
+    ]) {
+      expect(bridge, contains(key));
+    }
+  });
+  test('Node stdio 经 HTTP 调用应用工具并关闭会话', () async {
+    final session = SessionController(SessionStore(), ServerAuthenticator());
+    final tools = AppMcpTools(
+      session,
+      AppPreferences(),
+      GlobalKey<NavigatorState>(),
+    );
+    final server = McpServer();
+    final endpoint = McpRpc(
+      version: 'test',
+      platform: 'windows',
+      allowControl: () => false,
+      audit: (_) {},
+      call: tools.call,
+    );
+    await server.start(const McpConfig(port: 0), secret, endpoint);
+    addTearDown(() async {
+      await server.stop();
+      tools.dispose();
+      session.dispose();
+    });
+    final node = await Process.start(
+      'node',
+      ['tool/cove_mcp_bridge.mjs'],
+      environment: {
+        'COVE_MCP_URL': 'http://127.0.0.1:${server.port}/mcp',
+        'COVE_MCP_TOKEN': secret,
+      },
+    );
+    final output = node.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .toList();
+    final errors = node.stderr.drain<void>();
+    for (final request in [
+      message('initialize'),
+      message('notifications/initialized')..remove('id'),
+      message('tools/list'),
+      message('tools/call', {'name': 'list_servers'}),
+      message('resources/read', {'uri': 'cove://player/now-playing'}),
+    ]) {
+      node.stdin.writeln(jsonEncode(request));
+    }
+    await node.stdin.close();
+    expect(await node.exitCode, 0);
+    await errors;
+    final lines = await output;
+    expect(lines.join().contains(secret), isFalse);
+    final replies = lines.map((line) => jsonDecode(line)['result']).toList();
+    expect(replies[0]['protocolVersion'], '2025-03-26');
+    expect(replies[1]['tools'], hasLength(10));
+    expect(replies[2]['content'][0]['text'], '[]');
+    expect(jsonDecode(replies[3]['contents'][0]['text'])['active'], false);
+    expect(endpoint.sessions, isEmpty);
+  });
+  test('真实回环 HTTP 认证、请求限制和会话结束', () async {
+    final server = McpServer();
+    await server.start(const McpConfig(port: 0), secret, rpc);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      client.close(force: true);
+      await server.stop();
+    });
+    Future<(int, String, String?)> send(
+      String verb, {
+      String path = '/mcp',
+      String? origin,
+      String? session,
+      bool auth = true,
+      Object? body,
+    }) async {
+      final req = await client.openUrl(
+        verb,
+        Uri.parse('http://127.0.0.1:${server.port}$path'),
+      );
+      if (auth) req.headers.set('Authorization', 'Bearer $secret');
+      if (origin != null) req.headers.set('Origin', origin);
+      if (session != null) req.headers.set('MCP-Session-Id', session);
+      if (body != null) {
+        final data = utf8.encode(jsonEncode(body));
+        req.contentLength = data.length;
+        req.add(data);
+      }
+      final res = await req.close();
+      return (
+        res.statusCode,
+        await res.transform(utf8.decoder).join(),
+        res.headers.value('MCP-Session-Id'),
+      );
+    }
+
+    expect((await send('GET', path: '/health', auth: false)).$1, 200);
+    expect((await send('POST', auth: false)).$1, 401);
+    expect((await send('POST', origin: 'https://example.org')).$1, 403);
+    expect((await send('POST', body: 'a' * maxMcpBody)).$1, 413);
+    expect((await send('GET')).$1, 405);
+    final hello = await send('POST', body: message('initialize'));
+    expect(hello.$3, isNotNull);
+    expect(
+      (await send('POST', body: message('tools/list'), session: hello.$3)).$2,
+      contains('select_track'),
+    );
+    expect(
+      (await send(
+        'POST',
+        body: message('tools/call', {'name': 'list_servers'}),
+      )).$2,
+      contains('isError'),
+    );
+    expect((await send('DELETE', session: hello.$3)).$1, 204);
+    expect(
+      (await send('POST', body: message('ping'), session: hello.$3)).$1,
+      404,
+    );
+  });
+}

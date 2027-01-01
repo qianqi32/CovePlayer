@@ -238,6 +238,7 @@ internal fun coveSubtitleTypeface(
 
 @UnstableApi
 class MainActivity : FlutterFragmentActivity() {
+    private var mcpChannel: McpChannel? = null
     private var widgetRuntimes = emptyList<ForwardRuntime>()
     private companion object {
         const val frameDocumentRequestCode = 7421
@@ -628,6 +629,7 @@ class MainActivity : FlutterFragmentActivity() {
         registerDocumentExportChannel(messenger)
         registerExternalPlayerChannel(messenger)
         registerCastChannels(messenger)
+        mcpChannel = McpChannel(applicationContext, messenger)
         registerDlnaMulticastChannel(messenger)
         registerDocumentTreeChannel(messenger)
         registerMediaOpenChannel(messenger)
@@ -2134,6 +2136,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        mcpChannel?.stop()
+        mcpChannel = null
         audioRoutes?.close()
         displayModeHandler.removeCallbacks(delayedDisplayReset)
         authSignal?.cancel()

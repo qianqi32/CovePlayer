@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <application
         android:label="CovePlayer"
         android:name=".CoveApplication"
@@ -74,6 +75,8 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <service android:name=".McpForegroundService" android:exported="false"
+            android:foregroundServiceType="connectedDevice" android:stopWithTask="true" />
         <service
             android:name=".PlaybackService"
             android:exported="false"

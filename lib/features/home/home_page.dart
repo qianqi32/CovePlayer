@@ -1,3 +1,5 @@
+import 'mcp_settings_page.dart';
+import '../../core/mcp/mcp_controller.dart';
 import 'cupertino_home_page_management.dart'
     show CupertinoHomeManagerAction, CupertinoHomeManagerActionType;
 import '../library/anime_tracking.dart';

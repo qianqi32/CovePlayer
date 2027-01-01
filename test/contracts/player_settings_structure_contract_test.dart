@@ -17,7 +17,7 @@ void main() {
 
   final source = readDartLibrary('lib/features/home/home_page.dart');
 
-  test('Cupertino settings expose four ordered groups and 18 destinations', () {
+  test('Cupertino settings expose four ordered groups and 19 destinations', () {
     final start = source.indexOf("title: context.l10n.text('常规'),");
     final root = source.substring(
       start,
@@ -40,6 +40,7 @@ void main() {
       '弹幕',
       '服务',
       '同步',
+      'MCP 远程控制（Agent）',
       'MoviePilot',
       '订阅 Webhook',
       'TMDB',

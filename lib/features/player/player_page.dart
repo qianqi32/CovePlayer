@@ -1,3 +1,5 @@
+import '../../core/mcp/mcp_models.dart';
+import '../../core/mcp/mcp_playback_bridge.dart';
 import '../../player/mpv_buffer_policy.dart';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -210,6 +212,7 @@ part 'player_page_stream_refresh.dart';
 part 'player_page_track_defaults.dart';
 part 'player_page_control_visibility.dart';
 part 'player_page_commands.dart';
+part 'player_page_mcp.dart';
 part 'player_page_track_selection.dart';
 part 'player_page_feedback.dart';
 part 'player_page_dialogs.dart';
@@ -1492,6 +1495,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    McpPlaybackBridge.owner = this;
+    McpPlaybackBridge.command = _mcpCommand;
     _privatePlayback = widget.preferences.privatePlayback;
     if (!_privatePlayback) {
       _traktPlaybackReporter = TraktPlaybackReporter(
@@ -1815,6 +1820,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    McpPlaybackBridge.detach(this);
     SeriesDownloads.shared.forgetPlayer(this);
     if (!_usesNativeVideo) {
       unawaited(

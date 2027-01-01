@@ -562,6 +562,9 @@ class AppPreferences extends ChangeNotifier {
   static const _aggregateMaxRowsValues = {0, 1, 2, 3, 5};
 
   final FlutterSecureStorage _storage;
+  Future<String?> readMcpSettings() => _storage.read(key: 'mcpDeviceSettings');
+  Future<void> saveMcpSettings(String value) =>
+      _storage.write(key: 'mcpDeviceSettings', value: value);
   var _changeRevision = 0;
   var _hasRestoredFromStorage = false;
   var _hasRestoreFailure = false;

@@ -4,6 +4,13 @@
 /// companion contract test verifies both sides so channel drift is detected in
 /// CI before it reaches a device.
 abstract final class CovePlatformChannels {
+  static const mcp = 'cove_player/mcp';
+  static const mcpMethods = {
+    'mcpStartService',
+    'mcpStopService',
+    'mcpRegisterMdns',
+    'mcpUnregisterMdns',
+  };
   static const generalAppearance = 'cove_player/general_appearance';
   static const media3ViewType = 'cove_player/media3_view';
   static const danmakuSurfaceViewType = 'cove_player/danmaku_surface';

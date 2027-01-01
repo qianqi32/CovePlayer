@@ -14,6 +14,20 @@ void requires(String path, List<String> references) {
 }
 
 void main() {
+  test('MCP 双端共用设置与授权，局域网发现按平台注册', () {
+    requires('lib/features/home/home_settings_services.dart', [
+      'McpSettingsPage',
+    ]);
+    requires('lib/core/mcp/mcp_controller.dart', [
+      'TargetPlatform.android',
+      'TargetPlatform.windows',
+      'allowPlaybackControl',
+      'mcpRegisterMdns',
+      '_mdns.start(',
+      'coveSecureStorage.write',
+    ]);
+    requires('lib/app/app.dart', ['AppMcpTools(']);
+  });
   test('详情艺术图在两端均可浏览并保存原图', () {
     requires('lib/features/library/media_detail_fluent.dart', [
       '_cupertinoArtworkSection(',

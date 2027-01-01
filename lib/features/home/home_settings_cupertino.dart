@@ -290,6 +290,13 @@ extension _CupertinoSettings on _SettingsTabState {
             const Color(0xFF34C759),
             () => _openCupertinoSyncSettings(context),
           ),
+          if (McpController.supported)
+            destination(
+              'MCP 远程控制（Agent）',
+              CupertinoIcons.link,
+              const Color(0xFF007AFF),
+              () => _openMcp(context),
+            ),
           destination(
             'MoviePilot',
             CupertinoIcons.bookmark_fill,

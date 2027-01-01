@@ -1,6 +1,13 @@
 part of 'home_page.dart';
 
 extension _HomeSettingsServices on _SettingsTabState {
+  void _openMcp(BuildContext context) => Navigator.of(context).push(
+    covePageRoute<void>(
+      preferences: preferences,
+      builder: (_) => const McpSettingsPage(),
+    ),
+  );
+
   void _openWebhooks(BuildContext context) => Navigator.of(context).push(
     covePageRoute<void>(
       preferences: preferences,
@@ -8,6 +15,13 @@ extension _HomeSettingsServices on _SettingsTabState {
     ),
   );
   List<Widget> _syncTiles(BuildContext context) => [
+    if (McpController.supported)
+      CoveSettingsTile(
+        icon: Icons.hub_outlined,
+        title: 'MCP 远程控制（Agent）',
+        subtitle: '客户端连接、权限和调用记录',
+        onTap: () => _openMcp(context),
+      ),
     CoveSettingsTile(
       title: '订阅 Webhook',
       icon: Icons.webhook,

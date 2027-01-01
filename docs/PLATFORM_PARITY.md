@@ -4,6 +4,7 @@
 
 | 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
+| [MCP](MCP.md) | 共用设置、10 个工具和 3 个资源，局域网模式使用系统 NSD 和前台通知 | 共用设置与权限，使用 Dart mDNS，随应用进程运行 |
 | 详情艺术图 | 全屏翻页、缩放，Android 10 起保存原图到 Pictures/CovePlayer，旧版通过系统文件选择器保存 | 共用浏览器，支持左右按钮和另存为原图 |
 | 外部调用 | 关于页示例，Android VIEW 支持 coveplayer://play 和 x-callback-url/play，限 HTTP(S) 和安全请求头 | 仅展示协议说明，Windows 无 Android Intent |
 | 字幕与片尾 | 五套预设、双语预览，片尾后保留至少 20 秒时手动确认 | 共用样式、预览和含彩蛋提示 |

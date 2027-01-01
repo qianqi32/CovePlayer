@@ -1,3 +1,5 @@
+import '../core/mcp/mcp_controller.dart';
+import 'mcp_tools.dart';
 import '../core/update/apk_update_downloader.dart';
 import '../core/update/update_sheet.dart';
 
@@ -193,6 +195,7 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     _catalogSync.dispose();
     _preferences.dispose();
     _spaceTimer?.cancel();
+    unawaited(McpController.shared.shutdown());
     _sessionController.dispose();
     super.dispose();
   }
@@ -395,6 +398,13 @@ class _CovePlayerAppState extends State<CovePlayerApp>
     // Server sessions use their own store and run independently from the
     // platform preference backend.
     await sessionRestore;
+    if (mounted && McpController.supported) {
+      unawaited(
+        McpController.shared.restore(
+          AppMcpTools(_sessionController, _preferences, _navigatorKey),
+        ),
+      );
+    }
     if (mounted &&
         !_sessionController.hasRestoreFailure &&
         _preferences.hasRestoredFromStorage &&
