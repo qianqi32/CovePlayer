@@ -409,6 +409,7 @@ class _MediaPosterCardState extends State<MediaPosterCard> {
                                   widget.showProgress &&
                                   widget.onQuickPlay != null)
                                 CoveResumeTime(
+                                  server: widget.server,
                                   item: widget.item,
                                   onResume: widget.onQuickPlay,
                                 )

@@ -38,6 +38,8 @@ class MediaItem {
     this.parentBackdropImageTag,
     this.parentBackdropImageTags = const [],
     this.logoImageTag,
+    this.parentLogoItemId,
+    this.parentLogoImageTag,
     this.collectionType,
     this.album,
     this.albumArtist,
@@ -85,6 +87,8 @@ class MediaItem {
   final String? parentBackdropImageTag;
   final List<String> parentBackdropImageTags;
   final String? logoImageTag;
+  final String? parentLogoItemId;
+  final String? parentLogoImageTag;
   final String? collectionType;
   final String? album;
   final String? albumArtist;
@@ -158,8 +162,20 @@ class MediaItem {
   MediaItem withActivityProgress(int ticks, DateTime? pausedAt) =>
       _copyProgress(ticks, pausedAt, true, seriesProviderIds);
 
-  MediaItem withSeriesIds(Map<String, String> ids) =>
-      _copyProgress(resumeTicks, lastPlayedAt, externalProgress, ids);
+  MediaItem withSeriesIds(Map<String, String> ids, {String? seriesLogo}) =>
+      _copyProgress(
+        resumeTicks,
+        lastPlayedAt,
+        externalProgress,
+        ids,
+        seriesLogo: seriesLogo,
+      );
+  MediaItem withLocalWatchTime(DateTime at) => _copyProgress(
+    resumeTicks,
+    lastPlayedAt ?? at,
+    externalProgress,
+    seriesProviderIds,
+  );
 
   MediaItem _copyProgress(
     int? ticks,
@@ -167,6 +183,7 @@ class MediaItem {
     bool external,
     Map<String, String> ids, {
     MediaItem? metadata,
+    String? seriesLogo,
   }) => MediaItem(
     id: id,
     name: name,
@@ -198,6 +215,10 @@ class MediaItem {
     parentBackdropImageTag: parentBackdropImageTag,
     parentBackdropImageTags: parentBackdropImageTags,
     logoImageTag: logoImageTag,
+    parentLogoItemId: parentLogoImageTag == null && seriesLogo != null
+        ? seriesId
+        : parentLogoItemId,
+    parentLogoImageTag: parentLogoImageTag ?? seriesLogo,
     path: path,
     imageBaseUrl: imageBaseUrl,
     primaryImageAspectRatio: primaryImageAspectRatio,
@@ -276,6 +297,8 @@ class MediaItem {
     'parentBackdropImageTag': parentBackdropImageTag,
     'parentBackdropImageTags': parentBackdropImageTags,
     'logoImageTag': logoImageTag,
+    'parentLogoItemId': parentLogoItemId,
+    'parentLogoImageTag': parentLogoImageTag,
     'collectionType': collectionType,
     'album': album,
     'albumArtist': albumArtist,
@@ -329,6 +352,8 @@ class MediaItem {
         ) ??
         const [],
     logoImageTag: json['logoImageTag'] as String?,
+    parentLogoItemId: json['parentLogoItemId'] as String?,
+    parentLogoImageTag: json['parentLogoImageTag'] as String?,
     collectionType: json['collectionType'] as String?,
     album: json['album'] as String?,
     albumArtist: json['albumArtist'] as String?,
@@ -372,9 +397,17 @@ class MediaItem {
           json['Overview'] as String?,
       runtimeTicks: json['RunTimeTicks'] as int?,
       resumeTicks: userData?['PlaybackPositionTicks'] as int?,
-      lastPlayedAt: DateTime.tryParse(
-        userData?['LastPlayedDate'] as String? ?? '',
-      ),
+      lastPlayedAt:
+          [
+                userData?['LastPlayedDate'],
+                userData?['DatePlayed'],
+                json['LastPlayedDate'],
+                json['DatePlayed'],
+              ]
+              .whereType<String>()
+              .map(DateTime.tryParse)
+              .whereType<DateTime>()
+              .firstOrNull,
       seriesName: json['SeriesName'] as String?,
       seriesId: _optionalString(json['SeriesId']),
       seasonId: _optionalString(json['SeasonId']),
@@ -395,6 +428,8 @@ class MediaItem {
       parentBackdropItemId: _optionalString(json['ParentBackdropItemId']),
       parentBackdropImageTag: parentBackdropImageTags.firstOrNull,
       parentBackdropImageTags: parentBackdropImageTags,
+      parentLogoItemId: _optionalString(json['ParentLogoItemId']),
+      parentLogoImageTag: _optionalString(json['ParentLogoImageTag']),
       logoImageTag: json['ImageTags'] is Map<String, dynamic>
           ? (json['ImageTags'] as Map<String, dynamic>)['Logo'] as String?
           : null,
@@ -528,6 +563,8 @@ class MediaDetail extends MediaItem {
     super.parentBackdropImageTag,
     super.parentBackdropImageTags,
     super.logoImageTag,
+    super.parentLogoItemId,
+    super.parentLogoImageTag,
     super.collectionType,
     super.album,
     super.albumArtist,
@@ -656,6 +693,8 @@ class MediaDetail extends MediaItem {
       parentBackdropImageTag: item.parentBackdropImageTag,
       parentBackdropImageTags: item.parentBackdropImageTags,
       logoImageTag: item.logoImageTag,
+      parentLogoItemId: item.parentLogoItemId,
+      parentLogoImageTag: item.parentLogoImageTag,
       collectionType: item.collectionType,
       album: item.album,
       albumArtist: item.albumArtist,
@@ -725,6 +764,8 @@ class MediaDetail extends MediaItem {
       parentBackdropImageTag: item.parentBackdropImageTag,
       parentBackdropImageTags: item.parentBackdropImageTags,
       logoImageTag: item.logoImageTag,
+      parentLogoItemId: item.parentLogoItemId,
+      parentLogoImageTag: item.parentLogoImageTag,
       collectionType: item.collectionType,
       album: item.album,
       albumArtist: item.albumArtist,
@@ -792,6 +833,8 @@ class MediaDetail extends MediaItem {
     parentBackdropImageTag: parentBackdropImageTag,
     parentBackdropImageTags: parentBackdropImageTags,
     logoImageTag: logoImageTag,
+    parentLogoItemId: parentLogoItemId,
+    parentLogoImageTag: parentLogoImageTag,
     collectionType: collectionType,
     album: album,
     albumArtist: albumArtist,

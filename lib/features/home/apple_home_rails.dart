@@ -138,7 +138,7 @@ class _MediaCard extends StatelessWidget {
                 aspectRatio: imageAspect,
                 child: ClipRSuperellipse(
                   borderRadius: landscape
-                      ? BorderRadius.circular(12)
+                      ? BorderRadius.circular(14)
                       : CoveRadius.md,
                   child: Stack(
                     fit: StackFit.expand,
@@ -162,7 +162,11 @@ class _MediaCard extends StatelessWidget {
                         ),
                       ),
                       if (onResume != null)
-                        CoveResumeTime(item: item, onResume: onResume)
+                        CoveResumeTime(
+                          server: server,
+                          item: item,
+                          onResume: onResume,
+                        )
                       else if (progress != null)
                         Positioned(
                           left: 8,

@@ -223,7 +223,9 @@ class AppleHomeCanvas extends StatefulWidget {
       return library
           ? 196
           : landscape
-          ? 184
+          ? (MediaQuery.sizeOf(context).width * .56)
+                .clamp(188.0, 232.0)
+                .toDouble()
           : 116;
     }
     final width = MediaQuery.sizeOf(context).width;

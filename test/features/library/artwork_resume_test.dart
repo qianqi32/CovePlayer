@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cove_player/app/cove_localizations.dart';
+import 'package:cove_player/app/display_layout.dart';
 import 'package:cove_player/core/storage/app_preferences.dart';
 import 'package:cove_player/features/home/cupertino_home_components.dart';
 import 'package:cove_player/features/library/cupertino_artwork_viewer.dart';
@@ -10,12 +11,79 @@ import 'package:cove_player/features/library/media_image_request.dart';
 import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/servers/server.dart';
 import 'package:cove_player/player/platform_channel_contract.dart';
+import 'package:cove_player/ui/cove_poster_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  const logoServer = Server(
+    id: 'logo-server',
+    kind: ServerKind.emby,
+    url: 'https://images.example.org',
+    token: '',
+    userId: 'u',
+    userName: '',
+    deviceId: 'd',
+  );
+  test('继续观看兼容四个日期来源，父级 Logo 与快照往返', () {
+    const iso = '2026-03-11T12:13:14.1234567Z';
+    for (final source in [
+      {
+        'UserData': {'LastPlayedDate': iso},
+      },
+      {
+        'UserData': {'LastPlayedDate': '', 'DatePlayed': iso},
+      },
+      {'LastPlayedDate': iso},
+      {'DatePlayed': iso},
+    ]) {
+      final data = <String, dynamic>{
+        'Id': 'ep',
+        'Type': 'Episode',
+        'SeriesId': 'series',
+        'ParentLogoItemId': 'parent',
+        'ParentLogoImageTag': 'logo',
+        ...source,
+      };
+      final item = MediaItem.fromJson(data);
+      final detail = MediaDetail.fromJson(data, []);
+      for (final row in [
+        MediaItem.fromSnapshotJson(item.toItemSnapshotJson()),
+        MediaDetail.fromSnapshotJson(detail.toSnapshotJson()),
+        item.withSeriesIds({}),
+      ]) {
+        expect(
+          row.lastPlayedAt,
+          DateTime.utc(2026, 3, 11, 12, 13, 14, 123, 456),
+        );
+        expect(row.parentLogoItemId, 'parent');
+        expect(row.parentLogoImageTag, 'logo');
+        expect(
+          MediaImageRequest.bestLogo(
+            logoServer,
+            row,
+            quality: ImageQuality.standard,
+          )!.uri.path,
+          '/Items/parent/Images/Logo',
+        );
+      }
+      final own = MediaItem.fromJson({
+        ...data,
+        'ImageTags': {'Logo': 'own'},
+      });
+      expect(
+        MediaImageRequest.bestLogo(
+          logoServer,
+          own,
+          quality: ImageQuality.standard,
+        )!.uri.path,
+        '/Items/ep/Images/Logo',
+      );
+    }
+  });
+
   test('相对观看时间使用本地日期并处理跨月跨年', () {
     const zh = CoveLocalizations(Locale('zh'));
     const en = CoveLocalizations(Locale('en'));
@@ -77,34 +145,61 @@ void main() {
   });
   testWidgets('窄屏继续观看保留单条进度和续播点击', (tester) async {
     var resumed = false;
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final dir = Directory.systemTemp.createTempSync('cove_resume_');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      paths,
+      (_) async => dir.path,
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        paths,
+        null,
+      );
+      dir.deleteSync(recursive: true);
+    });
     await tester.pumpWidget(
       MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(360, 720),
-            textScaler: TextScaler.linear(1.3),
+        home: AppDisplayLayoutScope(
+          media: const MediaBrowseLayout(
+            posterWidth: 120,
+            railHeight: 230,
+            railSpacing: 12,
+            gridMainAxisSpacing: 18,
+            gridCrossAxisSpacing: 12,
+            posterSize: PosterSize.standard,
           ),
-          child: Center(
-            child: SizedBox(
-              width: 194,
-              height: 109,
-              child: Stack(
-                children: [
-                  CoveResumeTime(
-                    item: MediaItem(
-                      id: 'm',
-                      type: 'Movie',
-                      name: 'movie',
-                      isFolder: false,
-                      resumeTicks: 39120000000,
-                      runtimeTicks: 70000000000,
-                      lastPlayedAt: DateTime.now().subtract(
-                        const Duration(minutes: 59),
+          imageQuality: ImageQuality.standard,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 720),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: Center(
+              child: SizedBox(
+                width: 194,
+                height: 109,
+                child: Stack(
+                  children: [
+                    CoveResumeTime(
+                      server: logoServer,
+                      item: MediaItem(
+                        id: 'm',
+                        seriesId: 'show',
+                        parentLogoImageTag: 'logo',
+                        type: 'Movie',
+                        name: 'movie',
+                        isFolder: false,
+                        resumeTicks: 39120000000,
+                        runtimeTicks: 70000000000,
+                        lastPlayedAt: DateTime.now().subtract(
+                          const Duration(minutes: 59),
+                        ),
                       ),
+                      onResume: () => resumed = true,
                     ),
-                    onResume: () => resumed = true,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -114,6 +209,21 @@ void main() {
     expect(find.text('1:05:12'), findsOneWidget);
     expect(find.text('59 分钟前'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    final bar = find.byType(LinearProgressIndicator);
+    final logo = find.byType(CovePosterImage);
+    expect(tester.getSize(bar).width, inInclusiveRange(44, 62));
+    expect(tester.getSize(bar).height, 4.5);
+    expect(
+      tester.getTopLeft(find.text('59 分钟前')).dx,
+      greaterThan(tester.getTopRight(find.text('1:05:12')).dx),
+    );
+    expect(
+      tester.widget<CovePosterImage>(logo).imageUrl,
+      contains('/Items/show/Images/Logo'),
+    );
+    expect(tester.widget<CovePosterImage>(logo).fit, BoxFit.contain);
+    expect(tester.getSize(logo).height, 28);
+    expect(tester.getBottomLeft(logo).dy, lessThan(tester.getTopLeft(bar).dy));
     await tester.tap(find.text('1:05:12'));
     expect(resumed, isTrue);
   });

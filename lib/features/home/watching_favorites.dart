@@ -132,6 +132,7 @@ extension _WatchingFavorites on _CupertinoWatchingPageState {
                 if (_section == _CupertinoWatchingSection.continueWatching &&
                     item.isPlayable)
                   CoveResumeTime(
+                    server: server,
                     item: item,
                     onResume: () => _open(server, item, resume: true),
                   )

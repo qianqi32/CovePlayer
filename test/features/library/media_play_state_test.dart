@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'playback_storage_fixture.dart';
 
+import 'package:cove_player/features/player/watch_stats.dart';
+
 import 'package:cove_player/features/library/media_item.dart';
 import 'package:cove_player/features/library/media_server_repository.dart';
 import 'package:cove_player/features/servers/server.dart';
@@ -32,6 +34,95 @@ const _jellyfin = Server(
 
 void main() {
   usePlaybackStorage();
+  test('剧集批量补充 Logo，保留已有父图，不增加请求', () async {
+    final requests = <Uri>[];
+    final repository = MediaServerRepository(
+      client: MockClient((request) async {
+        requests.add(request.url);
+        final resume = request.url.path.endsWith('/Resume');
+        return http.Response(
+          jsonEncode({
+            'Items': resume
+                ? [
+                    for (final id in ['a', 'b'])
+                      {
+                        'Id': id,
+                        'Type': 'Episode',
+                        'SeriesId': 'show',
+                        'UserData': {'LastPlayedDate': '2026-04-21T12:30:00Z'},
+                        if (id == 'b') ...{
+                          'ParentLogoItemId': 'custom',
+                          'ParentLogoImageTag': 'direct',
+                        },
+                      },
+                  ]
+                : [
+                    {
+                      'Id': 'show',
+                      'Type': 'Series',
+                      'ProviderIds': {'Tmdb': '99'},
+                      'ImageTags': {'Logo': 'show-art'},
+                    },
+                  ],
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(repository.dispose);
+    final rows = await repository.resumeItems(_emby);
+    expect(requests, hasLength(2));
+    expect(requests.last.queryParameters['Fields'], 'ProviderIds,ImageTags');
+    expect(requests.last.queryParameters['Ids'], 'show');
+    expect(rows.first.seriesProviderIds['Tmdb'], '99');
+    expect(rows.first.parentLogoItemId, 'show');
+    expect(rows.first.parentLogoImageTag, 'show-art');
+    expect(rows.last.parentLogoItemId, 'custom');
+    expect(rows.last.parentLogoImageTag, 'direct');
+  });
+  test('本地观看时间按服务器和影片匹配，保留服务器时间及进度', () async {
+    final recorder = WatchRecorder();
+    final end = DateTime.utc(2026, 5, 2, 8);
+    for (final id in ['local', 'dated', 'other']) {
+      final item = MediaItem(id: id, name: id, type: 'Movie', isFolder: false);
+      final server = id == 'other' ? _jellyfin : _emby;
+      recorder.tick(
+        server.id,
+        item,
+        0,
+        20000,
+        1,
+        true,
+        end.subtract(const Duration(seconds: 1)),
+      );
+      recorder.tick(server.id, item, 1000, 20000, 1, true, end);
+      recorder.flush();
+    }
+    await recorder.pendingWrites;
+    final client = _FakeClient(
+      body: {
+        'Items': [
+          for (final id in ['local', 'dated', 'other'])
+            {
+              'Id': id,
+              'Type': 'Movie',
+              'UserData': {
+                'PlaybackPositionTicks': 42,
+                if (id == 'dated') 'LastPlayedDate': '2026-04-20T00:00:00Z',
+              },
+            },
+        ],
+      },
+    );
+    final repository = MediaServerRepository(client: client);
+    addTearDown(repository.dispose);
+    final rows = await repository.resumeItems(_emby);
+    expect(rows.first.lastPlayedAt, end);
+    expect(rows.first.resumeTicks, 42);
+    expect(rows[1].lastPlayedAt, DateTime.utc(2026, 4, 20));
+    expect(rows.last.lastPlayedAt, isNull);
+  });
+
   for (final server in [_emby, _jellyfin]) {
     test('收藏分页去重与中途取消 ${server.kind}', () async {
       final offsets = <int>[];
@@ -132,9 +223,10 @@ void main() {
         'userId': 'user-1',
         'ExcludeActiveSessions': 'true',
         'IncludeItemTypes': 'Movie,Series,Episode',
-        'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
+        'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
         'EnableImages': 'true',
-        'EnableImageTypes': 'Primary,Backdrop',
+        'EnableUserData': 'true',
+        'EnableImageTypes': 'Primary,Backdrop,Logo',
         'ImageTypeLimit': '1',
         'Limit': '20',
       });
@@ -185,9 +277,10 @@ void main() {
     expect(request.url.queryParameters, {
       'ExcludeActiveSessions': 'true',
       'IncludeItemTypes': 'Movie,Series,Episode',
-      'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
+      'Fields': 'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,RecursiveItemCount,UserData,ImageTags,BackdropImageTags,ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,IndexNumber,ParentIndexNumber,Path,ProviderIds',
       'EnableImages': 'true',
-      'EnableImageTypes': 'Primary,Backdrop',
+      'EnableUserData': 'true',
+      'EnableImageTypes': 'Primary,Backdrop,Logo',
       'ImageTypeLimit': '1',
       'Limit': '20',
     });

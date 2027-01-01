@@ -18,6 +18,7 @@ import '../../core/storage/app_preferences.dart';
 import '../../core/trakt/trakt_service.dart';
 import '../player/device_profile.dart';
 import '../player/offline_playback_progress.dart';
+import '../player/watch_stats.dart';
 import '../player/offline_download.dart';
 import '../servers/emby_domain_routes_repository.dart';
 import '../servers/server.dart';
@@ -106,7 +107,7 @@ class MediaServerRepository {
   static const _resumeFields =
       'Overview,PrimaryImageAspectRatio,ProductionYear,CommunityRating,'
       'RecursiveItemCount,UserData,ImageTags,BackdropImageTags,'
-      'SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,'
+      'ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,RunTimeTicks,SeriesName,SeriesId,SeasonId,'
       'IndexNumber,ParentIndexNumber,Path,ProviderIds';
   static const _downloadCapabilityTtl = Duration(minutes: 5);
 
@@ -400,15 +401,49 @@ class MediaServerRepository {
     // Resume endpoints already filter for resumable items. The client only
     // removes unplayable or completed anomalies. Some Emby servers omit the
     // playback position for episodes that they still include in this feed.
-    return _enrichSeriesIds(
-      server,
-      items
-          .where(
-            (item) => item.isPlayable && (!item.isPlayed || item.hasResume),
-          )
-          .toList(growable: false),
-      abortTrigger,
-    );
+    final rows = items
+        .where((item) => item.isPlayable && (!item.isPlayed || item.hasResume))
+        .toList(growable: false);
+    final missing = rows.where((item) => item.lastPlayedAt == null);
+    if (missing.isNotEmpty) {
+      Map<String, DateTime> times = {};
+      try {
+        times = await WatchRecorder.lastPlayedTimes(
+          server.id,
+          missing.map((item) => item.id),
+        );
+      } on Object catch (error) {
+        OfflinePlaybackProgress.logFailure('resume_watch_times_failed', error);
+      }
+      try {
+        for (final item in missing) {
+          final local = await OfflinePlaybackProgress.shared.status(
+            server,
+            item,
+          );
+          final at = local.updatedAt;
+          final previous = times[item.id];
+          if (at != null &&
+              !local.completed &&
+              local.position > Duration.zero &&
+              (previous == null || at.isAfter(previous))) {
+            times[item.id] = at;
+          }
+        }
+      } on Object catch (error) {
+        OfflinePlaybackProgress.logFailure(
+          'resume_offline_times_failed',
+          error,
+        );
+      }
+      for (final (i, item) in rows.indexed) {
+        final time = times[item.id];
+        if (item.lastPlayedAt == null && time != null) {
+          rows[i] = item.withLocalWatchTime(time);
+        }
+      }
+    }
+    return _enrichSeriesIds(server, rows, abortTrigger);
   }
 
   Future<List<MediaItem>> _enrichSeriesIds(
@@ -425,20 +460,25 @@ class MediaServerRepository {
     try {
       final response = await _getUserItems(server, {
         'Ids': ids.join(','),
-        'Fields': 'ProviderIds',
+        'Fields': 'ProviderIds,ImageTags',
+        'EnableImages': 'true',
+        'EnableImageTypes': 'Logo',
         'IncludeItemTypes': 'Series',
         'Recursive': 'true',
         'Limit': '${ids.length}',
       }, abortTrigger: abortTrigger);
       final shows = {
         for (final show in _catalogPage(server, response).items)
-          if (show.isSeries) show.id: show.providerIds,
+          if (show.isSeries) show.id: show,
       };
       return [
         for (final item in rows)
           if (item.seriesProviderIds.isEmpty &&
               shows.containsKey(item.seriesId))
-            item.withSeriesIds(shows[item.seriesId]!)
+            item.withSeriesIds(
+              shows[item.seriesId]!.providerIds,
+              seriesLogo: shows[item.seriesId]!.logoImageTag,
+            )
           else
             item,
       ];
@@ -459,10 +499,11 @@ class MediaServerRepository {
       '/Users/${server.userId}/Items/Resume',
       {
         'ExcludeActiveSessions': 'true',
+        'EnableUserData': 'true',
         'IncludeItemTypes': 'Movie,Series,Episode',
         'Fields': _resumeFields,
         'EnableImages': 'true',
-        'EnableImageTypes': 'Primary,Backdrop',
+        'EnableImageTypes': 'Primary,Backdrop,Logo',
         'ImageTypeLimit': '1',
         'Limit': '20',
       },
@@ -757,10 +798,11 @@ class MediaServerRepository {
     final response = await _getWithEmbyBase(server, '/UserItems/Resume', {
       'userId': server.userId,
       'ExcludeActiveSessions': 'true',
+      'EnableUserData': 'true',
       'IncludeItemTypes': 'Movie,Series,Episode',
       'Fields': _resumeFields,
       'EnableImages': 'true',
-      'EnableImageTypes': 'Primary,Backdrop',
+      'EnableImageTypes': 'Primary,Backdrop,Logo',
       'ImageTypeLimit': '1',
       'Limit': '20',
     }, abortTrigger: abortTrigger);

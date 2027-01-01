@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart';
 
 import '../../core/storage/app_data_directory.dart';
@@ -59,6 +60,33 @@ class WatchRecorder {
   WatchRecorder({this.database});
   static final _changes = StreamController<String>.broadcast();
   static Stream<String> get changes => _changes.stream;
+
+  static Future<Map<String, DateTime>> lastPlayedTimes(
+    String server,
+    Iterable<String> items,
+  ) async {
+    final keys = {
+      for (final id in items) jsonEncode([server, id]): id,
+    };
+    if (keys.isEmpty) return {};
+    final db = await _db();
+    final rows = await db
+        .customSelect(
+          'SELECT media_id, MAX(updated_at) AS latest FROM watch_stats_sessions '
+          'WHERE media_id IN (${List.filled(keys.length, '?').join(',')}) GROUP BY media_id',
+          variables: keys.keys.map((key) => Variable(key)).toList(),
+        )
+        .get();
+    final result = <String, DateTime>{};
+    for (final row in rows) {
+      final id = keys[row.read<String>('media_id')]!;
+      result[id] = DateTime.fromMillisecondsSinceEpoch(
+        row.read<int>('latest'),
+        isUtc: true,
+      );
+    }
+    return result;
+  }
 
   final MediaDatabase? database;
   Future<void> get pendingWrites => _queue;

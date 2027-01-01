@@ -42,8 +42,8 @@ class MediaImageRequest {
     );
   }
 
-  static String _baseUrl(Server server, MediaItem item) {
-    final base = item.imageBaseUrl?.trim();
+  static String _baseUrl(Server server, String? imageBaseUrl) {
+    final base = imageBaseUrl?.trim();
     return base == null || base.isEmpty ? server.url : base;
   }
 
@@ -249,15 +249,50 @@ class MediaImageRequest {
     Server server,
     MediaItem item, {
     required ImageQuality quality,
+  }) => logoForId(
+    server,
+    itemId: item.id,
+    logoImageTag: item.logoImageTag!,
+    imageBaseUrl: item.imageBaseUrl,
+    quality: quality,
+  );
+
+  static MediaImageRequest? bestLogo(
+    Server server,
+    MediaItem item, {
+    required ImageQuality quality,
   }) {
-    final tag = item.logoImageTag!;
+    if (item.logoImageTag?.trim().isNotEmpty == true) {
+      return logo(server, item, quality: quality);
+    }
+    final id = item.parentLogoItemId ?? item.seriesId;
+    final tag = item.parentLogoImageTag?.trim();
+    if (id == null || id.isEmpty || tag == null || tag.isEmpty) return null;
+    return logoForId(
+      server,
+      itemId: id,
+      logoImageTag: tag,
+      imageBaseUrl: item.imageBaseUrl,
+      quality: quality,
+    );
+  }
+
+  static MediaImageRequest logoForId(
+    Server server, {
+    required String itemId,
+    required String logoImageTag,
+    String? imageBaseUrl,
+    required ImageQuality quality,
+  }) {
+    final base = _baseUrl(server, imageBaseUrl);
     final height = imageHeightFor(MediaImageRole.logo, quality);
     return MediaImageRequest(
-      uri: Uri.parse('${_baseUrl(server, item)}/Items/${item.id}/Images/Logo')
-          .replace(queryParameters: {'maxHeight': '$height', 'tag': tag}),
+      uri: Uri.parse(
+        '$base/Items/$itemId/Images/Logo',
+      ).replace(queryParameters: {'maxHeight': '$height', 'tag': logoImageTag}),
       headers: mediaServerAuthorizationHeaders(server),
       cacheKey:
-          'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(_baseUrl(server, item))}|item:${Uri.encodeComponent(item.id)}|type:Logo|tag:${Uri.encodeComponent(tag)}|h:$height',
+          'v2|server:${Uri.encodeComponent(server.id)}|base:${Uri.encodeComponent(base)}|item:${Uri.encodeComponent(itemId)}|type:Logo|tag:${Uri.encodeComponent(logoImageTag)}|h:$height',
     );
   }
 

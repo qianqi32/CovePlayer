@@ -187,10 +187,23 @@ String? resumeLastPlayedLabel(
 }
 
 class CoveResumeTime extends StatelessWidget {
-  const CoveResumeTime({super.key, required this.item, required this.onResume});
-
+  const CoveResumeTime({
+    super.key,
+    this.server,
+    required this.item,
+    required this.onResume,
+  });
+  final Server? server;
   final MediaItem item;
   final VoidCallback? onResume;
+
+  static const _timeStyle = TextStyle(
+    fontSize: 11.5,
+    height: 1.1,
+    color: CupertinoColors.white,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
 
   String _time(int ticks) {
     final seconds = ticks > 0 ? ticks ~/ 10000000 : 0;
@@ -204,8 +217,14 @@ class CoveResumeTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = item.runtimeTicks ?? 0;
-    final position = _time(item.resumeTicks ?? 0);
+    final source = server;
+    final logo = source == null
+        ? null
+        : MediaImageRequest.bestLogo(
+            source,
+            item,
+            quality: AppDisplayLayoutScope.imageQualityOf(context),
+          );
     final last = resumeLastPlayedLabel(context.l10n, item.lastPlayedAt);
     return Positioned.fill(
       child: Stack(
@@ -214,13 +233,18 @@ class CoveResumeTime extends StatelessWidget {
             child: IgnorePointer(
               child: FractionallySizedBox(
                 alignment: Alignment.bottomCenter,
-                heightFactor: .43,
+                heightFactor: .58,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x00000000), Color(0xB8000000)],
+                      stops: [0, .45, 1],
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x38000000),
+                        Color(0xCC000000),
+                      ],
                     ),
                   ),
                 ),
@@ -231,82 +255,118 @@ class CoveResumeTime extends StatelessWidget {
             left: 10,
             right: 10,
             bottom: 8,
-            child: DefaultTextStyle(
-              style: const TextStyle(
-                fontSize: 11,
-                height: 1.1,
-                color: CupertinoColors.white,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-              child: LayoutBuilder(
-                builder: (context, box) => Row(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final width = box.maxWidth;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onResume,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                CupertinoIcons.play_fill,
-                                size: 10,
-                                color: CupertinoColors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: LinearProgressIndicator(
-                                  minHeight: 3.5,
-                                  borderRadius: BorderRadius.circular(999),
-                                  value: duration > 0
-                                      ? ((item.resumeTicks ?? 0) / duration)
-                                            .clamp(0.0, 1.0)
-                                      : 0,
-                                  color: CupertinoColors.white,
-                                  backgroundColor: const Color(0x59FFFFFF),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      box.maxWidth *
-                                      (last == null ? 0.55 : 0.32),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(position, maxLines: 1),
-                                ),
-                              ),
-                            ],
+                    if (logo != null)
+                      IgnorePointer(
+                        child: SizedBox(
+                          width: (width + 20) * .56,
+                          height: CoveCupertinoLayout.isAndroidPad(context)
+                              ? 32
+                              : 28,
+                          child: CovePosterImage(
+                            imageUrl: logo.uri.toString(),
+                            httpHeaders: logo.headers,
+                            cacheKey: logo.cacheKey,
+                            cacheManager: CoveImageCacheManager.instance,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.bottomLeft,
+                            placeholder: (_, _) => const SizedBox.shrink(),
+                            errorWidget: (_, _, _) => const SizedBox.shrink(),
                           ),
                         ),
                       ),
-                    ),
-                    if (last != null) ...[
-                      const SizedBox(width: 10),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: box.maxWidth * .39,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(last, maxLines: 1),
-                          ),
-                        ),
-                      ),
-                    ],
+                    _progressRow(width, last),
                   ],
-                ),
-              ),
+                );
+              },
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _progressRow(double width, String? last) {
+    final duration = item.runtimeTicks ?? 0;
+    if (width < 140) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: 140, child: _progressRow(140, last)),
+      );
+    }
+    final barWidth = (width * .28).clamp(44.0, 62.0).toDouble();
+    final clockWidth =
+        width - 23 - barWidth - (last == null ? 0 : width * .38 + 6);
+    return Row(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onResume,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  CupertinoIcons.play_fill,
+                  size: 11,
+                  color: CupertinoColors.white,
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: barWidth,
+                  height: 4.5,
+                  child: LinearProgressIndicator(
+                    borderRadius: BorderRadius.circular(999),
+                    value: duration > 0
+                        ? ((item.resumeTicks ?? 0) / duration).clamp(0.0, 1.0)
+                        : 0,
+                    color: CupertinoColors.white,
+                    backgroundColor: const Color(0x59FFFFFF),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: clockWidth),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _time(item.resumeTicks ?? 0),
+                      style: _timeStyle,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        if (last != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * .38),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  last,
+                  maxLines: 1,
+                  style: _timeStyle.copyWith(
+                    color: const Color(0xEBFFFFFF),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -325,12 +385,20 @@ class CoveCupertinoResumeArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        CoveCupertinoMediaImage(server: server, item: item, landscape: true),
-        CoveResumeTime(item: item, onResume: onResume),
-      ],
+    return ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CoveCupertinoMediaImage(
+            server: server,
+            item: item,
+            landscape: true,
+            borderRadius: BorderRadius.zero,
+          ),
+          CoveResumeTime(server: server, item: item, onResume: onResume),
+        ],
+      ),
     );
   }
 }

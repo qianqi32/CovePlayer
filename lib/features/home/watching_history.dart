@@ -257,7 +257,7 @@ class _WatchingLandscapeRow extends StatelessWidget {
             borderRadius: BorderRadius.zero,
           ),
           if (onResume != null || showPosition)
-            CoveResumeTime(item: item, onResume: onResume),
+            CoveResumeTime(server: server, item: item, onResume: onResume),
         ],
       ),
     );
