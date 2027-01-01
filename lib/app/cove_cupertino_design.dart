@@ -832,7 +832,9 @@ Future<T?> showCoveCupertinoGlassMenu<T>({
             elevated: true,
             blur: 16,
             child: Material(
-              type: MaterialType.transparency,
+              // 原生视频在 Flutter 合成层之外，磨砂渐变无法保证文字对比度。
+              type: onMedia ? MaterialType.canvas : MaterialType.transparency,
+              color: onMedia ? fallbackColor : null,
               child: fitToContent
                   ? builder(overlayContext)
                   : SizedBox(
