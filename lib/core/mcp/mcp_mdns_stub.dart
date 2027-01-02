@@ -1,4 +1,4 @@
-Future<List<String>> mcpAddresses() async => [];
+Future<List<({String name, String ip})>> mcpAddresses() async => [];
 
 class McpMdns {
   Future<void> start(

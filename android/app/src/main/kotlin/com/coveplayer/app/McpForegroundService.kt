@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -44,6 +46,7 @@ internal class McpChannel(private val context: Context, messenger: BinaryMesseng
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "mcpNetworkTypes" -> return@setMethodCallHandler result.success(networkTypes())
                     "mcpStartService" -> {
                         McpForegroundService.stopRequested = { channel.invokeMethod("mcpStopService", null) }
                         context.startForegroundService(intent.putExtra("url", call.argument<String>("url")))
@@ -60,6 +63,28 @@ internal class McpChannel(private val context: Context, messenger: BinaryMesseng
             } catch (_: Exception) { result.error("mcp", "MCP 服务不可用", null) }
         }
     }
+    // VPN 可能是默认网络，需要同时查看底层 Wi-Fi 和以太网。
+    @Suppress("DEPRECATION")
+    private fun networkTypes(): Map<String, String> {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val types = mutableMapOf<String, String>()
+        for (network in manager.allNetworks) {
+            val caps = manager.getNetworkCapabilities(network) ?: continue
+            val link = manager.getLinkProperties(network) ?: continue
+            val type = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                else -> continue
+            }
+            for (address in link.linkAddresses) {
+                address.address.hostAddress?.let { types[it] = type }
+            }
+        }
+        return types
+    }
+
     fun stop() {
         discovery.stop()
         McpForegroundService.stopRequested = null

@@ -8,6 +8,7 @@ abstract final class CovePlatformChannels {
   static const whisper = 'cove_player/whisper';
   static const whisperMethods = <String>{'open', 'transcribe', 'close'};
   static const mcpMethods = {
+    'mcpNetworkTypes',
     'mcpStartService',
     'mcpStopService',
     'mcpRegisterMdns',

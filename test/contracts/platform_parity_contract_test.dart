@@ -58,9 +58,18 @@ void main() {
       'TargetPlatform.android',
       'TargetPlatform.windows',
       'allowPlaybackControl',
+      'allowWatchUpdates',
+      'mcpNetworkTypes',
       'mcpRegisterMdns',
       '_mdns.start(',
       'coveSecureStorage.write',
+    ]);
+    requires('lib/features/home/mcp_settings_page.dart', [
+      '一键复制 MCP 配置',
+      '展示配对二维码',
+      '只读模式',
+      '高级设置',
+      '允许修改已看和收藏',
     ]);
     requires('lib/app/app.dart', ['AppMcpTools(']);
   });

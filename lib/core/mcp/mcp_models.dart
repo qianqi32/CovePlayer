@@ -43,6 +43,23 @@ bool privateAddress(String host) {
       a == 172 && b >= 16 && b <= 31;
 }
 
+bool overlayAddress(String ip) {
+  final parts = ip.split('.');
+  if (parts.length != 4 ||
+      parts.first != '100' ||
+      parts
+          .skip(1)
+          .any(
+            (v) =>
+                !RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(v) ||
+                int.parse(v) > 255,
+          )) {
+    return false;
+  }
+  final second = int.parse(parts[1]);
+  return second >= 64 && second <= 127;
+}
+
 bool allowedOrigin(String? input) {
   if (input == null) return true;
   final uri = Uri.tryParse(input);
@@ -61,30 +78,47 @@ class McpConfig {
   const McpConfig({
     this.enabled = false,
     this.port = 18932,
-    this.allowLan = false,
-    this.allowPlaybackControl = false,
+    this.allowLan = true,
+    this.allowPlaybackControl = true,
+    this.allowWatchUpdates = false,
+    this.network = '',
   });
-  final bool enabled, allowLan, allowPlaybackControl;
+  final bool enabled, allowLan, allowPlaybackControl, allowWatchUpdates;
+  final String network;
   final int port;
   factory McpConfig.fromJson(Json data) => McpConfig(
     enabled: data['enabled'] == true,
     port: data['port'] ?? 18932,
-    allowLan: data['allowLan'] == true,
-    allowPlaybackControl: data['allowPlaybackControl'] == true,
+    allowLan: data.isEmpty || data['allowLan'] == true,
+    allowPlaybackControl: data.isEmpty || data['allowPlaybackControl'] == true,
+    // 旧版的控播授权同时包含已看与收藏。
+    allowWatchUpdates:
+        (data['allowWatchUpdates'] ?? data['allowPlaybackControl']) == true,
+    network: data['network'] as String? ?? '',
   );
   Json toJson() => {
     'enabled': enabled,
     'port': port,
     'allowLan': allowLan,
     'allowPlaybackControl': allowPlaybackControl,
+    'allowWatchUpdates': allowWatchUpdates,
+    'network': network,
   };
-  McpConfig update({bool? enabled, int? port, bool? allowLan, bool? control}) =>
-      McpConfig(
-        enabled: enabled ?? this.enabled,
-        port: port ?? this.port,
-        allowLan: allowLan ?? this.allowLan,
-        allowPlaybackControl: control ?? allowPlaybackControl,
-      );
+  McpConfig update({
+    bool? enabled,
+    int? port,
+    bool? allowLan,
+    bool? control,
+    bool? watch,
+    String? network,
+  }) => McpConfig(
+    enabled: enabled ?? this.enabled,
+    port: port ?? this.port,
+    allowLan: allowLan ?? this.allowLan,
+    allowPlaybackControl: control ?? allowPlaybackControl,
+    allowWatchUpdates: watch ?? allowWatchUpdates,
+    network: network ?? this.network,
+  );
 }
 
 typedef McpAudit = ({

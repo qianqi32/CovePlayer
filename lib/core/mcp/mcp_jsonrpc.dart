@@ -65,11 +65,17 @@ class McpRpc {
     required this.version,
     required this.platform,
     required this.allowControl,
+    required this.allowWatchUpdates,
     required this.call,
     required this.audit,
   });
   final String version, platform;
-  final bool Function() allowControl;
+  final bool Function() allowControl, allowWatchUpdates;
+
+  bool _allowed(Json tool) =>
+      tool['annotations']['readOnlyHint'] == true ||
+      allowControl() &&
+          (tool['name'] != 'update_watch_status' || allowWatchUpdates());
   final McpCall call;
   final void Function(McpAudit) audit;
   final sessions = <String, DateTime>{};
@@ -121,7 +127,12 @@ class McpRpc {
       case 'ping':
         return result({});
       case 'tools/list':
-        return result({'tools': mcpCatalog['tools']});
+        return result({
+          'tools': (mcpCatalog['tools'] as List)
+              .cast<Json>()
+              .where(_allowed)
+              .toList(),
+        });
       case 'resources/list':
         return result({'resources': mcpCatalog['resources']});
       case 'resources/read':
@@ -169,7 +180,7 @@ class McpRpc {
       'isError': !ok,
     });
     try {
-      if (spec['annotations']['readOnlyHint'] != true && !allowControl()) {
+      if (!_allowed(spec)) {
         return content('播放控制与状态修改未授权');
       }
       final data = await call(name, args);

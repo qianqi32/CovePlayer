@@ -9,6 +9,7 @@ import 'package:cove_player/features/servers/server_authenticator.dart';
 import 'package:cove_player/features/servers/session_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cove_player/core/mcp/mcp_models.dart';
+import 'package:cove_player/core/mcp/mcp_network.dart';
 import 'package:cove_player/core/mcp/mcp_jsonrpc.dart';
 import 'package:cove_player/core/mcp/mcp_server_io.dart';
 import 'package:cove_player/core/mcp/mcp_mdns_io.dart';
@@ -16,14 +17,61 @@ import 'package:cove_player/core/mcp/mcp_playback_bridge.dart';
 import 'package:cove_player/player/platform_channel_contract.dart';
 
 void main() {
+  test('首次开启允许局域网控播，保留旧用户权限及手动接口', () {
+    final fresh = McpConfig.fromJson({}).update(enabled: true);
+    expect(
+      [fresh.allowLan, fresh.allowPlaybackControl, fresh.allowWatchUpdates],
+      [true, true, false],
+    );
+    final old = McpConfig.fromJson({
+      'enabled': true,
+      'allowLan': false,
+      'allowPlaybackControl': true,
+    });
+    expect(old.allowLan, false);
+    expect(old.allowWatchUpdates, true);
+    final saved = McpConfig.fromJson(
+      old.update(watch: false, network: 'tun0').update(port: 2345).toJson(),
+    );
+    expect(saved.allowWatchUpdates, false);
+    expect(saved.network, 'tun0');
+    expect(
+      McpConfig.fromJson({'enabled': true, 'allowPlaybackControl': false})
+          .allowPlaybackControl,
+      false,
+    );
+  });
+  test('Wi-Fi 优先于虚拟网卡和有线，移动网络不参与，隧道需手动选择', () {
+    final list = mcpNetworks(
+      [
+        (name: 'tun0', ip: '10.0.0.1'),
+        (name: 'vEthernet (WSL)', ip: '172.16.0.1'),
+        (name: 'eth0', ip: '192.168.1.2'),
+        (name: 'rmnet0', ip: '10.1.2.3'),
+        (name: 'wifi-device', ip: '192.168.1.3'),
+        (name: 'Tailscale', ip: '100.64.1.2'),
+      ],
+      {'192.168.1.3': 'wifi'},
+    );
+    expect(list, hasLength(5));
+    expect(selectMcpNetwork(list, '')?.name, 'wifi-device');
+    expect(selectMcpNetwork(list, 'tun0')?.ip, '10.0.0.1');
+    expect(selectMcpNetwork(list, 'Tailscale')?.ip, '100.64.1.2');
+    expect(
+      selectMcpNetwork(list.where((e) => e.priority == 4).toList(), ''),
+      isNull,
+    );
+    expect(selectMcpNetwork(list, 'offline'), isNull);
+  });
   final secret = mcpSecret();
   final log = <McpAudit>[];
-  bool writable = false;
+  bool writable = false, watch = false;
   final calls = <String>[];
   final rpc = McpRpc(
     version: 'test',
     platform: 'windows',
     allowControl: () => writable,
+    allowWatchUpdates: () => watch,
     audit: log.add,
     call: (name, args) async {
       calls.add(name);
@@ -57,6 +105,24 @@ void main() {
       isNull,
     );
     expect(await invoke('ping'), isEmpty);
+    writable = false;
+    expect((await invoke('tools/list'))['tools'], hasLength(6));
+    writable = true;
+    watch = false;
+    final normal = (await invoke('tools/list'))['tools'] as List;
+    expect(normal, hasLength(9));
+    expect(
+      normal.map((t) => t['name']),
+      isNot(contains('update_watch_status')),
+    );
+    expect(
+      (await invoke('tools/call', {
+        'name': 'update_watch_status',
+        'arguments': {'serverId': 's', 'itemId': 'm', 'played': true},
+      }))['isError'],
+      true,
+    );
+    watch = true;
     final tools = (await invoke('tools/list'))['tools'] as List;
     expect(tools.length, 10);
     final args = <Json>[
@@ -247,10 +313,15 @@ void main() {
       version: 'test',
       platform: 'windows',
       allowControl: () => false,
+      allowWatchUpdates: () => false,
       audit: (_) {},
       call: tools.call,
     );
-    await server.start(const McpConfig(port: 0), secret, endpoint);
+    await server.start(
+      const McpConfig(port: 0, allowLan: false),
+      secret,
+      endpoint,
+    );
     addTearDown(() async {
       await server.stop();
       tools.dispose();
@@ -285,14 +356,15 @@ void main() {
     expect(lines.join().contains(secret), isFalse);
     final replies = lines.map((line) => jsonDecode(line)['result']).toList();
     expect(replies[0]['protocolVersion'], '2025-03-26');
-    expect(replies[1]['tools'], hasLength(10));
+    expect(replies[1]['tools'], hasLength(6));
     expect(replies[2]['content'][0]['text'], '[]');
     expect(jsonDecode(replies[3]['contents'][0]['text'])['active'], false);
     expect(endpoint.sessions, isEmpty);
   });
   test('真实回环 HTTP 认证、请求限制和会话结束', () async {
+    writable = true;
     final server = McpServer();
-    await server.start(const McpConfig(port: 0), secret, rpc);
+    await server.start(const McpConfig(port: 0, allowLan: false), secret, rpc);
     final client = HttpClient()..findProxy = (_) => 'DIRECT';
     addTearDown(() async {
       client.close(force: true);

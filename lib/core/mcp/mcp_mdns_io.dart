@@ -61,12 +61,14 @@ Uint8List mcpAdvertisement(
   ]);
 }
 
-Future<List<String>> mcpAddresses() async => [
+Future<List<({String name, String ip})>> mcpAddresses() async => [
   for (final iface in await NetworkInterface.list(
     type: InternetAddressType.IPv4,
   ))
     for (final ip in iface.addresses)
-      if (privateAddress(ip.address) && !ip.isLoopback) ip.address,
+      if (!ip.isLoopback &&
+          (privateAddress(ip.address) || overlayAddress(ip.address)))
+        (name: iface.name, ip: ip.address),
 ];
 
 class McpMdns {
