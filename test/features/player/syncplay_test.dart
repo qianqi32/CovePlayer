@@ -9,7 +9,11 @@ void main() {
     final hello = SyncplayCodec.hello(config)['Hello'] as Map;
     expect(hello['password'], '5ebe2294ecd0e0f08eab7690d2a6ee69');
     final file = SyncplayCodec.setFile(r'C:\private\episode.mkv?token=x', 120)['Set'] as Map;
-    expect((file['file'] as Map)['name'], 'episode.mkv_token=x');
+    expect((file['file'] as Map)['name'], 'episode.mkv');
+    final link = SyncplayCodec.setFile('https://example.invalid/play/123?token=x', 120);
+    expect((link['Set'] as Map)['file']['name'], '视频');
+    final local = SyncplayCodec.setFile('/private/第 1 集.mkv#part', 120);
+    expect((local['Set'] as Map)['file']['name'], '第 1 集.mkv');
   });
 
   test('Syncplay codec parses state, peers and chat', () {

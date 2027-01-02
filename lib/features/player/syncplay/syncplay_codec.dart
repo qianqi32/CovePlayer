@@ -22,7 +22,7 @@ class SyncplayCodec {
   static Map<String, dynamic> setReady(bool ready) => {'Set': {'ready': {'isReady': ready, 'manuallyInitiated': true}}};
   static Map<String, dynamic> setRoom(String room) => {'Set': {'room': {'name': room}}};
   static Map<String, dynamic> state({required double position, required bool paused, bool? doSeek, int? clientIgnore, int? serverIgnore, double? latency, double clientRtt = 0}) => {
-    'State': {'playstate': {'position': position, 'paused': paused, if (doSeek != null) 'doSeek': doSeek}, 'ping': {'latencyCalculation': latency, 'clientLatencyCalculation': clientRtt, 'clientRtt': clientRtt}, 'ignoringOnTheFly': {if (clientIgnore != null) 'client': clientIgnore, if (serverIgnore != null) 'server': serverIgnore}},
+    'State': {'playstate': {'position': position, 'paused': paused, 'doSeek': ?doSeek}, 'ping': {'latencyCalculation': latency, 'clientLatencyCalculation': clientRtt, 'clientRtt': clientRtt}, 'ignoringOnTheFly': {'client': ?clientIgnore, 'server': ?serverIgnore}},
   };
   static Map<String, dynamic> chat(String message) => {'Chat': message};
 
@@ -38,7 +38,19 @@ class SyncplayCodec {
 
   static List<SyncplayPeer> _peers(Object? raw) => raw is Map ? raw.entries.map((e) { final item = e.value is Map ? e.value as Map : const {}; return SyncplayPeer(username: e.key.toString(), fileName: item['file'] is Map ? (item['file'] as Map)['name']?.toString() : null, durationSeconds: (item['file'] is Map ? (item['file'] as Map)['duration'] as num? : null)?.toDouble(), isReady: item['ready'] is Map ? (item['ready'] as Map)['isReady'] as bool? : null); }).toList() : const [];
   static SyncplayRemoteState _state(Map value) { final play = value['playstate'] as Map? ?? const {}; final ping = value['ping'] as Map? ?? const {}; final ignore = value['ignoringOnTheFly'] as Map? ?? const {}; return SyncplayRemoteState(position: (play['position'] as num?)?.toDouble() ?? 0, paused: play['paused'] == true, doSeek: play['doSeek'] == true, setBy: play['setBy']?.toString(), serverIgnore: (ignore['server'] as num?)?.toInt(), clientRtt: (ping['clientRtt'] as num?)?.toDouble() ?? 0, serverRtt: (ping['serverRtt'] as num?)?.toDouble() ?? 0); }
-  static String _safeName(String value) { final name = value.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').split(RegExp(r'[/\\]')).last.trim(); return name.substring(0, name.length.clamp(0, 512)); }
+  static String _safeName(String value) {
+    final title = value.trim().split(RegExp(r'[?#]')).first;
+    // 直链的最后一段也可能是签名或访问令牌。
+    if (title.contains('://') || title.startsWith('//')) return '视频';
+    final name = title.split(RegExp(r'[/\\]')).last.trim();
+    if (name.isEmpty || RegExp(
+      r'(token|api[_-]?key|password|authorization)\s*[:=]',
+      caseSensitive: false,
+    ).hasMatch(name)) {
+      return '视频';
+    }
+    return String.fromCharCodes(name.runes.take(512));
+  }
 }
 
 class SyncplayEnvelope {
