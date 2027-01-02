@@ -1,6 +1,22 @@
 part of 'player_page.dart';
 
 extension _PlayerPageSubtitleAdjustments on _PlayerPageState {
+  Future<void> _toggleMirror() async {
+    final next = !_mirror;
+    try {
+      if (_usesMpv && !kIsWeb) {
+        await _mpvController.setMirror(next);
+      } else if (!_usesNativeVideo && _isAndroid) {
+        await Media3Video.control.invokeMethod<void>('setVideoMirror', {
+          'enabled': next,
+        });
+      }
+      if (mounted) _updatePlayerState(() => _mirror = next);
+    } on Object {
+      if (mounted) showCoveFeedback(context, '画面镜像切换失败');
+    }
+  }
+
   Future<bool> _setResizeMode(String mode) async {
     final generation = ++_resizeModeChangeGeneration;
     final playbackRun = _playbackRuns.run;

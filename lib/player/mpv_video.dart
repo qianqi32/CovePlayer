@@ -135,6 +135,26 @@ class MpvVideoController implements NativeVideoController {
         : plan.effectiveMode;
   }
 
+  bool _mirror = false;
+  Future<void> setMirror(bool enabled) async {
+    final native = _player?.platform;
+    if (native is! NativePlayer) throw StateError('MPV 尚未就绪');
+    final path = await materializeMirrorShader();
+    if (!identical(_player?.platform, native)) return;
+    final current = await native.getProperty('glsl-shaders');
+    if (current.contains(path) == enabled) {
+      _mirror = enabled;
+      return;
+    }
+    await native.command([
+      'change-list',
+      'glsl-shaders',
+      enabled ? 'append' : 'remove',
+      path,
+    ], throwOnError: true);
+    _mirror = enabled;
+  }
+
   Future<Anime4kPlan> applyAnime4kMode(Anime4kMode mode) async {
     final player = _player?.platform;
     if (player is! NativePlayer) throw StateError('MPV 播放器尚未就绪');
@@ -147,6 +167,7 @@ class MpvVideoController implements NativeVideoController {
         '',
       ], throwOnError: true);
       if (!plan.isEnabled) {
+        if (_mirror) await setMirror(true);
         _activeAnime4kMode = Anime4kMode.off;
         return plan;
       }
@@ -159,6 +180,7 @@ class MpvVideoController implements NativeVideoController {
           file.path,
         ], throwOnError: true);
       }
+      if (_mirror) await setMirror(true);
       _activeAnime4kMode = plan.effectiveMode;
       return plan;
     } on Object {
@@ -283,6 +305,7 @@ class MpvVideoController implements NativeVideoController {
     onMemoryPressure = null;
     _attachmentGeneration += 1;
     _pausedBeforeOpen = false;
+    _mirror = false;
     _player = null;
     _onTracksChanged = null;
     _onSecondarySubtitleChanged = null;
@@ -807,6 +830,7 @@ class MpvVideoController implements NativeVideoController {
 class MpvVideo extends StatefulWidget {
   const MpvVideo({
     super.key,
+    this.mirror = false,
     this.rangeWorkers = 0,
     this.onRangeStartupFailure,
     this.useTlsRelay = false,
@@ -889,6 +913,7 @@ class MpvVideo extends StatefulWidget {
   final int? initialVideoWidth;
   final int? initialVideoHeight;
   final bool useTlsRelay;
+  final bool mirror;
   final bool isBlurayIso;
   final bool remoteDirect;
   final StartupSpeedProfile startupSpeedProfile;

@@ -9,6 +9,8 @@ class _AudioVideoDrawerTab extends StatelessWidget {
     required this.speed,
     required this.onSetSpeed,
     required this.resizeMode,
+    required this.mirror,
+    required this.onToggleMirror,
     required this.onSetResizeMode,
     required this.supportsDynamicBlackBarCrop,
     required this.dynamicBlackBarCropEnabled,
@@ -26,6 +28,8 @@ class _AudioVideoDrawerTab extends StatelessWidget {
   final ValueChanged<PlayerEnginePreference> onSelectEngine;
   final double speed;
   final ValueChanged<double> onSetSpeed;
+  final bool mirror;
+  final VoidCallback onToggleMirror;
   final String resizeMode;
   final ValueChanged<String> onSetResizeMode;
   final bool supportsDynamicBlackBarCrop;
@@ -82,6 +86,7 @@ class _AudioVideoDrawerTab extends StatelessWidget {
               ),
           ],
         ),
+        _DrawerToggleRow(label: '画面水平镜像', value: mirror, onTap: onToggleMirror),
         if (supportsDynamicBlackBarCrop) ...[
           const SizedBox(height: 14),
           _DrawerToggleRow(

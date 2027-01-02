@@ -193,6 +193,8 @@ class _PlayerControlLayer extends StatelessWidget {
     required this.onClearIntro,
     required this.onClearOutro,
     required this.onSetSpeed,
+    required this.mirror,
+    required this.onToggleMirror,
     required this.onSetResizeMode,
     required this.onPreviewVideoZoom,
     required this.onSetVideoZoom,
@@ -356,6 +358,8 @@ class _PlayerControlLayer extends StatelessWidget {
   final bool windowFullscreen;
   final bool windowedChrome;
   final double speed;
+  final bool mirror;
+  final VoidCallback onToggleMirror;
   final String resizeMode;
   final double videoZoom;
   final bool orientationLocked;

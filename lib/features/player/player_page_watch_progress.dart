@@ -30,6 +30,7 @@ extension _PlayerPageWatchProgress on _PlayerPageState {
       startup.headCache =
           startup.headCache || _inspectorSnapshot.preloadRangeReused == true;
       final metrics = startup.finish();
+      PlaybackStartupHistory.shared.record(_engineLabel, metrics);
       _inspectorSnapshot = _inspectorSnapshot.copyWith(startupMetrics: metrics);
       RuntimeDiagnosticLog.instance.record(
         level: RuntimeDiagnosticLevel.info,

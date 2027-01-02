@@ -126,7 +126,7 @@ extension _MediaDetailCupertinoBody on _DetailContentState {
           contextPrefix: contextPrefix,
           tagline: isSeriesStage ? null : stageDetail.tagline,
         ),
-        MediaExternalRatings(item: stageDetail, tmdb: widget.tmdb),
+        MediaExternalRatings(serverId: widget.server.id, item: stageDetail, tmdb: widget.tmdb),
         SubscriptionButton.forDetail(stageDetail),
         if (isSeriesStage) ...[
           const SizedBox(height: 24),

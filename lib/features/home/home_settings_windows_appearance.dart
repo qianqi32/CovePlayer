@@ -44,6 +44,7 @@ extension _DesktopAppearance on _SettingsTabState {
                       onChanged: preferences.setCollapseEmptyRows,
                     ),
                   ),
+                  _badgeSettingsTile(context),
                   const Text('媒体规格徽章预览'),
                   Wrap(
                     spacing: 8,

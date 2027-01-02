@@ -8,6 +8,16 @@ import 'package:flutter/services.dart';
 import '../core/storage/app_data_directory.dart';
 import '../core/domain/anime4k_policy.dart';
 
+Future<String> materializeMirrorShader() async {
+  final root = await AppDataDirectory.shared.applicationSupportDirectory();
+  final file = File('${root.path}/Cove_HFlip.glsl');
+  final code = await rootBundle.loadString('assets/shaders/Cove_HFlip.glsl');
+  if (!await file.exists() || await file.readAsString() != code) {
+    await file.writeAsString(code,flush:true);
+  }
+  return file.path;
+}
+
 Future<File> materializeAnime4kShader(Anime4kShaderAsset asset) async {
   final support = await AppDataDirectory.shared.applicationSupportDirectory();
   final directory = Directory(

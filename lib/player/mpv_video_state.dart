@@ -743,19 +743,22 @@ class _MpvVideoState extends State<MpvVideo> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      Video(
-        controller: _videoController,
-        pauseUponEnteringBackgroundMode: false,
-        resumeUponEnteringForegroundMode: false,
-        fit: switch (widget.resizeMode) {
-          'fill' => BoxFit.cover,
-          'original' => BoxFit.fitWidth,
-          'stretch' => BoxFit.fill,
-          _ => BoxFit.contain,
-        },
-        controls: NoVideoControls,
-        subtitleViewConfiguration: const SubtitleViewConfiguration(
-          visible: false,
+      Transform.flip(
+        flipX: kIsWeb && widget.mirror,
+        child: Video(
+          controller: _videoController,
+          pauseUponEnteringBackgroundMode: false,
+          resumeUponEnteringForegroundMode: false,
+          fit: switch (widget.resizeMode) {
+            'fill' => BoxFit.cover,
+            'original' => BoxFit.fitWidth,
+            'stretch' => BoxFit.fill,
+            _ => BoxFit.contain,
+          },
+          controls: NoVideoControls,
+          subtitleViewConfiguration: const SubtitleViewConfiguration(
+            visible: false,
+          ),
         ),
       ),
       _buildAndroidSubtitleOverlay(context),

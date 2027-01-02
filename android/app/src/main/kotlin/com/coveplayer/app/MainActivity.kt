@@ -1551,6 +1551,8 @@ class MainActivity : FlutterFragmentActivity() {
                         call.argument<Int>("preampDb") ?: 0,
                         call.argument<Boolean>("skipSilence") ?: false,
                     ))
+                    "setVideoMirror" -> media3Player.setVideoMirror(call.argument<Boolean>("enabled") == true)
+                        .also { result.success(null) }
                     "setResizeMode" -> media3Player.setResizeMode(
                         call.argument<String>("mode") ?: "fit",
                     ).also { result.success(null) }

@@ -1,3 +1,4 @@
+import 'startup_history_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
@@ -364,6 +365,7 @@ class _RuntimeDiagnosticsPageState extends State<RuntimeDiagnosticsPage> {
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
+          const StartupHistoryCard(),
           prism.SearchField(
             hintText: '搜索',
             onChanged: (value) =>

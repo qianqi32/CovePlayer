@@ -175,6 +175,9 @@ extension _MpvOptions on _MpvVideoState {
           mounted &&
           optionsGeneration == _nativeOptionsGeneration) {
         if (_presentation == null) {
+          if (widget.mirror && !kIsWeb) {
+            await widget.controller.setMirror(true);
+          }
           widget.controller.recordAnime4kPlan(anime4kPlan.anime4kPlan);
           widget.onAnime4kPlan(anime4kPlan.anime4kPlan);
         }
@@ -288,6 +291,9 @@ extension _MpvOptions on _MpvVideoState {
                   );
                 }
                 return;
+              }
+              if (widget.mirror && !kIsWeb) {
+                await widget.controller.setMirror(true);
               }
               widget.controller.recordAnime4kPlan(result.anime4kPlan);
               widget.onAnime4kPlan(result.anime4kPlan);

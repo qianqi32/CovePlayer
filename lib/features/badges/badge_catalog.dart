@@ -1,4 +1,7 @@
 import 'dart:collection';
+
+import 'builtin_vector_badges.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -60,6 +63,9 @@ class BadgeRule {
   final String? tagColor, borderColor, textColor, tagStyle, type;
   final bool enabled;
   String? imageUrl;
+  Uint8List? localImage;
+  bool svg = false;
+  bool builtin = false;
   late final RegExp expression;
 }
 
@@ -103,7 +109,16 @@ class BadgePack {
         final id = parent ?? row['groupId']?.toString() ?? 'default';
         final group = pack.groups.putIfAbsent(id, () => BadgeGroup(id, {}));
         try {
-          group.rules.add(BadgeRule(row, group, base));
+          final rule = BadgeRule(row, group, base);
+          if (base.scheme == 'local') {
+            final path = row['imageURL'] ?? row['imageUrl'];
+            final icons = root['_localIcons'];
+            if (icons is Map && icons[path] is String) {
+              rule.localImage = base64Decode(icons[path]);
+              rule.svg = path.toString().toLowerCase().endsWith('.svg');
+            }
+          }
+          group.rules.add(rule);
         } on FormatException {
           pack.invalid.add(row['id']?.toString() ?? id);
         }
@@ -145,6 +160,7 @@ class BadgeCatalog extends ChangeNotifier {
   Object? _lastRuntime;
   String? _lastText;
   int _version = 0;
+  VectorBadgeStyle style = VectorBadgeStyle.community;
   bool enabled = false, busy = false;
   String? error;
   late final Future<void> ready = _load();
@@ -170,6 +186,11 @@ class BadgeCatalog extends ChangeNotifier {
     try {
       final values = await _store.read();
       enabled = values['enabled'] == true;
+      style =
+          VectorBadgeStyle.values
+              .where((s) => s.name == values['style'])
+              .firstOrNull ??
+          VectorBadgeStyle.community;
       for (final entry in (values['packs'] as Map? ?? {}).entries) {
         final value = entry.value;
         final pack = await _parse(entry.key, value['raw']);
@@ -200,11 +221,13 @@ class BadgeCatalog extends ChangeNotifier {
     notifyListeners();
     final previous = {...packs};
     final settings = {for (final p in packs.values) p: p.stored};
+    final previousStyle = style;
     final active = enabled;
     try {
       change();
       await _save();
     } on Object {
+      style = previousStyle;
       enabled = active;
       packs
         ..clear()
@@ -224,6 +247,7 @@ class BadgeCatalog extends ChangeNotifier {
   }
 
   Future<void> _save() => _store.save({
+    'style': style.name,
     'enabled': enabled,
     'packs': {for (final p in packs.values) p.url: p.stored},
   });
@@ -299,7 +323,9 @@ class BadgeCatalog extends ChangeNotifier {
     PlaybackMediaSource? source,
     PlaybackInspectorSnapshot? snapshot,
   ) {
-    if (!enabled || packs.isEmpty) return const [];
+    if (!enabled || (packs.isEmpty && style == VectorBadgeStyle.community)) {
+      return const [];
+    }
     // HUD 每次刷新进度时复用轨道及画质指纹。
     final runtime = (
       snapshot?.videoWidth,
@@ -350,6 +376,20 @@ class BadgeCatalog extends ChangeNotifier {
             exclusive.add(group.id);
             break;
           }
+        }
+      }
+    }
+    if (style != VectorBadgeStyle.community) {
+      final group = BadgeGroup('builtin', {});
+      for (final name in vectorBadgeNames(text)) {
+        if (names.add(name)) {
+          result.add(
+            BadgeRule(
+              {'name': name, 'pattern': RegExp.escape(name)},
+              group,
+              Uri(),
+            )..builtin = true,
+          );
         }
       }
     }

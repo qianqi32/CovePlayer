@@ -46,6 +46,7 @@ abstract class MdkVideoController implements NativeVideoController {
 
 class MdkVideo extends StatefulWidget {
   const MdkVideo({
+    this.mirror = false,
     super.key,
     required this.controller,
     required this.source,
@@ -66,6 +67,7 @@ class MdkVideo extends StatefulWidget {
     required this.onError,
   });
 
+  final bool mirror;
   final MdkVideoController controller;
   final PlayerSource source;
   final Duration startPosition;
@@ -278,7 +280,10 @@ class _MdkVideoState extends State<MdkVideo> {
               child: SizedBox(
                 width: size.width,
                 height: size.height,
-                child: Texture(textureId: texture),
+                child: Transform.flip(
+                  flipX: widget.mirror,
+                  child: Texture(textureId: texture),
+                ),
               ),
             ),
           ),

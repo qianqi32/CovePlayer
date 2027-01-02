@@ -72,6 +72,7 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Transform.scale(
                             scale: _videoZoom,
                             child: MpvVideo(
+                              mirror: _mirror,
                               key: ValueKey((
                                 playbackRun,
                                 useMpvTlsRelay,
@@ -391,6 +392,7 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Transform.scale(
                             scale: _videoZoom,
                             child: MdkVideo(
+                              mirror: _mirror,
                               key: ValueKey(_playbackRuns.run),
                               controller: _activeMdkController,
                               source: _source,
@@ -432,6 +434,7 @@ extension _PlayerPageView on _PlayerPageState {
                           child: Transform.scale(
                             scale: _videoZoom,
                             child: Media3Video(
+                              mirror: _mirror,
                               key: ValueKey(_playbackRuns.run),
                               source: _discTransport == null ? _source : _source.copyWith(
                                 url: _discTransport, headers: const {}, mediaHeaders: const {},

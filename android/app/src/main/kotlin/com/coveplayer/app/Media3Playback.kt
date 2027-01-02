@@ -2070,6 +2070,10 @@ internal class Media3Player : EventChannel.StreamHandler {
         player.setScrubbingModeEnabled(enabled)
     }
 
+    fun setVideoMirror(enabled: Boolean) {
+        playerView?.videoSurfaceView?.scaleX = if (enabled) -1f else 1f
+    }
+
     fun setResizeMode(mode: String) {
         desiredResizeMode = mode
         playerView?.resizeMode = resizeModeFor(desiredResizeMode)

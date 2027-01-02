@@ -23,6 +23,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
     required this.speed,
     required this.onSetSpeed,
     required this.resizeMode,
+    required this.mirror,
+    required this.onToggleMirror,
     required this.onSetResizeMode,
     required this.supportsDynamicBlackBarCrop,
     required this.dynamicBlackBarCropEnabled,
@@ -77,6 +79,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
   final ValueChanged<PlayerEnginePreference> onSelectEngine;
   final double speed;
   final ValueChanged<double> onSetSpeed;
+  final bool mirror;
+  final VoidCallback onToggleMirror;
   final String resizeMode;
   final ValueChanged<String> onSetResizeMode;
   final bool supportsDynamicBlackBarCrop;
@@ -188,6 +192,8 @@ class _WindowsPlayerSideDrawer extends StatelessWidget {
                   onSelectEngine: onSelectEngine,
                   speed: speed,
                   onSetSpeed: onSetSpeed,
+                  mirror: mirror,
+                  onToggleMirror: onToggleMirror,
                   resizeMode: resizeMode,
                   onSetResizeMode: onSetResizeMode,
                   supportsDynamicBlackBarCrop: supportsDynamicBlackBarCrop,

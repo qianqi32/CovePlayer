@@ -34,7 +34,14 @@ extension _MpvOpening on _MpvVideoState {
           if (!_disposed) widget.onError('直链续期失败，请重试');
         },
       );
-      probing = _signed!.resolve();
+      final watch = Stopwatch()..start();
+      probing = _signed!.resolve().then((result) {
+        if (!_disposed && result != null) {
+          widget.source.startup?.redirectMs = watch.elapsedMilliseconds;
+          widget.source.startup?.response();
+        }
+        return result;
+      });
     }
     return probing;
   }
@@ -217,6 +224,9 @@ extension _MpvOpening on _MpvVideoState {
     try {
       final result = await _queueNativeOptions(apply);
       if (_disposed || generation != _nativeOptionsGeneration) return;
+      if (widget.mirror && !kIsWeb) {
+        await widget.controller.setMirror(true);
+      }
       widget.controller.recordAnime4kPlan(result.anime4kPlan);
       widget.onAnime4kPlan(result.anime4kPlan);
       if (result.optionIssues.contains(MpvNativeOptionIssue.replayGain)) {

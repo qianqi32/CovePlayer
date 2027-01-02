@@ -11,6 +11,7 @@ import 'package:xml/xml.dart';
 import '../library/playback_media_source.dart';
 import '../player/playback_inspector.dart';
 import 'badge_catalog.dart';
+import 'builtin_vector_badges.dart';
 
 class BadgeSvgCache {
   // flutter_svg 只解析内联样式，CorelDRAW 导出的徽章用类声明透明背景与填色。
@@ -197,6 +198,25 @@ class _BadgeImage extends StatelessWidget {
   final bool onDark;
   @override
   Widget build(BuildContext context) {
+    if (rule.builtin) {
+      return VectorSpecBadge(
+        rule.name,
+        BadgeCatalog.shared.style,
+        height,
+        onDark,
+      );
+    }
+    final local = rule.localImage;
+    if (local != null) {
+      return rule.svg
+          ? _svg(context, local)
+          : Image.memory(
+              local,
+              height: height,
+              cacheHeight: (height * 3).round(),
+              errorBuilder: (_, _, _) => _text(context),
+            );
+    }
     final url = rule.imageUrl;
     if (url == null) return _text(context);
     final bytes = BadgeSvgCache.cached(url);

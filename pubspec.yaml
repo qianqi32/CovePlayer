@@ -1,7 +1,7 @@
 name: cove_player
 description: "CovePlayer for Emby and Jellyfin."
 publish_to: "none"
-version: 0.1.3-dev.14+4127
+version: 0.1.3-dev.15+4128
 
 environment:
   sdk: ^3.13.0
@@ -103,6 +103,7 @@ flutter:
     - assets/images/servers/plex.png
     - assets/images/servers/fnos.png
     - assets/images/page_avatars/
+    - assets/shaders/Cove_HFlip.glsl
     - assets/shaders/Anime4K_Clamp_Highlights.glsl
     - assets/shaders/Anime4K_Upscale_Deblur_Original_x2.glsl
     - assets/shaders/Anime4K_Upscale_CNN_x2_M.glsl

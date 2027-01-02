@@ -11,6 +11,8 @@ import '../home/cupertino_home_components.dart';
 import '../library/playback_media_source.dart';
 import 'badge_catalog.dart';
 import 'badge_svg.dart';
+import 'badge_import_action.dart';
+import 'builtin_vector_badges.dart';
 
 class BadgeSettingsPage extends StatelessWidget {
   const BadgeSettingsPage(this.preferences, {super.key, this.url});
@@ -335,6 +337,30 @@ class BadgeSettingsPage extends StatelessWidget {
                     const SizedBox(height: 18),
                     if (pack == null) ...[
                       CoveCupertinoFormSection(
+                        title: '内置风格',
+                        children: [
+                          for (final style in VectorBadgeStyle.values)
+                            CoveCupertinoFormAction(
+                              '${style.label}${catalog.style == style ? '  ✓' : ''}',
+                              onPressed: catalog.busy
+                                  ? null
+                                  : () => catalog.update(() {
+                                      catalog.style = style;
+                                      if (style != VectorBadgeStyle.community) {
+                                        catalog.enabled = true;
+                                      }
+                                    }),
+                            ),
+                          CoveCupertinoFormAction(
+                            '导入本地 JSON / ZIP',
+                            onPressed: catalog.busy
+                                ? null
+                                : () => importLocalBadges(context),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      CoveCupertinoFormSection(
                         title: '显示',
                         children: [
                           toggle(
@@ -409,13 +435,14 @@ class BadgeSettingsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       if (catalog.enabled &&
-                          catalog.packs.values.any((p) => p.enabled))
+                          (catalog.style != VectorBadgeStyle.community ||
+                              catalog.packs.values.any((p) => p.enabled)))
                         for (final sample in _samples) _sample(context, sample)
                       else
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(
-                            '启用媒体徽章并添加徽章包后，即可预览效果。',
+                            '选择内置风格或启用徽章包后，即可预览效果。',
                             style: CoveCupertinoTypography.metadata(context),
                           ),
                         ),
@@ -428,13 +455,14 @@ class BadgeSettingsPage extends StatelessWidget {
                             pack.enabled,
                             (v) => catalog.update(() => pack.enabled = v),
                           ),
-                          CoveCupertinoFormAction(
-                            '刷新订阅',
-                            busy: catalog.busy,
-                            onPressed: catalog.busy
-                                ? null
-                                : () => catalog.refresh(pack.url),
-                          ),
+                          if (!pack.url.startsWith('local:'))
+                            CoveCupertinoFormAction(
+                              '刷新订阅',
+                              busy: catalog.busy,
+                              onPressed: catalog.busy
+                                  ? null
+                                  : () => catalog.refresh(pack.url),
+                            ),
                           CoveCupertinoFormAction(
                             '删除徽章包',
                             destructive: true,
@@ -585,7 +613,7 @@ class _PackRowState extends State<_PackRow> {
                       onTap: () => offset == 0
                           ? widget.open()
                           : setState(() => offset = 0),
-                      onLongPress: catalog.busy
+                      onLongPress: catalog.busy || pack.url.startsWith('local:')
                           ? null
                           : () => catalog.refresh(pack.url),
                       child: Padding(

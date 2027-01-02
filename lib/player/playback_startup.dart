@@ -3,6 +3,7 @@ class PlaybackStartup {
   PlaybackStartup([Stopwatch? clock]) : clock = clock ?? (Stopwatch()..start());
 
   final Stopwatch clock;
+  int? redirectMs;
   int? negotiationMs;
   int? _engineStart;
   int? _opened;
@@ -36,6 +37,7 @@ class PlaybackStartup {
       't_http_response': http == null
           ? 'n/a'
           : http - (open != null && open <= http ? open : engine ?? 0),
+      't_redirect': ?redirectMs,
       't_first_frame': open == null ? 'n/a' : total - open,
       't_total': total,
       'detail_prewarm': detailPrewarm,

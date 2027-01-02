@@ -65,6 +65,7 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/platform/safe_stream_cancel.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../player/playback_startup_history.dart';
 import '../../player/bluray_stream_stub.dart' if (dart.library.io) '../../player/bluray_stream_io.dart';
 import '../../core/trakt/trakt_service.dart';
 import 'player_toolbar_editor.dart';
@@ -685,6 +686,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   double _longPressSpeedStart = 1;
   bool _longPressSpeedActive = false;
   bool _showLongPressSpeedHint = false;
+  bool _mirror=false;
   String _resizeMode = 'fit';
   int _resizeModeChangeGeneration = 0;
   double _videoZoom = 1;

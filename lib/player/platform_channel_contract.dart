@@ -87,6 +87,7 @@ abstract final class CovePlatformChannels {
     'recoverAfterResume',
     'setSpeed',
     'setVolumeGain',
+    'setVideoMirror',
     'setResizeMode',
     'setSubtitleStyle',
     'selectTrack',

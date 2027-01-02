@@ -195,4 +195,4 @@ native notices when packaging Windows releases.
 
 ## Playback engineering references
 
-PrismPlayer v0.15.128 (GPL-3.0-or-later) and Findroid (GPL-3.0). Thanks to their contributors for the playback, network recovery and device compatibility techniques adapted for CovePlayer.
+PrismPlayer v0.15.128 (GPL-3.0-or-later) and Findroid (GPL-3.0). Thanks to their contributors for the playback, network recovery and device compatibility techniques adapted for CovePlayer. The DV P5 RPU parser, GL surface, codec adapter and indexed TS extractor adapt PrismPlayer sources under GPL-3.0-or-later. Its CLPI, startup diagnostics and rating cache designs also informed this implementation.

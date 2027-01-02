@@ -15,11 +15,31 @@ void requires(String path, List<String> references) {
 
 void main() {
   test('Android 专属字幕和本机解码设置登记与检索', () {
-    for (final path in ['docs/PLATFORM_PARITY.md','lib/features/home/home_settings_search.dart']) {
+    for (final path in [
+      'docs/PLATFORM_PARITY.md',
+      'lib/features/home/home_settings_search.dart',
+    ]) {
       requires(path, ['Exo 特效字幕渲染模式', '重置本机解码兼容记录', 'DV P5 GPU 兼容渲染']);
     }
   });
 
+  test('第三阶段桌面与 Android 使用相同的画面和诊断入口', () {
+    requires('docs/PLATFORM_PARITY.md', ['起播首帧耗时', '评分快照', '内置矢量徽章', '画面水平镜像']);
+    requires('lib/features/player/player_page_windows_tabs.dart', ['画面水平镜像']);
+    requires('lib/features/player/player_page_media_options.dart', ['画面水平镜像']);
+    requires('lib/player/mdk_video.dart', [
+      'Transform.flip',
+      'Texture(textureId: texture)',
+    ]);
+    requires(
+      'android/app/src/main/kotlin/com/coveplayer/app/Media3Playback.kt',
+      ['videoSurfaceView?.scaleX'],
+    );
+    requires('assets/shaders/Cove_HFlip.glsl', [
+      '//!HOOK OUTPUT',
+      '1.0 - HOOKED_pos.x',
+    ]);
+  });
   test('Windows 聚合视界与手机推荐页共用 TMDB 发现入口', () {
     requires('lib/features/home/desktop_aggregate_page.dart', [
       'TmdbDesktopHome(',

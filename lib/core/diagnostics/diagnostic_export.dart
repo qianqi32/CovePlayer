@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../player/playback_startup_history.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,9 @@ Future<bool> exportDiagnosticText({
   required String fileName,
   required String content,
 }) async {
+  if (fileName.startsWith('CovePlayer-support-bundle-')) {
+    content += PlaybackStartupHistory.shared.report;
+  }
   if (defaultTargetPlatform == TargetPlatform.android) {
     final status =
         await const MethodChannel(CovePlatformChannels.crashDiagnostics)

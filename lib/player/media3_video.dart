@@ -68,6 +68,7 @@ class Media3Video extends StatefulWidget {
     this.exoAssMaxRenderPixels = 0,
     required this.exoLibassEnabled,
     this.exoHdrMode = ExoHdrMode.original,
+    this.mirror = false,
     this.exoP5Rpu = true,
     this.clpi,
     this.exoInterpolation = false,
@@ -169,8 +170,9 @@ class Media3Video extends StatefulWidget {
   final int exoAssMaxRenderPixels;
   final bool exoLibassEnabled;
   final ExoHdrMode exoHdrMode;
+  final bool mirror;
   final bool exoP5Rpu;
-  final Map<String,Object>? clpi;
+  final Map<String, Object>? clpi;
   final bool exoInterpolation;
   final int streamingCacheSizeBytes;
   final bool clearCacheAfterPlayback;
@@ -235,7 +237,9 @@ class _Media3VideoState extends State<Media3Video> {
             )
             .toList(),
         'subtitlePolicy': {
-          ...SubtitlePlaybackPolicy.platformParametersFor(widget.subtitleFontPath),
+          ...SubtitlePlaybackPolicy.platformParametersFor(
+            widget.subtitleFontPath,
+          ),
           'exoAssRenderMode': widget.exoAssRenderMode.name,
           'exoAssMaxRenderPixels': widget.exoAssMaxRenderPixels,
         },
@@ -255,6 +259,7 @@ class _Media3VideoState extends State<Media3Video> {
         'exoLibassEnabled': widget.exoLibassEnabled,
         'videoProcessing': {
           'hdrMode': widget.exoHdrMode.name,
+          'mirror': widget.mirror,
           'p5Rpu': widget.exoP5Rpu,
           if (widget.clpi != null) 'clpi': widget.clpi,
           'interpolate': widget.exoInterpolation,

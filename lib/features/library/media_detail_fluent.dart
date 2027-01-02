@@ -248,6 +248,7 @@ extension _MediaDetailFluent on _DetailContentState {
                                         contextDetail ?? resolvedDetail,
                                       ),
                                       MediaExternalRatings(
+                                        serverId: server.id,
                                         tmdb: widget.tmdb,
                                         item: resolvedDetail,
                                         builder: (badges) =>

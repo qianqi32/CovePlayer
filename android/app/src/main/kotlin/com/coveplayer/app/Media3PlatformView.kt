@@ -258,6 +258,7 @@ internal class Media3PlatformView(
                 } else null,
             )
             media3Player.attachView(playerView, subtitleScale)
+            media3Player.setVideoMirror(config.videoProcessing?.get("mirror") == true)
         }
         try {
             start(true, config.initialPositionMs)

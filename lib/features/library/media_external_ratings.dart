@@ -8,18 +8,22 @@ import '../../core/mdblist/mdblist_service.dart';
 import '../../core/mdblist/mdblist_models.dart';
 import 'cupertino_detail_components.dart';
 import 'media_item.dart';
+import 'media_rating_snapshot_store.dart';
+import 'douban_public_rating.dart';
 import 'tmdb_api.dart';
 
 class MediaExternalRatings extends StatefulWidget {
   const MediaExternalRatings({
     super.key,
     required this.item,
+    this.serverId = '',
     this.builder,
     this.poster,
     this.heroBuilder,
     this.heroColor = Colors.white,
     this.tmdb,
   });
+  final String serverId;
   final MediaItem item;
   final TmdbClient? tmdb;
   final Widget Function(List<CupertinoDetailRatingBadge>)? builder;
@@ -35,23 +39,32 @@ class _RatingsState extends State<MediaExternalRatings> {
   List<MdblistRating> values = const [];
   bool painted = false;
   int generation = 0;
-  TmdbMediaDetail? fallback;
+  final store = MediaRatingSnapshotStore.shared;
+  List<String> get keys => store.keys(widget.serverId, widget.item);
+  void _merge(int run, List<MdblistRating> result) {
+    if (!mounted || generation != run || result.isEmpty) return;
+    store.merge(keys, result);
+    setState(() => values = keys.isEmpty ? result : store.read(keys));
+  }
+
   bool get _loadOnPaint => widget.poster != null || widget.heroBuilder != null;
   @override
   void initState() {
     super.initState();
     service.addListener(_reload);
+    values = store.read(keys);
     if (!_loadOnPaint) _load();
   }
 
   @override
   void didUpdateWidget(MediaExternalRatings old) {
     super.didUpdateWidget(old);
-    if (widget.item.tmdbId != old.item.tmdbId ||
+    if (widget.item.id != old.item.id ||
+        widget.serverId != old.serverId ||
+        widget.item.tmdbId != old.item.tmdbId ||
         widget.item.type != old.item.type) {
       painted = false;
-      values = [];
-      fallback = null;
+      values = store.read(keys);
       generation++;
       if (!_loadOnPaint) _load();
     }
@@ -65,8 +78,7 @@ class _RatingsState extends State<MediaExternalRatings> {
 
   void _reload() {
     setState(() {
-      values = [];
-      fallback = null;
+      values = store.read(keys);
       painted = false;
       generation++;
     });
@@ -79,7 +91,10 @@ class _RatingsState extends State<MediaExternalRatings> {
           .media(item)
           .timeout(const Duration(seconds: 6));
       if (mounted && run == generation && info != null) {
-        setState(() => fallback = info);
+        final score = info.voteAverage;
+        if (score != null && score > 0) {
+          _merge(run, [MdblistRating('tmdb', score * 10, null)]);
+        }
       }
     } on Exception {
       return;
@@ -90,24 +105,39 @@ class _RatingsState extends State<MediaExternalRatings> {
     if (!mounted || painted) return;
     painted = true;
     final item = widget.item;
-    final id = int.tryParse(item.tmdbId ?? '');
-    if (id == null ||
-        id <= 0 ||
-        !const {'Movie', 'Series'}.contains(item.type)) {
-      return;
-    }
+    if (!const {'Movie', 'Series'}.contains(item.type)) return;
     final run = ++generation;
-    if (widget.tmdb != null && (item.rating ?? 0) <= 0) {
-      unawaited(_baseline(item, run));
+    final fresh = store
+        .read(keys, age: MediaRatingSnapshotStore.fresh)
+        .map((e) => e.source)
+        .toSet();
+    final douban = item.providerIds.entries
+        .where((e) => e.key.toLowerCase() == 'douban')
+        .firstOrNull
+        ?.value;
+    if (!_loadOnPaint && douban != null && !fresh.contains('douban')) {
+      unawaited(
+        DoubanPublicRating.lookup(douban, item.isSeries).then((v) {
+          if (v != null) _merge(run, [v]);
+        }),
+      );
     }
+    final id = int.tryParse(item.tmdbId ?? '');
+    if (id == null || id <= 0) return;
+    if (!fresh.contains('tmdb')) {
+      if ((item.rating ?? 0) > 0) {
+        store.merge(keys, [MdblistRating('tmdb', item.rating! * 10, null)]);
+      } else if (widget.tmdb != null) {
+        unawaited(_baseline(item, run));
+      }
+    }
+    if (fresh.contains('imdb')) return;
     final result = await service.ratings(
       item.isSeries ? 'show' : 'movie',
       id,
       visible: _loadOnPaint,
     );
-    if (mounted && run == generation && result.isNotEmpty) {
-      setState(() => values = result);
-    }
+    _merge(run, result);
   }
 
   @override
@@ -149,7 +179,7 @@ class _RatingsState extends State<MediaExternalRatings> {
         ),
       );
     }
-    final badges = ratingBadges(item, values, fallback?.voteAverage);
+    final badges = ratingBadges(item, values);
     if (badges.isEmpty) return const SizedBox.shrink();
     return widget.builder?.call(badges) ??
         CupertinoDetailRatingsRow(badges: badges);

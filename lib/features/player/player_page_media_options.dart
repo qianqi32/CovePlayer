@@ -76,6 +76,14 @@ extension _PlayerPageMediaOptions on _PlayerControlLayer {
                   _popPlayerPanel(context);
                 },
               ),
+            _PlayerOverlayPanelAction(
+              label: '画面水平镜像',
+              selected: mirror,
+              onTap: () {
+                onToggleMirror();
+                _popPlayerPanel(context);
+              },
+            ),
             if (supportsDynamicBlackBarCrop &&
                 onToggleDynamicBlackBarCrop != null)
               _PlayerOverlayPanelAction(
@@ -208,6 +216,14 @@ extension _PlayerPageMediaOptions on _PlayerControlLayer {
                                 child: Text(overlayContext.l10n.text('重置为默认')),
                               ),
                             ],
+                          ),
+                          TextButton.icon(
+                            icon: Icon(mirror ? Icons.check : Icons.flip),
+                            label: const Text('画面水平镜像'),
+                            onPressed: () {
+                              onToggleMirror();
+                              Navigator.pop(overlayContext);
+                            },
                           ),
                           SliderTheme(
                             data: SliderTheme.of(overlayContext).copyWith(

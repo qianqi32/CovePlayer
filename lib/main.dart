@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'features/library/media_rating_snapshot_store.dart';
 
 import 'package:flutter/material.dart';
 
@@ -46,6 +47,7 @@ void main() {
         }
       }
       await TrustedCertificateStore.local.initialize();
+      final ratingCache = MediaRatingSnapshotStore.shared.load();
       final preferences = AppPreferences(config: appConfig);
       try {
         await preferences.restore();
@@ -63,6 +65,7 @@ void main() {
         category: RuntimeDiagnosticCategory.app,
         event: 'app_ready',
       );
+      await ratingCache;
       runApp(CovePlayerApp(config: appConfig, preferences: preferences));
     },
     (error, stackTrace) {

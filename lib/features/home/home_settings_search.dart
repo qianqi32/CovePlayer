@@ -420,8 +420,7 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'badges',
     destination: _SettingsDestination.layout,
     title: '徽章',
-    keywords: ['媒体徽章包'],
-    supportedOnWindows: false,
+    keywords: ['媒体徽章包', '无界字标', '线性图徽', '流光色阶', '本地 JSON ZIP'],
   ),
   _SettingsSearchEntry(
     id: 'home-widgets',
