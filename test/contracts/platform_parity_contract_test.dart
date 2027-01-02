@@ -14,6 +14,23 @@ void requires(String path, List<String> references) {
 }
 
 void main() {
+  test('Windows 聚合视界与手机推荐页共用 TMDB 发现入口', () {
+    requires('lib/features/home/desktop_aggregate_page.dart', [
+      'TmdbDesktopHome(',
+    ]);
+    requires('lib/features/home/tmdb_desktop_home.dart', [
+      'CupertinoCustomHomePage(',
+      'CupertinoHomePageEditor(',
+    ]);
+    requires('lib/features/home/cupertino_custom_home_page.dart', [
+      'TmdbCalendarRail(',
+    ]);
+    requires('lib/features/home/cupertino_home_rail_navigation.dart', [
+      'TmdbDiscoverBrowsePage(',
+      'TmdbRailControls(',
+    ]);
+  });
+
   test('双端共用控制栏常驻，系统状态栏只在 Android 展示', () {
     requires('lib/features/home/home_settings_choices.dart', [
       "value: 0, label: context.l10n.text('常驻（不自动隐藏）')",

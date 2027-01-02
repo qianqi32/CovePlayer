@@ -185,11 +185,10 @@ class _CupertinoHomeSourcePickerState
       page: previous.provider == CupertinoHomeDataProvider.tmdb
           ? previous.page
           : 1,
-      tmdbMediaType: query == CupertinoHomeTmdbQuery.company
-          ? CupertinoHomeTmdbMediaType.movie
-          : previous.provider == CupertinoHomeDataProvider.tmdb
-          ? previous.tmdbMediaType
-          : CupertinoHomeTmdbMediaType.movie,
+      watchRegion: isSameQuery ? previous.watchRegion : 'CN',
+      originCountry: isSameQuery ? previous.originCountry : null,
+      sortBy: isSameQuery ? previous.sortBy : null,
+      tmdbMediaType: query.fixedType ?? previous.tmdbMediaType,
       itemCount: previous.provider == CupertinoHomeDataProvider.tmdb
           ? previous.itemCount
           : 20,
@@ -227,6 +226,7 @@ class _CupertinoHomeSourcePickerState
           query: _selected.tmdbQuery,
           mediaType: _selected.tmdbMediaType,
           language: _selected.language,
+          watchRegion: _selected.watchRegion,
         ),
       ),
     );
@@ -285,35 +285,73 @@ class _CupertinoHomeSourcePickerState
             ],
           ),
         ),
-        if (active && needsFilter) ...[
-          if (query != CupertinoHomeTmdbQuery.company) ...[
-            _divider(context),
-            _row(
-              context,
-              title: '内容类型',
-              onTap: _selectTmdbMediaType,
-              trailing: Text(
-                _selected.tmdbMediaType == CupertinoHomeTmdbMediaType.movie
-                    ? '电影'
-                    : '剧集',
-              ),
-            ),
-          ],
-          _divider(context),
-          _row(
-            context,
-            title: query == CupertinoHomeTmdbQuery.genre
-                ? '分类'
-                : query == CupertinoHomeTmdbQuery.watchProvider
-                ? '流媒体平台'
-                : '出品公司',
-            onTap: _selectTmdbFilter,
-            trailing: Text(_selected.filterName ?? '请选择'),
-          ),
+        if (active &&
+            (needsFilter ||
+                query == CupertinoHomeTmdbQuery.topRated ||
+                query == CupertinoHomeTmdbQuery.weeklyTrend ||
+                query == CupertinoHomeTmdbQuery.dailyTrend)) ...[
+          ..._queryOptions(context, query, needsFilter),
         ],
       ],
     );
   }
+
+  List<Widget> _queryOptions(
+    BuildContext context,
+    CupertinoHomeTmdbQuery query,
+    bool needsFilter,
+  ) => [
+    if (query.fixedType == null) ...[
+      _divider(context),
+      _row(
+        context,
+        title: '内容类型',
+        onTap: _selectTmdbMediaType,
+        trailing: Text(
+          _selected.tmdbMediaType == CupertinoHomeTmdbMediaType.movie
+              ? '电影'
+              : '剧集',
+        ),
+      ),
+    ],
+    if (query == CupertinoHomeTmdbQuery.watchProvider)
+      _row(
+        context,
+        title: '片源地区',
+        trailing: Text(
+          tmdbRegions[_selected.watchRegion] ?? _selected.watchRegion,
+        ),
+        onTap: () async {
+          final region = await showCoveCupertinoPicker<String>(
+            context,
+            title: '片源地区',
+            options: tmdbRegions,
+            selected: _selected.watchRegion,
+          );
+          if (mounted && region != null && region != _selected.watchRegion) {
+            widget.onChanged(
+              _selected.copyWith(
+                watchRegion: region,
+                clearFilterId: true,
+                clearFilterName: true,
+              ),
+            );
+          }
+        },
+      ),
+    if (needsFilter) _divider(context),
+    if (needsFilter)
+      _row(
+        context,
+        title: query == CupertinoHomeTmdbQuery.genre
+            ? '分类'
+            : query == CupertinoHomeTmdbQuery.watchProvider
+            ? '流媒体平台'
+            : '出品公司',
+        onTap: _selectTmdbFilter,
+        trailing: Text(_selected.filterName ?? '请选择'),
+      ),
+  ];
 
   bool _supports(CupertinoHomeDataSourceConfiguration source) =>
       widget.requiredView == null ||
@@ -633,12 +671,20 @@ class _CupertinoHomeSourcePickerState
                 if (_expandedTmdb)
                   for (final (query, description) in const [
                     (CupertinoHomeTmdbQuery.nowPlaying, '影院上映中的电影'),
+                    (CupertinoHomeTmdbQuery.upcoming, '即将上映的电影'),
+                    (CupertinoHomeTmdbQuery.dailyTrend, '按电影或剧集查看今日趋势'),
+                    (CupertinoHomeTmdbQuery.weeklyTrend, '按电影或剧集查看本周趋势'),
+                    (CupertinoHomeTmdbQuery.onTheAir, '近期播出的剧集'),
+                    (CupertinoHomeTmdbQuery.chineseDrama, '中国大陆热门剧集'),
+                    (CupertinoHomeTmdbQuery.chineseAnimation, '中国大陆动画剧集'),
+                    (CupertinoHomeTmdbQuery.japaneseAnimation, '日本动画剧集'),
+                    (CupertinoHomeTmdbQuery.variety, '真人秀和脱口秀'),
                     (CupertinoHomeTmdbQuery.trending, 'TMDB 全站本周趋势'),
                     (CupertinoHomeTmdbQuery.movies, 'TMDB 热门电影'),
                     (CupertinoHomeTmdbQuery.topRated, 'TMDB 高分电影'),
                     (CupertinoHomeTmdbQuery.genre, '按电影或剧集分类筛选'),
                     (CupertinoHomeTmdbQuery.watchProvider, '按播出平台筛选'),
-                    (CupertinoHomeTmdbQuery.company, '按出品公司筛选电影'),
+                    (CupertinoHomeTmdbQuery.company, '按出品公司筛选作品'),
                     (CupertinoHomeTmdbQuery.series, 'TMDB 热门剧集'),
                     (CupertinoHomeTmdbQuery.animation, 'TMDB 动画剧集'),
                   ]) ...[

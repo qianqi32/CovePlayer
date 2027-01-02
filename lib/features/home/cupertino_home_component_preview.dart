@@ -80,6 +80,10 @@ class CupertinoHomeComponentPreview extends StatelessWidget {
       if (items.isEmpty) return _status(context, '未选择可见媒体库');
       return _mediaView(context, value.server!, items);
     }
+    if (component.view.isCategory &&
+        value.source.tmdbQuery == CupertinoHomeTmdbQuery.animationDay) {
+      return _tmdbRail(context, value.tmdbItems);
+    }
     return _tmdbView(context, value.tmdbItems);
   }
 

@@ -10,6 +10,7 @@ import '../library/media_item.dart';
 import '../library/media_server_repository.dart';
 import '../library/tmdb_api.dart';
 import 'forward_widgets.dart';
+import 'tmdb_calendar_rail.dart';
 import '../servers/server.dart';
 import '../servers/media_events.dart';
 import '../servers/session_controller.dart';
@@ -92,15 +93,20 @@ class CupertinoHomeContentController extends ChangeNotifier {
     this.preferences,
     required this._page,
     this._defaultServerId,
-    this.cache,
+    HomeSnapshotCache? cache,
     this.seed,
     http.Client? client,
-  }) : _repository = MediaServerRepository(
+  }) : cache = cache ?? HomeSnapshotCache(),
+       _repository = MediaServerRepository(
          client: client,
          activityPreferences: preferences,
          homeRequests: HomeRequestQueue.forSession(session),
        ),
-       _tmdb = TmdbClient(token: tmdbToken, preferences: preferences) {
+       _tmdb = TmdbClient(
+         token: tmdbToken,
+         preferences: preferences,
+         client: client,
+       ) {
     session.addListener(_onServersChanged);
     _changes = MediaChange.events.listen((change) {
       if (change.libraryChanged) _resetLibraries();
@@ -139,7 +145,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
   late final StreamSubscription<MediaChange> _changes;
   final AppPreferences? preferences;
   final MediaServerRepository _repository;
-  final HomeSnapshotCache? cache;
+  final HomeSnapshotCache cache;
   final List<MediaItem>? Function(Server, CupertinoHomeDataSourceConfiguration)?
   seed;
 
@@ -147,6 +153,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
       _repository.heroMetadata(server, item);
 
   final TmdbClient _tmdb;
+  TmdbClient get tmdb => _tmdb;
 
   Future<TmdbMediaDetail?> heroDetail(TmdbDiscoveryItem item) =>
       _tmdb.discoveryDetail(item);
@@ -194,7 +201,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
       return [
         value.toJson()..remove('filterName'),
         if (value.tmdbQuery == CupertinoHomeTmdbQuery.animationDay)
-          animationAirDate(int.parse(value.filterId!)),
+          nextAirDate(int.parse(value.filterId!)),
         if (value.provider == CupertinoHomeDataProvider.server) ...[
           if (server != null) _identity(server),
           if (value.serverSource == CupertinoHomeComponentSource.resume)
@@ -221,7 +228,8 @@ class CupertinoHomeContentController extends ChangeNotifier {
 
   Map<String, CupertinoHomeDataSourceConfiguration> get _sources => {
     if (_page.carouselEnabled) carouselKey: _page.carouselSource,
-    for (final c in _page.components) c.id: c.dataSource,
+    for (final c in _page.components)
+      c.id: c.calendarDays.firstOrNull ?? c.dataSource,
   };
 
   void _cancel(String key) {
@@ -255,7 +263,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
       snapshots.remove(key);
       _signatures[key] = signature;
       if (_component(key)?.hidden == true) continue;
-      final cached = cache?._items[signature];
+      final cached = cache._items[signature];
       if (cached != null) {
         if (cached.server != null &&
             source.serverSource == CupertinoHomeComponentSource.libraries) {
@@ -324,7 +332,11 @@ class CupertinoHomeContentController extends ChangeNotifier {
     for (final entry in _sources.entries) {
       if (_component(entry.key)?.hidden == true) continue;
       sources[entry.key] =
-          entry.value.provider == CupertinoHomeDataProvider.script
+          entry.value.provider == CupertinoHomeDataProvider.script ||
+              (entry.value.provider == CupertinoHomeDataProvider.tmdb &&
+                  (entry.value.tmdbQuery.trend ||
+                      entry.value.tmdbQuery ==
+                          CupertinoHomeTmdbQuery.animationDay))
           ? snapshots[entry.key]?.source ?? entry.value
           : entry.value;
       if (force) _cancel(entry.key);
@@ -356,6 +368,17 @@ class CupertinoHomeContentController extends ChangeNotifier {
     }
   }
 
+  Future<void> selectRail(
+    String key,
+    CupertinoHomeDataSourceConfiguration source,
+  ) async {
+    final cached = cache._items[_signature(key, source)];
+    if (cached == null) return load(key, source, force: false);
+    _cancel(key);
+    snapshots[key] = cached;
+    notifyListeners();
+  }
+
   Future<void> load(
     String key,
     CupertinoHomeDataSourceConfiguration source, {
@@ -369,7 +392,11 @@ class CupertinoHomeContentController extends ChangeNotifier {
       return;
     }
     _cancel(key);
-    final previous = snapshots[key];
+    final previous =
+        source.provider == CupertinoHomeDataProvider.tmdb &&
+            snapshots[key]?.source != source
+        ? null
+        : snapshots[key];
     if (force &&
         source.serverSource == CupertinoHomeComponentSource.libraries &&
         source.provider == CupertinoHomeDataProvider.server) {
@@ -401,7 +428,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
       final result = await job.result;
       if (_running[key] != job) return;
       snapshots[key] = result;
-      if (result.refreshError == null) cache?._store(signature, result);
+      if (result.refreshError == null) cache._store(signature, result);
     } catch (error) {
       if (_running[key] != job) return;
       final retain = previous?.hasData == true;
@@ -434,7 +461,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
     Future<void> abort,
   ) async {
     if (component != null &&
-        (component.view.isCategory ||
+        ((component.view.isCategory && component.calendarDays.isEmpty) ||
             component.view == CupertinoHomeComponentView.resumeAggregate)) {
       return _combined(component, force, abort);
     }
@@ -668,63 +695,15 @@ class CupertinoHomeContentController extends ChangeNotifier {
   Future<List<TmdbDiscoveryItem>> _loadTmdb(
     CupertinoHomeDataSourceConfiguration source,
   ) async {
-    if (source.tmdbQuery == CupertinoHomeTmdbQuery.company &&
-        source.tmdbMediaType == CupertinoHomeTmdbMediaType.series) {
-      throw StateError('TMDB 剧集不支持出品公司筛选');
-    }
-    final category = switch (source.tmdbQuery) {
-      CupertinoHomeTmdbQuery.trending => TmdbDiscoveryCategory.trending,
-      CupertinoHomeTmdbQuery.nowPlaying => TmdbDiscoveryCategory.nowPlaying,
-      CupertinoHomeTmdbQuery.animationDay => TmdbDiscoveryCategory.animation,
-      CupertinoHomeTmdbQuery.weeklyTrend ||
-      CupertinoHomeTmdbQuery.decade ||
-      CupertinoHomeTmdbQuery.topRated =>
-        source.tmdbMediaType == CupertinoHomeTmdbMediaType.series
-            ? TmdbDiscoveryCategory.series
-            : TmdbDiscoveryCategory.movies,
-      CupertinoHomeTmdbQuery.movies => TmdbDiscoveryCategory.movies,
-      CupertinoHomeTmdbQuery.series => TmdbDiscoveryCategory.series,
-      CupertinoHomeTmdbQuery.animation => TmdbDiscoveryCategory.animation,
-      CupertinoHomeTmdbQuery.genre ||
-      CupertinoHomeTmdbQuery.watchProvider ||
-      CupertinoHomeTmdbQuery.company =>
-        source.tmdbMediaType == CupertinoHomeTmdbMediaType.series
-            ? TmdbDiscoveryCategory.series
-            : TmdbDiscoveryCategory.movies,
-    };
     final items = <TmdbDiscoveryItem>[];
     for (
       var page = source.page;
       page <= 500 && items.length < source.itemCount;
       page++
     ) {
-      final batch = await _tmdb.discover(
-        category,
-        language: source.language,
-        page: page,
-        region: source.watchRegion,
-        weeklyTrend: source.tmdbQuery == CupertinoHomeTmdbQuery.weeklyTrend,
-        animationWeekday:
-            source.tmdbQuery == CupertinoHomeTmdbQuery.animationDay
-            ? int.parse(source.filterId!)
-            : null,
-        decade: source.tmdbQuery == CupertinoHomeTmdbQuery.decade
-            ? int.parse(source.filterId!)
-            : null,
-        topRated: source.tmdbQuery == CupertinoHomeTmdbQuery.topRated,
-        genreId: source.tmdbQuery == CupertinoHomeTmdbQuery.genre
-            ? source.filterId
-            : null,
-        watchProviderId:
-            source.tmdbQuery == CupertinoHomeTmdbQuery.watchProvider
-            ? source.filterId
-            : null,
-        companyId: source.tmdbQuery == CupertinoHomeTmdbQuery.company
-            ? source.filterId
-            : null,
-      );
-      items.addAll(batch);
-      if (batch.isEmpty) break;
+      final batch = await _tmdb.discoverPage(source, page: page);
+      items.addAll(batch.items);
+      if (batch.items.isEmpty || page >= batch.totalPages) break;
     }
     return items.take(source.itemCount).toList(growable: false);
   }

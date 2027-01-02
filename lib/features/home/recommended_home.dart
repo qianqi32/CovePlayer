@@ -1,12 +1,8 @@
 import '../../core/storage/app_preferences.dart';
 
-const streamingProviders = [
-  ('Netflix', '8'),
-  ('Disney+', '337'),
-  ('Apple TV+', '350'),
-  ('Prime Video', '9'),
-  ('HBO Max', '1899'),
-];
+import '../library/tmdb_api.dart';
+
+const streamingProviders = tmdbProviders;
 
 CupertinoHomePageConfiguration recommendedHomePage(String id) {
   const movie = CupertinoHomeTmdbMediaType.movie;
@@ -15,7 +11,7 @@ CupertinoHomePageConfiguration recommendedHomePage(String id) {
     String key,
     String title,
     CupertinoHomeTmdbQuery query, {
-    CupertinoHomeComponentView view = CupertinoHomeComponentView.topInfo,
+    CupertinoHomeComponentView view = CupertinoHomeComponentView.poster,
     CupertinoHomeTmdbMediaType type = movie,
     bool ranked = false,
   }) => CupertinoHomeComponentConfiguration(
@@ -86,11 +82,11 @@ CupertinoHomePageConfiguration recommendedHomePage(String id) {
         view: CupertinoHomeComponentView.landscape,
         ranked: true,
       ),
-      row('tmdb_movies', '热门电影', CupertinoHomeTmdbQuery.movies),
+      row('tmdb_nowPlaying', '正在热映', CupertinoHomeTmdbQuery.nowPlaying),
       row(
-        'tmdb_animation',
-        '热门动画',
-        CupertinoHomeTmdbQuery.animation,
+        'tmdb_onTheAir',
+        '正在热播剧集',
+        CupertinoHomeTmdbQuery.onTheAir,
         type: series,
       ),
       categories(
@@ -99,12 +95,26 @@ CupertinoHomePageConfiguration recommendedHomePage(String id) {
         CupertinoHomeTmdbQuery.animationDay,
         [for (var day = 1; day <= 7; day++) ('周${'一二三四五六日'[day - 1]}', '$day')],
       ),
+      row('tmdb_upcoming', '即将上映', CupertinoHomeTmdbQuery.upcoming),
       row(
-        'acclaimed_tv',
-        '高分口碑剧集',
-        CupertinoHomeTmdbQuery.topRated,
+        'tmdb_chineseDrama',
+        '华语热剧',
+        CupertinoHomeTmdbQuery.chineseDrama,
         type: series,
       ),
+      row(
+        'tmdb_japaneseAnimation',
+        '热门日漫',
+        CupertinoHomeTmdbQuery.japaneseAnimation,
+        type: series,
+      ),
+      row(
+        'tmdb_chineseAnimation',
+        '热门国漫',
+        CupertinoHomeTmdbQuery.chineseAnimation,
+        type: series,
+      ),
+      row('tmdb_variety', '热门综艺', CupertinoHomeTmdbQuery.variety, type: series),
       categories('genres', '按分类浏览', CupertinoHomeTmdbQuery.genre, const [
         ('动画', '16'),
         ('喜剧', '35'),
@@ -119,9 +129,15 @@ CupertinoHomePageConfiguration recommendedHomePage(String id) {
         CupertinoHomeTmdbQuery.watchProvider,
         streamingProviders,
       ),
+      categories(
+        'studios',
+        '精选出品方',
+        CupertinoHomeTmdbQuery.company,
+        tmdbFeaturedStudios,
+      ),
       row(
         'tmdb_topRated_tv',
-        'TMDB 高分剧集 Top',
+        '高分口碑剧集',
         CupertinoHomeTmdbQuery.topRated,
         type: series,
         view: CupertinoHomeComponentView.posterStack,

@@ -245,6 +245,36 @@ extension _HomeEditorContent on _CupertinoHomePageEditorState {
         _statisticsCard(context),
         const SizedBox(height: 16),
       ],
+      if (!_identityLocked &&
+          (_carouselSource.provider == CupertinoHomeDataProvider.tmdb ||
+              widget.initialPage.id == 'recommended' ||
+              _components.any(
+                (c) => c.dataSource.provider == CupertinoHomeDataProvider.tmdb,
+              )))
+        CoveCupertinoFormAction(
+          '恢复 TMDB 推荐布局',
+          onPressed: _saving
+              ? null
+              : () async {
+                  final confirmed = await showCoveConfirmationDialog(
+                    context,
+                    title: '恢复 TMDB 推荐布局？',
+                    message: '当前轮播和栏目将替换为新版推荐模板。保存页面后生效。',
+                    confirmLabel: '恢复布局',
+                    destructive: true,
+                  );
+                  if (!confirmed || !mounted) return;
+                  final page = recommendedHomePage(widget.initialPage.id);
+                  _refreshView(() {
+                    _carouselEnabled = true;
+                    _carouselSource = page.carouselSource;
+                    _components
+                      ..clear()
+                      ..addAll(page.components);
+                  });
+                  _syncPreview();
+                },
+        ),
       if (widget.onReset != null || widget.onDelete != null)
         CoveCupertinoFormSection(
           children: [

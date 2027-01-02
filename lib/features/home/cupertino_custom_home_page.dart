@@ -31,8 +31,12 @@ import 'cupertino_public_detail.dart';
 import 'cupertino_public_home.dart';
 import 'cupertino_home_components.dart';
 import 'cupertino_search_page.dart';
+import 'tmdb_calendar_rail.dart';
+import 'tmdb_rail_controls.dart';
+import 'tmdb_discover_browse_page.dart';
 
 part 'cupertino_custom_home_hero.dart';
+part 'cupertino_home_rail_navigation.dart';
 
 class CupertinoCustomHomePage extends StatefulWidget {
   const CupertinoCustomHomePage({
@@ -550,6 +554,8 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
   }) {
     final snapshot = _content.snapshots[component.id];
     final sourceLibrary = _sourceLibraryFor(component);
+    final days = component.calendarDays;
+    final source = snapshot?.source ?? days.firstOrNull ?? component.dataSource;
     final title = component.title?.trim().isNotEmpty == true
         ? component.title!
         : component.view.isCategory
@@ -576,61 +582,22 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.only(top: topPadding, bottom: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(title, style: AppleHomeTypography.section(context)),
-              ),
-              if (snapshot != null &&
-                  snapshot.source.provider ==
-                      CupertinoHomeDataProvider.script &&
-                  snapshot.source.parameters.containsKey('__covePaging')) ...[
-                for (final delta in [-1, 1])
-                  material.IconButton(
-                    tooltip: delta == 1 ? '下一页' : '上一页',
-                    icon: Icon(
-                      delta == 1
-                          ? material.Icons.chevron_right
-                          : material.Icons.chevron_left,
-                    ),
-                    onPressed:
-                        snapshot.isWaiting ||
-                            snapshot.source.page + delta < 1 ||
-                            snapshot.source.page + delta > 500 ||
-                            delta == 1 && !snapshot.hasData
-                        ? null
-                        : () => _content.load(
-                            component.id,
-                            snapshot.source.copyWith(
-                              page: snapshot.source.page + delta,
-                            ),
-                            force: false,
-                          ),
-                  ),
-              ],
-              if (sourceLibrary?.library.recursiveItemCount case final count?)
-                Text(
-                  '$count 项',
-                  style: AppleHomeTypography.metadata(
-                    context,
-                    material.Theme.of(context).colorScheme.surface,
-                  ),
-                ),
-              ?trailing,
-              if (sourceLibrary != null)
-                material.IconButton(
-                  tooltip: '打开媒体库',
-                  onPressed: () => widget.onOpenLibrary(
-                    sourceLibrary.server,
-                    sourceLibrary.library,
-                  ),
-                  icon: const Icon(material.Icons.chevron_right_rounded),
-                ),
-            ],
-          ),
+        _railHeader(
+          context,
+          component,
+          source,
+          snapshot,
+          title,
+          topPadding,
+          trailing,
+          sourceLibrary,
         ),
+        if (days.isNotEmpty)
+          TmdbCalendarRail(
+            days: days,
+            selected: source,
+            onChanged: (next) => _content.selectRail(component.id, next),
+          ),
         if (snapshot == null || (snapshot.isWaiting && !snapshot.hasData))
           _componentLoadingPlaceholder(context, component)
         else if (snapshot.error != null)
@@ -646,7 +613,7 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
             onRetry: () => _content.load(component.id, snapshot.source),
           )
         else if (!snapshot.hasData)
-          const AppleHomeStatus(message: '当前条件没有内容')
+          AppleHomeStatus(message: days.isEmpty ? '当前条件没有内容' : '当天暂无更新')
         else ...[
           if (snapshot.refreshError != null)
             AppleHomeStatus(
@@ -656,7 +623,13 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
               ),
               onRetry: () => _content.load(component.id, snapshot.source),
             ),
-          _componentContent(context, component, snapshot),
+          _componentContent(
+            context,
+            source.provider == CupertinoHomeDataProvider.tmdb
+                ? component.copyWith(dataSource: source)
+                : component,
+            snapshot,
+          ),
         ],
       ],
     );
@@ -710,65 +683,6 @@ class _CupertinoCustomHomePageState extends State<CupertinoCustomHomePage> {
     onOpenTmdb: _openTmdb,
     onCategory: _openCategory,
   );
-
-  void _openCategory(HomeCategoryContent entry) {
-    if (entry.server != null) {
-      widget.onOpenLibrary(entry.server!, entry.library!);
-      return;
-    }
-    Navigator.of(context).push(
-      coveCupertinoPageRoute<void>(
-        context,
-        builder: (context) => CoveCupertinoPage(
-          title: entry.category.title,
-          role: CoveCupertinoPageRole.standard,
-          children: [
-            if (entry.publicItems.isEmpty)
-              const AppleHomeStatus(message: '当前分类没有内容')
-            else
-              GridView.builder(
-                primary: false,
-                shrinkWrap: true,
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 168,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: .57,
-                ),
-                itemCount: entry.publicItems.length,
-                itemBuilder: (context, index) {
-                  final item = entry.publicItems[index];
-                  return GestureDetector(
-                    onTap: () => _openTmdb(item),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: ClipRSuperellipse(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SizedBox.expand(
-                              child: CupertinoPublicImage(
-                                item: item,
-                                preferences: widget.preferences,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Future<void> _openTmdb(TmdbDiscoveryItem item, [Rect? origin]) async {
     if (_openingTmdb) return;

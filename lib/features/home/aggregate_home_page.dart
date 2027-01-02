@@ -27,6 +27,7 @@ import 'media_rail.dart';
 import '../servers/server_kind_icon.dart';
 import 'trakt_calendar_page.dart';
 import 'watch_calendar.dart';
+import 'tmdb_desktop_home.dart';
 part 'desktop_aggregate_page.dart';
 
 class AggregateHomePage extends StatefulWidget {

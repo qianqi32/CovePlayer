@@ -9,6 +9,8 @@ import '../../core/storage/cove_secure_storage.dart';
 import '../../core/storage/app_preferences.dart';
 import 'media_item.dart';
 
+part 'tmdb_discover_models.dart';
+
 const _tmdbImageBase = 'https://image.tmdb.org/t/p';
 
 enum TmdbFailure { configuration, connection, timeout, other }
@@ -73,12 +75,41 @@ class TmdbClient {
   String? imageUrl(String? path, {String size = 'w500'}) =>
       tmdbImageUrl(path, size: size, preferences: _preferences);
 
+  final _genres = <(bool, String, String?), Future<List<TmdbFilterOption>>>{};
+
   Future<List<TmdbFilterOption>> filterOptions({
     required String kind,
     required bool isMovie,
     String language = 'zh-CN',
     String query = '',
+    String watchRegion = 'CN',
   }) async {
+    Future<List<TmdbFilterOption>> load() =>
+        _filterOptions(kind, isMovie, language, query, watchRegion);
+    if (kind != 'genre') return load();
+    final key = (
+      isMovie,
+      _preferences?.tmdbLanguage.isNotEmpty == true
+          ? _preferences!.tmdbLanguage
+          : language,
+      _preferences?.tmdbApiBaseUrl,
+    );
+    final request = _genres.putIfAbsent(key, load);
+    try {
+      return await request;
+    } catch (_) {
+      if (_genres[key] == request) _genres.remove(key);
+      rethrow;
+    }
+  }
+
+  Future<List<TmdbFilterOption>> _filterOptions(
+    String kind,
+    bool isMovie,
+    String language,
+    String query,
+    String watchRegion,
+  ) async {
     final path = switch (kind) {
       'genre' => '/3/genre/${isMovie ? 'movie' : 'tv'}/list',
       'watchProvider' => '/3/watch/providers/${isMovie ? 'movie' : 'tv'}',
@@ -91,7 +122,7 @@ class TmdbClient {
       language: language,
       query: {
         if (kind == 'company') 'query': query.trim(),
-        if (kind == 'watchProvider') 'watch_region': 'CN',
+        if (kind == 'watchProvider') 'watch_region': watchRegion,
       },
     );
     final values = json[kind == 'genre' ? 'genres' : 'results'];
@@ -120,76 +151,36 @@ class TmdbClient {
     int? animationWeekday,
     int? decade,
   }) async {
-    if (page < 1 || page > 500) {
-      throw const TmdbApiException(null, 'TMDB 页码无效');
-    }
-    final mediaType = category == TmdbDiscoveryCategory.series ? 'tv' : 'movie';
-    final path = weeklyTrend
-        ? '/3/trending/$mediaType/week'
-        : switch (category) {
-            TmdbDiscoveryCategory.trending => '/3/trending/all/week',
-            TmdbDiscoveryCategory.movies =>
-              topRated ? '/3/movie/top_rated' : '/3/movie/popular',
-            TmdbDiscoveryCategory.nowPlaying => '/3/movie/now_playing',
-            TmdbDiscoveryCategory.series =>
-              topRated ? '/3/tv/top_rated' : '/3/tv/popular',
-            TmdbDiscoveryCategory.animation => '/3/discover/tv',
-          };
-    final isDiscover =
-        category == TmdbDiscoveryCategory.animation ||
-        decade != null ||
-        genreId != null ||
-        watchProviderId != null ||
-        companyId != null;
-    final resolvedPath = isDiscover
-        ? category == TmdbDiscoveryCategory.series ||
-                  category == TmdbDiscoveryCategory.animation
-              ? '/3/discover/tv'
-              : '/3/discover/movie'
-        : path;
-    final json = await _get(
-      resolvedPath,
+    final source = CupertinoHomeDataSourceConfiguration.tmdb(
+      weeklyTrend
+          ? CupertinoHomeTmdbQuery.weeklyTrend
+          : topRated
+          ? CupertinoHomeTmdbQuery.topRated
+          : switch (category) {
+              TmdbDiscoveryCategory.movies => CupertinoHomeTmdbQuery.movies,
+              TmdbDiscoveryCategory.series => CupertinoHomeTmdbQuery.series,
+              TmdbDiscoveryCategory.nowPlaying =>
+                CupertinoHomeTmdbQuery.nowPlaying,
+              TmdbDiscoveryCategory.trending => CupertinoHomeTmdbQuery.trending,
+              TmdbDiscoveryCategory.animation =>
+                CupertinoHomeTmdbQuery.animation,
+            },
       language: language,
-      usePersistentCache: false,
-      query: {
-        'page': '$page',
-        if (category == TmdbDiscoveryCategory.animation) 'with_genres': '16',
-        if (animationWeekday != null) ...{
-          'air_date.gte': animationAirDate(animationWeekday),
-          'air_date.lte': animationAirDate(animationWeekday),
-          'timezone': 'Asia/Shanghai',
-        },
-        if (decade != null) ...{
-          'primary_release_date.gte': '$decade-01-01',
-          'primary_release_date.lte': '${decade + 9}-12-31',
-          'sort_by': 'vote_average.desc',
-          'vote_count.gte': '500',
-        },
-        if (genreId != null && genreId.trim().isNotEmpty)
-          'with_genres': genreId.trim(),
-        if (watchProviderId != null && watchProviderId.trim().isNotEmpty) ...{
-          'with_watch_providers': watchProviderId.trim(),
-          'watch_region': region.trim().isEmpty ? 'CN' : region.trim(),
-        },
-        if (companyId != null && companyId.trim().isNotEmpty)
-          'with_companies': companyId.trim(),
-      },
+      page: page,
+      watchRegion: region,
+      tmdbMediaType: category == TmdbDiscoveryCategory.series
+          ? CupertinoHomeTmdbMediaType.series
+          : CupertinoHomeTmdbMediaType.movie,
     );
-    final results = json['results'];
-    if (results is! List) throw const TmdbApiException(null, 'TMDB 列表响应无效');
-    return results
-        .whereType<Map>()
-        .where((item) => item['media_type'] != 'person')
-        .map(
-          (item) => TmdbDiscoveryItem.fromJson(
-            item,
-            isMovie:
-                category == TmdbDiscoveryCategory.movies ||
-                category == TmdbDiscoveryCategory.nowPlaying ||
-                item['media_type'] == 'movie',
-          ),
-        )
-        .toList(growable: false);
+    final filters = TmdbDiscoverFilters(source);
+    filters.genre = genreId ?? filters.genre;
+    filters.provider = watchProviderId;
+    filters.company = companyId;
+    filters.decade = decade;
+    if (animationWeekday != null) {
+      filters.airDate = animationAirDate(animationWeekday);
+    }
+    return (await discoverPage(source, filters: filters)).items;
   }
 
   Future<List<TmdbDiscoveryItem>> search(String query) async {

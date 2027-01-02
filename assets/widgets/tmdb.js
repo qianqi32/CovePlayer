@@ -2,6 +2,9 @@ const WidgetMetadata = {
   id: 'cove.builtin.tmdb', title: 'TMDB',
   modules: [
     {title: '本周趋势', functionName: 'trending'},
+    {title: '今日趋势', functionName: 'dailyTrending'},
+    {title: '即将上映', functionName: 'upcoming'},
+    {title: '正在热播', functionName: 'onTheAir'},
     {title: '正在热映', functionName: 'cinema'},
     {title: '热门电影', functionName: 'movies'},
     {title: '热门剧集', functionName: 'series'}
@@ -27,6 +30,9 @@ async function discover(path, {offset, count}, kind) {
 }
 
 function trending(params) { return discover('trending/all/week', params) }
+function dailyTrending(params) { return discover('trending/all/day', params) }
+function upcoming(params) { return discover('movie/upcoming', params, 'movie') }
+function onTheAir(params) { return discover('tv/on_the_air', params, 'tv') }
 function cinema(params) { return discover('movie/now_playing', params, 'movie') }
 function movies(params) { return discover('movie/popular', params, 'movie') }
 function series(params) { return discover('tv/popular', params, 'tv') }

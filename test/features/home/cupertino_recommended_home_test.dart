@@ -32,19 +32,57 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   final page = recommendedHomePage('recommended');
-  test('推荐页十个组件和轮播均可持久化，已有页面不被覆盖', () async {
+  test('查询与筛选配置可往返，旧 JSON 不强制新增条件', () {
+    for (final query in CupertinoHomeTmdbQuery.values) {
+      final source = CupertinoHomeDataSourceConfiguration.tmdb(
+        query,
+        filterId: query == CupertinoHomeTmdbQuery.decade ? '1990' : '1',
+        originCountry: 'JP',
+        sortBy: 'vote_average.desc',
+      );
+      final loaded = CupertinoHomeDataSourceConfiguration.fromJson(
+        jsonDecode(jsonEncode(source.toJson())),
+      );
+      expect(loaded, source);
+      expect(loaded.hashCode, source.hashCode);
+      final legacy = source.toJson()
+        ..remove('sortBy')
+        ..remove('originCountry');
+      expect(
+        CupertinoHomeDataSourceConfiguration.fromJson(legacy),
+        source.copyWith(clearOriginCountry: true, clearSortBy: true),
+      );
+    }
+  });
+  test('推荐页十五个组件和轮播均可持久化，已有页面不被覆盖', () async {
     final prefs = AppPreferences();
     await prefs.initializeCupertinoHomePage(page);
     final saved = prefs.availableHomePages({}).single;
     expect(saved.name, '推荐');
     expect(saved.carouselSource.tmdbQuery, CupertinoHomeTmdbQuery.trending);
-    expect(saved.components, hasLength(10));
+    expect(saved.components.map((row) => row.id), [
+      'trend_tv',
+      'trend_movie',
+      'tmdb_nowPlaying',
+      'tmdb_onTheAir',
+      'anime_calendar',
+      'tmdb_upcoming',
+      'tmdb_chineseDrama',
+      'tmdb_japaneseAnimation',
+      'tmdb_chineseAnimation',
+      'tmdb_variety',
+      'genres',
+      'platforms',
+      'studios',
+      'tmdb_topRated_tv',
+      'tmdb_topRated',
+    ]);
     expect(saved.components.where((c) => c.showRank), hasLength(2));
     expect(
       saved.components
           .where((c) => c.view.isCategory)
           .map((c) => c.categories.length),
-      [7, 6, 5],
+      [7, 6, 7, 8],
     );
     expect(
       saved.components

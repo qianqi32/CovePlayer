@@ -6,6 +6,7 @@ class _TmdbFilterPicker extends StatefulWidget {
     required this.preferences,
     required this.query,
     required this.mediaType,
+    required this.watchRegion,
     required this.language,
   });
 
@@ -13,6 +14,7 @@ class _TmdbFilterPicker extends StatefulWidget {
   final AppPreferences preferences;
   final CupertinoHomeTmdbQuery query;
   final CupertinoHomeTmdbMediaType mediaType;
+  final String watchRegion;
   final String language;
 
   @override
@@ -46,6 +48,7 @@ class _TmdbFilterPickerState extends State<_TmdbFilterPicker> {
       isMovie: widget.mediaType == CupertinoHomeTmdbMediaType.movie,
       language: widget.language,
       query: _search.text,
+      watchRegion: widget.watchRegion,
     );
   });
 
@@ -269,6 +272,15 @@ Future<void> showListPlaza(
   final lists = [
     ('全部', '本周热门', '近 7 天电影与剧集', CupertinoHomeTmdbQuery.trending, null),
     ('电影', '正在热映', '院线新片', CupertinoHomeTmdbQuery.nowPlaying, null),
+    ('电影', '即将上映', '新片预告', CupertinoHomeTmdbQuery.upcoming, null),
+    ('电影', '今日趋势', '今日热门电影', CupertinoHomeTmdbQuery.dailyTrend, null),
+    ('剧集', '正在热播', '近期播出', CupertinoHomeTmdbQuery.onTheAir, null),
+    ('剧集', '华语热剧', '中国大陆热门剧集', CupertinoHomeTmdbQuery.chineseDrama, null),
+    ('剧集', '热门综艺', '真人秀与脱口秀', CupertinoHomeTmdbQuery.variety, null),
+    ('动画', '热门国漫', '中国大陆动画', CupertinoHomeTmdbQuery.chineseAnimation, null),
+    ('动画', '热门日漫', '日本动画', CupertinoHomeTmdbQuery.japaneseAnimation, null),
+    for (final (name, id) in tmdbFeaturedStudios)
+      ('出品方', name, '出品电影', CupertinoHomeTmdbQuery.company, id),
     ('电影', '热门电影', '人气电影榜', CupertinoHomeTmdbQuery.movies, null),
     ('电影', '高分电影', 'TMDB 经典 Top', CupertinoHomeTmdbQuery.topRated, null),
     ('剧集', '热门剧集', '人气剧集榜', CupertinoHomeTmdbQuery.series, null),
@@ -282,7 +294,7 @@ Future<void> showListPlaza(
     ('合集', '科幻电影', '科幻类型精选', CupertinoHomeTmdbQuery.genre, '878'),
     ('合集', '悬疑电影', '悬疑类型精选', CupertinoHomeTmdbQuery.genre, '9648'),
   ];
-  const categories = ['全部', '电影', '剧集', '动画', '合集', '平台', '年代'];
+  const categories = ['全部', '电影', '剧集', '动画', '合集', '平台', '年代', '出品方'];
   Color groupColor(String group) => switch (group) {
     '电影' => const Color(0xFF007AFF),
     '剧集' => const Color(0xFF5856D6),
@@ -364,6 +376,8 @@ Future<void> showListPlaza(
                           builder: (context) {
                             final tv =
                                 group == '剧集' ||
+                                query.fixedType ==
+                                    CupertinoHomeTmdbMediaType.series ||
                                 query == CupertinoHomeTmdbQuery.animation;
                             final topRatedSeries =
                                 group == '剧集' &&

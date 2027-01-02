@@ -36,6 +36,17 @@ extension _DesktopAggregatePage on _AggregateHomePageState {
                   separatorBefore: true,
                   onPressed: widget.onSync,
                 ),
+                CoveMenuAction(
+                  label: 'TMDB 发现',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TmdbDesktopHome(
+                        session: widget.sessionController,
+                        preferences: preferences,
+                      ),
+                    ),
+                  ),
+                ),
                 CoveMenuAction(label: '刷新', onPressed: _refresh),
               ],
               builder: (context, open, _) => CoveDesktopPill(
