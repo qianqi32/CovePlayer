@@ -12,11 +12,15 @@ import '../../core/storage/app_preferences.dart';
 import '../player/player_page.dart';
 import 'android_local_playback_source.dart';
 import 'external_play_link.dart';
+import '../servers/session_controller.dart';
+import '../servers/server_import_flow.dart';
+import '../servers/server_import_link.dart';
 import 'local_media_player_page.dart';
 import 'media_source.dart';
 
 class AndroidMediaOpenCoordinator extends NavigatorObserver {
-  AndroidMediaOpenCoordinator(this.preferences);
+  AndroidMediaOpenCoordinator(this.preferences, this.session);
+  final SessionController session;
 
   static const _channel = androidMediaChannel;
 
@@ -82,6 +86,13 @@ class AndroidMediaOpenCoordinator extends NavigatorObserver {
           );
           if (request == null || _pendingChanged || !_initialized) continue;
           final link = request['playLink'];
+          if (link is String && ExternalServerImportLink.matches(link)) {
+            final context = navigator?.overlay?.context;
+            if (context != null && context.mounted) {
+              await openServerImport(context, link, session, preferences);
+            }
+            continue;
+          }
           await _open(
             link is String ? ExternalPlayLink.parse(link).toRequest() : request,
           );

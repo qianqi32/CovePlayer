@@ -15,15 +15,22 @@ import 'local_media_source.dart';
 import 'local_media_state_store.dart';
 import 'media_source.dart';
 import 'windows_media_open_request.dart';
+import 'android_local_playback_source.dart';
+import 'external_play_link.dart';
+import '../servers/session_controller.dart';
+import '../servers/server_import_flow.dart';
+import '../servers/server_import_link.dart';
 
 class WindowsMediaOpenCoordinator {
   WindowsMediaOpenCoordinator({
     required this.navigatorKey,
     required this.preferences,
+    required this.session,
   });
 
   final GlobalKey<NavigatorState> navigatorKey;
   final AppPreferences preferences;
+  final SessionController session;
   final List<String> _requests = [];
   late final AsyncCallback _pendingCallback = _collectPendingRequests;
   Future<void>? _drain;
@@ -62,6 +69,24 @@ class WindowsMediaOpenCoordinator {
   }
 
   Future<void> _open(String request) async {
+    if (ExternalServerImportLink.matches(request)) {
+      final context = navigatorKey.currentState?.overlay?.context;
+      if (context != null && context.mounted) {
+        await openServerImport(context, request, session, preferences);
+      }
+      return;
+    }
+    if (RegExp(
+      r'^coveplayer://(play|x-callback-url/play)',
+      caseSensitive: false,
+    ).hasMatch(request)) {
+      try {
+        await _playLink(ExternalPlayLink.parse(request));
+      } on FormatException {
+        _showFailure('外部播放链接无效');
+      }
+      return;
+    }
     final parsedPath = WindowsMediaOpenRequest.pathFrom(request);
     if (parsedPath == null) {
       _showFailure('Windows 打开请求不是受支持的本地媒体文件');
@@ -114,6 +139,53 @@ class WindowsMediaOpenCoordinator {
             resource: resource,
             preferences: preferences,
             failureMessage: 'Windows 打开的媒体文件无法播放',
+          ),
+        ),
+      ),
+    );
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _playLink(ExternalPlayLink link) async {
+    final sub = link.subtitle;
+    final source = AndroidLocalPlaybackSource(
+      [
+        {'uri': link.url.toString(), 'title': link.title},
+      ],
+      startPosition: link.position,
+      headers: link.headers,
+      subtitles: [
+        if (sub != null)
+          MediaExternalSubtitle(
+            uri: sub,
+            label: sub.pathSegments.lastOrNull ?? '外挂字幕',
+            codec: switch (sub.path.split('.').last.toLowerCase()) {
+              'ass' => 'ass',
+              'ssa' => 'ssa',
+              'vtt' => 'webvtt',
+              'ttml' || 'dfxp' || 'xml' => 'ttml',
+              _ => 'srt',
+            },
+            selectedByDefault: true,
+          ),
+      ],
+    );
+    await CoveWindowsWindowControls.preparePlayerForOpenMedia();
+    final nav = navigatorKey.currentState;
+    if (nav == null || !_initialized) return;
+    unawaited(
+      nav.push(
+        CovePlayerRoute<void>(
+          discLaunch: CoveDiscLaunchConfig.forResource(
+            preferences,
+            source.initial,
+          ),
+          preference: preferences.motionPreference,
+          settings: const RouteSettings(name: AppRoutes.player),
+          builder: (_) => LocalMediaPlayerPage(
+            source: source,
+            resource: source.initial,
+            preferences: preferences,
           ),
         ),
       ),

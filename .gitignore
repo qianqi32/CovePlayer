@@ -93,3 +93,4 @@ app.*.map.json
 !/docs/VERSIONING.md
 !/docs/PLATFORM_PARITY.md
 !/docs/MCP.md
+!/docs/URL_SCHEME.md

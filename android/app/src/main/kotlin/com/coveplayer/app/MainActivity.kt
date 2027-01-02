@@ -375,7 +375,8 @@ class MainActivity : FlutterFragmentActivity() {
         val uri = intent.data
         if (intent.action == Intent.ACTION_VIEW && uri?.scheme == "coveplayer") {
             return intent.takeIf {
-                uri.host == "play" || (uri.host == "x-callback-url" && uri.path == "/play")
+                uri.host?.lowercase() in setOf("play", "import", "import-server") ||
+                    (uri.host.equals("x-callback-url", true) && uri.path?.lowercase() in setOf("/play", "/import"))
             }
         }
         val mimeType = intent.type

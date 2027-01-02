@@ -190,6 +190,14 @@ bool IsValidOpenRequest(const std::string& request) {
   }
   const std::wstring wide = Utf16FromUtf8(request);
   if (wide.empty()) return false;
+  const auto endpoint = Lowercase(wide.substr(0, wide.find(L'?')));
+  if (endpoint == L"coveplayer://import" || endpoint == L"coveplayer://import/" ||
+      endpoint == L"coveplayer://import-server" || endpoint == L"coveplayer://import-server/" ||
+      endpoint == L"coveplayer://x-callback-url/import" ||
+      endpoint == L"coveplayer://play" || endpoint == L"coveplayer://play/" ||
+      endpoint == L"coveplayer://x-callback-url/play") {
+    return true;
+  }
   const auto path = PathFromRequest(wide);
   return path && HasPlayableExtension(*path) && IsExistingRegularFile(*path);
 }

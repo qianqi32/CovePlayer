@@ -307,14 +307,17 @@ class _AboutPageState extends State<AboutPage> {
 }
 
 Future<void> _showPlayLink(BuildContext context) async {
+  const importExample =
+      'coveplayer://import?url=https%3A%2F%2Fmedia.example.org&username=demo';
   const example =
       'coveplayer://play?url=https%3A%2F%2Fexample.com%2Fmovie.mp4&position=90';
   await showCoveDialog<void>(
     context,
     builder: (dialog) => CoveDialog(
-      title: const Text('Android 外部调用'),
+      title: const Text('外部调用（Android / Windows）'),
       content: const SingleChildScrollView(
         child: SelectableText(
+          '一键导入服务器（确认后合并）\n$importExample\nWindows 请先注册文件关联。\n\n'
           'coveplayer://play?url=…\ncoveplayer://x-callback-url/play?url=…\n\n'
           '参数值需 URL 编码。url 必填，视频与 sub 字幕仅支持 HTTP(S)。\n'
           'title 标题（最多 160 字）\nposition 起点（90 秒写 90 或 90000ms）\n'
@@ -323,7 +326,14 @@ Future<void> _showPlayLink(BuildContext context) async {
       ),
       actions: [
         CoveDialogAction(
-          label: '复制示例链接',
+          label: '复制导入示例',
+          onPressed: () async {
+            await Clipboard.setData(const ClipboardData(text: importExample));
+            if (dialog.mounted) Navigator.pop(dialog);
+          },
+        ),
+        CoveDialogAction(
+          label: '复制播放示例',
           onPressed: () async {
             await Clipboard.setData(const ClipboardData(text: example));
             if (dialog.mounted) Navigator.pop(dialog);

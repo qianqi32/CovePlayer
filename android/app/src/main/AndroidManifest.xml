@@ -54,12 +54,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="coveplayer" android:host="play" />
+                <data android:scheme="coveplayer" android:host="import" />
+                <data android:scheme="coveplayer" android:host="import-server" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="coveplayer" android:host="x-callback-url" android:path="/play" />
+                <data android:scheme="coveplayer" android:host="x-callback-url" android:path="/import" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

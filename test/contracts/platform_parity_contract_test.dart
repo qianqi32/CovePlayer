@@ -161,7 +161,31 @@ void main() {
   });
   test('批量迁移须先预览再登录', () {
     requires('lib/features/home/home_server_actions.dart', [
+      'decodeBackupWithPrompt',
+      'confirmServerImport',
+      'lpbak',
+    ]);
+    requires('lib/features/servers/external_backup_decrypt_dialog.dart', [
       'ServerBatchImporter.decode',
+    ]);
+    for (final platform in [
+      'android_media_open_coordinator',
+      'windows_media_open_coordinator_io',
+    ]) {
+      requires('lib/features/library/$platform.dart', [
+        'openServerImport',
+        'ExternalPlayLink.parse',
+      ]);
+    }
+    requires('android/app/src/main/AndroidManifest.xml', [
+      'android:host="import-server"',
+      'android:path="/import"',
+    ]);
+    requires('windows/runner/windows_open_request.cpp', [
+      'coveplayer://import',
+      'coveplayer://play',
+    ]);
+    requires('lib/features/servers/server_import_flow.dart', [
       'ServerImportPreview(',
       'importBatch(drafts)',
     ]);

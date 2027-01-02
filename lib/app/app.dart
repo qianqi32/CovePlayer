@@ -136,11 +136,15 @@ class _CovePlayerAppState extends State<CovePlayerApp>
       );
     }
     _windowsMediaOpenCoordinator = WindowsMediaOpenCoordinator(
+      session: _sessionController,
       navigatorKey: _navigatorKey,
       preferences: _preferences,
     );
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _androidMediaOpenCoordinator = AndroidMediaOpenCoordinator(_preferences);
+      _androidMediaOpenCoordinator = AndroidMediaOpenCoordinator(
+        _preferences,
+        _sessionController,
+      );
     }
     _preferencesRestoreFuture =
         (_preferences.hasRestoredFromStorage
