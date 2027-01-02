@@ -212,12 +212,24 @@ extension _HomeServerActions on _HomePageState {
         title: Text(context.l10n.text('批量添加服务器')),
         content: SizedBox(
           width: 480,
-          child: CoveTextField(
-            controller: input,
-            minLines: 5,
-            maxLines: 10,
-            placeholder: context.l10n.text(
-              '地址 | 用户名 | 密码 | 类型\nhttps://emby.example.com | alice | password | emby',
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('粘贴服务器文本，或选择 .json、.lpbak、.gz、.zip 备份。确认前不会联网。'),
+                CoveTextField(
+                  controller: input,
+                  minLines: 5,
+                  maxLines: 10,
+                  placeholder: context.l10n.text(
+                    '地址 | 用户名 | 密码 | 类型\nhttps://emby.example.com | alice | password | emby',
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => clearBackupRules(context),
+                  child: const Text('清除已保存的备份密钥'),
+                ),
+              ],
             ),
           ),
         ),
@@ -246,14 +258,22 @@ extension _HomeServerActions on _HomePageState {
       try {
         final file = await openFile(
           acceptedTypeGroups: const [
-            XTypeGroup(label: '播放器备份', extensions: ['json', 'gz', 'zip']),
+            XTypeGroup(
+              label: '播放器备份',
+              extensions: ['json', 'lpbak', 'gz', 'zip'],
+              mimeTypes: ['*/*'],
+            ),
           ],
         );
         if (file == null) return;
         if (await file.length() > ServerBatchImporter.limit) {
           throw const FormatException('备份过大');
         }
-        parsed = await ServerBatchImporter.decode(await file.readAsBytes());
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        final decoded = await decodeBackupWithPrompt(context, bytes);
+        if (decoded == null) return;
+        parsed = decoded;
       } catch (_) {
         if (mounted) showCoveFeedback(context, '无法读取备份，请检查文件格式与大小（上限 4 MiB）');
         return;
@@ -261,50 +281,14 @@ extension _HomeServerActions on _HomePageState {
     } else {
       parsed = parseBatchServers(raw);
     }
-    if (!mounted) return;
-    if (!parsed.any((e) => e.isValid)) {
-      showCoveFeedback(context, '未找到服务器，请检查导入格式');
-      return;
+    if (mounted) {
+      await confirmServerImport(
+        context,
+        parsed,
+        widget.sessionController,
+        widget.preferences,
+      );
     }
-    final drafts = await showCoveDialog<List<BatchServerDraft>>(
-      context,
-      builder: (_) => ServerImportPreview(entries: parsed),
-    );
-    if (drafts == null || !mounted) return;
-    final results = await widget.sessionController.importBatch(drafts);
-    if (!mounted) return;
-    final endpoints = [...widget.preferences.danmuApiEndpoints];
-    for (final result in results.where((r) => r.isSuccess)) {
-      final url = result.draft.danmuUrl;
-      if (url.isEmpty) continue;
-      final endpoint = DanmuApiEndpoint.tryParse(name: '', baseUrl: url);
-      if (endpoint != null &&
-          !endpoints.any((e) => e.baseUrl == endpoint.baseUrl)) {
-        endpoints.add(endpoint);
-      }
-    }
-    if (endpoints.length > widget.preferences.danmuApiEndpoints.length) {
-      try {
-        await widget.preferences.setDanmuApiEndpoints(endpoints);
-      } catch (_) {
-        if (mounted) showCoveFeedback(context, '服务器已导入，弹幕接口保存失败');
-        return;
-      }
-    }
-    if (!mounted) return;
-    final failures = results.where((result) => !result.isSuccess).length;
-    showCoveFeedback(
-      context,
-      failures == 0
-          ? context.l10n.format('已导入 {count} 个服务器', {'count': results.length})
-          : context.l10n.format('已导入 {success} 个，{failures} 个未能连接', {
-              'success': results.length - failures,
-              'failures': failures,
-            }),
-      severity: failures == 0
-          ? CoveFeedbackSeverity.success
-          : CoveFeedbackSeverity.warning,
-    );
   }
 
   Future<void> _showServerEditor(

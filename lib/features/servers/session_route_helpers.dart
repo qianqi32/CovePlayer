@@ -1,37 +1,94 @@
 part of 'session_controller.dart';
 
 extension _SessionRouteHelpers on SessionController {
-  Future<Server> _importRoutes(Server login, List<String> routes) async {
-    final old = _servers.where((s) => s.id == login.id).firstOrNull;
-    if (routes.isEmpty && old == null) return login;
-    final manual = {
-      for (final route in old?.manualRoutes ?? const <ServerRoutePreference>[])
-        route.url: route,
-    };
-    final verified = <String>{
-      if (old?.instanceId == login.instanceId) ...?old?.verifiedRouteUrls,
-    };
+  void _mergeImportedServer(Server server) {
+    _abortBackgroundRequestsFor(server.id);
+    ServerSessionCache.shared.invalidateSession(server);
+    _servers = [
+      for (final item in _servers)
+        if (item.id == server.id) server else item,
+      if (!_servers.any((s) => s.id == server.id)) server,
+    ];
+    _expiredSessions.remove(server.id);
+    _serverReachability[server.id] = true;
+    if (_activeServer == null || _activeServer!.id == server.id) {
+      _activeServer = server;
+    }
+  }
+
+  Future<Server> _importRoutes(Server login, BatchServerDraft draft) async {
+    final routes = draft.allRoutes;
+    final checked = <String, ServerRoutePreference>{};
+    final verified = <String>{...login.verifiedRouteUrls};
     final repository = EmbyDomainRoutesRepository(
       requestTimeout: const Duration(seconds: 3),
     );
     try {
-      for (final url in routes.toSet()) {
-        if (url == login.url) continue;
-        final route = EmbyDomainRoute(name: Uri.parse(url).host, url: url);
-        manual[url] = ServerRoutePreference(name: route.name, url: url);
-        if (await repository.canActivate(login, route)) {
-          verified.add(url);
-        } else {
-          verified.remove(url);
-        }
+      for (var offset = 0; offset < routes.length; offset += 4) {
+        await Future.wait(
+          routes.skip(offset).take(4).map((r) async {
+            final url = _normalizeRouteUrl(r.url);
+            if (url == login.url) return;
+            final name = r.name.trim().isEmpty
+                ? Uri.parse(url).host
+                : r.name.trim();
+            checked[url] = ServerRoutePreference(url: url, name: name);
+            if (await repository.canActivate(
+              login,
+              EmbyDomainRoute(name: name, url: url),
+            )) {
+              verified.add(url);
+            }
+          }),
+        );
       }
     } finally {
       repository.dispose();
     }
+    final old = _servers.where((s) => s.id == login.id).firstOrNull;
+    if (old != null &&
+        (old.kind != login.kind ||
+            (old.kind == ServerKind.plex &&
+                old.token != login.token &&
+                old.originUrl != login.url) ||
+            (old.instanceId != null &&
+                login.instanceId != null &&
+                old.instanceId != login.instanceId))) {
+      throw const ServerAuthenticationException('服务器身份与本机记录不一致，未合并');
+    }
+    final manual = {
+      for (final r in old?.manualRoutes ?? const <ServerRoutePreference>[])
+        r.url: r,
+      ...checked,
+    };
     return login.copyWith(
       manualRoutes: manual.values.toList(),
-      verifiedRouteUrls: verified.toList(),
-      routeOrder: [login.url, ...manual.keys],
+      verifiedRouteUrls: {
+        ...?old?.verifiedRouteUrls.where((u) => !checked.containsKey(u)),
+        ...verified,
+      }.toList(),
+      routeOrder: {...?old?.routeOrder, login.url, ...manual.keys}.toList(),
+      hiddenRouteUrls: old?.hiddenRouteUrls,
+      streamUrlPrefix: old?.streamUrlPrefix,
+      serverName: draft.displayName.isNotEmpty
+          ? draft.displayName
+          : old?.serverName,
+      note: draft.remark.isNotEmpty ? draft.remark : old?.note,
+      icon: importIcon(draft.iconUrl) ?? old?.icon,
+      isPrivate: draft.isPrivate || old?.isPrivate == true,
+      hiddenLibraryIds: _normalizedLibraryIds([
+        ...?old?.hiddenLibraryIds,
+        ...draft.hiddenLibraryIds,
+      ]),
+      libraryOrder: _normalizedLibraryIds([
+        ...draft.libraryOrder,
+        ...?old?.libraryOrder,
+      ]),
+      keepAliveDays: old?.keepAliveDays,
+      lastWatchedAt: old?.lastWatchedAt,
+      lastOpenedAt: old?.lastOpenedAt,
+      includeInAggregation: old?.includeInAggregation,
+      instanceId: old?.instanceId,
     );
   }
 

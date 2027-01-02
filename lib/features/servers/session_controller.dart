@@ -9,6 +9,7 @@ import '../../core/storage/session_store.dart';
 import 'server.dart';
 import 'server_session_cache.dart';
 import 'batch_server_import.dart';
+import 'server_import_link.dart';
 import 'emby_domain_routes_repository.dart';
 import 'server_authenticator.dart';
 
@@ -307,21 +308,18 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
     for (final draft in drafts) {
       try {
-        final login = await _authenticator.login(
-          kind: draft.kind,
-          serverUrl: draft.url,
-          username: draft.username,
-          password: draft.password,
-        );
-        final server = await _importRoutes(login, draft.routes);
-        ServerSessionCache.shared.invalidateSession(server);
-        _servers = [..._servers.where((item) => item.id != server.id), server];
-        _expiredSessions.remove(server.id);
-        _serverReachability[server.id] = true;
-        if (_activeServer == null || _activeServer!.id == server.id) {
-          _activeServer = server;
+        if (hasRestoreFailure || isLoading || spaceLocked) {
+          throw const ServerAuthenticationException('请先恢复或解锁服务器列表');
         }
-        await _rememberPassword(server, draft.password);
+        final login = await _authenticator.authenticateDraft(draft, _servers);
+        final server = await _importRoutes(login, draft);
+        if (spaceLocked || isLoading || hasRestoreFailure) {
+          throw const ServerAuthenticationException('服务器列表不可用');
+        }
+        _mergeImportedServer(server);
+        if (draft.password.isNotEmpty) {
+          await _rememberPassword(server, draft.password);
+        }
         results.add(BatchServerImportResult(draft: draft));
       } on ServerAuthenticationException catch (error) {
         results.add(
@@ -333,9 +331,11 @@ class SessionController extends ChangeNotifier {
         );
       }
     }
-    await _store.writeServers(_servers);
-    if (_activeServer != null) {
-      await _store.writeActiveServerId(_activeServer!.id);
+    if (results.any((r) => r.isSuccess)) {
+      await _store.writeServers(_servers);
+      if (_activeServer != null) {
+        await _store.writeActiveServerId(_activeServer!.id);
+      }
     }
     notifyListeners();
     return results;

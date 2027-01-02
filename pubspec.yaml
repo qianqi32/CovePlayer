@@ -42,6 +42,7 @@ dependencies:
   html: ^0.15.7
   crypto: ^3.0.7
   cryptography: ^2.9.0
+  pointycastle: ^3.9.1
   socks5_proxy: ^2.1.1
   ffi: ^2.2.0
   smb_connect: ^0.0.9

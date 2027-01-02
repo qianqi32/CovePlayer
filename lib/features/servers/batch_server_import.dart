@@ -9,6 +9,15 @@ class BatchServerDraft {
     required this.kind,
     this.routes = const [],
     this.danmuUrl = '',
+    this.displayName = '',
+    this.remark = '',
+    this.namedRoutes = const [],
+    this.accessToken = '',
+    this.userId = '',
+    this.iconUrl,
+    this.isPrivate = false,
+    this.hiddenLibraryIds = const [],
+    this.libraryOrder = const [],
   });
 
   final int line;
@@ -18,6 +27,15 @@ class BatchServerDraft {
   final ServerKind kind;
   final List<String> routes;
   final String danmuUrl;
+  final String displayName, remark, accessToken, userId;
+  final String? iconUrl;
+  final bool isPrivate;
+  final List<ServerRoutePreference> namedRoutes;
+  final List<String> hiddenLibraryIds, libraryOrder;
+  List<ServerRoutePreference> get allRoutes => {
+    for (final url in routes) url: ServerRoutePreference(name: '', url: url),
+    for (final route in namedRoutes) route.url: route,
+  }.values.toList();
 }
 
 class BatchServerParseResult {
@@ -144,6 +162,10 @@ String? serverImportUrl(String value, {String? port, String? path}) {
       !const {'http', 'https'}.contains(uri.scheme) ||
       uri.host.isEmpty ||
       uri.userInfo.isNotEmpty ||
+      uri.authority.contains('@') ||
+      RegExp(r'[\s\\%]').hasMatch(uri.host) ||
+      RegExp(r'[\x00-\x1f\\\x7f]').hasMatch(value) ||
+      (port != null && !uri.hasPort && int.tryParse(port) == null) ||
       uri.hasQuery ||
       uri.hasFragment) {
     return null;

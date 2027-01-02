@@ -41,6 +41,8 @@ class CoveAndroidPrivateStorage extends FlutterSecureStoragePlatform {
         ),
       );
 
+  // 解密规则只交给原生加密后端，不写入应用私有 JSON 或 readAll 导出。
+  final _native = FlutterSecureStoragePlatform.instance;
   final Future<File> _file;
   final _lock = _AsyncLock();
 
@@ -48,17 +50,21 @@ class CoveAndroidPrivateStorage extends FlutterSecureStoragePlatform {
   Future<bool> containsKey({
     required String key,
     required Map<String, String> options,
-  }) => _lock.run(() async => (await _load()).containsKey(key));
+  }) => key.startsWith('local.backupRule.')
+      ? _native.containsKey(key: key, options: options)
+      : _lock.run(() async => (await _load()).containsKey(key));
 
   @override
   Future<void> delete({
     required String key,
     required Map<String, String> options,
-  }) => _lock.run(() async {
-    final values = await _load();
-    if (values.remove(key) == null) return;
-    await _save(values);
-  });
+  }) => key.startsWith('local.backupRule.')
+      ? _native.delete(key: key, options: options)
+      : _lock.run(() async {
+          final values = await _load();
+          if (values.remove(key) == null) return;
+          await _save(values);
+        });
 
   @override
   Future<void> deleteAll({required Map<String, String> options}) =>
@@ -71,7 +77,9 @@ class CoveAndroidPrivateStorage extends FlutterSecureStoragePlatform {
   Future<String?> read({
     required String key,
     required Map<String, String> options,
-  }) => _lock.run(() async => (await _load())[key]);
+  }) => key.startsWith('local.backupRule.')
+      ? _native.read(key: key, options: options)
+      : _lock.run(() async => (await _load())[key]);
 
   @override
   Future<Map<String, String>> readAll({required Map<String, String> options}) =>
@@ -82,11 +90,13 @@ class CoveAndroidPrivateStorage extends FlutterSecureStoragePlatform {
     required String key,
     required String value,
     required Map<String, String> options,
-  }) => _lock.run(() async {
-    final values = await _load();
-    values[key] = value;
-    await _save(values);
-  });
+  }) => key.startsWith('local.backupRule.')
+      ? _native.write(key: key, value: value, options: options)
+      : _lock.run(() async {
+          final values = await _load();
+          values[key] = value;
+          await _save(values);
+        });
 
   Future<Map<String, String>> _load() async {
     final file = await _file;
