@@ -3,12 +3,14 @@ part of 'player_page.dart';
 extension _PlayerPageControlVisibility on _PlayerPageState {
   void _scheduleControlHide() {
     _hideControlsTimer?.cancel();
+    final seconds = _preferences.controlOverlayDurationSeconds;
+    if (seconds <= 0) return;
     if (_playing &&
         _showControls &&
         !_controlsHaveFocus &&
         _openControlPanels == 0) {
       _hideControlsTimer = Timer(
-        Duration(seconds: _preferences.controlOverlayDurationSeconds),
+        Duration(seconds: seconds),
         () {
           if (mounted) _refreshView(() => _showControls = false);
         },

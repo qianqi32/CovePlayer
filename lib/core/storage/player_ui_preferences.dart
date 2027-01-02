@@ -83,6 +83,7 @@ class PlayerUiPreferences {
     this.showClock = true,
     this.showNetworkSpeed = true,
     this.showBattery = true,
+    this.alwaysShowStatusBar = false,
     this.ignoreSafeArea = false,
     this.showSeekThumbnail = true,
     this.chapterDisplayMode = PlayerChapterDisplayMode.full,
@@ -199,6 +200,7 @@ class PlayerUiPreferences {
   final bool showClock;
   final bool showNetworkSpeed;
   final bool showBattery;
+  final bool alwaysShowStatusBar;
   final bool ignoreSafeArea;
   final bool showSeekThumbnail;
   final PlayerChapterDisplayMode chapterDisplayMode;
@@ -285,6 +287,7 @@ class PlayerUiPreferences {
     bool? showClock,
     bool? showNetworkSpeed,
     bool? showBattery,
+    bool? alwaysShowStatusBar,
     bool? ignoreSafeArea,
     bool? showSeekThumbnail,
     PlayerChapterDisplayMode? chapterDisplayMode,
@@ -394,6 +397,7 @@ class PlayerUiPreferences {
     showClock: showClock ?? this.showClock,
     showNetworkSpeed: showNetworkSpeed ?? this.showNetworkSpeed,
     showBattery: showBattery ?? this.showBattery,
+    alwaysShowStatusBar: alwaysShowStatusBar ?? this.alwaysShowStatusBar,
     ignoreSafeArea: ignoreSafeArea ?? this.ignoreSafeArea,
     showSeekThumbnail: showSeekThumbnail ?? this.showSeekThumbnail,
     chapterDisplayMode: chapterDisplayMode ?? this.chapterDisplayMode,
@@ -484,6 +488,7 @@ class PlayerUiPreferences {
     'showClock': showClock,
     'showNetworkSpeed': showNetworkSpeed,
     'showBattery': showBattery,
+    'alwaysShowStatusBar': alwaysShowStatusBar,
     'ignoreSafeArea': ignoreSafeArea,
     'showSeekThumbnail': showSeekThumbnail,
     'chapterDisplayMode': chapterDisplayMode.name,
@@ -667,6 +672,7 @@ class PlayerUiPreferences {
           showClock == other.showClock &&
           showNetworkSpeed == other.showNetworkSpeed &&
           showBattery == other.showBattery &&
+          alwaysShowStatusBar == other.alwaysShowStatusBar &&
           ignoreSafeArea == other.ignoreSafeArea &&
           showSeekThumbnail == other.showSeekThumbnail &&
           chapterDisplayMode == other.chapterDisplayMode &&
@@ -751,6 +757,7 @@ class PlayerUiPreferences {
     showClock,
     showNetworkSpeed,
     showBattery,
+    alwaysShowStatusBar,
     ignoreSafeArea,
     showSeekThumbnail,
     chapterDisplayMode,

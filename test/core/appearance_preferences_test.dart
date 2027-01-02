@@ -30,6 +30,30 @@ void main() {
     FlutterSecureStorage.setMockInitialValues(storageData);
   });
 
+  test('控制栏常驻和系统状态栏经本机与备份恢复，旧备份默认隐藏状态栏', () async {
+    final prefs = AppPreferences();
+    expect(prefs.controlOverlayDurationSeconds, 4);
+    expect(prefs.playerUiPreferences.alwaysShowStatusBar, isFalse);
+    await prefs.setControlOverlayDurationSeconds(0);
+    await prefs.setPlayerUiPreferences(
+      prefs.playerUiPreferences.copyWith(alwaysShowStatusBar: true),
+    );
+    final startup = AppPreferences();
+    await startup.restore();
+    expect(startup.playbackPreferences().controlOverlayDurationSeconds, 0);
+    expect(startup.playerUiPreferences.alwaysShowStatusBar, isTrue);
+
+    final backup = startup.toBackupJson();
+    final restored = AppPreferences();
+    restored.validateBackupJson(backup);
+    await restored.restoreBackupJson(backup);
+    expect(restored.controlOverlayDurationSeconds, 0);
+    expect(restored.playerUiPreferences.alwaysShowStatusBar, isTrue);
+    (backup['playerUiPreferences'] as Map).remove('alwaysShowStatusBar');
+    await restored.restoreBackupJson(backup);
+    expect(restored.playerUiPreferences.alwaysShowStatusBar, isFalse);
+  });
+
   test('accent colors persist through backup and restore', () async {
     const accent = Color(0xFFC65D43);
     final preferences = AppPreferences();

@@ -17,7 +17,10 @@ abstract interface class PlayerOrientationPlatform {
 
   Future<void> setPreferredOrientations(List<DeviceOrientation> orientations);
 
-  Future<void> setEnabledSystemUIMode(SystemUiMode mode);
+  Future<void> setEnabledSystemUIMode(
+    SystemUiMode mode, {
+    List<SystemUiOverlay>? overlays,
+  });
 }
 
 class SystemPlayerOrientationPlatform implements PlayerOrientationPlatform {
@@ -74,8 +77,10 @@ class SystemPlayerOrientationPlatform implements PlayerOrientationPlatform {
       SystemChrome.setPreferredOrientations(orientations);
 
   @override
-  Future<void> setEnabledSystemUIMode(SystemUiMode mode) =>
-      SystemChrome.setEnabledSystemUIMode(mode);
+  Future<void> setEnabledSystemUIMode(
+    SystemUiMode mode, {
+    List<SystemUiOverlay>? overlays,
+  }) => SystemChrome.setEnabledSystemUIMode(mode, overlays: overlays);
 }
 
 /// Coordinates player orientation and system bars without racing platform
@@ -104,6 +109,8 @@ class PlayerOrientationController {
   final bool _isAndroid;
   Future<void> _operations = Future<void>.value();
   bool _disposed = false;
+  bool _entered = false;
+  bool _alwaysShowStatusBar = false;
   bool _landscapeLocked = false;
   PlayerScreenOrientation? _manualOrientation;
   PlayerDefaultOrientation _defaultOrientation =
@@ -118,8 +125,29 @@ class PlayerOrientationController {
     if (!_isAndroid || _disposed) return;
     await _applyOrientationPolicy();
     if (_disposed) return;
-    await _platform.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _entered = true;
+    await _applySystemUiMode();
   });
+
+  Future<void> setAlwaysShowStatusBar(bool value) {
+    if (!_isAndroid || _disposed || value == _alwaysShowStatusBar) {
+      return _operations;
+    }
+    _alwaysShowStatusBar = value;
+    return _entered ? _enqueue(_applySystemUiMode) : _operations;
+  }
+
+  Future<void> _applySystemUiMode() async {
+    if (_disposed) return;
+    if (_alwaysShowStatusBar) {
+      await _platform.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: const [SystemUiOverlay.top],
+      );
+    } else {
+      await _platform.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+  }
 
   Future<void> setDefaultOrientation(
     PlayerDefaultOrientation orientation, {
@@ -144,13 +172,11 @@ class PlayerOrientationController {
   /// Refreshes the automatic policy after returning from system UI, where the
   /// user may have changed Android's rotation lock.
   Future<void> refreshAutomaticOrientation() => _enqueue(() async {
-    if (!_isAndroid ||
-        _disposed ||
-        _landscapeLocked ||
-        _manualOrientation != null) {
-      return;
+    if (!_isAndroid || _disposed) return;
+    if (!_landscapeLocked && _manualOrientation == null) {
+      await _applyOrientationPolicy();
     }
-    await _applyOrientationPolicy();
+    await _applySystemUiMode();
   });
 
   /// Applies a direction selected from the in-player menu for this session.

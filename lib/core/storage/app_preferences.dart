@@ -531,7 +531,7 @@ class AppPreferences extends ChangeNotifier {
   static const maxDanmakuFilterRules = 64;
   static final _defaultSpeedValues = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0};
   static final _longPressSpeedValues = {1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0};
-  static const _controlOverlayDurationSecondsValues = {3, 4, 5, 8};
+  static const _controlOverlayDurationSecondsValues = {0, 3, 4, 5, 8};
   static const _maxBitrateMbpsValues = {2, 5, 8, 12, 20, 40, 80, 120};
   static const _subtitleScaleMinimum = .5;
   static const _subtitleScaleMaximum = 2.0;

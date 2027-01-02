@@ -133,6 +133,7 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
     showClock: readBool('showClock', true),
     showNetworkSpeed: readBool('showNetworkSpeed', true),
     showBattery: readBool('showBattery', true),
+    alwaysShowStatusBar: readBool('alwaysShowStatusBar', false),
     ignoreSafeArea: readBool('ignoreSafeArea', false),
     showSeekThumbnail: readBool('showSeekThumbnail', true),
     chapterDisplayMode: choice(

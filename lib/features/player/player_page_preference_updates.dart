@@ -9,6 +9,11 @@ extension _PlayerPagePreferenceUpdates on _PlayerPageState {
       _cancelWholeSubtitleTranslation();
     }
     final preferences = _preferences;
+    final seconds = preferences.controlOverlayDurationSeconds;
+    if (_lastControlOverlayDurationSeconds != seconds) {
+      _lastControlOverlayDurationSeconds = seconds;
+      _scheduleControlHide();
+    }
     final showSeekThumbnail =
         widget.preferences.playerUiPreferences.showSeekThumbnail;
     if (_lastShowSeekThumbnail != showSeekThumbnail) {
@@ -142,6 +147,11 @@ extension _PlayerPagePreferenceUpdates on _PlayerPageState {
     }
     if (_isAndroid) {
       CoveDiscLaunchTransition.whenOrientationReady(context, () {
+        unawaited(
+          _orientationController.setAlwaysShowStatusBar(
+            widget.preferences.playerUiPreferences.alwaysShowStatusBar,
+          ),
+        );
         unawaited(
           _orientationController.setDefaultOrientation(
             preferences.defaultOrientation,

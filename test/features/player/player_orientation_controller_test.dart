@@ -5,6 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('PlayerOrientationController', () {
+    test('仅显示顶部状态栏，恢复前台保留手动方向，退出恢复系统栏', () async {
+      final platform = _FakeOrientationPlatform(autoRotateEnabled: true);
+      final controller = PlayerOrientationController(
+        platform: platform,
+        isAndroid: true,
+      );
+      await controller.setAlwaysShowStatusBar(true);
+      expect(platform.systemUiModes, isEmpty);
+      await controller.enter();
+      expect(platform.overlays, [SystemUiOverlay.top]);
+      await controller.setScreenOrientation(PlayerScreenOrientation.portrait);
+      await controller.refreshAutomaticOrientation();
+      expect(platform.orientationRequests, hasLength(1));
+      expect(platform.overlays, [SystemUiOverlay.top]);
+      await controller.setAlwaysShowStatusBar(false);
+      expect(platform.overlays, isNull);
+      await controller.setAlwaysShowStatusBar(true);
+      expect(platform.overlays, [SystemUiOverlay.top]);
+      await controller.dispose();
+      expect(platform.overlays, isNull);
+      expect(platform.systemUiModes, [
+        SystemUiMode.manual,
+        SystemUiMode.manual,
+        SystemUiMode.immersiveSticky,
+        SystemUiMode.manual,
+        SystemUiMode.edgeToEdge,
+      ]);
+    });
+
     test('uses sensor landscape when Android is locked to portrait', () async {
       final platform = _FakeOrientationPlatform(autoRotateEnabled: false);
       final controller = PlayerOrientationController(
@@ -148,6 +177,7 @@ class _FakeOrientationPlatform implements PlayerOrientationPlatform {
   final bool autoRotateEnabled;
   final orientationRequests = <List<DeviceOrientation>>[];
   final systemUiModes = <SystemUiMode>[];
+  List<SystemUiOverlay>? overlays;
   var sensorLandscapeRequests = 0;
   var browseOrientationRestoreRequests = 0;
   var autoRotateQueries = 0;
@@ -169,7 +199,11 @@ class _FakeOrientationPlatform implements PlayerOrientationPlatform {
   }
 
   @override
-  Future<void> setEnabledSystemUIMode(SystemUiMode mode) async {
+  Future<void> setEnabledSystemUIMode(
+    SystemUiMode mode, {
+    List<SystemUiOverlay>? overlays,
+  }) async {
+    this.overlays = overlays;
     systemUiModes.add(mode);
   }
 

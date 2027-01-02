@@ -14,6 +14,25 @@ void requires(String path, List<String> references) {
 }
 
 void main() {
+  test('双端共用控制栏常驻，系统状态栏只在 Android 展示', () {
+    requires('lib/features/home/home_settings_choices.dart', [
+      "value: 0, label: context.l10n.text('常驻（不自动隐藏）')",
+    ]);
+    requires('lib/features/player/player_page_control_visibility.dart', [
+      'if (seconds <= 0) return;',
+    ]);
+    for (final path in [
+      'lib/features/home/home_settings_playback.dart',
+      'lib/features/player/player_page_control_options.dart',
+    ]) {
+      requires(path, [
+        '!kIsWeb && defaultTargetPlatform == TargetPlatform.android',
+        '常显系统状态栏',
+        'ui.alwaysShowStatusBar',
+      ]);
+    }
+  });
+
   test('MCP 双端共用设置与授权，局域网发现按平台注册', () {
     requires('lib/features/home/home_settings_services.dart', [
       'McpSettingsPage',

@@ -457,6 +457,21 @@ void main() {
         await tester.tap(pin);
         await tester.pump();
         expect(CoveWindowsWindowControls.playerWindowAlwaysOnTop.value, isTrue);
+
+        // 播放中取消已启动的计时器，再从常驻切回定时隐藏。
+        Future<void> changeDuration(int seconds) async {
+          final write = prefs.setControlOverlayDurationSeconds(seconds);
+          await tester.pump(const Duration(milliseconds: 500));
+          await write;
+        }
+
+        await changeDuration(3);
+        await changeDuration(0);
+        await tester.pump(const Duration(seconds: 9));
+        expect(pin.hitTestable(), findsOneWidget);
+        await changeDuration(3);
+        await tester.pump(const Duration(seconds: 4));
+        expect(pin.hitTestable(), findsNothing);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(minutes: 2));
         expect(

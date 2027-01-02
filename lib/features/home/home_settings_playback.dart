@@ -487,6 +487,15 @@ extension _HomeSettingsPlayback on _SettingsTabState {
         onChanged: (value) =>
             preferences.setPlayerUiPreferences(ui.copyWith(showBattery: value)),
       ),
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        CoveSettingsSwitchTile(
+          icon: Icons.phone_android_outlined,
+          title: context.l10n.text('常显系统状态栏'),
+          value: ui.alwaysShowStatusBar,
+          onChanged: (value) => preferences.setPlayerUiPreferences(
+            ui.copyWith(alwaysShowStatusBar: value),
+          ),
+        ),
       CoveSettingsSwitchTile(
         icon: Icons.fullscreen_outlined,
         title: context.l10n.text('忽略安全区域'),

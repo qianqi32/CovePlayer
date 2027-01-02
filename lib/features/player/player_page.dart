@@ -766,6 +766,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const _remotePreviewDelay = Duration(milliseconds: 300);
   Timer? _thumbnailTimer;
   int _thumbnailGeneration = 0;
+  late int _lastControlOverlayDurationSeconds;
   late bool _lastShowSeekThumbnail;
   Uint8List? _seekThumbnail;
   int? _seekThumbnailPositionMs;
@@ -1528,6 +1529,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _simklPlayback = widget.simklPlayback;
     }
     WidgetsBinding.instance.addObserver(this);
+    _lastControlOverlayDurationSeconds =
+        widget.preferences.controlOverlayDurationSeconds;
     _lastShowSeekThumbnail =
         widget.preferences.playerUiPreferences.showSeekThumbnail;
     widget.preferences.addListener(_onPreferencesChanged);
@@ -1746,6 +1749,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         context,
         () {
           if (_isLeaving) return;
+          unawaited(
+            _orientationController.setAlwaysShowStatusBar(
+              widget.preferences.playerUiPreferences.alwaysShowStatusBar,
+            ),
+          );
           if (widget.orientationController == null) {
             unawaited(_orientationController.enter());
           }
@@ -2038,5 +2046,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => _buildPlayerPage(context);
+  Widget build(BuildContext context) {
+    final page = _buildPlayerPage(context);
+    if (!_isAndroid || kIsWeb) return page;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: page,
+    );
+  }
 }

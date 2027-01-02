@@ -45,6 +45,7 @@ extension _SettingsTabChoices on _SettingsTabState {
     CoveSettingsChoice(value: 4, label: context.l10n.text('4 秒（默认）')),
     CoveSettingsChoice(value: 5, label: context.l10n.text('5 秒')),
     CoveSettingsChoice(value: 8, label: context.l10n.text('8 秒')),
+    CoveSettingsChoice(value: 0, label: context.l10n.text('常驻（不自动隐藏）')),
   ];
 
   List<CoveSettingsChoice<String>> _resizeModeChoices(BuildContext context) => [

@@ -4,6 +4,7 @@
 
 | 能力 | Android · Cupertino / Prism | Windows · Cinema |
 | --- | --- | --- |
+| 播放控制栏 | 停留时间可选常驻，仍可手动显隐。可单独常显顶部系统状态栏 | 共用常驻和手动显隐。系统状态栏仅适用于 Android，Windows 使用桌面窗口控件 |
 | [MCP](MCP.md) | 共用设置、10 个工具和 3 个资源，局域网模式使用系统 NSD 和前台通知 | 共用设置与权限，使用 Dart mDNS，随应用进程运行 |
 | 详情艺术图 | 全屏翻页、缩放，Android 10 起保存原图到 Pictures/CovePlayer，旧版通过系统文件选择器保存 | 共用浏览器，支持左右按钮和另存为原图 |
 | 外部调用 | 关于页示例，Android VIEW 支持 coveplayer://play 和 x-callback-url/play，限 HTTP(S) 和安全请求头 | 仅展示协议说明，Windows 无 Android Intent |

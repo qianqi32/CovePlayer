@@ -794,7 +794,15 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     id: 'overlay-duration',
     destination: _SettingsDestination.interaction,
     title: '控制栏停留时间',
-    keywords: ['controls', 'overlay', 'timeout', '控制栏'],
+    keywords: ['controls', 'overlay', 'timeout', '控制栏', '常驻', '不自动隐藏', 'never hide'],
+  ),
+  _SettingsSearchEntry(
+    id: 'player-status-bar',
+    destination: _SettingsDestination.interaction,
+    title: '常显系统状态栏',
+    keywords: ['状态栏', 'status bar', '时间', '电量', '播放页'],
+    supportedOnWindows: false,
+    androidOnly: true,
   ),
   _SettingsSearchEntry(
     id: 'audio-language',

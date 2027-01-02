@@ -54,7 +54,13 @@ extension _PlayerPageControlLayout on _PlayerControlLayer {
     final text = context.l10n;
     final playerUi = preferences.playerUiPreferences;
     final systemPadding = MediaQuery.paddingOf(context);
-    final topInset = playerUi.ignoreSafeArea ? 0.0 : systemPadding.top;
+    final topInset = !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            playerUi.alwaysShowStatusBar
+        ? math.max(systemPadding.top, MediaQuery.viewPaddingOf(context).top)
+        : playerUi.ignoreSafeArea
+        ? 0.0
+        : systemPadding.top;
     final bottomInset = playerUi.ignoreSafeArea
         ? 12.0
         : systemPadding.bottom > 4

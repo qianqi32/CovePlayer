@@ -235,6 +235,15 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                     ui.showBattery,
                     (value) => value.copyWith(showBattery: !value.showBattery),
                   ),
+                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                    toggle(
+                      '常显系统状态栏',
+                      Icons.phone_android_outlined,
+                      ui.alwaysShowStatusBar,
+                      (value) => value.copyWith(
+                        alwaysShowStatusBar: !value.alwaysShowStatusBar,
+                      ),
+                    ),
                   toggle(
                     '忽略安全区域',
                     Icons.fullscreen_outlined,
@@ -270,6 +279,7 @@ extension _PlayerControlLayerOptions on _PlayerControlLayer {
                           showClock: defaults.showClock,
                           showNetworkSpeed: defaults.showNetworkSpeed,
                           showBattery: defaults.showBattery,
+                          alwaysShowStatusBar: defaults.alwaysShowStatusBar,
                           ignoreSafeArea: defaults.ignoreSafeArea,
                           showSeekThumbnail: defaults.showSeekThumbnail,
                           chapterDisplayMode: defaults.chapterDisplayMode,

@@ -721,6 +721,11 @@ class _ServerPlayerPageState extends State<_ServerPlayerPage> {
             widget.preferences.playbackPreferences().defaultOrientation,
           ),
         );
+        unawaited(
+          _orientation.setAlwaysShowStatusBar(
+            widget.preferences.playerUiPreferences.alwaysShowStatusBar,
+          ),
+        );
         unawaited(_orientation.enter());
       }, onExit: _orientation.dispose);
     });
