@@ -2,6 +2,7 @@ part of 'player_page.dart';
 
 extension _PlayerPageInspectorSession on _PlayerPageState {
   void _beginInspectorSession({Stopwatch? switchTimer}) {
+    _prepareDisc();
     if (_isBlurayIso && !_usesMpv) {
       _runtime = resolveCurrentPlaybackRuntime(PlayerEnginePreference.mpv)
           .runtime;

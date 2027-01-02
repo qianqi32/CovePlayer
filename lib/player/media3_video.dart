@@ -68,6 +68,8 @@ class Media3Video extends StatefulWidget {
     this.exoAssMaxRenderPixels = 0,
     required this.exoLibassEnabled,
     this.exoHdrMode = ExoHdrMode.original,
+    this.exoP5Rpu = true,
+    this.clpi,
     this.exoInterpolation = false,
     required this.streamingCacheSizeBytes,
     required this.clearCacheAfterPlayback,
@@ -167,6 +169,8 @@ class Media3Video extends StatefulWidget {
   final int exoAssMaxRenderPixels;
   final bool exoLibassEnabled;
   final ExoHdrMode exoHdrMode;
+  final bool exoP5Rpu;
+  final Map<String,Object>? clpi;
   final bool exoInterpolation;
   final int streamingCacheSizeBytes;
   final bool clearCacheAfterPlayback;
@@ -251,6 +255,8 @@ class _Media3VideoState extends State<Media3Video> {
         'exoLibassEnabled': widget.exoLibassEnabled,
         'videoProcessing': {
           'hdrMode': widget.exoHdrMode.name,
+          'p5Rpu': widget.exoP5Rpu,
+          if (widget.clpi != null) 'clpi': widget.clpi,
           'interpolate': widget.exoInterpolation,
         },
         'streamingCacheSizeBytes': widget.streamingCacheSizeBytes,

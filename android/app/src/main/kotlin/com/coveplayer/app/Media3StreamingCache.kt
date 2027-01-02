@@ -8,20 +8,46 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
 import java.io.IOException
 
+internal fun detachCacheDirectory(directory: File): File? {
+    if (!directory.exists()) return null
+    val trash = File(directory.parentFile, "trash_${System.nanoTime()}")
+    if (!directory.renameTo(trash)) throw IOException("Cache rename failed")
+    return trash
+}
+
 /** Keeps ordinary streaming data separate from the durable offline-download cache. */
 @UnstableApi
 internal class Media3StreamingCache {
-    private var cache: SimpleCache? = null
+    @Volatile private var cache: SimpleCache? = null
+    @Volatile private var initialized: SimpleCache? = null
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    fun ready(limit: Long): Cache? = initialized?.takeIf { it === cache && limit == maximumBytes }
+
+    fun warm(context: Context, limit: Long) {
+        if (limit <= 0 || ready(limit) != null) return
+        val generation = sourceGeneration
+        worker.execute {
+            synchronized(this) {
+                if (generation != sourceGeneration) return@synchronized
+                try {
+                    get(context.applicationContext, limit)
+                } catch (e: Exception) {
+                    android.util.Log.w("Media3Cache", "缓存初始化失败", e)
+                    closeIfIdle()
+                }
+            }
+        }
+    }
     private var maximumBytes = 0L
     private var databaseProvider: StandaloneDatabaseProvider? = null
     private val usageLock = Object()
     private var activeSources = 0
-    private var sourceGeneration = 0L
+    @Volatile private var sourceGeneration = 0L
 
     fun track(
         factory: DataSource.Factory,
@@ -118,6 +144,8 @@ internal class Media3StreamingCache {
             provider,
         )
         maximumBytes = maximum
+        cache?.checkInitialization()
+        initialized = cache
         return cache
     }
 
@@ -169,45 +197,17 @@ internal class Media3StreamingCache {
         lastHead = null
         awaitIdle()
         val directory = File(context.cacheDir, "media3-streaming")
-        val existing = cache
-        if (existing == null && !directory.exists()) return
-        val temporary = if (existing == null) {
-            SimpleCache(
-                directory,
-                NoOpCacheEvictor(),
-                StandaloneDatabaseProvider(context.applicationContext),
-            )
-        } else {
-            null
-        }
-        val current = existing ?: checkNotNull(temporary)
-        try {
-            current.checkInitialization()
-            current.keys.toList().forEach { key -> current.removeResource(key) }
-            if (current.keys.any { key -> current.getCachedSpans(key).isNotEmpty() }) {
-                throw IOException("Streaming cache entries remain after clearing")
-            }
-            directory.walkTopDown()
-                .onFail { _, error -> throw IOException("Could not inspect the streaming cache", error) }
-                .filter { it.isFile && it.name.endsWith(".exo") }
-                .forEach { file ->
-                    if (!file.delete() && file.exists()) {
-                        throw IOException("Could not remove a streaming cache file")
-                    }
-                }
-        } finally {
-            if (existing != null) {
-                cache = null
-                databaseProvider = null
-                maximumBytes = 0L
-            }
-            current.release()
+        if (!closeIfIdle()) throw IOException("Streaming cache still active")
+        val trash = detachCacheDirectory(directory) ?: return
+        worker.execute {
+            if (!trash.deleteRecursively()) android.util.Log.w("Media3Cache", "缓存清理未完成")
         }
     }
 
     private fun closeIfIdle(): Boolean = synchronized(usageLock) {
         sourceGeneration++
         if (activeSources > 0) return@synchronized false
+        initialized = null
         cache?.release()
         cache = null
         databaseProvider = null

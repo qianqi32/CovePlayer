@@ -903,6 +903,14 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     keywords: ['mpv', 'buffer', 'cache', '缓冲'],
   ),
   _SettingsSearchEntry(
+    id: 'exo-p5-rpu',
+    destination: _SettingsDestination.exoPlayer,
+    title: 'DV P5 GPU 兼容渲染',
+    keywords: ['Dolby Vision', '杜比视界', 'OpenGL', 'RPU'],
+    supportedOnWindows: false,
+    androidOnly: true,
+  ),
+  _SettingsSearchEntry(
     id: 'exo-buffer-preset',
     destination: _SettingsDestination.exoPlayer,
     title: 'ExoPlayer 缓冲预设',

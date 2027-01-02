@@ -65,6 +65,7 @@ import '../../core/cache/cove_image_cache_manager.dart';
 import '../../core/network/cove_http_client.dart';
 import '../../core/platform/safe_stream_cancel.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../player/bluray_stream_stub.dart' if (dart.library.io) '../../player/bluray_stream_io.dart';
 import '../../core/trakt/trakt_service.dart';
 import 'player_toolbar_editor.dart';
 import 'skip_segment_policy.dart';
@@ -209,6 +210,7 @@ part 'player_page_crowd.dart';
 part 'player_page_network_metadata.dart';
 part 'player_page_preference_updates.dart';
 part 'player_page_inspector_session.dart';
+part 'player_page_disc.dart';
 part 'player_page_native_events.dart';
 part 'player_page_completion_recovery.dart';
 part 'player_page_native_failure.dart';
@@ -995,6 +997,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (_seekSliderStart != null) _clearSeekPreview();
   }
 
+  BlurayStream? _indexedDisc;
+  Uri? _discTransport;
   bool get _isBlurayIso {
     if (kIsWeb || _target.isLive || _target.playMethod == 'Transcode') {
       return false;
@@ -1840,6 +1844,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    unawaited(_indexedDisc?.dispose());
     McpPlaybackBridge.detach(this);
     SeriesDownloads.shared.forgetPlayer(this);
     if (!_usesNativeVideo) {

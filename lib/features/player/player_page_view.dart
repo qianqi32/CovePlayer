@@ -58,7 +58,9 @@ extension _PlayerPageView on _PlayerPageState {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (!_networkReady &&
+                      if (_indexedDisc != null && _discTransport == null)
+                        const SizedBox.shrink()
+                      else if (!_networkReady &&
                           !kIsWeb &&
                           (_isAndroid || _isWindows) &&
                           _isServerPlayback &&
@@ -431,10 +433,14 @@ extension _PlayerPageView on _PlayerPageState {
                             scale: _videoZoom,
                             child: Media3Video(
                               key: ValueKey(_playbackRuns.run),
-                              source: _source,
+                              source: _discTransport == null ? _source : _source.copyWith(
+                                url: _discTransport, headers: const {}, mediaHeaders: const {},
+                              ),
+                              clpi: _indexedDisc?.index,
+                              exoP5Rpu: widget.preferences.playerUiPreferences.exoP5Rpu,
                               startPosition: _target.resumePosition,
                               itemId: _target.itemId,
-                              sourceMimeType: _target.isRemoteTransportStream
+                              sourceMimeType: _discTransport != null || _target.isRemoteTransportStream
                                   ? 'video/mp2t'
                                   : _target.sourceMimeType,
                               streamingCacheScopeKey: _isServerPlayback

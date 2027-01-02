@@ -129,6 +129,7 @@ internal class Media3Player : EventChannel.StreamHandler {
     private var appContext: Context? = null
     private var offlineCache: androidx.media3.datasource.cache.Cache? = null
     private val streamingCache = Media3StreamingCache()
+    private var preloadReadySession: PlayerSession? = null
     private val preloadExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var preloadTask: java.util.concurrent.Future<*>? = null
     private var preloadSessionId: String? = null
@@ -456,7 +457,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         if (sessionId == null || sessionId != activeSession?.id) return "session_changed"
         if (streamingCacheClearPending.get() || !activeStreamingCache) return "cache_unavailable"
         if (clearCacheAfterPlayback) return "cache_cleared_after_playback"
-        val cache = streamingCache.current() ?: return "cache_unavailable"
+        if (preloadReadySession !== activeSession || (exoPlayer?.totalBufferedDuration ?: 0L) < 3000L) return "buffering"
+        val cache = streamingCache.ready(streamingCacheMaximumBytes) ?: return "cache_unavailable"
         val hls = isHlsSource(url, sourceMimeType)
         val adaptive = hls || isDashSource(url, sourceMimeType)
         val cacheKey = streamingCacheKey(cacheScopeKey, url)
@@ -656,6 +658,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         frameExportCancellationListener = listener
     }
 
+    fun warmStreaming(context: Context, limit: Long) = streamingCache.warm(context, limit)
+
     fun prepare(
         config: Media3PlaybackConfig,
         startPositionMs: Long,
@@ -707,6 +711,8 @@ internal class Media3Player : EventChannel.StreamHandler {
         libass = ass
         val subtitleParserFactory = ass?.subtitleParserFactory ?: CoveSubtitleParserFactory
         val path = playingSource?.dvPath ?: currentPath
+        path.p5.enabled = onExtensionFailure != null && !offlineOnly && !isLive &&
+            videoDecoderPreference != "preferSoftware" && videoProcessing?.get("p5Rpu") != false
         path.updateFrameBudget(context)
         path.preferSoftware = videoDecoderPreference == "preferSoftware"
         if (path.allowConversion && !isMusic) {
@@ -727,6 +733,7 @@ internal class Media3Player : EventChannel.StreamHandler {
         }
         if (onExtensionFailure != null) dvPath = path
         val extractors = when {
+            videoProcessing?.get("clpi") != null -> clpiExtractors(videoProcessing["clpi"], subtitleParserFactory)
             tsCompatibility -> compatibleTsExtractors(subtitleParserFactory)
             onExtensionFailure != null -> playbackExtractors(path, subtitleParserFactory, ass)
             else -> streamingExtractors()
@@ -838,11 +845,11 @@ internal class Media3Player : EventChannel.StreamHandler {
         val onlineCache = if (
             offlineCacheKey == null && !isLive && !tsCompatibility && !streamingCacheClearPending.get()
         ) {
-            streamingCache.get(context, streamingCacheMaximumBytes)
+            streamingCache.ready(streamingCacheMaximumBytes)
         } else {
             null
         }
-        activeStreamingCache = onlineCache != null
+        activeStreamingCache = onlineCache != null || (streamingCacheMaximumBytes > 0 && !offlineOnly && !isLive && !tsCompatibility)
         val preloadedRange = previousPreload?.takeIf {
             onlineCache != null && it.cache === onlineCache &&
                 !streamingCacheScopeKey.isNullOrBlank() && it.headers == CoveNetworkPolicy.withUserAgent(mediaHeaders) &&
@@ -1002,6 +1009,17 @@ internal class Media3Player : EventChannel.StreamHandler {
             private var firstFrameAtMs: Long? = null
             private var runtimeRetryUsed = false
             private var rejectedProfile5 = false
+            init {
+                path.p5.failure = {
+                    if (isCurrentSession(player, session) && !rejectedProfile5) {
+                        rejectedProfile5 = true
+                        player.stop()
+                        path.p5.surface?.close()
+                        emit(player, session, mapOf("type" to "error", "category" to "decoder",
+                            "stage" to "decoder", "dvProfile" to 5, "message" to "DV P5 GL RPU 不可用，请切换 MPV"))
+                    }
+                }
+            }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (!isCurrentSession(player, session)) return
@@ -1028,6 +1046,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                     )
                 }
                 renderedVideo = true
+                preloadReadySession = session
                 if (firstFrameAtMs == null) firstFrameAtMs = SystemClock.elapsedRealtime()
                 Log.i(TAG, "first_frame session=${session.id} positionMs=${player.currentPosition}")
                 emit(
@@ -1075,17 +1094,7 @@ internal class Media3Player : EventChannel.StreamHandler {
 
             override fun onTracksChanged(tracks: Tracks) {
                 if (!isCurrentSession(player, session)) return
-                val profile5 = tracks.groups.any { group ->
-                    group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { index ->
-                        group.isTrackSelected(index) && group.getTrackFormat(index).codecs
-                            ?.lowercase(Locale.ROOT)?.let { it.startsWith("dvhe.05") || it.startsWith("dvh1.05") } == true &&
-                            group.getTrackFormat(index).let { format ->
-                                format.drmInitData == null && !DoviBridge.supportsStream(5,
-                                    format.codecs?.split('.')?.getOrNull(2)?.toIntOrNull(),
-                                    format.width, format.height, format.frameRate)
-                            }
-                    }
-                }
+                val profile5 = path.p5.unsupported(tracks)
                 if (profile5 && !rejectedProfile5 && !offlineOnly) {
                     rejectedProfile5 = true
                     player.pause()
@@ -2596,6 +2605,7 @@ internal class Media3Player : EventChannel.StreamHandler {
                 "videoDecoder" to videoDecoderName,
                 "audioOutput" to outputAudio,
                 "dvPath" to dvPath?.let { path ->
+                    if (path.p5.surface != null) return@let "DV P5 GL RPU"
                     if (path.synthesisStatus != null) return@let path.synthesisStatus
                     val track = path.conversion(videoFormat) ?: return@let null
                     val output = when {

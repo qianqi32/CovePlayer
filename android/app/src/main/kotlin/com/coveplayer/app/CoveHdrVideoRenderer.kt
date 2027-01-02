@@ -28,7 +28,7 @@ internal class CoveHdrVideoRenderer(
     handler: Handler,
     listener: VideoRendererEventListener,
     private val path: DvPlaybackPath,
-) : MediaCodecVideoRenderer(context, factory, selector, joiningMs, fallback, handler, listener, 50) {
+) : MediaCodecVideoRenderer(context, path.p5.wrap(factory), selector, joiningMs, fallback, handler, listener, 50) {
     private var hevc = false
     private var requireDv: Format? = null
     private var inspectNativeP7 = false
@@ -114,6 +114,12 @@ internal class CoveHdrVideoRenderer(
         val parts = format.codecs?.lowercase()?.split('.')
         val dv = if (format.drmInitData == null && parts?.firstOrNull() in listOf("dvhe", "dvh1"))
             parts?.getOrNull(1)?.toIntOrNull() else null
+        if (dv == 5 && path.p5.eligible(format)) {
+            requireDv = null
+            inspectNativeP7 = false
+            formatHolder.format = format.buildUpon().setSampleMimeType(MimeTypes.VIDEO_H265).build()
+            return super.onInputFormatChanged(formatHolder)
+        }
         inspectNativeP7 = dv == 7 && path.allowConversion && path.mode == DvConversionMode.DISABLED && DoviBridge.isAvailable()
         val convertedP8 = dv == 8 && path.conversion(format) != null
         requireDv = format.takeIf { dv == 5 || (dv == 7 && path.allowConversion) || convertedP8 }
@@ -132,6 +138,7 @@ internal class CoveHdrVideoRenderer(
 
     override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
         // 保留系统选轨能力，在首个样本交付前阻止未经处理的 HEVC 回退。
+        if (path.p5.surface != null && !buffer.isEncrypted) path.p5.tracker.onAccessUnit(buffer.data, buffer.timeUs)
         val dv = requireDv
         if (dv != null && codecInfo?.mimeType == MimeTypes.VIDEO_H265) {
             throw createRendererException(IllegalStateException("DV decoder unavailable"), dv,

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'bluray_clpi_index.dart';
 
 // UDF 的逻辑块和 MPLS 的时间戳使用不同的字节序。
 extension on ByteData {
@@ -19,6 +20,7 @@ typedef DiscTitle = ({List<DiscClip> clips, List<Duration> chapters});
 class BlurayIso {
   BlurayIso(this.size, this.read);
 
+  BlurayClpiIndex? index;
   final int size;
   final Future<Uint8List> Function(int offset, int length) read;
   static const _block = 2048;
@@ -288,11 +290,16 @@ class BlurayIso {
       if (address == null && selected.length > 1) {
         throw const FormatException('多片段蓝光缺少 CLPI 时间信息');
       }
+      final extents = await _file(streams[item.name]!);
       if (address != null) {
-        _validateClipStart(await _contents(address), item);
+        final data = await _contents(address);
+        _validateClipStart(data, item);
+        if (selected.length == 1) {
+          index = BlurayClpiIndex.cached(data, extents.fold<int>(0,(n,e)=>n+e.length),item.start,item.ticks,size);
+        }
       }
       clips.add((
-        extents: await _file(streams[item.name]!),
+        extents: extents,
         startTicks: item.start,
         ticks: item.ticks,
       ));

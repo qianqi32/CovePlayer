@@ -99,6 +99,7 @@ class PlayerUiPreferences {
     this.mpvHdrToneMapping = MpvHdrToneMapping.automatic,
     this.mpvHdrTargetPeakNits = 0,
     this.exoHdrMode = ExoHdrMode.original,
+    this.exoP5Rpu = true,
     this.exoInterpolation = false,
     this.mpvSmoothMotionEnabled = false,
     this.videoAudioMode = VideoAudioMode.original,
@@ -216,6 +217,7 @@ class PlayerUiPreferences {
   final MpvHdrToneMapping mpvHdrToneMapping;
   final int mpvHdrTargetPeakNits;
   final ExoHdrMode exoHdrMode;
+  final bool exoP5Rpu;
   final bool exoInterpolation;
   final bool mpvSmoothMotionEnabled;
   final VideoAudioMode videoAudioMode;
@@ -303,6 +305,7 @@ class PlayerUiPreferences {
     MpvHdrToneMapping? mpvHdrToneMapping,
     int? mpvHdrTargetPeakNits,
     ExoHdrMode? exoHdrMode,
+    bool? exoP5Rpu,
     bool? exoInterpolation,
     bool? mpvSmoothMotionEnabled,
     VideoAudioMode? videoAudioMode,
@@ -415,6 +418,7 @@ class PlayerUiPreferences {
     mpvHdrToneMapping: mpvHdrToneMapping ?? this.mpvHdrToneMapping,
     mpvHdrTargetPeakNits: mpvHdrTargetPeakNits ?? this.mpvHdrTargetPeakNits,
     exoHdrMode: exoHdrMode ?? this.exoHdrMode,
+    exoP5Rpu: exoP5Rpu ?? this.exoP5Rpu,
     exoInterpolation: exoInterpolation ?? this.exoInterpolation,
     mpvSmoothMotionEnabled:
         mpvSmoothMotionEnabled ?? this.mpvSmoothMotionEnabled,
@@ -504,6 +508,7 @@ class PlayerUiPreferences {
     'mpvHdrToneMapping': mpvHdrToneMapping.name,
     'mpvHdrTargetPeakNits': mpvHdrTargetPeakNits,
     'exoHdrMode': exoHdrMode.name,
+    'exoP5Rpu': exoP5Rpu,
     'exoInterpolation': exoInterpolation,
     'mpvSmoothMotionEnabled': mpvSmoothMotionEnabled,
     'videoAudioMode': videoAudioMode.name,
@@ -549,6 +554,7 @@ class PlayerUiPreferences {
 
   static PlayerUiPreferences? fromJson(Object? value) {
     if (value is! Map) return null;
+    if (value.containsKey('exoP5Rpu') && value['exoP5Rpu'] is! bool) return null;
     final routes = value['audioRouteDelays'];
     if (routes != null &&
         (routes is! Map ||
@@ -691,6 +697,7 @@ class PlayerUiPreferences {
           mpvHdrToneMapping == other.mpvHdrToneMapping &&
           mpvHdrTargetPeakNits == other.mpvHdrTargetPeakNits &&
           exoHdrMode == other.exoHdrMode &&
+          exoP5Rpu == other.exoP5Rpu &&
           exoInterpolation == other.exoInterpolation &&
           mpvSmoothMotionEnabled == other.mpvSmoothMotionEnabled &&
           videoAudioMode == other.videoAudioMode &&
@@ -775,6 +782,7 @@ class PlayerUiPreferences {
     mpvHdrToneMapping,
     mpvHdrTargetPeakNits,
     exoHdrMode,
+    exoP5Rpu,
     exoInterpolation,
     mpvSmoothMotionEnabled,
     videoAudioMode,

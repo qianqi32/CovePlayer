@@ -16,7 +16,7 @@ void requires(String path, List<String> references) {
 void main() {
   test('Android 专属字幕和本机解码设置登记与检索', () {
     for (final path in ['docs/PLATFORM_PARITY.md','lib/features/home/home_settings_search.dart']) {
-      requires(path, ['Exo 特效字幕渲染模式', '重置本机解码兼容记录']);
+      requires(path, ['Exo 特效字幕渲染模式', '重置本机解码兼容记录', 'DV P5 GPU 兼容渲染']);
     }
   });
 

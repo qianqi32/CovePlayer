@@ -83,6 +83,15 @@ extension _HomeSettingsExo on _SettingsTabState {
       ),
     ),
     CoveSettingsSwitchTile(
+      icon: Icons.hdr_on_outlined,
+      title: 'DV P5 GPU 兼容渲染',
+      subtitle: '无原生 P5 解码时尝试使用 HEVC Main10 和 OpenGL 转为 SDR，失败时提示切换 MPV。',
+      value: preferences.playerUiPreferences.exoP5Rpu,
+      onChanged: (enabled) => preferences.setPlayerUiPreferences(
+        preferences.playerUiPreferences.copyWith(exoP5Rpu: enabled),
+      ),
+    ),
+    CoveSettingsSwitchTile(
       icon: Icons.slow_motion_video_outlined,
       title: context.l10n.text('AI 插帧（实验）'),
       subtitle: context.l10n.text(

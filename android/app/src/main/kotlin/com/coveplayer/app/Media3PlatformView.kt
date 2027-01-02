@@ -52,6 +52,7 @@ internal class Media3ViewFactory(
         val videoProcessing = parameters["videoProcessing"] as? Map<*, *>
         val streamingCacheSizeBytes =
             (parameters["streamingCacheSizeBytes"] as? Number)?.toLong() ?: 0L
+        media3Player.warmStreaming(context, streamingCacheSizeBytes)
         val clearCacheAfterPlayback =
             parameters["clearCacheAfterPlayback"] as? Boolean ?: false
         val bufferTimeLimitSeconds =

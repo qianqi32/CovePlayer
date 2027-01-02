@@ -17,6 +17,7 @@ internal enum class VideoFallback(val stage: String) {
 
 @UnstableApi
 internal class DvPlaybackPath(context: Context) {
+    val p5 = DvP5Adapter()
     @Volatile var mode = DoviBridge.getConversionMode(context)
     private val convertedTracks = mutableMapOf<String?, DoviConvertingTrackOutput>()
 

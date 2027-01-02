@@ -173,6 +173,7 @@ PlayerUiPreferences _decodePlayerUi(Map value, int rewind, int forward) {
       MpvHdrToneMapping.automatic,
     ),
     exoHdrMode: choice(ExoHdrMode.values, 'exoHdrMode', ExoHdrMode.original),
+    exoP5Rpu: readBool('exoP5Rpu', true),
     exoInterpolation: readBool('exoInterpolation', false),
     mpvSmoothMotionEnabled: readBool('mpvSmoothMotionEnabled', false),
     mpvHdrTargetPeakNits: switch (value['mpvHdrTargetPeakNits']) {

@@ -7,6 +7,8 @@
 | [外部调用](URL_SCHEME.md) | 关于页示例，Android VIEW 支持播放和导服链接。播放限 HTTP(S) 和安全请求头 | 在「关于」注册 Windows 文件关联后支持播放和导服链接，使用相同的参数校验 |
 | Exo 特效字幕渲染模式与渲染上限 | OpenGL / Canvas，不限制或 1080p / 720p | 仅 Android 使用 Media3 |
 | 重置本机解码兼容记录 | MPV 按机型与编码记忆故障 | 仅 Android 使用 MediaCodec 规避 |
+| DV P5 GPU 兼容渲染 | 支持 GL_EXT_YUV_target 时使用 Media3，失败转 MPV 提示 | Android MediaCodec 专属，桌面由 MPV 处理 |
+| 蓝光原盘 | 单段 CLPI 索引快跳，多段 MPV EDL | MPV EDL，共用原盘块缓存 |
 | ASS 字体回退 | Media3 在初始化 libass 前配置 Fontconfig | 使用桌面播放引擎的字体机制，不加载 Android Media3 |
 | TMDB 发现 | 推荐横栏可切换趋势周期、追番日期，更多页支持筛选和分页 | 共用推荐组件、筛选、分页与详情入口 |
 | 播放控制栏 | 停留时间可选常驻，仍可手动显隐。可单独常显顶部系统状态栏 | 共用常驻和手动显隐。系统状态栏仅适用于 Android，Windows 使用桌面窗口控件 |
