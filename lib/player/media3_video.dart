@@ -64,6 +64,8 @@ class Media3Video extends StatefulWidget {
     required this.mediaSessionEnabled,
     this.normalizeMovies = false,
     this.boostDialogue = false,
+    this.exoAssRenderMode = ExoAssRenderMode.openGl,
+    this.exoAssMaxRenderPixels = 0,
     required this.exoLibassEnabled,
     this.exoHdrMode = ExoHdrMode.original,
     this.exoInterpolation = false,
@@ -161,6 +163,8 @@ class Media3Video extends StatefulWidget {
   final bool mediaSessionEnabled;
   final bool normalizeMovies;
   final bool boostDialogue;
+  final ExoAssRenderMode exoAssRenderMode;
+  final int exoAssMaxRenderPixels;
   final bool exoLibassEnabled;
   final ExoHdrMode exoHdrMode;
   final bool exoInterpolation;
@@ -226,9 +230,11 @@ class _Media3VideoState extends State<Media3Video> {
               },
             )
             .toList(),
-        'subtitlePolicy': SubtitlePlaybackPolicy.platformParametersFor(
-          widget.subtitleFontPath,
-        ),
+        'subtitlePolicy': {
+          ...SubtitlePlaybackPolicy.platformParametersFor(widget.subtitleFontPath),
+          'exoAssRenderMode': widget.exoAssRenderMode.name,
+          'exoAssMaxRenderPixels': widget.exoAssMaxRenderPixels,
+        },
         'startPositionMs': widget.startPosition.inMilliseconds,
         'engine': widget.engine.name,
         'bufferPreset': widget.bufferPreset.name,

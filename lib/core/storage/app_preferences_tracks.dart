@@ -461,6 +461,19 @@ extension AppPreferencesTracks on AppPreferences {
     );
   }
 
+  Future<void> setExoAssRenderMode(ExoAssRenderMode mode) async {
+    await _storage.write(key: AppPreferences._exoAssModeKey, value: mode.name);
+    _exoAssRenderMode = mode;
+    notifyListeners();
+  }
+
+  Future<void> setExoAssMaxRenderPixels(int pixels) async {
+    if (!AppPreferences._assPixels.contains(pixels)) throw ArgumentError.value(pixels);
+    await _storage.write(key: AppPreferences._exoAssPixelsKey, value: '$pixels');
+    _exoAssMaxRenderPixels = pixels;
+    notifyListeners();
+  }
+
   Future<void> setExoLibassEnabled(bool value) async {
     if (_exoLibassEnabled == value) return;
     _exoLibassEnabled = value;

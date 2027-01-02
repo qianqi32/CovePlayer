@@ -192,3 +192,7 @@ native notices when packaging Windows releases.
   shaders, fonts, generated notices, or native binary notice material.
 - When upgrading a direct dependency or a native binary distribution, refresh
   this inventory and review its generated notices before publishing.
+
+## Playback engineering references
+
+PrismPlayer v0.15.128 (GPL-3.0-or-later) and Findroid (GPL-3.0). Thanks to their contributors for the playback, network recovery and device compatibility techniques adapted for CovePlayer.

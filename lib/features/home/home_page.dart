@@ -91,6 +91,7 @@ import '../player/offline_download.dart';
 import '../player/offline_downloads_page.dart';
 import '../../player/media3_video.dart';
 import '../../player/mpv_online_cache.dart';
+import '../../player/mpv_device_compat_policy.dart';
 import '../../player/subtitle_font_store.dart';
 import '../servers/batch_server_import.dart';
 import '../servers/player_migration_page.dart';

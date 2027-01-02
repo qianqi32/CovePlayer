@@ -7,10 +7,15 @@ import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.tanh
 import kotlin.math.roundToInt
+
+internal fun softLimit(value: Double): Double =
+    if (abs(value) <= 0.85) value else Math.copySign(0.85 + 0.15 * tanh((abs(value) - 0.85) / 0.15), value)
 
 @UnstableApi
 internal class VolumeGainProcessor : BaseAudioProcessor() {
+    var limitDownmix = false
     @Volatile private var gain = 1.0
 
     fun setGain(db: Int) {
@@ -25,17 +30,12 @@ internal class VolumeGainProcessor : BaseAudioProcessor() {
         if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val factor = gain
-        if (factor == 1.0) {
+        if (factor == 1.0 && !limitDownmix) {
             output.put(inputBuffer)
         } else {
             while (inputBuffer.hasRemaining()) {
                 val sample = inputBuffer.short * factor
-                val peak = abs(sample)
-                // 低电平保持线性，峰值从 0.8 满幅起逐渐压缩到 16 位范围内。
-                val limited = if (peak <= 26214) sample else {
-                    val excess = peak - 26214
-                    Math.copySign(26214 + 6553 * excess / (6553 + excess), sample)
-                }
+                val limited = softLimit(sample / 32768.0) * 32767.0
                 output.putShort(limited.roundToInt().toShort())
             }
         }

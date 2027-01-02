@@ -6,7 +6,9 @@ import android.graphics.SurfaceTexture
 import android.view.TextureView
 import java.util.concurrent.atomic.AtomicLong
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.view.View
+import io.github.peerless2012.ass.media.widget.AssSubtitleCanvasView
+import io.github.peerless2012.ass.media.widget.AssSubtitleRender
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -36,9 +38,10 @@ internal class Media3Libass(
         Media3LibassFontconfig.ensureConfigured(context, policy.fallbackFontAsset, policy.customFontPath)
     }
 
-    private val handler = AssHandler(AssRenderType.OVERLAY_OPEN_GL)
+    private val handler = AssHandler(if (policy.ass.canvas) AssRenderType.OVERLAY_CANVAS else AssRenderType.OVERLAY_OPEN_GL)
     private val assParserFactory = AssSubtitleParserFactory(handler)
-    private var overlay: AssSubtitleTextureView? = null
+    private var overlay: View? = null
+    private var renderer: AssSubtitleRender? = null
     private var customFontPath = policy.customFontPath
     private var selectedSidecar = false
     private var manualOffsetUs = 0L
@@ -96,15 +99,18 @@ internal class Media3Libass(
         detach()
         setFontScale(scale)
         val subtitleView = view.subtitleView ?: return
+        correctionUs = 0L
+        if (policy.ass.canvas) {
+            val canvas = AssSubtitleCanvasView(view.context, handler)
+            renderer = canvas
+            overlay = policy.ass.attach(subtitleView, canvas)
+            handler.videoTimeCallback = { canvas.requestRender(it - renderOffsetUs) }
+            refresh()
+            return
+        }
         val texture = AssSubtitleTextureView(view.context, handler)
-        subtitleView.addView(
-            texture,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        overlay = texture
+        renderer = texture
+        overlay = policy.ass.attach(subtitleView, texture)
         // TextureView 更新回调反映字幕合成时间。只采集能与视频帧配对的样本，
         // 以中位数抵消偶发调度延迟，避免将拖动和暂停计入偏移。
         val target = AtomicLong()
@@ -138,6 +144,7 @@ internal class Media3Libass(
         handler.videoTimeCallback = null
         overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
         overlay = null
+        renderer = null
     }
 
     fun updateTracks(tracks: Tracks) {
@@ -207,7 +214,7 @@ internal class Media3Libass(
 
     private fun refresh() {
         if (handler.videoTime >= 0) {
-            overlay?.requestRender(handler.videoTime - renderOffsetUs + correctionUs)
+            renderer?.requestRender(handler.videoTime - renderOffsetUs + correctionUs)
         }
     }
 }

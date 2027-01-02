@@ -315,6 +315,8 @@ extension AppPreferencesBackupValidation on AppPreferences {
       AppPreferences._exoStartupBufferSecondsValues,
     );
     _validateBool(value, 'exoHlsPrefetchEnabled');
+    _validateEnum(value, 'exoAssRenderMode', ExoAssRenderMode.values);
+    _validateAllowedInt(value, 'exoAssMaxRenderPixels', AppPreferences._assPixels);
     _validateBool(value, 'exoLibassEnabled');
     _validateEnum(value, 'defaultOrientation', PlayerDefaultOrientation.values);
     _validateBool(value, 'centerDoubleTapEnabled');

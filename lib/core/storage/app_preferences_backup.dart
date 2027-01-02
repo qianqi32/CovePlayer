@@ -176,6 +176,8 @@ extension AppPreferencesBackup on AppPreferences {
     'mpvDecoderPreference': _mpvDecoderPreference.name,
     'exoVideoDecoderPreference': _exoVideoDecoderPreference.name,
     'exoAudioDecoderPreference': _exoAudioDecoderPreference.name,
+    'exoAssRenderMode': _exoAssRenderMode.name,
+    'exoAssMaxRenderPixels': _exoAssMaxRenderPixels,
     'exoLibassEnabled': _exoLibassEnabled,
     'bufferTimeLimit': _bufferTimeLimit.name,
     'bufferByteLimit': _bufferByteLimit.name,
@@ -870,6 +872,8 @@ extension AppPreferencesBackup on AppPreferences {
     _exoAudioDecoderPreference =
         _decoderPreferenceFor(value['exoAudioDecoderPreference'] as String?) ??
         _decoderPreference;
+    _exoAssRenderMode = value['exoAssRenderMode'] == 'canvas' ? ExoAssRenderMode.canvas : ExoAssRenderMode.openGl;
+    _exoAssMaxRenderPixels = value['exoAssMaxRenderPixels'] as int? ?? 0;
     _exoLibassEnabled = value['exoLibassEnabled'] as bool? ?? true;
     _bufferTimeLimit =
         _bufferTimeLimitFor(value['bufferTimeLimit'] as String?) ??

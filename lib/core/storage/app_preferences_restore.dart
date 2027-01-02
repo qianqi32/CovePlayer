@@ -89,6 +89,8 @@ extension AppPreferencesRestore on AppPreferences {
       AppPreferences._exoBufferPresetKey,
       AppPreferences._exoStartupBufferSecondsKey,
       AppPreferences._exoHlsPrefetchEnabledKey,
+      AppPreferences._exoAssModeKey,
+      AppPreferences._exoAssPixelsKey,
       AppPreferences._exoLibassEnabledKey,
       AppPreferences._accentColorKey,
       AppPreferences._accentColorsKey,
@@ -777,6 +779,9 @@ extension AppPreferencesRestore on AppPreferences {
           values[AppPreferences._exoAudioDecoderPreferenceKey],
         ) ??
         _decoderPreference;
+    _exoAssRenderMode = values[AppPreferences._exoAssModeKey] == 'canvas' ? ExoAssRenderMode.canvas : ExoAssRenderMode.openGl;
+    final pixels = int.tryParse(values[AppPreferences._exoAssPixelsKey] ?? '');
+    _exoAssMaxRenderPixels = AppPreferences._assPixels.contains(pixels) ? pixels! : 0;
     _exoLibassEnabled = values[AppPreferences._exoLibassEnabledKey] != 'false';
     _bufferTimeLimit =
         _bufferTimeLimitFor(values[AppPreferences._bufferTimeLimitKey]) ??

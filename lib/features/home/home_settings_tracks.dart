@@ -288,6 +288,31 @@ extension _HomeSettingsTracks on _SettingsTabState {
       valueLabel: '${(preferences.secondarySubtitleScale * 100).round()}%',
       onChanged: preferences.setSecondarySubtitleScale,
     ),
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+      CoveSettingsChoiceTile<ExoAssRenderMode>(
+        icon: Icons.subtitles_outlined,
+        title: 'Exo 特效字幕渲染模式',
+        subtitle: 'OpenGL 默认加速，遇到显示异常可改用 Canvas。重新打开视频生效。',
+        value: preferences.exoAssRenderMode,
+        choices: const [
+          CoveSettingsChoice(value: ExoAssRenderMode.openGl, label: 'OpenGL'),
+          CoveSettingsChoice(value: ExoAssRenderMode.canvas, label: 'Canvas'),
+        ],
+        onSelected: preferences.setExoAssRenderMode,
+      ),
+      CoveSettingsChoiceTile<int>(
+        icon: Icons.aspect_ratio,
+        title: '特效字幕渲染上限',
+        subtitle: '限制高分屏上的字幕绘制开销，重新打开视频生效。',
+        value: preferences.exoAssMaxRenderPixels,
+        choices: const [
+          CoveSettingsChoice(value: 0, label: '不限制'),
+          CoveSettingsChoice(value: 2073600, label: '1080p'),
+          CoveSettingsChoice(value: 921600, label: '720p'),
+        ],
+        onSelected: preferences.setExoAssMaxRenderPixels,
+      ),
+    ],
     CoveSettingsTile(
       icon: Icons.font_download_outlined,
       title: context.l10n.text('自定义字幕字体'),

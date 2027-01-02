@@ -10,6 +10,7 @@ import '../core/network/parallel_range_proxy.dart';
 import 'mpv_network_policy.dart';
 import 'relay_socket_stub.dart' if (dart.library.io) 'relay_socket_io.dart';
 import 'mpv_online_cache.dart';
+import 'signed_url_policy.dart';
 import 'playback_startup.dart';
 
 /// MPV 的 TLS 握手被对端拒绝时，用应用的 HTTPS 客户端读取同一媒体。
@@ -407,11 +408,10 @@ class MpvTlsRelay {
           (int.tryParse(response.headers['age'] ?? '') ?? 0).clamp(0, 3600);
       final expires = _now().add(Duration(seconds: ttl));
       if (deadline == null || expires.isBefore(deadline)) deadline = expires;
-      final epoch = int.tryParse(
-        url.queryParameters['expires'] ?? url.queryParameters['exp'] ?? '',
-      );
-      if (epoch != null && epoch > 0 && epoch < 100000000000) {
-        final signed = DateTime.fromMillisecondsSinceEpoch((epoch - 15) * 1000);
+      final now = _now();
+      final remaining = signedUrlRemainingSeconds(url, now.millisecondsSinceEpoch ~/ 1000);
+      if (remaining != null) {
+        final signed = now.add(Duration(seconds: remaining - 45));
         if (signed.isBefore(deadline)) deadline = signed;
       }
       final contentRange = response.headers['content-range'] ?? '';

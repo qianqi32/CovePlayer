@@ -92,6 +92,7 @@ Future<void> applyMpvNetworkRequestOptions(
   required Map<String, String> headers,
   Uri? source,
   bool reconnect = true,
+  bool verifiedDirect = false,
   bool skipDurationProbe = false,
   bool hdr = false,
 }) => Future.value();

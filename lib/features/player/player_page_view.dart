@@ -466,6 +466,8 @@ extension _PlayerPageView on _PlayerPageState {
                                   .preferences
                                   .playerUiPreferences
                                   .boostDialogue,
+                              exoAssRenderMode: _preferences.exoAssRenderMode,
+                              exoAssMaxRenderPixels: _preferences.exoAssMaxRenderPixels,
                               exoLibassEnabled: _preferences.exoLibassEnabled,
                               exoHdrMode: widget
                                   .preferences

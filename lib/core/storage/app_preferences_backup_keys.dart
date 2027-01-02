@@ -256,6 +256,8 @@ const _localConfigurationKeys = <String>{
   'mpvDecoderPreference',
   'exoVideoDecoderPreference',
   'exoAudioDecoderPreference',
+  'exoAssRenderMode',
+  'exoAssMaxRenderPixels',
   'exoLibassEnabled',
   'bufferTimeLimit',
   'bufferByteLimit',

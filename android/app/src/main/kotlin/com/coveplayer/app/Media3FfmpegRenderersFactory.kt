@@ -56,6 +56,7 @@ internal class Media3FfmpegRenderersFactory(
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink? {
         val builder = DefaultAudioSink.Builder(context)
+        gain.limitDownmix = boostDialogue
         if (boostDialogue) builder.setAudioProcessors(arrayOf(dialogueMixer(), gain))
         else builder.setAudioProcessors(arrayOf(gain))
         fun reject(format: Format): Boolean {

@@ -31,6 +31,7 @@ class MpvNetworkPolicy {
     Uri source,
     String current, {
     required bool enabled,
+    bool verifiedDirect = false,
     bool skipDurationProbe = false,
   }) {
     if (!const {'http', 'https'}.contains(source.scheme)) return null;
@@ -39,7 +40,7 @@ class MpvNetworkPolicy {
         .map((part) => part.split('=').first.trim())
         .toSet();
     final additions = [
-      if (!keys.contains('multiple_requests')) 'multiple_requests=1',
+      if (verifiedDirect && !keys.contains('multiple_requests')) 'multiple_requests=1',
       if (enabled && !keys.contains('reconnect')) 'reconnect=1',
       if (enabled && !keys.contains('reconnect_streamed'))
         'reconnect_streamed=1',

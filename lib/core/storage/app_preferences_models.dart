@@ -7,6 +7,8 @@ import '../domain/video_audio_processing.dart';
 part 'player_ui_preferences.dart';
 part 'player_ui_decode.dart';
 
+enum ExoAssRenderMode { openGl, canvas }
+
 enum EpisodePanelStyle { bottom, side }
 
 enum PlaybackFallbackEngine { off, mpv, mdk }
@@ -586,6 +588,8 @@ class PlaybackPreferences {
     this.danmakuTimeOffsetMilliseconds = 0,
     this.playbackVersionPreference = PlaybackVersionPreference.automatic,
     this.livePlaybackPreference = LivePlaybackPreference.automatic,
+    this.exoAssRenderMode = ExoAssRenderMode.openGl,
+    this.exoAssMaxRenderPixels = 0,
     this.exoLibassEnabled = true,
     this.backgroundPlaybackBehavior = BackgroundPlaybackBehavior.pause,
     this.mediaSessionEnabled = true,
@@ -706,6 +710,8 @@ class PlaybackPreferences {
   final int danmakuTimeOffsetMilliseconds;
   final PlaybackVersionPreference playbackVersionPreference;
   final LivePlaybackPreference livePlaybackPreference;
+  final ExoAssRenderMode exoAssRenderMode;
+  final int exoAssMaxRenderPixels;
   final bool exoLibassEnabled;
   final BackgroundPlaybackBehavior backgroundPlaybackBehavior;
   final bool mediaSessionEnabled;

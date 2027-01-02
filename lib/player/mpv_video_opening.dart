@@ -1,6 +1,44 @@
 part of 'mpv_video.dart';
 
 extension _MpvOpening on _MpvVideoState {
+  Future<bool> _configureMediaProxy(Uri? proxyUri) async {
+    // 本机中继已由应用 HTTP 客户端执行代理策略，只有直接播放才配置 MPV 代理。
+    if (_tlsRelay == null && proxyUri != null) {
+      try {
+        await runMpvCommand(_player, [
+          'set',
+          'http-proxy',
+          proxyUri.toString(),
+        ], throwOnError: true);
+      } on Object {
+        widget.onError(MpvNetworkPolicy.proxyConfigurationFailure);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<MpvDirect?>? _probeDirect(
+    Uri mediaUrl,
+    Map<String, String> requestHeaders,
+  ) {
+    Future<MpvDirect?>? probing;
+    if (!kIsWeb &&
+        _tlsRelay == null &&
+        const {'http', 'https'}.contains(mediaUrl.scheme)) {
+      _signed = MpvSignedUrlSession(
+        mediaUrl,
+        requestHeaders,
+        _resumeDirect,
+        onExhausted: () {
+          if (!_disposed) widget.onError('直链续期失败，请重试');
+        },
+      );
+      probing = _signed!.resolve();
+    }
+    return probing;
+  }
+
   // 在 loadfile 前完成首次输出绑定，避免首帧阶段再切换 vo 并触发精确 seek。
   Future<void> _prepareAndroidSurface() async {
     final width = widget.initialVideoWidth;
@@ -63,10 +101,31 @@ extension _MpvOpening on _MpvVideoState {
     );
   }
 
+  Future<void> _resumeDirect(MpvDirect direct) async {
+    try {
+      await _openingMedia;
+      if (_disposed) return;
+      final state = _player.state;
+      if (_reportedEnd) return;
+      await _openPreparedMedia(
+        direct.url.toString(),
+        direct.headers,
+        verified: true,
+        resume: state.position,
+        play: state.playing,
+      );
+    } on Object {
+      if (!_disposed) widget.onError('直链续播失败，请重试');
+    }
+  }
+
   Future<void> _openPreparedMedia(
     String mediaUrl,
-    Map<String, String> requestHeaders,
-  ) async {
+    Map<String, String> requestHeaders, {
+    required bool verified,
+    Duration? resume,
+    bool? play,
+  }) async {
     final openStopwatch = Stopwatch()..start();
     RuntimeDiagnosticLog.instance.record(
       level: RuntimeDiagnosticLevel.info,
@@ -87,6 +146,7 @@ extension _MpvOpening on _MpvVideoState {
       headers: requestHeaders,
       source: widget.source.url,
       reconnect: widget.reconnect,
+      verifiedDirect: verified,
       skipDurationProbe: widget.skipDurationProbe,
       hdr: widget.hdr || widget.dolbyVisionFixEnabled,
     );
@@ -102,6 +162,9 @@ extension _MpvOpening on _MpvVideoState {
         defaultTargetPlatform == TargetPlatform.android &&
         native is NativePlayer &&
         !widget.isMusic) {
+      await MpvDeviceCompatPolicy.load();
+      if (_disposed) return;
+      if (_compat.audioTrack) await native.setProperty('ao', 'audiotrack');
       native.onPreloaded = () => _routeDolbyVision(native);
     }
     widget.source.startup?.opening();
@@ -109,11 +172,13 @@ extension _MpvOpening on _MpvVideoState {
       Media(
         mediaUrl,
         httpHeaders: requestHeaders,
-        start: widget.startPosition > Duration.zero
-            ? widget.startPosition
-            : null,
+        start:
+            resume ??
+            (widget.startPosition > Duration.zero
+                ? widget.startPosition
+                : null),
       ),
-      play: widget.controller.playWhenOpened,
+      play: widget.controller.playWhenOpened && (play ?? true),
     );
     _openingMedia = opening;
     final apply = _presentation;
@@ -218,14 +283,31 @@ extension _MpvOpening on _MpvVideoState {
     }
     final level = log.level.trim().toLowerCase();
     final isError = level == 'error' || level == 'fatal';
+    if (isError && !_switchingDecoder && _compat.device.isNotEmpty) {
+      final gpu = log.prefix.startsWith('vo/gpu-next');
+      if ((gpu ||
+              log.prefix == 'vd' ||
+              log.prefix.startsWith('ffmpeg/video')) &&
+          RegExp(
+            gpu
+                ? 'failed to (initialize|create|render)'
+                : 'mediacodec.*fail|failed to (open|initialize).*mediacodec',
+            caseSensitive: false,
+          ).hasMatch(log.text)) {
+        unawaited(_fallbackDecoder(gpu));
+      }
+    }
     final isWarning = level == 'warn' || level == 'warning';
     // media_kit 的错误流会漏掉 FFmpeg 的 HTTP 警告，只保留明确的状态码。
     if ((isWarning || isError) &&
-        !_primaryMediaReady.isCompleted &&
         !_reportedOpenFailure &&
         log.prefix.startsWith('ffmpeg')) {
       final status = MpvNetworkPolicy.httpFailureStatus(log.text);
-      if (status != null) _handlePlayerError('HTTP error $status');
+      if (status != null) {
+        _handlePlayerError('HTTP error $status');
+      } else if (widget.reconnect && _primaryMediaReady.isCompleted) {
+        _signed?.recover(log.text);
+      }
     }
     if (defaultTargetPlatform == TargetPlatform.android &&
         !_dvSoftwareRetry &&
@@ -358,7 +440,11 @@ extension _MpvOpening on _MpvVideoState {
   Future<void> _routeDolbyVision(NativePlayer native) async {
     try {
       await _restoreDv(native);
-      if (widget.dolbyVisionMode == MpvDolbyVisionMode.off) return;
+      if (_compat.gpuNextBroken &&
+          await native.getProperty('vo') == 'gpu-next') {
+        native.useAndroidGpuNext = false;
+        await native.setProperty('vo', 'gpu');
+      }
       final count =
           int.tryParse(await native.getProperty('track-list/count')) ?? 0;
       for (var index = 0; index < count; index++) {
@@ -366,6 +452,14 @@ extension _MpvOpening on _MpvVideoState {
         if (await native.getProperty('$track/type') != 'video' ||
             await native.getProperty('$track/albumart') == 'yes') {
           continue;
+        }
+        _codec = await native.getProperty('$track/codec');
+        final current = await native.getProperty('hwdec');
+        final adjusted = _compat.hwdec(current, _codec);
+        if (adjusted != current) await native.setProperty('hwdec', adjusted);
+        if (widget.dolbyVisionMode == MpvDolbyVisionMode.off ||
+            _compat.gpuNextBroken) {
+          return;
         }
         final profile = int.tryParse(
           await native.getProperty('$track/dolby-vision-profile'),
@@ -381,7 +475,8 @@ extension _MpvOpening on _MpvVideoState {
           profiles: codecs,
           history: MpvDvCache.local.state(profile!),
         );
-        final reshape = plan.hwdec == 'no';
+        final hwdec = _compat.hwdec(plan.hwdec, _codec);
+        final reshape = hwdec == 'no';
         await _beginDv(native, plan);
         final mode = convert
             ? 'convert'
@@ -405,7 +500,7 @@ extension _MpvOpening on _MpvVideoState {
           ].join(','),
           throwOnError: true,
         );
-        await native.setProperty('hwdec', plan.hwdec, throwOnError: true);
+        await native.setProperty('hwdec', hwdec, throwOnError: true);
         native.useAndroidGpuNext = true;
         final wid = int.tryParse(await native.getProperty('wid'));
         if (wid != null && wid != 0 && wid != -1) {
@@ -481,6 +576,33 @@ extension _MpvOpening on _MpvVideoState {
     }
   }
 
+  Future<void> _fallbackDecoder(bool gpu) async {
+    final native = _player.platform;
+    if (native is! NativePlayer || _disposed) return;
+    _switchingDecoder = true;
+    try {
+      final key = gpu ? 'vo' : 'hwdec';
+      final previous = await native.getProperty(key);
+      if (gpu
+          ? previous != 'gpu-next'
+          : !const {'mediacodec', 'mediacodec-copy'}.contains(previous)) {
+        return;
+      }
+      await _compat.record(previous, _codec);
+      if (_disposed) return;
+      if (gpu) native.useAndroidGpuNext = false;
+      await native.setProperty(
+        key,
+        gpu ? 'gpu' : _compat.hwdec(previous, _codec),
+        throwOnError: true,
+      );
+    } on Object {
+      if (!_disposed) widget.onError('解码兼容模式切换失败');
+    } finally {
+      _switchingDecoder = false;
+    }
+  }
+
   void _handlePlayerError(Object error) {
     if (_disposed || _reportedOpenFailure) return;
     final message = WebPlaybackPolicy.errorMessage(error, web: kIsWeb).trim();
@@ -505,6 +627,8 @@ extension _MpvOpening on _MpvVideoState {
         );
       } else if (MpvNetworkPolicy.isSubtitleError(message)) {
         widget.onError(message);
+      } else if (widget.reconnect) {
+        _signed?.recover(message);
       }
       return;
     }

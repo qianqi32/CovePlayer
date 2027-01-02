@@ -172,10 +172,11 @@ Future<void> applyMpvNetworkRequestOptions(
   required Map<String, String> headers,
   Uri? source,
   bool reconnect = true,
+  bool verifiedDirect = false,
   bool skipDurationProbe = false,
   bool hdr = false,
 }) => implementation.applyMpvNetworkRequestOptions(
-  skipDurationProbe: skipDurationProbe,
+  verifiedDirect: verifiedDirect, skipDurationProbe: skipDurationProbe,
   player,
   headers: headers,
   source: source,

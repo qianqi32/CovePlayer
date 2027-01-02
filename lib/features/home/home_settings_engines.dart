@@ -105,6 +105,19 @@ extension _HomeSettingsEngines on _SettingsTabState {
         ],
         onSelected: preferences.setMpvStreamingCacheSize,
       ),
+      if (defaultTargetPlatform == TargetPlatform.android)
+        CoveSettingsTile(
+          icon: Icons.restore,
+          title: '重置本机解码兼容记录',
+          onTap: () async {
+            try {
+              await MpvDeviceCompatPolicy.reset();
+              if (context.mounted) showCoveFeedback(context, '已重置，下次播放生效');
+            } on Object {
+              if (context.mounted) showCoveFeedback(context, '重置失败');
+            }
+          },
+        ),
       _cacheUsageTile(context, mpv: true),
       CoveSettingsTile(
         icon: Icons.delete_outline,

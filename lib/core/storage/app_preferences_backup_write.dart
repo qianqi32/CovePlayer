@@ -489,6 +489,8 @@ extension _BackupWrite on AppPreferences {
         key: AppPreferences._exoStartupBufferSecondsKey,
         value: '$_exoStartupBufferSeconds',
       ),
+      _storage.write(key: AppPreferences._exoAssModeKey, value: _exoAssRenderMode.name),
+      _storage.write(key: AppPreferences._exoAssPixelsKey, value: '$_exoAssMaxRenderPixels'),
       _storage.write(
         key: AppPreferences._exoLibassEnabledKey,
         value: '$_exoLibassEnabled',

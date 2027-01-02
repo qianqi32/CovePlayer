@@ -302,6 +302,9 @@ class AppPreferences extends ChangeNotifier {
   static const _musicSoundPreferencesKey = 'music_sound_preferences';
   static const _musicCacheEnabledKey = 'music_cache_enabled';
   static const _musicCacheSizeKey = 'music_cache_size';
+  static const _exoAssModeKey = 'exo_ass_render_mode';
+  static const _exoAssPixelsKey = 'exo_ass_max_pixels';
+  static const _assPixels = {0, 921600, 2073600};
   static const _exoLibassEnabledKey = 'exo_libass_enabled';
   static const _danmakuOpacityKey = 'danmaku_opacity';
   static const _danmakuBoldKey = 'danmaku_bold';
@@ -783,6 +786,8 @@ class AppPreferences extends ChangeNotifier {
   DecoderPreference _mpvDecoderPreference = DecoderPreference.automatic;
   DecoderPreference _exoVideoDecoderPreference = DecoderPreference.automatic;
   DecoderPreference _exoAudioDecoderPreference = DecoderPreference.automatic;
+  ExoAssRenderMode _exoAssRenderMode = ExoAssRenderMode.openGl;
+  int _exoAssMaxRenderPixels = 0;
   bool _exoLibassEnabled = true;
   BufferTimeLimit _bufferTimeLimit = BufferTimeLimit.seconds60;
   BufferByteLimit _bufferByteLimit = _defaultBufferLimit;
@@ -1082,6 +1087,8 @@ class AppPreferences extends ChangeNotifier {
   MusicSoundPreferences get musicSoundPreferences => _musicSoundPreferences;
   bool get musicCacheEnabled => _musicCacheEnabled;
   MusicCacheSize get musicCacheSize => _musicCacheSize;
+  ExoAssRenderMode get exoAssRenderMode => _exoAssRenderMode;
+  int get exoAssMaxRenderPixels => _exoAssMaxRenderPixels;
   bool get exoLibassEnabled => _exoLibassEnabled;
   double get danmakuOpacity => _danmakuOpacity;
   bool get danmakuBold => _danmakuBold;
@@ -1287,6 +1294,8 @@ class AppPreferences extends ChangeNotifier {
     danmakuTimeOffsetMilliseconds: _danmakuTimeOffsetMilliseconds,
     playbackVersionPreference: _playbackVersionPreference,
     livePlaybackPreference: _livePlaybackPreference,
+    exoAssRenderMode: _exoAssRenderMode,
+    exoAssMaxRenderPixels: _exoAssMaxRenderPixels,
     exoLibassEnabled: _exoLibassEnabled,
   );
 

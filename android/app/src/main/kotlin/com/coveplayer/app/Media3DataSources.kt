@@ -154,7 +154,7 @@ internal fun primaryMediaClient(
         val sameOrigin = target.host.equals(origin.host, true) && target.scheme == origin.scheme &&
             target.port == (if (origin.port != -1) origin.port else if (origin.scheme == "https") 443 else 80)
         if (sameOrigin) chain.proceed(request) else {
-            val safe = request.newBuilder()
+            val safe = request.newBuilder().removeHeader("Authorization").removeHeader("X-Emby-Token")
             headers.keys.filterNot { it.equals("User-Agent", true) || it.equals("Accept-Encoding", true) }
                 .forEach { safe.removeHeader(it) }
             chain.proceed(safe.build())
@@ -217,6 +217,7 @@ internal class SessionRedirectCache(
     }
 
     fun record(finalUrl: String, responseHeaders: Map<String, List<String>>) {
+        entry = null
         val parsed = runCatching { URI(finalUrl) }.getOrNull() ?: return
         val scheme = parsed.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return
@@ -278,9 +279,20 @@ internal class SessionRedirectCache(
             params[key] = value
         }
         var minRemaining: Long? = null
-        for (key in listOf("expires", "exp", "expire", "e")) {
+        params["auth_epoch"] = params["auth_key"]?.substringBefore('-').orEmpty()
+        params["ws_epoch"] = params["wsabstime"]?.removePrefix("0x")?.let {
+            (if (it.length == 8) it.toLongOrNull(16) else it.toLongOrNull())?.toString()
+        }.orEmpty()
+        val ttl = listOf("ttl", "valid", "duration", "expire_in", "timeout")
+            .firstNotNullOfOrNull { params[it]?.toLongOrNull()?.takeIf { n -> n in 0..Int.MAX_VALUE.toLong() } }
+        for (key in listOf("expires", "exp", "expire", "e", "expire_time", "expiretime",
+            "x-oss-expires", "etime", "auth_epoch", "ws_epoch", "t", "ts", "timestamp")) {
             val raw = params[key]?.trim() ?: continue
-            val epoch = raw.toLongOrNull() ?: continue
+            val n = raw.toLongOrNull() ?: continue
+            var epoch = if (n >= 1000000000000L) n / 1000 else n
+            if (key == "t" || key == "ts" || key == "timestamp") {
+                if (ttl != null) epoch += ttl else if (epoch <= nowSeconds + 60) continue
+            }
             if (epoch in 1_000_000_000L..9_999_999_999L) {
                 val remaining = epoch - nowSeconds
                 minRemaining = if (minRemaining == null) remaining else minOf(minRemaining, remaining)

@@ -144,6 +144,7 @@ internal data class NativeSubtitlePlaybackPolicy(
     val maximumSubtitleBytes: Long,
     val fallbackFontAsset: String,
     val customFontPath: String?,
+    val ass: AssSurfacePolicy = AssSurfacePolicy(),
 ) {
     companion object {
         fun from(raw: Any?): NativeSubtitlePlaybackPolicy {
@@ -165,6 +166,7 @@ internal data class NativeSubtitlePlaybackPolicy(
                 maximumSubtitleBytes,
                 fallbackFontAsset,
                 (values["customFontPath"] as? String)?.takeIf { it.isNotBlank() },
+                AssSurfacePolicy.from(values),
             )
         }
     }
@@ -873,7 +875,7 @@ class MainActivity : FlutterFragmentActivity() {
         window.attributes = attributes
     }
 
-    private fun deviceMediaCodecs(): Map<String, List<String>> {
+    private fun deviceMediaCodecs(): Map<String, Any> {
         val video = linkedSetOf<String>()
         val audio = linkedSetOf<String>()
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
@@ -928,6 +930,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         return mapOf("video" to video.toList(), "audio" to audio.toList(), "dv" to profiles,
             "screen" to DoviBridge.screenTypes(this),
+            "deviceKey" to "${android.os.Build.MANUFACTURER}|${android.os.Build.MODEL}|SDK${android.os.Build.VERSION.SDK_INT}",
             "environment" to listOf(android.os.Build.FINGERPRINT, android.os.Build.MODEL,
                 android.os.Build.SUPPORTED_ABIS.first(), BuildConfig.MPV_REVISION))
     }

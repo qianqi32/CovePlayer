@@ -568,6 +568,7 @@ Future<void> applyMpvNetworkRequestOptions(
   required Map<String, String> headers,
   Uri? source,
   bool reconnect = true,
+  bool verifiedDirect = false,
   bool skipDurationProbe = false,
   bool hdr = false,
 }) async {
@@ -583,7 +584,7 @@ Future<void> applyMpvNetworkRequestOptions(
         source,
         current,
         enabled: reconnect,
-        skipDurationProbe: skipDurationProbe,
+        verifiedDirect: verifiedDirect, skipDurationProbe: skipDurationProbe,
       );
       if (options != null) {
         await nativePlayer.command([

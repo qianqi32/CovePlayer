@@ -104,7 +104,7 @@ void main() {
         enabled: false,
         skipDurationProbe: true,
       ),
-      'multiple_requests=1,skip_estimate_duration_from_pts=1',
+      'skip_estimate_duration_from_pts=1',
     );
     expect(
       MpvNetworkPolicy.reconnectOptions(

@@ -8,6 +8,10 @@ class _MpvVideoState extends State<MpvVideo> {
 
   bool get _useNativeLibass => !kIsWeb;
 
+  final _compat = MpvDeviceCompatPolicy(DeviceCapabilities.deviceKey);
+  String _codec = '';
+  bool _switchingDecoder = false;
+  MpvSignedUrlSession? _signed;
   late final Player _player;
   late final VideoController _videoController;
   late final int _initialSubtitleSelectionRevision;
@@ -195,7 +199,11 @@ class _MpvVideoState extends State<MpvVideo> {
       }
       return;
     }
+    if (_signed?.renewing == true && remaining > const Duration(seconds: 5)) {
+      return;
+    }
     _reportedEnd = true;
+    _signed?.close();
     _streamRecovery.cancelWatchdog();
     if (remaining <= const Duration(seconds: 5)) {
       widget.onCompleted();
@@ -337,19 +345,10 @@ class _MpvVideoState extends State<MpvVideo> {
         }
         if (_disposed) return;
       }
-      // 本机中继已由应用 HTTP 客户端执行代理策略，只有直接播放才配置 MPV 代理。
-      if (_tlsRelay == null && proxyUri != null) {
-        try {
-          await runMpvCommand(_player, [
-            'set',
-            'http-proxy',
-            proxyUri.toString(),
-          ], throwOnError: true);
-        } on Object {
-          widget.onError(MpvNetworkPolicy.proxyConfigurationFailure);
-          return;
-        }
-      }
+      final probing = discUrl == null
+          ? _probeDirect(mediaUrl, requestHeaders)
+          : null;
+      if (!await _configureMediaProxy(proxyUri)) return;
       if (!kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android &&
           !widget.isMusic &&
@@ -360,7 +359,21 @@ class _MpvVideoState extends State<MpvVideo> {
         if (_disposed) return;
       }
       if (!kIsWeb) unawaited(_observeFirstFrame());
-      await _openPreparedMedia(discUrl ?? mediaUrl.toString(), requestHeaders);
+      final direct = await probing?.timeout(
+        const Duration(milliseconds: 150),
+        onTimeout: () => null,
+      );
+      if (_disposed) return;
+      await _openPreparedMedia(
+        discUrl ?? (direct?.url ?? mediaUrl).toString(),
+        direct?.headers ?? requestHeaders,
+        verified: direct != null,
+      );
+      if (direct != null) {
+        _signed?.schedule(direct);
+      } else if (probing != null) {
+        unawaited(probing.then((lateResult) => _signed?.schedule(lateResult)));
+      }
     } catch (error) {
       _reportPrimaryMediaOpenFailure(_pendingOpenFailureMessage('$error'));
     }
@@ -500,6 +513,7 @@ class _MpvVideoState extends State<MpvVideo> {
   @override
   void dispose() {
     _disposed = true;
+    _signed?.close();
     _streamRecovery.dispose();
     _restoreBudget?.cancel();
     unawaited(_tlsRelay?.dispose());

@@ -10,6 +10,7 @@ abstract final class DeviceCapabilities {
   static DevicePerformanceTier _performanceTier =
       DevicePerformanceTier.standard;
   static List<String> displayHdr = const [];
+  static String deviceKey = '';
   static String environment = '';
   static Set<String> _dvProfiles = const {};
   static Set<String> get dvProfiles => _dvProfiles;
@@ -41,6 +42,7 @@ abstract final class DeviceCapabilities {
         'mediaCodecs',
       );
       displayHdr = List<String>.from(codecs?['screen'] ?? const []);
+      deviceKey = codecs?['deviceKey'] as String? ?? '';
       environment = (codecs?['environment'] as List?)?.join('|') ?? '';
       _dvProfiles = _codecSet(codecs?['dv']);
       _videoCodecs = _codecSet(codecs?['video']);
