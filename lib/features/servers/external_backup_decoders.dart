@@ -6,6 +6,7 @@ import 'server.dart';
 import 'server_import_link.dart';
 
 part 'external_backup_yamby.dart';
+part 'external_backup_players.dart';
 
 Object? _json(Object? v) {
   if (v is! String || !RegExp(r'^\s*[\[{]').hasMatch(v)) return v;
@@ -17,6 +18,20 @@ Future<void> decodeExternalBackup(
   List<BatchServerParseResult> results,
   Map<BackupFormat, BackupRule> rules,
 ) async {
+  if (value is Map && value['magic'] == 'WWPLAYER_WEBDAV_CONFIG_V2') {
+    _wwServers(value, results);
+    return;
+  }
+  if (value is List &&
+      value.any(
+        (row) =>
+            row is Map &&
+            row.containsKey('DetailJson') &&
+            row.containsKey('Type'),
+      )) {
+    _rodelServers(value, results);
+    return;
+  }
   if (value is Map) {
     if (value['configs'] is List && value['_key'] is String) {
       final key = base64.decode(value['_key']);

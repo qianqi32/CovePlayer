@@ -47,7 +47,10 @@ Future<void> confirmServerImport(
   }
   final drafts = await showCoveDialog<List<BatchServerDraft>>(
     context,
-    builder: (_) => ServerImportPreview(entries: parsed),
+    builder: (_) => ServerImportPreview(
+      entries: parsed,
+      existing: session.servers.where((s) => !s.isPrivate).toList(),
+    ),
   );
   if (drafts == null || !context.mounted) return;
   if (session.isLoading || session.hasRestoreFailure || session.spaceLocked) {

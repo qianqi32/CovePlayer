@@ -1,4 +1,5 @@
 import '../servers/private_space_controls.dart';
+import '../servers/player_migration_page.dart';
 import '../servers/server_configuration_page.dart' show chooseRetentionDays;
 
 import 'package:prism_ui/prism_ui.dart' as prism;
@@ -99,7 +100,17 @@ enum _ResourceSettingsAction {
 
 Widget _resourceDefaultIcon(Server server) => ServerKindIcon(server.kind);
 
-enum _ResourceAddAction { webDav, smb, emby, jellyfin, plex, fnos, local }
+enum _ResourceAddAction {
+  webDav,
+  smb,
+  emby,
+  jellyfin,
+  plex,
+  fnos,
+  local,
+  batch,
+  migration,
+}
 
 class CupertinoResourcesPage extends StatefulWidget {
   const CupertinoResourcesPage({

@@ -50,6 +50,23 @@ abstract final class CoveWindowsWindowControls {
   static VoidCallback? _focusedContextMenu;
   static ValueChanged<String>? _systemMediaCommand;
   static VoidCallback? _playerWindowCloseRequested;
+  static ValueChanged<String>? _backupDrop;
+  static Future<bool> setBackupDropHandler(
+    ValueChanged<String>? handler,
+  ) async {
+    if (!_supported) return false;
+    initialize();
+    _backupDrop = handler;
+    try {
+      await _channel.invokeMethod<void>('acceptBackupDrop', handler != null);
+      return handler != null;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   static AsyncCallback? _openMediaRequestsChanged;
   static AsyncCallback? _preparePlayerForOpenMedia;
 
@@ -94,6 +111,10 @@ abstract final class CoveWindowsWindowControls {
       }
       if (call.method == 'playerWindowCloseRequested') {
         _playerWindowCloseRequested?.call();
+        return;
+      }
+      if (call.method == 'backupDropped' && call.arguments is String) {
+        _backupDrop?.call(call.arguments as String);
         return;
       }
       if (call.method == 'openMediaRequestsChanged') {

@@ -14,6 +14,7 @@ class ServerBatchImporter {
   static Future<List<BatchServerParseResult>> decode(
     Uint8List input, {
     Map<BackupFormat, BackupRule> rules = const {},
+    String fileName = '',
   }) async {
     if (input.isEmpty || input.length > limit) {
       throw const FormatException('文件为空或超过 4 MiB');
@@ -24,6 +25,7 @@ class ServerBatchImporter {
       Uint8List bytes, {
       ZLibDecoder? decoder,
       ZipFileHeader? header,
+      bool rodel = false,
     }) async {
       final data = BytesBuilder(copy: false);
       if (decoder != null) {
@@ -47,17 +49,50 @@ class ServerBatchImporter {
                   getCrc32(bytes) != header.crc32)) {
         throw const FormatException('无效压缩文件');
       }
-      await decodeExternalBackup(
-        jsonDecode(utf8.decode(bytes)),
-        results,
-        rules,
-      );
+      final text = utf8.decode(bytes);
+      if (rodel) {
+        final entries = await decodeRodelConfig(
+          text,
+          rules[BackupFormat.rodel],
+        );
+        if (!entries.any(
+          (e) => e is Map && e['Type'] == 3 && e.containsKey('DetailJson'),
+        )) {
+          throw const FormatException('小幻影视备份中没有 Emby 连接器');
+        }
+        await decodeExternalBackup(entries, results, rules);
+      } else {
+        await decodeExternalBackup(jsonDecode(text), results, rules);
+      }
     }
 
+    if (fileName.toLowerCase().endsWith('.rpb') && input[0] != 0x50) {
+      throw const FormatException('无效的 RPB 文件');
+    }
     if (input[0] == 0x50) {
       final zip = ZipDirectory()..read(InputMemoryStream(input));
       if (zip.fileHeaders.length > 64) throw const FormatException('文件数量过多');
-      for (final entry in zip.fileHeaders) {
+      final rodel =
+          fileName.toLowerCase().endsWith('.rpb') ||
+          zip.fileHeaders.any(
+                (e) => e.filename.toLowerCase() == 'config.json',
+              ) &&
+              zip.fileHeaders.any(
+                (e) => const {
+                  'history.json',
+                  'materials.json',
+                  'subtitlelinks.json',
+                }.contains(e.filename.toLowerCase()),
+              );
+      final entries = rodel
+          ? zip.fileHeaders
+                .where((e) => e.filename.toLowerCase() == 'config.json')
+                .toList()
+          : zip.fileHeaders;
+      if (rodel && entries.length != 1) {
+        throw const FormatException('RPB 配置不唯一或缺失');
+      }
+      for (final entry in entries) {
         if (!RegExp(
           r'\.(json|lpbak)$',
           caseSensitive: false,
@@ -74,6 +109,7 @@ class ServerBatchImporter {
           entry.file!.getRawContent(),
           decoder: entry.compressionMethod == 8 ? ZLibDecoder(raw: true) : null,
           header: entry,
+          rodel: rodel,
         );
       }
     } else {

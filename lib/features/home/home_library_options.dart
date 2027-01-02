@@ -52,7 +52,16 @@ enum _LibraryMenuAction {
   batchImport,
 }
 
-enum _MediaSourceType { emby, jellyfin, plex, fnos, localMedia, remoteMedia }
+enum _MediaSourceType {
+  emby,
+  jellyfin,
+  plex,
+  fnos,
+  localMedia,
+  remoteMedia,
+  batch,
+  migration,
+}
 
 enum _WindowsMediaWorkspace { local, remote, scraped, widgets }
 

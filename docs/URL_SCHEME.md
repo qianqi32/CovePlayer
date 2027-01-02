@@ -53,7 +53,11 @@ location.href = 'coveplayer://import?' + params.toString()
 
 ## 本机备份解密规则
 
-「批量添加服务器」可读取 JSON、LPBAK、GZip 和 ZIP，文件和解压内容均限 4 MiB。仅使用有权读取的备份。CommonConfig 使用随文件提供的参数。其他加密备份需自行提供规则。规则文件为 JSON 对象，字段如下。
+播放器图标用于标识备份来源，商标归各自权利人所有。[LinPlayer 图标](https://github.com/zzzwannasleep/LinPlayer/blob/main/apps/windows-slint/assets/logo.png) 取自其开源项目，随附 [AGPL v3 许可](../assets/licenses/LinPlayer-AGPL.txt)。
+
+手机在资源库「＋」中选择「从其他播放器导入」，Windows 在资源管理中选择「导入服务器」，可拖入单个备份文件。点击播放器查看格式说明，或直接选择文件自动识别。WWPlayer 读取 WebDAV V2 JSON 中的服务器和当前线路。小幻影视读取 RPB 内的 config.json 或已解密的连接器 JSON，仅导入 Type 3 的 Emby 账号，不迁移历史或应用设置。加密 RPB 需自行提供 AES-128-CBC 规则。可在「管理解密规则」中添加、替换或删除本机规则。
+
+支持 JSON、LPBAK、RPB、GZip 和 ZIP，文件和解压内容均限 4 MiB。仅使用有权读取的备份。CommonConfig 使用随文件提供的参数。其他加密备份需自行提供规则。规则文件为 JSON 对象，字段如下。
 
 | 字段 | 取值 |
 | --- | --- |

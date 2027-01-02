@@ -302,10 +302,25 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
             leading: ServerKindIcon(kind),
             separatorBefore: kind == ServerKind.emby,
           ),
+        CoveCupertinoAnchoredMenuItem(
+          value: _ResourceAddAction.batch,
+          icon: CupertinoIcons.doc_on_clipboard,
+          label: '批量添加服务器',
+          separatorBefore: true,
+        ),
+        CoveCupertinoAnchoredMenuItem(
+          value: _ResourceAddAction.migration,
+          icon: CupertinoIcons.square_arrow_down,
+          label: '从其他播放器导入',
+        ),
       ],
     );
     if (!mounted || selected == null) return;
     switch (selected) {
+      case _ResourceAddAction.batch:
+        return widget.onBatchImport();
+      case _ResourceAddAction.migration:
+        return openPlayerMigration(context, widget.session, widget.preferences);
       case _ResourceAddAction.emby:
         await widget.onAddServer(ServerKind.emby);
       case _ResourceAddAction.jellyfin:

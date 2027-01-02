@@ -61,6 +61,7 @@ abstract final class CovePlatformChannels {
     'exportReport',
   };
   static const windowControlMethods = <String>{
+    'acceptBackupDrop',
     'setFullscreen',
     'startDrag',
     'minimize',

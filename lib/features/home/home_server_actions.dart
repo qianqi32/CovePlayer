@@ -49,6 +49,17 @@ extension _HomeServerActions on _HomePageState {
             onTap: () =>
                 Navigator.of(context).pop(_MediaSourceType.remoteMedia),
           ),
+          const Divider(height: 1, indent: 74, endIndent: 16),
+          _MediaSourceOption(
+            icon: const Icon(Icons.playlist_add_rounded, size: 32),
+            label: '批量添加服务器',
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.batch),
+          ),
+          _MediaSourceOption(
+            icon: const Icon(Icons.file_download_outlined, size: 32),
+            label: '从其他播放器导入',
+            onTap: () => Navigator.of(context).pop(_MediaSourceType.migration),
+          ),
         ],
       ),
     );
@@ -61,6 +72,14 @@ extension _HomeServerActions on _HomePageState {
     );
     if (!mounted) return;
     switch (selection) {
+      case _MediaSourceType.batch:
+        await _showBatchImport();
+      case _MediaSourceType.migration:
+        await openPlayerMigration(
+          context,
+          widget.sessionController,
+          widget.preferences,
+        );
       case _MediaSourceType.emby:
         await _showAddServer(ServerKind.emby);
       case _MediaSourceType.jellyfin:
@@ -216,7 +235,9 @@ extension _HomeServerActions on _HomePageState {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('粘贴服务器文本，或选择 .json、.lpbak、.gz、.zip 备份。确认前不会联网。'),
+                const Text(
+                  '每行一个服务器，或选择 .json、.lpbak、.rpb、.gz、.zip 备份。确认前不会联网。',
+                ),
                 CoveTextField(
                   controller: input,
                   minLines: 5,
@@ -224,10 +245,6 @@ extension _HomeServerActions on _HomePageState {
                   placeholder: context.l10n.text(
                     '地址 | 用户名 | 密码 | 类型\nhttps://emby.example.com | alice | password | emby',
                   ),
-                ),
-                TextButton(
-                  onPressed: () => clearBackupRules(context),
-                  child: const Text('清除已保存的备份密钥'),
                 ),
               ],
             ),
@@ -253,42 +270,21 @@ extension _HomeServerActions on _HomePageState {
     );
     input.dispose();
     if (raw == null) return;
+    if (!mounted) return;
     final List<BatchServerParseResult> parsed;
     if (raw.isEmpty) {
-      try {
-        final file = await openFile(
-          acceptedTypeGroups: const [
-            XTypeGroup(
-              label: '播放器备份',
-              extensions: ['json', 'lpbak', 'gz', 'zip'],
-              mimeTypes: ['*/*'],
-            ),
-          ],
-        );
-        if (file == null) return;
-        if (await file.length() > ServerBatchImporter.limit) {
-          throw const FormatException('备份过大');
-        }
-        final bytes = await file.readAsBytes();
-        if (!mounted) return;
-        final decoded = await decodeBackupWithPrompt(context, bytes);
-        if (decoded == null) return;
-        parsed = decoded;
-      } catch (_) {
-        if (mounted) showCoveFeedback(context, '无法读取备份，请检查文件格式与大小（上限 4 MiB）');
-        return;
-      }
+      final decoded = await decodeBackupWithPrompt(context);
+      if (decoded == null || !mounted) return;
+      parsed = decoded;
     } else {
       parsed = parseBatchServers(raw);
     }
-    if (mounted) {
-      await confirmServerImport(
-        context,
-        parsed,
-        widget.sessionController,
-        widget.preferences,
-      );
-    }
+    await confirmServerImport(
+      context,
+      parsed,
+      widget.sessionController,
+      widget.preferences,
+    );
   }
 
   Future<void> _showServerEditor(

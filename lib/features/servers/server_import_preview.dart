@@ -4,9 +4,15 @@ import '../../app/cove_design_system.dart';
 import '../../core/domain/danmaku_api_endpoint.dart';
 import 'batch_server_import.dart';
 import 'server_import_link.dart';
+import 'server.dart';
 
 class ServerImportPreview extends StatefulWidget {
-  const ServerImportPreview({super.key, required this.entries});
+  const ServerImportPreview({
+    super.key,
+    required this.entries,
+    this.existing = const [],
+  });
+  final List<Server> existing;
   final List<BatchServerParseResult> entries;
   @override
   State<ServerImportPreview> createState() => _PreviewState();
@@ -39,6 +45,20 @@ class _PreviewState extends State<ServerImportPreview> {
     }
   }
 
+  bool _matches(_Row row) {
+    final url = ImportRoutes.normalize(row.primary.text.trim());
+    final username = row.user.text.trim();
+    return widget.existing.any(
+      (s) =>
+          s.kind == row.draft.kind &&
+          (ImportRoutes.normalize(s.url) == url ||
+              ImportRoutes.normalize(s.originUrl) == url) &&
+          (username.isNotEmpty
+              ? s.userName == username
+              : row.draft.userId.isNotEmpty && s.userId == row.draft.userId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => CoveDialog(
     title: Text('确认导入 ${rows.where((r) => r.selected).length} 个服务器'),
@@ -50,6 +70,24 @@ class _PreviewState extends State<ServerImportPreview> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('请核对地址和账号。确认后才会联网验证，匹配的账号将合并更新。'),
+            if (rows.length > 1)
+              Row(
+                children: [
+                  Checkbox(
+                    value: rows.every((r) => r.selected),
+                    onChanged: (v) => setState(() {
+                      for (final row in rows) {
+                        row.selected = v == true;
+                      }
+                    }),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '全选 · 已选 ${rows.where((r) => r.selected).length}/${rows.length} · 预计合并 ${rows.where((r) => r.selected && _matches(r)).length}',
+                    ),
+                  ),
+                ],
+              ),
             if (error != null) Text(error!),
             Flexible(
               child: ListView(
@@ -105,43 +143,70 @@ class _PreviewState extends State<ServerImportPreview> {
             ),
           ],
         ),
-        if (d.remark.isNotEmpty) Text(d.remark),
-        if (d.iconUrl != null) Text('图标来源 · ${Uri.parse(d.iconUrl!).host}'),
-        CoveTextField(controller: row.primary, label: '主线路'),
-        TextButton(
-          onPressed: () => setState(() => row.expanded = !row.expanded),
-          child: Text(
-            '备用线路 ${row.urls.text.split("\n").where((v) => v.trim().isNotEmpty).length} 条 · ${row.expanded ? "收起" : "展开编辑"}',
+        if (_matches(row)) const Text('本机已有相同账号，预计合并'),
+        if (rows.length > 1)
+          TextButton(
+            onPressed: () => setState(() => row.editing = !row.editing),
+            child: Text(
+              row.editing
+                  ? '收起账号'
+                  : '${row.user.text} · ${row.primary.text}\n${row.routeCount} 条备用线路 · ${row.password.text.isEmpty && d.accessToken.isNotEmpty ? "令牌" : "密码"}登录 · 编辑',
+            ),
           ),
-        ),
-        if (row.expanded)
-          CoveTextField(
-            controller: row.urls,
-            label: '地址 ; 名称（每行一条，最多 64 条）',
-            minLines: 2,
-            maxLines: 5,
-            onChanged: (_) => setState(() {}),
-          ),
-        CoveTextField(controller: row.user, label: '用户名'),
-        if (d.accessToken.isNotEmpty) const Text('密码留空将使用令牌校验导入，或补填密码重新登录'),
-        CoveTextField(
-          controller: row.password,
-          label: '密码',
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-        ),
-        if (d.danmuUrl.isNotEmpty)
-          CoveTextField(controller: row.danmu, label: '弹幕接口（留空跳过）'),
+        if (rows.length == 1 || row.editing) ..._fields(row),
       ],
     );
+  }
+
+  List<Widget> _fields(_Row row) {
+    final d = row.draft;
+    return [
+      if (d.remark.isNotEmpty) Text(d.remark),
+      if (d.iconUrl != null) Text('图标来源 · ${Uri.parse(d.iconUrl!).host}'),
+      CoveTextField(
+        controller: row.primary,
+        label: '主线路',
+        onChanged: (_) => setState(() {}),
+      ),
+      TextButton(
+        onPressed: () => setState(() => row.expanded = !row.expanded),
+        child: Text(
+          '备用线路 ${row.routeCount} 条 · ${row.expanded ? "收起" : "展开编辑"}',
+        ),
+      ),
+      if (row.expanded)
+        CoveTextField(
+          controller: row.urls,
+          label: '地址 ; 名称（每行一条，最多 64 条）',
+          minLines: 2,
+          maxLines: 5,
+          onChanged: (_) => setState(() {}),
+        ),
+      CoveTextField(
+        controller: row.user,
+        label: '用户名',
+        onChanged: (_) => setState(() {}),
+      ),
+      if (d.accessToken.isNotEmpty) const Text('密码留空将使用令牌校验导入，或补填密码重新登录'),
+      CoveTextField(
+        controller: row.password,
+        label: '密码',
+        obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+      ),
+      if (d.danmuUrl.isNotEmpty)
+        CoveTextField(controller: row.danmu, label: '弹幕接口（留空跳过）'),
+    ];
   }
 }
 
 class _Row {
   _Row(this.draft);
   final BatchServerDraft draft;
-  bool selected = true, expanded = false;
+  bool selected = true, expanded = false, editing = false;
+  int get routeCount =>
+      urls.text.split('\n').where((line) => line.trim().isNotEmpty).length;
   late final primary = TextEditingController(text: draft.url);
   late final urls = TextEditingController(
     text: [

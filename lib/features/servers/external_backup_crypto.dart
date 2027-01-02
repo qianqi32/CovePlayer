@@ -8,7 +8,8 @@ enum BackupFormat {
   hillsV3('Hills V3'),
   yambyConfigs('Yamby configs'),
   yambyLegacyServers('Yamby 旧版'),
-  capyEncrypted('CapyPlayer');
+  capyEncrypted('CapyPlayer'),
+  rodel('小幻影视 RPB');
 
   const BackupFormat(this.label);
   final String label;

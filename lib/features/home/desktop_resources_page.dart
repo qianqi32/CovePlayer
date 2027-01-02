@@ -227,9 +227,96 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
     super.dispose();
   }
 
+  Widget _resourceToolbar() {
+    const filters = ['全部资源', '媒体服务器', '本地与远程', '刮削与组件'];
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 6,
+      children: [
+        Text('资源管理', style: Theme.of(context).textTheme.titleLarge),
+        CinemaButton(
+          Icons.add,
+          '添加资源',
+          widget.onAdd,
+          key: const ValueKey('desktop-add-resource'),
+        ),
+        CoveDesktopPill(
+          onPressed: () => openPlayerMigration(
+            context,
+            widget.session,
+            widget.preferences,
+            onText: widget.onBatch,
+          ),
+          child: const Text('导入服务器'),
+        ),
+        CoveMenuButton(
+          actions: [
+            for (final (i, label) in filters.indexed)
+              CoveMenuAction(
+                label: label,
+                selected: _filter == i,
+                onPressed: () => setState(() => _filter = i),
+              ),
+          ],
+          builder: (ctx, open, _) => CoveDesktopPill(
+            onPressed: open,
+            child: Text('${filters[_filter]}  ⌄'),
+          ),
+        ),
+        CinemaButton(Icons.refresh, '刷新状态', () => setState(_reload)),
+        CinemaButton(
+          widget.preferences.showPrivateServers
+              ? Icons.visibility
+              : Icons.visibility_off,
+          '切换私密资源',
+          () => widget.preferences.setShowPrivateServers(
+            !widget.preferences.showPrivateServers,
+          ),
+        ),
+        CinemaButton(Icons.speed, '一键测速', () {
+          for (final s in _servers) {
+            unawaited(_probe(s));
+          }
+        }),
+        CoveMenuButton(
+          actions: [
+            CoveMenuAction(
+              label: widget.preferences.playerUiPreferences.serverPrivacyMode
+                  ? '关闭隐私展示模式'
+                  : '开启隐私展示模式',
+              onPressed: () async {
+                final ui = widget.preferences.playerUiPreferences;
+                await widget.preferences.setPlayerUiPreferences(
+                  ui.copyWith(serverPrivacyMode: !ui.serverPrivacyMode),
+                );
+              },
+            ),
+            CoveMenuAction(label: '批量导入', onPressed: widget.onBatch),
+            CoveMenuAction(
+              label: 'WebDAV 同步',
+              onPressed: () => _backup(DesktopBackupAction.webDav),
+            ),
+            CoveMenuAction(
+              label: '清理缓存',
+              onPressed: () => showCoveDialog<void>(
+                context,
+                builder: (_) => const CoveDesktopDialog(
+                  title: Text('清理缓存'),
+                  content: SingleChildScrollView(child: _CacheSummarySection()),
+                ),
+              ),
+            ),
+          ],
+          builder: (context, open, _) =>
+              CinemaButton(Icons.more_horiz, '更多', open),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const filters = ['全部资源', '媒体服务器', '本地与远程', '刮削与组件'];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 6, 24, 32),
       children: [
@@ -256,82 +343,7 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
         if (!widget.preferences.playerUiPreferences.serverPrivacyMode)
           _summary(),
         const SizedBox(height: 20),
-        Row(
-          children: [
-            Text('资源管理', style: Theme.of(context).textTheme.titleLarge),
-            CinemaButton(
-              Icons.add,
-              '添加资源',
-              widget.onAdd,
-              key: const ValueKey('desktop-add-resource'),
-            ),
-            const Spacer(),
-            CoveMenuButton(
-              actions: [
-                for (final (i, label) in filters.indexed)
-                  CoveMenuAction(
-                    label: label,
-                    selected: _filter == i,
-                    onPressed: () => setState(() => _filter = i),
-                  ),
-              ],
-              builder: (ctx, open, _) => CoveDesktopPill(
-                onPressed: open,
-                child: Text('${filters[_filter]}  ⌄'),
-              ),
-            ),
-            CinemaButton(Icons.refresh, '刷新状态', () => setState(_reload)),
-            CinemaButton(
-              widget.preferences.showPrivateServers
-                  ? Icons.visibility
-                  : Icons.visibility_off,
-              '切换私密资源',
-              () => widget.preferences.setShowPrivateServers(
-                !widget.preferences.showPrivateServers,
-              ),
-            ),
-            CinemaButton(Icons.speed, '一键测速', () {
-              for (final s in _servers) {
-                unawaited(_probe(s));
-              }
-            }),
-            CoveMenuButton(
-              actions: [
-                CoveMenuAction(
-                  label:
-                      widget.preferences.playerUiPreferences.serverPrivacyMode
-                      ? '关闭隐私展示模式'
-                      : '开启隐私展示模式',
-                  onPressed: () async {
-                    final ui = widget.preferences.playerUiPreferences;
-                    await widget.preferences.setPlayerUiPreferences(
-                      ui.copyWith(serverPrivacyMode: !ui.serverPrivacyMode),
-                    );
-                  },
-                ),
-                CoveMenuAction(label: '批量导入', onPressed: widget.onBatch),
-                CoveMenuAction(
-                  label: 'WebDAV 同步',
-                  onPressed: () => _backup(DesktopBackupAction.webDav),
-                ),
-                CoveMenuAction(
-                  label: '清理缓存',
-                  onPressed: () => showCoveDialog<void>(
-                    context,
-                    builder: (_) => const CoveDesktopDialog(
-                      title: Text('清理缓存'),
-                      content: SingleChildScrollView(
-                        child: _CacheSummarySection(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              builder: (context, open, _) =>
-                  CinemaButton(Icons.more_horiz, '更多', open),
-            ),
-          ],
-        ),
+        _resourceToolbar(),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) {

@@ -11,6 +11,7 @@
 #include <netioapi.h>
 #include <windowsx.h>
 #include <shobjidl.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -932,6 +933,12 @@ bool FlutterWindow::OnCreate() {
           &flutter::StandardMethodCodec::GetInstance());
   window_control_channel_->SetMethodCallHandler(
       [this](const auto& call, auto result) {
+        if (call.method_name() == "acceptBackupDrop") {
+          const auto* enabled = std::get_if<bool>(call.arguments());
+          DragAcceptFiles(GetHandle(), enabled && *enabled);
+          result->Success();
+          return;
+        }
         if (call.method_name() == "setFullscreen") {
           const auto* enabled = std::get_if<bool>(call.arguments());
           if (enabled == nullptr) {
@@ -1151,6 +1158,23 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DROPFILES) {
+    const auto drop = reinterpret_cast<HDROP>(wparam);
+    std::string path;
+    if (DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0) == 1) {
+      const UINT length = DragQueryFileW(drop, 0, nullptr, 0);
+      std::wstring file(length + 1, L'\0');
+      if (DragQueryFileW(drop, 0, file.data(), length + 1) == length) {
+        path = Utf8FromUtf16(file.c_str());
+      }
+    }
+    DragFinish(drop);
+    if (window_control_channel_) {
+      window_control_channel_->InvokeMethod(
+          "backupDropped", std::make_unique<flutter::EncodableValue>(path));
+    }
+    return 0;
+  }
   if (message == kCoveOpenRequestMessage) {
     HWND active = ActiveWindow();
     if (active != nullptr) {
