@@ -449,6 +449,15 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/v2/comment/12345') {
+          final format = request.url.queryParameters['format'];
+          if (format == 'danmux') {
+            // A legacy server can ignore format=danmux and still answer XML.
+            return http.Response.bytes(
+              utf8.encode('<i><d p="1,1,25,16777215,0,0,0,0">FongMi</d></i>'),
+              200,
+              headers: const {'content-type': 'application/xml'},
+            );
+          }
           expect(request.url.queryParameters, {
             'api_key': 'secret',
             'format': 'xml',
@@ -475,10 +484,82 @@ void main() {
         ),
       );
 
-      expect(requests, hasLength(2));
+      expect(requests, hasLength(3));
+      expect(requests[1].url.queryParameters['format'], 'danmux');
+      expect(requests[2].url.queryParameters['format'], 'xml');
       expect(comments.single.text, 'FongMi');
     },
   );
+
+  test('loads gradient comments through a FongMi compatibility URL', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/danmaku') {
+        return _jsonResponse([
+          {
+            'name': '示例动画 - 第 2 集',
+            'url': '/api/v2/comment/12345?format=xml',
+          },
+        ]);
+      }
+      if (request.url.path == '/api/v2/comment/12345') {
+        expect(request.url.queryParameters, {
+          'api_key': 'secret',
+          'format': 'danmux',
+        });
+        return _jsonResponse({
+          'comments': [
+            {
+              'p': '1,1,16777215,0',
+              'm': '渐变弹幕',
+              'danmux': {
+                'extensionVersion': 1,
+                'effects': [
+                  {
+                    'type': 'gradient',
+                    'target': 'fill',
+                    'source': {
+                      'type': 'linear',
+                      'angle': 0,
+                      'stops': [
+                        {'position': 0, 'color': '#FB7299', 'alpha': 1},
+                        {'position': 1, 'color': '#33B8FF', 'alpha': 1},
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return http.Response('not found', 404);
+    });
+    final endpoint = DanmuApiEndpoint.tryParse(
+      name: 'danmu_api',
+      baseUrl: 'https://danmu.example/danmaku?api_key=secret',
+    )!;
+
+    final comments = await DanmuApiClient(client: client).loadComments(
+      endpoint: endpoint,
+      request: const DanmuApiRequest(
+        title: '示例动画',
+        season: 1,
+        episode: 2,
+      ),
+    );
+
+    expect(endpoint.protocol, DanmuApiProtocol.fongmi);
+    expect(requests, hasLength(2));
+    final gradient = comments.single.gradient;
+    expect(gradient, isNotNull);
+    expect(gradient!.angle, 0);
+    expect(gradient.stops.map((stop) => stop.color.toARGB32()), [
+      0xFFFB7299,
+      0xFF33B8FF,
+    ]);
+  });
 
   test('reports an unmatched title without requesting comments', () async {
     var calls = 0;
