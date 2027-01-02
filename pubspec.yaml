@@ -1,7 +1,7 @@
 name: cove_player
 description: "CovePlayer for Emby and Jellyfin."
 publish_to: "none"
-version: 0.1.3-dev.8+4121
+version: 0.1.3-dev.9+4122
 
 environment:
   sdk: ^3.13.0
@@ -122,8 +122,9 @@ flutter:
     - assets/shaders/NOTICE.md
     - assets/certs/cacert.pem
     - assets/fonts/HarmonyOS_Sans_SC_LICENSE.txt
-    - path: assets/fonts/HarmonyOS_Sans_SC_Bold.ttf
-      platforms: [windows, macos, linux, ios, web]
+    - assets/fonts/HarmonyOS_Sans_SC_Bold.ttf
+    - path: assets/fonts/HarmonyOS_Sans_SC_Medium.ttf
+      platforms: [android]
   fonts:
     - family: HarmonyOS Sans SC
       fonts:

@@ -32,6 +32,10 @@ internal class Media3Libass(
     private val context: Context,
     private val policy: NativeSubtitlePlaybackPolicy,
 ) {
+    init {
+        Media3LibassFontconfig.ensureConfigured(context, policy.fallbackFontAsset, policy.customFontPath)
+    }
+
     private val handler = AssHandler(AssRenderType.OVERLAY_OPEN_GL)
     private val assParserFactory = AssSubtitleParserFactory(handler)
     private var overlay: AssSubtitleTextureView? = null
