@@ -12,7 +12,8 @@ import 'batch_server_import.dart';
 import 'external_backup_crypto.dart';
 import 'server_batch_importer.dart';
 
-String _key(BackupFormat format) => 'local.backupRule.${format.name}';
+String _key(BackupFormat format) =>
+    'local.backupRule.${format == BackupFormat.yambyLegacyServers ? 'yambyEncrypted' : format.name}';
 
 Future<void> clearBackupRules(BuildContext context) async {
   try {
@@ -90,6 +91,9 @@ class _RuleDialog extends StatefulWidget {
 
 class _RuleState extends State<_RuleDialog> {
   final keyInput = TextEditingController(), iv = TextEditingController();
+  final salt = TextEditingController(), iterations = TextEditingController();
+  bool pbkdf = false, saltHex = false;
+  int? bits;
   var algorithm = BackupCipher.cbc;
   bool save = false, keyHex = false, ivHex = false, hashKey = false;
   String mode = 'direct';
@@ -98,6 +102,8 @@ class _RuleState extends State<_RuleDialog> {
   void dispose() {
     keyInput.dispose();
     iv.dispose();
+    salt.dispose();
+    iterations.dispose();
     super.dispose();
   }
 
@@ -124,6 +130,11 @@ class _RuleState extends State<_RuleDialog> {
         ivHex = rule.ivHex;
         hashKey = rule.hashKey;
         mode = rule.ivMode;
+        bits = rule.keyBits;
+        salt.text = rule.salt;
+        saltHex = rule.saltHex;
+        pbkdf = rule.iterations != null;
+        iterations.text = rule.iterations?.toString() ?? '';
         error = null;
       });
     } catch (_) {
@@ -157,10 +168,20 @@ class _RuleState extends State<_RuleDialog> {
       setState(() => error = '请输入密钥');
       return;
     }
+    final count = int.tryParse(iterations.text);
+    if (pbkdf &&
+        (salt.text.isEmpty || count == null || count < 1 || count > 600000)) {
+      setState(() => error = '请填写盐值及 1 至 600000 的迭代次数');
+      return;
+    }
     final rule = BackupRule(
+      keyBits: bits,
+      iterations: pbkdf ? count : null,
+      salt: pbkdf ? salt.text : '',
+      saltHex: saltHex,
       algorithm: algorithm,
       key: keyInput.text,
-      iv: algorithm == BackupCipher.ecb ? '' : iv.text,
+      iv: algorithm == BackupCipher.ecb || mode == 'key-head16' ? '' : iv.text,
       keyHex: keyHex,
       ivHex: ivHex,
       hashKey: hashKey,
@@ -189,7 +210,7 @@ class _RuleState extends State<_RuleDialog> {
                 items: const [
                   DropdownMenuItem(
                     value: BackupCipher.cbc,
-                    child: Text('AES-256-CBC · PKCS#7'),
+                    child: Text('AES-128/256-CBC · PKCS#7'),
                   ),
                   DropdownMenuItem(
                     value: BackupCipher.gcm,
@@ -203,17 +224,57 @@ class _RuleState extends State<_RuleDialog> {
                 onChanged: (v) => setState(() => algorithm = v!),
               ),
               _secret(keyInput, 'Key', keyHex, (v) => keyHex = v),
-              CheckboxListTile(
-                value: hashKey,
-                title: const Text('使用 SHA-256 摘要（默认直接字节）'),
-                onChanged: (v) => setState(() => hashKey = v == true),
+              DropdownButton<int>(
+                isExpanded: true,
+                value: bits ?? 0,
+                items: const [
+                  DropdownMenuItem(
+                    value: 0,
+                    child: Text('自动位数（PBKDF2 默认 256）'),
+                  ),
+                  DropdownMenuItem(value: 128, child: Text('128 位')),
+                  DropdownMenuItem(value: 256, child: Text('256 位')),
+                ],
+                onChanged: (v) => setState(() => bits = v == 0 ? null : v),
               ),
+              DropdownButton<String>(
+                isExpanded: true,
+                value: pbkdf
+                    ? 'pbkdf2'
+                    : hashKey
+                    ? 'sha256'
+                    : 'raw',
+                items: const [
+                  DropdownMenuItem(value: 'raw', child: Text('直接字节')),
+                  DropdownMenuItem(value: 'sha256', child: Text('SHA-256 摘要')),
+                  DropdownMenuItem(
+                    value: 'pbkdf2',
+                    child: Text('PBKDF2-HMAC-SHA256'),
+                  ),
+                ],
+                onChanged: (v) => setState(() {
+                  pbkdf = v == 'pbkdf2';
+                  hashKey = v == 'sha256';
+                }),
+              ),
+              if (pbkdf) ...[
+                _secret(salt, '盐值', saltHex, (v) => saltHex = v),
+                CoveTextField(
+                  controller: iterations,
+                  label: '迭代次数（1 至 600000）',
+                ),
+              ],
               if (algorithm != BackupCipher.ecb) ...[
-                _secret(iv, 'IV（留空从密文开头读取）', ivHex, (v) => ivHex = v),
+                if (mode != 'key-head16')
+                  _secret(iv, 'IV（留空从密文开头读取）', ivHex, (v) => ivHex = v),
                 DropdownButton<String>(
                   isExpanded: true,
                   value: mode,
                   items: const [
+                    DropdownMenuItem(
+                      value: 'key-head16',
+                      child: Text('派生密钥前 16 字节'),
+                    ),
                     DropdownMenuItem(value: 'direct', child: Text('IV 直接字节')),
                     DropdownMenuItem(
                       value: 'first',

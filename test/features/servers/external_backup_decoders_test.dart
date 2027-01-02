@@ -3,7 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:pointycastle/export.dart' show AESEngine, KeyParameter;
+import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cove_player/features/servers/external_backup_crypto.dart';
 import 'package:cove_player/features/servers/server_batch_importer.dart';
@@ -178,13 +178,21 @@ void main() {
             ]),
           };
         case BackupCipher.ecb:
-          kind = BackupFormat.yambyEncrypted;
-          final engine = AESEngine()..init(true, KeyParameter(key));
+          kind = BackupFormat.yambyLegacyServers;
+          final engine = AesCbc.with128bits(
+            macAlgorithm: MacAlgorithm.empty,
+            paddingAlgorithm: PaddingAlgorithm.zero,
+          );
           final n = 16 - plain.length % 16;
           final padded = Uint8List.fromList([...plain, ...List.filled(n, n)]);
           final out = Uint8List(padded.length);
           for (int i = 0; i < out.length; i += 16) {
-            engine.processBlock(padded, i, out, i);
+            final block = await engine.encrypt(
+              padded.sublist(i, i + 16),
+              secretKey: SecretKey(key),
+              nonce: Uint8List(16),
+            );
+            out.setRange(i, i + 16, block.cipherText);
           }
           envelope = {'from': 'Yamby', 'servers': base64.encode(out)};
       }
@@ -206,4 +214,187 @@ void main() {
       expect(result.single.draft!.username, 'demo');
     });
   }
+
+  test('Hills 密钥摘要和 IV 后半段解密两张表', () async {
+    final rule = BackupRule.fromJson({
+      'algorithm': 'aes-256-cbc',
+      'key': 'demo-test-key',
+      'keyMode': 'sha256',
+      'iv': 'demo-test-iv',
+      'ivMode': 'sha256-tail16',
+    });
+    final key = Uint8List.fromList(
+      hash.sha256.convert(utf8.encode(rule.key)).bytes,
+    );
+    final iv = hash.sha256.convert(utf8.encode(rule.iv)).bytes.sublist(16);
+    final rows = await ServerBatchImporter.decode(
+      encode({
+        'version': 3,
+        'data': await cbc(
+          [
+            {'serverUrl': row['url'], 'username': 'demo'},
+          ],
+          key,
+          iv,
+        ),
+        'serversData': await cbc(
+          {
+            'servers': [
+              {'serverUrl': row['url'], 'username': 'demo', 'remark': '双表'},
+            ],
+          },
+          key,
+          iv,
+        ),
+      }),
+      rules: {BackupFormat.hillsV3: rule},
+    );
+    expect(rows.single.draft!.remark, '双表');
+  });
+  test('CapyPlayer 派生、16 字节 nonce 两种封装与线路、图标', () async {
+    final salt = bytes(16);
+    final params = {
+      'algorithm': 'aes-256-gcm',
+      'key': 'demo-test-key',
+      'keyMode': 'pbkdf2-hmac-sha256',
+      'salt': hex(salt),
+      'saltHex': true,
+      'iterations': 13,
+    };
+    for (final count in [0, 600001]) {
+      expect(
+        () => BackupRule.fromJson({...params, 'iterations': count}),
+        throwsFormatException,
+      );
+    }
+    final rule = BackupRule.fromJson(params);
+    final secret = await Pbkdf2(
+      macAlgorithm: Hmac.sha256(),
+      iterations: 13,
+      bits: 256,
+    ).deriveKey(secretKey: SecretKey(utf8.encode(rule.key)), nonce: salt);
+    final nonce = bytes(16);
+    final box = await AesGcm.with256bits(nonceLength: 16).encrypt(
+      encode({
+        'tables': {
+          'media_server_resources': [
+            {
+              'host': 'demo.invalid',
+              'https': 1,
+              'username': 'demo',
+              'user_id': '001',
+              'server_logo_image_url': 'https://demo.invalid/logo',
+              'backup_routes': jsonEncode([
+                {
+                  'name': '备用',
+                  'host': 'alt.invalid',
+                  'port': 8443,
+                  'path': 'base',
+                  'ssl': '1',
+                },
+              ]),
+            },
+          ],
+        },
+      }),
+      secretKey: secret,
+      nonce: nonce,
+    );
+    final body = [...box.cipherText, ...box.mac.bytes];
+    for (final text in [
+      '${base64.encode(nonce)}:${base64.encode(body)}',
+      base64.encode([...nonce, ...body]),
+    ]) {
+      final rows = await ServerBatchImporter.decode(
+        encode({'encrypted_data': text}),
+        rules: {BackupFormat.capyEncrypted: BackupRule.fromJson(rule.toJson())},
+      );
+      final draft = rows.single.draft!;
+      expect(draft.url, 'https://demo.invalid');
+      expect(draft.iconUrl, 'https://demo.invalid/logo');
+      expect(draft.namedRoutes.single.url, 'https://alt.invalid:8443/base');
+      expect(draft.namedRoutes.single.name, '备用');
+    }
+    body.last ^= 1;
+    await expectLater(
+      rule.decode(base64.encode([...nonce, ...body])),
+      throwsA(isA<SecretBoxAuthenticationError>()),
+    );
+  });
+  test('Yamby configs 优先，嵌套授权与 savedServer 合并并隔离不同用户', () async {
+    final key = bytes(32);
+    final config = {
+      'url': 'https://demo.invalid',
+      'authorization': {
+        'user_name': 'demo',
+        'access_token': 'sample',
+        'user_id': '001',
+      },
+    };
+    final encrypted = await cbc(config, key, key.sublist(0, 16));
+    final common = await ServerBatchImporter.decode(
+      encode({
+        'configs': [encrypted],
+        '_key': base64.encode(key),
+      }),
+    );
+    expect(common.single.draft!.username, 'demo');
+    final backup = {
+      'from': 'Yamby',
+      'configs': [encrypted],
+      'servers': 'unused',
+      'prefsNew': {
+        'emby_setting': {
+          'savedServer': jsonEncode([
+            for (final name in ['demo', 'other'])
+              jsonEncode({
+                'BaseUrl': 'https://DEMO.invalid/',
+                'UserName': name,
+                'ServerName': '示例',
+                'AccessToken': 'old',
+                'isJellyFin': true,
+              }),
+          ]),
+        },
+      },
+    };
+    const kind = BackupFormat.yambyConfigs;
+    await expectLater(
+      ServerBatchImporter.decode(encode(backup)),
+      throwsA(
+        isA<EncryptedBackupRequiredException>().having(
+          (e) => e.formatKind,
+          'kind',
+          kind,
+        ),
+      ),
+    );
+    final rule = BackupRule.fromJson({
+      'algorithm': 'aes-256-cbc',
+      'keyMode': 'hex',
+      'key': hex(key),
+      'ivMode': 'key-head16',
+    });
+    for (final configs in [
+      [encrypted],
+      [config],
+    ]) {
+      final rows = await ServerBatchImporter.decode(
+        encode({...backup, 'configs': configs}),
+        rules: {kind: rule},
+      );
+      expect(rows, hasLength(2));
+      final draft = rows.first.draft!;
+      expect(
+        [
+          draft.username,
+          draft.userId,
+          draft.accessToken,
+          draft.displayName,
+          draft.kind,
+        ],
+        ['demo', '001', 'sample', '示例', ServerKind.jellyfin],
+      );
+    }
+  });
 }

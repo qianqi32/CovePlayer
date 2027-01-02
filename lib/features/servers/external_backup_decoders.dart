@@ -5,6 +5,8 @@ import 'external_backup_crypto.dart';
 import 'server.dart';
 import 'server_import_link.dart';
 
+part 'external_backup_yamby.dart';
+
 Object? _json(Object? v) {
   if (v is! String || !RegExp(r'^\s*[\[{]').hasMatch(v)) return v;
   return jsonDecode(v);
@@ -30,11 +32,7 @@ Future<void> decodeExternalBackup(
             key.sublist(0, 16),
           );
           if (decoded is! Map) throw const FormatException();
-          final ext = decoded['linplayer'];
-          final draft = _draft({
-            ...decoded,
-            if (ext is Map) ...ext,
-          }, results.length + 1);
+          final draft = _draft(decoded, results.length + 1);
           if (draft == null) throw const FormatException();
           results.add(BatchServerParseResult(draft: draft));
         } catch (_) {
@@ -53,9 +51,13 @@ Future<void> decodeExternalBackup(
         (root.containsKey('data') || root.containsKey('serversData'))) {
       kind = BackupFormat.hillsV3;
       keys = ['data', 'serversData'];
-    } else if (root['from'] == 'Yamby' || root.containsKey('prefsNew')) {
-      kind = BackupFormat.yambyEncrypted;
-      keys = ['servers'];
+    } else if (root['from'] == 'Yamby' ||
+        root.containsKey('prefsNew') ||
+        root['configs'] is List &&
+            (root['configs'] as List).any((v) => v is Map)) {
+      final rows = await _decodeYamby(root, rules, results);
+      _collect(rows, 0, results);
+      return;
     }
     for (final key in keys) {
       final encoded = _json(root[key]);
@@ -210,6 +212,7 @@ List<ServerRoutePreference> _lines(Map m) {
   for (final key in [
     'serverroutinglist',
     'routes',
+    'backuproutes',
     'lines',
     'addresses',
     'urls',
@@ -250,7 +253,7 @@ List<ServerRoutePreference> _lines(Map m) {
 }
 
 BatchServerDraft? _draft(Map node, int line) {
-  final m = _fields(node);
+  final m = _credentials(node);
   final auth = _json(m['authenticatejson']);
   final login = auth is Map ? _fields(auth) : {};
   final account = login['user'] is Map ? _fields(login['user']) : {};
@@ -284,11 +287,25 @@ BatchServerDraft? _draft(Map node, int line) {
     userId: userId.isEmpty ? _text(account, 'id') : userId,
     displayName: _text(m, 'displayname name servername'),
     remark: _text(m, 'remark note'),
-    iconUrl: importIcon(_text(m, 'iconurl icon')),
+    iconUrl: importIcon(_text(m, 'iconurl icon serverlogoimageurl')),
     isPrivate: _flag(m['isprivate']),
     hiddenLibraryIds: _ids(m['hidelibrarylist'] ?? m['hiddenlibraryids']),
     libraryOrder: _ids(m['libraryorderindexlist'] ?? m['libraryorder']),
     routes: routes.urls,
     namedRoutes: routes.named,
   );
+}
+
+Map<String, dynamic> _credentials(Map node) {
+  final fields = _fields(node);
+  final auth = _json(fields['authorization']);
+  if (auth is Map) {
+    final nested = _fields(auth);
+    for (final k in ['username', 'userid', 'accesstoken']) {
+      if (_text(fields, k).isEmpty && nested[k] != null) fields[k] = nested[k];
+    }
+  }
+  final ext = fields['linplayer'];
+  if (ext is Map) fields.addAll(_fields(ext));
+  return fields;
 }

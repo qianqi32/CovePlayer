@@ -57,10 +57,11 @@ location.href = 'coveplayer://import?' + params.toString()
 
 | 字段 | 取值 |
 | --- | --- |
-| algorithm | cbc（AES-256）、ecb 或 gcm（AES-128/256） |
+| algorithm | aes-128-cbc、aes-256-cbc、aes-128-gcm、aes-256-gcm、aes-128-ecb、aes-256-ecb。旧规则 cbc、gcm、ecb 按密钥长度选择位数 |
 | key、iv | 密钥和可选 IV 字符串，默认 UTF-8。ECB 忽略 IV |
-| keyHex、ivHex | 布尔值，开启后先按十六进制解码 |
-| hashKey | 布尔值，开启后使用密钥字节的 SHA-256 摘要 |
-| ivMode | direct、first、last，分别使用原始字节、SHA-256 前或后 16 字节 |
+| keyMode | raw、hex、sha256 或 pbkdf2-hmac-sha256。PBKDF2 未指定位数时默认 256 位 |
+| salt、iterations | 选择 PBKDF2 时必填，分别为非空盐值和 1 至 600000 的整数 |
+| keyHex、ivHex、saltHex | 布尔值，开启后先按十六进制解码。兼容旧版 hashKey |
+| ivMode | raw、hex、key-head16（派生密钥前 16 字节）、sha256-head16、sha256-tail16（IV 摘要前或后 16 字节）。兼容 direct、first、last |
 
-密文字段采用 Base64。CBC 和 ECB 使用 PKCS#7，GCM 使用尾随 16 字节认证标签，无附加认证数据。未填 IV 时读取密文开头的 16 字节（CBC）或 12 字节（GCM）。规则仅在勾选后保存在本机，可从批量导入窗口清除，不进入 WebDAV 或偏好备份。
+密文字段采用 Base64。CBC 和 ECB 严格校验 PKCS#7。GCM 使用尾随 16 字节认证标签，无附加认证数据，支持 `Base64(nonce):Base64(密文及标签)`。未填 IV 时从单段密文开头读取 16 字节（CBC）或 12、16 字节（GCM）。Yamby configs 和旧版 servers 使用独立规则。规则仅在勾选后保存在本机，可从批量导入窗口清除，不进入 WebDAV 或偏好备份。
