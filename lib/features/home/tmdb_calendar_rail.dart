@@ -16,7 +16,7 @@ extension CalendarSources on CupertinoHomeComponentConfiguration {
     }
     final today = tmdbToday().weekday;
     int offset(CupertinoHomeDataSourceConfiguration s) =>
-        (int.parse(s.filterId!) - today) % 7;
+        (tmdbWeekday(s.filterId) - today) % 7;
     return categories.map((c) => c.source).toList()
       ..sort((a, b) => offset(a).compareTo(offset(b)));
   }
@@ -66,7 +66,7 @@ class TmdbCalendarRail extends StatelessWidget {
                   if (day != selected) onChanged(day);
                 },
                 child: Text(
-                  label(int.parse(day.filterId!)),
+                  label(tmdbWeekday(day.filterId)),
                   style: TextStyle(
                     fontSize: 14,
                     color: day == selected

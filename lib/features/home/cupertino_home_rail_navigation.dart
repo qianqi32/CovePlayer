@@ -59,11 +59,7 @@ extension _RailNavigation on _CupertinoCustomHomePageState {
         ?trailing,
         if (source.provider == CupertinoHomeDataProvider.tmdb)
           TmdbRailControls(
-            weeklyQuery:
-                component.dataSource.tmdbQuery ==
-                    CupertinoHomeTmdbQuery.trending
-                ? CupertinoHomeTmdbQuery.trending
-                : CupertinoHomeTmdbQuery.weeklyTrend,
+            original: component.dataSource,
             source: source,
             onChanged: (next) => _content.selectRail(component.id, next),
             onMore: () => _browse(title, source),

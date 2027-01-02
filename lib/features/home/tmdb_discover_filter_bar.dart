@@ -90,7 +90,12 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
     return list;
   }
 
-  Widget _chip(String text, VoidCallback? action, {bool active = false}) {
+  Widget _chip(
+    String text,
+    VoidCallback? action, {
+    bool active = false,
+    bool removable = false,
+  }) {
     final accent = CupertinoTheme.of(context).primaryColor;
     return CupertinoButton(
       onPressed: action,
@@ -113,7 +118,11 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
                   : CupertinoColors.label.resolveFrom(context),
             ),
           ),
-          if (action != null) const Icon(CupertinoIcons.chevron_down, size: 11),
+          if (action != null)
+            Icon(
+              removable ? CupertinoIcons.xmark : CupertinoIcons.chevron_down,
+              size: 11,
+            ),
         ],
       ),
     );
@@ -123,12 +132,13 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
     f.movie = value == 'movie';
     f.genre = null;
     f.excluded = null;
+    f.airDate = null;
     if (!f.movie && f.sort == TmdbDiscoverSort.revenueDesc) f.sort = null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final all = f.query == CupertinoHomeTmdbQuery.trending && !f.combined;
+    final all = f.mixed && !f.combined;
     final sort =
         f.sort ??
         (f.decade != null || f.query == CupertinoHomeTmdbQuery.topRated
@@ -170,6 +180,7 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
             ),
             active: sort != null,
           ),
+          ..._categoryFilters(),
           ..._facets(),
           if (f.combined)
             CupertinoButton(
@@ -182,11 +193,30 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
     );
   }
 
-  List<Widget> _facets() {
-    final providers = {for (final (label, id) in tmdbProviders) id: label};
+  List<Widget> _categoryFilters() {
     final genre = f.genre;
-    final provider = f.provider;
     return [
+      if (f.airDate case final date?)
+        _chip(
+          '播出日 $date',
+          () => _change(() => f.airDate = null),
+          active: true,
+          removable: true,
+        ),
+      if (f.decade case final decade?)
+        _chip(
+          '$decade 年代',
+          () => _change(() => f.decade = null),
+          active: true,
+          removable: true,
+        ),
+      if (f.excluded != null)
+        _chip(
+          '排除动画与综艺',
+          () => _change(() => f.excluded = null),
+          active: true,
+          removable: true,
+        ),
       _chip(
         genre == null
             ? '分类'
@@ -196,12 +226,26 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
                       : genre.contains('|')
                       ? '综艺'
                       : widget.source.filterName ?? '分类 $genre'),
-        () => _select('分类', const {'': '全部分类'}, genre ?? '', (v) {
-          f.genre = v.isEmpty ? null : v;
-          if (f.excluded?.split(',').contains(v) == true) f.excluded = null;
-        }, options: _options('genre')),
+        () => _select(
+          '分类',
+          const {'': '全部分类'},
+          f.excluded != null || f.airDate != null ? genre : genre ?? '',
+          (v) {
+            f.genre = v.isEmpty ? null : v;
+            f.excluded = null;
+            f.airDate = null;
+          },
+          options: _options('genre'),
+        ),
         active: genre != null,
       ),
+    ];
+  }
+
+  List<Widget> _facets() {
+    final providers = {for (final (label, id) in tmdbProviders) id: label};
+    final provider = f.provider;
+    return [
       _chip(
         provider == null
             ? '平台'
@@ -220,7 +264,11 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
       ),
       _chip(
         '片源 · ${tmdbRegions[f.region] ?? f.region}',
-        () => _select('片源地区', tmdbRegions, f.region, (v) => f.region = v),
+        () => _select('片源地区', tmdbRegions, f.region, (v) {
+          f.region = v;
+          f.airDate = null;
+          f.excluded = null;
+        }),
       ),
       _chip(
         tmdbRegions[f.country] ?? f.country ?? '国家与地区',
@@ -228,29 +276,31 @@ class _FilterState extends State<TmdbDiscoverFilterBar> {
           '出品国家与地区',
           const {'': '全部地区', ...tmdbRegions},
           f.country ?? '',
-          (v) => f.country = v.isEmpty ? null : v,
+          (v) {
+            f.country = v.isEmpty ? null : v;
+            f.airDate = null;
+            f.excluded = null;
+          },
         ),
         active: f.country != null,
       ),
-      if (f.company != null)
-        _chip(
-          tmdbFeaturedStudios
-                  .where((entry) => entry.$2 == f.company)
-                  .firstOrNull
-                  ?.$1 ??
-              widget.source.filterName ??
-              '出品方',
-          () => _select(
-            '出品方',
-            {
-              '': '全部出品方',
-              for (final (name, id) in tmdbFeaturedStudios) id: name,
-            },
-            f.company,
-            (v) => f.company = v.isEmpty ? null : v,
-          ),
-          active: true,
+      _chip(
+        f.company == null
+            ? '出品方'
+            : tmdbFeaturedStudios
+                      .where((entry) => entry.$2 == f.company)
+                      .firstOrNull
+                      ?.$1 ??
+                  widget.source.filterName ??
+                  '出品方',
+        () => _select(
+          '出品方',
+          {'': '全部出品方', for (final (name, id) in tmdbFeaturedStudios) id: name},
+          f.company ?? '',
+          (v) => f.company = v.isEmpty ? null : v,
         ),
+        active: f.company != null,
+      ),
     ];
   }
 

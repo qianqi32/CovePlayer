@@ -80,6 +80,9 @@ extension TmdbQueryType on CupertinoHomeTmdbQuery {
 
 DateTime tmdbToday() => DateTime.now().toUtc().add(const Duration(hours: 8));
 
+int tmdbWeekday(String? id) =>
+    (int.tryParse(id ?? '') ?? tmdbToday().weekday).clamp(1, 7);
+
 String nextAirDate(int weekday, {DateTime? now}) {
   final today = now ?? tmdbToday();
   return animationAirDate(
@@ -91,14 +94,18 @@ String nextAirDate(int weekday, {DateTime? now}) {
 class TmdbDiscoverFilters {
   TmdbDiscoverFilters(CupertinoHomeDataSourceConfiguration source)
     : query = source.tmdbQuery,
+      mixed =
+          source.tmdbQuery == _Query.trending ||
+          (source.tmdbQuery.trend &&
+              source.tmdbMediaType == CupertinoHomeTmdbMediaType.all),
       region = source.watchRegion,
       country = source.originCountry {
     movie = switch (query) {
       _Query.movies => true,
       _Query.series || _Query.animation => false,
       _ =>
-        (query.fixedType ?? source.tmdbMediaType) ==
-            CupertinoHomeTmdbMediaType.movie,
+        (query.fixedType ?? source.tmdbMediaType) !=
+            CupertinoHomeTmdbMediaType.series,
     };
     final id = source.filterId;
     switch (query) {
@@ -111,7 +118,7 @@ class TmdbDiscoverFilters {
       case _Query.decade:
         decade = int.tryParse(id ?? '');
       case _Query.animationDay:
-        airDate = nextAirDate(int.parse(id!));
+        airDate = nextAirDate(tmdbWeekday(id));
         genre = '16';
       case _Query.animation:
         genre = '16';
@@ -137,6 +144,7 @@ class TmdbDiscoverFilters {
   }
 
   final CupertinoHomeTmdbQuery query;
+  final bool mixed;
   late bool movie;
   String region;
   String? country,
@@ -168,9 +176,9 @@ class TmdbDiscoverFilters {
   String get path => combined
       ? '/3/discover/$type'
       : switch (query) {
-          _Query.trending => '/3/trending/all/week',
-          _Query.weeklyTrend => '/3/trending/$type/week',
-          _Query.dailyTrend => '/3/trending/$type/day',
+          _Query.trending ||
+          _Query.weeklyTrend => '/3/trending/${mixed ? "all" : type}/week',
+          _Query.dailyTrend => '/3/trending/${mixed ? "all" : type}/day',
           _Query.nowPlaying => '/3/movie/now_playing',
           _Query.upcoming => '/3/movie/upcoming',
           _Query.onTheAir => '/3/tv/on_the_air',
@@ -238,7 +246,7 @@ extension TmdbPagedDiscovery on TmdbClient {
         if (item['media_type'] != 'person' && item['id'] is int)
           TmdbDiscoveryItem.fromJson(
             item,
-            isMovie: path == '/3/trending/all/week'
+            isMovie: path.startsWith('/3/trending/all/')
                 ? item['media_type'] == 'movie'
                 : movie,
           ),

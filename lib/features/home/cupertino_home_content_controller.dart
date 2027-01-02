@@ -201,7 +201,7 @@ class CupertinoHomeContentController extends ChangeNotifier {
       return [
         value.toJson()..remove('filterName'),
         if (value.tmdbQuery == CupertinoHomeTmdbQuery.animationDay)
-          nextAirDate(int.parse(value.filterId!)),
+          nextAirDate(tmdbWeekday(value.filterId)),
         if (value.provider == CupertinoHomeDataProvider.server) ...[
           if (server != null) _identity(server),
           if (value.serverSource == CupertinoHomeComponentSource.resume)

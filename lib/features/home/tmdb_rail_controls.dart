@@ -9,12 +9,12 @@ class TmdbRailControls extends StatelessWidget {
     required this.source,
     required this.onChanged,
     required this.onMore,
-    this.weeklyQuery = CupertinoHomeTmdbQuery.weeklyTrend,
+    this.original,
   });
   final CupertinoHomeDataSourceConfiguration source;
   final ValueChanged<CupertinoHomeDataSourceConfiguration> onChanged;
   final VoidCallback onMore;
-  final CupertinoHomeTmdbQuery weeklyQuery;
+  final CupertinoHomeDataSourceConfiguration? original;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -29,11 +29,23 @@ class TmdbRailControls extends StatelessWidget {
           },
           onValueChanged: (day) {
             if (day == null) return;
+            final base = original ?? source;
+            if (base.tmdbQuery == CupertinoHomeTmdbQuery.trending) {
+              onChanged(
+                day
+                    ? base.copyWith(
+                        tmdbQuery: CupertinoHomeTmdbQuery.dailyTrend,
+                        tmdbMediaType: CupertinoHomeTmdbMediaType.all,
+                      )
+                    : base,
+              );
+              return;
+            }
             onChanged(
               source.copyWith(
                 tmdbQuery: day
                     ? CupertinoHomeTmdbQuery.dailyTrend
-                    : weeklyQuery,
+                    : CupertinoHomeTmdbQuery.weeklyTrend,
               ),
             );
           },

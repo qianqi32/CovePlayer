@@ -42,7 +42,7 @@ enum CupertinoHomeComponentSource {
 
 enum CupertinoHomeDataProvider { server, tmdb, script }
 
-enum CupertinoHomeTmdbMediaType { movie, series }
+enum CupertinoHomeTmdbMediaType { movie, series, all }
 
 enum CupertinoHomeTmdbQuery {
   trending,
