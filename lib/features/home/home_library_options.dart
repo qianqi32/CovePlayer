@@ -60,7 +60,6 @@ enum _MediaSourceType {
   localMedia,
   remoteMedia,
   batch,
-  migration,
 }
 
 enum _WindowsMediaWorkspace { local, remote, scraped, widgets }

@@ -6,14 +6,12 @@ import 'package:archive/archive.dart'
     show ZipDirectory, ZipFileHeader, InputMemoryStream, getCrc32;
 
 import 'batch_server_import.dart';
-import 'external_backup_crypto.dart';
 import 'external_backup_decoders.dart';
 
 class ServerBatchImporter {
   static const limit = 4 * 1024 * 1024;
   static Future<List<BatchServerParseResult>> decode(
     Uint8List input, {
-    Map<BackupFormat, BackupRule> rules = const {},
     String fileName = '',
   }) async {
     if (input.isEmpty || input.length > limit) {
@@ -51,18 +49,15 @@ class ServerBatchImporter {
       }
       final text = utf8.decode(bytes);
       if (rodel) {
-        final entries = await decodeRodelConfig(
-          text,
-          rules[BackupFormat.rodel],
-        );
+        final entries = await decodeRodelConfig(text);
         if (!entries.any(
           (e) => e is Map && e['Type'] == 3 && e.containsKey('DetailJson'),
         )) {
           throw const FormatException('小幻影视备份中没有 Emby 连接器');
         }
-        await decodeExternalBackup(entries, results, rules);
+        await decodeExternalBackup(entries, results);
       } else {
-        await decodeExternalBackup(jsonDecode(text), results, rules);
+        await decodeExternalBackup(jsonDecode(text), results);
       }
     }
 

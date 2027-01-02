@@ -16,7 +16,6 @@ Object? _json(Object? v) {
 Future<void> decodeExternalBackup(
   Object? value,
   List<BatchServerParseResult> results,
-  Map<BackupFormat, BackupRule> rules,
 ) async {
   if (value is Map && value['magic'] == 'WWPLAYER_WEBDAV_CONFIG_V2') {
     _wwServers(value, results);
@@ -70,7 +69,7 @@ Future<void> decodeExternalBackup(
         root.containsKey('prefsNew') ||
         root['configs'] is List &&
             (root['configs'] as List).any((v) => v is Map)) {
-      final rows = await _decodeYamby(root, rules, results);
+      final rows = await _decodeYamby(root);
       _collect(rows, 0, results);
       return;
     }
@@ -80,13 +79,7 @@ Future<void> decodeExternalBackup(
         root[key] = encoded;
         continue;
       }
-      final rule = rules[kind];
-      if (rule == null) throw EncryptedBackupRequiredException(kind!);
-      try {
-        root[key] = await rule.decode(encoded);
-      } catch (_) {
-        throw EncryptedBackupRequiredException(kind!);
-      }
+      throw EncryptedBackupRequiredException(kind!);
     }
     value = kind == BackupFormat.capyEncrypted ? root['encrypted_data'] : root;
   }

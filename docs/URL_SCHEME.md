@@ -51,21 +51,11 @@ location.href = 'coveplayer://import?' + params.toString()
 
 备用线路去重后最多 64 条。导入链接及备份均先在本机解析，用户可检查账号、修改地址和取消勾选。仅确认后才联网验证，按身份合并，不删除其他服务器。设备标识由 CovePlayer 生成。请勿向不可信的主线路提交密码或令牌。
 
-## 本机备份解密规则
+## 备份文件导入
 
-播放器图标用于标识备份来源，商标归各自权利人所有。[LinPlayer 图标](https://github.com/zzzwannasleep/LinPlayer/blob/main/apps/windows-slint/assets/logo.png) 取自其开源项目，随附 [AGPL v3 许可](../assets/licenses/LinPlayer-AGPL.txt)。
+资源库「＋」→「导入服务器」二级菜单（Windows 为资源管理「导入服务器」）提供「批量粘贴文本」（支持直接粘贴 `coveplayer://import` 链接）与「从备份文件导入」。
 
-手机在资源库「＋」中选择「从其他播放器导入」，Windows 在资源管理中选择「导入服务器」，可拖入单个备份文件。点击播放器查看格式说明，或直接选择文件自动识别。WWPlayer 读取 WebDAV V2 JSON 中的服务器和当前线路。小幻影视读取 RPB 内的 config.json 或已解密的连接器 JSON，仅导入 Type 3 的 Emby 账号，不迁移历史或应用设置。加密 RPB 需自行提供 AES-128-CBC 规则。可在「管理解密规则」中添加、替换或删除本机规则。
-
-支持 JSON、LPBAK、RPB、GZip 和 ZIP，文件和解压内容均限 4 MiB。仅使用有权读取的备份。CommonConfig 使用随文件提供的参数。其他加密备份需自行提供规则。规则文件为 JSON 对象，字段如下。
-
-| 字段 | 取值 |
-| --- | --- |
-| algorithm | aes-128-cbc、aes-256-cbc、aes-128-gcm、aes-256-gcm、aes-128-ecb、aes-256-ecb。旧规则 cbc、gcm、ecb 按密钥长度选择位数 |
-| key、iv | 密钥和可选 IV 字符串，默认 UTF-8。ECB 忽略 IV |
-| keyMode | raw、hex、sha256 或 pbkdf2-hmac-sha256。PBKDF2 未指定位数时默认 256 位 |
-| salt、iterations | 选择 PBKDF2 时必填，分别为非空盐值和 1 至 600000 的整数 |
-| keyHex、ivHex、saltHex | 布尔值，开启后先按十六进制解码。兼容旧版 hashKey |
-| ivMode | raw、hex、key-head16（派生密钥前 16 字节）、sha256-head16、sha256-tail16（IV 摘要前或后 16 字节）。兼容 direct、first、last |
-
-密文字段采用 Base64。CBC 和 ECB 严格校验 PKCS#7。GCM 使用尾随 16 字节认证标签，无附加认证数据，支持 `Base64(nonce):Base64(密文及标签)`。未填 IV 时从单段密文开头读取 16 字节（CBC）或 12、16 字节（GCM）。Yamby configs 和旧版 servers 使用独立规则。规则仅在勾选后保存在本机，可从批量导入窗口清除，不进入 WebDAV 或偏好备份。
+支持 JSON、LPBAK、GZip 和 ZIP，文件和解压内容均限 4 MiB：
+- CommonConfig / LinPlayer（`.lpbak`）：使用文件随附的 `_key` 解析，无需内置第三方密钥。
+- WWPlayer WebDAV V2 与通用明文 JSON（含已解密的双表合并备份）：直接预览并按身份合并。
+- 未解密的第三方加密备份：直接提示暂不支持直接导入，不弹出手动密钥表单。

@@ -1,10 +1,6 @@
 part of 'external_backup_decoders.dart';
 
-Future<List<Map>> _decodeYamby(
-  Map root,
-  Map<BackupFormat, BackupRule> rules,
-  List<BatchServerParseResult> results,
-) async {
+Future<List<Map>> _decodeYamby(Map root) async {
   final rows = <(String, String), Map<String, dynamic>>{};
   final others = <Map>[];
   var count = 0;
@@ -36,44 +32,21 @@ Future<List<Map>> _decodeYamby(
   final configs = root['configs'];
   if (configs is List) {
     if (configs.length > 100) throw const FormatException('备份条目过多');
-    const kind = BackupFormat.yambyConfigs;
-    final rule = rules[kind];
-    List<int>? secret;
-    var failures = 0;
     for (final entry in configs) {
       final item = _json(entry);
       if (item is String && item.isNotEmpty && root['from'] == 'Yamby') {
-        if (rule == null) throw const EncryptedBackupRequiredException(kind);
-        try {
-          secret ??= await rule.deriveKey();
-          add(await rule.decode(item, derivedKey: secret));
-        } catch (_) {
-          failures++;
-        }
-      } else {
-        add(item);
+        throw const EncryptedBackupRequiredException(BackupFormat.yambyConfigs);
       }
-    }
-    if (failures > 0 && count == 0) {
-      throw const EncryptedBackupRequiredException(kind);
-    }
-    for (var i = 0; i < failures; i++) {
-      results.add(const BatchServerParseResult(error: '配置损坏，已跳过'));
+      add(item);
     }
   }
   final servers = _json(root['servers']);
   if (servers is String && servers.isNotEmpty && count == 0) {
-    const kind = BackupFormat.yambyLegacyServers;
-    final rule = rules[kind];
-    if (rule == null) throw const EncryptedBackupRequiredException(kind);
-    try {
-      add(await rule.decode(servers));
-    } catch (_) {
-      throw const EncryptedBackupRequiredException(kind);
-    }
-  } else {
-    add(servers);
+    throw const EncryptedBackupRequiredException(
+      BackupFormat.yambyLegacyServers,
+    );
   }
+  add(servers);
   final prefs = _json(root['prefsNew']);
   final settings = prefs is Map ? _json(prefs['emby_setting']) : null;
   if (settings is Map) add(settings['savedServer']);

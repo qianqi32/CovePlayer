@@ -303,24 +303,43 @@ extension _ResourceToolbar on _CupertinoResourcesPageState {
             separatorBefore: kind == ServerKind.emby,
           ),
         CoveCupertinoAnchoredMenuItem(
-          value: _ResourceAddAction.batch,
-          icon: CupertinoIcons.doc_on_clipboard,
-          label: '批量添加服务器',
-          separatorBefore: true,
-        ),
-        CoveCupertinoAnchoredMenuItem(
-          value: _ResourceAddAction.migration,
+          value: _ResourceAddAction.importMenu,
           icon: CupertinoIcons.square_arrow_down,
-          label: '从其他播放器导入',
+          label: context.l10n.text('导入服务器'),
+          submenuTitle: context.l10n.text('导入服务器'),
+          separatorBefore: true,
+          children: [
+            CoveCupertinoAnchoredMenuItem(
+              value: _ResourceAddAction.importText,
+              icon: CupertinoIcons.doc_on_clipboard,
+              label: context.l10n.text('批量粘贴文本'),
+            ),
+            CoveCupertinoAnchoredMenuItem(
+              value: _ResourceAddAction.importFile,
+              icon: CupertinoIcons.folder,
+              label: context.l10n.text('从备份文件导入'),
+            ),
+          ],
         ),
       ],
     );
     if (!mounted || selected == null) return;
     switch (selected) {
-      case _ResourceAddAction.batch:
+      case _ResourceAddAction.importMenu:
+        break;
+      case _ResourceAddAction.importText:
         return widget.onBatchImport();
-      case _ResourceAddAction.migration:
-        return openPlayerMigration(context, widget.session, widget.preferences);
+      case _ResourceAddAction.importFile:
+        final decoded = await pickAndDecodeBackupFile(context);
+        if (decoded != null && mounted) {
+          await confirmServerImport(
+            context,
+            decoded,
+            widget.session,
+            widget.preferences,
+          );
+        }
+        return;
       case _ResourceAddAction.emby:
         await widget.onAddServer(ServerKind.emby);
       case _ResourceAddAction.jellyfin:

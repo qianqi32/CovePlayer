@@ -176,12 +176,21 @@ void main() {
   });
   test('批量迁移须先预览再登录', () {
     requires('lib/features/home/home_server_actions.dart', [
-      'decodeBackupWithPrompt',
+      'pickAndDecodeBackupFile',
       'confirmServerImport',
+      'ExternalServerImportLink.parse',
       'lpbak',
     ]);
-    requires('lib/features/servers/external_backup_decrypt_dialog.dart', [
+    requires('lib/features/servers/server_import_flow.dart', [
       'ServerBatchImporter.decode',
+      'EncryptedBackupRequiredException',
+      'ServerImportPreview(',
+      'importBatch(drafts)',
+    ]);
+    requires('lib/features/home/resource_toolbar.dart', [
+      'submenuTitle:',
+      '_ResourceAddAction.importMenu',
+      'pickAndDecodeBackupFile',
     ]);
     for (final platform in [
       'android_media_open_coordinator',
@@ -199,10 +208,6 @@ void main() {
     requires('windows/runner/windows_open_request.cpp', [
       'coveplayer://import',
       'coveplayer://play',
-    ]);
-    requires('lib/features/servers/server_import_flow.dart', [
-      'ServerImportPreview(',
-      'importBatch(drafts)',
     ]);
   });
   test('追剧订阅使用原生空间预算并保护播放项', () {

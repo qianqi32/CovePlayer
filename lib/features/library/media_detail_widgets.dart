@@ -821,11 +821,13 @@ class _DetailContentState extends State<_DetailContent> {
   ValueChanged<MediaPerson>? get onOpenPerson => widget.onOpenPerson;
 
   static String _compactFpsLabel(double fps) {
-    final rounded = fps.roundToDouble();
-    if ((fps - rounded).abs() < 0.01) {
+    final normalized = normalizeVideoFrameRate(fps);
+    if (normalized == null) return '';
+    final rounded = normalized.roundToDouble();
+    if ((normalized - rounded).abs() < 0.01) {
       return '${rounded.toInt()}FPS';
     }
-    return '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')}FPS';
+    return '${normalized.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')}FPS';
   }
 
   static String? _paddedResumeClock(MediaItem item) {

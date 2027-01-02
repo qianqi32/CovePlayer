@@ -91,21 +91,8 @@ void _playerRows(
   }
 }
 
-Future<List> decodeRodelConfig(String text, BackupRule? rule) async {
+Future<List> decodeRodelConfig(String text) async {
   final raw = text.trim();
   if (raw.startsWith('[')) return jsonDecode(raw) as List;
-  const requiredRule = EncryptedBackupRequiredException(BackupFormat.rodel);
-  if (rule == null || rule.algorithm != BackupCipher.cbc) throw requiredRule;
-  try {
-    final key = await rule.deriveKey();
-    if (key.length != 16) throw const FormatException();
-    final rows = await rule.decode(
-      raw.startsWith('"') ? jsonDecode(raw) : raw,
-      derivedKey: key,
-    );
-    if (rows is List) return rows;
-  } on Object {
-    throw requiredRule;
-  }
-  throw requiredRule;
+  throw const EncryptedBackupRequiredException(BackupFormat.rodel);
 }

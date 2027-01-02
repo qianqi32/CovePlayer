@@ -1,5 +1,5 @@
 import '../servers/private_space_controls.dart';
-import '../servers/player_migration_page.dart';
+import '../servers/server_import_flow.dart';
 import '../servers/server_configuration_page.dart' show chooseRetentionDays;
 
 import 'package:prism_ui/prism_ui.dart' as prism;
@@ -108,8 +108,9 @@ enum _ResourceAddAction {
   plex,
   fnos,
   local,
-  batch,
-  migration,
+  importMenu,
+  importText,
+  importFile,
 }
 
 class CupertinoResourcesPage extends StatefulWidget {

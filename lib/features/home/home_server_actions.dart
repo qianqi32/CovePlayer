@@ -55,11 +55,6 @@ extension _HomeServerActions on _HomePageState {
             label: '批量添加服务器',
             onTap: () => Navigator.of(context).pop(_MediaSourceType.batch),
           ),
-          _MediaSourceOption(
-            icon: const Icon(Icons.file_download_outlined, size: 32),
-            label: '从其他播放器导入',
-            onTap: () => Navigator.of(context).pop(_MediaSourceType.migration),
-          ),
         ],
       ),
     );
@@ -74,12 +69,6 @@ extension _HomeServerActions on _HomePageState {
     switch (selection) {
       case _MediaSourceType.batch:
         await _showBatchImport();
-      case _MediaSourceType.migration:
-        await openPlayerMigration(
-          context,
-          widget.sessionController,
-          widget.preferences,
-        );
       case _MediaSourceType.emby:
         await _showAddServer(ServerKind.emby);
       case _MediaSourceType.jellyfin:
@@ -236,7 +225,7 @@ extension _HomeServerActions on _HomePageState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  '每行一个服务器，或选择 .json、.lpbak、.rpb、.gz、.zip 备份。确认前不会联网。',
+                  '每行一个服务器，或直接粘贴 coveplayer://import 链接，也可以选择 .json、.lpbak、.gz、.zip 备份。确认前不会联网。',
                 ),
                 CoveTextField(
                   controller: input,
@@ -273,9 +262,21 @@ extension _HomeServerActions on _HomePageState {
     if (!mounted) return;
     final List<BatchServerParseResult> parsed;
     if (raw.isEmpty) {
-      final decoded = await decodeBackupWithPrompt(context);
+      final decoded = await pickAndDecodeBackupFile(context);
       if (decoded == null || !mounted) return;
       parsed = decoded;
+    } else if (raw.trim().toLowerCase().startsWith('coveplayer://')) {
+      try {
+        final draft = ExternalServerImportLink.parse(raw.trim());
+        parsed = [BatchServerParseResult(draft: draft)];
+      } on FormatException {
+        showCoveFeedback(
+          context,
+          '服务器导入链接无效，请检查参数',
+          severity: CoveFeedbackSeverity.error,
+        );
+        return;
+      }
     } else {
       parsed = parseBatchServers(raw);
     }

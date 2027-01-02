@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/cove_feedback.dart';
@@ -6,9 +7,54 @@ import '../../app/cove_modal.dart';
 import '../../core/domain/danmaku_api_endpoint.dart';
 import '../../core/storage/app_preferences.dart';
 import 'batch_server_import.dart';
+import 'external_backup_crypto.dart';
+import 'server_batch_importer.dart';
 import 'server_import_link.dart';
 import 'server_import_preview.dart';
 import 'session_controller.dart';
+
+const backupFileExtensions = ['json', 'lpbak', 'gz', 'zip'];
+
+Future<List<BatchServerParseResult>?> pickAndDecodeBackupFile(
+  BuildContext context, {
+  XFile? dropped,
+}) async {
+  try {
+    final file =
+        dropped ??
+        await openFile(
+          acceptedTypeGroups: const [
+            XTypeGroup(
+              label: '播放器备份',
+              extensions: backupFileExtensions,
+              mimeTypes: ['*/*'],
+            ),
+          ],
+        );
+    if (file == null || !context.mounted) return null;
+    if (await file.length() > ServerBatchImporter.limit) {
+      if (context.mounted) showCoveFeedback(context, '备份文件超过 4 MiB');
+      return null;
+    }
+    final bytes = await file.readAsBytes();
+    if (!context.mounted) return null;
+    return await ServerBatchImporter.decode(bytes, fileName: file.name);
+  } on EncryptedBackupRequiredException {
+    if (context.mounted) {
+      showCoveFeedback(
+        context,
+        '该文件为加密备份，暂不支持直接导入；请使用明文备份、LinPlayer/WWPlayer 备份或站点一键导入链接',
+        severity: CoveFeedbackSeverity.warning,
+      );
+    }
+    return null;
+  } on Object {
+    if (context.mounted) {
+      showCoveFeedback(context, '无法读取服务器备份，请检查格式与解压后大小（上限 4 MiB）');
+    }
+    return null;
+  }
+}
 
 Future<void> openServerImport(
   BuildContext context,

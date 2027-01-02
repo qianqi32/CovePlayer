@@ -241,14 +241,31 @@ class _DesktopResourcesPageState extends State<_DesktopResourcesPage> {
           widget.onAdd,
           key: const ValueKey('desktop-add-resource'),
         ),
-        CoveDesktopPill(
-          onPressed: () => openPlayerMigration(
-            context,
-            widget.session,
-            widget.preferences,
-            onText: widget.onBatch,
+        CoveMenuButton(
+          actions: [
+            CoveMenuAction(
+              label: '批量粘贴文本',
+              onPressed: widget.onBatch,
+            ),
+            CoveMenuAction(
+              label: '从备份文件导入',
+              onPressed: () async {
+                final decoded = await pickAndDecodeBackupFile(context);
+                if (decoded != null && mounted) {
+                  await confirmServerImport(
+                    context,
+                    decoded,
+                    widget.session,
+                    widget.preferences,
+                  );
+                }
+              },
+            ),
+          ],
+          builder: (ctx, open, _) => CoveDesktopPill(
+            onPressed: open,
+            child: const Text('导入服务器  ⌄'),
           ),
-          child: const Text('导入服务器'),
         ),
         CoveMenuButton(
           actions: [

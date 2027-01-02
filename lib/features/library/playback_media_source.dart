@@ -22,6 +22,13 @@ String? mediaFileName(Object? value) {
   return name;
 }
 
+double? normalizeVideoFrameRate(double? raw) {
+  if (raw == null || !raw.isFinite || raw <= 0) return null;
+  final normalized = raw >= 10000 && raw <= 240000 ? raw / 1000.0 : raw;
+  if (normalized <= 1.0 || normalized > 240.0) return null;
+  return normalized;
+}
+
 String? playbackResolution(int width, int height) {
   if (width >= 7600 || height >= 4200) return '8K';
   if (width >= 3800 || height >= 2100) return '4K';
@@ -204,11 +211,12 @@ class PlaybackMediaSource {
         json['PixelFormat'],
         videoStream?['PixelFormat'],
       ]),
-      videoFrameRate:
-          _number(json['AverageFrameRate']) ??
-          _number(json['RealFrameRate']) ??
-          _number(videoStream?['AverageFrameRate']) ??
-          _number(videoStream?['RealFrameRate']),
+      videoFrameRate: normalizeVideoFrameRate(
+        _number(json['AverageFrameRate']) ??
+            _number(json['RealFrameRate']) ??
+            _number(videoStream?['AverageFrameRate']) ??
+            _number(videoStream?['RealFrameRate']),
+      ),
       supportsDirectPlay: json['SupportsDirectPlay'] as bool? ?? false,
       supportsDirectStream: json['SupportsDirectStream'] as bool? ?? false,
       supportsTranscoding: json['SupportsTranscoding'] as bool? ?? false,
@@ -292,14 +300,14 @@ class PlaybackMediaSource {
       quality.isEmpty ? label : quality,
       if (mbps != null) '${mbps.toStringAsFixed(mbps < 1 ? 2 : 0)} Mbps',
     ].join(' · ');
-    final fps = videoFrameRate;
+    final fps = normalizeVideoFrameRate(videoFrameRate);
     final detail = [
       if ((sizeBytes ?? 0) > 0)
         '${(sizeBytes! / 1073741824).toStringAsFixed(1)} GB',
       if (codec != null && !quality.contains(codec)) codec,
       if ((videoBitDepth ?? 0) > 0) '${videoBitDepth}bit',
-      if (fps != null && fps.isFinite && fps > 0)
-        '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'.?0+$'), '')} FPS',
+      if (fps != null)
+        '${fps.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '')} FPS',
       if (container != null &&
           !const {'', 'unknown', 'null'}.contains(container!.toLowerCase()))
         container!.toUpperCase(),

@@ -432,8 +432,9 @@ Widget cupertinoSourceCard(
   final bitrateLabel = (source.bitrate ?? 0) > 0
       ? _technicalBitrateLabel(source.bitrate!)
       : null;
-  final fpsLabel = source.videoFrameRate != null && source.videoFrameRate! > 0
-      ? _DetailContentState._compactFpsLabel(source.videoFrameRate!)
+  final normalizedFps = normalizeVideoFrameRate(source.videoFrameRate);
+  final fpsLabel = normalizedFps != null
+      ? _DetailContentState._compactFpsLabel(normalizedFps)
       : null;
 
   return cupertinoResourceCard(
