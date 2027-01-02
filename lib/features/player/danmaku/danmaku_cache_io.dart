@@ -24,7 +24,9 @@ class DanmakuCacheStore {
 
   static final shared = DanmakuCacheStore();
 
-  static const _schemaVersion = 2;
+  // Version 3 invalidates XML-only comments cached before FongMi endpoints
+  // started requesting the richer danmux format.
+  static const _schemaVersion = 3;
   static const _maximumBytes = 3 * 1024 * 1024;
   static const _maximumAge = Duration(days: 14);
 

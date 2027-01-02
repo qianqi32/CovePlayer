@@ -542,6 +542,17 @@ class DanmuApiClient {
     if (commentUri == null) {
       throw const DanmuApiException('没有找到可用的 FongMi 弹幕');
     }
+    final danmuxUri = _fongmiDanmuxUri(commentUri);
+    if (danmuxUri != null) {
+      try {
+        return await _loadJsonComments(danmuxUri, endpoint: endpoint);
+      } on DanmuApiException {
+        if (_cancelled) rethrow;
+        // Generic FongMi servers may only speak XML even when they include
+        // format=xml in their comment URLs. Keep the original request as the
+        // compatibility fallback; danmu_api serves gradients on this route.
+      }
+    }
     return _loadXmlComments(commentUri);
   }
 
@@ -863,6 +874,19 @@ class DanmuApiClient {
         'name': request.title.trim(),
         if (episode.isNotEmpty) 'episode': episode,
       },
+    );
+  }
+
+  static Uri? _fongmiDanmuxUri(Uri commentUri) {
+    final format = commentUri.queryParameters['format']?.toLowerCase();
+    if (format != 'xml' ||
+        !RegExp(
+          r'/api/v2/comment/[^/]+$',
+        ).hasMatch(commentUri.path.toLowerCase())) {
+      return null;
+    }
+    return commentUri.replace(
+      queryParameters: {...commentUri.queryParameters, 'format': 'danmux'},
     );
   }
 
